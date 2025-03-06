@@ -14,8 +14,17 @@ from typing import Any, TYPE_CHECKING
 import boto3
 
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
+from debusine.db.models import Token
 from debusine.server.worker_pools.base import WorkerPoolInterface
-from debusine.server.worker_pools.models import AWSEC2WorkerPoolSpecification
+from debusine.server.worker_pools.cloud_init import (
+    CloudInitConfig,
+    FilesystemSetup,
+    worker_bootstrap_cloud_init,
+)
+from debusine.server.worker_pools.models import (
+    AWSEC2LaunchTemplate,
+    AWSEC2WorkerPoolSpecification,
+)
 
 if TYPE_CHECKING:
     from mypy_boto3_ec2.client import EC2Client
@@ -61,3 +70,27 @@ class AWSEC2WorkerPool(
                 provider_account_data.credentials.secret_access_key
             ),
         )
+
+    def _cloud_init_config(
+        self, launch_template: AWSEC2LaunchTemplate, token: Token
+    ) -> CloudInitConfig:
+        """Generate cloud-init configuration for a new instance."""
+        config = worker_bootstrap_cloud_init(
+            token,
+            self.specifications.debusine_install_source,
+            self.specifications.debian_release,
+        )
+        if launch_template.swap_size:
+            config.device_aliases["swap"] = "/dev/nvme1n1"
+            config.fs_setup.append(
+                FilesystemSetup(device="swap", filesystem="swap")
+            )
+            config.mounts.append(
+                [
+                    "swap",
+                    "none",
+                    "swap",
+                    "sw,nofail,x-systemd.requires=cloud-init.service",
+                ]
+            )
+        return config

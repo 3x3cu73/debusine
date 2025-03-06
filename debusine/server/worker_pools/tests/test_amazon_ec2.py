@@ -9,10 +9,18 @@
 
 """Tests for AWS EC2 cloud workers."""
 
+from typing import Any
+
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.db.context import context
 from debusine.db.models import Asset, WorkerPool
 from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
+from debusine.server.worker_pools.cloud_init import FilesystemSetup
+from debusine.server.worker_pools.models import (
+    AWSEC2InstanceRequirements,
+    AWSEC2LaunchTemplate,
+    MinMaxRequirements,
+)
 from debusine.test.django import TestCase
 
 
@@ -77,3 +85,48 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertEqual(
             worker_pool.client.meta.endpoint_url, "https://example.com/"
         )
+
+    def launch_template(self, **kwargs: Any) -> AWSEC2LaunchTemplate:
+        """Generate a test AWSEC2LaunchTemplate."""
+        launch_template = AWSEC2LaunchTemplate(
+            ImageId="ec2-image",
+            SecurityGroupIds=["sg-01"],
+            instance_requirements=AWSEC2InstanceRequirements(
+                VCpuCount=MinMaxRequirements(Min=1),
+                MemoryMiB=MinMaxRequirements(Min=1024),
+            ),
+        )
+        return launch_template.copy(update=kwargs)
+
+    def test_cloud_init_config_simple(self) -> None:
+        token = self.playground.create_bare_token()
+        config = self.get_worker_pool()._cloud_init_config(
+            self.launch_template(), token
+        )
+        self.assertEqual(config.device_aliases, {})
+        self.assertEqual(config.fs_setup, [])
+        self.assertEqual(config.mounts, [])
+        self.assertGreater(len(config.runcmd), 0)
+
+    def test_cloud_init_config_swap(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(swap_size=4)
+        config = self.get_worker_pool()._cloud_init_config(
+            launch_template, token
+        )
+        self.assertEqual(config.device_aliases, {"swap": "/dev/nvme1n1"})
+        self.assertEqual(
+            config.fs_setup, [FilesystemSetup(device="swap", filesystem="swap")]
+        )
+        self.assertEqual(
+            config.mounts,
+            [
+                [
+                    "swap",
+                    "none",
+                    "swap",
+                    "sw,nofail,x-systemd.requires=cloud-init.service",
+                ],
+            ],
+        )
+        self.assertGreater(len(config.runcmd), 0)
