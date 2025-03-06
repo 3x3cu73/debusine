@@ -89,11 +89,21 @@ class DummyWorkerPoolSpecification(
 # Amazon AWS EC2:
 
 
+class DebianRelease(StrEnum):
+    """Debian release that the image is based on."""
+
+    BOOKWORM = "bookworm"
+    TRIXIE = "trixie"
+    FORKY = "forky"
+
+
 class DebusineInstallSource(StrEnum):
     """Source for installing debusine-worker."""
 
+    RELEASE = "release"
     BACKPORTS = "backports"
     DAILY_BUILDS = "daily-builds"
+    PRE_INSTALLED = "pre-installed"
 
 
 class AWSEC2InstanceType(StrEnum):
@@ -155,6 +165,7 @@ class AWSEC2WorkerPoolSpecification(
     instance_type: AWSEC2InstanceType = AWSEC2InstanceType.SPOT
     # Spot:
     max_spot_price_per_hour: float | None = None
+    debian_release: DebianRelease | None = None
     debusine_install_source: DebusineInstallSource = (
-        DebusineInstallSource.BACKPORTS
+        DebusineInstallSource.RELEASE
     )
