@@ -48,6 +48,7 @@ If you are new to debusine, you will want to read
    howtos/create-an-api-token
    howtos/index-admin
    howtos/contribute
+   howtos/contribute-workflow
 
 .. toctree::
    :caption: Reference

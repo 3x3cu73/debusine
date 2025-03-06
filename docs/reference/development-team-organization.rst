@@ -96,6 +96,8 @@ During code reviews, you should ensure that:
 You can also suggest improvements and/or simplifications based on your own
 experience and knowledge of the codebase.
 
+.. _communication:
+
 Coordination and communication tools
 ------------------------------------
 
