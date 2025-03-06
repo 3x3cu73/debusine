@@ -142,3 +142,28 @@ the current time plus the item from ``delays`` corresponding to the current
 retry count, adds a dependency from its work request to that, and marks its
 work request as blocked on that dependency.  If the retry count is greater
 than the number of items in ``delays``, then the action does nothing.
+
+.. _action-record-in-task-history:
+
+``record-in-task-history``
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This action is meant to be used as an event reaction to store the current
+task run in a :ref:`debusine:task-history <collection-task-history>`
+collection. The following fields are supported:
+
+* ``subject`` (optional, defaults to value stored in dynamic_data): the
+  subject string used to record the statistics
+* ``context`` (optional, defaults to value stored in dynamic_data): the
+  *runtime context* string used to record the statistics
+
+When the action is executed, it looks up the :ref:`debusine:task-history
+<collection-task-history>` singleton collection corresponding to the work
+request's workspace, and adds a new entry to it.  If there is no such
+collection, it does nothing.
+
+.. note::
+
+   This action is not meant to be manually added on each work request.
+   Instead it should be automatically executed upon completion of each work
+   request.
