@@ -8,3 +8,4 @@ Internal API
     database-models
     tasks
     worker
+    workflows
