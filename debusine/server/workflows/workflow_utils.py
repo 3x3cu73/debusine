@@ -45,11 +45,12 @@ def source_package(workflow: "Workflow[Any, Any]") -> Artifact:
     """
     Retrieve the source package artifact.
 
-    If `workflow.data.input` exists use `workflow.data.input.source_artifact`,
-    else `workflow.data.source_artifact`.
+    If ``workflow.data.input`` exists, use
+    ``workflow.data.input.source_artifact``, otherwise
+    ``workflow.data.source_artifact``.
 
-    If the source artifact is a debian:upload returns its
-    debian:source-package.
+    If the source artifact is a :ref:`debian:upload <artifact-upload>`,
+    returns its :ref:`debian:source-package <artifact-source-package>`.
     """
     if hasattr(workflow.data, "input"):
         lookup = workflow.data.input.source_artifact
@@ -157,7 +158,7 @@ def locate_debian_source_package(
     """
     Accept a debian:upload or debian:source-package in a workflow.
 
-    Resolve to the debian:source-package.
+    Resolve to the :ref:`debian:source-package <artifact-source-package>`.
     """
     BaseTask.ensure_artifact_categories(
         configuration_key=configuration_key,
@@ -207,9 +208,11 @@ def locate_debian_source_package_lookup(
     """
     Return a lookup to a debian:source-package.
 
-    If the specified lookup returns a debian:source-package, return it.
-    If it returns a debian:upload, find the related debian:source-package
-    and return a lookup to it.
+    If the specified lookup returns a :ref:`debian:source-package
+    <artifact-source-package>`, return it.  If it returns a
+    :ref:`debian:upload <artifact-upload>`, find the related
+    :ref:`debian:source-package <artifact-source-package>` and return a
+    lookup to it.
     """
     artifact = lookup_single(
         lookup,
@@ -242,18 +245,20 @@ def get_source_package_names(
 
     It ensures that:
 
-    - The `LookupResult` objects contain either an artifact or promise.
+    - The :py:class:`LookupResult` objects contain either an artifact or
+      promise.
     - Artifacts belong to the artifact_expected_categories.
-    - If `LookupResult` is a promise: extracts the name from the promise
-      data "source_package_name".
+    - If :py:class:`LookupResult` is a promise: extracts the name from the
+      promise data ``source_package_name``.
 
-    :param results: A sequence of `LookupResult` objects representing
-      artifacts to be processed. Each entry is expected to be either an
-      artifact or a promise.
+    :param results: A sequence of :py:class:`LookupResult` objects
+      representing artifacts to be processed. Each entry is expected to be
+      either an artifact or a promise.
     :param configuration_key: A string used by
-      `cls.ensure_artifact_categories` for the exception message.
-    :param artifact_expected_categories: valid `ArtifactCategory` that
-      artifacts must belong to.
+      :py:meth:`BaseTask.ensure_artifact_categories` for the exception
+      message.
+    :param artifact_expected_categories: valid :py:class:`ArtifactCategory`
+      that artifacts must belong to.
     :return: A sorted list of source package names.
     """
     source_package_names = set()
