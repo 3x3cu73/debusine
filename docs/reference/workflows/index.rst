@@ -17,9 +17,7 @@ technical details.  There is also documentation of the :ref:`internal API
 
 .. toctree::
 
-    implementation
     event-reactions
     group
     template
     specs
-    advanced-sub-workflows

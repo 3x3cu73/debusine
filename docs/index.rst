@@ -31,6 +31,7 @@ If you are new to debusine, you will want to read
    explanation/lookups
    explanation/work-request-scheduling
    explanation/expiration-of-data
+   explanation/workflow-orchestration
    explanation/signing-service
 
 .. todo::
