@@ -17,6 +17,8 @@ from debusine.assets import CloudProvidersType
 if TYPE_CHECKING:
     from debusine.db.models import Worker, WorkerPool
 
+from debusine.server.worker_pools.models import WorkerPoolSpecifications
+
 providers: dict[CloudProvidersType, type["WorkerPoolInterface"]] = {}
 
 
@@ -24,10 +26,12 @@ class WorkerPoolInterface(ABC):
     """Interface for all cloud compute providers."""
 
     worker_pool: "WorkerPool"
+    specifications: WorkerPoolSpecifications
 
     def __init__(self, worker_pool: "WorkerPool"):
         """Initialize WorkerPoolInterface."""
         self.worker_pool = worker_pool
+        self.specifications = worker_pool.specifications_model
 
     def __init_subclass__(
         cls, cloud_provider: CloudProvidersType, **kwargs: Any
