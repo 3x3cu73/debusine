@@ -9,19 +9,36 @@
 
 """API for provisioning and managing AWS EC2 cloud workers."""
 
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
-from debusine.assets import CloudProvidersType
+import boto3
+
+from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.server.worker_pools.base import WorkerPoolInterface
+from debusine.server.worker_pools.models import AWSEC2WorkerPoolSpecification
 
 if TYPE_CHECKING:
+    from mypy_boto3_ec2.client import EC2Client
+
     from debusine.db.models import Worker
+
+    EC2Client  # fake usage for vulture
 
 
 class AWSEC2WorkerPool(
     WorkerPoolInterface, cloud_provider=CloudProvidersType.AWS
 ):
     """Amazon EC2 Worker Pool."""
+
+    specifications: AWSEC2WorkerPoolSpecification
+    client: "EC2Client"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize an AWSEC2WorkerPool."""
+        super().__init__(*args, **kwargs)
+        provider_account_data = self.worker_pool.provider_account.data_model
+        assert isinstance(provider_account_data, AWSProviderAccountData)
+        self.client = self._make_client(provider_account_data)
 
     def launch_worker(self, worker: "Worker") -> None:
         """Launch a cloud worker using worker."""
@@ -30,3 +47,17 @@ class AWSEC2WorkerPool(
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the cloud worker specified."""
         raise NotImplementedError("There is no implementation, yet!")
+
+    def _make_client(
+        self, provider_account_data: AWSProviderAccountData
+    ) -> "EC2Client":
+        """Make an EC2 client for this provider account."""
+        return boto3.client(
+            "ec2",
+            region_name=provider_account_data.configuration.region_name,
+            endpoint_url=provider_account_data.configuration.ec2_endpoint_url,
+            aws_access_key_id=provider_account_data.credentials.access_key_id,
+            aws_secret_access_key=(
+                provider_account_data.credentials.secret_access_key
+            ),
+        )
