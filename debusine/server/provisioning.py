@@ -15,6 +15,7 @@ See docs/reference/devel-blueprints/dynamic-compute.rst
 
 import math
 from functools import cached_property
+from typing import cast
 
 from celery import shared_task
 from django.db.models import Sum
@@ -98,6 +99,39 @@ class WorkerAllocator:
             return 0
         return min(amount, available)
 
+    def get_used_seconds(self, pool: WorkerPool) -> int:
+        """Count the seconds of pool usage for this month."""
+        result = WorkerPoolStatistics.objects.filter(
+            worker_pool=pool,
+            timestamp__gte=self.start_of_month,
+        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+        if result is None:
+            return 0
+        else:
+            return cast(int, result)
+
+    def limit_by_pool_target_max_seconds_per_month(
+        self, pool: WorkerPool, amount: int
+    ) -> int:
+        """Limit amount by the pool's target_max_seconds_per_month."""
+        target_max_seconds_per_month: int | None = (
+            pool.limits_model.target_max_seconds_per_month
+        )
+        if target_max_seconds_per_month is None:
+            return amount
+
+        used_seconds = self.get_used_seconds(pool)
+        if used_seconds >= target_max_seconds_per_month:
+            return 0
+
+        return min(
+            amount,
+            int(
+                (target_max_seconds_per_month - used_seconds)
+                / TASK_DURATION_SECONDS
+            ),
+        )
+
     def process_scope(self, scope: Scope) -> None:
         """Perform allocation for a scope."""
         allocator = ScopeWorkerAllocator(self, scope)
@@ -112,30 +146,17 @@ class ScopeWorkerAllocator:
         self.worker_allocator = worker_allocator
         self.scope = scope
 
-    def limit_by_pool_target_max_seconds_per_month(
-        self, pool: WorkerPool, amount: int
-    ) -> int:
-        """Limit amount by the pool's target_max_seconds_per_month."""
-        target_max_seconds_per_month: int | None = (
-            pool.limits_model.target_max_seconds_per_month
-        )
-        if target_max_seconds_per_month is None:
-            return amount
-
-        used_seconds = WorkerPoolStatistics.objects.filter(
+    def get_used_seconds(self, pool: WorkerPool) -> int:
+        """Count the seconds of pool usage for the current scope this month."""
+        result = WorkerPoolTaskExecutionStatistics.objects.filter(
             worker_pool=pool,
+            scope=self.scope,
             timestamp__gte=self.worker_allocator.start_of_month,
         ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
-        if used_seconds >= target_max_seconds_per_month:
+        if result is None:
             return 0
-
-        return min(
-            amount,
-            int(
-                (target_max_seconds_per_month - used_seconds)
-                / TASK_DURATION_SECONDS
-            ),
-        )
+        else:
+            return cast(int, result)
 
     def limit_by_scope_pool_target_max_seconds_per_month(
         self, pool: WorkerPool, amount: int
@@ -155,11 +176,7 @@ class ScopeWorkerAllocator:
         if target_max_seconds_per_month is None:
             return amount
 
-        used_seconds = WorkerPoolTaskExecutionStatistics.objects.filter(
-            worker_pool=pool,
-            scope=self.scope,
-            timestamp__gte=self.worker_allocator.start_of_month,
-        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+        used_seconds = self.get_used_seconds(pool)
         if used_seconds >= target_max_seconds_per_month:
             return 0
 
@@ -191,14 +208,19 @@ class ScopeWorkerAllocator:
         )
 
         # Enforce target_max_seconds_per_month
-        amount = self.limit_by_pool_target_max_seconds_per_month(pool, amount)
+        amount = (
+            self.worker_allocator.limit_by_pool_target_max_seconds_per_month(
+                pool, amount
+            )
+        )
 
         # Enforce target_max_seconds_per_month
         amount = self.limit_by_scope_pool_target_max_seconds_per_month(
             pool, amount
         )
 
-        pool.launch_workers(amount)
+        if amount > 0:
+            pool.launch_workers(amount)
         return amount
 
     @cached_property
@@ -272,6 +294,9 @@ class ScopeWorkerAllocator:
 
         # Add instance-wide pools at the end
         pools.extend(WorkerPool.objects.filter(instance_wide=True))
+
+        # TODO: enforce that ScopeWorkerPool cannot link to instance-wide
+        # pools? Otherwise we may need to remove duplicates here
 
         return pools
 
