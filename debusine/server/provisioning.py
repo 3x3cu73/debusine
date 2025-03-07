@@ -16,11 +16,20 @@ See docs/reference/devel-blueprints/dynamic-compute.rst
 import math
 
 from celery import shared_task
+from django.db.models import Sum
+from django.utils import timezone
 
-from debusine.db.models import Scope, WorkRequest, Worker, WorkerPool
+from debusine.db.models import (
+    Scope,
+    ScopeWorkerPool,
+    WorkRequest,
+    Worker,
+    WorkerPool,
+)
+from debusine.db.models.worker_pools import WorkerPoolStatistics
 
-# TODO: Hardcoded estimation of duration for a task, until task-statistics is
-#       in place
+# TODO: Hardcoded estimation of duration for a task, until we have code to
+#       estimate the duration of future tasks based on task-statistics
 TASK_DURATION_SECONDS = 10 * 60
 
 # TODO: Hardcoded target latency for a scope, until we can read it from Scope
@@ -54,12 +63,12 @@ class NewWorkerAllocator:
     # (#326).
     #
     # The following simplifications are in place:
-    # * assume a hardcoded running time for tasks (at least until
-    #   task-statistics work is merged)
+    # * assume a hardcoded running time for tasks, until we have code to
+    #   estimate the duration of future tasks based on task-statistics
     # * assume all static workers can handle all tasks
     # * assume all workers take the same time to process a task
     # * limit cloud provisioning to amd64 workers
-    # * WorkerPoolLimits.target_max_seconds_per_month is not enforced
+    # * WorkerPoolLimits.target_max_seconds_per_month is only partly enforced
     # * ScopeWorkerPoolLimits.target_max_seconds_per_month is not enforced
 
     def __init__(self) -> None:
@@ -68,6 +77,56 @@ class NewWorkerAllocator:
         self.static_workers_count = Worker.objects.filter(
             worker_pool__isnull=True
         ).count()
+
+        self.start_of_month = timezone.now().replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+
+    def limit_by_max_active_instances(
+        self, pool: WorkerPool, amount: int
+    ) -> int:
+        """Limit amount by the max_active_instances configured in the pool."""
+        pool_limits = pool.limits_model
+        if pool_limits.max_active_instances is None:
+            return amount
+
+        current_worker_count = Worker.objects.filter(worker_pool=pool).count()
+        available = pool_limits.max_active_instances - current_worker_count
+        if available <= 0:
+            return 0
+        return min(amount, available)
+
+    def limit_by_target_max_seconds_per_month(
+        self, scope: Scope, pool: WorkerPool, amount: int
+    ) -> int:
+        """Limit amount by target_max_seconds_per_month for scope and pool."""
+        target_max_seconds_per_month: int | None = None
+        try:
+            scope_worker_pool = ScopeWorkerPool.objects.get(
+                worker_pool=pool, scope=scope
+            )
+        except ScopeWorkerPool.DoesNotExist:
+            return amount
+
+        target_max_seconds_per_month = (
+            scope_worker_pool.limits_model.target_max_seconds_per_month
+        )
+        if target_max_seconds_per_month is None:
+            return amount
+
+        used_seconds = WorkerPoolStatistics.objects.filter(
+            worker_pool=pool, timestamp__gte=self.start_of_month
+        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+        if target_max_seconds_per_month < used_seconds:
+            return 0
+
+        return min(
+            amount,
+            int(
+                (target_max_seconds_per_month - used_seconds)
+                / TASK_DURATION_SECONDS
+            ),
+        )
 
     def allocate_workers(
         self, scope: Scope, pool: WorkerPool, amount: int  # noqa: U100
@@ -83,20 +142,14 @@ class NewWorkerAllocator:
         :param amount: the amount of new workers required
         :returns: the amount of workers allocated
         """
-        pool_limits = pool.limits_model
-        current_worker_count = Worker.objects.filter(worker_pool=pool).count()
-
         # Enforce max_active_instances
-        if pool_limits.max_active_instances is not None:
-            available = pool_limits.max_active_instances - current_worker_count
-            if available <= 0:
-                return 0
-            allocate_count = min(amount, available)
-        else:
-            allocate_count = amount
+        amount = self.limit_by_max_active_instances(pool, amount)
 
-        pool.launch_workers(allocate_count)
-        return allocate_count
+        # Enforce target_max_seconds_per_month
+        amount = self.limit_by_target_max_seconds_per_month(scope, pool, amount)
+
+        pool.launch_workers(amount)
+        return amount
 
     def get_pending_task_duration(self, scope: Scope) -> int:
         """Return the number of pending tasks."""
