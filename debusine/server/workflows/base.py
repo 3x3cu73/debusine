@@ -82,7 +82,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
 
-    This is the base API for running :class:`WorkflowInstance` logic
+    This is the base API for running :class:`WorkflowInstance` logic.
     """
 
     TASK_TYPE = TaskTypes.WORKFLOW
@@ -169,11 +169,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Create the initial WorkRequest structure.
 
         This is called once, when the workflow first becomes runnable.
-        validate_input will already have been called.
+        :py:meth:`validate_input` will already have been called.
 
         This method is required to be idempotent: calling it multiple times
-        with the same argument MUST result in the same WorkRequest structure as
-        calling it once
+        with the same argument MUST result in the same
+        :py:class:`WorkRequest` structure as calling it once.
         """
 
     def callback(self, work_request: "WorkRequest") -> None:
@@ -181,15 +181,15 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Perform an orchestration step.
 
         Called with the workflow callback work request (note that this is
-        not the same as `self.work_request`) when the workflow node becomes
-        ready to execute.
+        not the same as ``self.work_request``) when the workflow node
+        becomes ready to execute.
 
-        Called with a WorkRequest of type internal/workflow to perform an
-        orchestration step triggered by a workflow callback.
+        Called with a :py:class:`WorkRequest` of type internal/workflow to
+        perform an orchestration step triggered by a workflow callback.
 
         This method is required to be idempotent: calling it multiple times
-        with the same argument MUST result in the same WorkRequest structure as
-        calling it once
+        with the same argument MUST result in the same
+        :py:class:`WorkRequest` structure as calling it once.
         """
         # Do nothing by default
 
@@ -202,21 +202,22 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         data: dict[str, Any] | None = None,
         artifact_filters: dict[str, Any] | None = None,  # noqa: U100
     ) -> None:
-        r"""
+        """
         Indicate work_request will provide an artifact.
 
         :param work_request: work request that will provide the artifact
         :param category: category of the artifact that will be provided
         :param name: name of this item in the workflow’s internal collection
         :param data: add it to the data dictionary for the event reaction
-        :param artifact_filters: for the ActionUpdateCollectionWithArtifacts to
-          allow workflows to add filtering
-        :raise LookupError: if a key in "data" starts with promise\_
+        :param artifact_filters: for the
+          :ref:`action-update-collection-with-artifacts` action, to allow
+          workflows to add filtering
+        :raise LookupError: if a key in "data" starts with ``promise_``
 
-        Create an event reaction for on_creation adding a promise: this
+        Create an event reaction for ``on_creation`` adding a promise: this
         work request will create an artifact.
 
-        Create an event reaction for on_success to update the collection
+        Create an event reaction for ``on_success`` to update the collection
         with the relevant artifact.
         """
         if data is not None:
@@ -274,7 +275,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Indicate that work_request requires input (lookup).
 
         :param work_request: for each lookup result call
-          work_request.add_dependency(promise["promise_work_request_id"])
+          ``work_request.add_dependency(promise["promise_work_request_id"])``
         :param lookup: resolve the lookup and iterate over the results
           (for PROMISES only)
         """
@@ -322,7 +323,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         Create the child if one does not already exist.
 
-        :return: new WorkRequest or existing work request.
+        :return: new or existing :py:class:`WorkRequest`.
         """
         try:
             return self.work_request.children.get(
@@ -380,8 +381,8 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     """
     Orchestrate a workflow in whatever way is appropriate.
 
-    For a workflow callback, run `callback` and mark the work request as
-    completed.  For a workflow, run `populate` and unblock workflow
+    For a workflow callback, run ``callback`` and mark the work request as
+    completed.  For a workflow, run ``populate`` and unblock workflow
     children, but leave the workflow running until all its children have
     finished.  For any other work request, raise an error.
     """

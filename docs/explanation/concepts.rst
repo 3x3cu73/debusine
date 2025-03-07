@@ -265,7 +265,8 @@ Here are some examples of possible workflows:
    Here again the set of lintian analyses to run depends on a :ref:`first
    step of comparison between the two collections <collection-derived>`.
 
-See :ref:`Workflows <workflow-reference>` for a list of available workflows.
+See :ref:`workflow-orchestration` for more on how they work, and
+:ref:`Workflows <workflow-reference>` for a list of available workflows.
 
 .. _explanation-file-stores:
 

@@ -2,7 +2,18 @@
 Tasks (internal API)
 ====================
 
-.. automodule:: debusine.tasks
+.. autoclass:: debusine.tasks.BaseTask
 
-.. automodule:: debusine.tasks.sbuild
+.. autoclass:: debusine.tasks.BaseTaskWithExecutor
 
+.. autoclass:: debusine.tasks.BaseExternalTask
+
+.. autoclass:: debusine.tasks.DefaultDynamicData
+
+.. autoclass:: debusine.tasks.ExtraRepositoryMixin
+
+.. autoclass:: debusine.tasks.RunCommandTask
+
+.. autoclass:: debusine.tasks.TaskConfigError
+
+.. autofunction:: debusine.tasks.get_environment
