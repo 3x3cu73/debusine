@@ -14,6 +14,7 @@ See docs/reference/devel-blueprints/dynamic-compute.rst
 """
 
 import math
+from functools import cached_property
 
 from celery import shared_task
 from django.db.models import Sum
@@ -55,7 +56,7 @@ def terminate_idle(minutes: int = 10) -> bool:
     return has_idle
 
 
-class NewWorkerAllocator:
+class WorkerAllocator:
     """Allocate new workers needed to handle the pending load."""
 
     # NOTE: This is a minimum viable implementation of cloud compute
@@ -96,14 +97,28 @@ class NewWorkerAllocator:
             return 0
         return min(amount, available)
 
+    def process_scope(self, scope: Scope) -> None:
+        """Perform allocation for a scope."""
+        allocator = ScopeWorkerAllocator(self, scope)
+        allocator.process_scope()
+
+
+class ScopeWorkerAllocator:
+    """Allocate new workers needed to handle the pending load of a scope."""
+
+    def __init__(self, worker_allocator: WorkerAllocator, scope: Scope) -> None:
+        """Prefetch common information from the database."""
+        self.worker_allocator = worker_allocator
+        self.scope = scope
+
     def limit_by_target_max_seconds_per_month(
-        self, scope: Scope, pool: WorkerPool, amount: int
+        self, pool: WorkerPool, amount: int
     ) -> int:
         """Limit amount by target_max_seconds_per_month for scope and pool."""
         target_max_seconds_per_month: int | None = None
         try:
             scope_worker_pool = ScopeWorkerPool.objects.get(
-                worker_pool=pool, scope=scope
+                worker_pool=pool, scope=self.scope
             )
         except ScopeWorkerPool.DoesNotExist:
             return amount
@@ -115,7 +130,8 @@ class NewWorkerAllocator:
             return amount
 
         used_seconds = WorkerPoolStatistics.objects.filter(
-            worker_pool=pool, timestamp__gte=self.start_of_month
+            worker_pool=pool,
+            timestamp__gte=self.worker_allocator.start_of_month,
         ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
         if target_max_seconds_per_month < used_seconds:
             return 0
@@ -129,7 +145,7 @@ class NewWorkerAllocator:
         )
 
     def allocate_workers(
-        self, scope: Scope, pool: WorkerPool, amount: int  # noqa: U100
+        self, pool: WorkerPool, amount: int  # noqa: U100
     ) -> int:
         """
         Allocate workers on pool for the given scope.
@@ -143,52 +159,69 @@ class NewWorkerAllocator:
         :returns: the amount of workers allocated
         """
         # Enforce max_active_instances
-        amount = self.limit_by_max_active_instances(pool, amount)
+        amount = self.worker_allocator.limit_by_max_active_instances(
+            pool, amount
+        )
 
         # Enforce target_max_seconds_per_month
-        amount = self.limit_by_target_max_seconds_per_month(scope, pool, amount)
+        amount = self.limit_by_target_max_seconds_per_month(pool, amount)
 
         pool.launch_workers(amount)
         return amount
 
-    def get_pending_task_duration(self, scope: Scope) -> int:
+    @cached_property
+    def pending_task_count(self) -> int:
         """Return the number of pending tasks."""
-        return (
-            WorkRequest.objects.filter(
-                workspace__scope=scope, task_data__host_architecture="amd64"
-            ).count()
-            * TASK_DURATION_SECONDS
-        )
+        return WorkRequest.objects.filter(
+            workspace__scope=self.scope,
+            task_data__host_architecture="amd64",
+        ).count()
 
-    def compute_workers_required(self, scope: Scope) -> int:
+    @cached_property
+    def workers_required(self) -> int:
         """
         Compute how many workers can process the scope's pending load.
 
         This computes the absolute number of workers required to process the
         scope's pending load within the expected latency targets.
         """
-        return int(
-            math.ceil(
-                self.get_pending_task_duration(scope) / TARGET_LATENCY_SECONDS
-            )
+        # If we have no pending tasks, we do not require workers
+        if (pending_tasks := self.pending_task_count) == 0:
+            return 0
+
+        # Estimated number of worker-seconds needed to run all but the last
+        # pending task.
+        pending_seconds = TASK_DURATION_SECONDS * max(pending_tasks - 1, 0)
+
+        # Each worker will contribute one second per second of work towards
+        # draining the queue.  There's no point in allocating more workers
+        # than the number of pending tasks.
+        return max(
+            1,
+            min(
+                int(math.ceil(pending_seconds / TARGET_LATENCY_SECONDS)),
+                pending_tasks,
+            ),
         )
 
-    def compute_workers_available(self, scope: Scope) -> int:
+    @cached_property
+    def workers_available(self) -> int:
         """Compute the number of workers currently available to the scope."""
         # Number of workers already available that can process the queue
-        count = self.static_workers_count
+        count = self.worker_allocator.static_workers_count
 
         # Add instance-wide pool workers
         count += Worker.objects.filter(worker_pool__instance_wide=True).count()
 
         # Add scope-assigned pool workers
         count += Worker.objects.filter(
-            worker_pool__scopeworkerpool__scope=scope
+            worker_pool__scopeworkerpool__scope=self.scope
         ).count()
 
         return count
 
-    def allocation_pools(self, scope: Scope) -> list[WorkerPool]:
+    @cached_property
+    def allocation_pools(self) -> list[WorkerPool]:
         """
         Return the list of pools that can be used to allocate workers.
 
@@ -200,9 +233,9 @@ class NewWorkerAllocator:
 
         # Add scope pools by decreasing priority
         pools.extend(
-            WorkerPool.objects.filter(scopeworkerpool__scope=scope).order_by(
-                "-scopeworkerpool__priority"
-            )
+            WorkerPool.objects.filter(
+                scopeworkerpool__scope=self.scope
+            ).order_by("-scopeworkerpool__priority")
         )
 
         # Add instance-wide pools at the end
@@ -210,13 +243,13 @@ class NewWorkerAllocator:
 
         return pools
 
-    def process_scope(self, scope: Scope) -> None:
-        """Perform allocation for a scope."""
+    def process_scope(self) -> None:
+        """Perform allocation for this scope."""
         # Number of workers required to process the queue in time
-        workers_required = self.compute_workers_required(scope)
+        workers_required = self.workers_required
 
         # Number of workers currently available
-        workers_available = self.compute_workers_available(scope)
+        workers_available = self.workers_available
 
         # If we have enough workers already, we are done
         if workers_required <= workers_available:
@@ -226,10 +259,10 @@ class NewWorkerAllocator:
         new_workers_required = workers_required - workers_available
 
         # Allocate from one pool at a time
-        for pool in self.allocation_pools(scope):
+        for pool in self.allocation_pools:
             if new_workers_required <= 0:
                 break
-            allocated = self.allocate_workers(scope, pool, new_workers_required)
+            allocated = self.allocate_workers(pool, new_workers_required)
             new_workers_required -= allocated
 
 
@@ -253,9 +286,9 @@ def create_new_workers() -> None:
     #   are 10 static workers, they'd each provision 5 from pools in this MVP,
     #   while in reality they'd need more because they're both sharing the same
     #   static workers.
-    # * see NewWorkerAllocator for more assumptions
+    # * see WorkerAllocator for more assumptions
 
-    allocator = NewWorkerAllocator()
+    allocator = WorkerAllocator()
     for scope in Scope.objects.all():
         allocator.process_scope(scope)
 

@@ -19,8 +19,8 @@ from django.utils import timezone
 from debusine.db.models import Worker, WorkerPool
 from debusine.db.playground import scenarios
 from debusine.server.provisioning import (
-    NewWorkerAllocator,
-    TASK_DURATION_SECONDS,
+    ScopeWorkerAllocator,
+    WorkerAllocator,
     create_new_workers,
     provision,
     terminate_idle,
@@ -129,8 +129,8 @@ class CreateNewWorkersTests(TestCase):
         create_new_workers()
 
 
-class NewWorkerAllocatorTests(TestCase):
-    """Test :py:class:`NewWorkerAllocator`."""
+class ScopeWorkerAllocatorTests(TestCase):
+    """Test :py:class:`WorkerAllocator`."""
 
     scenario = scenarios.DefaultContext()
 
@@ -141,10 +141,9 @@ class NewWorkerAllocatorTests(TestCase):
     # def get_pending_task_duration(self, scope: Scope) -> int:
     # def compute_workers_available(self, scope: Scope) -> int:
     # def allocation_pools(self, scope: Scope) -> list[WorkerPool]:
-    # def process_scope(self, scope: Scope) -> None:
 
     def test_compute_workers_required(self) -> None:
-        allocator = NewWorkerAllocator()
+        worker_allocator = WorkerAllocator()
         # We currently assume a task takes 10 minutes to run, and all tasks
         # need to run within an hour
         for queue_size, workers_needed in (
@@ -153,15 +152,22 @@ class NewWorkerAllocatorTests(TestCase):
             (7, 2),  # For the 7th task, we need another worker
             (12, 2),  # Two workers can do 12 tasks in an hour
         ):
-            with (
-                self.subTest(queue_size=queue_size),
-                mock.patch(
-                    "debusine.server.provisioning.NewWorkerAllocator."
-                    "get_pending_task_duration",
-                    return_value=queue_size * TASK_DURATION_SECONDS,
-                ),
-            ):
+            with self.subTest(queue_size=queue_size):
+                allocator = ScopeWorkerAllocator(
+                    worker_allocator, self.scenario.scope
+                )
+                # Calculations are based on the effort required to run all
+                # but the last pending task.
+                allocator.pending_task_count = queue_size + 1
                 self.assertEqual(
-                    allocator.compute_workers_required(self.scenario.scope),
+                    allocator.workers_required,
                     workers_needed,
                 )
+
+    # def test_process_scope(self)->None:
+    #     for required, available, npools, allocs_asked, allocs_given in (
+    #             (10, 5, 1, [5], [5]),
+    #             (10, 5, 2, [5, 2], [3, 2]),
+    #             ):
+
+    # def process_scope(self, scope: Scope) -> None:
