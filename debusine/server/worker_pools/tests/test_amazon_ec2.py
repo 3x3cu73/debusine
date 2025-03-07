@@ -23,6 +23,7 @@ from debusine.server.worker_pools.cloud_init import FilesystemSetup
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
     AWSEC2InstanceRequirements,
+    AWSEC2InstanceType,
     AWSEC2LaunchTemplate,
     MinMaxRequirements,
 )
@@ -312,33 +313,142 @@ class TestAWSEC2WorkerPool(TestCase):
             template_id = worker_pool._create_launch_template("test-image", {})
         self.assertEqual(template_id, "lt-id")
 
-    def test_create_launch_template_error(self) -> None:
+    def get_expected_create_fleet_params(
+        self,
+        template: str = "my-template",
+        instance_type: str = "spot",
+        worker_name: str = "cloud0",
+    ) -> dict[str, Any]:
+        """Get the expected parameters to create_fleet"""
+        return {
+            "SpotOptions": {},
+            "LaunchTemplateConfigs": [
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateId": template,
+                        "Version": "$Latest",
+                    },
+                }
+            ],
+            "TargetCapacitySpecification": {
+                "TotalTargetCapacity": 1,
+                "DefaultTargetCapacityType": instance_type,
+            },
+            "Type": "instant",
+            "TagSpecifications": [
+                {
+                    "ResourceType": "instance",
+                    "Tags": [{"Key": "Name", "Value": worker_name}],
+                },
+            ],
+        }
+
+    def test_create_fleet_spot(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(),
+                service_response={
+                    "Instances": [
+                        {
+                            "InstanceIds": ["i-id"],
+                        },
+                    ],
+                    "Errors": [],
+                },
+            )
+            instance_id = worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+        self.assertEqual(instance_id, "i-id")
+
+    def test_create_fleet_spot_max_price(self) -> None:
+        worker_pool = self.get_worker_pool()
+        expected_params = self.get_expected_create_fleet_params()
+        expected_params["SpotOptions"]["MaxTotalPrice"] = "0.1"
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=expected_params,
+                service_response={
+                    "Instances": [
+                        {
+                            "InstanceIds": ["i-id"],
+                        },
+                    ],
+                    "Errors": [],
+                },
+            )
+            instance_id = worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=0.1,
+            )
+        self.assertEqual(instance_id, "i-id")
+
+    def test_create_fleet_on_demand(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(
+                    instance_type="on-demand"
+                ),
+                service_response={
+                    "Instances": [
+                        {
+                            "InstanceIds": ["i-id"],
+                        },
+                    ],
+                    "Errors": [],
+                },
+            )
+            instance_id = worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceType.ON_DEMAND,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+        self.assertEqual(instance_id, "i-id")
+
+    def test_create_fleet_no_templates(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with self.assertRaisesRegex(
+            ValueError, r"No launch_template_ids were provided"
+        ):
+            worker_pool._create_fleet(
+                [],
+                AWSEC2InstanceType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+
+    def test_create_fleet_no_instances(self) -> None:
         worker_pool = self.get_worker_pool()
         with (
             stub.Stubber(worker_pool.client) as stubber,
             self.assertRaisesRegex(
-                InstanceLaunchException,
-                (
-                    r"Unable to create launch template test-image: "
-                    r".*Where is the template\?"
-                ),
+                InstanceLaunchException, r"No instances launched"
             ),
         ):
             stubber.add_response(
-                method="create_launch_template",
-                expected_params={
-                    "LaunchTemplateName": "test-image",
-                    "LaunchTemplateData": {},
-                },
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(),
                 service_response={
-                    "Warning": {
-                        "Errors": [
-                            {
-                                "Code": "ValidationError",
-                                "Message": "Where is the template?",
-                            }
-                        ]
-                    },
+                    # This should never happen... But we wouldn't want to hit
+                    # an IndexError
+                    "Instances": [],
+                    "Errors": [{}, {}],
                 },
             )
-            worker_pool._create_launch_template("test-image", {})
+            worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )

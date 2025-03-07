@@ -10,7 +10,7 @@
 """API for provisioning and managing AWS EC2 cloud workers."""
 
 from functools import lru_cache
-from typing import Any, TYPE_CHECKING, cast
+from typing import Any, Literal, TYPE_CHECKING, cast
 
 import boto3
 
@@ -24,6 +24,7 @@ from debusine.server.worker_pools.cloud_init import (
 )
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
+    AWSEC2InstanceType,
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
 )
@@ -31,10 +32,12 @@ from debusine.server.worker_pools.models import (
 if TYPE_CHECKING:
     from mypy_boto3_ec2.client import EC2Client
     from mypy_boto3_ec2.type_defs import (
+        FleetLaunchTemplateConfigRequestTypeDef,
         InstanceRequirementsRequestTypeDef,
         LaunchTemplateBlockDeviceMappingRequestTypeDef,
         LaunchTemplateTagSpecificationRequestTypeDef,
         RequestLaunchTemplateDataTypeDef,
+        SpotOptionsRequestTypeDef,
     )
 
     from debusine.db.models import Worker
@@ -43,10 +46,12 @@ if TYPE_CHECKING:
     EC2Client
 else:
     # They're all TypedDicts
+    FleetLaunchTemplateConfigRequestTypeDef = dict
     InstanceRequirementsRequestTypeDef = dict
     LaunchTemplateBlockDeviceMappingRequestTypeDef = dict
     LaunchTemplateTagSpecificationRequestTypeDef = dict
     RequestLaunchTemplateDataTypeDef = dict
+    SpotOptionsRequestTypeDef = dict
 
 
 class AWSEC2WorkerPool(
@@ -209,3 +214,54 @@ class AWSEC2WorkerPool(
             LaunchTemplateData=launch_template_data,
         )
         return response["LaunchTemplate"]["LaunchTemplateId"]
+
+    def _create_fleet(
+        self,
+        launch_template_ids: list[str],
+        instance_type: AWSEC2InstanceType,
+        worker_name: str,
+        max_spot_price_per_hour: float | None,
+    ) -> str:
+        """Create an EC2 instance using create_fleet, and return its ID."""
+        if not launch_template_ids:
+            raise ValueError("No launch_template_ids were provided")
+        launch_template_configs: list[
+            FleetLaunchTemplateConfigRequestTypeDef
+        ] = []
+        for launch_template_id in launch_template_ids:
+            launch_template_configs.append(
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateId": launch_template_id,
+                        "Version": "$Latest",
+                    },
+                }
+            )
+        spot_options: SpotOptionsRequestTypeDef = {}
+        if instance_type == AWSEC2InstanceType.SPOT and max_spot_price_per_hour:
+            spot_options["MaxTotalPrice"] = str(max_spot_price_per_hour)
+
+        response = self.client.create_fleet(
+            SpotOptions=spot_options,
+            LaunchTemplateConfigs=launch_template_configs,
+            TargetCapacitySpecification={
+                "TotalTargetCapacity": 1,
+                "DefaultTargetCapacityType": cast(
+                    Literal["on-demand", "spot"], str(instance_type)
+                ),
+            },
+            Type="instant",
+            TagSpecifications=[
+                {
+                    "ResourceType": "instance",
+                    "Tags": [{"Key": "Name", "Value": worker_name}],
+                },
+            ],
+        )
+        instance_ids = []
+        for instance in response["Instances"]:
+            instance_ids += instance["InstanceIds"]
+        if len(instance_ids) == 0:
+            raise InstanceLaunchException("No instances launched")
+        assert len(instance_ids) == 1
+        return instance_ids[0]
