@@ -27,7 +27,10 @@ from debusine.db.models import (
     Worker,
     WorkerPool,
 )
-from debusine.db.models.worker_pools import WorkerPoolStatistics
+from debusine.db.models.worker_pools import (
+    WorkerPoolStatistics,
+    WorkerPoolTaskExecutionStatistics,
+)
 
 # TODO: Hardcoded estimation of duration for a task, until we have code to
 #       estimate the duration of future tasks based on task-statistics
@@ -69,8 +72,6 @@ class WorkerAllocator:
     # * assume all static workers can handle all tasks
     # * assume all workers take the same time to process a task
     # * limit cloud provisioning to amd64 workers
-    # * WorkerPoolLimits.target_max_seconds_per_month is only partly enforced
-    # * ScopeWorkerPoolLimits.target_max_seconds_per_month is not enforced
 
     def __init__(self) -> None:
         """Prefetch common information from the database."""
@@ -111,7 +112,32 @@ class ScopeWorkerAllocator:
         self.worker_allocator = worker_allocator
         self.scope = scope
 
-    def limit_by_target_max_seconds_per_month(
+    def limit_by_pool_target_max_seconds_per_month(
+        self, pool: WorkerPool, amount: int
+    ) -> int:
+        """Limit amount by the pool's target_max_seconds_per_month."""
+        target_max_seconds_per_month: int | None = (
+            pool.limits_model.target_max_seconds_per_month
+        )
+        if target_max_seconds_per_month is None:
+            return amount
+
+        used_seconds = WorkerPoolStatistics.objects.filter(
+            worker_pool=pool,
+            timestamp__gte=self.worker_allocator.start_of_month,
+        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+        if used_seconds >= target_max_seconds_per_month:
+            return 0
+
+        return min(
+            amount,
+            int(
+                (target_max_seconds_per_month - used_seconds)
+                / TASK_DURATION_SECONDS
+            ),
+        )
+
+    def limit_by_scope_pool_target_max_seconds_per_month(
         self, pool: WorkerPool, amount: int
     ) -> int:
         """Limit amount by target_max_seconds_per_month for scope and pool."""
@@ -129,11 +155,12 @@ class ScopeWorkerAllocator:
         if target_max_seconds_per_month is None:
             return amount
 
-        used_seconds = WorkerPoolStatistics.objects.filter(
+        used_seconds = WorkerPoolTaskExecutionStatistics.objects.filter(
             worker_pool=pool,
+            scope=self.scope,
             timestamp__gte=self.worker_allocator.start_of_month,
         ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
-        if target_max_seconds_per_month < used_seconds:
+        if used_seconds >= target_max_seconds_per_month:
             return 0
 
         return min(
@@ -164,7 +191,12 @@ class ScopeWorkerAllocator:
         )
 
         # Enforce target_max_seconds_per_month
-        amount = self.limit_by_target_max_seconds_per_month(pool, amount)
+        amount = self.limit_by_pool_target_max_seconds_per_month(pool, amount)
+
+        # Enforce target_max_seconds_per_month
+        amount = self.limit_by_scope_pool_target_max_seconds_per_month(
+            pool, amount
+        )
 
         pool.launch_workers(amount)
         return amount
