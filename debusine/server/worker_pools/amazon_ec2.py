@@ -10,7 +10,7 @@
 """API for provisioning and managing AWS EC2 cloud workers."""
 
 from functools import lru_cache
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 
 import boto3
 
@@ -29,10 +29,23 @@ from debusine.server.worker_pools.models import (
 
 if TYPE_CHECKING:
     from mypy_boto3_ec2.client import EC2Client
+    from mypy_boto3_ec2.type_defs import (
+        InstanceRequirementsRequestTypeDef,
+        LaunchTemplateBlockDeviceMappingRequestTypeDef,
+        LaunchTemplateTagSpecificationRequestTypeDef,
+        RequestLaunchTemplateDataTypeDef,
+    )
 
     from debusine.db.models import Worker
 
-    EC2Client  # fake usage for vulture
+    # fake usage for vulture
+    EC2Client
+else:
+    # They're all TypedDicts
+    InstanceRequirementsRequestTypeDef = dict
+    LaunchTemplateBlockDeviceMappingRequestTypeDef = dict
+    LaunchTemplateTagSpecificationRequestTypeDef = dict
+    RequestLaunchTemplateDataTypeDef = dict
 
 
 class AWSEC2WorkerPool(
@@ -82,7 +95,7 @@ class AWSEC2WorkerPool(
             self.specifications.debian_release,
         )
         if launch_template.swap_size:
-            config.device_aliases["swap"] = "/dev/nvme1n1"
+            config.device_aliases["swap"] = "/dev/xvdb"
             config.fs_setup.append(
                 FilesystemSetup(device="swap", filesystem="swap")
             )
@@ -110,3 +123,71 @@ class AWSEC2WorkerPool(
         if image["RootDeviceType"] != "ebs":
             raise ValueError(f"Image {image_id} is not EBS-backed")
         return image["RootDeviceName"]
+
+    def _launch_template_data(
+        self, launch_template: AWSEC2LaunchTemplate, token: Token
+    ) -> RequestLaunchTemplateDataTypeDef:
+        """
+        Generate a low-level LaunchTemplateData from launch_template.
+
+        AWSEC2LaunchTemplate includes some low-level properties directly, but
+        also provides higher level abstractions.
+        """
+        block_device_mappings: list[
+            LaunchTemplateBlockDeviceMappingRequestTypeDef
+        ] = []
+        if launch_template.root_device_size:
+            block_device_mappings.append(
+                {
+                    "DeviceName": self._lookup_image_root_device_name(
+                        launch_template.ImageId
+                    ),
+                    "Ebs": {
+                        "VolumeSize": launch_template.root_device_size,
+                        "DeleteOnTermination": True,
+                        "VolumeType": "gp3",
+                    },
+                }
+            )
+        if launch_template.swap_size:
+            block_device_mappings.append(
+                {
+                    "DeviceName": "/dev/xvdb",
+                    "Ebs": {
+                        "VolumeSize": launch_template.swap_size,
+                        "DeleteOnTermination": True,
+                        "VolumeType": "gp3",
+                    },
+                },
+            )
+        cloud_init_config = self._cloud_init_config(launch_template, token)
+
+        tag_specifications: list[
+            LaunchTemplateTagSpecificationRequestTypeDef
+        ] = []
+        if launch_template.tags:
+            tag_specifications.append(
+                {
+                    "ResourceType": "instance",
+                    "Tags": [
+                        {"Key": key, "Value": value}
+                        for key, value in launch_template.tags.items()
+                    ],
+                }
+            )
+
+        data: RequestLaunchTemplateDataTypeDef = {
+            "EbsOptimized": launch_template.EbsOptimized,
+            "BlockDeviceMappings": block_device_mappings,
+            "ImageId": launch_template.ImageId,
+            "InstanceRequirements": cast(
+                InstanceRequirementsRequestTypeDef,
+                launch_template.InstanceRequirements.dict(exclude_unset=True),
+            ),
+            "UserData": cloud_init_config.as_base64_str(),
+            "SecurityGroupIds": launch_template.SecurityGroupIds,
+            "TagSpecifications": tag_specifications,
+        }
+        if launch_template.KeyName:
+            data["KeyName"] = launch_template.KeyName
+        return data

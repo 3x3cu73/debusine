@@ -9,7 +9,9 @@
 
 """Tests for AWS EC2 cloud workers."""
 
+from base64 import b64decode
 from typing import Any
+from unittest.mock import patch
 
 from botocore import stub
 
@@ -93,7 +95,7 @@ class TestAWSEC2WorkerPool(TestCase):
         launch_template = AWSEC2LaunchTemplate(
             ImageId="ec2-image",
             SecurityGroupIds=["sg-01"],
-            instance_requirements=AWSEC2InstanceRequirements(
+            InstanceRequirements=AWSEC2InstanceRequirements(
                 VCpuCount=MinMaxRequirements(Min=1),
                 MemoryMiB=MinMaxRequirements(Min=1024),
             ),
@@ -116,7 +118,7 @@ class TestAWSEC2WorkerPool(TestCase):
         config = self.get_worker_pool()._cloud_init_config(
             launch_template, token
         )
-        self.assertEqual(config.device_aliases, {"swap": "/dev/nvme1n1"})
+        self.assertEqual(config.device_aliases, {"swap": "/dev/xvdb"})
         self.assertEqual(
             config.fs_setup, [FilesystemSetup(device="swap", filesystem="swap")]
         )
@@ -184,3 +186,108 @@ class TestAWSEC2WorkerPool(TestCase):
                 },
             )
             worker_pool._lookup_image_root_device_name("test-image")
+
+    def test_launch_template_data_simple(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template()
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        # Literal copies
+        self.assertEqual(
+            launch_template_data["EbsOptimized"], launch_template.EbsOptimized
+        )
+        self.assertEqual(
+            launch_template_data["ImageId"], launch_template.ImageId
+        )
+        self.assertIsNone(launch_template.KeyName)
+        self.assertNotIn("KeyName", launch_template_data)
+        self.assertEqual(
+            launch_template_data["SecurityGroupIds"],
+            launch_template.SecurityGroupIds,
+        )
+        # More complex interpretation
+        self.assertEqual(launch_template_data["BlockDeviceMappings"], [])
+        self.assertEqual(launch_template_data["TagSpecifications"], [])
+        self.assertTrue(
+            b64decode(launch_template_data["UserData"])
+            .decode("utf-8")
+            .startswith("#cloud-config\n")
+        )
+
+    def test_launch_template_data_ssh_key(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(KeyName="my-key")
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertEqual(
+            launch_template_data["KeyName"], launch_template.KeyName
+        )
+
+    def test_launch_template_data_resize_rootfs(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(root_device_size=8)
+        worker_pool = self.get_worker_pool()
+        with patch.object(
+            worker_pool,
+            "_lookup_image_root_device_name",
+            return_value="/dev/xvda",
+        ):
+            launch_template_data = worker_pool._launch_template_data(
+                launch_template, token
+            )
+        self.assertEqual(
+            launch_template_data["BlockDeviceMappings"],
+            [
+                {
+                    "DeviceName": "/dev/xvda",
+                    "Ebs": {
+                        "VolumeSize": 8,
+                        "DeleteOnTermination": True,
+                        "VolumeType": "gp3",
+                    },
+                }
+            ],
+        )
+
+    def test_launch_template_data_with_swap(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(swap_size=8)
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertEqual(
+            launch_template_data["BlockDeviceMappings"],
+            [
+                {
+                    "DeviceName": "/dev/xvdb",
+                    "Ebs": {
+                        "VolumeSize": 8,
+                        "DeleteOnTermination": True,
+                        "VolumeType": "gp3",
+                    },
+                }
+            ],
+        )
+
+    def test_launch_template_data_with_tags(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(tags={"foo": "bar"})
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertEqual(
+            launch_template_data["TagSpecifications"],
+            [
+                {
+                    "ResourceType": "instance",
+                    "Tags": [
+                        {
+                            "Key": "foo",
+                            "Value": "bar",
+                        },
+                    ],
+                },
+            ],
+        )
