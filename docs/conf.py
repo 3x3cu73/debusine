@@ -247,7 +247,8 @@ linkcheck_anchors_ignore = [
 ]
 
 linkcheck_request_headers = {
-    # This site seems to block non-browser User-Agents, but works if we look
+    # These sites seem to block non-browser User-Agents, but work if we look
     # at least a bit like a browser.
     "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
+    "https://docs.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
 }

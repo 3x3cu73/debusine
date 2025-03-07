@@ -125,7 +125,7 @@ class CloudProvidersType(StrEnum):
 class AWSProviderAccountConfiguration(BaseAssetDataModel):
     """Non-secret configuration for an AWS account."""
 
-    region_name: str
+    region_name: str | None = None
     s3_endpoint_url: str | None = None
 
 

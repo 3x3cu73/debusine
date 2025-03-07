@@ -42,6 +42,7 @@ Build-Depends:
  python3-jwcrypto <!nocheck>,
  python3-lxml <!nocheck>,
  python3-nacl <!nocheck>,
+ python3-packaging <!nocheck>,
  python3-paramiko <!nocheck>,
  python3-prometheus-client <!nocheck>,
  python3-psutil <!nocheck>,

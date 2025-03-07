@@ -68,6 +68,7 @@ server = [
   "fabric",                         # deb: python3-fabric
   "jsonpath-rw >= 1.4.0",           # deb: python3-jsonpath-rw (>= 1.4.0)
   "jwcrypto >= 1.1.0",              # deb: python3-jwcrypto (>= 1.1.0)
+  "packaging",                      # deb: python3-packaging
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
@@ -180,6 +181,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "jwcrypto.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "packaging.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

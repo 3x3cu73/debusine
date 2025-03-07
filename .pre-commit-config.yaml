@@ -94,6 +94,7 @@ repos:
           - jsonpath-rw
           - jwcrypto
           - lxml
+          - packaging
           - paramiko
           - prometheus-client
           - psycopg2
