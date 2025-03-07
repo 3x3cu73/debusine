@@ -22,6 +22,7 @@ from debusine.server.worker_pools.cloud_init import (
     FilesystemSetup,
     worker_bootstrap_cloud_init,
 )
+from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
@@ -191,3 +192,20 @@ class AWSEC2WorkerPool(
         if launch_template.KeyName:
             data["KeyName"] = launch_template.KeyName
         return data
+
+    def _create_launch_template(
+        self,
+        name: str,
+        launch_template_data: RequestLaunchTemplateDataTypeDef,
+    ) -> str:
+        """
+        Create an EC2 Launch template, and return its ID.
+
+        We have to create server-side named templates, to be able to pass
+        UserData: https://github.com/aws/aws-sdk/issues/528
+        """
+        response = self.client.create_launch_template(
+            LaunchTemplateName=name,
+            LaunchTemplateData=launch_template_data,
+        )
+        return response["LaunchTemplate"]["LaunchTemplateId"]

@@ -20,6 +20,7 @@ from debusine.db.context import context
 from debusine.db.models import Asset, WorkerPool
 from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
 from debusine.server.worker_pools.cloud_init import FilesystemSetup
+from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
     AWSEC2InstanceRequirements,
     AWSEC2LaunchTemplate,
@@ -291,3 +292,53 @@ class TestAWSEC2WorkerPool(TestCase):
                 },
             ],
         )
+
+    def test_create_launch_template(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="create_launch_template",
+                expected_params={
+                    "LaunchTemplateName": "test-image",
+                    "LaunchTemplateData": {},
+                },
+                service_response={
+                    "LaunchTemplate": {
+                        "LaunchTemplateId": "lt-id",
+                        "LaunchTemplateName": "test-image",
+                    },
+                },
+            )
+            template_id = worker_pool._create_launch_template("test-image", {})
+        self.assertEqual(template_id, "lt-id")
+
+    def test_create_launch_template_error(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                InstanceLaunchException,
+                (
+                    r"Unable to create launch template test-image: "
+                    r".*Where is the template\?"
+                ),
+            ),
+        ):
+            stubber.add_response(
+                method="create_launch_template",
+                expected_params={
+                    "LaunchTemplateName": "test-image",
+                    "LaunchTemplateData": {},
+                },
+                service_response={
+                    "Warning": {
+                        "Errors": [
+                            {
+                                "Code": "ValidationError",
+                                "Message": "Where is the template?",
+                            }
+                        ]
+                    },
+                },
+            )
+            worker_pool._create_launch_template("test-image", {})
