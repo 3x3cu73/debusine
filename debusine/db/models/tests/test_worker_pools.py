@@ -9,6 +9,10 @@
 
 """Unit tests for the worker pool models."""
 
+from unittest.mock import PropertyMock, patch
+
+from django.db import IntegrityError
+
 from debusine.assets import (
     HetznerProviderAccountConfiguration,
     HetznerProviderAccountCredentials,
@@ -135,6 +139,18 @@ class WorkerPoolTests(TestCase):
             ).count(),
             3,
         )
+
+    def test_launch_workers_integrity_error(self) -> None:
+        """Exercise the branch from transaction.atomic() to exit."""
+        with (
+            patch.object(
+                WorkerPool, "provider_interface", new_callable=PropertyMock
+            ) as provider_interface,
+            self.assertRaises(IntegrityError),
+        ):
+            provider_interface.side_effect = IntegrityError
+            worker_pool = self.playground.create_worker_pool()
+            worker_pool.launch_workers(1)
 
     def test_launch_workers_preexisting(self) -> None:
         worker_pool = self.playground.create_worker_pool()
