@@ -106,8 +106,19 @@ class WorkerPool(models.Model):
         if available < count:
             Worker.objects.create_pool_members(self, count - available)
 
-        for worker in self.workers_stopped.order_by("name")[:count]:
-            self.provider_interface.launch_worker(worker)
+        launched = 0
+        while launched < count:
+            with transaction.atomic():
+                worker = (
+                    self.workers_stopped.select_for_update(skip_locked=True)
+                    .order_by("name")
+                    .first()
+                )
+                if worker is None:  # pragma: no cover
+                    # Locked or deleted since we expanded the pool, above
+                    return
+                self.provider_interface.launch_worker(worker)
+                launched += 1
 
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the specified worker instance."""
