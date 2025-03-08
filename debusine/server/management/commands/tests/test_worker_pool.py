@@ -321,6 +321,68 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
         data = yaml.safe_load(stdout)
         self.assertEqual(data, expected_data)
 
+    def test_launch(self) -> None:
+        pool = self.playground.create_worker_pool()
+        stdout, stderr, exit_code = call_command(
+            "worker_pool",
+            "launch",
+            pool.name,
+            "2",
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(
+            pool.workers_running.filter(
+                worker_pool_data__launched=True
+            ).count(),
+            2,
+        )
+
+    def test_terminate(self) -> None:
+        pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=pool)
+        worker.worker_pool_data = {"launched": True}
+        worker.save()
+        self.assertIsNotNone(worker.instance_created_at)
+
+        stdout, stderr, exit_code = call_command(
+            "worker_pool",
+            "terminate",
+            worker.name,
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        worker.refresh_from_db()
+        self.assertIsNone(worker.instance_created_at)
+        self.assertIsNone(worker.worker_pool_data)
+
+    def test_terminate_non_pool_worker(self) -> None:
+        worker = self.playground.create_worker()
+        with self.assertRaisesRegex(
+            CommandError, r"Worker 'computer-lan' is not a member of a pool\."
+        ):
+            call_command(
+                "worker_pool",
+                "terminate",
+                worker.name,
+            )
+
+    def test_terminate_unknown_worker(self) -> None:
+        with self.assertRaisesRegex(
+            CommandError, r"Worker 'unknown' not found"
+        ):
+            call_command(
+                "worker_pool",
+                "terminate",
+                "unknown",
+            )
+
     def test_unexpected_action(self) -> None:
         command = Command()
 
