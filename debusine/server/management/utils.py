@@ -22,7 +22,7 @@ from django.db.models import QuerySet
 from rich.table import Table
 
 from debusine.assets.models import AssetCategory
-from debusine.db.models import Asset
+from debusine.db.models import Asset, WorkerPool
 from debusine.db.models.assets import AssetUsageRole
 
 
@@ -333,4 +333,29 @@ class AssetUsageRoles(Printer):
                 asset_usage_role.resource.workspace.name,
                 asset_usage_role.group.name,
                 asset_usage_role.role,
+            ]
+
+
+class WorkerPools(Printer):
+    """Display a queryset of worker_pools."""
+
+    columns = [
+        Column("name", "Name"),
+        Column("provider_account", "Provider Account"),
+        Column("enabled", "Enabled"),
+        Column("specifications", "Specifications"),
+        Column("limits", "Limits"),
+    ]
+
+    def rows(
+        self, qs: QuerySet[WorkerPool]
+    ) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for worker_pool in qs.order_by("id"):
+            yield [
+                worker_pool.name,
+                worker_pool.provider_account.data["name"],
+                worker_pool.enabled,
+                sort_keys(worker_pool.specifications),
+                sort_keys(worker_pool.limits),
             ]

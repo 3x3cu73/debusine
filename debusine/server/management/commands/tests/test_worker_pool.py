@@ -16,10 +16,13 @@ import yaml
 from django.core.management.base import CommandError
 from django.test import override_settings
 
-from debusine.assets import DummyProviderAccountData
+from debusine.assets import CloudProvidersType, DummyProviderAccountData
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Worker, WorkerPool
 from debusine.django.management.tests import call_command
+from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.server.management.commands.worker_pool import Command
+from debusine.server.management.utils import sort_keys
 from debusine.server.worker_pools import (
     DummyWorkerPool,
     DummyWorkerPoolSpecification,
@@ -29,7 +32,7 @@ from debusine.test.django import TestCase
 
 
 @override_settings(LANGUAGE_CODE="en-us")
-class WorkerPoolCommandTests(TestCase):
+class WorkerPoolCommandTests(TabularOutputTests, TestCase):
     """Tests for the `worker_pool` command."""
 
     def test_create_defaults_from_stdin(self) -> None:
@@ -251,6 +254,72 @@ class WorkerPoolCommandTests(TestCase):
 
         pool.refresh_from_db()
         self.assertFalse(pool.enabled)
+
+    def test_list(self) -> None:
+        dummy_provider = self.playground.create_cloud_provider_account_asset(
+            name="dummy"
+        )
+        aws_provider = self.playground.create_cloud_provider_account_asset(
+            name="aws", cloud_provider=CloudProvidersType.AWS
+        )
+        pools = [
+            self.playground.create_worker_pool(
+                name="dummy", provider_account=dummy_provider
+            ),
+            self.playground.create_worker_pool(
+                name="aws", provider_account=aws_provider
+            ),
+        ]
+        expected_data = [
+            {
+                "name": pool.name,
+                "provider_account": pool.provider_account.data["name"],
+                "enabled": pool.enabled,
+                "specifications": sort_keys(
+                    model_to_json_serializable_dict(
+                        pool.specifications_model, exclude_unset=True
+                    )
+                ),
+                "limits": sort_keys(
+                    model_to_json_serializable_dict(
+                        pool.limits_model, exclude_unset=True
+                    )
+                ),
+            }
+            for pool in pools
+        ]
+
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command("worker_pool", "list")
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            output.col(0), [expected["name"] for expected in expected_data]
+        )
+        self.assertEqual(
+            output.col(1),
+            [expected["provider_account"] for expected in expected_data],
+        )
+        self.assertEqual(
+            output.col(2),
+            [str(expected["enabled"]) for expected in expected_data],
+        )
+        self.maxDiff = None
+        self.assertEqual(
+            output.col(3),
+            [str(expected["specifications"]) for expected in expected_data],
+        )
+        self.assertEqual(
+            output.col(4),
+            [str(expected["limits"]) for expected in expected_data],
+        )
+
+        stdout, stderr, exit_code = call_command(
+            "worker_pool", "list", "--yaml"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(stderr, "")
+        data = yaml.safe_load(stdout)
+        self.assertEqual(data, expected_data)
 
     def test_unexpected_action(self) -> None:
         command = Command()

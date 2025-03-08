@@ -21,6 +21,7 @@ from django.utils import timezone
 from debusine.assets.models import AssetCategory
 from debusine.db.models import Asset, Worker, WorkerPool
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.utils import WorkerPools
 from debusine.server.worker_pools.models import WorkerPoolLimits
 
 
@@ -118,6 +119,11 @@ class Command(DebusineBaseCommand):
         disable = subparsers.add_parser("disable", help="Disable a worker pool")
         disable.add_argument(
             "worker_pool", help="Name", type=self.get_worker_pool
+        )
+
+        list_ = subparsers.add_parser("list", help="List worker pools")
+        list_.add_argument(
+            "--yaml", action="store_true", help="Machine readable YAML output"
         )
 
     def cleanup_arguments(self, *args: Any, **options: Any) -> None:
@@ -226,6 +232,16 @@ class Command(DebusineBaseCommand):
         """Disable a worker pool."""
         worker_pool.enabled = False
         worker_pool.save()
+        raise SystemExit(0)
+
+    def handle_list(
+        self,
+        yaml: bool,
+        **options: Any,
+    ) -> NoReturn:
+        """List worker_pools."""
+        worker_pools = WorkerPool.objects.all()
+        WorkerPools(yaml).print(worker_pools, self.stdout)
         raise SystemExit(0)
 
     def handle(self, *args: Any, **options: Any) -> NoReturn:
