@@ -1123,16 +1123,19 @@ class Playground(ArtifactPlayground):
         self,
         data: CloudProviderAccountData | None = None,
         cloud_provider: CloudProvidersType | None = None,
+        name: str | None = None,
         workspace: Workspace | None = None,
         created_by: User | None = None,
         created_by_work_request: WorkRequest | None = None,
     ) -> Asset:
         """Create a debusine:cloud-provider-account asset."""
         if data is None:
+            if name is None:
+                name = "test"
             match cloud_provider:
                 case CloudProvidersType.AWS:
                     data = AWSProviderAccountData(
-                        name="test",
+                        name=name,
                         configuration=AWSProviderAccountConfiguration(
                             region_name="test-region"
                         ),
@@ -1142,7 +1145,7 @@ class Playground(ArtifactPlayground):
                         ),
                     )
                 case _:
-                    data = DummyProviderAccountData(name="test")
+                    data = DummyProviderAccountData(name=name)
         return self.create_asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
             data=data,
