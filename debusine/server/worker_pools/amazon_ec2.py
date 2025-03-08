@@ -120,7 +120,10 @@ class AWSEC2WorkerPool(
 
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the cloud worker specified."""
-        raise NotImplementedError("There is no implementation, yet!")
+        self._terminate_existing_instances(worker.worker_pool_data)
+        worker.worker_pool_data = {}
+        worker.instance_created_at = None
+        worker.save()
 
     def _make_client(
         self, provider_account_data: AWSProviderAccountData

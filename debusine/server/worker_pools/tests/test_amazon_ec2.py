@@ -544,3 +544,22 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertEqual(worker.worker_pool_data, {"instance-id": "instance-1"})
         assert worker.token
         self.assertTrue(worker.token.enabled)
+
+    def test_terminate_worker(self) -> None:
+        worker_pool = self.get_worker_pool()
+        worker = self.playground.create_worker(
+            worker_pool=worker_pool.worker_pool
+        )
+        worker.worker_pool_data = {"instance-id": "instance-1"}
+        worker.save()
+
+        with patch.object(
+            worker_pool, "_terminate_existing_instances"
+        ) as terminate_existing_instances:
+            worker_pool.terminate_worker(worker)
+
+        terminate_existing_instances.assert_called_once_with(
+            {"instance-id": "instance-1"}
+        )
+        self.assertIsNone(worker.instance_created_at)
+        self.assertEqual(worker.worker_pool_data, {})
