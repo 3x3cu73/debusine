@@ -104,6 +104,26 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         return launch_template.copy(update=kwargs)
 
+    def test_terminate_existing_instances(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="terminate_instances",
+                expected_params={
+                    "InstanceIds": ["instance-1"],
+                },
+                service_response={},
+            )
+            worker_pool._terminate_existing_instances(
+                {"instance-id": "instance-1"}
+            )
+
+    def test_terminate_existing_instances_noop(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client):
+            worker_pool._terminate_existing_instances(None)
+            worker_pool._terminate_existing_instances({})
+
     def test_cloud_init_config_simple(self) -> None:
         token = self.playground.create_bare_token()
         config = self.get_worker_pool()._cloud_init_config(
@@ -452,3 +472,75 @@ class TestAWSEC2WorkerPool(TestCase):
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
+
+    def test_launch_worker(self) -> None:
+        worker_pool = self.get_worker_pool()
+        specs = worker_pool.specifications
+        launch_template = self.launch_template()
+        specs.launch_templates = [launch_template]
+        worker = self.playground.create_worker(
+            worker_pool=worker_pool.worker_pool
+        )
+        worker.worker_pool_data = {"random-data": "foo"}
+        worker.instance_created_at = None
+        worker.save()
+        old_token = worker.token
+
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            patch.object(
+                worker_pool, "_launch_template_data", return_value=object()
+            ) as launch_template_data,
+            patch.object(
+                worker_pool,
+                "_create_launch_template",
+                return_value="template-1",
+            ) as create_launch_template,
+            patch.object(
+                worker_pool, "_create_fleet", return_value="instance-1"
+            ) as create_fleet,
+            patch.object(
+                worker_pool, "_terminate_existing_instances"
+            ) as terminate_existing_instances,
+        ):
+            stubber.add_client_error(
+                method="delete_launch_template",
+                expected_params={
+                    "LaunchTemplateName": f"debusine_worker_{worker.name}_0",
+                },
+                service_error_code="NotFoundException",
+                service_message=(
+                    f"The specified launch template, with template name "
+                    f"debusine_worker_{worker.name}_0, does not exist."
+                ),
+            )
+            stubber.add_response(
+                method="delete_launch_template",
+                expected_params={
+                    "LaunchTemplateId": "template-1",
+                },
+                service_response={},
+            )
+            worker_pool.launch_worker(worker)
+
+        self.assertNotEqual(old_token, worker.token)
+        launch_template_data.assert_called_once_with(
+            launch_template, worker.token
+        )
+        create_launch_template.assert_called_once_with(
+            f"debusine_worker_{worker.name}_0",
+            launch_template_data.return_value,
+        )
+        create_fleet.assert_called_once_with(
+            ["template-1"],
+            instance_type=specs.instance_type,
+            worker_name=worker.name,
+            max_spot_price_per_hour=specs.max_spot_price_per_hour,
+        )
+        terminate_existing_instances.assert_called_once_with(
+            {"random-data": "foo"}
+        )
+        self.assertIsNotNone(worker.instance_created_at)
+        self.assertEqual(worker.worker_pool_data, {"instance-id": "instance-1"})
+        assert worker.token
+        self.assertTrue(worker.token.enabled)

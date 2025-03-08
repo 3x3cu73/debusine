@@ -13,6 +13,9 @@ from functools import lru_cache
 from typing import Any, Literal, TYPE_CHECKING, cast
 
 import boto3
+from botocore.exceptions import ClientError
+from django.db import transaction
+from django.utils import timezone
 
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.db.models import Token
@@ -71,7 +74,49 @@ class AWSEC2WorkerPool(
 
     def launch_worker(self, worker: "Worker") -> None:
         """Launch a cloud worker using worker."""
-        raise NotImplementedError("There is no implementation, yet!")
+        with transaction.atomic():
+            old_token = worker.token
+            token = worker.token = Token.objects.create()
+            worker.save()
+            assert old_token
+            old_token.delete()
+
+        specs = self.specifications
+        launch_template_ids = []
+        try:
+            # We support multiple templates, to allow finding the cheapest
+            # instance even if different instances require different
+            # configuration
+            for id_, launch_template in enumerate(specs.launch_templates):
+                name = f"debusine_worker_{worker.name}_{id_}"
+                try:
+                    # If there was a left-over template from before, delete it
+                    self.client.delete_launch_template(LaunchTemplateName=name)
+                except ClientError:
+                    pass
+                launch_template_ids.append(
+                    self._create_launch_template(
+                        name,
+                        self._launch_template_data(launch_template, token),
+                    )
+                )
+            instance_id = self._create_fleet(
+                launch_template_ids,
+                instance_type=specs.instance_type,
+                worker_name=worker.name,
+                max_spot_price_per_hour=specs.max_spot_price_per_hour,
+            )
+        finally:
+            for template_id in launch_template_ids:
+                self.client.delete_launch_template(LaunchTemplateId=template_id)
+
+        self._terminate_existing_instances(worker.worker_pool_data)
+
+        with transaction.atomic():
+            token.enable()
+            worker.instance_created_at = timezone.now()
+            worker.worker_pool_data = {"instance-id": instance_id}
+            worker.save()
 
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the cloud worker specified."""
@@ -90,6 +135,15 @@ class AWSEC2WorkerPool(
                 provider_account_data.credentials.secret_access_key
             ),
         )
+
+    def _terminate_existing_instances(
+        self, worker_pool_data: dict[str, Any] | None
+    ) -> None:
+        """If worker_pool_data references an instance-id, terminate it."""
+        if worker_pool_data is None:
+            return
+        if existing_instance := worker_pool_data.get("instance-id", None):
+            self.client.terminate_instances(InstanceIds=[existing_instance])
 
     def _cloud_init_config(
         self, launch_template: AWSEC2LaunchTemplate, token: Token
