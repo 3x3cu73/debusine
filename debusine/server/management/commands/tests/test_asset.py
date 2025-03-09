@@ -331,7 +331,6 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
         self.assertEqual(
             output.col(2), [expected["workspace"] for expected in expected_data]
         )
-        self.maxDiff = None
         self.assertEqual(
             output.col(3), [str(expected["data"]) for expected in expected_data]
         )

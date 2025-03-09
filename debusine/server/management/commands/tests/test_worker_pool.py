@@ -303,7 +303,6 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
             output.col(2),
             [str(expected["enabled"]) for expected in expected_data],
         )
-        self.maxDiff = None
         self.assertEqual(
             output.col(3),
             [str(expected["specifications"]) for expected in expected_data],
