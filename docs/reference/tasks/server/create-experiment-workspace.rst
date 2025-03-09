@@ -32,3 +32,7 @@ delay.  It creates a new ephemeral group (or looks up an existing one, if
 ``owner_group`` is set), and assigns the ``OWNER`` role for the new
 workspace to that group.  Finally, it copies the specified workflow
 templates to the new workspace.
+
+If the task creates an ephemeral group, it adds the user who created the
+task to the group with group administration permissions, in order that they
+can manage its membership.
