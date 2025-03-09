@@ -21,6 +21,7 @@ from django.utils import timezone
 from debusine.assets.models import AssetCategory
 from debusine.db.models import Asset, Worker, WorkerPool
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.utils import WorkerPools
 from debusine.server.worker_pools.models import WorkerPoolLimits
 
 
@@ -120,6 +121,26 @@ class Command(DebusineBaseCommand):
             "worker_pool", help="Name", type=self.get_worker_pool
         )
 
+        list_ = subparsers.add_parser("list", help="List worker pools")
+        list_.add_argument(
+            "--yaml", action="store_true", help="Machine readable YAML output"
+        )
+
+        launch = subparsers.add_parser("launch", help="Launch workers")
+        launch.add_argument(
+            "worker_pool", help="Name", type=self.get_worker_pool
+        )
+        launch.add_argument(
+            "count", type=int, help="Number of workers to launch."
+        )
+
+        terminate = subparsers.add_parser(
+            "terminate", help="Terminate a pool worker"
+        )
+        terminate.add_argument(
+            "worker", help="Worker Name", type=self.get_worker
+        )
+
     def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """Clean up objects created by parsing arguments."""
         for opt in ["specifications", "limits"]:
@@ -143,6 +164,13 @@ class Command(DebusineBaseCommand):
             return WorkerPool.objects.get(name=name)
         except WorkerPool.DoesNotExist:
             raise CommandError(f"Worker Pool {name!r} not found", returncode=3)
+
+    def get_worker(self, name: str) -> Worker:
+        """Look up a worker by name."""
+        try:
+            return Worker.objects.get(name=name)
+        except Worker.DoesNotExist:
+            raise CommandError(f"Worker {name!r} not found", returncode=3)
 
     def split_comma_separated_str(self, combined: str) -> list[str]:
         """Split a comma-separated command line parameter."""
@@ -226,6 +254,33 @@ class Command(DebusineBaseCommand):
         """Disable a worker pool."""
         worker_pool.enabled = False
         worker_pool.save()
+        raise SystemExit(0)
+
+    def handle_list(
+        self,
+        yaml: bool,
+        **options: Any,
+    ) -> NoReturn:
+        """List worker_pools."""
+        worker_pools = WorkerPool.objects.all()
+        WorkerPools(yaml).print(worker_pools, self.stdout)
+        raise SystemExit(0)
+
+    def handle_launch(
+        self, *, worker_pool: WorkerPool, count: int, **options: Any
+    ) -> NoReturn:
+        """Launch workers in a pool."""
+        worker_pool.launch_workers(count)
+        raise SystemExit(0)
+
+    def handle_terminate(self, *, worker: Worker, **options: Any) -> NoReturn:
+        """Terminate a worker in a pool."""
+        if not worker.worker_pool:
+            raise CommandError(
+                f"Worker {worker.name!r} is not a member of a pool.",
+                returncode=3,
+            )
+        worker.worker_pool.terminate_worker(worker)
         raise SystemExit(0)
 
     def handle(self, *args: Any, **options: Any) -> NoReturn:

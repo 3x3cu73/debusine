@@ -554,12 +554,12 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_cloud_provider_account_asset_aws(self) -> None:
         playground = Playground()
         asset = playground.create_cloud_provider_account_asset(
-            cloud_provider=CloudProvidersType.AWS
+            name="aws-test", cloud_provider=CloudProvidersType.AWS
         )
         self.assertEqual(
             asset.data,
             AWSProviderAccountData(
-                name="test",
+                name="aws-test",
                 configuration=AWSProviderAccountConfiguration(
                     region_name="test-region"
                 ),
