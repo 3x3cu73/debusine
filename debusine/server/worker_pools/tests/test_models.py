@@ -9,7 +9,7 @@
 
 """Test the Worker Pool models."""
 
-from unittest import TestCase
+from django.test import SimpleTestCase
 
 from debusine.server.worker_pools import (
     DummyWorkerPoolSpecification,
@@ -17,7 +17,7 @@ from debusine.server.worker_pools import (
 )
 
 
-class TestWorkerPoolSpecifications(TestCase):
+class TestWorkerPoolSpecifications(SimpleTestCase):
     """Tests for WorkerPoolSpecifications."""
 
     def test_worker_pool_specifications_model(self) -> None:
