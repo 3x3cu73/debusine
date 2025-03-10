@@ -484,7 +484,6 @@ class TestAWSEC2WorkerPool(TestCase):
         worker.worker_pool_data = {"random-data": "foo"}
         worker.instance_created_at = None
         worker.save()
-        old_token = worker.token
 
         with (
             stub.Stubber(worker_pool.client) as stubber,
@@ -523,7 +522,6 @@ class TestAWSEC2WorkerPool(TestCase):
             )
             worker_pool.launch_worker(worker)
 
-        self.assertNotEqual(old_token, worker.token)
         launch_template_data.assert_called_once_with(
             launch_template, worker.token
         )

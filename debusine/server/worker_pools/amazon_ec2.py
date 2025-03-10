@@ -73,11 +73,7 @@ class AWSEC2WorkerPool(
 
     def launch_worker(self, worker: "Worker") -> None:
         """Launch a cloud worker using worker."""
-        old_token = worker.token
-        token = worker.token = Token.objects.create()
-        worker.save()
-        assert old_token
-        old_token.delete()
+        assert worker.token
 
         specs = self.specifications
         launch_template_ids = []
@@ -95,7 +91,9 @@ class AWSEC2WorkerPool(
                 launch_template_ids.append(
                     self._create_launch_template(
                         name,
-                        self._launch_template_data(launch_template, token),
+                        self._launch_template_data(
+                            launch_template, worker.token
+                        ),
                     )
                 )
             instance_id = self._create_fleet(
@@ -110,7 +108,6 @@ class AWSEC2WorkerPool(
 
         self._terminate_existing_instances(worker.worker_pool_data)
 
-        token.enable()
         worker.instance_created_at = timezone.now()
         worker.worker_pool_data = {"instance-id": instance_id}
         worker.save()

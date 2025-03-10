@@ -131,6 +131,10 @@ class WorkerPoolTests(TestCase):
         worker_pool = self.playground.create_worker_pool()
         # Create one pre-existing worker
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
+        worker = worker_pool.worker_set.first()
+        assert worker and worker.token
+        old_token = worker.token
+
         worker_pool.launch_workers(3)
         self.assertEqual(worker_pool.worker_set.count(), 3)
         self.assertEqual(
@@ -139,6 +143,10 @@ class WorkerPoolTests(TestCase):
             ).count(),
             3,
         )
+
+        worker.refresh_from_db()
+        self.assertNotEqual(old_token, worker.token)
+        self.assertTrue(worker.token.enabled)
 
     def test_launch_workers_integrity_error(self) -> None:
         """Exercise the branch from transaction.atomic() to exit."""
