@@ -14,6 +14,7 @@ from typing import Any
 from unittest.mock import patch
 
 from botocore import stub
+from botocore.exceptions import ClientError
 
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.db.context import context
@@ -123,6 +124,41 @@ class TestAWSEC2WorkerPool(TestCase):
         with stub.Stubber(worker_pool.client):
             worker_pool._terminate_existing_instances(None)
             worker_pool._terminate_existing_instances({})
+
+    def test_terminate_existing_instances_missing(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_client_error(
+                method="terminate_instances",
+                expected_params={
+                    "InstanceIds": ["instance-1"],
+                },
+                service_error_code="InvalidInstanceID.NotFound",
+                service_message="The instance ID 'instance-1' does not exist",
+            )
+            worker_pool._terminate_existing_instances(
+                {"instance-id": "instance-1"}
+            )
+
+    def test_terminate_existing_instances_unexpected_failure(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                ClientError, r"Some entirely unexpected failure"
+            ),
+        ):
+            stubber.add_client_error(
+                method="terminate_instances",
+                expected_params={
+                    "InstanceIds": ["instance-1"],
+                },
+                service_error_code="InternalFailure",
+                service_message="Some entirely unexpected failure",
+            )
+            worker_pool._terminate_existing_instances(
+                {"instance-id": "instance-1"}
+            )
 
     def test_cloud_init_config_simple(self) -> None:
         token = self.playground.create_bare_token()

@@ -136,11 +136,21 @@ class AWSEC2WorkerPool(
     def _terminate_existing_instances(
         self, worker_pool_data: dict[str, Any] | None
     ) -> None:
-        """If worker_pool_data references an instance-id, terminate it."""
+        """
+        If worker_pool_data references an instance-id, terminate it.
+
+        We are often working with spot instances that vanish unexpectedly, just
+        ignore failures for unknown instances.
+        """
         if worker_pool_data is None:
             return
         if existing_instance := worker_pool_data.get("instance-id", None):
-            self.client.terminate_instances(InstanceIds=[existing_instance])
+            try:
+                self.client.terminate_instances(InstanceIds=[existing_instance])
+            except ClientError as e:
+                if e.response["Error"]["Code"] == "InvalidInstanceID.NotFound":
+                    return
+                raise
 
     def _cloud_init_config(
         self, launch_template: AWSEC2LaunchTemplate, token: Token
