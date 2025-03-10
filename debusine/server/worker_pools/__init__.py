@@ -16,9 +16,12 @@ from debusine.server.worker_pools.base import (
 from debusine.server.worker_pools.dummy import DummyWorkerPool
 from debusine.server.worker_pools.models import (
     AWSEC2InstanceMarketType,
+    AWSEC2InstanceRequirements,
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
+    AWSInstanceRequirementFilterEnum,
     DummyWorkerPoolSpecification,
+    MinMaxRequirements,
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
@@ -27,11 +30,14 @@ from debusine.server.worker_pools.models import (
 
 __all__ = [
     "AWSEC2InstanceMarketType",
+    "AWSEC2InstanceRequirements",
     "AWSEC2LaunchTemplate",
     "AWSEC2WorkerPool",
     "AWSEC2WorkerPoolSpecification",
+    "AWSInstanceRequirementFilterEnum",
     "DummyWorkerPool",
     "DummyWorkerPoolSpecification",
+    "MinMaxRequirements",
     "ScopeWorkerPoolLimits",
     "WorkerPoolInterface",
     "WorkerPoolLimits",
