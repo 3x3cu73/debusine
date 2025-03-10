@@ -98,10 +98,7 @@ class TestAWSEC2WorkerPool(TestCase):
         launch_template = AWSEC2LaunchTemplate(
             ImageId="ec2-image",
             SecurityGroupIds=["sg-01"],
-            InstanceRequirements=AWSEC2InstanceRequirements(
-                VCpuCount=MinMaxRequirements(Min=1),
-                MemoryMiB=MinMaxRequirements(Min=1024),
-            ),
+            InstanceType="t3a.medium",
         )
         return launch_template.copy(update=kwargs)
 
@@ -258,6 +255,10 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertEqual(
             launch_template_data["ImageId"], launch_template.ImageId
         )
+        self.assertEqual(
+            launch_template_data["InstanceType"], launch_template.InstanceType
+        )
+        self.assertNotIn("InstanceRequirements", launch_template_data)
         self.assertIsNone(launch_template.KeyName)
         self.assertNotIn("KeyName", launch_template_data)
         self.assertEqual(
@@ -271,6 +272,25 @@ class TestAWSEC2WorkerPool(TestCase):
             b64decode(launch_template_data["UserData"])
             .decode("utf-8")
             .startswith("#cloud-config\n")
+        )
+
+    def test_launch_template_data_instance_requirements(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(
+            InstanceType=None,
+            InstanceRequirements=AWSEC2InstanceRequirements(
+                VCpuCount=MinMaxRequirements(Min=1),
+                MemoryMiB=MinMaxRequirements(Min=1024),
+            ),
+        )
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertNotIn("InstanceType", launch_template_data)
+        assert launch_template.InstanceRequirements
+        self.assertEqual(
+            launch_template_data["InstanceRequirements"],
+            launch_template.InstanceRequirements.dict(exclude_unset=True),
         )
 
     def test_launch_template_data_ssh_key(self) -> None:

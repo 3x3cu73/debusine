@@ -148,11 +148,30 @@ class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     ImageId: str
     KeyName: str | None = None
     SecurityGroupIds: list[str]
-    InstanceRequirements: AWSEC2InstanceRequirements
+    InstanceType: str | None = None
+    InstanceRequirements: AWSEC2InstanceRequirements | None = None
     # In GiB:
     root_device_size: int | None = None
     swap_size: int | None = None
     tags: dict[str, str] = {}
+
+    @pydantic.root_validator(pre=True)
+    @classmethod
+    def instance_type_or_requirements(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Only one of InstanceType or InstanceRequirements is specified."""
+        type_defined = values.get("InstanceType") is not None
+        req_defined = values.get("InstanceRequirements") is not None
+        if type_defined and req_defined:
+            raise ValueError(
+                "If InstanceType is specified, InstanceRequirements cannot be"
+            )
+        if not type_defined and not req_defined:
+            raise ValueError(
+                "InstanceType or InstanceRequirements must be specified"
+            )
+        return values
 
 
 class AWSEC2WorkerPoolSpecification(

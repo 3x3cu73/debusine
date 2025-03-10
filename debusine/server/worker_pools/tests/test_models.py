@@ -32,6 +32,18 @@ class TestWorkerPoolSpecifications(SimpleTestCase):
 class TestAWSEC2LaunchTemplate(SimpleTestCase):
     """Tests for AWSEC2LaunchTemplate."""
 
+    def test_no_instance_type_spec(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"InstanceType or InstanceRequirements must be specified",
+        ):
+            AWSEC2LaunchTemplate(
+                ImageId="my-image",
+                SecurityGroupIds=[],
+                InstanceType=None,
+                InstanceRequirements=None,
+            )
+
     def get_instance_requirements(self) -> AWSEC2InstanceRequirements:
         """Generate some test instance requirements."""
         return AWSEC2InstanceRequirements(
@@ -39,9 +51,28 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
             MemoryMiB=MinMaxRequirements(Min=1024),
         )
 
+    def test_both_instance_type_specs(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"If InstanceType is specified, InstanceRequirements cannot be",
+        ):
+            AWSEC2LaunchTemplate(
+                ImageId="my-image",
+                SecurityGroupIds=[],
+                InstanceType="t3a.medium",
+                InstanceRequirements=self.get_instance_requirements(),
+            )
+
     def test_instance_requirements(self) -> None:
         AWSEC2LaunchTemplate(
             ImageId="my-image",
             SecurityGroupIds=[],
             InstanceRequirements=self.get_instance_requirements(),
+        )
+
+    def test_instance_type(self) -> None:
+        AWSEC2LaunchTemplate(
+            ImageId="my-image",
+            SecurityGroupIds=[],
+            InstanceType="t3a.medium",
         )
