@@ -184,6 +184,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavNoWorkspaces(tree)
         self.assertNavNoWorkflows(tree)
         self.assertNavNoCollections(tree)
+        self.assertNavNoPlumbing(tree)
 
     def test_navbar_no_workspace(self) -> None:
         """Test the navbar with no user and no current workspace."""
@@ -198,6 +199,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavNoWorkspaces(tree)
         self.assertNavNoWorkflows(tree)
         self.assertNavNoCollections(tree)
+        self.assertNavNoPlumbing(tree)
 
     def test_navbar_with_workspace(self) -> None:
         """Test the navbar with user and current workspace."""
@@ -211,6 +213,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavHasWorkflows(tree, self.scenario.workspace, [])
         self.assertNavHasWorkspaces(tree, self.scenario.workspace, [])
         self.assertNavHasUser(tree, self.scenario.user)
+        self.assertNavHasPlumbing(tree)
 
     def test_navbar_with_workflow_templates(self) -> None:
         """Test the navbar with user and current workspace."""
