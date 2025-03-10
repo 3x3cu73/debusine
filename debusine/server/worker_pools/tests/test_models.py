@@ -12,7 +12,10 @@
 from django.test import SimpleTestCase
 
 from debusine.server.worker_pools import (
+    AWSEC2InstanceRequirements,
+    AWSEC2LaunchTemplate,
     DummyWorkerPoolSpecification,
+    MinMaxRequirements,
     worker_pool_specifications_model,
 )
 
@@ -24,3 +27,21 @@ class TestWorkerPoolSpecifications(SimpleTestCase):
         model = DummyWorkerPoolSpecification(features=["something"])
         result = worker_pool_specifications_model(model.dict())
         self.assertEqual(model, result)
+
+
+class TestAWSEC2LaunchTemplate(SimpleTestCase):
+    """Tests for AWSEC2LaunchTemplate."""
+
+    def get_instance_requirements(self) -> AWSEC2InstanceRequirements:
+        """Generate some test instance requirements."""
+        return AWSEC2InstanceRequirements(
+            VCpuCount=MinMaxRequirements(Min=2),
+            MemoryMiB=MinMaxRequirements(Min=1024),
+        )
+
+    def test_instance_requirements(self) -> None:
+        AWSEC2LaunchTemplate(
+            ImageId="my-image",
+            SecurityGroupIds=[],
+            InstanceRequirements=self.get_instance_requirements(),
+        )
