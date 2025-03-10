@@ -24,10 +24,14 @@ For ``provider_type: aws``:
 
   * ``configuration``:
 
-    * ``region_name``: name of AWS region (e.g. ``eu-west-1``)
-    * ``s3_endpoint_url``: optional S3 endpoint URL (e.g.
-      ``https://s3.eu-west-2.amazonaws.com/``); this can be used to work
-      around `bucket propagation delays
+    * ``region_name`` (string, optional): name of AWS region (e.g.
+      ``eu-west-1``); recommended for AWS S3, but may be left unset for
+      other S3-compatible providers
+    * ``s3_endpoint_url`` (string, optional): S3 endpoint URL (e.g.
+      ``https://s3.eu-west-2.amazonaws.com/`` or
+      ``https://hel1.your-objectstorage.com/``); this may be set for non-AWS
+      S3-compatible providers, or may be used to work around `bucket
+      propagation delays on AWS
       <https://repost.aws/knowledge-center/s3-http-307-response>`__
 
   * ``credentials`` (see `Manage access keys for IAM users
@@ -44,3 +48,7 @@ code can create, modify, or access this category of asset: ``can_display``
 should always return False, so that it can only be displayed in contexts
 that disable permission checks.  In future, this may be opened up to scope
 administrators for non-instance-wide provider accounts.
+
+``provider_type: aws`` is also known to work with other providers that
+implement AWS-compatible APIs, such as `Hetzner Object Storage
+<https://docs.hetzner.com/storage/object-storage/>`__.

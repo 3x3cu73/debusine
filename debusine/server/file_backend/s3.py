@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Self, TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import boto3
 
@@ -93,7 +94,18 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
 
     def add(self, local_path: Path) -> None:
         """Add the contents of `local_path` to the underlying storage."""
-        extra_args = {"ChecksumAlgorithm": "SHA256"}
+        extra_args = {}
+        # Hetzner object storage doesn't currently support data integrity
+        # protection for uploads.  See:
+        #   https://status.hetzner.com/incident/b6382a74-0fd9-4789-b997-65249187fbc7
+        #   https://github.com/boto/boto3/issues/4392
+        # This may be a problem on trixie if not fixed by the provider, but
+        # for the time being we can at least make things work on bookworm by
+        # not adding the header manually.
+        if not urlsplit(self.backend.client.meta.endpoint_url).netloc.endswith(
+            ".your-objectstorage.com"
+        ):
+            extra_args["ChecksumAlgorithm"] = "SHA256"
         if self.backend.configuration.storage_class is not None:
             extra_args["StorageClass"] = (
                 self.backend.configuration.storage_class
