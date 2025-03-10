@@ -367,12 +367,18 @@ class GroupTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     group: ClassVar[Group]
+    other_scope: ClassVar[Scope]
+    other_group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
         cls.group = Group.objects.create(name="group", scope=cls.scenario.scope)
+        cls.other_scope = cls.playground.get_or_create_scope(name="other")
+        cls.other_group = cls.playground.create_group(
+            "other", scope=cls.other_scope
+        )
 
     def test_str(self) -> None:
         """Test stringification."""
@@ -478,3 +484,58 @@ class GroupTests(TestCase):
             ValueError, r"'does-not-exist' is not a valid WorkspaceRoles"
         ):
             self.group.assign_role(self.scenario.workspace, "does-not-exist")
+
+    def test_can_manage_anonymous(self) -> None:
+        """Deny can_manage for anonymous users."""
+        self.assertPermission(
+            "can_manage",
+            users=AnonymousUser(),
+            denied=[self.group, self.other_group],
+        )
+
+    def test_can_manage_workers(self) -> None:
+        """Deny can_manage for workers."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+
+        self.assertPermission(
+            "can_manage",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_manage_scope_owner(self) -> None:
+        """Test can_manage for scope owners."""
+        owner_group = self.playground.create_group_role(
+            self.scenario.scope, "owner", [self.scenario.user]
+        )
+        self.assertPermission(
+            "can_manage",
+            users=self.scenario.user,
+            allowed=[self.group, owner_group],
+            denied=[self.other_group],
+        )
+
+    def test_can_manage_group_member(self) -> None:
+        """Test can_manage for group members."""
+        self.group.users.add(self.scenario.user)
+        self.assertPermission(
+            "can_manage",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_manage_group_admin(self) -> None:
+        """Test can_manage for group admins."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+        self.assertPermission(
+            "can_manage",
+            users=self.scenario.user,
+            allowed=self.group,
+            denied=self.other_group,
+        )

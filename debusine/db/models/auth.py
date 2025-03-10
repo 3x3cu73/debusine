@@ -19,6 +19,7 @@ from typing import (
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
+    assert_never,
     cast,
 )
 
@@ -31,8 +32,10 @@ from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
 
+from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
     get_resource_scope,
     permission_check,
@@ -329,8 +332,38 @@ def validate_group_name(value: str) -> None:
         )
 
 
+class GroupQuerySet(QuerySet["Group", A], Generic[A]):
+    """Custom QuerySet for Group."""
+
+    @permission_filter
+    def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
+        """Keep only groups that can be managed."""
+        assert user is not None  # Enforced by decorator
+        # Workers cannot manage groups
+        if context.worker_token:
+            return self.none()
+        # Anonymous users cannot manage groups
+        if not user.is_authenticated:
+            return self.none()
+
+        # Allow to scope owners
+        constraints = Q(
+            scope__roles__group__users=user,
+            scope__roles__role=Scope.Roles.OWNER,
+        )
+        # Allow to group admins
+        constraints |= Q(
+            membership__user=user, membership__role=Group.Roles.ADMIN
+        )
+        return self.filter(constraints).distinct()
+
+
 class GroupManager(models.Manager["Group"]):
     """Manager for Group model."""
+
+    def get_queryset(self) -> GroupQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return GroupQuerySet(self.model, using=self._db)
 
     def from_scoped_name(self, scope_group: str) -> "Group":
         """Lookup a group from a scopename/groupname string."""
@@ -392,7 +425,7 @@ class Group(models.Model):
         default=False, help_text="remove the group if it has no roles assigned"
     )
 
-    objects = GroupManager()
+    objects = GroupManager.from_queryset(GroupQuerySet)()
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -405,6 +438,28 @@ class Group(models.Model):
     def __str__(self) -> str:
         """Return the scoped group name."""
         return f"{self.scope.name}/{self.name}"
+
+    @permission_check("{user} cannot manage {resource}")
+    def can_manage(self, user: PermissionUser) -> bool:
+        """Check if the group can be managed."""
+        assert user is not None  # enforced by decorator
+        # Workers cannot manage groups
+        if context.worker_token:
+            return False
+        # Anonymous users cannot manage groups
+        if not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.scope.context_has_role(user, Scope.Roles.OWNER):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return Group.objects.can_manage(user).filter(pk=self.pk).exists()
 
     def assign_role(
         self, resource: models.Model, role: permissions.Roles | str
