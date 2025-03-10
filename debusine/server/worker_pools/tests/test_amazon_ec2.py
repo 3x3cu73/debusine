@@ -26,6 +26,7 @@ from debusine.server.worker_pools.models import (
     AWSEC2InstanceMarketType,
     AWSEC2InstanceRequirements,
     AWSEC2LaunchTemplate,
+    AWSEC2NetworkInterface,
     MinMaxRequirements,
 )
 from debusine.test.django import TestCase
@@ -301,6 +302,31 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         self.assertEqual(
             launch_template_data["KeyName"], launch_template.KeyName
+        )
+
+    def test_launch_template_data_network_interfaces(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(
+            NetworkInterfaces=[
+                AWSEC2NetworkInterface(
+                    AssociatePublicIpAddress=True,
+                    Ipv6AddressCount=1,
+                )
+            ],
+        )
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertEqual(
+            launch_template_data["NetworkInterfaces"],
+            [
+                {
+                    "AssociatePublicIpAddress": True,
+                    "DeleteOnTermination": True,
+                    "DeviceIndex": 0,
+                    "Ipv6AddressCount": 1,
+                },
+            ],
         )
 
     def test_launch_template_data_resize_rootfs(self) -> None:

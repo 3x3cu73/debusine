@@ -37,6 +37,7 @@ if TYPE_CHECKING:
         FleetLaunchTemplateConfigRequestTypeDef,
         InstanceRequirementsRequestTypeDef,
         LaunchTemplateBlockDeviceMappingRequestTypeDef,
+        LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef,
         LaunchTemplateTagSpecificationRequestTypeDef,
         RequestLaunchTemplateDataTypeDef,
         SpotOptionsRequestTypeDef,
@@ -54,6 +55,7 @@ else:
     LaunchTemplateTagSpecificationRequestTypeDef = dict
     RequestLaunchTemplateDataTypeDef = dict
     SpotOptionsRequestTypeDef = dict
+    LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef = dict
 
 
 class AWSEC2WorkerPool(
@@ -263,6 +265,14 @@ class AWSEC2WorkerPool(
 
         if launch_template.KeyName:
             data["KeyName"] = launch_template.KeyName
+        if launch_template.NetworkInterfaces:
+            data["NetworkInterfaces"] = [
+                cast(
+                    LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef,  # noqa: E501
+                    interface.dict(exclude_none=True),
+                )
+                for interface in launch_template.NetworkInterfaces
+            ]
 
         return data
 

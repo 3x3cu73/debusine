@@ -14,6 +14,7 @@ from django.test import SimpleTestCase
 from debusine.server.worker_pools import (
     AWSEC2InstanceRequirements,
     AWSEC2LaunchTemplate,
+    AWSEC2NetworkInterface,
     DummyWorkerPoolSpecification,
     MinMaxRequirements,
     worker_pool_specifications_model,
@@ -75,4 +76,74 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
             ImageId="my-image",
             SecurityGroupIds=[],
             InstanceType="t3a.medium",
+        )
+
+    def test_network_interfaces_empty_list(self) -> None:
+        launch_template = AWSEC2LaunchTemplate(
+            ImageId="my-image",
+            SecurityGroupIds=[],
+            InstanceType="t3a.medium",
+            NetworkInterfaces=[],
+        )
+        self.assertIsNone(launch_template.NetworkInterfaces)
+
+    def test_network_interfaces_one(self) -> None:
+        AWSEC2LaunchTemplate(
+            ImageId="my-image",
+            SecurityGroupIds=[],
+            InstanceType="t3a.medium",
+            NetworkInterfaces=[
+                AWSEC2NetworkInterface(
+                    AssociatePublicIpAddress=True,
+                    DeleteOnTermination=True,
+                    DeviceIndex=0,
+                    Ipv6AddressCount=1,
+                    SubnetId="subnet-42",
+                ),
+            ],
+        )
+
+    def test_network_interfaces_two(self) -> None:
+        AWSEC2LaunchTemplate(
+            ImageId="my-image",
+            SecurityGroupIds=[],
+            InstanceType="t3a.medium",
+            NetworkInterfaces=[
+                AWSEC2NetworkInterface(
+                    AssociatePublicIpAddress=True,
+                    DeleteOnTermination=True,
+                    DeviceIndex=0,
+                    Ipv6AddressCount=1,
+                    SubnetId="subnet-42",
+                ),
+                AWSEC2NetworkInterface(
+                    DeviceIndex=1,
+                    SubnetId="subnet-43",
+                ),
+            ],
+        )
+
+    def test_network_interfaces_device_indices(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, r"Each NetworkInterface's DeviceIndex must be unique"
+        ):
+            AWSEC2LaunchTemplate(
+                ImageId="my-image",
+                SecurityGroupIds=[],
+                InstanceType="t3a.medium",
+                NetworkInterfaces=[
+                    AWSEC2NetworkInterface(
+                        DeviceIndex=0,
+                    ),
+                    AWSEC2NetworkInterface(
+                        DeviceIndex=0,
+                    ),
+                ],
+            )
+
+    def test_network_interfaces_groups(self) -> None:
+        self.assertIsNone(AWSEC2NetworkInterface(Groups=None).Groups)
+        self.assertIsNone(AWSEC2NetworkInterface(Groups=[]).Groups)
+        self.assertEqual(
+            AWSEC2NetworkInterface(Groups=["sg-01"]).Groups, ["sg-01"]
         )
