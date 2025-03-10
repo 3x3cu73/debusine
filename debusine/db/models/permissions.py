@@ -220,14 +220,14 @@ def get_resource_scope(obj: M) -> Optional["Scope"]:
     :returns: None if the resource does not have a scope
     :raises NotImplementedError: for resources not currently supported
     """
-    from debusine.db.models import ArtifactRelation, Group, Scope, User
+    from debusine.db.models import ArtifactRelation, Scope, User
 
     match obj:
         case ArtifactRelation():
             return obj.artifact.workspace.scope
         case Scope():
             return obj
-        case User() | Group():
+        case User():
             return None
         case _:
             if hasattr(obj, "scope"):
