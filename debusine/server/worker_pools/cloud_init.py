@@ -52,6 +52,37 @@ DAILY_BUILD_SOURCE = dedent(
     """
 )
 
+FIREWALL = dedent(
+    """\
+    #!/usr/sbin/nft -f
+
+    add table inet filter;
+    flush table inet filter;
+
+    table inet filter {
+        chain input {
+            type filter hook input priority filter;
+            iif "lo" accept;  # codespell:ignore iif
+            tcp dport ssh counter accept;
+            meta l4proto {icmp, icmpv6} counter accept;
+            ct state invalid,new,untracked counter drop;
+        }
+        chain forward {
+            type filter hook forward priority filter;
+            # Cloud Metadata endpoints
+            ip daddr 169.254.169.254 counter drop;
+            ip6 daddr fd00:ec2::254 counter drop;
+        }
+        chain output {
+            type filter hook output priority filter;
+            # Cloud Metadata endpoints
+            ip daddr 169.254.169.254 meta skuid != 0 counter drop;
+            ip6 daddr fd00:ec2::254 meta skuid != 0 counter drop;
+        }
+    }
+    """
+)
+
 
 class WriteFile(BaseWorkerPoolDataModel):
     """Model for cloud-init Write Files write_files objects."""
@@ -133,6 +164,11 @@ def worker_bootstrap_cloud_init(
                 content=token.key,
             ),
             WriteFile(
+                path="/etc/nftables.conf",
+                permissions="0o755",
+                content=FIREWALL,
+            ),
+            WriteFile(
                 path="/etc/debusine/worker/config.ini",
                 content=dedent(
                     f"""\
@@ -151,12 +187,15 @@ def worker_bootstrap_cloud_init(
             "gpg",
             "incus",
             "mmdebstrap",
+            "nftables",
             "sbuild",
             "uidmap",
         ],
         runcmd=[
             "chown debusine-worker:debusine-worker /etc/debusine/worker/token",
             "/usr/share/doc/debusine-worker/examples/configure-worker-incus.sh",
+            "systemctl enable nftables.service",
+            "systemctl start nftables.service",
             "systemctl restart debusine-worker.service",
         ],
     )

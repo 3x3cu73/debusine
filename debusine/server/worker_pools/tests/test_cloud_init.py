@@ -117,6 +117,12 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertEqual(len(token_files), 1)
         self.assertEqual(token_files[0].content, token.key)
         self.assertIsNone(token_files[0].owner)
+        nftables_files = [
+            file
+            for file in config.write_files
+            if file.path == "/etc/nftables.conf"
+        ]
+        self.assertEqual(len(nftables_files), 1)
         daily_build_sources = [
             file
             for file in config.write_files
