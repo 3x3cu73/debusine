@@ -26,7 +26,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.db.models.auth import system_user
+from debusine.db.models.auth import GroupMembership, system_user
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -294,6 +294,9 @@ class GroupManagerTests(TestCase):
         self.assertEqual(group.scope, self.scope1)
         self.assertEqual(group.name, "test")
         self.assertQuerySetEqual(group.users.all(), [user])
+
+        membership = GroupMembership.objects.get(group=group, user=user)
+        self.assertEqual(membership.role, Group.Roles.ADMIN)
 
     def test_unused_ephemeral_unused(self) -> None:
         """Test unused_ephemeral."""

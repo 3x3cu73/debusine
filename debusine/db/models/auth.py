@@ -340,8 +340,10 @@ class GroupManager(models.Manager["Group"]):
     def create_ephemeral(self, scope: Scope, name: str, owner: User) -> "Group":
         """Create an ephemeral group for the given user."""
         group = self.create(scope=scope, name=name, ephemeral=True)
-        group.users.add(owner)
-        # TODO: sets the user as an admin of the newly created group
+        # Sets the user as an admin of the newly created group
+        GroupMembership.objects.create(
+            group=group, user=owner, role=Group.Roles.ADMIN
+        )
         return group
 
     def unused_ephemeral(self) -> QuerySet["Group"]:
