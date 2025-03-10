@@ -9,6 +9,10 @@
 
 """Unit tests for the worker pool models."""
 
+from unittest.mock import PropertyMock, patch
+
+from django.db import IntegrityError
+
 from debusine.assets import (
     HetznerProviderAccountConfiguration,
     HetznerProviderAccountCredentials,
@@ -16,7 +20,6 @@ from debusine.assets import (
 )
 from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
 from debusine.server.worker_pools import (
-    AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPool,
     DummyWorkerPoolSpecification,
@@ -76,11 +79,7 @@ class WorkerPoolTests(TestCase):
                 ),
             )
         )
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="launch-template-1")
-            ],
-        )
+        specifications = AWSEC2WorkerPoolSpecification(launch_templates=[])
         worker_pool = WorkerPool(
             name="foo",
             specifications=specifications.dict(),
@@ -132,6 +131,10 @@ class WorkerPoolTests(TestCase):
         worker_pool = self.playground.create_worker_pool()
         # Create one pre-existing worker
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
+        worker = worker_pool.worker_set.first()
+        assert worker and worker.token
+        old_token = worker.token
+
         worker_pool.launch_workers(3)
         self.assertEqual(worker_pool.worker_set.count(), 3)
         self.assertEqual(
@@ -140,6 +143,22 @@ class WorkerPoolTests(TestCase):
             ).count(),
             3,
         )
+
+        worker.refresh_from_db()
+        self.assertNotEqual(old_token, worker.token)
+        self.assertTrue(worker.token.enabled)
+
+    def test_launch_workers_integrity_error(self) -> None:
+        """Exercise the branch from transaction.atomic() to exit."""
+        with (
+            patch.object(
+                WorkerPool, "provider_interface", new_callable=PropertyMock
+            ) as provider_interface,
+            self.assertRaises(IntegrityError),
+        ):
+            provider_interface.side_effect = IntegrityError
+            worker_pool = self.playground.create_worker_pool()
+            worker_pool.launch_workers(1)
 
     def test_launch_workers_preexisting(self) -> None:
         worker_pool = self.playground.create_worker_pool()

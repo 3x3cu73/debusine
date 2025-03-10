@@ -100,14 +100,34 @@ class WorkerPool(models.Model):
 
     def launch_workers(self, count: int) -> None:
         """Launch count additional worker instances."""
+        from debusine.db.models.auth import Token
         from debusine.db.models.workers import Worker
 
         available = self.workers_stopped.count()
         if available < count:
             Worker.objects.create_pool_members(self, count - available)
 
-        for worker in self.workers_stopped.order_by("name")[:count]:
-            self.provider_interface.launch_worker(worker)
+        launched = 0
+        while launched < count:
+            with transaction.atomic():
+                worker = (
+                    self.workers_stopped.select_for_update(skip_locked=True)
+                    .order_by("name")
+                    .first()
+                )
+                if worker is None:  # pragma: no cover
+                    # Locked or deleted since we expanded the pool, above
+                    return
+
+                old_token = worker.token
+                worker.token = Token.objects.create()
+                worker.token.enable()
+                worker.save()
+                assert old_token
+                old_token.delete()
+
+                self.provider_interface.launch_worker(worker)
+                launched += 1
 
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the specified worker instance."""
