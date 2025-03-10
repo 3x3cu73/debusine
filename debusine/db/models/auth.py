@@ -453,9 +453,7 @@ class Group(models.Model):
         match self.scope.context_has_role(user, Scope.Roles.OWNER):
             case PartialCheckResult.ALLOW:
                 return True
-            case PartialCheckResult.DENY:
-                return False
-            case PartialCheckResult.PASS:
+            case PartialCheckResult.DENY | PartialCheckResult.PASS:
                 pass
             case _ as unreachable:
                 assert_never(unreachable)
