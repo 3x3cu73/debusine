@@ -26,7 +26,7 @@ from debusine.server.worker_pools.cloud_init import (
 )
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
-    AWSEC2InstanceType,
+    AWSEC2InstanceMarketType,
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
 )
@@ -100,7 +100,7 @@ class AWSEC2WorkerPool(
                 )
             instance_id = self._create_fleet(
                 launch_template_ids,
-                instance_type=specs.instance_type,
+                instance_market_type=specs.instance_market_type,
                 worker_name=worker.name,
                 max_spot_price_per_hour=specs.max_spot_price_per_hour,
             )
@@ -272,7 +272,7 @@ class AWSEC2WorkerPool(
     def _create_fleet(
         self,
         launch_template_ids: list[str],
-        instance_type: AWSEC2InstanceType,
+        instance_market_type: AWSEC2InstanceMarketType,
         worker_name: str,
         max_spot_price_per_hour: float | None,
     ) -> str:
@@ -292,7 +292,10 @@ class AWSEC2WorkerPool(
                 }
             )
         spot_options: SpotOptionsRequestTypeDef = {}
-        if instance_type == AWSEC2InstanceType.SPOT and max_spot_price_per_hour:
+        if (
+            instance_market_type == AWSEC2InstanceMarketType.SPOT
+            and max_spot_price_per_hour
+        ):
             spot_options["MaxTotalPrice"] = str(max_spot_price_per_hour)
 
         response = self.client.create_fleet(
@@ -301,7 +304,7 @@ class AWSEC2WorkerPool(
             TargetCapacitySpecification={
                 "TotalTargetCapacity": 1,
                 "DefaultTargetCapacityType": cast(
-                    Literal["on-demand", "spot"], str(instance_type)
+                    Literal["on-demand", "spot"], str(instance_market_type)
                 ),
             },
             Type="instant",

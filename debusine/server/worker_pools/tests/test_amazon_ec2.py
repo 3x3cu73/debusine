@@ -22,8 +22,8 @@ from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
 from debusine.server.worker_pools.cloud_init import FilesystemSetup
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
+    AWSEC2InstanceMarketType,
     AWSEC2InstanceRequirements,
-    AWSEC2InstanceType,
     AWSEC2LaunchTemplate,
     MinMaxRequirements,
 )
@@ -336,7 +336,7 @@ class TestAWSEC2WorkerPool(TestCase):
     def get_expected_create_fleet_params(
         self,
         template: str = "my-template",
-        instance_type: str = "spot",
+        instance_market_type: str = "spot",
         worker_name: str = "cloud0",
     ) -> dict[str, Any]:
         """Get the expected parameters to create_fleet"""
@@ -352,7 +352,7 @@ class TestAWSEC2WorkerPool(TestCase):
             ],
             "TargetCapacitySpecification": {
                 "TotalTargetCapacity": 1,
-                "DefaultTargetCapacityType": instance_type,
+                "DefaultTargetCapacityType": instance_market_type,
             },
             "Type": "instant",
             "TagSpecifications": [
@@ -380,7 +380,7 @@ class TestAWSEC2WorkerPool(TestCase):
             )
             instance_id = worker_pool._create_fleet(
                 ["my-template"],
-                AWSEC2InstanceType.SPOT,
+                AWSEC2InstanceMarketType.SPOT,
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
@@ -405,7 +405,7 @@ class TestAWSEC2WorkerPool(TestCase):
             )
             instance_id = worker_pool._create_fleet(
                 ["my-template"],
-                AWSEC2InstanceType.SPOT,
+                AWSEC2InstanceMarketType.SPOT,
                 worker_name="cloud0",
                 max_spot_price_per_hour=0.1,
             )
@@ -417,7 +417,7 @@ class TestAWSEC2WorkerPool(TestCase):
             stubber.add_response(
                 method="create_fleet",
                 expected_params=self.get_expected_create_fleet_params(
-                    instance_type="on-demand"
+                    instance_market_type="on-demand"
                 ),
                 service_response={
                     "Instances": [
@@ -430,7 +430,7 @@ class TestAWSEC2WorkerPool(TestCase):
             )
             instance_id = worker_pool._create_fleet(
                 ["my-template"],
-                AWSEC2InstanceType.ON_DEMAND,
+                AWSEC2InstanceMarketType.ON_DEMAND,
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
@@ -443,7 +443,7 @@ class TestAWSEC2WorkerPool(TestCase):
         ):
             worker_pool._create_fleet(
                 [],
-                AWSEC2InstanceType.SPOT,
+                AWSEC2InstanceMarketType.SPOT,
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
@@ -468,7 +468,7 @@ class TestAWSEC2WorkerPool(TestCase):
             )
             worker_pool._create_fleet(
                 ["my-template"],
-                AWSEC2InstanceType.SPOT,
+                AWSEC2InstanceMarketType.SPOT,
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
@@ -533,7 +533,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         create_fleet.assert_called_once_with(
             ["template-1"],
-            instance_type=specs.instance_type,
+            instance_market_type=specs.instance_market_type,
             worker_name=worker.name,
             max_spot_price_per_hour=specs.max_spot_price_per_hour,
         )

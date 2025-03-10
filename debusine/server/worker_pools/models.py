@@ -106,8 +106,8 @@ class DebusineInstallSource(StrEnum):
     PRE_INSTALLED = "pre-installed"
 
 
-class AWSEC2InstanceType(StrEnum):
-    """Type of AWS EC2 Instances to launch."""
+class AWSEC2InstanceMarketType(StrEnum):
+    """Market to purche AWS EC2 instances in."""
 
     ON_DEMAND = "on-demand"
     SPOT = "spot"
@@ -162,7 +162,9 @@ class AWSEC2WorkerPoolSpecification(
 
     provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
     launch_templates: list[AWSEC2LaunchTemplate]
-    instance_type: AWSEC2InstanceType = AWSEC2InstanceType.SPOT
+    instance_market_type: AWSEC2InstanceMarketType = (
+        AWSEC2InstanceMarketType.SPOT
+    )
     # Spot:
     max_spot_price_per_hour: float | None = None
     debian_release: DebianRelease | None = None
