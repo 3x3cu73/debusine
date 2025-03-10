@@ -45,6 +45,7 @@ class CloudInitConfigTest(SimpleTestCase):
             package_update=True,
             package_upgrade=True,
             packages=["build-essential", "vim-tiny"],
+            bootcmd=["/bin/true"],
             runcmd=["/bin/true", "/bin/false"],
             write_files=[
                 WriteFile(
@@ -99,6 +100,8 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertTrue(config.package_update)
         self.assertTrue(config.package_upgrade)
         self.assertTrue(config.package_reboot_if_required)
+        self.assertEqual(len(config.bootcmd), 1)
+        self.assertIn("eatmydata", config.bootcmd[0])
         self.assertIn("debusine-worker", config.packages)
         self.assertIn("incus", config.packages)
         apt_pin_files = [
@@ -156,6 +159,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertTrue(config.package_update)
         self.assertTrue(config.package_upgrade)
         self.assertTrue(config.package_reboot_if_required)
+        self.assertEqual(config.bootcmd, [])
         self.assertEqual(
             config.write_files,
             [

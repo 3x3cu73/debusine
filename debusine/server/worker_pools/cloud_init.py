@@ -110,6 +110,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
     package_update: bool = False
     package_upgrade: bool = False
     packages: list[str] = []
+    bootcmd: list[str] = []
     runcmd: list[str] = []
     write_files: list[WriteFile] = []
 
@@ -156,6 +157,13 @@ def worker_bootstrap_cloud_init(
         package_update=True,
         package_upgrade=True,
         package_reboot_if_required=True,
+        bootcmd=[
+            # Executes early in boot, before apt is configured
+            (
+                "[ -e /usr/bin/eatmydata ] "
+                "|| (apt-get update && apt-get -y install eatmydata)"
+            ),
+        ],
         write_files=[
             # We set the owner in a runcmd after the user has been created
             WriteFile(
