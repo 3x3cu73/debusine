@@ -340,6 +340,26 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(response, work_request)
 
+    def test_get_work_request_worker_activation_token(self) -> None:
+        """A worker activation token cannot get a work request."""
+        token = self.playground.create_worker_activation_token()
+        work_request = self.create_test_work_request()
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={"token": token.key},
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
     def test_get_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         assert self.worker_01.token is not None

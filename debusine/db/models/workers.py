@@ -214,6 +214,16 @@ class Worker(models.Model):
     token = models.OneToOneField(
         Token, null=True, on_delete=models.PROTECT, related_name="worker"
     )
+    # This is used to grant workers the ability to bootstrap authentication
+    # for themselves, in situations where their provisioning data may be
+    # revealed to untrusted code later.  The activation token will be
+    # deleted once it has been used.
+    activation_token = models.OneToOneField(
+        Token,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="activating_worker",
+    )
     static_metadata = JSONField(default=dict, blank=True)
     dynamic_metadata = JSONField(default=dict, blank=True)
 
@@ -242,7 +252,9 @@ class Worker(models.Model):
             # Non-Celery workers must have a token.
             CheckConstraint(
                 name="%(app_label)s_%(class)s_celery_or_token",
-                check=Q(worker_type=WorkerType.CELERY) | Q(token__isnull=False),
+                check=Q(worker_type=WorkerType.CELERY)
+                | Q(activation_token__isnull=False)
+                | Q(token__isnull=False),
             )
         ]
 

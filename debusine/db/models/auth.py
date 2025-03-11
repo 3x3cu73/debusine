@@ -86,7 +86,9 @@ class TokenManager(models.Manager["Token"]):
         token_hash = hashlib.sha256(token_key.encode()).hexdigest()
 
         try:
-            return self.select_related('worker').get(hash=token_hash)
+            return self.select_related("worker", "activating_worker").get(
+                hash=token_hash
+            )
         except Token.DoesNotExist:
             return None
 

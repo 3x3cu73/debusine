@@ -317,6 +317,28 @@ class Playground(ArtifactPlayground):
         return token
 
     @context.disable_permission_checks()
+    def create_worker_activation_token(
+        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+    ) -> Token:
+        """
+        Return a worker activation token.
+
+        Optionally create the worker if none is supplied.
+        """
+        token = Token.objects.create(**kwargs)
+
+        if worker is None:
+            worker = self.create_worker()
+        worker.activation_token = token
+        worker.save()
+
+        if enabled:
+            token.enable()
+        else:
+            token.disable()
+        return token
+
+    @context.disable_permission_checks()
     def create_user_token(
         self, user: User | None = None, enabled: bool = True, **kwargs: Any
     ) -> Token:

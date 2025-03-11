@@ -69,12 +69,14 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # harmless thing to call from async code
         with self.assertNumQueries(1):
             self.assertFalse(hasattr(token, "worker"))
+        with self.assertNumQueries(1):
+            self.assertFalse(hasattr(token, "activating_worker"))
 
     def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
-    def test_get_token_worker_refetch(self) -> None:
+    def test_get_token_worker_prefetch(self) -> None:
         """get_token_or_none prefetches the worker attribute if present."""
         token_hash = Token._generate_hash('some_key')
         token = Token.objects.create(hash=token_hash)
@@ -86,6 +88,19 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # worker is prefetched
         with self.assertNumQueries(0):
             self.assertEqual(token.worker, worker)
+
+    def test_get_token_activating_worker_prefetch(self) -> None:
+        """get_token_or_none prefetches activating_worker if present."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(hash=token_hash)
+        activating_worker = self.playground.create_worker()
+        activating_worker.activation_token = token
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+        # worker is prefetched
+        with self.assertNumQueries(0):
+            self.assertEqual(token.activating_worker, activating_worker)
 
     def test_enable(self) -> None:
         """enable() enables the token."""
