@@ -542,14 +542,18 @@ class Playground(ArtifactPlayground):
         worker_pool: WorkerPool | None = None,
     ) -> Worker:
         """Return a new Worker."""
-        token = self.create_bare_token()
-        worker = Worker.objects.create_with_fqdn(
-            "computer.lan",
-            worker_type=worker_type,
-            token=token,
-            worker_pool=worker_pool,
-        )
-        self.create_worker_token(worker=worker)
+        if worker_pool is not None:
+            Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
+            worker = Worker.objects.filter(
+                worker_type=worker_type,
+                worker_pool=worker_pool,
+            ).latest("registered_at")
+        else:
+            worker = Worker.objects.create_with_fqdn(
+                "computer.lan",
+                worker_type=worker_type,
+                token=self.create_bare_token(),
+            )
 
         dynamic_metadata = {
             "system:cpu_cores": 4,

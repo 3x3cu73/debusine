@@ -1,0 +1,1 @@
+Add worker activation tokens, which can be used to auto-enable pool workers when they start without needing to expose worker tokens in ``cloud-init`` user-data.

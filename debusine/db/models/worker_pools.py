@@ -119,12 +119,15 @@ class WorkerPool(models.Model):
                     # Locked or deleted since we expanded the pool, above
                     return
 
-                old_token = worker.token
-                worker.token = Token.objects.create()
-                worker.token.enable()
+                old_activation_token = worker.activation_token
+                worker.activation_token = (
+                    Token.objects.create_worker_activation()
+                )
                 worker.save()
-                assert old_token
-                old_token.delete()
+                if old_activation_token is not None:
+                    old_activation_token.delete()
+                if worker.token is not None:
+                    worker.token.disable()
 
                 self.provider_interface.launch_worker(worker)
                 launched += 1
@@ -139,8 +142,10 @@ class WorkerPool(models.Model):
 
         # Commit this early to avoid scheduling any more work on the worker
         with transaction.atomic():
-            assert worker.token
-            worker.token.disable()
+            if worker.activation_token is not None:
+                worker.activation_token.disable()
+            if worker.token is not None:
+                worker.token.disable()
 
         # Trigger worker termination
         self.provider_interface.terminate_worker(worker)

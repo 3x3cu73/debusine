@@ -12,7 +12,7 @@
 import hashlib
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -61,6 +61,15 @@ A = TypeVar("A")
 
 class TokenManager(models.Manager["Token"]):
     """Manager for Token model."""
+
+    def create_worker_activation(self) -> "Token":
+        """Create a token suitable for use in worker activation."""
+        # These are currently hardcoded to expire in 15 minutes, which
+        # should be enough for most providers to be able to launch an
+        # instance.
+        return self.create(
+            expire_at=timezone.now() + timedelta(minutes=15), enabled=True
+        )
 
     def get_tokens(
         self, username: str | None = None, key: str | None = None

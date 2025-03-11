@@ -150,7 +150,8 @@ class WorkerManager(models.Manager["Worker"]):
         """
         Create count new External Workers in worker_pool.
 
-        Use throw-away tokens, they'll be replaced on instance start-up.
+        Use throw-away activation tokens; when workers start, they'll
+        exchange their activation tokens for full worker tokens.
         """
         created = 0
         index = 1
@@ -159,7 +160,9 @@ class WorkerManager(models.Manager["Worker"]):
                 try:
                     self.create(
                         name=f"{worker_pool.name}-{index:03}",
-                        token=Token.objects.create(),
+                        activation_token=(
+                            Token.objects.create_worker_activation()
+                        ),
                         worker_type=WorkerType.EXTERNAL,
                         worker_pool=worker_pool,
                         registered_at=timezone.now(),
