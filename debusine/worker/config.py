@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 
 class ConfigHandler(ConfigParser):
-    """Handle debusine worker configuration file (.ini format) and token."""
+    """Handle debusine worker configuration file (.ini format) and tokens."""
 
     default_directories = [
         str(Path.home() / '.config/debusine/worker'),
@@ -58,6 +58,9 @@ class ConfigHandler(ConfigParser):
         self._read_file_or_fail(self.active_configuration_file)
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
+        self._activation_token_file = os.path.join(
+            self._configuration_directory, 'activation-token'
+        )
 
     def _read_file_or_fail(self, config_filename: str) -> None:
         """Read config_filename or fails."""
@@ -111,6 +114,31 @@ class ConfigHandler(ConfigParser):
             self._fail(f'Cannot read {self._token_file}: {exc}')
 
         return self._token
+
+    @property
+    def activation_token(self) -> str | None:
+        """
+        Return activation token or read it from the file.
+
+        When accessing the file checks that the permissions are correct.
+
+        The activation token is deliberately uncached, since it is only used
+        once during worker registration.
+
+        :raises SystemExit: if the permissions are too open or the file is not
+          accessible.
+        """
+        self._file_permissions_are_restricted_or_fail(
+            self._activation_token_file
+        )
+
+        try:
+            with open(self._activation_token_file) as f:
+                return f.read().rstrip('\n')
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            self._fail(f'Cannot read {self._activation_token_file}: {exc}')
 
     @property
     def api_url(self) -> str:
@@ -220,8 +248,9 @@ class ConfigHandler(ConfigParser):
 
     def validate_config_or_fail(self) -> None:
         """Validate the current configuration."""
-        # The properties self.api_url and self.token can call
-        # self._fail if some section or key does not exist, or if the token
-        # file exist but is not accessible (permissions), etc.
+        # The properties self.api_url, self.token, and self.activation_token
+        # can call self._fail if some section or key does not exist, or if
+        # the token file exists but is not accessible (permissions), etc.
         self.api_url
         self.token
+        self.activation_token

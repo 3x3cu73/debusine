@@ -36,7 +36,7 @@ class DebusineAsyncHttpClient:
         return self._make_http_request('GET', path)
 
     def post(
-        self, path: str, *, json: dict[str, Any]
+        self, path: str, *, json: dict[str, Any], token: str | None = None
     ) -> "_RequestContextManager":
         """
         Make a POST request.
@@ -44,7 +44,7 @@ class DebusineAsyncHttpClient:
         :param path: used to create the URL (from config.api_url + path).
         :param json: body of the request.
         """
-        return self._make_http_request('POST', path, json=json)
+        return self._make_http_request('POST', path, json=json, token=token)
 
     def put(
         self, path: str, *, json: dict[str, Any]
@@ -58,7 +58,12 @@ class DebusineAsyncHttpClient:
         return self._make_http_request('PUT', path, json=json)
 
     def _make_http_request(
-        self, method: str, path: str, *args: Any, **kwargs: Any
+        self,
+        method: str,
+        path: str,
+        token: str | None = None,
+        *args: Any,
+        **kwargs: Any,
     ) -> "_RequestContextManager":
         """
         Make an HTTP request to the debusine server.
@@ -86,7 +91,9 @@ class DebusineAsyncHttpClient:
 
         headers = kwargs.pop('headers', {})
 
-        if self._config.token is not None:
+        if token is not None:
+            headers['token'] = token
+        elif self._config.token is not None:
             headers['token'] = self._config.token
 
         url = f'{self._config.api_url}{path}'
