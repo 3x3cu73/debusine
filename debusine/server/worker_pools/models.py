@@ -167,7 +167,6 @@ class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     EbsOptimized: bool = False
     ImageId: str
     KeyName: str | None = None
-    SecurityGroupIds: list[str]
     InstanceType: str | None = None
     InstanceRequirements: AWSEC2InstanceRequirements | None = None
     NetworkInterfaces: list[AWSEC2NetworkInterface] | None = None

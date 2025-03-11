@@ -98,7 +98,6 @@ class TestAWSEC2WorkerPool(TestCase):
         """Generate a test AWSEC2LaunchTemplate."""
         launch_template = AWSEC2LaunchTemplate(
             ImageId="ec2-image",
-            SecurityGroupIds=["sg-01"],
             InstanceType="t3a.medium",
         )
         return launch_template.copy(update=kwargs)
@@ -262,10 +261,6 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertNotIn("InstanceRequirements", launch_template_data)
         self.assertIsNone(launch_template.KeyName)
         self.assertNotIn("KeyName", launch_template_data)
-        self.assertEqual(
-            launch_template_data["SecurityGroupIds"],
-            launch_template.SecurityGroupIds,
-        )
         # More complex interpretation
         self.assertEqual(launch_template_data["BlockDeviceMappings"], [])
         self.assertEqual(launch_template_data["TagSpecifications"], [])

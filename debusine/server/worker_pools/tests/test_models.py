@@ -40,7 +40,6 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
         ):
             AWSEC2LaunchTemplate(
                 ImageId="my-image",
-                SecurityGroupIds=[],
                 InstanceType=None,
                 InstanceRequirements=None,
             )
@@ -59,7 +58,6 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
         ):
             AWSEC2LaunchTemplate(
                 ImageId="my-image",
-                SecurityGroupIds=[],
                 InstanceType="t3a.medium",
                 InstanceRequirements=self.get_instance_requirements(),
             )
@@ -67,21 +65,18 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
     def test_instance_requirements(self) -> None:
         AWSEC2LaunchTemplate(
             ImageId="my-image",
-            SecurityGroupIds=[],
             InstanceRequirements=self.get_instance_requirements(),
         )
 
     def test_instance_type(self) -> None:
         AWSEC2LaunchTemplate(
             ImageId="my-image",
-            SecurityGroupIds=[],
             InstanceType="t3a.medium",
         )
 
     def test_network_interfaces_empty_list(self) -> None:
         launch_template = AWSEC2LaunchTemplate(
             ImageId="my-image",
-            SecurityGroupIds=[],
             InstanceType="t3a.medium",
             NetworkInterfaces=[],
         )
@@ -90,7 +85,6 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
     def test_network_interfaces_one(self) -> None:
         AWSEC2LaunchTemplate(
             ImageId="my-image",
-            SecurityGroupIds=[],
             InstanceType="t3a.medium",
             NetworkInterfaces=[
                 AWSEC2NetworkInterface(
@@ -106,7 +100,6 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
     def test_network_interfaces_two(self) -> None:
         AWSEC2LaunchTemplate(
             ImageId="my-image",
-            SecurityGroupIds=[],
             InstanceType="t3a.medium",
             NetworkInterfaces=[
                 AWSEC2NetworkInterface(
@@ -129,7 +122,6 @@ class TestAWSEC2LaunchTemplate(SimpleTestCase):
         ):
             AWSEC2LaunchTemplate(
                 ImageId="my-image",
-                SecurityGroupIds=[],
                 InstanceType="t3a.medium",
                 NetworkInterfaces=[
                     AWSEC2NetworkInterface(

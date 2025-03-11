@@ -250,7 +250,6 @@ class AWSEC2WorkerPool(
             "BlockDeviceMappings": block_device_mappings,
             "ImageId": launch_template.ImageId,
             "UserData": cloud_init_config.as_base64_str(),
-            "SecurityGroupIds": launch_template.SecurityGroupIds,
             "TagSpecifications": tag_specifications,
         }
 
