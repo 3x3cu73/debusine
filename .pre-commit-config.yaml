@@ -91,6 +91,7 @@ repos:
           - email_validator
           - fabric
           - fasteners
+          - hcloud
           - jsonpath-rw
           - jwcrypto
           - lxml
