@@ -213,6 +213,29 @@ class TokenManagerTests(TestCase):
             [],
         )
 
+    def test_expired(self) -> None:
+        """``expired`` returns only the expired tokens."""
+        now = timezone.now()
+        tokens = [
+            Token.objects.create(expire_at=expire_at)
+            for expire_at in (
+                None,
+                now - timedelta(minutes=1),
+                now - timedelta(seconds=1),
+                now,
+                now + timedelta(seconds=1),
+            )
+        ]
+
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now), tokens[1:3], ordered=False
+        )
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now + timedelta(seconds=1)),
+            tokens[1:4],
+            ordered=False,
+        )
+
 
 class UserTests(TestCase):
     """Tests for the User class."""

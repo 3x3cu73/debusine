@@ -12,6 +12,7 @@
 import hashlib
 import re
 import secrets
+from datetime import datetime
 from typing import (
     Any,
     Generic,
@@ -94,6 +95,15 @@ class TokenManager(models.Manager["Token"]):
             )
         except Token.DoesNotExist:
             return None
+
+    def expired(self, at: datetime) -> QuerySet["Token"]:
+        """
+        Return queryset with tokens that have expired.
+
+        :param at: datetime to check if the tokens are expired.
+        :return: tokens whose ``expire_at`` is before the given datetime.
+        """
+        return self.get_queryset().filter(expire_at__lt=at)
 
 
 class Token(models.Model):
