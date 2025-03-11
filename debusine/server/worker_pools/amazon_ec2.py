@@ -338,6 +338,12 @@ class AWSEC2WorkerPool(
                 },
             ],
         )
+        # No exception is raised by boto3 on an error, it's a 200
+        for error in response.get("Errors", []):
+            raise InstanceLaunchException(
+                f"Failure to launch fleet: {error['ErrorCode']}: "
+                f"{error['ErrorMessage']}"
+            )
         instance_ids = []
         for instance in response["Instances"]:
             instance_ids += instance["InstanceIds"]

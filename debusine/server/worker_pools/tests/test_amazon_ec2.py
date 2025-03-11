@@ -525,6 +525,42 @@ class TestAWSEC2WorkerPool(TestCase):
                 max_spot_price_per_hour=None,
             )
 
+    def test_create_fleet_error(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                InstanceLaunchException,
+                (
+                    r"Failure to launch fleet: InvalidParameterCombination: "
+                    r"Foo cannot be combined with bar\."
+                ),
+            ),
+        ):
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(),
+                service_response={
+                    "Instances": [],
+                    "Errors": [
+                        {
+                            "ErrorCode": "InvalidParameterCombination",
+                            "ErrorMessage": "Foo cannot be combined with bar.",
+                        },
+                        {
+                            "ErrorCode": "InvalidParameterCombination",
+                            "ErrorMessage": "Foo cannot be combined with bar.",
+                        },
+                    ],
+                },
+            )
+            worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceMarketType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+
     def test_create_fleet_no_instances(self) -> None:
         worker_pool = self.get_worker_pool()
         with (
@@ -540,7 +576,7 @@ class TestAWSEC2WorkerPool(TestCase):
                     # This should never happen... But we wouldn't want to hit
                     # an IndexError
                     "Instances": [],
-                    "Errors": [{}, {}],
+                    "Errors": [],
                 },
             )
             worker_pool._create_fleet(
