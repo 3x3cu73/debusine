@@ -131,6 +131,7 @@ class Tokens(Printer):
         Column("hash", 'Token hash (do not copy)'),
         AttrColumn("user", 'User', "username"),
         Column("created", 'Created'),
+        Column("expires", 'Expires'),
         Column("enabled", 'Enabled'),
         Column("comment", 'Comment'),
     ]
@@ -142,6 +143,7 @@ class Tokens(Printer):
                 token.hash,
                 token.user,
                 token.created_at,
+                token.expire_at,
                 token.enabled,
                 token.comment,
             ]

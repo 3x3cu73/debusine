@@ -17,6 +17,11 @@ class Migration(migrations.Migration):
             name='db_worker_celery_or_token',
         ),
         migrations.AddField(
+            model_name='token',
+            name='expire_at',
+            field=models.DateTimeField(blank=True, null=True),
+        ),
+        migrations.AddField(
             model_name='worker',
             name='activation_token',
             field=models.OneToOneField(

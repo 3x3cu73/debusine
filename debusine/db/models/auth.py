@@ -31,6 +31,7 @@ from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
+from django.utils import timezone
 
 from debusine.db.context import context
 from debusine.db.models import permissions
@@ -86,8 +87,10 @@ class TokenManager(models.Manager["Token"]):
         token_hash = hashlib.sha256(token_key.encode()).hexdigest()
 
         try:
-            return self.select_related("worker", "activating_worker").get(
-                hash=token_hash
+            return (
+                self.select_related("worker", "activating_worker")
+                .exclude(expire_at__lt=timezone.now())
+                .get(hash=token_hash)
             )
         except Token.DoesNotExist:
             return None
@@ -128,6 +131,7 @@ class Token(models.Model):
         blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    expire_at = models.DateTimeField(null=True, blank=True)
 
     enabled = models.BooleanField(default=False)
 

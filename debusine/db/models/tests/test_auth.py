@@ -9,6 +9,7 @@
 
 """Unit tests for auth-related models."""
 
+from datetime import timedelta
 from typing import ClassVar
 
 from asgiref.sync import sync_to_async
@@ -71,6 +72,24 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
             self.assertFalse(hasattr(token, "worker"))
         with self.assertNumQueries(1):
             self.assertFalse(hasattr(token, "activating_worker"))
+
+    def test_get_token_or_none_expires_soon(self) -> None:
+        """get_token_or_none allows tokens with `expire_at` in the future."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() + timedelta(days=1)
+        )
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+    def test_get_token_or_none_expired(self) -> None:
+        """get_token_or_none skips tokens with `expire_at` in the past."""
+        token_hash = Token._generate_hash('some_key')
+        Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self.assertIsNone(Token.objects.get_token_or_none('some_key'))
 
     def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
