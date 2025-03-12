@@ -559,6 +559,14 @@ class GroupTests(TestCase):
             Group.Roles.ADMIN,
         )
 
+    def test_get_user_role_not_member(self) -> None:
+        """get_user_role raises ValueError if the user is not a member."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"User playground is not a member of group debusine/group",
+        ):
+            self.group.get_user_role(self.scenario.user)
+
     def test_set_user_role(self) -> None:
         """Set the role of a user on a group."""
         self.group.users.add(self.scenario.user)
