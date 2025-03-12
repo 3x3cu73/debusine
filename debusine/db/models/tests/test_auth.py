@@ -590,6 +590,47 @@ class GroupTests(TestCase):
         ):
             self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
 
+    def test_can_display_anonymous(self) -> None:
+        """Deny can_display for anonymous users."""
+        self.assertPermission(
+            "can_display",
+            users=AnonymousUser(),
+            denied=[self.group, self.other_group],
+        )
+
+    def test_can_display_workers(self) -> None:
+        """Deny can_display for workers."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+
+        self.assertPermission(
+            "can_display",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_display(self) -> None:
+        """can_display is True for any user."""
+        owner_group = self.playground.create_group_role(
+            self.scenario.scope, "owner", [self.scenario.user]
+        )
+        admin = self.playground.create_user("admin")
+        self.group.users.add(admin)
+        self.group.set_user_role(admin, Group.Roles.ADMIN)
+
+        member = self.playground.create_user("member")
+        self.group.users.add(member)
+
+        other = self.playground.create_user("other")
+
+        self.assertPermission(
+            "can_display",
+            users=[self.scenario.user, admin, member, other],
+            allowed=[self.group, owner_group, self.other_group],
+        )
+
     def test_can_manage_anonymous(self) -> None:
         """Deny can_manage for anonymous users."""
         self.assertPermission(

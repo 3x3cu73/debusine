@@ -361,6 +361,19 @@ class GroupQuerySet(QuerySet["Group", A], Generic[A]):
     """Custom QuerySet for Group."""
 
     @permission_filter
+    def can_display(self, user: PermissionUser) -> "GroupQuerySet[A]":
+        """Keep only groups that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        # Workers cannot display group details
+        if context.worker_token:
+            return self.none()
+        # Anonymous users cannot display group details
+        if not user.is_authenticated:
+            return self.none()
+        # Otherwise all groups can be displayed
+        return self.all()
+
+    @permission_filter
     def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be managed."""
         assert user is not None  # Enforced by decorator
@@ -463,6 +476,19 @@ class Group(models.Model):
     def __str__(self) -> str:
         """Return the scoped group name."""
         return f"{self.scope.name}/{self.name}"
+
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the group can be displayed."""
+        assert user is not None  # enforced by decorator
+        # Workers cannot display group details
+        if context.worker_token:
+            return False
+        # Anonymous users cannot display group details
+        if not user.is_authenticated:
+            return False
+        # Otherwise any logged in user can display group details
+        return True
 
     @permission_check("{user} cannot manage {resource}")
     def can_manage(self, user: PermissionUser) -> bool:
