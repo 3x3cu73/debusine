@@ -10,8 +10,9 @@
 """Tests for the auth views."""
 import re
 from datetime import timedelta
-from typing import ClassVar
+from typing import Any, ClassVar
 
+import lxml
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.response import SimpleTemplateResponse
@@ -19,11 +20,17 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Token, User
-from debusine.db.models.auth import Identity
+from debusine.db.models import Group, Token, User
+from debusine.db.models.auth import GroupMembership, Identity
 from debusine.db.playground import scenarios
 from debusine.server.signon.providers import Provider
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    TestResponseType,
+    override_permission,
+)
 from debusine.web.views.tests.utils import (
     ViewTestMixin,
     date_format,
@@ -767,6 +774,595 @@ class UserTokenDeleteViewTests(TestCase):
         )
 
         self.assertEqual(Token.objects.filter(pk=token.pk).count(), 1)
+
+
+class UserGroupListViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`UserGroupListView`."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("testgroup")
+
+    def assertGetSucceeds(
+        self, user: User, visitor: User | None = None
+    ) -> TestResponseType:
+        """GET the page and ensure the request succeeds."""
+        if visitor is None:
+            visitor = user
+        self.client.force_login(visitor)
+        response = self.client.get(
+            reverse("user:groups", kwargs={"username": user.username})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response
+
+    def test_get_self_no_groups(self) -> None:
+        """Get one's own empty group list."""
+        response = self.assertGetSucceeds(self.scenario.user)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='no-groups-message']")
+        self.assertTextContentEqual(
+            intro, "You are not currently a member of any group."
+        )
+
+    def test_get_visitor_no_groups(self) -> None:
+        """Get another person's empty group list."""
+        manager = User.objects.create_user("manager")
+        with override_permission(User, "can_manage", AllowAll):
+            response = self.assertGetSucceeds(
+                self.scenario.user, visitor=manager
+            )
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='no-groups-message']")
+        self.assertTextContentEqual(
+            intro,
+            f"{self.scenario.user.get_full_name()}"
+            f" <{self.scenario.user.username}>"
+            " is not currently a member of any group.",
+        )
+
+    def test_get_self(self) -> None:
+        """Get one's own group list."""
+        self.group.users.add(self.scenario.user)
+        response = self.assertGetSucceeds(self.scenario.user)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro, "This page lists all groups of which you are a member."
+        )
+        table = self.assertHasElement(tree, "//table[@id='group-list']")
+        self.assertEqual(len(table.tbody.tr), 1)
+        tr = table.tbody.tr[0]
+        self.assertTextContentEqual(tr.td[0].a, self.group.name)
+        self.assertEqual(tr.td[0].a.get("href"), self.group.get_absolute_url())
+        self.assertTextContentEqual(tr.td[1], "1")
+        self.assertTextContentEqual(tr.td[2], "no")
+        self.assertTextContentEqual(tr.td[3], "member")
+
+    def test_get_self_hidden_groups(self) -> None:
+        """Get one's own group list."""
+        self.group.users.add(self.scenario.user)
+        with override_permission(Group, "can_display", DenyAll):
+            response = self.assertGetSucceeds(self.scenario.user)
+        tree = self.assertHTMLValid(response)
+        self.assertHasElement(tree, "//p[@id='no-groups-message']")
+
+    def test_get_visitor(self) -> None:
+        """Get another person's group list."""
+        self.group.users.add(self.scenario.user)
+        manager = User.objects.create_user("manager")
+        with override_permission(User, "can_manage", AllowAll):
+            response = self.assertGetSucceeds(
+                self.scenario.user, visitor=manager
+            )
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro,
+            "This page lists all groups of which"
+            f" {self.scenario.user.get_full_name()} "
+            f" <{self.scenario.user.username}> is a member.",
+        )
+        table = self.assertHasElement(tree, "//table[@id='group-list']")
+        self.assertEqual(len(table.tbody.tr), 1)
+        tr = table.tbody.tr[0]
+        self.assertTextContentEqual(tr.td[0].a, self.group.name)
+        self.assertEqual(tr.td[0].a.get("href"), self.group.get_absolute_url())
+        self.assertTextContentEqual(tr.td[1], "1")
+        self.assertTextContentEqual(tr.td[2], "no")
+        self.assertTextContentEqual(tr.td[3], "member")
+
+
+class GroupDetailViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`GroupDetailView`."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+    other_user: ClassVar[User]
+    group_queried: Group | None
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("testgroup")
+        cls.other_user = cls.playground.create_user("other")
+
+    def setUp(self) -> None:
+        """Reset the group_queried cache."""
+        super().setUp()
+        self.group_queried = None
+
+    def assertGetSucceeds(self, group: Group) -> TestResponseType:
+        """GET the page and ensure the request succeeds."""
+        self.group_queried = group
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(group.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response
+
+    def assertEphemeral(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        expected: bool = True,
+    ) -> lxml.objectify.ObjectifiedElement | None:
+        """Check that the page reports the group as ephemeral."""
+        path = "//p[@id='info-ephemeral']"
+        if expected:
+            return self.assertHasElement(tree, path)
+        else:
+            self.assertFalse(tree.xpath(path))
+            return None
+
+    def assertFormErrors(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        expected: bool = True,
+    ) -> lxml.objectify.ObjectifiedElement | None:
+        path = "//ul[@class='errorlist']"
+        if expected:
+            return self.assertHasElement(tree, path)
+        else:
+            self.assertFalse(tree.xpath(path))
+            return None
+
+    def assertGroupTable(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        contents: list[tuple[User, Group.Roles]],
+        is_admin: bool = False,
+    ) -> None:
+        """Check the contents of the group members table."""
+        assert self.group_queried
+        members = self.assertHasElement(tree, "//table[@id='members']")
+        self.assertEqual(len(members.tbody.tr), len(contents))
+        for idx, (user, role) in enumerate(contents):
+            tr = members.tbody.tr[idx]
+            suffix = " (you)" if user == self.scenario.user else ""
+            self.assertTextContentEqual(tr.td[0], user.username + suffix)
+            self.assertTextContentEqual(tr.td[1], user.get_full_name())
+            self.assertTextContentEqual(tr.td[2], role)
+            if is_admin:
+                self.assertEqual(
+                    tr.td[2].a.get("href"),
+                    reverse(
+                        "groups:update-member",
+                        kwargs={
+                            "group": self.group_queried.name,
+                            "user": user.username,
+                        },
+                    ),
+                )
+
+                self.assertTextContentEqual(tr.td[3].a, "Remove")
+                self.assertEqual(
+                    tr.td[3].a.get("href"),
+                    reverse(
+                        "groups:remove-member",
+                        kwargs={
+                            "group": self.group_queried.name,
+                            "user": user.username,
+                        },
+                    ),
+                )
+            else:
+                self.assertEqual(len(tr.td), 3)
+        if is_admin:
+            self.assertHasElement(tree, "//form[@id='add-user-form']")
+        else:
+            self.assertFalse(tree.xpath("//form[@id='add-user-form']"))
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        url = reverse("groups:detail", kwargs={"group": self.group.name})
+        self.client.force_login(self.scenario.user)
+
+        self.assertEnforcesPermission(
+            self.group.can_display,
+            url,
+            "get_context_data",
+            method="get",
+            error_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        self.assertEnforcesPermission(
+            self.group.can_manage,
+            url,
+            "form_valid",
+            method="post",
+            data={"username": "other"},
+        )
+
+    def test_get_as_anonymous(self) -> None:
+        """Test that the right permissions are enforced."""
+        response = self.client.get(
+            reverse("groups:detail", kwargs={"group": self.group.name})
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_as_nonmember(self) -> None:
+        """View the page as a group member."""
+        self.group.users.add(self.other_user)
+        response = self.assertGetSucceeds(self.group)
+        tree = self.assertHTMLValid(response)
+        info_role = self.assertHasElement(tree, "//p[@id='info-role']")
+        self.assertTextContentEqual(
+            info_role, "You are not a member of this group."
+        )
+        self.assertEphemeral(tree, False)
+        self.assertFormErrors(tree, False)
+        self.assertGroupTable(tree, [(self.other_user, Group.Roles.MEMBER)])
+
+    def test_get_ephemeral(self) -> None:
+        """View the page as a group member."""
+        self.group.ephemeral = True
+        self.group.save()
+        response = self.assertGetSucceeds(self.group)
+        tree = self.assertHTMLValid(response)
+        self.assertEphemeral(tree, True)
+
+    def test_get_as_member(self) -> None:
+        """View the page as a group member."""
+        self.group.users.add(self.scenario.user)
+        self.group.users.add(self.other_user)
+        response = self.assertGetSucceeds(self.group)
+        tree = self.assertHTMLValid(response)
+        info_role = self.assertHasElement(tree, "//p[@id='info-role']")
+        self.assertTextContentEqual(info_role, "You have role member.")
+        self.assertEphemeral(tree, False)
+        self.assertFormErrors(tree, False)
+        self.assertGroupTable(
+            tree,
+            [
+                (self.other_user, Group.Roles.MEMBER),
+                (self.scenario.user, Group.Roles.MEMBER),
+            ],
+        )
+
+    def test_get_as_admin(self) -> None:
+        """View the page as a group member."""
+        self.group.users.add(self.scenario.user)
+        self.group.users.add(self.other_user)
+        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        response = self.assertGetSucceeds(self.group)
+        tree = self.assertHTMLValid(response)
+        info_role = self.assertHasElement(tree, "//p[@id='info-role']")
+        self.assertTextContentEqual(info_role, "You have role admin.")
+        self.assertEphemeral(tree, False)
+        self.assertFormErrors(tree, False)
+        self.assertGroupTable(
+            tree,
+            [
+                (self.scenario.user, Group.Roles.ADMIN),
+                (self.other_user, Group.Roles.MEMBER),
+            ],
+            is_admin=True,
+        )
+
+    def test_post_add_user(self) -> None:
+        """Add a user to the group."""
+        self.group.users.add(self.scenario.user)
+        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.client.force_login(self.scenario.user)
+        response = self.client.post(
+            self.group.get_absolute_url(),
+            data={"username": self.other_user.username},
+        )
+        self.assertRedirects(response, self.group.get_absolute_url())
+        membership = GroupMembership.objects.get(
+            group=self.group, user=self.other_user
+        )
+        self.assertEqual(membership.role, Group.Roles.MEMBER)
+
+    def test_post_add_user_validation_failed(self) -> None:
+        """Adding a user to the group failed validation."""
+        self.group.users.add(self.scenario.user)
+        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.client.force_login(self.scenario.user)
+        response = self.client.post(
+            self.group.get_absolute_url(), data={"username": "does-not-exist"}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertEphemeral(tree, False)
+        self.assertFormErrors(tree, True)
+
+
+class MembershipUpdateViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`MembershipUpdateView`."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+    other_user: ClassVar[User]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("testgroup")
+        cls.group.users.add(cls.scenario.user)
+        cls.group.set_user_role(cls.scenario.user, Group.Roles.ADMIN)
+        cls.other_user = cls.playground.create_user("other")
+        cls.group.users.add(cls.other_user)
+
+    def _get(self, user: User) -> TestResponseType:
+        """GET to the view for the given user."""
+        self.client.force_login(self.scenario.user)
+        url = reverse(
+            "groups:update-member",
+            kwargs={
+                "group": self.group.name,
+                "user": user.username,
+            },
+        )
+        return self.client.get(url)
+
+    def _post(self, user: User, data: dict[str, Any]) -> TestResponseType:
+        """POST to the view for the given user."""
+        self.client.force_login(self.scenario.user)
+        url = reverse(
+            "groups:update-member",
+            kwargs={
+                "group": self.group.name,
+                "user": user.username,
+            },
+        )
+        return self.client.post(url, data=data)
+
+    def assertRole(self, user: User, role: Group.Roles) -> None:
+        """Ensure the user has the given role."""
+        membership = GroupMembership.objects.get(user=user, group=self.group)
+        self.assertEqual(membership.role, role)
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        url = reverse(
+            "groups:update-member",
+            kwargs={
+                "group": self.group.name,
+                "user": self.scenario.user.username,
+            },
+        )
+        self.client.force_login(self.scenario.user)
+
+        self.assertEnforcesPermission(
+            self.group.can_manage,
+            url,
+            "get_context_data",
+            method="get",
+            error_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        self.assertEnforcesPermission(
+            self.group.can_manage,
+            url,
+            "form_valid",
+            method="post",
+            data={"role": "admin"},
+            error_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_role_validation(self) -> None:
+        """Test role validation."""
+        response = self._post(
+            self.scenario.user, data={"role": "does-not-exist"}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        errorlist = self.assertHasElement(tree, "//ul[@class='errorlist']")
+        self.assertEqual(len(errorlist.li), 1)
+        self.assertTextContentEqual(
+            errorlist.li,
+            "Select a valid choice. does-not-exist"
+            " is not one of the available choices.",
+        )
+
+    def test_intro_self(self) -> None:
+        """Check page introduction for oneself."""
+        response = self._get(self.scenario.user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro,
+            f"Update your role in group {self.group}.",
+        )
+
+    def test_intro_other(self) -> None:
+        """Check page introduction for another user."""
+        response = self._get(self.other_user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro,
+            f"Update role of user {self.other_user.get_full_name()}"
+            f" <{self.other_user.username}>"
+            f" in group {self.group}.",
+        )
+
+    def test_change_other(self) -> None:
+        """Test changing the role of another user."""
+        # Can set another person as admin
+        response = self._post(self.other_user, data={"role": Group.Roles.ADMIN})
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertRole(self.other_user, Group.Roles.ADMIN)
+
+        # Can revoke another ADMIN role
+        response = self._post(
+            self.other_user, data={"role": Group.Roles.MEMBER}
+        )
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertRole(self.other_user, Group.Roles.MEMBER)
+
+    def test_change_self(self) -> None:
+        """Test changing the role of oneself."""
+        # Can set oneself as admin, only if already admin
+        response = self._post(
+            self.scenario.user, data={"role": Group.Roles.ADMIN}
+        )
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertRole(self.scenario.user, Group.Roles.ADMIN)
+
+        # Can revoke one's own ADMIN role
+        response = self._post(
+            self.scenario.user, data={"role": Group.Roles.MEMBER}
+        )
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertRole(self.scenario.user, Group.Roles.MEMBER)
+
+        # This locks oneself out
+        response = self._post(
+            self.scenario.user, data={"role": Group.Roles.ADMIN}
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class MembershipDeleteViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`MembershipDeleteView`."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+    other_user: ClassVar[User]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("testgroup")
+        cls.group.users.add(cls.scenario.user)
+        cls.group.set_user_role(cls.scenario.user, Group.Roles.ADMIN)
+        cls.other_user = cls.playground.create_user("other")
+        cls.group.users.add(cls.other_user)
+
+    def assertIsMember(self, user: User) -> None:
+        """Ensure the user is a member of self.group."""
+        self.assertTrue(
+            GroupMembership.objects.filter(group=self.group, user=user).exists()
+        )
+
+    def assertIsNotMember(self, user: User) -> None:
+        """Ensure the user is a member of self.group."""
+        self.assertFalse(
+            GroupMembership.objects.filter(group=self.group, user=user).exists()
+        )
+
+    def _get(self, user: User) -> TestResponseType:
+        """POST to the view for the given user."""
+        self.client.force_login(self.scenario.user)
+        url = reverse(
+            "groups:remove-member",
+            kwargs={
+                "group": self.group.name,
+                "user": user.username,
+            },
+        )
+        return self.client.get(url)
+
+    def _post(self, user: User) -> TestResponseType:
+        """POST to the view for the given user."""
+        self.client.force_login(self.scenario.user)
+        url = reverse(
+            "groups:remove-member",
+            kwargs={
+                "group": self.group.name,
+                "user": user.username,
+            },
+        )
+        return self.client.post(url)
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        url = reverse(
+            "groups:remove-member",
+            kwargs={
+                "group": self.group.name,
+                "user": self.scenario.user.username,
+            },
+        )
+        self.client.force_login(self.scenario.user)
+
+        self.assertEnforcesPermission(
+            self.group.can_manage,
+            url,
+            "get_context_data",
+            method="get",
+            error_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        self.assertEnforcesPermission(
+            self.group.can_manage,
+            url,
+            "form_valid",
+            method="post",
+            data={},
+            error_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_intro_self(self) -> None:
+        """Check page introduction for oneself."""
+        response = self._get(self.scenario.user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro,
+            f"Are you sure you want to remove yourself"
+            f" from group {self.group.name} in scope debusine?",
+        )
+
+    def test_intro_other(self) -> None:
+        """Check page introduction for another user."""
+        response = self._get(self.other_user)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        intro = self.assertHasElement(tree, "//p[@id='intro']")
+        self.assertTextContentEqual(
+            intro,
+            "Are you sure you want to remove user "
+            f" {self.other_user.get_full_name()} "
+            f" <{self.other_user.username}>"
+            f" from group {self.group.name} in scope debusine?",
+        )
+
+    def test_remove_other(self) -> None:
+        """Test removing another user."""
+        response = self._post(self.other_user)
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertIsMember(self.scenario.user)
+        self.assertIsNotMember(self.other_user)
+
+    def test_remove_self(self) -> None:
+        """Test removing oneself."""
+        response = self._post(self.scenario.user)
+        self.assertRedirects(response, self.group.get_absolute_url())
+        self.assertIsNotMember(self.scenario.user)
+        self.assertIsMember(self.other_user)
 
 
 def _html_collapse_token(key: str) -> str:

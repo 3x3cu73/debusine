@@ -646,6 +646,9 @@ class GroupAddUserForm(BootstrapMixin, Form):
         cleaned_data = super().clean()
         assert cleaned_data is not None
 
+        if "username" not in cleaned_data:
+            return cleaned_data
+
         try:
             user = User.objects.get(username=cleaned_data["username"])
         except User.DoesNotExist:

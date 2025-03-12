@@ -22,11 +22,16 @@ from django.urls import reverse
 
 from debusine.db.context import context
 from debusine.db.models import Group, Scope, Token, User
-from debusine.db.models.auth import Identity, UserQuerySet
+from debusine.db.models.auth import (
+    GroupMembership,
+    GroupQuerySet,
+    Identity,
+    UserQuerySet,
+)
 from debusine.server.signon.providers import Provider
 from debusine.server.signon.signon import Signon
 from debusine.server.signon.views import SignonLogoutMixin
-from debusine.web.forms import TokenForm
+from debusine.web.forms import GroupAddUserForm, ModelFormBase, TokenForm
 from debusine.web.views.base import (
     BaseUIView,
     CreateViewBase,
@@ -34,6 +39,7 @@ from debusine.web.views.base import (
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
+    SingleObjectMixinBase,
     UpdateViewBase,
 )
 
@@ -233,7 +239,9 @@ class UserTokenUpdateView(TokenFormView, UpdateViewBase[Token, TokenForm]):
         return super().get_queryset().filter(user=self.user)
 
 
-class UserTokenDeleteView(TokenView, DeleteViewBase[Token, TokenForm]):
+class UserTokenDeleteView(
+    TokenView, DeleteViewBase[Token, ModelFormBase[Token]]
+):
     """View for deleting tokens."""
 
     object: Token  # https://github.com/typeddjango/django-stubs/issues/1227
@@ -244,3 +252,191 @@ class UserTokenDeleteView(TokenView, DeleteViewBase[Token, TokenForm]):
     def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
         return super().get_queryset().filter(user=self.user)
+
+
+class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
+    """List groups for a user."""
+
+    model = GroupMembership
+    template_name = "web/user_group-list.html"
+    context_object_name = "membership_list"
+    ordering = "group__name"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"{self.user} group list in scope {context.scope}"
+
+    @cached_property
+    def user(self) -> User:
+        """Return the user for which we list/manage groups."""
+        user = get_object_or_404(
+            User.objects.all(),
+            username=self.kwargs["username"],
+        )
+        self.enforce(user.can_display)
+        return user
+
+    def get_queryset(self) -> QuerySet[GroupMembership]:
+        """All groups for the authenticated user."""
+        return GroupMembership.objects.filter(
+            group__in=Group.objects.can_display(context.user),
+            group__scope=context.require_scope(),
+            user=self.user,
+        ).select_related("group", "user")
+
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Add bits needed by the template."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["current_user"] = context.user == self.user
+        ctx["person"] = self.user
+        return ctx
+
+
+class GroupDetailView(
+    FormMixinBase[GroupAddUserForm],
+    DetailViewBase[Group],
+    BaseUIView,
+):
+    """List groups for a user."""
+
+    model = Group
+    form_class = GroupAddUserForm
+    template_name = "web/group-detail.html"
+    context_object_name = "group"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Group {self.object}"
+
+    def get_object(
+        self,
+        queryset: QuerySet[Group, Group] | None = None,
+    ) -> Group:
+        """Get the Group to display."""
+        if queryset is None:
+            queryset = self.get_queryset()  # pragma: no cover
+        group = get_object_or_404(
+            cast(GroupQuerySet[Any], queryset).can_display(
+                context.require_user()
+            ),
+            scope=context.require_scope(),
+            name=self.kwargs["group"],
+        )
+        return cast(Group, group)
+
+    def get_form_kwargs(self) -> dict[str, Any]:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["group"] = self.object
+        return kwargs
+
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Add bits needed by the template."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["can_manage"] = self.object.can_manage(context.require_user())
+        ctx["users"] = (
+            GroupMembership.objects.filter(group=self.object)
+            .select_related("user")
+            .order_by("role", "user__username")
+        )
+        assert context.user and context.user.is_authenticated
+        try:
+            ctx["role"] = GroupMembership.objects.get(
+                group=self.object, user=context.user
+            ).role
+        except GroupMembership.DoesNotExist:
+            pass
+        return ctx
+
+    # Adapted from BaseDeleteView, since ProcessFormView does not set
+    # self.object
+    def post(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        self.object = self.get_object()
+        self.enforce(self.object.can_manage)
+        form = self.get_form()
+        if form.is_valid():
+            return self.form_valid(form)
+        else:
+            return self.form_invalid(form)
+
+    def form_valid(self, form: GroupAddUserForm) -> HttpResponse:
+        """Validate form and return token created page."""
+        username = form.cleaned_data["username"]
+        user = User.objects.get(username=username)
+        self.object.users.add(user)
+        return super().form_valid(form)
+
+    def get_success_url(self) -> str:
+        """Redirect to the view to see the created artifact."""
+        return self.object.get_absolute_url()
+
+
+class MembershipView(SingleObjectMixinBase[GroupMembership], BaseUIView):
+    """Base view for group management for a user."""
+
+    def get_object(
+        self,
+        queryset: QuerySet[GroupMembership, GroupMembership] | None = None,
+    ) -> GroupMembership:
+        """Get the GroupMembership to display."""
+        if queryset is None:
+            queryset = self.get_queryset()  # pragma: no cover
+        membership = get_object_or_404(
+            queryset.filter(
+                group__in=Group.objects.can_manage(context.require_user()),
+                group__scope=context.require_scope(),
+                group__name=self.kwargs["group"],
+                user__username=self.kwargs["user"],
+            ).select_related("group", "user"),
+        )
+        self.enforce(membership.group.can_manage)
+        return membership
+
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Add bits needed by the template."""
+        ctx = super().get_context_data(**kwargs)
+        # FIXME: Django defines self.object differently in separate
+        # incompatible view classes, and I could not find a way to play along
+        # well with that
+        ctx["person"] = self.object.user  # type: ignore[attr-defined]
+        ctx["group"] = self.object.group  # type: ignore[attr-defined]
+        return ctx
+
+
+class MembershipUpdateView(
+    MembershipView,
+    UpdateViewBase[GroupMembership, ModelFormBase[GroupMembership]],
+):
+    """Edit a user's membership."""
+
+    model = GroupMembership
+    fields = ["role"]
+    template_name = "web/membership-edit.html"
+    title = "Update role"
+
+    def get_success_url(self) -> str:
+        """Redirect to the view to see the created artifact."""
+        return self.object.group.get_absolute_url()
+
+
+class MembershipDeleteView(
+    MembershipView,
+    DeleteViewBase[GroupMembership, ModelFormBase[GroupMembership]],
+):
+    """View for removing a user from a group."""
+
+    # https://github.com/typeddjango/django-stubs/issues/1227
+    object: GroupMembership
+    model = GroupMembership
+    template_name = "web/membership-confirm_delete.html"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Remove user from {self.object.group}"
+
+    def get_success_url(self) -> str:
+        """Redirect to the view to see the created artifact."""
+        return self.object.group.get_absolute_url()

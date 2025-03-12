@@ -971,12 +971,13 @@ class GroupAddUserFormTests(TestCase):
 
     def _form(self, username: Any) -> GroupAddUserForm:
         """Instantiate the form."""
-        if username is None:
-            return GroupAddUserForm(group=self.group)
-        else:
-            return GroupAddUserForm(
-                group=self.group, data={"username": username}
-            )
+        return GroupAddUserForm(group=self.group, data={"username": username})
+
+    def test_username_required(self) -> None:
+        """A valid username passes validation."""
+        form = self._form(None)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors, {"username": ["This field is required."]})
 
     def test_valid_username(self) -> None:
         """A valid username passes validation."""

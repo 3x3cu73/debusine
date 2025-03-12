@@ -11,40 +11,39 @@
 
 from django.urls import URLPattern, URLResolver, include, path
 
-from debusine.web.views.auth import (
-    UserDetailView,
-    UserTokenCreateView,
-    UserTokenDeleteView,
-    UserTokenListView,
-    UserTokenUpdateView,
-)
+import debusine.web.views.auth as views
 
 app_name = "user"
 
 user_urlpatterns: list[URLPattern | URLResolver] = [
     path(
         "token/",
-        UserTokenListView.as_view(),
+        views.UserTokenListView.as_view(),
         name="token-list",
     ),
     path(
         "token/create/",
-        UserTokenCreateView.as_view(),
+        views.UserTokenCreateView.as_view(),
         name="token-create",
     ),
     path(
         "token/<int:pk>/edit/",
-        UserTokenUpdateView.as_view(),
+        views.UserTokenUpdateView.as_view(),
         name="token-edit",
     ),
     path(
         "token/<int:pk>/delete/",
-        UserTokenDeleteView.as_view(),
+        views.UserTokenDeleteView.as_view(),
         name="token-delete",
     ),
     path(
+        "groups/",
+        views.UserGroupListView.as_view(),
+        name="groups",
+    ),
+    path(
         "",
-        UserDetailView.as_view(),
+        views.UserDetailView.as_view(),
         name="detail",
     ),
 ]

@@ -441,6 +441,17 @@ class GroupTests(TestCase):
         """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
 
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.group.get_absolute_url(),
+            "/debusine/-/groups/group/",
+        )
+        self.assertEqual(
+            self.other_group.get_absolute_url(),
+            "/other/-/groups/other/",
+        )
+
     def test_defaults(self) -> None:
         """Test default values."""
         self.assertFalse(self.group.ephemeral)
