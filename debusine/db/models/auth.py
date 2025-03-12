@@ -504,6 +504,23 @@ class Group(models.Model):
         )
         return cast(models.Model, assignment)
 
+    def get_user_role(self, user: User) -> GroupRoles:
+        """Get the role of the user on this group."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        return cast(GroupRoles, membership.role)
+
+    def set_user_role(self, user: User, role: Roles) -> None:
+        """Set the role of the user on this group."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        membership.role = role
+        membership.save()
+
 
 class GroupMembership(models.Model):
     """Membership of a user in a group."""
@@ -519,3 +536,7 @@ class GroupMembership(models.Model):
     role = models.CharField(
         max_length=16, choices=Roles.choices, default=Roles.MEMBER
     )
+
+    def __str__(self) -> str:
+        """Return a string representation."""
+        return f"{self.group}:{self.user}"

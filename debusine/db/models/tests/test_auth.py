@@ -542,6 +542,46 @@ class GroupTests(TestCase):
         ):
             self.group.assign_role(self.scenario.workspace, "does-not-exist")
 
+    def test_get_user_role(self) -> None:
+        """Ensure get_user_role returns the user's role."""
+        self.group.users.add(self.scenario.user)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+
+        GroupMembership.objects.create(
+            user=self.scenario.user,
+            group=self.other_group,
+            role=Group.Roles.ADMIN,
+        )
+        self.assertEqual(
+            self.other_group.get_user_role(self.scenario.user),
+            Group.Roles.ADMIN,
+        )
+
+    def test_set_user_role(self) -> None:
+        """Set the role of a user on a group."""
+        self.group.users.add(self.scenario.user)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.ADMIN
+        )
+        self.group.set_user_role(self.scenario.user, Group.Roles.MEMBER)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+
+    def test_set_user_role_not_a_member(self) -> None:
+        """Set the role of a user not a member of the group."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"User playground is not a member of group debusine/group",
+        ):
+            self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+
     def test_can_manage_anonymous(self) -> None:
         """Deny can_manage for anonymous users."""
         self.assertPermission(
@@ -596,3 +636,25 @@ class GroupTests(TestCase):
             allowed=self.group,
             denied=self.other_group,
         )
+
+
+class GroupMembershipTests(TestCase):
+    """Test for py:class:`GroupMembership`."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    membership: ClassVar[GroupMembership]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        group = Group.objects.create(name="group", scope=cls.scenario.scope)
+        group.users.add(cls.scenario.user)
+        cls.membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=group
+        )
+
+    def test_str(self) -> None:
+        """Test stringification."""
+        self.assertEqual(str(self.membership), "debusine/group:playground")
