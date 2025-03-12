@@ -115,7 +115,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         token_files = [
             file
             for file in config.write_files
-            if file.path == "/etc/debusine/worker/token"
+            if file.path == "/etc/debusine/worker/activation-token"
         ]
         self.assertEqual(len(token_files), 1)
         self.assertEqual(token_files[0].content, token.key)
@@ -164,7 +164,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
             config.write_files,
             [
                 WriteFile(
-                    path="/etc/debusine/worker/token",
+                    path="/etc/debusine/worker/activation-token",
                     permissions="0o600",
                     content=token.key,
                     owner="debusine-worker:debusine-worker",

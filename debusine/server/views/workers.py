@@ -50,7 +50,20 @@ class RegisterView(BaseAPIView):
         token_hash = Token._generate_hash(token_key)
         token, _ = Token.objects.get_or_create(hash=token_hash)
 
-        Worker.objects.create_with_fqdn(fqdn, token, worker_type=worker_type)
+        if hasattr(request.auth, "activating_worker"):
+            # Activate an existing worker by registering and automatically
+            # enabling a token for it.
+            activating_worker = request.auth.activating_worker
+            assert activating_worker is not None
+            activating_worker.activation_token = None
+            activating_worker.token = token
+            activating_worker.save()
+            token.enable()
+            request.auth.delete()
+        else:
+            Worker.objects.create_with_fqdn(
+                fqdn, token, worker_type=worker_type
+            )
 
         logger.info('Client registered. Token key: %s', token_key)
 

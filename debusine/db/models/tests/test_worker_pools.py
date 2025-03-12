@@ -132,8 +132,8 @@ class WorkerPoolTests(TestCase):
         # Create one pre-existing worker
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
         worker = worker_pool.worker_set.first()
-        assert worker and worker.token
-        old_token = worker.token
+        assert worker and worker.activation_token
+        old_activation_token = worker.activation_token
 
         worker_pool.launch_workers(3)
         self.assertEqual(worker_pool.worker_set.count(), 3)
@@ -145,8 +145,9 @@ class WorkerPoolTests(TestCase):
         )
 
         worker.refresh_from_db()
-        self.assertNotEqual(old_token, worker.token)
-        self.assertTrue(worker.token.enabled)
+        self.assertNotEqual(old_activation_token, worker.activation_token)
+        self.assertIsNotNone(worker.activation_token.expire_at)
+        self.assertTrue(worker.activation_token.enabled)
 
     def test_launch_workers_integrity_error(self) -> None:
         """Exercise the branch from transaction.atomic() to exit."""
@@ -168,11 +169,55 @@ class WorkerPoolTests(TestCase):
         self.assertEqual(worker_pool.worker_set.count(), 2)
         self.assertEqual(worker_pool.workers_running.count(), 2)
 
-    def test_terminate_worker(self) -> None:
+    def test_launch_workers_disable_old_token(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        # Create one pre-existing worker
+        Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
+        worker = worker_pool.worker_set.first()
+        assert worker and worker.activation_token
+        self.playground.create_worker_token(worker=worker)
+        assert worker.token
+        worker.activation_token = None
+        worker.save()
+
+        worker_pool.launch_workers(3)
+        self.assertEqual(worker_pool.worker_set.count(), 3)
+        self.assertEqual(
+            worker_pool.workers_running.filter(
+                worker_pool_data__launched=True
+            ).count(),
+            3,
+        )
+
+        worker.refresh_from_db()
+        assert worker.activation_token is not None
+        self.assertIsNotNone(worker.activation_token.expire_at)
+        self.assertTrue(worker.activation_token.enabled)
+        self.assertFalse(worker.token.enabled)
+
+    def test_terminate_worker_with_activation_token(self) -> None:
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
+        assert worker.activation_token
+        self.assertTrue(worker.activation_token.enabled)
+
+        worker_pool.terminate_worker(worker)
+
+        worker.activation_token.refresh_from_db()
+        self.assertFalse(worker.activation_token.enabled)
+
+        worker.refresh_from_db()
+        # The provider should have done this on termination:
+        self.assertIsNone(worker.instance_created_at)
+
+    def test_terminate_worker_with_token(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        assert worker.activation_token
+        self.playground.create_worker_token(worker=worker)
         assert worker.token
-        self.assertTrue(worker.token.enabled)
+        worker.activation_token = None
+        worker.save()
 
         worker_pool.terminate_worker(worker)
 

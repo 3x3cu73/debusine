@@ -12,6 +12,7 @@
 import hashlib
 import re
 import secrets
+from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -31,6 +32,7 @@ from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
+from django.utils import timezone
 
 from debusine.db.context import context
 from debusine.db.models import permissions
@@ -60,6 +62,15 @@ A = TypeVar("A")
 class TokenManager(models.Manager["Token"]):
     """Manager for Token model."""
 
+    def create_worker_activation(self) -> "Token":
+        """Create a token suitable for use in worker activation."""
+        # These are currently hardcoded to expire in 15 minutes, which
+        # should be enough for most providers to be able to launch an
+        # instance.
+        return self.create(
+            expire_at=timezone.now() + timedelta(minutes=15), enabled=True
+        )
+
     def get_tokens(
         self, username: str | None = None, key: str | None = None
     ) -> QuerySet["Token"]:
@@ -86,9 +97,22 @@ class TokenManager(models.Manager["Token"]):
         token_hash = hashlib.sha256(token_key.encode()).hexdigest()
 
         try:
-            return self.select_related('worker').get(hash=token_hash)
+            return (
+                self.select_related("worker", "activating_worker")
+                .exclude(expire_at__lt=timezone.now())
+                .get(hash=token_hash)
+            )
         except Token.DoesNotExist:
             return None
+
+    def expired(self, at: datetime) -> QuerySet["Token"]:
+        """
+        Return queryset with tokens that have expired.
+
+        :param at: datetime to check if the tokens are expired.
+        :return: tokens whose ``expire_at`` is before the given datetime.
+        """
+        return self.get_queryset().filter(expire_at__lt=at)
 
 
 class Token(models.Model):
@@ -126,6 +150,7 @@ class Token(models.Model):
         blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    expire_at = models.DateTimeField(null=True, blank=True)
 
     enabled = models.BooleanField(default=False)
 

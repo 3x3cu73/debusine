@@ -30,6 +30,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     Group,
+    Token,
     WorkRequest,
     Workspace,
     work_requests,
@@ -72,6 +73,9 @@ class Command(DebusineBaseCommand):
 
             delete_expired_workspaces = DeleteExpiredWorkspaces(operation)
             delete_expired_workspaces.run()
+
+            delete_expired_tokens = DeleteExpiredTokens(operation)
+            delete_expired_tokens.run()
 
         raise SystemExit(0)
 
@@ -472,3 +476,32 @@ class DeleteExpiredWorkspaces:
                     self.perform_deletions()
             else:
                 self.operation.verbose("There were no expired workspaces\n")
+
+
+class DeleteExpiredTokens:
+    """Delete expired tokens."""
+
+    tokens: QuerySet[Token]
+
+    def __init__(self, operation: DeleteOperation) -> None:
+        """
+        Initialize object.
+
+        :param operation: class used for output
+        """
+        self.operation = operation
+
+    def perform_deletions(self) -> None:
+        """Delete previously-found expired tokens."""
+        self.tokens.delete()
+
+    def run(self) -> None:
+        """Find and optionally delete expired tokens."""
+        with transaction.atomic():
+            self.tokens = Token.objects.expired(at=self.operation.initial_time)
+            if count := len(self.tokens):
+                self.operation.verbose(f"Deleting {count} expired tokens\n")
+                if not self.operation.dry_run:
+                    self.perform_deletions()
+            else:
+                self.operation.verbose("There were no expired tokens\n")

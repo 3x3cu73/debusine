@@ -272,7 +272,7 @@ class Worker:
 
         try:
             response = await self._async_http_client.post(
-                register_path, json=data
+                register_path, json=data, token=self._config.activation_token
             )
         except aiohttp.client_exceptions.ClientResponseError as err:
             self._log_server_error(err.status, 'Not available')

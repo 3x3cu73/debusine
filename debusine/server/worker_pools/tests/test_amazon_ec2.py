@@ -559,7 +559,7 @@ class TestAWSEC2WorkerPool(TestCase):
             worker_pool.launch_worker(worker)
 
         launch_template_data.assert_called_once_with(
-            launch_template, worker.token
+            launch_template, worker.activation_token
         )
         create_launch_template.assert_called_once_with(
             f"debusine_worker_{worker.name}_0",
@@ -576,8 +576,8 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         self.assertIsNotNone(worker.instance_created_at)
         self.assertEqual(worker.worker_pool_data, {"instance-id": "instance-1"})
-        assert worker.token
-        self.assertTrue(worker.token.enabled)
+        assert worker.activation_token
+        self.assertTrue(worker.activation_token.enabled)
 
     def test_terminate_worker(self) -> None:
         worker_pool = self.get_worker_pool()

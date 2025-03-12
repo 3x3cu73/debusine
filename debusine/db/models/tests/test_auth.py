@@ -9,6 +9,7 @@
 
 """Unit tests for auth-related models."""
 
+from datetime import timedelta
 from typing import ClassVar
 
 from asgiref.sync import sync_to_async
@@ -69,12 +70,32 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # harmless thing to call from async code
         with self.assertNumQueries(1):
             self.assertFalse(hasattr(token, "worker"))
+        with self.assertNumQueries(1):
+            self.assertFalse(hasattr(token, "activating_worker"))
+
+    def test_get_token_or_none_expires_soon(self) -> None:
+        """get_token_or_none allows tokens with `expire_at` in the future."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() + timedelta(days=1)
+        )
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+    def test_get_token_or_none_expired(self) -> None:
+        """get_token_or_none skips tokens with `expire_at` in the past."""
+        token_hash = Token._generate_hash('some_key')
+        Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self.assertIsNone(Token.objects.get_token_or_none('some_key'))
 
     def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
-    def test_get_token_worker_refetch(self) -> None:
+    def test_get_token_worker_prefetch(self) -> None:
         """get_token_or_none prefetches the worker attribute if present."""
         token_hash = Token._generate_hash('some_key')
         token = Token.objects.create(hash=token_hash)
@@ -86,6 +107,19 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # worker is prefetched
         with self.assertNumQueries(0):
             self.assertEqual(token.worker, worker)
+
+    def test_get_token_activating_worker_prefetch(self) -> None:
+        """get_token_or_none prefetches activating_worker if present."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(hash=token_hash)
+        activating_worker = self.playground.create_worker()
+        activating_worker.activation_token = token
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+        # worker is prefetched
+        with self.assertNumQueries(0):
+            self.assertEqual(token.activating_worker, activating_worker)
 
     def test_enable(self) -> None:
         """enable() enables the token."""
@@ -177,6 +211,29 @@ class TokenManagerTests(TestCase):
                 key=self.token_john.key, username=self.user_bev.username
             ),
             [],
+        )
+
+    def test_expired(self) -> None:
+        """``expired`` returns only the expired tokens."""
+        now = timezone.now()
+        tokens = [
+            Token.objects.create(expire_at=expire_at)
+            for expire_at in (
+                None,
+                now - timedelta(minutes=1),
+                now - timedelta(seconds=1),
+                now,
+                now + timedelta(seconds=1),
+            )
+        ]
+
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now), tokens[1:3], ordered=False
+        )
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now + timedelta(seconds=1)),
+            tokens[1:4],
+            ordered=False,
         )
 
 

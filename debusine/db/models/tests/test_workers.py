@@ -192,9 +192,23 @@ class WorkerManagerTests(TestCase):
             "pool-002", token=Token.objects.create()
         )
 
+        before = timezone.now()
         Worker.objects.create_pool_members(worker_pool, 3)
+        after = timezone.now()
+
         self.assertQuerySetEqual(
-            Worker.objects.filter(worker_pool=worker_pool)
+            Worker.objects.filter(
+                worker_pool=worker_pool,
+                activation_token__isnull=False,
+                activation_token__expire_at__gte=(
+                    before + datetime.timedelta(minutes=15)
+                ),
+                activation_token__expire_at__lte=(
+                    after + datetime.timedelta(minutes=15)
+                ),
+                activation_token__enabled=True,
+                token__isnull=True,
+            )
             .order_by("name")
             .values_list("name", flat=True),
             ["pool-001", "pool-003", "pool-004"],

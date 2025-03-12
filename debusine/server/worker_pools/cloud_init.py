@@ -126,15 +126,15 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
 
 
 def worker_bootstrap_cloud_init(
-    token: Token,
+    activation_token: Token,
     debusine_install_source: DebusineInstallSource,
     debian_release: DebianRelease | None,
 ) -> CloudInitConfig:
     """Generate cloud-init configuration for a new instance."""
-    if getattr(token, "key", None) is None:
+    if getattr(activation_token, "key", None) is None:
         raise ValueError(
-            f"Requires a fresh token with a key. Token<{token.pk}> does not "
-            f"have one."
+            f"Requires a fresh token with a key. Token<{activation_token.pk}> "
+            f"does not have one."
         )
 
     if debusine_install_source == DebusineInstallSource.PRE_INSTALLED:
@@ -144,9 +144,9 @@ def worker_bootstrap_cloud_init(
             package_reboot_if_required=True,
             write_files=[
                 WriteFile(
-                    path="/etc/debusine/worker/token",
+                    path="/etc/debusine/worker/activation-token",
                     permissions="0o600",
-                    content=token.key,
+                    content=activation_token.key,
                     owner="debusine-worker:debusine-worker",
                 ),
             ],
@@ -167,9 +167,9 @@ def worker_bootstrap_cloud_init(
         write_files=[
             # We set the owner in a runcmd after the user has been created
             WriteFile(
-                path="/etc/debusine/worker/token",
+                path="/etc/debusine/worker/activation-token",
                 permissions="0o600",
-                content=token.key,
+                content=activation_token.key,
             ),
             WriteFile(
                 path="/etc/nftables.conf",
@@ -200,7 +200,10 @@ def worker_bootstrap_cloud_init(
             "uidmap",
         ],
         runcmd=[
-            "chown debusine-worker:debusine-worker /etc/debusine/worker/token",
+            (
+                "chown debusine-worker:debusine-worker "
+                "/etc/debusine/worker/activation-token"
+            ),
             "/usr/share/doc/debusine-worker/examples/configure-worker-incus.sh",
             "systemctl enable nftables.service",
             "systemctl start nftables.service",
