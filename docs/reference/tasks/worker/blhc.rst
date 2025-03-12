@@ -23,3 +23,7 @@ The ``blhc`` output will be provided as a new artifact of category
 The task returns success if ```blhc``` returns an exit code of 0 or 1, and
 failure otherwise.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.blhc::Blhc.build_dynamic_data

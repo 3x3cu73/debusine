@@ -57,7 +57,11 @@ class MergeUploads(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> MergeUploadsDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: shared source package name across all uploads
+        """
         upload_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.uploads
         )

@@ -44,3 +44,9 @@ e. ``debusine:signing-input``: the ``.changes`` file ready for signing if
 f. ``debusine:work-request-debug-logs``: debusine-specific worker logs
 
    * relates-to: ``source_artifact``
+
+
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.sbuild::Sbuild.build_dynamic_data

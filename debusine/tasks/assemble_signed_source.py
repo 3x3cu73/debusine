@@ -96,7 +96,11 @@ class AssembleSignedSource(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AssembleSignedSourceDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: binary package name out of ``template``
+        """
         template = task_database.lookup_single_artifact(self.data.template)
 
         self.ensure_artifact_categories(

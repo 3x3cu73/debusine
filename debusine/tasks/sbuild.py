@@ -83,7 +83,15 @@ class Sbuild(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: source package name
+        :runtime_context:
+          ``$build_components:$host_architecture:$build_architecture`` or
+          None if ``build_options`` is provided
+        :configuration_context: codename of ``environment``
+        """
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )

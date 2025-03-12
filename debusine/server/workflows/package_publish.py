@@ -155,7 +155,11 @@ class PackagePublishWorkflow(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: package names of ``binary_artifacts`` separated by spaces
+        """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
             workflow_root=self.work_request.get_workflow_root(),

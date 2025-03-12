@@ -56,7 +56,11 @@ class DebianPipelineWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: package name of ``source_artifact``
+        """
         source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(
             subject=source_data.name,

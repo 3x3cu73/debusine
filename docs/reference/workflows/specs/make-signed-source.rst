@@ -28,6 +28,11 @@ and some binary packages.
     ``purpose``
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.make_signed_source::MakeSignedSourceWorkflow.build_dynamic_data
+
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
 may result in :ref:`promises <bare-data-promise>`, and in that case the
 workflow adds corresponding dependencies.  Promises must include an

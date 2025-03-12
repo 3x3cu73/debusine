@@ -117,6 +117,11 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     the upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.debian_pipeline::DebianPipelineWorkflow.build_dynamic_data
+
 The effective set of architectures is ``{architectures}`` (defaulting to all
 architectures supported by this debusine instance and the
 ``{vendor}:{codename}`` suite, plus ``all``), intersecting

@@ -100,7 +100,13 @@ class Autopkgtest(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: source package name out of ``input:source_artifact``
+        :runtime_context: ``host_architecture:executor_backend``
+        :configuration_context: codename of ``environment``
+        """
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )

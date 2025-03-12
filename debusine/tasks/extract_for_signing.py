@@ -85,7 +85,11 @@ class ExtractForSigning(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> ExtractForSigningDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: binary package name of ``template_artifact``
+        """
         template_artifact = task_database.lookup_single_artifact(
             self.data.input.template_artifact
         )

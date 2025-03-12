@@ -19,6 +19,8 @@ from django.conf import settings
 
 sys.path.insert(0, os.path.abspath('..'))
 
+from docs.dynamic_data import DynamicDataDirective
+
 # Run django's initialization code so that all modules can be loaded
 # but disable configuration of logging as it can break sphinx-build
 os.environ["DJANGO_SETTINGS_MODULE"] = "debusine.project.settings"
@@ -252,3 +254,7 @@ linkcheck_request_headers = {
     "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
     "https://docs.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
 }
+
+
+def setup(app):
+    app.add_directive("dynamic_data", DynamicDataDirective)

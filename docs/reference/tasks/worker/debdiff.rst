@@ -14,6 +14,12 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``binary_artifacts:`` (optional): a list with two elements.
     Each of type (:ref:`lookup-multiple`): binary artifact pointing to binary packages.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.debdiff::DebDiff.build_dynamic_data
+
+
 .. note::
 
   Note that exactly one of `source_artifacts` or `binary_artifacts` is required.
