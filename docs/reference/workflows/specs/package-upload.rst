@@ -40,6 +40,11 @@ queue.  It is normally expected to be used as a sub-workflow.
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.package_upload::PackageUploadWorkflow.build_dynamic_data
+
 The workflow creates the following tasks, each of which has a dependency on
 the previous one in sequence, using event reactions to store output in the
 workflow's internal collection for use by later tasks:

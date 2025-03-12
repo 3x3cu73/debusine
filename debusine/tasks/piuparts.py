@@ -70,7 +70,15 @@ class Piuparts(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: space-separated list of source package names from
+          ``input.binary_artifact``
+        :runtime_context: ``codename:host_architecture`` where ``codename``
+          is from ``base_tgz``
+        :configuration_context: ``codename`` from ``base_tgz``
+        """
         input_binary_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.binary_artifacts
         )

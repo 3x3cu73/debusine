@@ -18,6 +18,11 @@ The ``task_data`` associated to this task can contain the following keys:
     tested with lintian (they are expected to be part of the same source
     package as the one identified with ``source_artifact``)
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.lintian::Lintian.build_dynamic_data
+
 .. note::
 
    While it's possible to submit only a source or only a single binary

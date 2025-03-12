@@ -52,7 +52,13 @@ class DebDiff(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> DebDiffDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: ``source:NAME_OF_PACKAGE`` if ``input.source_artifacts``
+          is set, otherwise ``binary:NAME_OF_PACKAGE`` if all binary artifacts
+          in ``input.binary_artifacts`` originate from the same source package
+        """
         subject = None
         source_artifacts_ids = []
 

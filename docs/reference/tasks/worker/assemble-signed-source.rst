@@ -40,6 +40,11 @@ The task operates as follows:
 * It packs the resulting assembled source package using ``dpkg-source -b``,
   and makes a suitable ``.changes`` file for it using ``dpkg-genchanges``.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.assemble_signed_source::AssembleSignedSource.build_dynamic_data
+
 The output will be provided as a :ref:`debian:source-package
 <artifact-source-package>` artifact, with a ``built-using`` relationship to
 the :ref:`debian:binary-package <artifact-binary-package>` artifacts that

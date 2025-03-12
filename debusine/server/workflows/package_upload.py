@@ -149,7 +149,12 @@ class PackageUploadWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: source package names (separated by spaces) of
+          ``binary_artifacts`` and ``source_artifact``
+        """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
             workflow_root=self.work_request.get_workflow_root(),
