@@ -14,6 +14,7 @@ from functools import cached_property
 from typing import Any, cast
 
 from django.contrib.auth import views as auth_views
+from django.core.paginator import Paginator
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -42,6 +43,7 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     UpdateViewBase,
 )
+from debusine.web.views.view_utils import PaginationMixin
 
 
 class LoginView(BaseUIView, auth_views.LoginView):
@@ -295,6 +297,7 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
 class GroupDetailView(
     FormMixinBase[GroupAddUserForm],
     DetailViewBase[Group],
+    PaginationMixin,
     BaseUIView,
 ):
     """List groups for a user."""
@@ -330,16 +333,42 @@ class GroupDetailView(
         kwargs["group"] = self.object
         return kwargs
 
+    def get_ordering(self) -> list[str]:
+        """Return field used for sorting."""
+        order = self.request.GET.get("order")
+        match order:
+            case "name":
+                fields = ["user__username", "role"]
+            case "role":
+                fields = ["role", "user__username"]
+            case None:
+                return ["role", "user__username"]
+
+        if self.request.GET.get("asc", "1") == "0":
+            return ["-" + fields[0]] + fields[1:]
+        else:
+            return fields
+
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Add bits needed by the template."""
-        ctx = super().get_context_data(**kwargs)
-        ctx["can_manage"] = self.object.can_manage(context.require_user())
-        ctx["users"] = (
+        assert context.user and context.user.is_authenticated
+        ordering = self.get_ordering()
+        users = (
             GroupMembership.objects.filter(group=self.object)
             .select_related("user")
-            .order_by("role", "user__username")
+            .order_by(*ordering)
         )
-        assert context.user and context.user.is_authenticated
+        paginator = Paginator(users, 10)
+        page_obj = paginator.get_page(self.request.GET.get("page"))
+
+        ctx = super().get_context_data(
+            paginator=paginator,
+            page_obj=page_obj,
+            asc=self.request.GET.get("asc", "1"),
+            order=self.request.GET.get("order"),
+            **kwargs,
+        )
+        ctx["can_manage"] = self.object.can_manage(context.require_user())
         try:
             ctx["role"] = GroupMembership.objects.get(
                 group=self.object, user=context.user

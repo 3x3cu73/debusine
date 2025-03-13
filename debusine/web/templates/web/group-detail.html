@@ -16,14 +16,20 @@
     <table class="table table-sm" id="members">
         <thead>
             <tr>
-                <th>Name</th>
+                <th>
+                    Name
+                    {% include "web/_order.html" with name="name" order=order asc=asc only %}
+                </th>
                 <th>Display name</th>
-                <th>Role</th>
+                <th>
+                    Role
+                    {% include "web/_order.html" with name="role" order=order asc=asc only %}
+                </th>
                 {% if can_manage %}<th>Actions</th>{% endif %}
             </tr>
         </thead>
         <tbody>
-            {% for gm in users %}
+            {% for gm in page_obj.object_list %}
                 <tr>
                     <td>
                         {% if gm.user == user %}
@@ -50,6 +56,7 @@
             {% endfor %}
         </tbody>
     </table>
+    {% include "web/_pagination.html" %}
     {% if can_manage %}
         <h2>Add user</h2>
         <form method="post" id="add-user-form">

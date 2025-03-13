@@ -11,6 +11,7 @@
 import re
 from datetime import timedelta
 from typing import Any, ClassVar
+from urllib.parse import urlencode
 
 import lxml
 from django.conf import settings
@@ -1091,6 +1092,142 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(response)
         self.assertEphemeral(tree, False)
         self.assertFormErrors(tree, True)
+
+
+class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
+    """Tests pagination for :py:class:`GroupDetailView`."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("testgroup")
+        # Add enough users to trigger pagination
+        for idx in range(20):
+            user = cls.playground.create_user(f"user{idx:02d}")
+            GroupMembership.objects.create(
+                group=cls.group,
+                user=user,
+                # Admins are the odd ones
+                role=Group.Roles.ADMIN if idx % 2 == 1 else Group.Roles.MEMBER,
+            )
+
+    def _get(self, **kwargs: Any) -> TestResponseType:
+        """Fetch the page."""
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(
+            self.group.get_absolute_url() + "?" + urlencode(kwargs)
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response
+
+    def assertGroupTable(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        expected: list[tuple[str, Group.Roles]],
+    ) -> None:
+        """Check the contents of the group members table."""
+        members = self.assertHasElement(tree, "//table[@id='members']")
+        actual: list[tuple[str, Group.Roles]] = []
+        for tr in members.tbody.tr:
+            username = self.get_node_text_normalized(tr.td[0])
+            role = Group.Roles(self.get_node_text_normalized(tr.td[2]))
+            actual.append((username, role))
+
+        self.assertEqual(actual, expected)
+
+    def test_default(self) -> None:
+        """Test default view with no page or ordering selected."""
+        response = self._get()
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "1")
+        self.assertIsNone(ctx["order"])
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ("user01", Group.Roles.ADMIN),
+                ("user03", Group.Roles.ADMIN),
+                ("user05", Group.Roles.ADMIN),
+                ("user07", Group.Roles.ADMIN),
+                ("user09", Group.Roles.ADMIN),
+                ("user11", Group.Roles.ADMIN),
+                ("user13", Group.Roles.ADMIN),
+                ("user15", Group.Roles.ADMIN),
+                ("user17", Group.Roles.ADMIN),
+                ("user19", Group.Roles.ADMIN),
+            ],
+        )
+
+    def test_page(self) -> None:
+        """Test selecting the page number."""
+        response = self._get(page=2)
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "1")
+        self.assertIsNone(ctx["order"])
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ("user00", Group.Roles.MEMBER),
+                ("user02", Group.Roles.MEMBER),
+                ("user04", Group.Roles.MEMBER),
+                ("user06", Group.Roles.MEMBER),
+                ("user08", Group.Roles.MEMBER),
+                ("user10", Group.Roles.MEMBER),
+                ("user12", Group.Roles.MEMBER),
+                ("user14", Group.Roles.MEMBER),
+                ("user16", Group.Roles.MEMBER),
+                ("user18", Group.Roles.MEMBER),
+            ],
+        )
+
+    def test_order_username(self) -> None:
+        """Test ordering by username."""
+        response = self._get(order="name")
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "1")
+        self.assertEqual(ctx["order"], "name")
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ("user00", Group.Roles.MEMBER),
+                ("user01", Group.Roles.ADMIN),
+                ("user02", Group.Roles.MEMBER),
+                ("user03", Group.Roles.ADMIN),
+                ("user04", Group.Roles.MEMBER),
+                ("user05", Group.Roles.ADMIN),
+                ("user06", Group.Roles.MEMBER),
+                ("user07", Group.Roles.ADMIN),
+                ("user08", Group.Roles.MEMBER),
+                ("user09", Group.Roles.ADMIN),
+            ],
+        )
+
+        response = self._get(order="name", asc="0")
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "0")
+        self.assertEqual(ctx["order"], "name")
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ("user19", Group.Roles.ADMIN),
+                ("user18", Group.Roles.MEMBER),
+                ("user17", Group.Roles.ADMIN),
+                ("user16", Group.Roles.MEMBER),
+                ("user15", Group.Roles.ADMIN),
+                ("user14", Group.Roles.MEMBER),
+                ("user13", Group.Roles.ADMIN),
+                ("user12", Group.Roles.MEMBER),
+                ("user11", Group.Roles.ADMIN),
+                ("user10", Group.Roles.MEMBER),
+            ],
+        )
 
 
 class MembershipUpdateViewTests(ViewTestMixin, TestCase):
