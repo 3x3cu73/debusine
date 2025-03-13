@@ -176,10 +176,21 @@ class UIPlayground(DefaultContext):
             claims={"test": True},
         )
 
-        # Make them owners of the playground workspace
-        self.playground.create_group_role(
+        other_user = User.objects.create_user(
+            username="other", first_name="Other", last_name="User"
+        )
+
+        # Make them owners of the playground workspace...
+        role_group = self.playground.create_group_role(
             self.workspace, Workspace.Roles.OWNER, users=[self.user]
         )
+        # ...and admin of the owners group
+        role_group.set_user_role(self.user, Group.Roles.ADMIN)
+
+        # Create a second group with both users in it
+        other_group = Group.objects.create(name="Friends", scope=self.scope)
+        other_group.users.add(self.user)
+        other_group.users.add(other_user)
 
         # Create a Debian scope, to test multi-scope UI elements
         self.playground.get_or_create_scope(
