@@ -339,10 +339,8 @@ class GroupDetailView(
         match order:
             case "name":
                 fields = ["user__username", "role"]
-            case "role":
+            case _:
                 fields = ["role", "user__username"]
-            case None:
-                return ["role", "user__username"]
 
         if self.request.GET.get("asc", "1") == "0":
             return ["-" + fields[0]] + fields[1:]

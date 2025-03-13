@@ -1229,6 +1229,50 @@ class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
             ],
         )
 
+    def test_order_role(self) -> None:
+        """Test ordering by role."""
+        response = self._get(order="role")
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "1")
+        self.assertEqual(ctx["order"], "role")
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ('user01', Group.Roles.ADMIN),
+                ('user03', Group.Roles.ADMIN),
+                ('user05', Group.Roles.ADMIN),
+                ('user07', Group.Roles.ADMIN),
+                ('user09', Group.Roles.ADMIN),
+                ('user11', Group.Roles.ADMIN),
+                ('user13', Group.Roles.ADMIN),
+                ('user15', Group.Roles.ADMIN),
+                ('user17', Group.Roles.ADMIN),
+                ('user19', Group.Roles.ADMIN),
+            ],
+        )
+
+        response = self._get(order="role", asc="0")
+        ctx = response.context
+        self.assertEqual(ctx["asc"], "0")
+        self.assertEqual(ctx["order"], "role")
+        tree = self.assertHTMLValid(response)
+        self.assertGroupTable(
+            tree,
+            [
+                ('user00', Group.Roles.MEMBER),
+                ('user02', Group.Roles.MEMBER),
+                ('user04', Group.Roles.MEMBER),
+                ('user06', Group.Roles.MEMBER),
+                ('user08', Group.Roles.MEMBER),
+                ('user10', Group.Roles.MEMBER),
+                ('user12', Group.Roles.MEMBER),
+                ('user14', Group.Roles.MEMBER),
+                ('user16', Group.Roles.MEMBER),
+                ('user18', Group.Roles.MEMBER),
+            ],
+        )
+
 
 class MembershipUpdateViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`MembershipUpdateView`."""
