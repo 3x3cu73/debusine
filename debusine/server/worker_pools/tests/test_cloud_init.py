@@ -17,6 +17,7 @@ from django.test import SimpleTestCase
 
 from debusine.db.models import Token
 from debusine.server.worker_pools.cloud_init import (
+    AptConfig,
     CloudInitConfig,
     FilesystemSetup,
     WriteFile,
@@ -34,6 +35,10 @@ class CloudInitConfigTest(SimpleTestCase):
 
     def test_full_instantiation(self) -> None:
         config = CloudInitConfig(
+            apt=AptConfig(
+                preserve_sources_list=False,
+                sources_list="deb $MIRROR $RELEASE main",
+            ),
             device_aliases={"foo": "/dev/nvme0n1"},
             fs_setup=[
                 FilesystemSetup(device="foo", filesystem="ext4"),
@@ -56,6 +61,14 @@ class CloudInitConfigTest(SimpleTestCase):
         rendered = config.as_str()
         parsed = yaml.safe_load(rendered)
         self.assertIsInstance(parsed, dict)
+        self.assertEqual(
+            parsed["apt"],
+            {
+                "preserve_sources_list": False,
+                "sources_list": "deb $MIRROR $RELEASE main",
+            },
+        )
+
         self.assertEqual(
             parsed["fs_setup"], [{"device": "foo", "filesystem": "ext4"}]
         )
@@ -196,6 +209,19 @@ class TestWorkerBootstrapCloudInit(TestCase):
         config = worker_bootstrap_cloud_init(
             token, DebusineInstallSource.DAILY_BUILDS, DebianRelease.BOOKWORM
         )
+        self.assertIsNotNone(config.apt)
+        assert config.apt
+        self.assertFalse(config.apt.preserve_sources_list)
+        self.assertEqual(
+            config.apt.sources_list,
+            dedent(
+                """\
+                deb $MIRROR $RELEASE main contrib non-free-firmware
+                deb $MIRROR $RELEASE-backports main contrib non-free-firmware
+                deb $SECURITY $RELEASE-security main contrib non-free-firmware
+                """
+            ),
+        )
         apt_pin_files = [
             file
             for file in config.write_files
@@ -217,6 +243,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         config = worker_bootstrap_cloud_init(
             token, DebusineInstallSource.RELEASE, DebianRelease.TRIXIE
         )
+        self.assertIsNone(config.apt)
         apt_pin_files = [
             file
             for file in config.write_files
