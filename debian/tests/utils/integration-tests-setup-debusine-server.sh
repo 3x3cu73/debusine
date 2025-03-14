@@ -41,6 +41,7 @@ systemctl restart debusine-server-migrate
 systemctl restart debusine-server
 systemctl restart debusine-server-celery
 systemctl restart debusine-server-periodic-tasks
+systemctl restart debusine-server-provisioner
 systemctl restart debusine-server-scheduler
 systemctl restart nginx
 

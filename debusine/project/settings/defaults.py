@@ -399,13 +399,18 @@ CELERY_BEAT_SCHEDULE = {
     "fallback-scheduler": {
         "task": "debusine.server.scheduler.schedule_task",
         "schedule": timedelta(minutes=5),
-    }
+    },
+    "provisioner": {
+        "task": "debusine.server.provisioning.provision",
+        "schedule": timedelta(minutes=1),
+    },
 }
 CELERY_BROKER_URL = "redis://localhost:6379"
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": "celery"}
 CELERY_TASK_ROUTES = {
-    "debusine.server.scheduler.schedule_task": {"queue": "scheduler"}
+    "debusine.server.scheduler.schedule_task": {"queue": "scheduler"},
+    "debusine.server.provisioning.provision": {"queue": "provisioner"},
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
