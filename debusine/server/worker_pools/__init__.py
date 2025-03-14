@@ -14,6 +14,7 @@ from debusine.server.worker_pools.base import (
     provider_interface,
 )
 from debusine.server.worker_pools.dummy import DummyWorkerPool
+from debusine.server.worker_pools.hetzner import HetznerCloudWorkerPool
 from debusine.server.worker_pools.models import (
     AWSEC2InstanceMarketType,
     AWSEC2InstanceRequirements,
@@ -22,6 +23,7 @@ from debusine.server.worker_pools.models import (
     AWSEC2WorkerPoolSpecification,
     AWSInstanceRequirementFilterEnum,
     DummyWorkerPoolSpecification,
+    HetznerCloudWorkerPoolSpecification,
     MinMaxRequirements,
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
@@ -39,6 +41,8 @@ __all__ = [
     "AWSInstanceRequirementFilterEnum",
     "DummyWorkerPool",
     "DummyWorkerPoolSpecification",
+    "HetznerCloudWorkerPool",
+    "HetznerCloudWorkerPoolSpecification",
     "MinMaxRequirements",
     "ScopeWorkerPoolLimits",
     "WorkerPoolInterface",

@@ -223,3 +223,28 @@ class AWSEC2WorkerPoolSpecification(
     debusine_install_source: DebusineInstallSource = (
         DebusineInstallSource.RELEASE
     )
+
+
+# Hetzner Cloud:
+
+
+class HetznerCloudWorkerPoolSpecification(
+    WorkerPoolSpecifications, provider_type=CloudProvidersType.HETZNER
+):
+    """Specifications for a Hetzner Cloud WorkerPool."""
+
+    provider_type: Literal[CloudProvidersType.HETZNER] = (
+        CloudProvidersType.HETZNER
+    )
+    server_type: str
+    image_name: str
+    ssh_keys: list[str] = []
+    networks: list[str] = []
+    location: str | None = None
+    labels: dict[str, str] = {}
+    enable_ipv4: bool = True
+    enable_ipv6: bool = True
+    debian_release: DebianRelease | None = None
+    debusine_install_source: DebusineInstallSource = (
+        DebusineInstallSource.RELEASE
+    )
