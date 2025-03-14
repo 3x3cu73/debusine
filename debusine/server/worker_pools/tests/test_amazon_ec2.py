@@ -26,6 +26,7 @@ from debusine.server.worker_pools.models import (
     AWSEC2InstanceMarketType,
     AWSEC2InstanceRequirements,
     AWSEC2LaunchTemplate,
+    AWSEC2NetworkInterface,
     MinMaxRequirements,
 )
 from debusine.test.django import TestCase
@@ -97,11 +98,7 @@ class TestAWSEC2WorkerPool(TestCase):
         """Generate a test AWSEC2LaunchTemplate."""
         launch_template = AWSEC2LaunchTemplate(
             ImageId="ec2-image",
-            SecurityGroupIds=["sg-01"],
-            InstanceRequirements=AWSEC2InstanceRequirements(
-                VCpuCount=MinMaxRequirements(Min=1),
-                MemoryMiB=MinMaxRequirements(Min=1024),
-            ),
+            InstanceType="t3a.medium",
         )
         return launch_template.copy(update=kwargs)
 
@@ -258,12 +255,12 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertEqual(
             launch_template_data["ImageId"], launch_template.ImageId
         )
+        self.assertEqual(
+            launch_template_data["InstanceType"], launch_template.InstanceType
+        )
+        self.assertNotIn("InstanceRequirements", launch_template_data)
         self.assertIsNone(launch_template.KeyName)
         self.assertNotIn("KeyName", launch_template_data)
-        self.assertEqual(
-            launch_template_data["SecurityGroupIds"],
-            launch_template.SecurityGroupIds,
-        )
         # More complex interpretation
         self.assertEqual(launch_template_data["BlockDeviceMappings"], [])
         self.assertEqual(launch_template_data["TagSpecifications"], [])
@@ -271,6 +268,25 @@ class TestAWSEC2WorkerPool(TestCase):
             b64decode(launch_template_data["UserData"])
             .decode("utf-8")
             .startswith("#cloud-config\n")
+        )
+
+    def test_launch_template_data_instance_requirements(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(
+            InstanceType=None,
+            InstanceRequirements=AWSEC2InstanceRequirements(
+                VCpuCount=MinMaxRequirements(Min=1),
+                MemoryMiB=MinMaxRequirements(Min=1024),
+            ),
+        )
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertNotIn("InstanceType", launch_template_data)
+        assert launch_template.InstanceRequirements
+        self.assertEqual(
+            launch_template_data["InstanceRequirements"],
+            launch_template.InstanceRequirements.dict(exclude_unset=True),
         )
 
     def test_launch_template_data_ssh_key(self) -> None:
@@ -281,6 +297,31 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         self.assertEqual(
             launch_template_data["KeyName"], launch_template.KeyName
+        )
+
+    def test_launch_template_data_network_interfaces(self) -> None:
+        token = self.playground.create_bare_token()
+        launch_template = self.launch_template(
+            NetworkInterfaces=[
+                AWSEC2NetworkInterface(
+                    AssociatePublicIpAddress=True,
+                    Ipv6AddressCount=1,
+                )
+            ],
+        )
+        launch_template_data = self.get_worker_pool()._launch_template_data(
+            launch_template, token
+        )
+        self.assertEqual(
+            launch_template_data["NetworkInterfaces"],
+            [
+                {
+                    "AssociatePublicIpAddress": True,
+                    "DeleteOnTermination": True,
+                    "DeviceIndex": 0,
+                    "Ipv6AddressCount": 1,
+                },
+            ],
         )
 
     def test_launch_template_data_resize_rootfs(self) -> None:
@@ -484,6 +525,42 @@ class TestAWSEC2WorkerPool(TestCase):
                 max_spot_price_per_hour=None,
             )
 
+    def test_create_fleet_error(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                InstanceLaunchException,
+                (
+                    r"Failure to launch fleet: InvalidParameterCombination: "
+                    r"Foo cannot be combined with bar\."
+                ),
+            ),
+        ):
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(),
+                service_response={
+                    "Instances": [],
+                    "Errors": [
+                        {
+                            "ErrorCode": "InvalidParameterCombination",
+                            "ErrorMessage": "Foo cannot be combined with bar.",
+                        },
+                        {
+                            "ErrorCode": "InvalidParameterCombination",
+                            "ErrorMessage": "Foo cannot be combined with bar.",
+                        },
+                    ],
+                },
+            )
+            worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceMarketType.SPOT,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+
     def test_create_fleet_no_instances(self) -> None:
         worker_pool = self.get_worker_pool()
         with (
@@ -499,7 +576,7 @@ class TestAWSEC2WorkerPool(TestCase):
                     # This should never happen... But we wouldn't want to hit
                     # an IndexError
                     "Instances": [],
-                    "Errors": [{}, {}],
+                    "Errors": [],
                 },
             )
             worker_pool._create_fleet(

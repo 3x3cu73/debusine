@@ -37,6 +37,7 @@ if TYPE_CHECKING:
         FleetLaunchTemplateConfigRequestTypeDef,
         InstanceRequirementsRequestTypeDef,
         LaunchTemplateBlockDeviceMappingRequestTypeDef,
+        LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef,
         LaunchTemplateTagSpecificationRequestTypeDef,
         RequestLaunchTemplateDataTypeDef,
         SpotOptionsRequestTypeDef,
@@ -54,6 +55,7 @@ else:
     LaunchTemplateTagSpecificationRequestTypeDef = dict
     RequestLaunchTemplateDataTypeDef = dict
     SpotOptionsRequestTypeDef = dict
+    LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef = dict
 
 
 class AWSEC2WorkerPool(
@@ -249,16 +251,30 @@ class AWSEC2WorkerPool(
             "EbsOptimized": launch_template.EbsOptimized,
             "BlockDeviceMappings": block_device_mappings,
             "ImageId": launch_template.ImageId,
-            "InstanceRequirements": cast(
-                InstanceRequirementsRequestTypeDef,
-                launch_template.InstanceRequirements.dict(exclude_unset=True),
-            ),
             "UserData": cloud_init_config.as_base64_str(),
-            "SecurityGroupIds": launch_template.SecurityGroupIds,
             "TagSpecifications": tag_specifications,
         }
+
+        if launch_template.InstanceRequirements:
+            data["InstanceRequirements"] = cast(
+                InstanceRequirementsRequestTypeDef,
+                launch_template.InstanceRequirements.dict(exclude_unset=True),
+            )
+        else:
+            # mypy_boto3 types this as a very long set of Literal options
+            data["InstanceType"] = launch_template.InstanceType  # type: ignore
+
         if launch_template.KeyName:
             data["KeyName"] = launch_template.KeyName
+        if launch_template.NetworkInterfaces:
+            data["NetworkInterfaces"] = [
+                cast(
+                    LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef,  # noqa: E501
+                    interface.dict(exclude_none=True),
+                )
+                for interface in launch_template.NetworkInterfaces
+            ]
+
         return data
 
     def _create_launch_template(
@@ -324,6 +340,12 @@ class AWSEC2WorkerPool(
                 },
             ],
         )
+        # No exception is raised by boto3 on an error, it's a 200
+        for error in response.get("Errors", []):
+            raise InstanceLaunchException(
+                f"Failure to launch fleet: {error['ErrorCode']}: "
+                f"{error['ErrorMessage']}"
+            )
         instance_ids = []
         for instance in response["Instances"]:
             instance_ids += instance["InstanceIds"]

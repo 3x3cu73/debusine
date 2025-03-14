@@ -141,18 +141,70 @@ class AWSEC2InstanceRequirements(BaseWorkerPoolDataModel):
     )
 
 
+class AWSEC2NetworkInterface(BaseWorkerPoolDataModel):
+    """AWS EC2 Network Interface."""
+
+    AssociatePublicIpAddress: bool | None = None
+    DeleteOnTermination: bool = True
+    DeviceIndex: int = 0
+    Ipv6AddressCount: int | None = None
+    SubnetId: str | None = None
+    Groups: list[str] | None = None
+
+    @pydantic.validator("Groups")
+    def validate_groups(
+        cls, v: list[str] | None  # noqa: U100
+    ) -> list[str] | None:
+        """Ensure Groups is not an empty list."""
+        if v is None or len(v) == 0:
+            return None
+        return v
+
+
 class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     """AWS EC2 Launch Template."""
 
     EbsOptimized: bool = False
     ImageId: str
     KeyName: str | None = None
-    SecurityGroupIds: list[str]
-    InstanceRequirements: AWSEC2InstanceRequirements
+    InstanceType: str | None = None
+    InstanceRequirements: AWSEC2InstanceRequirements | None = None
+    NetworkInterfaces: list[AWSEC2NetworkInterface] | None = None
     # In GiB:
     root_device_size: int | None = None
     swap_size: int | None = None
     tags: dict[str, str] = {}
+
+    @pydantic.validator("NetworkInterfaces")
+    def validate_network_interfaces(
+        cls, v: list[AWSEC2NetworkInterface] | None  # noqa: U100
+    ) -> list[AWSEC2NetworkInterface] | None:
+        """Ensure NetworkInterfaces have unique indices and not empty list."""
+        if v is None or len(v) == 0:
+            return None
+        if len({interface.DeviceIndex for interface in v}) < len(v):
+            raise ValueError(
+                "Each NetworkInterface's DeviceIndex must be unique"
+            )
+        return v
+
+    @pydantic.root_validator(pre=True)
+    @classmethod
+    def instance_type_or_requirements(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Only one of InstanceType or InstanceRequirements is specified."""
+        type_defined = values.get("InstanceType") is not None
+        req_defined = values.get("InstanceRequirements") is not None
+        if type_defined and req_defined:
+            raise ValueError(
+                "If InstanceType is specified, InstanceRequirements cannot be"
+            )
+        if not type_defined and not req_defined:
+            raise ValueError(
+                "InstanceType or InstanceRequirements must be specified"
+            )
+        return values
 
 
 class AWSEC2WorkerPoolSpecification(
