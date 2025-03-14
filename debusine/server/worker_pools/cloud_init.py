@@ -225,6 +225,10 @@ def worker_bootstrap_cloud_init(
             "src:autopkgtest",
             "src:incus",
             "src:python-django",
+            # Required by incus backport
+            "src:qemu",
+            # Required by QEMU backport
+            "src:seabios",
         ]
         config.apt = AptConfig(
             preserve_sources_list=False,
