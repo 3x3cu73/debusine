@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, IO, NoReturn, cast
 
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 from django.utils import timezone
@@ -214,7 +215,14 @@ class Command(DebusineBaseCommand):
             worker_pool.instance_wide = instance_wide
             worker_pool.ephemeral = ephemeral
             worker_pool.limits = limits_data
-            worker_pool.save()
+            try:
+                worker_pool.full_clean()
+                worker_pool.save()
+            except ValidationError as exc:
+                raise CommandError(
+                    "Error creating worker_pool: " + "\n".join(exc.messages),
+                    returncode=3,
+                )
 
         raise SystemExit(0)
 

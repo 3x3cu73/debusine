@@ -11,6 +11,7 @@
 
 from unittest.mock import PropertyMock, patch
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
 from debusine.assets import (
@@ -241,6 +242,30 @@ class WorkerPoolTests(TestCase):
         worker.refresh_from_db()
         # The provider should have done this on termination:
         self.assertIsNone(worker.instance_created_at)
+
+    def test_clean_valid(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker_pool.clean()
+
+    def test_clean_specifications(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker_pool.specifications = {
+            "provider_type": "dummy",
+            "extra_key": "unknown",
+        }
+        with self.assertRaisesRegex(
+            ValidationError,
+            r"validation errors? for DummyWorkerPoolSpecification",
+        ):
+            worker_pool.clean()
+
+    def test_clean_limits(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker_pool.limits = {"extra_key": "unknown"}
+        with self.assertRaisesRegex(
+            ValidationError, r"validation errors? for WorkerPoolLimits"
+        ):
+            worker_pool.clean()
 
 
 class ScopeWorkerPoolTests(TestCase):
