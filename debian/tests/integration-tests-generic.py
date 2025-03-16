@@ -190,7 +190,7 @@ class IntegrationGenericTests(unittest.TestCase):
 
         # Work Request is registered
         self.assertEqual(create_work_request_output['result'], 'success')
-        self.assertTrue('registered' in create_work_request_output['message'])
+        self.assertIn('registered', create_work_request_output['message'])
 
         work_request_id = create_work_request_output['work_request_id']
 

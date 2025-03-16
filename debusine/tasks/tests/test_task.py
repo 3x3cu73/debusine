@@ -673,13 +673,13 @@ class BaseTaskTests(TestCase):
     def test_task_names_worker(self) -> None:
         """BaseTask.task_names() returns all available worker tasks."""
         task_names = self.task.task_names(TaskTypes.WORKER)
-        self.assertTrue(len(task_names) > 0)
+        self.assertGreater(len(task_names), 0)
         self.assertIn("noop", task_names)
 
     def test_worker_task_names(self) -> None:
         """BaseTask.worker_task_names() returns all available worker tasks."""
         task_names = self.task.worker_task_names()
-        self.assertTrue(len(task_names) > 0)
+        self.assertGreater(len(task_names), 0)
         self.assertIn("noop", task_names)
 
     def test_is_worker_task(self) -> None:
