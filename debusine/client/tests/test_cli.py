@@ -209,7 +209,7 @@ class CliTests(BaseCliTests):
                 # Argparse prints help and exits with exit_code=2
                 cli.execute()
 
-        self.assertTrue(len(stderr.getvalue()) > 80)
+        self.assertGreater(len(stderr.getvalue()), 80)
 
     def test_client_help_include_default_setting(self) -> None:
         """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH."""
