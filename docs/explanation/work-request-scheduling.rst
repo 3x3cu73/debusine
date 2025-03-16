@@ -134,3 +134,18 @@ architecture (as returned by ``dpkg --print-architecture``).
 
 See :ref:`howto-configure-worker-architectures` for detailed instructions on how to
 configure the appropriate metadata.
+
+Dynamic worker provisioning
+===========================
+
+When :ref:`dynamic-worker-pools` are available, workers can be spun up
+in response to demand.
+An estimated execution latency is calculated for pending tasks, and if
+it exceeds the configured ``target_latency_seconds`` limit, then
+additional dynamic workers will be provisioned.
+
+Once the queue is exhausted and dynamic workers have been sitting idle
+for ``max_idle_seconds``, they will be terminated.
+
+See :ref:`howto-add-cloud-worker-pool` for detailed instructions on how
+to configure dynamic workers.

@@ -350,6 +350,10 @@ and WebSockets.
 External workers process one task at a time, and only process ``Worker``
 tasks.
 
+To support spikes in work requests, debusine is able to use
+:ref:`dynamic-worker-pools` to host external workers in clouds.
+These are provisioned as required, and terminated when idle.
+
 Celery workers
 ~~~~~~~~~~~~~~
 
