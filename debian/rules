@@ -71,6 +71,8 @@ execute_after_dh_installsystemd:
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-periodic-tasks
 	dh_installsystemd --package=debusine-server \
+		--name=debusine-server-provisioner
+	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-scheduler
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-artifacts-cleanup \

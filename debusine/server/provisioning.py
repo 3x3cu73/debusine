@@ -13,6 +13,8 @@ Backend infrastructure for provisioning cloud workers.
 See docs/reference/devel-blueprints/dynamic-compute.rst
 """
 
+from celery import shared_task
+
 from debusine.db.models import Worker
 
 
@@ -42,6 +44,9 @@ def create_new_workers() -> None:
     ...
 
 
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task()  # type: ignore[misc]
 def provision() -> None:
     """Provision or terminate workers from pools to handle pending tasks."""
     # TODO: this is a minimum viable implementation: #326 will be the
