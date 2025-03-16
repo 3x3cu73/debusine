@@ -52,6 +52,7 @@ from debusine.db.playground import scenarios
 from debusine.server.worker_pools.models import (
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPoolSpecification,
+    HetznerCloudWorkerPoolSpecification,
     WorkerPoolLimits,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
@@ -195,6 +196,21 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             pool.specifications,
             AWSEC2WorkerPoolSpecification(launch_templates=[]).dict(),
+        )
+
+    def test_create_worker_pool_hetzner(self) -> None:
+        playground = Playground()
+        pool = playground.create_worker_pool(
+            provider_account=playground.create_cloud_provider_account_asset(
+                cloud_provider=CloudProvidersType.HETZNER
+            ),
+        )
+        self.assertEqual(
+            pool.specifications,
+            HetznerCloudWorkerPoolSpecification(
+                server_type="cx22",
+                image_name="debian-12",
+            ).dict(),
         )
 
     def test_create_worker_pool_unknown_provider(self) -> None:

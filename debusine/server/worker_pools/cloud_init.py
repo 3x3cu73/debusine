@@ -84,6 +84,13 @@ FIREWALL = dedent(
 )
 
 
+class AptConfig(BaseWorkerPoolDataModel):
+    """Model for cloud-init APT Configure object."""
+
+    preserve_sources_list: bool
+    sources_list: str
+
+
 class WriteFile(BaseWorkerPoolDataModel):
     """Model for cloud-init Write Files write_files objects."""
 
@@ -103,6 +110,7 @@ class FilesystemSetup(BaseWorkerPoolDataModel):
 class CloudInitConfig(BaseWorkerPoolDataModel):
     """Model for cloud-init configuration."""
 
+    apt: AptConfig | None = None
     device_aliases: dict[str, str] = {}
     fs_setup: list[FilesystemSetup] = []
     mounts: list[list[str]] = []
@@ -157,6 +165,7 @@ def worker_bootstrap_cloud_init(
         package_update=True,
         package_upgrade=True,
         package_reboot_if_required=True,
+        apt=None,
         bootcmd=[
             # Executes early in boot, before apt is configured
             (
@@ -216,7 +225,22 @@ def worker_bootstrap_cloud_init(
             "src:autopkgtest",
             "src:incus",
             "src:python-django",
+            # Required by incus backport
+            "src:qemu",
+            # Required by QEMU backport
+            "src:seabios",
         ]
+        config.apt = AptConfig(
+            preserve_sources_list=False,
+            sources_list=dedent(
+                """\
+                deb $MIRROR $RELEASE main contrib non-free-firmware
+                deb $MIRROR $RELEASE-backports main contrib non-free-firmware
+                deb $SECURITY $RELEASE-security main contrib non-free-firmware
+                """
+            ),
+        )
+
     if debusine_install_source == DebusineInstallSource.BACKPORTS:
         backports_packages.append("src:debusine")
 

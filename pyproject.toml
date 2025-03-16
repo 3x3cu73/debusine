@@ -66,6 +66,7 @@ server = [
   "django-pgtrigger",               # deb: python3-django-pgtrigger
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
+  "hcloud",                         # deb: python3-hcloud
   "jsonpath-rw >= 1.4.0",           # deb: python3-jsonpath-rw (>= 1.4.0)
   "jwcrypto >= 1.1.0",              # deb: python3-jwcrypto (>= 1.1.0)
   "packaging",                      # deb: python3-packaging

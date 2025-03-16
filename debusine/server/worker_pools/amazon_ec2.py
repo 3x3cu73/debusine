@@ -77,6 +77,8 @@ class AWSEC2WorkerPool(
         """Launch a cloud worker using worker."""
         assert worker.activation_token
 
+        self._terminate_existing_instances(worker.worker_pool_data)
+
         specs = self.specifications
         launch_template_ids = []
         try:
@@ -107,8 +109,6 @@ class AWSEC2WorkerPool(
         finally:
             for template_id in launch_template_ids:
                 self.client.delete_launch_template(LaunchTemplateId=template_id)
-
-        self._terminate_existing_instances(worker.worker_pool_data)
 
         worker.instance_created_at = timezone.now()
         worker.worker_pool_data = {"instance-id": instance_id}

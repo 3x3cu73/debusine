@@ -43,6 +43,9 @@ from debusine.assets import (
     CloudProviderAccountData,
     CloudProvidersType,
     DummyProviderAccountData,
+    HetznerProviderAccountConfiguration,
+    HetznerProviderAccountCredentials,
+    HetznerProviderAccountData,
     KeyPurpose,
     SigningKeyData,
 )
@@ -82,6 +85,7 @@ from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.worker_pools import (
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPoolSpecification,
+    HetznerCloudWorkerPoolSpecification,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
 )
@@ -600,6 +604,11 @@ class Playground(ArtifactPlayground):
                 case CloudProvidersType.AWS:
                     specifications = AWSEC2WorkerPoolSpecification(
                         launch_templates=[]
+                    )
+                case CloudProvidersType.HETZNER:
+                    specifications = HetznerCloudWorkerPoolSpecification(
+                        server_type="cx22",
+                        image_name="debian-12",
                     )
                 case _:
                     raise NotImplementedError(f"No support for {provider_type}")
@@ -1168,6 +1177,16 @@ class Playground(ArtifactPlayground):
                         credentials=AWSProviderAccountCredentials(
                             access_key_id="access-key",
                             secret_access_key="secret-key",
+                        ),
+                    )
+                case CloudProvidersType.HETZNER:
+                    data = HetznerProviderAccountData(
+                        name=name,
+                        configuration=HetznerProviderAccountConfiguration(
+                            region_name="test-region",
+                        ),
+                        credentials=HetznerProviderAccountCredentials(
+                            api_token="api-token",
                         ),
                     )
                 case _:
