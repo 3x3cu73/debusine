@@ -371,7 +371,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
 
 @overload
 def deb822dict_to_dict(
-    element: dict[Any, Any] | deb822.Deb822Dict
+    element: dict[Any, Any] | deb822.Deb822Dict,
 ) -> dict[Any, Any]: ...
 
 
