@@ -16,3 +16,4 @@ Tasks for administrators
    set-up-apt-mirroring
    generate-signing-keys
    configure-hsm
+   add-new-worker-pool
