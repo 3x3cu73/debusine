@@ -27,6 +27,8 @@ For ``provider_type: aws``:
     * ``region_name`` (string, optional): name of AWS region (e.g.
       ``eu-west-1``); recommended for AWS S3, but may be left unset for
       other S3-compatible providers
+    * ``ec2_endpoint_url`` (string, optional): EC2 endpoint URL (e.g.
+      ``https://ec2.eu-west-2.amazonaws.com/``)
     * ``s3_endpoint_url`` (string, optional): S3 endpoint URL (e.g.
       ``https://s3.eu-west-2.amazonaws.com/`` or
       ``https://hel1.your-objectstorage.com/``); this may be set for non-AWS
