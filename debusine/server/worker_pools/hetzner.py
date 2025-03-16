@@ -58,11 +58,11 @@ class HetznerCloudWorkerPool(
         """Launch a cloud worker using worker."""
         assert worker.activation_token
 
+        self._terminate_existing_instances(worker.worker_pool_data)
+
         instance_id = self._create_instance(
             worker_name=worker.name, activation_token=worker.activation_token
         )
-
-        self._terminate_existing_instances(worker.worker_pool_data)
 
         worker.instance_created_at = timezone.now()
         worker.worker_pool_data = {"instance-id": instance_id}
