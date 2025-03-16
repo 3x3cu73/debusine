@@ -164,7 +164,7 @@ def permission_check(
 
 
 def permission_filter(
-    f: Callable[[QS, PermissionUser], QS]
+    f: Callable[[QS, PermissionUser], QS],
 ) -> Callable[[QS, PermissionUser], QS]:
     """
     Implement common elements of permission filtering predicates.

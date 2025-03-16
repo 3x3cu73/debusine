@@ -454,7 +454,7 @@ class DebianUpload(ArtifactData):
 
     @staticmethod
     def _changes_architectures(
-        changes_fields: dict[str, Any]
+        changes_fields: dict[str, Any],
     ) -> frozenset[str]:
         return frozenset(changes_fields["Architecture"].split())
 

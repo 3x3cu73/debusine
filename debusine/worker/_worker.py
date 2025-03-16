@@ -443,7 +443,7 @@ class Worker:
             logging.info("Connected to %s", self._config.api_url)
 
         async def work_request_available(
-            msg_content: dict[Any, Any]  # noqa: U100
+            msg_content: dict[Any, Any],  # noqa: U100
         ) -> None:
             await self._request_and_execute_work_request()
 

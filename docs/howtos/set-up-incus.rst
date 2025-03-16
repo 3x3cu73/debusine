@@ -65,7 +65,7 @@ Then initialize Incus:
     This means that unless you manually configured your host otherwise,
     you will not have enough uids and gids to allocate to your containers.
 
-    Your container's own allocation can be re-used to avoid the problem.
+    Your container's own allocation can be reused to avoid the problem.
     Doing so makes your nested containers slightly less safe as they could
     in theory attack their parent container and gain more privileges than
     they otherwise would.

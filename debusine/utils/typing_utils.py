@@ -18,7 +18,7 @@ P = ParamSpec('P')
 
 # See https://stackoverflow.com/questions/71253495/how-to-annotate-the-type-of-arguments-forwarded-to-another-function  # noqa: E501
 def copy_signature_from(
-    _origin: Callable[P, T]
+    _origin: Callable[P, T],
 ) -> Callable[[Callable[..., Any]], Callable[P, T]]:
     """Copy function signature from another one."""
 

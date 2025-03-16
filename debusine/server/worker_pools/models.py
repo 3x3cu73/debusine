@@ -52,7 +52,7 @@ class WorkerPoolSpecifications(BaseWorkerPoolDataModel, abc.ABC):
 
 
 def worker_pool_specifications_model(
-    data: dict[str, Any]
+    data: dict[str, Any],
 ) -> WorkerPoolSpecifications:
     """Load the WorkerPoolSpecifications subclass model for data."""
     model = _worker_pool_specifications_models[data["provider_type"]]
