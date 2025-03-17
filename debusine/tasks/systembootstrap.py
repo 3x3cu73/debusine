@@ -20,8 +20,8 @@ from urllib.parse import urljoin
 import requests
 from debian.deb822 import Deb822, Release
 
+from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
-from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,

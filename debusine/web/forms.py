@@ -63,7 +63,7 @@ from debusine.db.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
-from debusine.web.utils import ui_prototype
+from debusine.web.web_utils import ui_prototype
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm

@@ -41,7 +41,7 @@ from debusine.test.django import (
     TestCase,
     TransactionTestCase,
 )
-from debusine.test.utils import date_time_to_isoformat_rest_framework
+from debusine.test.test_utils import date_time_to_isoformat_rest_framework
 
 
 class WebSocketURLTests(TestCase):

@@ -17,7 +17,7 @@ from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class TestUtils(ViewTestMixin, TestCase):
+class TestWebUtils(ViewTestMixin, TestCase):
     """Tests for view test utility code."""
 
     def test_invalid_html(self) -> None:

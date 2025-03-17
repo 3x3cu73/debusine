@@ -21,7 +21,7 @@ from django.utils import timezone
 from debusine.assets.models import AssetCategory
 from debusine.db.models import Asset, Worker, WorkerPool
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import WorkerPools
+from debusine.server.management.management_utils import WorkerPools
 from debusine.server.worker_pools.models import WorkerPoolLimits
 
 

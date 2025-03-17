@@ -28,7 +28,7 @@ from debusine.tasks.models import (
     TaskTypes,
 )
 from debusine.test.django import TestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.test_utils import preserve_task_registry
 
 
 class WorkflowTests(TestCase):

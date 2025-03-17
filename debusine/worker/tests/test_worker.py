@@ -62,7 +62,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response
+from debusine.test.test_utils import create_artifact_response
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 from debusine.worker.system_information import (

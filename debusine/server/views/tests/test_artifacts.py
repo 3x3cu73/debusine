@@ -51,7 +51,7 @@ from debusine.test.django import (
     TestCase,
     TestResponseType,
 )
-from debusine.test.utils import data_generator
+from debusine.test.test_utils import data_generator
 
 
 class ArtifactViewTests(TestCase):

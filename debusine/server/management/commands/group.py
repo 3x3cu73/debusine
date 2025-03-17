@@ -25,7 +25,7 @@ from django.db import transaction
 from debusine.db.models import Group, Scope, User
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import Groups, Users
+from debusine.server.management.management_utils import Groups, Users
 
 
 def print_validation_error(error: ValidationError, file: OutputWrapper) -> None:

@@ -31,8 +31,8 @@ from debusine.utils import (
 )
 
 
-class UtilsTests(TestCase):
-    """Tests for the utils functions."""
+class TestUtilsTests(TestCase):
+    """Tests for the test_utils functions."""
 
     def test_calculate_hash_small_file(self) -> None:
         """calculate_hash return the correct sha256 for the file."""

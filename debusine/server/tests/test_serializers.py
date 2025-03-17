@@ -47,7 +47,7 @@ from debusine.server.serializers import (
     WorkflowTemplateSerializer,
 )
 from debusine.tasks.models import OutputData, SbuildData, SbuildInput
-from debusine.test import utils
+from debusine.test import test_utils
 from debusine.test.django import TestCase
 
 
@@ -494,7 +494,7 @@ class ArtifactSerializerResponseTests(TestCase):
 
         download_path = self.artifact.get_absolute_url_download()
         download_url = f"http://{host}{download_path}?archive=tar.gz"
-        created_at = utils.date_time_to_isoformat_rest_framework(
+        created_at = test_utils.date_time_to_isoformat_rest_framework(
             self.artifact.created_at
         )
 

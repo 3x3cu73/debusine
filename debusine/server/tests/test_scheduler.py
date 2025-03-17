@@ -67,7 +67,7 @@ from debusine.test.django import (
     TestCase,
     TransactionTestCase,
 )
-from debusine.test.utils import (
+from debusine.test.test_utils import (
     create_system_tarball_data,
     preserve_task_registry,
 )
@@ -383,16 +383,10 @@ class SchedulerTests(SchedulerTestCase, TestCase):
 
     def test_synchronization_points(self) -> None:
         """schedule() marks pending synchronization points as completed."""
-        user = self.playground.get_default_user()
         WorkRequest.objects.all().delete()
 
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-            task_data={},
+        parent = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
         )
 
         pending = [
@@ -458,12 +452,8 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
     ) -> WorkRequest:
         """Create a Wait/Delay task in a workflow."""
-        user = self.playground.get_default_user()
-        parent = self.playground.create_work_request(
-            mark_running=True,
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        parent = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
         )
         return parent.create_child(
             task_name="delay",
@@ -520,12 +510,8 @@ class SchedulerTests(SchedulerTestCase, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        user = self.playground.get_default_user()
-        parent = self.playground.create_work_request(
-            mark_running=True,
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        parent = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
         )
         work_request = parent.create_child(
             task_name="waitnoop",

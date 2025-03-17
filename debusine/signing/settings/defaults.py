@@ -48,7 +48,7 @@ from typing import Any
 import django
 from django.core.exceptions import ImproperlyConfigured
 
-from debusine.signing.utils import read_private_key
+from debusine.signing.signing_utils import read_private_key
 
 if django.VERSION < (4, 2):
     raise ImproperlyConfigured("Debusine needs Django >= 4.2")

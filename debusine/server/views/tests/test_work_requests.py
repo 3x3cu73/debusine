@@ -59,7 +59,7 @@ from debusine.test.django import (
     TestResponseType,
     override_permission,
 )
-from debusine.test.utils import date_time_to_isoformat_rest_framework
+from debusine.test.test_utils import date_time_to_isoformat_rest_framework
 
 
 class WorkRequestTestCase(TestCase):
@@ -1368,13 +1368,10 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        template = cls.playground.create_workflow_template("test", "noop")
-        cls.workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=cls.playground.get_default_user(),
-            status=WorkRequest.Statuses.RUNNING,
+        cls.workflow = cls.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
         )
+
         cls.work_request = WorkRequest.objects.create_synchronization_point(
             parent=cls.workflow,
             step="test",

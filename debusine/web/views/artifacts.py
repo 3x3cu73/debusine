@@ -46,7 +46,7 @@ from debusine.web.views.files import (
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.sidebar import SidebarItem
-from debusine.web.views.utils import format_yaml
+from debusine.web.views.view_utils import format_yaml
 
 
 class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):

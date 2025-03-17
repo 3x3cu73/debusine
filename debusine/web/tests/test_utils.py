@@ -12,7 +12,7 @@
 
 from unittest import TestCase
 
-from debusine.web.utils import ui_prototype
+from debusine.web.web_utils import ui_prototype
 
 
 class TestUtils(TestCase):

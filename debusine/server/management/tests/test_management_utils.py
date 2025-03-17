@@ -13,22 +13,22 @@ import datetime
 
 from django.test import TestCase
 
-from debusine.server.management import utils
+from debusine.server.management import management_utils
 
 
-class UtilsTests(TestCase):
-    """Tests for methods in management/utils.py."""
+class ManagementUtilsTests(TestCase):
+    """Tests for methods in management/management_utils.py."""
 
     def test_column_to_data(self) -> None:
         """Test Column.to_data."""
-        col = utils.Column("foo", "Foo")
+        col = management_utils.Column("foo", "Foo")
         for val in (None, 1, "str", datetime.datetime.today()):
             with self.subTest(val=val):
                 self.assertIs(col.to_data(val), val)
 
     def test_column_to_rich(self) -> None:
         """Test Column.to_rich."""
-        col = utils.Column("foo", "Foo")
+        col = management_utils.Column("foo", "Foo")
         dt = datetime.datetime.today()
         for val, expected in (
             (None, "-"),
@@ -42,5 +42,5 @@ class UtilsTests(TestCase):
     def test_attrcolumn_to_data(self) -> None:
         """Test Column.to_data."""
         self.value = 42
-        col = utils.AttrColumn("value", "Value", "value")
+        col = management_utils.AttrColumn("value", "Value", "value")
         self.assertIs(col.to_data(self), 42)
