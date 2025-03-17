@@ -12,6 +12,7 @@
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
 
@@ -24,6 +25,11 @@ from debusine.server.worker_pools import (
     provider_interface,
     worker_pool_specifications_model,
 )
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -149,6 +155,18 @@ class WorkerPool(models.Model):
 
         # Trigger worker termination
         self.provider_interface.terminate_worker(worker)
+
+    def clean(self) -> None:
+        """
+        Ensure that data is valid for this worker pool.
+
+        :raise ValidationError: for invalid data.
+        """
+        try:
+            self.limits_model
+            self.specifications_model
+        except pydantic.ValidationError as e:
+            raise ValidationError(message=str(e)) from e
 
 
 class ScopeWorkerPool(models.Model):

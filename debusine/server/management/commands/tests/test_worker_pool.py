@@ -158,6 +158,65 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
         self.assertTrue(pool.ephemeral)
         self.assertEqual(pool.limits, limits.dict())
 
+    def test_create_invalid_specifications(self) -> None:
+        name = "test"
+        provider_account = self.playground.create_cloud_provider_account_asset()
+        provider_account_data = provider_account.data_model
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications_file = self.create_temporary_file(
+            contents=yaml.dump(
+                {
+                    "provider_type": "dummy",
+                    "something": "some value",
+                },
+                encoding="utf-8",
+            )
+        )
+        with self.assertRaisesRegex(
+            CommandError, r"(?s)Error creating worker_pool:.*validation error"
+        ):
+            call_command(
+                "worker_pool",
+                "create",
+                name,
+                "--provider-account",
+                provider_account_data.name,
+                "--specifications",
+                str(specifications_file),
+            )
+
+    def test_create_invalid_limits(self) -> None:
+        name = "test"
+        provider_account = self.playground.create_cloud_provider_account_asset()
+        provider_account_data = provider_account.data_model
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications = DummyWorkerPoolSpecification(features=["something"])
+        specifications_file = self.create_temporary_file(
+            contents=specifications.json().encode()
+        )
+        limits_file = self.create_temporary_file(
+            contents=yaml.dump(
+                {
+                    "something": "some value",
+                },
+                encoding="utf-8",
+            )
+        )
+        with self.assertRaisesRegex(
+            CommandError, r"(?s)Error creating worker_pool:.*validation error"
+        ):
+            call_command(
+                "worker_pool",
+                "create",
+                name,
+                "--provider-account",
+                provider_account_data.name,
+                "--specifications",
+                str(specifications_file),
+                "--limits",
+                str(limits_file),
+            )
+
     def test_create_unknown_provider_account(self) -> None:
         with self.assertRaisesRegex(
             CommandError, r"Cloud provider account asset 'unknown' not found"
