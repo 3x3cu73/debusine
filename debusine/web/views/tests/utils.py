@@ -273,6 +273,7 @@ class ViewTestMixin(BaseDjangoTestCase):
         url: str,
         target_name: str,
         method: str = "get",
+        error_code: int = status.HTTP_403_FORBIDDEN,
         **kwargs: Any,
     ) -> None:
         """
@@ -320,7 +321,7 @@ class ViewTestMixin(BaseDjangoTestCase):
             ),
         ):
             response = getattr(self.client, method)(url, **kwargs)
-            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+            self.assertEqual(response.status_code, error_code)
         target.assert_not_called()
 
     def assertNavCommonElements(

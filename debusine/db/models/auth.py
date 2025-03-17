@@ -477,6 +477,17 @@ class Group(models.Model):
         """Return the scoped group name."""
         return f"{self.scope.name}/{self.name}"
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this user."""
+        # Prevent circular import
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.scope.name):
+            return reverse(
+                "groups:detail",
+                kwargs={"group": self.name},
+            )
+
     @permission_check("{user} cannot display {resource}")
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the group can be displayed."""

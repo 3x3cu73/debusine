@@ -291,7 +291,7 @@ class DebusineHttpClientTests(TestCase):
     )
     @responses.activate(registry=OrderedRegistry)
     def test_api_request_retry_errors(self) -> None:  # pragma: no cover
-        """Some HTTP error responsese are retried."""
+        """Some HTTP error responses are retried."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
 
         for code in (
