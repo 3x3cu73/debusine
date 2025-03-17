@@ -566,3 +566,11 @@ class GroupMembership(models.Model):
     def __str__(self) -> str:
         """Return a string representation."""
         return f"{self.group}:{self.user}"
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["group", "user"],
+                name="%(app_label)s_%(class)s_unique_group_user",
+            ),
+        ]
