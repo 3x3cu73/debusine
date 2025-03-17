@@ -30,7 +30,7 @@ from debusine.db.models import Asset, File, FileInStore, FileStore
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.s3 import S3FileBackend, S3FileBackendEntry
 from debusine.test.django import TestCase
-from debusine.test.utils import data_generator
+from debusine.test.test_utils import data_generator
 
 
 class S3FileBackendTests(TestCase):

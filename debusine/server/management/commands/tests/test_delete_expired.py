@@ -55,7 +55,7 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.test.django import TestCase, TransactionTestCase
-from debusine.test.utils import tomorrow
+from debusine.test.test_utils import tomorrow
 
 
 class DeleteExpiredCommandTests(TestCase):

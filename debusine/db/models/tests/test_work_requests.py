@@ -102,7 +102,7 @@ from debusine.test.django import (
     TestCase,
     override_permission,
 )
-from debusine.test.utils import (
+from debusine.test.test_utils import (
     create_system_tarball_data,
     preserve_task_registry,
 )

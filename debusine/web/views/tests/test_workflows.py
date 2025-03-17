@@ -21,7 +21,7 @@ from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.utils import PaginationMixin
+from debusine.web.views.view_utils import PaginationMixin
 from debusine.web.views.workflows import WorkflowsListView
 
 

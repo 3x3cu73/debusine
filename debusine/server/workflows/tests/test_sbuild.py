@@ -41,7 +41,7 @@ from debusine.tasks.models import (
     TaskTypes,
 )
 from debusine.test.django import TestCase
-from debusine.test.utils import create_system_tarball_data
+from debusine.test.test_utils import create_system_tarball_data
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):

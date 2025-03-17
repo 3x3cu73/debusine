@@ -35,10 +35,10 @@ from debusine.db.models.assets import (
 )
 from debusine.db.models.permissions import Roles
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import (
+from debusine.server.management.management_utils import (
     AssetUsageRoles as AssetUsageRolesPrinter,
 )
-from debusine.server.management.utils import Assets, ResourceRoles
+from debusine.server.management.management_utils import Assets, ResourceRoles
 
 
 class Command(DebusineBaseCommand):

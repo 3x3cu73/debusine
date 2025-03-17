@@ -22,7 +22,7 @@ from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.test_utils import preserve_task_registry
 
 
 class OrchestrateWorkflowTests(TestCase):

@@ -36,7 +36,7 @@ from debusine.test.django import (
     TestResponseType,
     override_permission,
 )
-from debusine.web.utils import ui_prototype
+from debusine.web.web_utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
 

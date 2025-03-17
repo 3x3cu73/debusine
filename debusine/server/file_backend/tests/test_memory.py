@@ -18,7 +18,7 @@ from debusine.server.file_backend.memory import (
     MemoryFileBackendEntry,
 )
 from debusine.test.django import TestCase
-from debusine.test.utils import data_generator
+from debusine.test.test_utils import data_generator
 
 
 class MemoryFileBackendTests(TestCase):

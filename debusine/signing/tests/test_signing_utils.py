@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for functions in debusine.utils."""
+"""Unit tests for functions in debusine.signing.signing_utils."""
 
 import warnings
 from pathlib import Path
@@ -16,7 +16,10 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase as DjangoTestCase
 from nacl.public import PrivateKey
 
-from debusine.signing.utils import SensitiveTemporaryDirectory, read_private_key
+from debusine.signing.signing_utils import (
+    SensitiveTemporaryDirectory,
+    read_private_key,
+)
 from debusine.test import TestCase
 
 

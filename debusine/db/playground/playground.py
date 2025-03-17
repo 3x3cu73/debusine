@@ -718,7 +718,7 @@ class Playground(ArtifactPlayground):
         - files_contents: Dict[str, bytes] (paths and test data)
         """
         # Import here to avoid a circular loop
-        from debusine.test.utils import data_generator
+        from debusine.test.test_utils import data_generator
 
         if skip_add_files_in_store and not create_files:
             raise ValueError(

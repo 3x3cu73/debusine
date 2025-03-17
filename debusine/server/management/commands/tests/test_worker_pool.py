@@ -22,7 +22,7 @@ from debusine.db.models import Worker, WorkerPool
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.server.management.commands.worker_pool import Command
-from debusine.server.management.utils import sort_keys
+from debusine.server.management.management_utils import sort_keys
 from debusine.server.worker_pools import (
     DummyWorkerPool,
     DummyWorkerPoolSpecification,

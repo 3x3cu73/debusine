@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the utils.py methods."""
+"""Tests for the client_utils.py methods."""
 import hashlib
 import logging
 from textwrap import dedent
@@ -19,17 +19,17 @@ import responses
 from debian.deb822 import Changes, Deb822
 
 from debusine.artifacts.playground import ArtifactPlayground
-from debusine.client.exceptions import (
-    ClientConnectionError,
-    ContentTooLargeError,
-    ContentValidationError,
-)
-from debusine.client.utils import (
+from debusine.client.client_utils import (
     dget,
     download_file,
     get_debian_package,
     get_url_contents_sha256sum,
     requests_put_or_connection_error,
+)
+from debusine.client.exceptions import (
+    ClientConnectionError,
+    ContentTooLargeError,
+    ContentValidationError,
 )
 from debusine.test import TestCase
 
@@ -45,7 +45,7 @@ class RequestsPutOrConnectionErrorTests(TestCase):
         :py:meth:`requests.put` always sets the ``request`` attribute on
         exceptions.
         """
-        patcher = mock.patch("debusine.client.utils.requests.put")
+        patcher = mock.patch("debusine.client.client_utils.requests.put")
         mocked = patcher.start()
         mocked.side_effect = requests.exceptions.RequestException(request=None)
         self.addCleanup(patcher.stop)
@@ -197,7 +197,7 @@ class DgetDownloadTests(TestCase):
         dest = self.workdir / "foo.deb"
         with self.assertLogsContains(
             message="Downloading http://example.com/foo.deb...",
-            logger="debusine.client.utils",
+            logger="debusine.client.client_utils",
         ):
             download_file("http://example.com/foo.deb", dest)
 
@@ -211,7 +211,7 @@ class DgetDownloadTests(TestCase):
                 "Content-Length": "10000",
             },
         )
-        with self.assertLogs(logger="debusine.client.utils") as cm:
+        with self.assertLogs(logger="debusine.client.client_utils") as cm:
             download_file("http://example.com/big.deb", dest)
         self.assertEqual(2, len(cm.records))
         messages = [record.message for record in cm.records]
@@ -251,7 +251,7 @@ class DgetDownloadTests(TestCase):
 
     def test_dget_only_downloads_files_once(self) -> None:
         """Check that `dget` downloads aren't unnecessarily repeated."""
-        with self.assertLogs(logger="debusine.client.utils") as cm:
+        with self.assertLogs(logger="debusine.client.client_utils") as cm:
             dget("http://example.com/foo_1.0-2_source.changes", self.workdir)
         records = [
             record.message

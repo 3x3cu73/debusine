@@ -10,12 +10,12 @@
 """Unit tests for utils.py."""
 
 from debian import deb822
-from debusine.artifacts import utils
+from debusine.artifacts import artifact_utils
 from debusine.test import TestCase
 
 
-class UtilsTests(TestCase):
-    """Tests for functions in utils.py."""
+class ArtifactUtilsTests(TestCase):
+    """Tests for functions in artifact_utils.py."""
 
     def test_files_in_meta_file_match_files_return_None(self) -> None:
         """Files in files match files in .dsc: return None."""
@@ -31,7 +31,7 @@ class UtilsTests(TestCase):
         }
 
         # Does not raise an exception.
-        utils.files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
+        artifact_utils.files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
 
     def test_files_in_meta_file_extra_file_in_files_raise_value_error(
         self,
@@ -58,7 +58,9 @@ class UtilsTests(TestCase):
             fr"Listed in \.dsc: \[{files_listed_in_dsc}\]$"
         )
         with self.assertRaisesRegex(ValueError, expected_msg):
-            utils.files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
+            artifact_utils.files_in_meta_file_match_files(
+                ".dsc", deb822.Dsc, files
+            )
 
     def test_files_in_meta_file_missing_file_in_files_raise_value_error(
         self,
@@ -84,13 +86,13 @@ class UtilsTests(TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, expected_msg):
-            utils.files_in_meta_file_match_files(
+            artifact_utils.files_in_meta_file_match_files(
                 ".changes", deb822.Changes, files
             )
 
     def test_file_contains_file_in_changes_make_loop_complete(self) -> None:
         """
-        utils.files_in_meta_file_match_files: no metadata file found.
+        files_in_meta_file_match_files: no metadata file found.
 
         It cannot happen in normal circumstances: another validator for files
         is used before and raise a ValidationError for lack of metadata.
@@ -98,4 +100,6 @@ class UtilsTests(TestCase):
         Implemented here to have 100% branch coverage.
         """
         with self.assertRaises(AssertionError):
-            utils.files_in_meta_file_match_files("no_exist", deb822.Dsc, {})
+            artifact_utils.files_in_meta_file_match_files(
+                "no_exist", deb822.Dsc, {}
+            )

@@ -71,7 +71,7 @@ from debusine.tasks.tests.helper_mixin import (
     TestBaseTaskWithExecutor,
 )
 from debusine.test import TestCase
-from debusine.test.utils import (
+from debusine.test.test_utils import (
     create_system_tarball_data,
     preserve_task_registry,
 )
