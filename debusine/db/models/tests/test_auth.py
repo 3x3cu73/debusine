@@ -9,8 +9,11 @@
 
 """Unit tests for auth-related models."""
 
+import contextlib
+from collections.abc import Generator
 from datetime import timedelta
 from typing import ClassVar
+from unittest import mock
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
@@ -18,6 +21,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
 from django.utils import timezone
 
+import debusine.db.models.auth as auth
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Group,
     Identity,
@@ -27,7 +32,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.db.models.auth import GroupMembership, system_user
+from debusine.db.models.auth import GroupAuditLog, GroupMembership, system_user
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -310,6 +315,7 @@ class IdentityTests(TestCase):
 class GroupManagerTests(TestCase):
     """Test for GroupManager class."""
 
+    scenario = scenarios.DefaultScopeUser()
     scope1: ClassVar[Scope]
     scope2: ClassVar[Scope]
     group1: ClassVar[Group]
@@ -344,6 +350,7 @@ class GroupManagerTests(TestCase):
 
     def test_create_ephemeral(self) -> None:
         """Test create_ephemeral."""
+        self.scenario.set_current()
         user = self.playground.get_default_user()
         group = Group.objects.create_ephemeral(
             scope=self.scope1, name="test", owner=user
@@ -355,20 +362,42 @@ class GroupManagerTests(TestCase):
         membership = GroupMembership.objects.get(group=group, user=user)
         self.assertEqual(membership.role, Group.Roles.ADMIN)
 
+        audit_logs = list(GroupAuditLog.objects.order_by("created_at"))
+        self.assertEqual(len(audit_logs), 2)
+        # Group creation audit log
+        audit_log = audit_logs[0]
+        self.assertEqual(audit_log.group, group)
+        self.assertEqual(audit_log.actor, self.scenario.user)
+        changes_add = auth.GroupAuditLogCreated.create(group)
+        changes_add.actor = self.scenario.user.username
+        self.assertEqual(audit_log.changes, changes_add.dict())
+        # Admin added audit log
+        audit_log = audit_logs[1]
+        self.assertEqual(audit_log.group, group)
+        self.assertEqual(audit_log.actor, self.scenario.user)
+        changes_memb = auth.GroupAuditLogMemberAdded(
+            user=self.scenario.user.username,
+            role=Group.Roles.ADMIN,
+            actor=self.scenario.user.username,
+        )
+        self.assertEqual(audit_log.changes, changes_memb.dict())
+
     def test_unused_ephemeral_unused(self) -> None:
         """Test unused_ephemeral."""
         self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
 
-        self.group1.ephemeral = True
-        self.group1.save()
+        with context.disable_permission_checks():
+            self.group1.ephemeral = True
+            self.group1.save()
         self.assertQuerySetEqual(
             Group.objects.unused_ephemeral(), [self.group1]
         )
 
     def test_unused_ephemeral_used_by_scope(self) -> None:
         """Test unused_ephemeral for a group used by a Scope."""
-        self.group1.ephemeral = True
-        self.group1.save()
+        with context.disable_permission_checks():
+            self.group1.ephemeral = True
+            self.group1.save()
         self.assertQuerySetEqual(
             Group.objects.unused_ephemeral(), [self.group1]
         )
@@ -378,8 +407,9 @@ class GroupManagerTests(TestCase):
 
     def test_unused_ephemeral_used_by_workspace(self) -> None:
         """Test unused_ephemeral for a group used by a Workspace."""
-        self.group1.ephemeral = True
-        self.group1.save()
+        with context.disable_permission_checks():
+            self.group1.ephemeral = True
+            self.group1.save()
         self.assertQuerySetEqual(
             Group.objects.unused_ephemeral(), [self.group1]
         )
@@ -390,8 +420,9 @@ class GroupManagerTests(TestCase):
 
     def test_unused_ephemeral_used_by_asset(self) -> None:
         """Test unused_ephemeral for a group used by an Asset."""
-        self.group1.ephemeral = True
-        self.group1.save()
+        with context.disable_permission_checks():
+            self.group1.ephemeral = True
+            self.group1.save()
         self.assertQuerySetEqual(
             Group.objects.unused_ephemeral(), [self.group1]
         )
@@ -403,8 +434,9 @@ class GroupManagerTests(TestCase):
 
     def test_unused_ephemeral_used_by_asset_usage(self) -> None:
         """Test unused_ephemeral for a group used by an AssetUsage."""
-        self.group1.ephemeral = True
-        self.group1.save()
+        with context.disable_permission_checks():
+            self.group1.ephemeral = True
+            self.group1.save()
         self.assertQuerySetEqual(
             Group.objects.unused_ephemeral(), [self.group1]
         )
@@ -462,6 +494,24 @@ class GroupTests(TestCase):
                 self.fail(f"{user} is unexpectedly not a member of {group}")
             else:
                 self.assertEqual(membership.role, role)
+
+    @contextlib.contextmanager
+    def assertGroupAuditLog(
+        self,
+    ) -> Generator[list[auth.GroupAuditLogEntry], None, None]:
+        """
+        Ensure add_audit_log is called.
+
+        Generates a list populated with the messages logged.
+        """
+        changes: list[auth.GroupAuditLogEntry] = []
+        with mock.patch(
+            "debusine.db.models.auth.Group.add_audit_log"
+        ) as add_audit_log:
+            yield changes
+        add_audit_log.assert_called()
+        for call in add_audit_log.call_args_list:
+            changes.append(call.args[0])
 
     def test_assertRole(self) -> None:
         """Test assertRole."""
@@ -626,17 +676,37 @@ class GroupTests(TestCase):
 
     def test_set_user_role(self) -> None:
         """Set the role of a user on a group."""
+        self.scenario.set_current()
         self.group.add_user(self.scenario.user)
         self.assertEqual(
             self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
         )
-        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        with self.assertGroupAuditLog() as changes:
+            self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
         self.assertEqual(
             self.group.get_user_role(self.scenario.user), Group.Roles.ADMIN
         )
-        self.group.set_user_role(self.scenario.user, Group.Roles.MEMBER)
+        self.assertEqual(
+            changes,
+            [
+                auth.GroupAuditLogMemberRoleChanged(
+                    user=self.scenario.user.username, role=Group.Roles.ADMIN
+                )
+            ],
+        )
+
+        with self.assertGroupAuditLog() as changes:
+            self.group.set_user_role(self.scenario.user, Group.Roles.MEMBER)
         self.assertEqual(
             self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+        self.assertEqual(
+            changes,
+            [
+                auth.GroupAuditLogMemberRoleChanged(
+                    user=self.scenario.user.username, role=Group.Roles.MEMBER
+                )
+            ],
         )
 
     def test_set_user_role_not_a_member(self) -> None:
@@ -650,16 +720,35 @@ class GroupTests(TestCase):
     def test_add_user(self) -> None:
         """Add a nonexisting user to a group."""
         self.assertRole(self.group, self.scenario.user, None)
-        self.assertIsInstance(
-            self.group.add_user(self.scenario.user), GroupMembership
-        )
+        with self.assertGroupAuditLog() as changes:
+            self.assertIsInstance(
+                self.group.add_user(self.scenario.user), GroupMembership
+            )
         self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+        self.assertEqual(
+            changes,
+            [
+                auth.GroupAuditLogMemberAdded(
+                    user=self.scenario.user.username, role=Group.Roles.MEMBER
+                )
+            ],
+        )
 
     def test_add_user_role(self) -> None:
         """Add a user to a group with a custom role."""
         self.assertRole(self.group, self.scenario.user, None)
-        self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
+        with self.assertGroupAuditLog() as changes:
+            self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
         self.assertRole(self.group, self.scenario.user, Group.Roles.ADMIN)
+
+        self.assertEqual(
+            changes,
+            [
+                auth.GroupAuditLogMemberAdded(
+                    user=self.scenario.user.username, role=Group.Roles.ADMIN
+                )
+            ],
+        )
 
     def test_add_user_already_member(self) -> None:
         """Cannot add a user that is already a member."""
@@ -675,10 +764,15 @@ class GroupTests(TestCase):
 
     def test_remove_user(self) -> None:
         """Remove a user from a group."""
-        self.group.add_user(self.scenario.user)
+        self.playground.add_user(self.group, self.scenario.user)
         self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
-        self.group.remove_user(self.scenario.user)
+        with self.assertGroupAuditLog() as changes:
+            self.group.remove_user(self.scenario.user)
         self.assertRole(self.group, self.scenario.user, None)
+        self.assertEqual(
+            changes,
+            [auth.GroupAuditLogMemberRemoved(user=self.scenario.user.username)],
+        )
 
     def test_remove_user_not_member(self) -> None:
         """Removing a user not in the group fails."""
@@ -689,6 +783,34 @@ class GroupTests(TestCase):
         ):
             self.group.remove_user(self.scenario.user)
         self.assertRole(self.group, self.scenario.user, None)
+
+    def test_add_audit_log_no_user(self) -> None:
+        """Ensure add_audit_log fails if there is no user in context."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"add_audit_log requires a valid user"
+        ):
+            self.group.add_audit_log(
+                auth.GroupAuditLogMemberAdded(
+                    user="test", role=Group.Roles.MEMBER
+                )
+            )
+
+    def test_add_audit_log(self) -> None:
+        """Ensure add_audit_log fails if there is no user in context."""
+        self.scenario.set_current()
+        changes = auth.GroupAuditLogMemberAdded(
+            user=self.scenario.user.username, role=Group.Roles.ADMIN
+        )
+        entry = self.group.add_audit_log(changes.copy())
+        assert entry is not None
+        changes.actor = self.scenario.user.username
+        self.assertEqual(entry.group, self.group)
+        self.assertEqual(entry.actor, self.scenario.user)
+        self.assertEqual(entry.changes, changes.dict())
+        self.assertIsInstance(
+            entry.changes_model, auth.GroupAuditLogMemberAdded
+        )
+        self.assertEqual(entry.changes_model, changes)
 
     def test_can_display_anonymous(self) -> None:
         """Deny can_display for anonymous users."""
@@ -805,3 +927,37 @@ class GroupMembershipTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         self.assertEqual(str(self.membership), "debusine/group:playground")
+
+
+class GroupAuditLogEntryTests(TestCase):
+    """Test GroupAuditLogEntry models."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_created_create(self) -> None:
+        """Test GroupAuditLogCreated.create."""
+        group = Group(name="test", scope=self.scenario.scope, ephemeral=True)
+        entry = auth.GroupAuditLogCreated.create(group)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogCreated(
+                name="test",
+                scope="debusine",
+                ephemeral=True,
+            ),
+        )
+
+    def test_updated_create_diff(self) -> None:
+        """Test GroupAuditLogUpdated.create_diff."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        group1 = Group(name="test", scope=self.scenario.scope, ephemeral=False)
+        group2 = Group(name="test1", scope=scope1, ephemeral=True)
+        entry = auth.GroupAuditLogUpdated.create_diff(group1, group2)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogUpdated(
+                name=("test", "test1"),
+                scope=("debusine", "scope1"),
+                ephemeral=(False, True),
+            ),
+        )

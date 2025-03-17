@@ -22,6 +22,7 @@ from django.core.management import CommandError, CommandParser
 from django.core.management.base import OutputWrapper
 from django.db import transaction
 
+from debusine.db.context import context
 from debusine.db.models import Group, Scope, User
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -185,6 +186,7 @@ class Command(DebusineBaseCommand):
         Groups(options["yaml"]).print(groups, self.stdout)
         raise SystemExit(0)
 
+    @context.disable_permission_checks()
     def handle_create(self, *, scope_group: str, **options: Any) -> NoReturn:
         """
         Create a group, specified as scope/name.
@@ -205,6 +207,7 @@ class Command(DebusineBaseCommand):
             group.save()
         raise SystemExit(0)
 
+    @context.disable_permission_checks()
     def handle_rename(
         self, *, scope_group: str, name: str, **options: Any
     ) -> NoReturn:
@@ -239,6 +242,7 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
+    @context.disable_permission_checks()
     def handle_members(self, *, scope_group: str, **options: Any) -> NoReturn:
         """Display or change group membership."""
         scope, group = self.get_scope_and_group(scope_group)

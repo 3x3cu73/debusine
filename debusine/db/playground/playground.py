@@ -1473,7 +1473,8 @@ class Playground(ArtifactPlayground):
                             scenario
         :return: the scenario instance
         """
-        scenario.build(self)
+        with context.local():
+            scenario.build(self)
         if scenario_name is not None:
             self.scenarios[scenario_name] = scenario
         if set_current and scenario.needs_set_current:

@@ -59,7 +59,8 @@ class Scenario:
         """
         Build the scenario.
 
-        This is run by Playground with permission tests disabled
+        This is run by Playground with permission tests disabled and in a local
+        context that will be restored at the end of the build.
         """
         self.playground = playground
 
@@ -160,6 +161,7 @@ class UIPlayground(DefaultContext):
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
         super().build(playground)
+        self.set_current()
 
         # Set a password for the test user
         self.user.set_password("playground")
