@@ -14,7 +14,6 @@ from functools import cached_property
 from typing import Any, cast
 
 from django.contrib.auth import views as auth_views
-from django.core.paginator import Paginator
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -43,7 +42,7 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     UpdateViewBase,
 )
-from debusine.web.views.view_utils import PaginationMixin
+from debusine.web.views.pagination import Ordering, Pagination
 
 
 class LoginView(BaseUIView, auth_views.LoginView):
@@ -297,7 +296,6 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
 class GroupDetailView(
     FormMixinBase[GroupAddUserForm],
     DetailViewBase[Group],
-    PaginationMixin,
     BaseUIView,
 ):
     """List groups for a user."""
@@ -333,35 +331,33 @@ class GroupDetailView(
         kwargs["group"] = self.object
         return kwargs
 
-    def get_ordering(self) -> list[str]:
-        """Return field used for sorting."""
-        order = self.request.GET.get("order")
-        match order:
-            case "name":
-                fields = ["user__username", "role"]
-            case _:
-                fields = ["role", "user__username"]
-
-        if self.request.GET.get("asc", "1") == "0":
-            return ["-" + fields[0]] + fields[1:]
-        else:
-            return fields
-
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Add bits needed by the template."""
         assert context.user and context.user.is_authenticated
-        ordering = self.get_ordering()
-        users = (
-            GroupMembership.objects.filter(group=self.object)
-            .select_related("user")
-            .order_by(*ordering)
+        pagination = Pagination(
+            self.request,
+            GroupMembership.objects.filter(group=self.object).select_related(
+                "user"
+            ),
+            default_ordering=("role", "user__username"),
         )
-        paginator = Paginator(users, 10)
-        page_obj = paginator.get_page(self.request.GET.get("page"))
+        pagination.add_column(
+            "name",
+            "Name",
+            Ordering(
+                asc=["user__username", "role"], desc=["-user__username", "role"]
+            ),
+        )
+        pagination.add_column(
+            "role",
+            "Role",
+            Ordering(
+                asc=["role", "user__username"], desc=["-role", "user__username"]
+            ),
+        )
 
         ctx = super().get_context_data(
-            paginator=paginator,
-            page_obj=page_obj,
+            pagination=pagination,
             asc=self.request.GET.get("asc", "1"),
             order=self.request.GET.get("order"),
             **kwargs,
