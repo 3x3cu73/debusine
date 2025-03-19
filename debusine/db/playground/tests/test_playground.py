@@ -40,7 +40,6 @@ from debusine.db.models import (
     ArtifactRelation,
     Asset,
     DEFAULT_FILE_STORE_NAME,
-    DEFAULT_WORKSPACE_NAME,
     FileInArtifact,
     FileStore,
     Scope,
@@ -97,7 +96,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         workspace = playground.get_default_workspace()
         self.assertEqual(workspace.scope.file_stores.get(), file_store)
-        self.assertEqual(workspace.name, DEFAULT_WORKSPACE_NAME)
+        self.assertEqual(workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE)
 
     def test_user_password(self) -> None:
         """Check that the default user password is set when requested."""

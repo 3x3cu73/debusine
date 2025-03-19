@@ -19,17 +19,12 @@ from urllib.parse import urlencode
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
+from django.conf import settings
 from django.utils import timezone
 from rest_framework.fields import DateTimeField
 
 from debusine.db.context import context
-from debusine.db.models import (
-    DEFAULT_WORKSPACE_NAME,
-    Token,
-    WorkRequest,
-    Worker,
-    Workspace,
-)
+from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 from debusine.server.middlewares.token_last_seen_at import (
@@ -862,7 +857,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         # Need to exist when connecting
         with context.disable_permission_checks():
             await database_sync_to_async(self.playground.create_workspace)(
-                name=DEFAULT_WORKSPACE_NAME
+                name=settings.DEBUSINE_DEFAULT_WORKSPACE
             )
 
             workspace = await database_sync_to_async(
@@ -871,7 +866,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         communicator = await self.connect(
             token_key=self.token.key,
-            query_params={"workspaces": DEFAULT_WORKSPACE_NAME},
+            query_params={"workspaces": settings.DEBUSINE_DEFAULT_WORKSPACE},
         )
 
         # Wait that the communicator is fully connected before creating

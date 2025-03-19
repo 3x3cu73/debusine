@@ -59,7 +59,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     DEFAULT_FILE_STORE_NAME,
-    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileStore,
@@ -145,7 +144,7 @@ class Playground(ArtifactPlayground):
     def __init__(
         self,
         default_file_store_name: str = DEFAULT_FILE_STORE_NAME,
-        default_workspace_name: str = DEFAULT_WORKSPACE_NAME,
+        default_workspace_name: str = settings.DEBUSINE_DEFAULT_WORKSPACE,
         default_username: str = "playground",
         default_user_password: str | None = None,
         default_user_email: str = "playground@example.org",

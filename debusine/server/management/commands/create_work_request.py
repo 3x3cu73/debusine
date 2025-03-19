@@ -20,17 +20,12 @@ import sys
 from typing import Any, NoReturn
 
 import yaml
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
-from debusine.db.models import (
-    DEFAULT_WORKSPACE_NAME,
-    SYSTEM_USER_NAME,
-    User,
-    WorkRequest,
-    Workspace,
-)
+from debusine.db.models import SYSTEM_USER_NAME, User, WorkRequest, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.tasks.models import TaskTypes
 
@@ -58,7 +53,9 @@ class Command(DebusineBaseCommand):
             default=SYSTEM_USER_NAME,
         )
         parser.add_argument(
-            "--workspace", help="Workspace", default=DEFAULT_WORKSPACE_NAME
+            "--workspace",
+            help="Workspace",
+            default=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
         parser.add_argument(
             "--data",

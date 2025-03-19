@@ -435,6 +435,9 @@ DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 # Name of the default scope to use for legacy web requests and API calls that
 # are unaware of scopes
 DEBUSINE_DEFAULT_SCOPE = 'debusine'
+# Name of the default workspace to use for migrations, API calls that do not
+# specify the workspace, management commands, and so on.
+DEBUSINE_DEFAULT_WORKSPACE = "System"
 
 # Encryption keys used by the signing service to encrypt private keys; the
 # first in the list is used for newly-encrypted private keys, while the

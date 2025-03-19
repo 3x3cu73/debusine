@@ -31,7 +31,6 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
-    DEFAULT_WORKSPACE_NAME,
     FileStore,
     Group,
     SYSTEM_USER_NAME,
@@ -204,7 +203,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         for category, data in old_artifacts:
             old_apps.get_model("db", "Artifact").objects.create(
@@ -252,7 +251,7 @@ class MigrationTests(TestCase):
         executor.migrate([("db", migrate_from)])
         old_apps = executor.loader.project_state([("db", migrate_from)]).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         for task_name, task_data in old_work_requests:
             old_apps.get_model("db", "WorkRequest").objects.create(
@@ -391,7 +390,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         for task_type in ("worker", "server", "internal", "workflow"):
             old_apps.get_model("db", "WorkRequest").objects.create(
@@ -727,7 +726,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
         Collection = old_apps.get_model("db", "Collection")
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         Collection.objects.create(
             name="test",
@@ -821,7 +820,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         for task_type, task_name, task_data in old_work_requests:
             old_apps.get_model("db", "WorkRequest").objects.create(
@@ -923,7 +922,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         collection_test = old_apps.get_model("db", "Collection").objects.create(
             name="test", category=CollectionCategory.TEST, workspace=workspace
@@ -992,7 +991,7 @@ class MigrationTests(TestCase):
 
         # The default workspace already exists.
         default_workspace = old_db_workspace.objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         # Create two other workspaces that share a file store.
         file_store = old_apps.get_model("db", "FileStore").objects.create(
@@ -1086,7 +1085,7 @@ class MigrationTests(TestCase):
         old_work_request_model = old_apps.get_model("db", "WorkRequest")
         old_workspace_model = old_apps.get_model("db", "Workspace")
         default_workspace = old_workspace_model.objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         test_user = self.get_test_user_for_apps(old_apps)
         expected_build_components = []
@@ -1146,7 +1145,7 @@ class MigrationTests(TestCase):
         old_file_store_model = old_apps.get_model("db", "FileStore")
         old_workspace_model = old_apps.get_model("db", "Workspace")
         old_default_workspace = old_workspace_model.objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         old_default_file_store = old_file_store_model.objects.get(
             name=DEFAULT_FILE_STORE_NAME
@@ -1163,7 +1162,7 @@ class MigrationTests(TestCase):
         new_workspace_model = new_apps.get_model("db", "Workspace")
         fallback_scope = scope_model.objects.get(name="debusine")
         new_default_workspace = new_workspace_model.objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         new_workspace = new_workspace_model.objects.get(name="test-migration")
 
@@ -1222,7 +1221,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
         old_work_request_model = old_apps.get_model("db", "WorkRequest")
         default_workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         test_user = self.get_test_user_for_apps(old_apps)
         old_unsigned = [2, "internal@collections/name:unsigned"]
@@ -1299,7 +1298,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         default_workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         test_user = self.get_test_user_for_apps(old_apps)
         work_request = old_apps.get_model("db", "WorkRequest").objects.create(
@@ -1337,7 +1336,7 @@ class MigrationTests(TestCase):
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         default_workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         test_user = self.get_test_user_for_apps(old_apps)
         work_request = old_apps.get_model("db", "WorkRequest").objects.create(
@@ -1381,7 +1380,7 @@ class MigrationTests(TestCase):
             old_apps.get_model("db", "Workspace")
             .objects.get(
                 scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-                name=DEFAULT_WORKSPACE_NAME,
+                name=settings.DEBUSINE_DEFAULT_WORKSPACE,
             )
             .public
         )
@@ -1393,7 +1392,7 @@ class MigrationTests(TestCase):
             new_apps.get_model("db", "Workspace")
             .objects.get(
                 scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-                name=DEFAULT_WORKSPACE_NAME,
+                name=settings.DEBUSINE_DEFAULT_WORKSPACE,
             )
             .public
         )
@@ -1420,7 +1419,7 @@ class MigrationTests(TestCase):
                 name="_",
                 category__in=singleton_collection_categories,
                 workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-                workspace__name=DEFAULT_WORKSPACE_NAME,
+                workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
             )
             .values_list("category", flat=True),
             [],
@@ -1435,7 +1434,7 @@ class MigrationTests(TestCase):
                 name="_",
                 category__in=singleton_collection_categories,
                 workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-                workspace__name=DEFAULT_WORKSPACE_NAME,
+                workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
             )
             .values_list("category", flat=True),
             singleton_collection_categories,
@@ -1458,7 +1457,7 @@ class MigrationTests(TestCase):
             task_name="piuparts",
             created_by_id=self.get_test_user_for_apps(old_apps).id,
             workspace=old_apps.get_model("db", "Workspace").objects.get(
-                name=DEFAULT_WORKSPACE_NAME
+                name=settings.DEBUSINE_DEFAULT_WORKSPACE
             ),
             task_data={
                 "purpose": KeyPurpose.UEFI,
@@ -1515,7 +1514,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
             scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-            name=DEFAULT_WORKSPACE_NAME,
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
         now = timezone.now()
 
@@ -1779,7 +1778,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
             scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-            name=DEFAULT_WORKSPACE_NAME,
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
 
         old_work_requests = [
@@ -1929,7 +1928,7 @@ class MigrationTests(TestCase):
             created_by_id=self.get_test_user_for_apps(old_apps).id,
             task_name="foo",
             workspace=old_apps.get_model("db", "Workspace").objects.get(
-                name=DEFAULT_WORKSPACE_NAME
+                name=settings.DEBUSINE_DEFAULT_WORKSPACE
             ),
             workflow_runtime_status="Needs Input",
         )
@@ -1972,7 +1971,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
 
         default_workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
         OldArtifact = old_apps.get_model("db", "Artifact")
         OldWorkRequest = old_apps.get_model("db", "WorkRequest")
@@ -2225,7 +2224,7 @@ class MigrationTests(TestCase):
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
             scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
-            name=DEFAULT_WORKSPACE_NAME,
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
 
         # list of (category, data)
