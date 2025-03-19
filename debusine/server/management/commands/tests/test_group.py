@@ -63,16 +63,6 @@ class GroupCommandTests(TabularOutputTests, TestCase):
 
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
-    def test_get_scope(self) -> None:
-        """Test get_scope."""
-        command = Command()
-        self.assertEqual(command.get_scope("debusine"), self.scenario.scope)
-        with self.assertRaisesRegex(
-            CommandError, r"Scope 'test' not found"
-        ) as exc:
-            command.get_scope("test")
-        self.assertEqual(getattr(exc.exception, "returncode"), 3)
-
     def test_get_scope_and_group_name(self) -> None:
         """Test get_scope_and_group_name."""
         command = Command()
