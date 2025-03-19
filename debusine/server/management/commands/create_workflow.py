@@ -49,6 +49,7 @@ class Command(DebusineBaseCommand):
         )
         parser.add_argument(
             "--workspace",
+            metavar="scope/name",
             help="Workspace",
             default=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
