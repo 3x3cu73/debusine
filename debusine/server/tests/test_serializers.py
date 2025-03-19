@@ -12,6 +12,7 @@
 from datetime import datetime, timezone
 from typing import Any, ClassVar
 
+from django.conf import settings
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
@@ -25,7 +26,6 @@ from debusine.client.models import (
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
-    DEFAULT_WORKSPACE_NAME,
     File,
     Token,
     WorkRequest,
@@ -712,7 +712,7 @@ class WorkflowTemplateSerializerTests(TestCase):
         context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
-            "workspace": DEFAULT_WORKSPACE_NAME,
+            "workspace": settings.DEBUSINE_DEFAULT_WORKSPACE,
             "task_name": "noop",
         }
 
@@ -729,7 +729,7 @@ class WorkflowTemplateSerializerTests(TestCase):
         context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
-            "workspace": DEFAULT_WORKSPACE_NAME,
+            "workspace": settings.DEBUSINE_DEFAULT_WORKSPACE,
             "task_name": "nonexistent",
         }
 

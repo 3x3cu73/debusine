@@ -15,7 +15,6 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import DEFAULT_WORKSPACE_NAME
 
 
 def create_default_task_configuration_collection(
@@ -25,7 +24,8 @@ def create_default_task_configuration_collection(
     Workspace = apps.get_model("db", "Workspace")
     Collection = apps.get_model("db", "Collection")
     default_workspace = Workspace.objects.get(
-        scope__name=settings.DEBUSINE_DEFAULT_SCOPE, name=DEFAULT_WORKSPACE_NAME
+        scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+        name=settings.DEBUSINE_DEFAULT_WORKSPACE,
     )
     Collection.objects.create(
         name="default",
@@ -41,7 +41,8 @@ def remove_default_task_configuration_collection(
     Workspace = apps.get_model("db", "Workspace")
     Collection = apps.get_model("db", "Collection")
     default_workspace = Workspace.objects.get(
-        scope__name=settings.DEBUSINE_DEFAULT_SCOPE, name=DEFAULT_WORKSPACE_NAME
+        scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+        name=settings.DEBUSINE_DEFAULT_WORKSPACE,
     )
     Collection.objects.filter(
         name="default",

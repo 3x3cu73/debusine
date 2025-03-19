@@ -32,7 +32,6 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
@@ -487,7 +486,9 @@ class ArtifactViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         assert isinstance(response, Response)
         artifact = Artifact.objects.get(id=response.data["id"])
-        self.assertEqual(artifact.workspace.name, DEFAULT_WORKSPACE_NAME)
+        self.assertEqual(
+            artifact.workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
 
     def test_create_artifact_when_workspace_does_not_exist(self) -> None:
         """No artifact is created: workspace not found."""

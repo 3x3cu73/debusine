@@ -22,7 +22,7 @@ from debusine.assets.models import (
     CloudProvidersType,
     KeyPurpose,
 )
-from debusine.db.models import Asset, DEFAULT_WORKSPACE_NAME
+from debusine.db.models import Asset
 from debusine.db.models.assets import AssetRoles, AssetUsageRoles
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
@@ -156,7 +156,8 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
             "asset",
             "create",
             "--workspace",
-            f"{settings.DEBUSINE_DEFAULT_SCOPE}/{DEFAULT_WORKSPACE_NAME}",
+            f"{settings.DEBUSINE_DEFAULT_SCOPE}/"
+            f"{settings.DEBUSINE_DEFAULT_WORKSPACE}",
             AssetCategory.SIGNING_KEY,
             stdin=io.StringIO(yaml.safe_dump(data)),
         )

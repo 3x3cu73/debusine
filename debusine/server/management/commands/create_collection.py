@@ -13,10 +13,11 @@ import argparse
 import sys
 from typing import Any, NoReturn
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 
-from debusine.db.models import Collection, DEFAULT_WORKSPACE_NAME, Workspace
+from debusine.db.models import Collection, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -30,7 +31,9 @@ class Command(DebusineBaseCommand):
         parser.add_argument("name", help="Name")
         parser.add_argument("category", help="Category")
         parser.add_argument(
-            "--workspace", help="Workspace", default=DEFAULT_WORKSPACE_NAME
+            "--workspace",
+            help="Workspace",
+            default=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
         parser.add_argument(
             "--data",
