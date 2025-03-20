@@ -829,7 +829,7 @@ class UserGroupListViewTests(ViewTestMixin, TestCase):
 
     def test_get_self(self) -> None:
         """Get one's own group list."""
-        self.group.users.add(self.scenario.user)
+        self.playground.add_user(self.group, self.scenario.user)
         response = self.assertGetSucceeds(self.scenario.user)
         tree = self.assertHTMLValid(response)
         intro = self.assertHasElement(tree, "//p[@id='intro']")
@@ -847,7 +847,7 @@ class UserGroupListViewTests(ViewTestMixin, TestCase):
 
     def test_get_self_hidden_groups(self) -> None:
         """Get one's own group list."""
-        self.group.users.add(self.scenario.user)
+        self.playground.add_user(self.group, self.scenario.user)
         with override_permission(Group, "can_display", DenyAll):
             response = self.assertGetSucceeds(self.scenario.user)
         tree = self.assertHTMLValid(response)
@@ -855,7 +855,7 @@ class UserGroupListViewTests(ViewTestMixin, TestCase):
 
     def test_get_visitor(self) -> None:
         """Get another person's group list."""
-        self.group.users.add(self.scenario.user)
+        self.playground.add_user(self.group, self.scenario.user)
         manager = User.objects.create_user("manager")
         with override_permission(User, "can_manage", AllowAll):
             response = self.assertGetSucceeds(
@@ -1008,7 +1008,7 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_as_nonmember(self) -> None:
         """View the page as a group member."""
-        self.group.users.add(self.other_user)
+        self.playground.add_user(self.group, self.other_user)
         response = self.assertGetSucceeds(self.group)
         tree = self.assertHTMLValid(response)
         info_role = self.assertHasElement(tree, "//p[@id='info-role']")
@@ -1029,8 +1029,8 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_as_member(self) -> None:
         """View the page as a group member."""
-        self.group.users.add(self.scenario.user)
-        self.group.users.add(self.other_user)
+        self.playground.add_user(self.group, self.scenario.user)
+        self.playground.add_user(self.group, self.other_user)
         response = self.assertGetSucceeds(self.group)
         tree = self.assertHTMLValid(response)
         info_role = self.assertHasElement(tree, "//p[@id='info-role']")
@@ -1047,9 +1047,10 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_as_admin(self) -> None:
         """View the page as a group member."""
-        self.group.users.add(self.scenario.user)
-        self.group.users.add(self.other_user)
-        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.playground.add_user(
+            self.group, self.scenario.user, Group.Roles.ADMIN
+        )
+        self.playground.add_user(self.group, self.other_user)
         response = self.assertGetSucceeds(self.group)
         tree = self.assertHTMLValid(response)
         info_role = self.assertHasElement(tree, "//p[@id='info-role']")
@@ -1067,8 +1068,9 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_post_add_user(self) -> None:
         """Add a user to the group."""
-        self.group.users.add(self.scenario.user)
-        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.playground.add_user(
+            self.group, self.scenario.user, Group.Roles.ADMIN
+        )
         self.client.force_login(self.scenario.user)
         response = self.client.post(
             self.group.get_absolute_url(),
@@ -1082,8 +1084,9 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_post_add_user_validation_failed(self) -> None:
         """Adding a user to the group failed validation."""
-        self.group.users.add(self.scenario.user)
-        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.playground.add_user(
+            self.group, self.scenario.user, Group.Roles.ADMIN
+        )
         self.client.force_login(self.scenario.user)
         response = self.client.post(
             self.group.get_absolute_url(), data={"username": "does-not-exist"}
@@ -1286,10 +1289,9 @@ class MembershipUpdateViewTests(ViewTestMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.group = cls.playground.create_group("testgroup")
-        cls.group.users.add(cls.scenario.user)
-        cls.group.set_user_role(cls.scenario.user, Group.Roles.ADMIN)
+        cls.playground.add_user(cls.group, cls.scenario.user, Group.Roles.ADMIN)
         cls.other_user = cls.playground.create_user("other")
-        cls.group.users.add(cls.other_user)
+        cls.playground.add_user(cls.group, cls.other_user)
 
     def _get(self, user: User) -> TestResponseType:
         """GET to the view for the given user."""
@@ -1436,10 +1438,9 @@ class MembershipDeleteViewTests(ViewTestMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.group = cls.playground.create_group("testgroup")
-        cls.group.users.add(cls.scenario.user)
-        cls.group.set_user_role(cls.scenario.user, Group.Roles.ADMIN)
+        cls.playground.add_user(cls.group, cls.scenario.user, Group.Roles.ADMIN)
         cls.other_user = cls.playground.create_user("other")
-        cls.group.users.add(cls.other_user)
+        cls.playground.add_user(cls.group, cls.other_user)
 
     def assertIsMember(self, user: User) -> None:
         """Ensure the user is a member of self.group."""

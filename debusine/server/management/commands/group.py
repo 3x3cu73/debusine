@@ -259,11 +259,11 @@ class Command(DebusineBaseCommand):
             if usernames := options["add"]:
                 change_requested = True
                 for user in self.get_users(usernames):
-                    group.users.add(user)
+                    group.add_user(user)
             if usernames := options["remove"]:
                 change_requested = True
                 for user in self.get_users(usernames):
-                    group.users.remove(user)
+                    group.remove_user(user)
 
         if not change_requested:
             # List users

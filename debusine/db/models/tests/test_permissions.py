@@ -145,7 +145,7 @@ class PermissionsTests(TestCase):
         self.assertQuerySetEqual(
             Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)), []
         )
-        self.group.users.add(self.user)
+        self.playground.add_user(self.group, self.user)
         self.assertQuerySetEqual(
             Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)),
             [self.scope],
@@ -160,7 +160,7 @@ class PermissionsTests(TestCase):
             ),
             [],
         )
-        self.group.users.add(self.user)
+        self.playground.add_user(self.group, self.user)
         self.assertQuerySetEqual(
             Workspace.objects.filter(
                 ROLES(self.user, Scope.Roles.OWNER, member="scope")

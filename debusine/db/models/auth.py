@@ -412,9 +412,7 @@ class GroupManager(models.Manager["Group"]):
         """Create an ephemeral group for the given user."""
         group = self.create(scope=scope, name=name, ephemeral=True)
         # Sets the user as an admin of the newly created group
-        GroupMembership.objects.create(
-            group=group, user=owner, role=Group.Roles.ADMIN
-        )
+        group.add_user(owner, Group.Roles.ADMIN)
         return group
 
     def unused_ephemeral(self) -> QuerySet["Group"]:
@@ -542,21 +540,41 @@ class Group(models.Model):
         return cast(models.Model, assignment)
 
     def get_user_role(self, user: User) -> GroupRoles:
-        """Get the role of the user on this group."""
+        """Get the role of an existing group member."""
         try:
             membership = GroupMembership.objects.get(group=self, user=user)
         except GroupMembership.DoesNotExist:
             raise ValueError(f"User {user} is not a member of group {self}")
         return cast(GroupRoles, membership.role)
 
-    def set_user_role(self, user: User, role: Roles) -> None:
-        """Set the role of the user on this group."""
+    def set_user_role(self, user: User, role: Roles) -> "GroupMembership":
+        """Set the role of an existing group member."""
         try:
             membership = GroupMembership.objects.get(group=self, user=user)
         except GroupMembership.DoesNotExist:
             raise ValueError(f"User {user} is not a member of group {self}")
         membership.role = role
         membership.save()
+        return membership
+
+    def add_user(
+        self, user: User, role: Roles = Roles.MEMBER
+    ) -> "GroupMembership":
+        """Add a user to the group."""
+        membership, created = GroupMembership.objects.get_or_create(
+            group=self, user=user, defaults={"role": role}
+        )
+        if not created:
+            raise ValueError(f"{user} is already a member of group {self}")
+        return membership
+
+    def remove_user(self, user: User) -> None:
+        """Remove an existing member from the group."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        membership.delete()
 
 
 class GroupMembership(models.Model):
