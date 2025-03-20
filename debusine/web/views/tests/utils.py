@@ -13,7 +13,7 @@ import io
 import re
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar, Union, cast
 from unittest import mock
 
 import lxml.etree
@@ -99,18 +99,26 @@ class ViewTestMixin(BaseDjangoTestCase):
         return errors
 
     def assertHTMLValid(
-        self, response: TestResponseType
+        self, response: "Union[TestResponseType, str]"
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Parse the response contents as HTML and ensure it is valid.
 
         Returns the parsed tree.
         """
-        parser = lxml.etree.HTMLParser(remove_blank_text=True)
+        content: bytes
+        if isinstance(response, str):
+            content = response.encode()
+            parser = lxml.etree.HTMLParser(
+                remove_blank_text=True, encoding="utf8"
+            )
+        else:
+            content = response.content
+            parser = lxml.etree.HTMLParser(remove_blank_text=True)
         parser.set_element_class_lookup(
             lxml.objectify.ObjectifyElementClassLookup()
         )
-        with io.BytesIO(response.content) as fd:
+        with io.BytesIO(content) as fd:
             root = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
         self.assertEqual(errors, [])
