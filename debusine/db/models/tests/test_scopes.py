@@ -142,7 +142,7 @@ class ScopeTests(TestCase):
         user = self.scenario.user
         self.assertQuerySetEqual(scope.get_roles(user), [])
 
-        group.users.add(user)
+        self.playground.add_user(group, user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
     def test_get_roles_multiple_groups(self) -> None:
@@ -158,10 +158,10 @@ class ScopeTests(TestCase):
         user = self.scenario.user
         self.assertQuerySetEqual(scope.get_roles(user), [])
 
-        group1.users.add(user)
+        self.playground.add_user(group1, user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
-        group2.users.add(user)
+        self.playground.add_user(group2, user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
     def test_context_has_role_no_context(self) -> None:

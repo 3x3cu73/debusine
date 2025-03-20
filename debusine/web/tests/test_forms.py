@@ -997,7 +997,7 @@ class GroupAddUserFormTests(TestCase):
 
     def test_user_already_member(self) -> None:
         """Existing members are not accepted."""
-        self.group.users.add(self.scenario.user)
+        self.group.add_user(self.scenario.user)
         form = self._form(self.scenario.user.username)
         self.assertFalse(form.is_valid())
         self.assertEqual(list(form.errors.keys()), ["username"])

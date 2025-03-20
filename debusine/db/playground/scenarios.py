@@ -189,8 +189,8 @@ class UIPlayground(DefaultContext):
 
         # Create a second group with both users in it
         other_group = Group.objects.create(name="Friends", scope=self.scope)
-        other_group.users.add(self.user)
-        other_group.users.add(other_user)
+        other_group.add_user(self.user)
+        other_group.add_user(other_user)
 
         # Create a Debian scope, to test multi-scope UI elements
         self.playground.get_or_create_scope(

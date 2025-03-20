@@ -284,6 +284,13 @@ class Playground(ArtifactPlayground):
         return group
 
     @context.disable_permission_checks()
+    def add_user(
+        self, group: Group, user: User, role: Group.Roles = Group.Roles.MEMBER
+    ) -> None:
+        """Add a user to a group."""
+        group.add_user(user, role)
+
+    @context.disable_permission_checks()
     def create_bare_token(self, enabled: bool = True, **kwargs: Any) -> Token:
         """
         Return an enabled Token.

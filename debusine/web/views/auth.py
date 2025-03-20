@@ -16,7 +16,7 @@ from typing import Any, cast
 from django.contrib.auth import views as auth_views
 from django.core.paginator import Paginator
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -393,7 +393,7 @@ class GroupDetailView(
         """Validate form and return token created page."""
         username = form.cleaned_data["username"]
         user = User.objects.get(username=username)
-        self.object.users.add(user)
+        self.object.add_user(user)
         return super().form_valid(form)
 
     def get_success_url(self) -> str:
@@ -444,6 +444,13 @@ class MembershipUpdateView(
     template_name = "web/membership-edit.html"
     title = "Update role"
 
+    def form_valid(self, form: ModelFormBase[GroupMembership]) -> HttpResponse:
+        """Change the member's role."""
+        self.object = self.object.group.set_user_role(
+            self.object.user, form.cleaned_data["role"]
+        )
+        return HttpResponseRedirect(self.get_success_url())
+
     def get_success_url(self) -> str:
         """Redirect to the view to see the created artifact."""
         return self.object.group.get_absolute_url()
@@ -463,6 +470,14 @@ class MembershipDeleteView(
     def get_title(self) -> str:
         """Return the page title."""
         return f"Remove user from {self.object.group}"
+
+    def form_valid(
+        self, form: ModelFormBase[GroupMembership]  # noqa: U100
+    ) -> HttpResponse:
+        """Remove the group member."""
+        success_url = self.get_success_url()
+        self.object.group.remove_user(self.object.user)
+        return HttpResponseRedirect(success_url)
 
     def get_success_url(self) -> str:
         """Redirect to the view to see the created artifact."""
