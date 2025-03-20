@@ -25,8 +25,9 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
-from debusine.db.models import SYSTEM_USER_NAME, User, WorkRequest, Workspace
+from debusine.db.models import SYSTEM_USER_NAME, User, WorkRequest
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.management_utils import get_workspace
 from debusine.tasks.models import TaskTypes
 
 
@@ -54,6 +55,7 @@ class Command(DebusineBaseCommand):
         )
         parser.add_argument(
             "--workspace",
+            metavar="scope/name",
             help="Workspace",
             default=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
@@ -84,7 +86,6 @@ class Command(DebusineBaseCommand):
         task_type = TaskTypes[options["task_type"].upper()]
         task_name = options["task_name"]
         created_by_name = options["created_by"]
-        workspace_name = options["workspace"]
         data = self.parse_yaml_data(options["data"].read()) or {}
         if options["event_reactions"] is not None:
             event_reactions = (
@@ -100,12 +101,7 @@ class Command(DebusineBaseCommand):
                 f'User "{created_by_name}" not found', returncode=3
             )
 
-        try:
-            workspace = Workspace.objects.get(name=workspace_name)
-        except Workspace.DoesNotExist:
-            raise CommandError(
-                f'Workspace "{workspace_name}" not found', returncode=3
-            )
+        workspace = get_workspace(options["workspace"])
 
         with transaction.atomic():
             try:

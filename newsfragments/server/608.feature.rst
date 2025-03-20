@@ -1,0 +1,1 @@
+Accept scope prefixes in ``debusine-admin create_collection --workspace`` and ``debusine-admin create_work_request --workspace``.

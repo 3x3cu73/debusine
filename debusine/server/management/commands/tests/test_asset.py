@@ -517,8 +517,7 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
         asset = self.playground.create_signing_key_asset()
         group1 = self.playground.create_group(name="group1")
         with self.assertRaisesRegex(
-            CommandError,
-            r"Workspace 'unknown' does not exist within <Scope: debusine>",
+            CommandError, r"Workspace 'unknown' not found in scope 'debusine'"
         ):
             call_command(
                 "asset",

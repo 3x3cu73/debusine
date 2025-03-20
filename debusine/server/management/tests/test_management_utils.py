@@ -10,10 +10,14 @@
 """Tests for management/utils.py."""
 
 import datetime
+from typing import assert_never
 
-from django.test import TestCase
+from django.conf import settings
+from django.core.management import CommandError
 
+from debusine.db.models import Workspace
 from debusine.server.management import management_utils
+from debusine.test.django import TestCase
 
 
 class ManagementUtilsTests(TestCase):
@@ -44,3 +48,75 @@ class ManagementUtilsTests(TestCase):
         self.value = 42
         col = management_utils.AttrColumn("value", "Value", "value")
         self.assertIs(col.to_data(self), 42)
+
+    def test_get_scope(self) -> None:
+        """Test get_scope."""
+        self.assertEqual(
+            management_utils.get_scope(settings.DEBUSINE_DEFAULT_SCOPE),
+            self.playground.get_default_scope(),
+        )
+        with self.assertRaisesRegex(
+            CommandError, r"Scope 'test' not found"
+        ) as exc:
+            management_utils.get_scope("test")
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+    def test_get_workspace(self) -> None:
+        """Test get_workspace."""
+        default_workspace = self.playground.get_default_workspace()
+        scope = self.playground.get_or_create_scope("scope")
+        workspace = self.playground.create_workspace(
+            name="workspace", scope=scope
+        )
+        for name, require_scope, expected in (
+            (settings.DEBUSINE_DEFAULT_WORKSPACE, False, default_workspace),
+            (
+                "workspace",
+                False,
+                f"Workspace 'workspace' not found in scope "
+                f"'{settings.DEBUSINE_DEFAULT_SCOPE}'",
+            ),
+            (
+                "workspace",
+                True,
+                "scope_workspace 'workspace' should be in the form "
+                "'scopename/workspacename'",
+            ),
+            (
+                f"{settings.DEBUSINE_DEFAULT_SCOPE}/"
+                f"{settings.DEBUSINE_DEFAULT_WORKSPACE}",
+                False,
+                default_workspace,
+            ),
+            ("scope/workspace", False, workspace),
+            (
+                "does-not-exist/workspace",
+                False,
+                "Scope 'does-not-exist' not found",
+            ),
+            (
+                f"{settings.DEBUSINE_DEFAULT_SCOPE}/workspace",
+                False,
+                f"Workspace 'workspace' not found in scope "
+                f"'{settings.DEBUSINE_DEFAULT_SCOPE}'",
+            ),
+        ):
+            with self.subTest(name=name):
+                match expected:
+                    case Workspace():
+                        self.assertEqual(
+                            management_utils.get_workspace(
+                                name, require_scope=require_scope
+                            ),
+                            expected,
+                        )
+                    case str():
+                        with self.assertRaisesRegex(
+                            CommandError, expected
+                        ) as exc:
+                            management_utils.get_workspace(
+                                name, require_scope=require_scope
+                            )
+                        self.assertEqual(exc.exception.returncode, 3)
+                    case _ as unreachable:
+                        assert_never(unreachable)
