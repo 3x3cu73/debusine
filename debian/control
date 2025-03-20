@@ -34,6 +34,7 @@ Build-Depends:
  python3-django-pgtrigger <!nodoc>,
  python3-djangorestframework <!nodoc>,
  python3-doc <!nocheck>,
+ python3-dput <!nocheck>,
  python3-email-validator <!nodoc>,
  python3-fabric <!nocheck>,
  python3-fasteners <!nodoc>,
@@ -149,6 +150,8 @@ Depends:
  python3-debusine (= ${source:Version}),
  ${misc:Depends},
  ${python3:Depends},
+Enhances:
+ dput-ng,
 Description: Command line client to interact with a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.

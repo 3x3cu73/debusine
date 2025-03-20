@@ -96,6 +96,7 @@ tests = [
   "pyftpdlib",                      # deb: python3-pyftpdlib
                                     # Packages not in pypi
                                     # deb: dpkg-dev
+                                    # deb: dput-ng
 ]
 dev = [
   "black >= 23.1",                  # deb: black (>= 23.1)
@@ -174,6 +175,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "debusine.signing.settings.local"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "dput.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
