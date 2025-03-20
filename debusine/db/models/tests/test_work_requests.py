@@ -47,6 +47,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
+    WorkerPoolTaskExecutionStatistics,
     WorkflowTemplate,
     Workspace,
     default_workspace,
@@ -2423,6 +2424,27 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(workflow.workflow_last_activity_at, child.completed_at)
         self.assertEqual(
             sub_workflow.workflow_last_activity_at, child.completed_at
+        )
+
+    def test_mark_completed_records_worker_pool_statistics(self) -> None:
+        """mark_completed() records worker pool task execution statistics."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        self.work_request.assign_worker(worker)
+        self.work_request.mark_running()
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+
+        self.work_request.mark_completed(
+            WorkRequest.Results.SUCCESS, output_data
+        )
+
+        self.assertQuerySetEqual(
+            WorkerPoolTaskExecutionStatistics.objects.filter(
+                worker_pool=worker_pool
+            ).values_list("worker_pool", "worker", "runtime"),
+            [(worker_pool.id, worker.id, 10)],
         )
 
     def test_mark_running_updates_workflow_last_activity_at(self) -> None:

@@ -66,6 +66,7 @@ from debusine.db.models.permissions import (
     permission_filter,
 )
 from debusine.db.models.scopes import Scope
+from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
 from debusine.db.models.workspaces import WORKSPACE_ROLES, Workspace
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
@@ -1333,6 +1334,20 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.COMPLETED
         self.output_data = output_data
         self.save()
+
+        if (
+            output_data is not None
+            and output_data.runtime_statistics is not None
+            and output_data.runtime_statistics.duration is not None
+            and self.worker is not None
+            and self.worker.worker_pool is not None
+        ):
+            WorkerPoolTaskExecutionStatistics.objects.create(
+                worker_pool=self.worker.worker_pool,
+                worker=self.worker,
+                scope=self.workspace.scope,
+                runtime=output_data.runtime_statistics.duration,
+            )
 
         if self.parent is not None:
             self._workflow_propagate_last_activity(
