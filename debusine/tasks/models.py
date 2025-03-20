@@ -903,7 +903,7 @@ class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
         cls, url: pydantic.AnyUrl | pydantic.FileUrl
     ) -> pydantic.AnyUrl | pydantic.FileUrl:
         """
-        Reject file:// URLs outside /usr/share/keyrings/.
+        Reject file:// URLs outside /usr/(local/)share/keyrings/.
 
         We don't want to allow reading arbitrary paths.
         """
@@ -913,9 +913,15 @@ class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
             and not (
                 Path(url.path).resolve().is_relative_to("/usr/share/keyrings")
             )
+            and not (
+                Path(url.path)
+                .resolve()
+                .is_relative_to("/usr/local/share/keyrings")
+            )
         ):
             raise ValueError(
-                "file:// URLs for keyrings must be under /usr/share/keyrings/"
+                "file:// URLs for keyrings must be under /usr/share/keyrings/ "
+                "or /usr/local/share/keyrings/"
             )
         return url
 
