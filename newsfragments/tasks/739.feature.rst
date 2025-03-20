@@ -1,0 +1,1 @@
+:ref:`MmDebstrap <task-mmdebstrap>`, :ref:`SimpleSystemImageBuild <task-simplesystemimagebuild>`: Support reading keyrings from ``/usr/local/share/keyrings/``.
