@@ -24,6 +24,7 @@ from debusine.client.models import (
     AssetResponse,
     AssetsResponse,
     EnrollConfirmPayload,
+    EnrollOutcome,
     EnrollPayload,
     FileRequest,
     FilesRequestType,
@@ -407,7 +408,10 @@ class EnrollPayloadTest(TestCase):
                 self.assertRaisesRegex(ValueError, "Nonce is malformed"),
             ):
                 EnrollPayload(
-                    nonce=nonce, challenge="correct horse battery staple"
+                    nonce=nonce,
+                    challenge="correct horse battery staple",
+                    hostname="hostname",
+                    scope="scope",
                 )
 
     def test_valid_nonces(self) -> None:
@@ -426,7 +430,10 @@ class EnrollPayloadTest(TestCase):
         ):
             with self.subTest(nonce=nonce):
                 payload = EnrollPayload(
-                    nonce=nonce, challenge="correct horse battery staple"
+                    nonce=nonce,
+                    challenge="correct horse battery staple",
+                    hostname="hostnmame",
+                    scope="scope",
                 )
                 self.assertEqual(payload.nonce, nonce)
 
@@ -460,7 +467,12 @@ class EnrollPayloadTest(TestCase):
                 self.subTest(challenge=challenge),
                 self.assertRaisesRegex(ValueError, "Challenge is malformed"),
             ):
-                EnrollPayload(nonce="12345678", challenge=challenge)
+                EnrollPayload(
+                    nonce="12345678",
+                    challenge=challenge,
+                    hostname="hostname",
+                    scope="scope",
+                )
 
     def test_valid_challenges(self) -> None:
         """Acceptable challenges."""
@@ -477,7 +489,12 @@ class EnrollPayloadTest(TestCase):
             "correct horse battery staple",
         ):
             with self.subTest(challenge=challenge):
-                payload = EnrollPayload(nonce="12345678", challenge=challenge)
+                payload = EnrollPayload(
+                    nonce="12345678",
+                    challenge=challenge,
+                    hostname="hostname",
+                    scope="scope",
+                )
                 self.assertEqual(payload.challenge, challenge)
 
 
@@ -515,7 +532,7 @@ class EnrollConfirmPayloadTest(TestCase):
                 self.subTest(token=token),
                 self.assertRaisesRegex(ValueError, "Token is malformed"),
             ):
-                EnrollConfirmPayload(token=token)
+                EnrollConfirmPayload(outcome=EnrollOutcome.CONFIRM, token=token)
 
     def test_valid_tokens(self) -> None:
         """Acceptable tokens."""
@@ -531,5 +548,7 @@ class EnrollConfirmPayloadTest(TestCase):
             "12345678",
         ):
             with self.subTest(token=token):
-                payload = EnrollConfirmPayload(token=token)
+                payload = EnrollConfirmPayload(
+                    outcome=EnrollOutcome.CONFIRM, token=token
+                )
                 self.assertEqual(payload.token, token)

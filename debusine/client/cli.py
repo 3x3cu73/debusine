@@ -408,6 +408,8 @@ class Cli:
             help="Path to the command to execute",
         )
 
+        subparsers.add_parser("setup", help="Guided setup of debusine-client")
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self) -> Debusine:
@@ -473,6 +475,20 @@ class Cli:
         signal.signal(signal.SIGTERM, self._exit)
 
         self._parse_args()
+
+        # Early dispatch for subcommands that do not need the Debusine object
+        # to operate
+        match getattr(self.args, 'sub-command'):
+            case "setup":
+                from debusine.client.setup import setup_server
+
+                setup_server(
+                    config_file_path=self.args.config_file,
+                    server=self.args.server,
+                    scope=self.args.scope,
+                )
+                return
+
         debusine = self._build_debusine_object()
         self._setup_http_logging()
 
