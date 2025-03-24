@@ -1,1 +1,0 @@
-Add a ``DEBUSINE_DEFAULT_WORKSPACE`` Django setting, for use if the default workspace has been renamed to something other than "System".
