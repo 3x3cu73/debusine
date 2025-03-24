@@ -21,6 +21,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
+from debusine.db.context import context
 from debusine.db.models import Group, Token, User
 from debusine.db.models.auth import GroupMembership, Identity
 from debusine.db.playground import scenarios
@@ -1021,8 +1022,9 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_ephemeral(self) -> None:
         """View the page as a group member."""
-        self.group.ephemeral = True
-        self.group.save()
+        with context.disable_permission_checks():
+            self.group.ephemeral = True
+            self.group.save()
         response = self.assertGetSucceeds(self.group)
         tree = self.assertHTMLValid(response)
         self.assertEphemeral(tree, True)

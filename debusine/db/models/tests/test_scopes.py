@@ -500,6 +500,7 @@ class ScopeRoleTests(TestCase):
     group2: ClassVar[Group]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
