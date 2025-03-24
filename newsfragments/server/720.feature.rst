@@ -1,2 +1,0 @@
-Add ``debusine-admin worker_pool`` command.
-Add internal per-provider API for launching and terminating dynamic workers.

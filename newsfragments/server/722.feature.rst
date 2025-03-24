@@ -1,1 +1,0 @@
-Support worker pools on AWS EC2.
