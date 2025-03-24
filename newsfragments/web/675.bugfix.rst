@@ -1,0 +1,1 @@
+Do not show "Plumbing" in the navigation bar if the view is not workspace-aware.

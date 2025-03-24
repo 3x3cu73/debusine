@@ -1,1 +1,2 @@
 Support Hetzner Object Storage.
+Support worker pools on Hetzner Cloud.
