@@ -9,17 +9,24 @@
 
 """Unit tests for the worker pool models."""
 
+from datetime import timedelta
 from unittest.mock import PropertyMock, patch
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.utils import timezone
 
 from debusine.assets import (
     HetznerProviderAccountConfiguration,
     HetznerProviderAccountCredentials,
     HetznerProviderAccountData,
 )
-from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
+from debusine.db.models import (
+    ScopeWorkerPool,
+    Worker,
+    WorkerPool,
+    WorkerPoolStatistics,
+)
 from debusine.server.worker_pools import (
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPool,
@@ -242,6 +249,41 @@ class WorkerPoolTests(TestCase):
         worker.refresh_from_db()
         # The provider should have done this on termination:
         self.assertIsNone(worker.instance_created_at)
+
+    def test_terminate_worker_records_statistics(self) -> None:
+        """Terminating a worker records running time statistics."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        worker.instance_created_at = timezone.now() - timedelta(minutes=1)
+        worker.save()
+
+        worker_pool.terminate_worker(worker)
+
+        self.assertQuerySetEqual(
+            WorkerPoolStatistics.objects.filter(
+                worker_pool=worker_pool
+            ).values_list("worker_pool", "worker", "runtime"),
+            [(worker_pool.id, worker.id, 60)],
+        )
+        worker.refresh_from_db()
+        self.assertIsNone(worker.instance_created_at)
+
+    def test_terminate_worker_no_instance_created_at_no_statistics(
+        self,
+    ) -> None:
+        """If instance_created_at is null, terminate_worker skips statistics."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        worker.instance_created_at = None
+        worker.save()
+
+        worker_pool.terminate_worker(worker)
+
+        self.assertFalse(
+            WorkerPoolStatistics.objects.filter(
+                worker_pool=worker_pool
+            ).exists()
+        )
 
     def test_clean_valid(self) -> None:
         worker_pool = self.playground.create_worker_pool()

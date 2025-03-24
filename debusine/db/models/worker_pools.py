@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
+from django.utils import timezone
 
 from debusine.db.models.scopes import Scope
 from debusine.server.worker_pools import (
@@ -152,6 +153,17 @@ class WorkerPool(models.Model):
                 worker.activation_token.disable()
             if worker.token is not None:
                 worker.token.disable()
+
+        if worker.instance_created_at is not None:
+            WorkerPoolStatistics.objects.create(
+                worker_pool=self,
+                worker=worker,
+                runtime=int(
+                    (
+                        timezone.now() - worker.instance_created_at
+                    ).total_seconds()
+                ),
+            )
 
         # Trigger worker termination
         self.provider_interface.terminate_worker(worker)
