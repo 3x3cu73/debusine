@@ -1,1 +1,1 @@
-Added web UI for group management: list groups, add/remove users, change user roles.
+Add web UI for group management: list groups, add/remove users, change user roles.
