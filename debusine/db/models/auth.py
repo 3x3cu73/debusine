@@ -9,6 +9,7 @@
 
 """Data models for db users and authentication."""
 
+import abc
 import hashlib
 import re
 import secrets
@@ -385,6 +386,11 @@ class GroupQuerySet(QuerySet["Group", A], Generic[A]):
         return self.all()
 
     @permission_filter
+    def can_display_audit_log(self, user: PermissionUser) -> "GroupQuerySet[A]":
+        """Keep only groups whose audit log can be displayed."""
+        return self.can_display(user)
+
+    @permission_filter
     def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be managed."""
         assert user is not None  # Enforced by decorator
@@ -522,6 +528,11 @@ class Group(models.Model):
         # Otherwise any logged in user can display group details
         return True
 
+    @permission_check("{user} cannot display the audit log of {resource}")
+    def can_display_audit_log(self, user: PermissionUser) -> bool:
+        """Check if the group audit log can be displayed."""
+        return self.can_display(user)
+
     @permission_check("{user} cannot manage {resource}")
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the group can be managed."""
@@ -658,7 +669,7 @@ class GroupAuditLogEntryTypes(StrEnum):
     SET_USER_ROLE = "set_role"
 
 
-class GroupAuditLogEntryBase(pydantic.BaseModel):
+class GroupAuditLogEntryBase(pydantic.BaseModel, abc.ABC):
     """Base class for all audit log payloads."""
 
     class Config:
@@ -669,6 +680,10 @@ class GroupAuditLogEntryBase(pydantic.BaseModel):
 
     #: Username of the user performing the action
     actor: str = ""
+
+    @abc.abstractmethod
+    def description(self) -> str:
+        """Format a description for this change."""
 
 
 class GroupAuditLogCreated(GroupAuditLogEntryBase):
@@ -689,6 +704,17 @@ class GroupAuditLogCreated(GroupAuditLogEntryBase):
             scope=str(group.scope),
             ephemeral=group.ephemeral,
         )
+
+    def description(self) -> str:
+        """Format a description for this change."""
+        unknown = "<unknown>"
+        group_desc = (
+            f"group {self.name or unknown} in scope {self.scope or unknown}"
+        )
+        if self.ephemeral:
+            return f"{self.actor} created ephemeral {group_desc}"
+        else:
+            return f"{self.actor} created {group_desc}"
 
 
 class GroupAuditLogUpdated(GroupAuditLogEntryBase):
@@ -719,6 +745,19 @@ class GroupAuditLogUpdated(GroupAuditLogEntryBase):
             ephemeral = (old.ephemeral, new.ephemeral)
         return cls(name=name, scope=scope, ephemeral=ephemeral)
 
+    def description(self) -> str:
+        """Format a description for this change."""
+        changes: list[str] = []
+        for field in "name", "scope", "ephemeral":
+            change = getattr(self, field)
+            if change is None:
+                continue
+            changes.append(f"{field}: {change[0]!r}→{change[1]!r}")
+        if changes:
+            return f"{self.actor} updated {'; '.join(changes)}"
+        else:
+            return f"{self.actor} updated group, no changes detected"
+
 
 class GroupAuditLogMembershipBase(GroupAuditLogEntryBase):
     """Base for membership changes descriptions."""
@@ -735,6 +774,10 @@ class GroupAuditLogMemberAdded(GroupAuditLogMembershipBase):
     )
     role: GroupRoles
 
+    def description(self) -> str:
+        """Format a description for this change."""
+        return f"{self.actor} added {self.user} as {self.role}"
+
 
 class GroupAuditLogMemberRoleChanged(GroupAuditLogMembershipBase):
     """Member role updated."""
@@ -744,6 +787,10 @@ class GroupAuditLogMemberRoleChanged(GroupAuditLogMembershipBase):
     )
     role: GroupRoles
 
+    def description(self) -> str:
+        """Format a description for this change."""
+        return f"{self.actor} set {self.user}'s role as {self.role}"
+
 
 class GroupAuditLogMemberRemoved(GroupAuditLogMembershipBase):
     """Member removed from the gruoup."""
@@ -751,6 +798,10 @@ class GroupAuditLogMemberRemoved(GroupAuditLogMembershipBase):
     type: Literal[GroupAuditLogEntryTypes.REMOVE_USER] = (
         GroupAuditLogEntryTypes.REMOVE_USER
     )
+
+    def description(self) -> str:
+        """Format a description for this change."""
+        return f"{self.actor} removed {self.user}"
 
 
 GroupAuditLogEntry: TypeAlias = Annotated[

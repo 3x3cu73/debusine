@@ -852,6 +852,48 @@ class GroupTests(TestCase):
             allowed=[self.group, owner_group, self.other_group],
         )
 
+    def test_can_display_audit_log_anonymous(self) -> None:
+        """Deny can_display_audit_log for anonymous users."""
+        self.assertPermission(
+            "can_display_audit_log",
+            users=AnonymousUser(),
+            denied=[self.group, self.other_group],
+        )
+
+    def test_can_display_audit_log_workers(self) -> None:
+        """Deny can_display_audit_log for workers."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+
+        self.assertPermission(
+            "can_display_audit_log",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_display_audit_log(self) -> None:
+        """can_display_audit_log is True for any user."""
+        owner_group = self.playground.create_group_role(
+            self.scenario.scope, "owner", [self.scenario.user]
+        )
+        admin = self.playground.create_user("admin")
+        GroupMembership.objects.create(
+            group=self.group, user=admin, role=Group.Roles.ADMIN
+        )
+
+        member = self.playground.create_user("member")
+        self.group.users.add(member)
+
+        other = self.playground.create_user("other")
+
+        self.assertPermission(
+            "can_display_audit_log",
+            users=[self.scenario.user, admin, member, other],
+            allowed=[self.group, owner_group, self.other_group],
+        )
+
     def test_can_manage_anonymous(self) -> None:
         """Deny can_manage for anonymous users."""
         self.assertPermission(
@@ -947,6 +989,26 @@ class GroupAuditLogEntryTests(TestCase):
             ),
         )
 
+    def test_created_description(self) -> None:
+        """Test GroupAuditLogCreated.description."""
+        for group, description in (
+            (
+                Group(name="test", scope=self.scenario.scope, ephemeral=True),
+                "actor created ephemeral group test in scope debusine",
+            ),
+            (
+                Group(name="test", scope=self.scenario.scope, ephemeral=False),
+                "actor created group test in scope debusine",
+            ),
+        ):
+            with self.subTest(group=group):
+                entry = auth.GroupAuditLogCreated.create(group)
+                entry.actor = "actor"
+                self.assertEqual(
+                    entry.description(),
+                    description,
+                )
+
     def test_updated_create_diff(self) -> None:
         """Test GroupAuditLogUpdated.create_diff."""
         scope1 = self.playground.get_or_create_scope("scope1")
@@ -961,3 +1023,53 @@ class GroupAuditLogEntryTests(TestCase):
                 ephemeral=(False, True),
             ),
         )
+
+    def test_updated_description(self) -> None:
+        """Test GroupAuditLogUpdated.description."""
+        group = Group(name="test", scope=self.scenario.scope, ephemeral=False)
+        scope1 = self.playground.get_or_create_scope("scope1")
+        for other_group, expected in (
+            (
+                Group(name="test1", scope=scope1, ephemeral=True),
+                "actor updated name: 'test'→'test1';"
+                " scope: 'debusine'→'scope1';"
+                " ephemeral: False→True",
+            ),
+            (
+                Group(name="test1", scope=self.scenario.scope, ephemeral=True),
+                "actor updated name: 'test'→'test1'; ephemeral: False→True",
+            ),
+            (
+                Group(name="test", scope=self.scenario.scope, ephemeral=True),
+                "actor updated ephemeral: False→True",
+            ),
+            (
+                group,
+                "actor updated group, no changes detected",
+            ),
+        ):
+            with self.subTest(other_group=other_group):
+                entry = auth.GroupAuditLogUpdated.create_diff(
+                    group, other_group
+                )
+                entry.actor = "actor"
+                self.assertEqual(entry.description(), expected)
+
+    def test_member_added_description(self) -> None:
+        """Test GroupAuditLogMemberAdded.description."""
+        entry = auth.GroupAuditLogMemberAdded(
+            actor="actor", user="test", role=Group.Roles.ADMIN
+        )
+        self.assertEqual(entry.description(), "actor added test as admin")
+
+    def test_role_changed_description(self) -> None:
+        """Test GroupAuditLogMemberRoleChanged.description."""
+        entry = auth.GroupAuditLogMemberRoleChanged(
+            actor="actor", user="test", role=Group.Roles.ADMIN
+        )
+        self.assertEqual(entry.description(), "actor set test's role as admin")
+
+    def test_removed_description(self) -> None:
+        """Test GroupAuditLogMemberRemoved.description."""
+        entry = auth.GroupAuditLogMemberRemoved(actor="actor", user="test")
+        self.assertEqual(entry.description(), "actor removed test")
