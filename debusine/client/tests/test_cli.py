@@ -2316,7 +2316,9 @@ class CliProvideSignatureTests(BaseCliTests):
             )
             mock_artifact_get.assert_called_once_with(debusine_instance, 2)
             mock_run.assert_called_once_with(
-                ["debsign", changes.name, *extra_args], cwd=mock.ANY, check=True
+                ["debsign", "--re-sign", changes.name, *extra_args],
+                cwd=mock.ANY,
+                check=True,
             )
             mock_upload_artifact.assert_called_once_with(
                 debusine_instance, mock.ANY, workspace="Testing"
