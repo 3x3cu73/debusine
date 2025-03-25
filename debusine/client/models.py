@@ -10,6 +10,7 @@
 """Models used by debusine client."""
 
 import json
+import re
 from collections.abc import Iterator, Sequence
 from datetime import datetime
 from enum import StrEnum
@@ -358,6 +359,64 @@ class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
     def __iter__(self) -> Iterator[LSR]:  # type: ignore[override]
         """Iterate over individual results."""
         return iter(self.__root__)
+
+
+re_nonce = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+re_challenge = re.compile(r"^\w{4,10}(?: \w{4,10}){2,7}$", re.ASCII)
+
+
+class EnrollPayload(pydantic.BaseModel):
+    """Client-provided enrollment payload."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    #: Nonce identifying the client enrollment
+    nonce: str
+    #: Human-readable challenge to verify the client in the web UI
+    challenge: str
+
+    @pydantic.validator("nonce", pre=True)
+    @classmethod
+    def _validate_nonce(cls, nonce: str) -> str:
+        """Validate that the nonce is well formed."""
+        if not re_nonce.match(nonce):
+            raise ValueError("Nonce is malformed")
+        return nonce
+
+    @pydantic.validator("challenge", pre=True)
+    @classmethod
+    def _validate_challenge(cls, challenge: str) -> str:
+        """Validate that the challenge is well formed."""
+        if not re_challenge.match(challenge):
+            raise ValueError("Challenge is malformed")
+        return challenge
+
+
+re_token = re.compile(r"^[A-Za-z0-9]{8,64}$")
+
+
+class EnrollConfirmPayload(pydantic.BaseModel):
+    """Enrollment response from the server."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    token: str
+
+    @pydantic.validator("token", pre=True)
+    @classmethod
+    def _validate_token(cls, token: str) -> str:
+        """Validate that the token is well formed."""
+        if not re_token.match(token):
+            raise ValueError("Token is malformed")
+        return token
 
 
 def model_to_json_serializable_dict(

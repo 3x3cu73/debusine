@@ -1,0 +1,28 @@
+{% extends base_template %}
+{% block content %}
+    <h1>{{ title }}</h1>
+    {% if payload %}
+        <p>
+            <tt>debusine-client</tt> (possibly run by you) requested access to this debusine server using your account.
+        </p>
+        <p id="created-at">
+            The request was made at {{ object.created_at|date:"Y-m-d H:i" }} ({{ object.created_at|timesince }} ago).
+        </p>
+        <p id="challenge">
+            Please check that the challenge words in <tt>debusine-client</tt>'s output are: <b>{{ payload.challenge }}</b>.
+        </p>
+        <p>If the challenge checks out as you expect, you can confirm enrollment with the button below.</p>
+    {% else %}
+        <p id="bad-payload">
+            The data filed for this enrollment seem to be corrupted: please retry the procedure with <tt>debusine-client</tt>.
+        </p>
+    {% endif %}
+    {% if payload %}
+        <form method="post" id="confirm-form">
+            {% csrf_token %}
+            <button class="btn btn-danger btn-primary btn-sm" type="submit">Confirm</button>
+            <a class="btn btn-primary btn-sm"
+               href="{% url "user:token-list" username=user.username %}">Cancel</a>
+        </form>
+    {% endif %}
+{% endblock %}

@@ -851,3 +851,11 @@ class GroupAuditLog(models.Model):
         return pydantic.parse_obj_as(
             GroupAuditLogEntry, self.changes  # type: ignore[arg-type]
         )
+
+
+class ClientEnroll(models.Model):
+    """Information from a client wanting to enroll."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    nonce = models.CharField(max_length=64, unique=True)
+    payload = models.JSONField(default=dict)
