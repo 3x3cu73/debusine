@@ -270,6 +270,94 @@ class LintianWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
+    def test_populate_upload(self) -> None:
+        """The workflow accepts debian:upload source artifacts."""
+        architectures = ["amd64", "i386", "all"]
+        upload_artifacts = self.playground.create_upload_artifacts()
+
+        self.create_binary_package("hello", "1.0.0", "arm64")
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                architectures=architectures,
+                source_artifact=upload_artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+            architectures=architectures,
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        lintians = workflow.children.filter(task_name="lintian")
+
+        # architecture "all" does not have a lintian job
+        self.assertEqual(lintians.count(), len(architectures) - 1)
+
+        collection_id = root.internal_collection_id
+
+        for architecture in architectures:
+            if architecture == "all":
+                continue
+
+            lintian = lintians.get(
+                workflow_data_json__step=f"lintian-{architecture}"
+            )
+
+            self.assertEqual(
+                lintian.task_data,
+                {
+                    "backend": Lintian.DEFAULT_BACKEND,
+                    "environment": "debian/match:codename=trixie",
+                    "exclude_tags": [],
+                    "fail_on_severity": "none",
+                    "include_tags": [],
+                    "input": {
+                        "binary_artifacts": sorted(
+                            [
+                                f"{collection_id}@collections/name:build-{arch}"
+                                for arch in (architecture, "all")
+                            ]
+                        ),
+                        "source_artifact": (
+                            f"{upload_artifacts.source.id}@artifacts"
+                        ),
+                    },
+                    "output": {},
+                    "target_distribution": "debian:trixie",
+                },
+            )
+
+            self.assertEqual(
+                lintian.workflow_data_json,
+                {
+                    "display_name": f"Lintian for {architecture}",
+                    "step": f"lintian-{architecture}",
+                },
+            )
+
+            self.assertQuerySetEqual(
+                lintian.dependencies.all(),
+                set(
+                    WorkRequest.objects.filter(
+                        task_name="sbuild",
+                        task_data__host_architecture__in=(architecture, "all"),
+                    )
+                ),
+                ordered=False,
+            )
+
+    @preserve_task_registry()
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
         binary = self.create_binary_package("hello", "1.0.0", "all")
