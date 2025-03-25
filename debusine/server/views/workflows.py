@@ -37,10 +37,7 @@ from debusine.server.views.base import (
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
 )
-from debusine.server.views.rest import (
-    IsTokenUserAuthenticated,
-    IsTokenUserAuthenticatedDjangoModelPermissions,
-)
+from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +51,7 @@ class WorkflowTemplateView(
 ):
     """Return, create and delete workflow templates."""
 
-    # TODO: This should be replaced by appropriate debusine permissions.
-    permission_classes = [IsTokenUserAuthenticatedDjangoModelPermissions]
+    permission_classes = [IsTokenUserAuthenticated]
     serializer_class = WorkflowTemplateSerializer
     filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
@@ -63,15 +59,7 @@ class WorkflowTemplateView(
 
     def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
-        if self.request.method == "GET":
-            workspace_name = self.request.GET.get("workspace")
-        else:
-            workspace_name = self.request.data.get("workspace")
-
-        queryset = WorkflowTemplate.objects.in_current_scope()
-        if workspace_name is not None:
-            queryset = queryset.filter(workspace__name=workspace_name)
-        return queryset
+        return WorkflowTemplate.objects.in_current_scope()
 
     def get_object(self) -> WorkflowTemplate:
         """Override to return more API-friendly errors."""
@@ -80,6 +68,14 @@ class WorkflowTemplateView(
         except Http404 as exc:
             raise NotFound(str(exc))
 
+    def get(self, request: Request, pk: int) -> Response:  # noqa: U100
+        """Retrieve a workflow template."""
+        instance = self.get_object()
+        self.set_current_workspace(instance.workspace)
+        self.enforce(instance.workspace.can_display)
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+
     def _check_permissions(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
@@ -87,12 +83,13 @@ class WorkflowTemplateView(
         priority = serializer.validated_data.get("priority")
         if priority is not None and priority > 0:
             token = self.request.auth
-            # permission_classes is declared such that we won't get this far
-            # unless the request has an enabled token with an associated
-            # user.
-            assert token is not None
-            assert token.user is not None
-            if not token.user.has_perm("db.manage_workrequest_priorities"):
+            # TODO: This should be replaced by self.enforce with some
+            # appropriate debusine permission.
+            if (
+                token is None
+                or token.user is None
+                or not token.user.has_perm("db.manage_workrequest_priorities")
+            ):
                 raise DRFPermissionDenied(
                     "You are not permitted to set positive priorities"
                 )
@@ -103,8 +100,7 @@ class WorkflowTemplateView(
         """Create a workflow template."""
         workspace = serializer.validated_data["workspace"]
         self.set_current_workspace(workspace)
-        # TODO: This should be replaced by self.enforce with some
-        # appropriate debusine permission.
+        self.enforce(workspace.can_configure)
         self._check_permissions(serializer)
         super().perform_create(serializer)
 
@@ -112,8 +108,17 @@ class WorkflowTemplateView(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
         """Update a workflow template."""
+        assert serializer.instance is not None
+        self.set_current_workspace(serializer.instance.workspace)
+        self.enforce(serializer.instance.workspace.can_configure)
         self._check_permissions(serializer)
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance: WorkflowTemplate) -> None:
+        """Delete a workflow template."""
+        self.set_current_workspace(instance.workspace)
+        self.enforce(instance.workspace.can_configure)
+        super().perform_destroy(instance)
 
 
 class WorkflowView(BaseAPIView):

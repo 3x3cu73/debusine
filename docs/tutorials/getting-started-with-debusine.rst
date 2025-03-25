@@ -97,21 +97,16 @@ Otherwise, start by creating a :ref:`debian:environments
     $ sudo -u debusine-server debusine-admin create_collection \
         debian debian:environments </dev/null
 
-You'll also need to have the necessary permissions to create workflow
-templates.  We don't yet have a good interface for granting this permission, so
-for now you'll need to insert this into the database by hand:
+You'll also need to make yourself an owner of the default workspace in order
+to be allowed to create workflow templates in it.
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin shell
-    from django.contrib.auth import get_user_model
-    from django.contrib.auth.models import Permission
-    User = get_user_model()
-    user = User.objects.get(username="YOUR-USER-NAME")
-    permission = Permission.objects.get_by_natural_key(
-        "add_workflowtemplate", "db", "workflowtemplate"
-    )
-    user.user_permissions.add(permission)
+    $ sudo -u debusine-server debusine-admin group create debusine/Admins
+    $ sudo -u debusine-server debusine-admin workspace grant_role \
+        debusine/System owner Admins
+    $ sudo -u debusine-server debusine-admin group members debusine/Admins \
+        --add YOUR-USER-NAME
 
 Then create an :ref:`update_environments <workflow-update-environments>`
 workflow template and start it running:
