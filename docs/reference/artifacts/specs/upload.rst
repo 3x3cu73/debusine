@@ -9,6 +9,12 @@ structure of the artifact makes it possible to represent other kind of
 uploads in the future (like uploads with signed git tags, or some
 debusine native internal upload).
 
+Note that source uploads in artifacts of this category may lack
+``.orig.tar.*`` files.  Workflows whose tasks need the actual contents of
+the source package should normally locate the related
+:ref:`debian:source-package <artifact-source-package>` artifact and use that
+instead.
+
 * Data:
 
   * type: the type of the source upload
