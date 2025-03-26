@@ -69,7 +69,7 @@ class DgetDownloadTests(TestCase):
         self.addCleanup(self.r_mock.reset)
 
         # Swallow log messages
-        log = logging.getLogger("debusine.client.utils")
+        log = logging.getLogger("debusine.client.client_utils")
         propagate_setting = log.propagate
         log.propagate = False
         self.addCleanup(lambda: setattr(log, "propagate", propagate_setting))
