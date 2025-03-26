@@ -11,12 +11,13 @@
 
 import re
 from typing import Any, TypedDict
+from urllib.parse import quote, unquote
 
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
-from django.db.models import IntegerField, Q, QuerySet, Window
+from django.db.models import IntegerField, Q, QuerySet, TextField, Value, Window
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Rank
+from django.db.models.functions import Cast, Coalesce, Rank
 from django.db.models.lookups import In
 from django.utils import timezone
 
@@ -71,14 +72,14 @@ class TaskHistoryManager(CollectionManagerInterface):
         work_request_id = data["work_request_id"]
         task_type = data["task_type"]
         task_name = data["task_name"]
-        subject = data["subject"]
-        context = data.get("context", "")
+        quoted_subject = quote(data.get("subject") or "")
+        quoted_context = quote(data.get("context") or "")
 
         name_elements = [
             task_type,
             task_name,
-            subject,
-            context,
+            quoted_subject,
+            quoted_context,
             str(work_request_id),
         ]
         name = ":".join(name_elements)
@@ -173,20 +174,29 @@ class TaskHistoryManager(CollectionManagerInterface):
           `last-failure:TASK_TYPE:TASK_NAME:SUBJECT:CONTEXT`.
         :raise LookupError: the query contains an unknown lookup format.
         """
+        objects = CollectionItem.active_objects
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.BARE,
         )
 
         if m := re.match(
-            r"^(last-entry|last-success|last-failure):(.+?):(.+?):(.+?):(.+)$",
+            r"^(last-entry|last-success|last-failure):(.+?):(.+?):(.*?):(.*)$",
             query,
         ):
+            objects = objects.annotate(
+                subject=Coalesce(
+                    KT("data__subject"), Value("", output_field=TextField())
+                ),
+                context=Coalesce(
+                    KT("data__context"), Value("", output_field=TextField())
+                ),
+            )
             query_filter &= Q(
                 data__task_type=m.group(2),
                 data__task_name=m.group(3),
-                data__subject=m.group(4),
-                data__context=m.group(5),
+                subject=unquote(m.group(4)),
+                context=unquote(m.group(5)),
             )
             match m.group(1):
                 case "last-entry":
@@ -205,11 +215,7 @@ class TaskHistoryManager(CollectionManagerInterface):
                         f'Unexpected lookup format: "{unreachable}" (expected '
                         f'"last-entry", "last-success", or "last-failure")'
                     )
-            return (
-                CollectionItem.active_objects.filter(query_filter)
-                .order_by("created_at")
-                .last()
-            )
+            return objects.filter(query_filter).order_by("created_at").last()
         else:
             raise LookupError(
                 f'Unexpected lookup format: "{query}" (expected '

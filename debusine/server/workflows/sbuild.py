@@ -13,7 +13,6 @@ from functools import cached_property
 
 from debian.debian_support import DpkgArchTable
 
-from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -24,6 +23,7 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_single
+from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     SbuildWorkflowData,
@@ -53,30 +53,15 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
-    @cached_property
-    def source_package(self) -> Artifact:
-        """Source package artifact."""
-        artifact = lookup_single(
-            self.data.input.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT,
-        ).artifact
-        return self.locate_debian_source_package(
-            "input.source_artifact", artifact
-        )
-
-    @cached_property
-    def source_package_data(self) -> DebianSourcePackage:
-        """Parsed source package artifact data."""
-        return SourcePackage.create_data(self.source_package.data)
-
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        source_data = self.source_package_data
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: package name of ``input.source_artifact``
+        """
+        source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
@@ -86,7 +71,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     def binary_names(self) -> list[str]:
         """Binary names that may be built."""
         return re.split(
-            r"\s*,\s*", self.source_package_data.dsc_fields.get("Binary", "")
+            r"\s*,\s*",
+            workflow_utils.source_package_data(self).dsc_fields.get(
+                "Binary", ""
+            ),
         )
 
     @cached_property
@@ -95,7 +83,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         workflow_arches = set(self.data.architectures)
 
         package_arches = set(
-            self.source_package_data.dsc_fields.get("Architecture", "").split()
+            workflow_utils.source_package_data(self)
+            .dsc_fields.get("Architecture", "")
+            .split()
         )
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
@@ -242,8 +232,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         host_architecture = self._get_host_architecture(architecture)
         input_ = self.data.input.copy()
 
-        input_.source_artifact = self.locate_debian_source_package_lookup(
-            "input.source_artifact", self.data.input.source_artifact
+        input_.source_artifact = (
+            workflow_utils.locate_debian_source_package_lookup(
+                self, "input.source_artifact", self.data.input.source_artifact
+            )
         )
 
         source_artifact = lookup_single(
@@ -309,8 +301,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 "vendor": vendor,
                 "codename": codename,
                 "architecture": host_architecture,
-                "srcpkg_name": self.source_package_data.name,
-                "srcpkg_version": self.source_package_data.version,
+                "srcpkg_name": workflow_utils.source_package_data(self).name,
+                "srcpkg_version": workflow_utils.source_package_data(
+                    self
+                ).version,
             }
             wr.add_event_reaction(
                 "on_creation",

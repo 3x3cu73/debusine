@@ -399,13 +399,18 @@ CELERY_BEAT_SCHEDULE = {
     "fallback-scheduler": {
         "task": "debusine.server.scheduler.schedule_task",
         "schedule": timedelta(minutes=5),
-    }
+    },
+    "provisioner": {
+        "task": "debusine.server.provisioning.provision",
+        "schedule": timedelta(minutes=1),
+    },
 }
 CELERY_BROKER_URL = "redis://localhost:6379"
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": "celery"}
 CELERY_TASK_ROUTES = {
-    "debusine.server.scheduler.schedule_task": {"queue": "scheduler"}
+    "debusine.server.scheduler.schedule_task": {"queue": "scheduler"},
+    "debusine.server.provisioning.provision": {"queue": "provisioner"},
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
@@ -430,6 +435,9 @@ DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 # Name of the default scope to use for legacy web requests and API calls that
 # are unaware of scopes
 DEBUSINE_DEFAULT_SCOPE = 'debusine'
+# Name of the default workspace to use for migrations, API calls that do not
+# specify the workspace, management commands, and so on.
+DEBUSINE_DEFAULT_WORKSPACE = "System"
 
 # Encryption keys used by the signing service to encrypt private keys; the
 # first in the list is used for newly-encrypted private keys, while the

@@ -12,8 +12,10 @@
 import contextlib
 import io
 import logging
+import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Self
@@ -52,6 +54,16 @@ class MemoryFileBackendEntry(
     def get_local_path(self) -> None:
         """Return None: no local paths for in-memory files."""
         return None
+
+    @contextmanager
+    def get_temporary_local_path(self) -> Generator[Path]:
+        """Yield the path to a possibly-temporary local copy of the file."""
+        with tempfile.NamedTemporaryFile(
+            prefix="debusine-memory-"
+        ) as temp_file:
+            temp_file.write(self.backend.storage[self._identifier])
+            temp_file.flush()
+            yield Path(temp_file.name)
 
     def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return None: no remote URLs for in-memory files."""

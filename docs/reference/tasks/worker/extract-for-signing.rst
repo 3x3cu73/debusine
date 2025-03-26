@@ -23,6 +23,11 @@ The ``task_data`` for this task may contain the following keys:
   ``debian:environments``, required): ``debian:system-tarball`` artifact
   that will be used to unpack binary packages using the ``unshare`` backend
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.extract_for_signing::ExtractForSigning.build_dynamic_data
+
 The task operates as follows:
 
 * It extracts the

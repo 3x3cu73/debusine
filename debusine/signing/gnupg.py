@@ -21,7 +21,7 @@ from typing import BinaryIO
 import gpg
 
 from debusine.signing.models import AvailableKeyFileSystem, ProtectedKey
-from debusine.signing.utils import SensitiveTemporaryDirectory
+from debusine.signing.signing_utils import SensitiveTemporaryDirectory
 
 
 class GnuPGError(Exception):

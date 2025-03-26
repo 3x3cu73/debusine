@@ -33,6 +33,11 @@ architectures.
     ``extra_environment``, ``needs_internet``, ``fail_on``, ``timeout``: see
     :ref:`task-autopkgtest`
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.autopkgtest::AutopkgtestWorkflow.build_dynamic_data
+
 Tests will be run on the intersection of the provided list of architectures
 (if any) and the architectures provided in ``binary_artifacts``.  If only
 ``Architecture: all`` binary packages are provided in ``binary_artifacts``,

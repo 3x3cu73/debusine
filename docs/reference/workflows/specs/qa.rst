@@ -61,6 +61,11 @@ Workflow ``qa``
     piuparts tasks
   * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.qa::QAWorkflow.build_dynamic_data
+
 Any of the lookups in ``source_artifact`` or ``binary_artifacts`` may result
 in :ref:`promises <bare-data-promise>`, and in that case the workflow adds
 corresponding dependencies.  Binary promises must include an

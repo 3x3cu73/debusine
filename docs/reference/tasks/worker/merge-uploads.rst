@@ -19,6 +19,11 @@ The ``task_data`` for this task may contain the following keys:
   artifact that will be used to run ``mergechanges`` using the
   ``unshare`` backend.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.mergeuploads::MergeUploads.build_dynamic_data
+
 The output is a ``debian:upload`` artifact with ``extends`` relationships to
 each of the input upload artifacts.
 

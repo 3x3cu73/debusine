@@ -177,6 +177,24 @@ DEPLOY_PLAYBOOK = r"""
       - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
       - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
      notify: Restart nginx
+   - name: Add a master password to access the playground (htpasswd)
+     community.general.htpasswd:
+       path: /etc/nginx/playground.htpasswd
+       name: playground
+       password: "{{playground_password}}"
+       owner: root
+       group: www-data
+       mode: 0640
+     notify: Restart nginx
+   - name: Add a master password to access the playground (config)
+     ansible.builtin.blockinfile:
+       path: /etc/nginx/sites-enabled/debusine
+       insertafter: "location / {"
+       block: |
+         auth_basic           "Debusine Playground";
+         auth_basic_user_file /etc/nginx/playground.htpasswd;
+       marker: "# {mark} ANSIBLE MANAGED AUTH BLOCK"
+     notify: Restart nginx
 """  # noqa: E501
 
 
@@ -251,6 +269,10 @@ class Playground(contextlib.ExitStack):
 
         self.hetzner = hcloud.Client(token=token)
         self.dns = DNS(args)
+
+        self.playground_password = self.config.get(
+            "tokens", "debusine_playground_password"
+        )
 
     def __enter__(self) -> Self:
         """Enter context."""
@@ -516,6 +538,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
                     self.playground.mr_source_repository_path
                 ),
                 "source_branch": self.playground.mr.source_branch,
+                "playground_password": self.playground.playground_password,
             }
         )
 

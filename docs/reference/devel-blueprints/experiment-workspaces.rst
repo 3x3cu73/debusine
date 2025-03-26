@@ -1,3 +1,5 @@
+.. _experiment-workspaces:
+
 ==========================
 Workspaces for experiments
 ==========================

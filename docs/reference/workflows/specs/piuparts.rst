@@ -22,6 +22,12 @@ source package on a set of architectures.
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.piuparts::PiupartsWorkflow.build_dynamic_data
+
+
 ``piuparts`` will be run on the intersection of the provided list of
 architectures (if any) and the architectures provided in
 ``binary_artifacts``, in each case grouping arch-all + arch-any together.

@@ -12,10 +12,10 @@ and some binary packages.
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-packages``, ``debian:binary-package`` or ``debian:upload``
-    artifacts representing the binary packages to test
+    artifacts representing the binary packages to sign
   * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-package`` artifacts representing
-    the binary packages to test
+    the binary packages to sign
 
   * ``vendor`` (string, required): the distribution vendor on which to sign
   * ``codename`` (string, required): the distribution codename on which to
@@ -27,6 +27,11 @@ and some binary packages.
   * ``key`` (string, required): the fingerprint to sign with; must match
     ``purpose``
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
+
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.make_signed_source::MakeSignedSourceWorkflow.build_dynamic_data
 
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
 may result in :ref:`promises <bare-data-promise>`, and in that case the

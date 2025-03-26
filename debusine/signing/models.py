@@ -25,7 +25,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.signing.utils import SensitiveTemporaryDirectory
+from debusine.signing.signing_utils import SensitiveTemporaryDirectory
 
 if TYPE_CHECKING:
     from nacl.public import PrivateKey, PublicKey

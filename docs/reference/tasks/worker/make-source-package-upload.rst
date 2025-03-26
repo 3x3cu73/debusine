@@ -28,6 +28,11 @@ The ``task_data`` for this task may contain the following keys:
   artifact that will be used to run ``dpkg-source`` and
   ``dpkg-genchanges`` using the ``unshare`` backend.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.makesourcepackageupload::MakeSourcePackageUpload.build_dynamic_data
+
 The output is a ``debian:upload`` artifact, with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to
 match the behaviour of ``debusine import-debian-artifact``).

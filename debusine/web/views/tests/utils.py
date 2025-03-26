@@ -13,7 +13,7 @@ import io
 import re
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar, Union, cast
 from unittest import mock
 
 import lxml.etree
@@ -36,7 +36,7 @@ from debusine.test.django import (
     TestResponseType,
     override_permission,
 )
-from debusine.web.utils import ui_prototype
+from debusine.web.web_utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
 
@@ -99,18 +99,26 @@ class ViewTestMixin(BaseDjangoTestCase):
         return errors
 
     def assertHTMLValid(
-        self, response: TestResponseType
+        self, response: "Union[TestResponseType, str]"
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Parse the response contents as HTML and ensure it is valid.
 
         Returns the parsed tree.
         """
-        parser = lxml.etree.HTMLParser(remove_blank_text=True)
+        content: bytes
+        if isinstance(response, str):
+            content = response.encode()
+            parser = lxml.etree.HTMLParser(
+                remove_blank_text=True, encoding="utf8"
+            )
+        else:
+            content = response.content
+            parser = lxml.etree.HTMLParser(remove_blank_text=True)
         parser.set_element_class_lookup(
             lxml.objectify.ObjectifyElementClassLookup()
         )
-        with io.BytesIO(response.content) as fd:
+        with io.BytesIO(content) as fd:
             root = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
         self.assertEqual(errors, [])
@@ -273,6 +281,7 @@ class ViewTestMixin(BaseDjangoTestCase):
         url: str,
         target_name: str,
         method: str = "get",
+        error_code: int = status.HTTP_403_FORBIDDEN,
         **kwargs: Any,
     ) -> None:
         """
@@ -320,7 +329,7 @@ class ViewTestMixin(BaseDjangoTestCase):
             ),
         ):
             response = getattr(self.client, method)(url, **kwargs)
-            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+            self.assertEqual(response.status_code, error_code)
         target.assert_not_called()
 
     def assertNavCommonElements(
@@ -453,6 +462,19 @@ class ViewTestMixin(BaseDjangoTestCase):
             reverse("user:token-list", kwargs={"username": user.username}),
         )
         self.assertEqual(ul.li[-1].form.get("action"), reverse("logout"))
+
+    def assertNavHasPlumbing(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page navbar has "Plumbing" drop down."""
+        a = self.assertHasElement(tree, "//a[@id='navbar-plumbing-actions']")
+        self.assertTextContentEqual(a, "Plumbing")
+
+    def assertNavNoPlumbing(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page navbar has no "Plumbing" drop down."""
+        self.assertFalse(tree.xpath("//a[@id='navbar-plumbing-actions']"))
 
 
 def html_check_icon(value: bool) -> str:

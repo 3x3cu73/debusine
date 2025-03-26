@@ -32,7 +32,6 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
@@ -46,13 +45,12 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import ArtifactSerializerResponse
 from debusine.server.views.artifacts import UploadFileView
-from debusine.server.views.rest import IsTokenAuthenticated
 from debusine.test.django import (
     JSONResponseProtocol,
     TestCase,
     TestResponseType,
 )
-from debusine.test.utils import data_generator
+from debusine.test.test_utils import data_generator
 
 
 class ArtifactViewTests(TestCase):
@@ -488,7 +486,9 @@ class ArtifactViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         assert isinstance(response, Response)
         artifact = Artifact.objects.get(id=response.data["id"])
-        self.assertEqual(artifact.workspace.name, DEFAULT_WORKSPACE_NAME)
+        self.assertEqual(
+            artifact.workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
 
     def test_create_artifact_when_workspace_does_not_exist(self) -> None:
         """No artifact is created: workspace not found."""
@@ -879,7 +879,7 @@ class UploadFileViewTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up objects for the tests."""
-        self.token = self.playground.create_worker_token()
+        self.token: Token | None = self.playground.create_worker_token()
         self.path_in_artifact = "README"
         self.file_size = 100
         self.artifact, self.files_contents = self.playground.create_artifact(
@@ -912,13 +912,6 @@ class UploadFileViewTests(TestCase):
         hasher = hashlib.new(File.current_hash_algorithm)
         hasher.update(data)
         return hasher.digest().hex()
-
-    def test_check_permissions(self) -> None:
-        """Only authenticated requests are processed by the view."""
-        self.assertIn(
-            IsTokenAuthenticated,
-            UploadFileView.permission_classes,
-        )
 
     def put_file(
         self,
@@ -977,6 +970,11 @@ class UploadFileViewTests(TestCase):
                 }
             )
 
+        if token is not None:
+            parameters["HTTP_TOKEN"] = token.key
+        elif self.token is not None:
+            parameters["HTTP_TOKEN"] = self.token.key
+
         if scope is not None:
             parameters["HTTP_X_DEBUSINE_SCOPE"] = scope
 
@@ -1006,9 +1004,50 @@ class UploadFileViewTests(TestCase):
                     },
                 ),
                 content_type="application/octet-stream",
-                HTTP_TOKEN=(token or self.token).key,
                 **parameters,
             )
+
+    def test_put_file_no_token(self) -> None:
+        """A request with no token cannot PUT a file."""
+        self.token = None
+
+        response = self.put_file()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Authentication credentials were not provided.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_put_file_user_token(self) -> None:
+        """A request with a user token can PUT a file."""
+        token = self.playground.create_user_token()
+
+        response = self.put_file(token=token)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_put_file_worker_token(self) -> None:
+        """A request with a worker token can PUT a file."""
+        assert hasattr(self.token, "worker")
+
+        response = self.put_file()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_put_file_worker_activation_token(self) -> None:
+        """A worker activation token cannot PUT a file."""
+        activation_token = self.playground.create_worker_activation_token()
+
+        response = self.put_file(token=activation_token)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
     def test_put_file_in_subdirectory(self) -> None:
         """Client PUT a file that is in a subdirectory (src/README)."""
@@ -1621,6 +1660,32 @@ class UploadFileViewTests(TestCase):
 
         # It got created in the new FileStore
         self.assertTrue(new_file_store.files.filter(id=file_id).exists())
+
+        # Mark the new FileStore as write-only; this means it will only be
+        # written to by vacuum_storage when applying the `populate` policy,
+        # not by ordinary file uploads.
+        new_file_store_policies = scope.filestoreinscope_set.get(
+            file_store=new_file_store
+        )
+        new_file_store_policies.write_only = True
+        new_file_store_policies.save()
+
+        # Create another file in the storage
+        self.path_in_artifact = "AUTHORS"
+        self.file_contents = b"An AUTHORS file\n"
+        new_file = self.playground.create_file(self.file_contents)
+        FileInArtifact.objects.create(
+            artifact=self.artifact, path=self.path_in_artifact, file=new_file
+        )
+        new_file_upload = self.create_file_uploaded()
+        new_file_id = new_file_upload.file_in_artifact.file.id
+        self.assertNotEqual(new_file_id, file_id)
+        UploadFileView.create_file_in_storage(new_file_upload)
+
+        # It got created in the original FileStore
+        self.assertTrue(
+            file_store_expected.files.filter(id=new_file_id).exists()
+        )
 
 
 class ArtifactRelationsViewTests(TestCase):

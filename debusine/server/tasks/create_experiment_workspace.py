@@ -17,6 +17,7 @@ from debusine.db.context import context
 from debusine.db.models import Group, WorkflowTemplate, Workspace
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CreateExperimentWorkspaceData
+from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 
@@ -25,7 +26,8 @@ class CannotCreate(Exception):
 
 
 class CreateExperimentWorkspace(
-    BaseServerTask[CreateExperimentWorkspaceData, BaseDynamicTaskData]
+    BaseServerTask[CreateExperimentWorkspaceData, BaseDynamicTaskData],
+    DefaultDynamicData[CreateExperimentWorkspaceData],
 ):
     """Task that creates a workspace for experiments."""
 

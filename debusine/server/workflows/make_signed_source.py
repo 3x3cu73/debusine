@@ -14,7 +14,7 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_multiple
-from debusine.server.workflows import Workflow
+from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
@@ -49,10 +49,14 @@ class MakeSignedSourceWorkflow(
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data."""
+        """
+        Compute dynamic data.
+
+        :subject: source package names separated by spaces
+        """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
             workflow_root=self.work_request.get_workflow_root(),
@@ -61,7 +65,7 @@ class MakeSignedSourceWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        source_package_names = self.get_source_package_names(
+        source_package_names = workflow_utils.get_source_package_names(
             binaries,
             configuration_key="binary_artifacts",
             artifact_expected_categories=(
@@ -70,28 +74,33 @@ class MakeSignedSourceWorkflow(
                 ArtifactCategory.UPLOAD,
             ),
         )
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def populate(self) -> None:
         """Create work requests and sub-workflows."""
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
-        architectures = self.get_architectures(
-            self.data.signing_template_artifacts
-        ).intersection(self.get_architectures(self.data.binary_artifacts))
+        architectures = workflow_utils.get_architectures(
+            self, self.data.signing_template_artifacts
+        ).intersection(
+            workflow_utils.get_architectures(self, self.data.binary_artifacts)
+        )
 
         architectures = architectures.intersection(self.data.architectures)
 
         for arch in architectures:
-            signing_templates_lookup = self.filter_artifact_lookup_by_arch(
-                self.data.signing_template_artifacts, (arch,)
+            signing_templates_lookup = (
+                workflow_utils.filter_artifact_lookup_by_arch(
+                    self, self.data.signing_template_artifacts, (arch,)
+                )
             )
 
-            binary_artifacts_lookups = self.filter_artifact_lookup_by_arch(
-                self.data.binary_artifacts,
-                (arch, "all"),
+            binary_artifacts_lookups = (
+                workflow_utils.filter_artifact_lookup_by_arch(
+                    self,
+                    self.data.binary_artifacts,
+                    (arch, "all"),
+                )
             )
 
             for signing_template_lookup in signing_templates_lookup:

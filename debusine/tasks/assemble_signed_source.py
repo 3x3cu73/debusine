@@ -93,10 +93,14 @@ class AssembleSignedSource(
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AssembleSignedSourceDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: binary package name out of ``template``
+        """
         template = task_database.lookup_single_artifact(self.data.template)
 
         self.ensure_artifact_categories(

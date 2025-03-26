@@ -15,7 +15,7 @@ from django.core.management import CommandParser
 
 from debusine.db.models import NotificationChannel
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import NotificationChannels
+from debusine.server.management.management_utils import NotificationChannels
 
 
 class Command(DebusineBaseCommand):

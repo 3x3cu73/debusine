@@ -6,6 +6,136 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.9.1:
+
+0.9.1 (2025-03-24)
+------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Automatically add task runs to the appropriate :ref:`debusine:task-history
+  collection <collection-task-history>`. (`#510
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Support Hetzner Object Storage.
+  Support worker pools on Hetzner Cloud. (`#543
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/543>`__)
+- Accept scope prefixes in ``debusine-admin create_collection --workspace`` and
+  ``debusine-admin create_work_request --workspace``. (`#608
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/608>`__)
+- Implement ``populate`` and ``drain`` storage policies in ``debusine-admin
+  vacuum_storage``.
+  Implement store-level ``soft_max_size`` and ``max_size`` limits in
+  ``debusine-admin vacuum_storage``. (`#684
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+- :ref:`debusine:cloud-provider-account asset <asset-cloud-provider-account>`:
+  Add optional ``configuration.s3_endpoint_url`` for the ``aws`` provider type.
+  (`#685 <https://salsa.debian.org/freexian-team/debusine/-/issues/685>`__)
+- Add roles to group memberships. (`#697
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/697>`__)
+- Add ``debusine-admin worker_pool`` command.
+  Add internal per-provider API for launching and terminating dynamic workers.
+  (`#720 <https://salsa.debian.org/freexian-team/debusine/-/issues/720>`__)
+- Support worker pools on AWS EC2. (`#722
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/722>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Add a ``DEBUSINE_DEFAULT_WORKSPACE`` Django setting, for use if the default
+  workspace has been renamed to something other than "System". (`#571
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/571>`__)
+- Only upload to write-only stores when applying the ``populate`` storage
+  policy in ``debusine-admin vacuum_storage``, not elsewhere. (`#684
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Document file stores. (`#541
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
+- Document :ref:`task-create-experiment-workspace`. (`#542
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add web UI for group management: list groups, add/remove users, change user
+  roles. (`#542
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Do not show "Plumbing" in the navigation bar if the view is not
+  workspace-aware. (`#675
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/675>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`package_publish <workflow-package-publish>`: Copy :ref:`task-history
+  <collection-task-history>` items from the same workflow. (`#510
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Document :ref:`create_experiment_workspace
+  <workflow-create-experiment-workspace>`. (`#542
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+- Document how to implement a new workflow. (`#693
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/693>`__)
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`MmDebstrap <task-mmdebstrap>`, :ref:`SimpleSystemImageBuild
+  <task-simplesystemimagebuild>`: Support reading keyrings from
+  ``/usr/local/share/keyrings/``. (`#739
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/739>`__)
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add worker activation tokens, which can be used to auto-enable pool workers
+  when they start without needing to expose worker tokens in ``cloud-init``
+  user-data. (`#732
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/732>`__)
+
+
+General
+~~~~~~~
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#729 <https://salsa.debian.org/freexian-team/debusine/-/issues/729>`__
+
+
 .. _release-0.9.0:
 
 0.9.0 (2025-02-25)
@@ -38,7 +168,7 @@ Features
 
 - Implement :ref:`task configuration mechanism <task-configuration>`. (`#508
   <https://salsa.debian.org/freexian-team/debusine/-/issues/508>`__)
-- Implement `debusine:task-history collection <collection-task-history>`.
+- Implement :ref:`debusine:task-history collection <collection-task-history>`.
   (`#510 <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
 - Add API: ``1.0/asset/`` to create and list :ref:`assets`.
   Add API:

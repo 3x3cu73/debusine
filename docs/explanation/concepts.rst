@@ -265,7 +265,36 @@ Here are some examples of possible workflows:
    Here again the set of lintian analyses to run depends on a :ref:`first
    step of comparison between the two collections <collection-derived>`.
 
-See :ref:`Workflows <workflow-reference>` for a list of available workflows.
+See :ref:`workflow-orchestration` for more on how they work, and
+:ref:`Workflows <workflow-reference>` for a list of available workflows.
+
+.. _explanation-file-stores:
+
+File stores
+===========
+
+Files in artifacts are stored in file stores.  These are content-addressed:
+a file with a given SHA-256 digest is only stored once in any given store,
+and may be retrieved by that digest.  When a new artifact is created, its
+files are uploaded to stores as needed.  Some of the files may already be
+present.  In that case, if the file is already part of the artifact's
+workspace, then it does not need to be reuploaded; but otherwise, it must be
+reuploaded to avoid users obtaining unauthorized access to existing file
+contents.
+
+Local storage is useful as the initial destination for uploads to debusine,
+but it has to be backed up manually and might not scale to sufficiently
+large volumes of data.  Remote storage such as S3 is also available.  It is
+possible to serve a file from any store, with policies for which one to
+prefer for downloads and uploads.
+
+Administrators can set policies for which file stores to use at the
+:ref:`scope <explanation-scopes>` level, as well as policies for populating
+and draining stores of files.  Most bulk movement is handled by a periodic
+job.
+
+To learn more about file stores, see their :ref:`reference
+<file-store-reference>`.
 
 .. _explanation-scopes:
 
@@ -281,7 +310,7 @@ Groups and workspaces can only exist in a single scope. Users are global
 and might be part of multiple scopes.
 
 Since artifacts have to be stored somewhere, scopes also define the set of
-``FileStore`` where files can be stored.
+:ref:`file stores <explanation-file-stores>` where files can be stored.
 
 .. _explanation-workspaces:
 

@@ -20,8 +20,8 @@ from urllib.parse import urljoin
 import requests
 from debian.deb822 import Deb822, Release
 
+from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
-from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -205,10 +205,17 @@ class SystemBootstrap(
 
         return components
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data."""
+        """
+        Compute dynamic data.
+
+        :subject: suite name in the first ``bootstrap_repositories``
+        :runtime_context: ``$architecture:$variant:$extra_packages`` of
+          ``bootstrap_options``
+        :configuration_context: ``architecture`` of ``bootstrap_options``
+        """
         suite_name = self.data.bootstrap_repositories[0].suite
 
         architecture = self.data.bootstrap_options.architecture

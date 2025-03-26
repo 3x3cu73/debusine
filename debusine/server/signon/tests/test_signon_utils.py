@@ -12,7 +12,7 @@
 
 from unittest import TestCase
 
-from debusine.server.signon.utils import split_full_name
+from debusine.server.signon.signon_utils import split_full_name
 
 
 class SpliyFullName(TestCase):

@@ -10,12 +10,15 @@
 """Tests for S3FileBackend."""
 
 from datetime import timedelta
+from importlib.metadata import version
 from io import BytesIO
 from typing import ClassVar
+from unittest import skipIf
 from urllib.parse import parse_qs, urlsplit
 
 from botocore import stub
 from django.utils import timezone
+from packaging.version import Version
 
 from debusine.assets.models import (
     AWSProviderAccountConfiguration,
@@ -27,7 +30,7 @@ from debusine.db.models import Asset, File, FileInStore, FileStore
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.s3 import S3FileBackend, S3FileBackendEntry
 from debusine.test.django import TestCase
-from debusine.test.utils import data_generator
+from debusine.test.test_utils import data_generator
 
 
 class S3FileBackendTests(TestCase):
@@ -92,16 +95,39 @@ class S3FileBackendTests(TestCase):
         provider_account_data = self.provider_account.data_model
         assert isinstance(provider_account_data, AWSProviderAccountData)
         self.assertEqual(
-            backend.client.meta.config.region_name,
+            backend.client.meta.region_name,
             provider_account_data.configuration.region_name,
         )
+        # Private attribute not exposed by type annotations.
+        signer = getattr(backend.client, "_request_signer")
         self.assertEqual(
-            backend.client._request_signer._credentials.access_key,
+            signer._credentials.access_key,
             provider_account_data.credentials.access_key_id,
         )
         self.assertEqual(
-            backend.client._request_signer._credentials.secret_key,
+            signer._credentials.secret_key,
             provider_account_data.credentials.secret_access_key,
+        )
+
+    def test_endpoint_url(self) -> None:
+        """The provider account can set an explicit endpoint URL."""
+        assert self.file_store.provider_account is not None
+        with context.disable_permission_checks():
+            provider_account_data = self.file_store.provider_account.data_model
+            assert isinstance(provider_account_data, AWSProviderAccountData)
+            provider_account_data.configuration.s3_endpoint_url = (
+                "https://s3.eu-west-2.amazonaws.com/"
+            )
+            self.file_store.provider_account.data = provider_account_data.dict(
+                exclude_unset=True
+            )
+            self.file_store.provider_account.save()
+
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        self.assertEqual(
+            backend.client.meta.endpoint_url,
+            provider_account_data.configuration.s3_endpoint_url,
         )
 
     def test_entry_str(self) -> None:
@@ -117,6 +143,31 @@ class S3FileBackendTests(TestCase):
         file = self.playground.create_file()
         FileInStore.objects.create(store=self.file_store, file=file)
         self.assertIsNone(backend.get_local_path(file))
+
+    def test_get_temporary_local_path(self) -> None:
+        """`S3FileBackendEntry.get_temporary_local_path` yields a local path."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        contents = b"This is a test"
+        temp_file_path = self.create_temporary_file(contents=contents)
+        file = File.from_local_path(temp_file_path)
+        identifier = f"{file.sha256.hex()}-{len(contents)}"
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response(
+            "head_object",
+            {"ContentLength": len(contents)},
+            {"Bucket": "test-bucket", "Key": identifier},
+        )
+        stubber.add_response(
+            "get_object",
+            {"Body": BytesIO(contents)},
+            {"Bucket": "test-bucket", "Key": identifier},
+        )
+
+        with stubber, backend.get_temporary_local_path(file) as temp_path:
+            self.assertEqual(temp_path.read_bytes(), contents)
+
+        stubber.assert_no_pending_responses()
 
     def test_get_url(self) -> None:
         """`S3FileBackend.get_url` returns a presigned URL."""
@@ -213,6 +264,48 @@ class S3FileBackendTests(TestCase):
                 "ChecksumAlgorithm": "SHA256",
                 "StorageClass": "EXPRESS_ONEZONE",
             },
+        )
+
+        with stubber:
+            entry.add(temp_file_path)
+
+        stubber.assert_no_pending_responses()
+
+    # TODO: Unless Hetzner fixes this, we need some other approach to
+    # persuade boto3 to turn off data integrity protection.
+    @skipIf(
+        Version(version("boto3")) >= Version("1.36.0"),
+        "boto3 >= 1.36.0 always adds ChecksumAlgorithm",
+    )
+    def test_entry_add_hetzner(self) -> None:
+        """Skip ChecksumAlgorithm when uploading to Hetzner."""
+        assert self.file_store.provider_account is not None
+        with context.disable_permission_checks():
+            provider_account_data = self.file_store.provider_account.data_model
+            assert isinstance(provider_account_data, AWSProviderAccountData)
+            provider_account_data.configuration.region_name = None
+            provider_account_data.configuration.s3_endpoint_url = (
+                "https://hel1.your-objectstorage.com/"
+            )
+            self.file_store.provider_account.data = provider_account_data.dict(
+                exclude_unset=True
+            )
+            self.file_store.provider_account.save()
+
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        contents = b"This is a test"
+        temp_file_path = self.create_temporary_file(contents=contents)
+        file = File.from_local_path(temp_file_path)
+        entry = backend.get_entry(file)
+        identifier = (
+            f"{_calculate_hash_from_data(contents).hex()}-{len(contents)}"
+        )
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response(
+            "put_object",
+            {},
+            {"Bucket": "test-bucket", "Key": identifier, "Body": stub.ANY},
         )
 
         with stubber:
@@ -322,6 +415,18 @@ class S3FileBackendTests(TestCase):
 
         with stubber:
             self.assertCountEqual(backend.list_entries(), expected_entries)
+
+        stubber.assert_no_pending_responses()
+
+    def test_list_entries_empty(self) -> None:
+        """`S3FileBackend.list_entries` handles an empty backend."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response("list_objects_v2", {}, {"Bucket": "test-bucket"})
+
+        with stubber:
+            self.assertCountEqual(backend.list_entries(), [])
 
         stubber.assert_no_pending_responses()
 

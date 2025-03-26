@@ -15,8 +15,8 @@ from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
 from debusine.db.models import Scope
-from debusine.test import utils
-from debusine.test.utils import (
+from debusine.test import test_utils
+from debusine.test.test_utils import (
     date_time_to_isoformat_rest_framework,
     print_sql_and_stack,
     tomorrow,
@@ -31,7 +31,7 @@ class UtilsTest(TestCase):
         """Test utils.data_generator: assert type and properties of the data."""
         size = 100
 
-        data_generator = utils.data_generator(size)
+        data_generator = test_utils.data_generator(size)
 
         data_1 = next(data_generator)
 

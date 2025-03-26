@@ -9,6 +9,7 @@
 
 """Unit tests for auth-related models."""
 
+from datetime import timedelta
 from typing import ClassVar
 
 from asgiref.sync import sync_to_async
@@ -26,7 +27,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.db.models.auth import system_user
+from debusine.db.models.auth import GroupMembership, system_user
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -69,12 +70,32 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # harmless thing to call from async code
         with self.assertNumQueries(1):
             self.assertFalse(hasattr(token, "worker"))
+        with self.assertNumQueries(1):
+            self.assertFalse(hasattr(token, "activating_worker"))
+
+    def test_get_token_or_none_expires_soon(self) -> None:
+        """get_token_or_none allows tokens with `expire_at` in the future."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() + timedelta(days=1)
+        )
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+    def test_get_token_or_none_expired(self) -> None:
+        """get_token_or_none skips tokens with `expire_at` in the past."""
+        token_hash = Token._generate_hash('some_key')
+        Token.objects.create(
+            hash=token_hash, expire_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self.assertIsNone(Token.objects.get_token_or_none('some_key'))
 
     def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
-    def test_get_token_worker_refetch(self) -> None:
+    def test_get_token_worker_prefetch(self) -> None:
         """get_token_or_none prefetches the worker attribute if present."""
         token_hash = Token._generate_hash('some_key')
         token = Token.objects.create(hash=token_hash)
@@ -86,6 +107,19 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         # worker is prefetched
         with self.assertNumQueries(0):
             self.assertEqual(token.worker, worker)
+
+    def test_get_token_activating_worker_prefetch(self) -> None:
+        """get_token_or_none prefetches activating_worker if present."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(hash=token_hash)
+        activating_worker = self.playground.create_worker()
+        activating_worker.activation_token = token
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+        # worker is prefetched
+        with self.assertNumQueries(0):
+            self.assertEqual(token.activating_worker, activating_worker)
 
     def test_enable(self) -> None:
         """enable() enables the token."""
@@ -179,6 +213,29 @@ class TokenManagerTests(TestCase):
             [],
         )
 
+    def test_expired(self) -> None:
+        """``expired`` returns only the expired tokens."""
+        now = timezone.now()
+        tokens = [
+            Token.objects.create(expire_at=expire_at)
+            for expire_at in (
+                None,
+                now - timedelta(minutes=1),
+                now - timedelta(seconds=1),
+                now,
+                now + timedelta(seconds=1),
+            )
+        ]
+
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now), tokens[1:3], ordered=False
+        )
+        self.assertQuerySetEqual(
+            Token.objects.expired(at=now + timedelta(seconds=1)),
+            tokens[1:4],
+            ordered=False,
+        )
+
 
 class UserTests(TestCase):
     """Tests for the User class."""
@@ -263,9 +320,9 @@ class GroupManagerTests(TestCase):
         """Set up common test data."""
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope("scope1")
-        cls.group1 = Group.objects.create(scope=cls.scope1, name="group")
+        cls.group1 = cls.playground.create_group("group", scope=cls.scope1)
         cls.scope2 = cls.playground.get_or_create_scope("scope2")
-        cls.group2 = Group.objects.create(scope=cls.scope2, name="group")
+        cls.group2 = cls.playground.create_group("group", scope=cls.scope2)
 
     def test_from_scoped_name(self) -> None:
         """Test from_scoped_name."""
@@ -294,6 +351,9 @@ class GroupManagerTests(TestCase):
         self.assertEqual(group.scope, self.scope1)
         self.assertEqual(group.name, "test")
         self.assertQuerySetEqual(group.users.all(), [user])
+
+        membership = GroupMembership.objects.get(group=group, user=user)
+        self.assertEqual(membership.role, Group.Roles.ADMIN)
 
     def test_unused_ephemeral_unused(self) -> None:
         """Test unused_ephemeral."""
@@ -364,16 +424,79 @@ class GroupTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     group: ClassVar[Group]
+    other_scope: ClassVar[Scope]
+    other_group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.group = Group.objects.create(name="group", scope=cls.scenario.scope)
+        cls.group = cls.playground.create_group("group")
+        cls.other_scope = cls.playground.get_or_create_scope(name="other")
+        cls.other_group = cls.playground.create_group(
+            "other", scope=cls.other_scope
+        )
+
+    def assertRole(
+        self, group: Group, user: User, role: Group.Roles | None
+    ) -> None:
+        """
+        Ensure the user has the given role in the group.
+
+        Set role to None to ensure the user is not a member of the group.
+        """
+        membership: GroupMembership | None
+        try:
+            membership = GroupMembership.objects.get(user=user, group=group)
+        except GroupMembership.DoesNotExist:
+            membership = None
+        if role is None:
+            if membership is None:
+                pass
+            else:
+                self.fail(
+                    f"{user} unexpectedly has role {membership.role} in {group}"
+                )
+        else:
+            if membership is None:
+                self.fail(f"{user} is unexpectedly not a member of {group}")
+            else:
+                self.assertEqual(membership.role, role)
+
+    def test_assertRole(self) -> None:
+        """Test assertRole."""
+        self.scenario.set_current()
+        self.assertRole(self.group, self.scenario.user, None)
+        with self.assertRaisesRegex(
+            AssertionError, "is unexpectedly not a member of debusine/group"
+        ):
+            self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+        self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
+        self.assertRole(self.group, self.scenario.user, Group.Roles.ADMIN)
+        with self.assertRaisesRegex(
+            AssertionError, "'admin' != GroupRoles.MEMBER"
+        ):
+            self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+        with self.assertRaisesRegex(
+            AssertionError,
+            "playground unexpectedly has role admin in debusine/group",
+        ):
+            self.assertRole(self.group, self.scenario.user, None)
 
     def test_str(self) -> None:
         """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.group.get_absolute_url(),
+            "/debusine/-/groups/group/",
+        )
+        self.assertEqual(
+            self.other_group.get_absolute_url(),
+            "/other/-/groups/other/",
+        )
 
     def test_defaults(self) -> None:
         """Test default values."""
@@ -382,7 +505,7 @@ class GroupTests(TestCase):
     def test_unique(self) -> None:
         """Test scoped uniqueness."""
         scope2 = self.playground.get_or_create_scope("scope2")
-        group2 = Group.objects.create(name=self.group.name, scope=scope2)
+        group2 = self.playground.create_group(self.group.name, scope=scope2)
         self.assertNotEqual(self.group.pk, group2.pk)
 
         with self.assertRaisesRegex(
@@ -404,13 +527,17 @@ class GroupTests(TestCase):
             email="user2@debian.org",
         )
 
-        self.group.users.add(user1)
+        self.playground.add_user(self.group, user1)
 
         self.assertQuerySetEqual(self.group.users.all(), [user1])
         self.assertQuerySetEqual(user1.groups.all(), [])
         self.assertQuerySetEqual(user1.debusine_groups.all(), [self.group])
+        self.assertEqual(
+            user1.group_memberships.get(group=self.group).role,
+            Group.Roles.MEMBER,
+        )
 
-        self.group.users.add(user2)
+        self.playground.add_user(self.group, user2)
 
         self.assertQuerySetEqual(
             self.group.users.all(), [user1, user2], ordered=False
@@ -471,3 +598,210 @@ class GroupTests(TestCase):
             ValueError, r"'does-not-exist' is not a valid WorkspaceRoles"
         ):
             self.group.assign_role(self.scenario.workspace, "does-not-exist")
+
+    def test_get_user_role(self) -> None:
+        """Ensure get_user_role returns the user's role."""
+        self.playground.add_user(self.group, self.scenario.user)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+
+        GroupMembership.objects.create(
+            user=self.scenario.user,
+            group=self.other_group,
+            role=Group.Roles.ADMIN,
+        )
+        self.assertEqual(
+            self.other_group.get_user_role(self.scenario.user),
+            Group.Roles.ADMIN,
+        )
+
+    def test_get_user_role_not_member(self) -> None:
+        """get_user_role raises ValueError if the user is not a member."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"User playground is not a member of group debusine/group",
+        ):
+            self.group.get_user_role(self.scenario.user)
+
+    def test_set_user_role(self) -> None:
+        """Set the role of a user on a group."""
+        self.group.add_user(self.scenario.user)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+        self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.ADMIN
+        )
+        self.group.set_user_role(self.scenario.user, Group.Roles.MEMBER)
+        self.assertEqual(
+            self.group.get_user_role(self.scenario.user), Group.Roles.MEMBER
+        )
+
+    def test_set_user_role_not_a_member(self) -> None:
+        """Set the role of a user not a member of the group."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"User playground is not a member of group debusine/group",
+        ):
+            self.group.set_user_role(self.scenario.user, Group.Roles.ADMIN)
+
+    def test_add_user(self) -> None:
+        """Add a nonexisting user to a group."""
+        self.assertRole(self.group, self.scenario.user, None)
+        self.assertIsInstance(
+            self.group.add_user(self.scenario.user), GroupMembership
+        )
+        self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+
+    def test_add_user_role(self) -> None:
+        """Add a user to a group with a custom role."""
+        self.assertRole(self.group, self.scenario.user, None)
+        self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
+        self.assertRole(self.group, self.scenario.user, Group.Roles.ADMIN)
+
+    def test_add_user_already_member(self) -> None:
+        """Cannot add a user that is already a member."""
+        self.scenario.set_current()
+        self.group.add_user(self.scenario.user)
+        self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+        with self.assertRaisesRegex(
+            ValueError,
+            r"playground is already a member of group debusine/group",
+        ):
+            self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
+        self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+
+    def test_remove_user(self) -> None:
+        """Remove a user from a group."""
+        self.group.add_user(self.scenario.user)
+        self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
+        self.group.remove_user(self.scenario.user)
+        self.assertRole(self.group, self.scenario.user, None)
+
+    def test_remove_user_not_member(self) -> None:
+        """Removing a user not in the group fails."""
+        self.assertRole(self.group, self.scenario.user, None)
+        with self.assertRaisesRegex(
+            ValueError,
+            r"User playground is not a member of group debusine/group",
+        ):
+            self.group.remove_user(self.scenario.user)
+        self.assertRole(self.group, self.scenario.user, None)
+
+    def test_can_display_anonymous(self) -> None:
+        """Deny can_display for anonymous users."""
+        self.assertPermission(
+            "can_display",
+            users=AnonymousUser(),
+            denied=[self.group, self.other_group],
+        )
+
+    def test_can_display_workers(self) -> None:
+        """Deny can_display for workers."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+
+        self.assertPermission(
+            "can_display",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_display(self) -> None:
+        """can_display is True for any user."""
+        owner_group = self.playground.create_group_role(
+            self.scenario.scope, "owner", [self.scenario.user]
+        )
+        admin = self.playground.create_user("admin")
+        self.playground.add_user(self.group, admin, Group.Roles.ADMIN)
+
+        member = self.playground.create_user("member")
+        self.playground.add_user(self.group, member)
+
+        other = self.playground.create_user("other")
+
+        self.assertPermission(
+            "can_display",
+            users=[self.scenario.user, admin, member, other],
+            allowed=[self.group, owner_group, self.other_group],
+        )
+
+    def test_can_manage_anonymous(self) -> None:
+        """Deny can_manage for anonymous users."""
+        self.assertPermission(
+            "can_manage",
+            users=AnonymousUser(),
+            denied=[self.group, self.other_group],
+        )
+
+    def test_can_manage_workers(self) -> None:
+        """Deny can_manage for workers."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+
+        self.assertPermission(
+            "can_manage",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_manage_scope_owner(self) -> None:
+        """Test can_manage for scope owners."""
+        owner_group = self.playground.create_group_role(
+            self.scenario.scope, "owner", [self.scenario.user]
+        )
+        self.assertPermission(
+            "can_manage",
+            users=self.scenario.user,
+            allowed=[self.group, owner_group],
+            denied=[self.other_group],
+        )
+
+    def test_can_manage_group_member(self) -> None:
+        """Test can_manage for group members."""
+        self.playground.add_user(self.group, self.scenario.user)
+        self.assertPermission(
+            "can_manage",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.group, self.other_group],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_manage_group_admin(self) -> None:
+        """Test can_manage for group admins."""
+        GroupMembership.objects.create(
+            group=self.group, user=self.scenario.user, role=Group.Roles.ADMIN
+        )
+        self.assertPermission(
+            "can_manage",
+            users=self.scenario.user,
+            allowed=self.group,
+            denied=self.other_group,
+        )
+
+
+class GroupMembershipTests(TestCase):
+    """Test for py:class:`GroupMembership`."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    membership: ClassVar[GroupMembership]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        group = cls.playground.create_group("group", users=[cls.scenario.user])
+        cls.membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=group
+        )
+
+    def test_str(self) -> None:
+        """Test stringification."""
+        self.assertEqual(str(self.membership), "debusine/group:playground")

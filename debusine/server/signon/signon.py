@@ -23,7 +23,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.auth import SignonAuthBackend
-from debusine.server.signon.utils import split_full_name
+from debusine.server.signon.signon_utils import split_full_name
 
 log = logging.getLogger("debusine.server.signon")
 

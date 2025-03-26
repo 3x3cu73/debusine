@@ -12,7 +12,17 @@
 import hashlib
 import re
 import secrets
-from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar, cast
+from datetime import datetime, timedelta
+from typing import (
+    Any,
+    Generic,
+    Optional,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    assert_never,
+    cast,
+)
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -22,10 +32,13 @@ from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
+from django.utils import timezone
 
+from debusine.db.context import context
+from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
-    Roles,
     get_resource_scope,
     permission_check,
     permission_filter,
@@ -48,6 +61,15 @@ A = TypeVar("A")
 
 class TokenManager(models.Manager["Token"]):
     """Manager for Token model."""
+
+    def create_worker_activation(self) -> "Token":
+        """Create a token suitable for use in worker activation."""
+        # These are currently hardcoded to expire in 15 minutes, which
+        # should be enough for most providers to be able to launch an
+        # instance.
+        return self.create(
+            expire_at=timezone.now() + timedelta(minutes=15), enabled=True
+        )
 
     def get_tokens(
         self, username: str | None = None, key: str | None = None
@@ -75,9 +97,22 @@ class TokenManager(models.Manager["Token"]):
         token_hash = hashlib.sha256(token_key.encode()).hexdigest()
 
         try:
-            return self.select_related('worker').get(hash=token_hash)
+            return (
+                self.select_related("worker", "activating_worker")
+                .exclude(expire_at__lt=timezone.now())
+                .get(hash=token_hash)
+            )
         except Token.DoesNotExist:
             return None
+
+    def expired(self, at: datetime) -> QuerySet["Token"]:
+        """
+        Return queryset with tokens that have expired.
+
+        :param at: datetime to check if the tokens are expired.
+        :return: tokens whose ``expire_at`` is before the given datetime.
+        """
+        return self.get_queryset().filter(expire_at__lt=at)
 
 
 class Token(models.Model):
@@ -115,6 +150,7 @@ class Token(models.Model):
         blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    expire_at = models.DateTimeField(null=True, blank=True)
 
     enabled = models.BooleanField(default=False)
 
@@ -321,8 +357,51 @@ def validate_group_name(value: str) -> None:
         )
 
 
+class GroupQuerySet(QuerySet["Group", A], Generic[A]):
+    """Custom QuerySet for Group."""
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "GroupQuerySet[A]":
+        """Keep only groups that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        # Workers cannot display group details
+        if context.worker_token:
+            return self.none()
+        # Anonymous users cannot display group details
+        if not user.is_authenticated:
+            return self.none()
+        # Otherwise all groups can be displayed
+        return self.all()
+
+    @permission_filter
+    def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
+        """Keep only groups that can be managed."""
+        assert user is not None  # Enforced by decorator
+        # Workers cannot manage groups
+        if context.worker_token:
+            return self.none()
+        # Anonymous users cannot manage groups
+        if not user.is_authenticated:
+            return self.none()
+
+        # Allow to scope owners
+        constraints = Q(
+            scope__roles__group__users=user,
+            scope__roles__role=Scope.Roles.OWNER,
+        )
+        # Allow to group admins
+        constraints |= Q(
+            membership__user=user, membership__role=Group.Roles.ADMIN
+        )
+        return self.filter(constraints).distinct()
+
+
 class GroupManager(models.Manager["Group"]):
     """Manager for Group model."""
+
+    def get_queryset(self) -> GroupQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return GroupQuerySet(self.model, using=self._db)
 
     def from_scoped_name(self, scope_group: str) -> "Group":
         """Lookup a group from a scopename/groupname string."""
@@ -332,8 +411,8 @@ class GroupManager(models.Manager["Group"]):
     def create_ephemeral(self, scope: Scope, name: str, owner: User) -> "Group":
         """Create an ephemeral group for the given user."""
         group = self.create(scope=scope, name=name, ephemeral=True)
-        group.users.add(owner)
-        # TODO: sets the user as an admin of the newly created group
+        # Sets the user as an admin of the newly created group
+        group.add_user(owner, Group.Roles.ADMIN)
         return group
 
     def unused_ephemeral(self) -> QuerySet["Group"]:
@@ -353,6 +432,13 @@ class GroupManager(models.Manager["Group"]):
         return Group.objects.filter(ephemeral=True).filter(constraints)
 
 
+class GroupRoles(permissions.Roles):
+    """Available roles for a Scope."""
+
+    ADMIN = "admin", "Admin"
+    MEMBER = "member", "Member"
+
+
 class Group(models.Model):
     """
     Connect users to roles.
@@ -361,18 +447,21 @@ class Group(models.Model):
     entirely distinct and unrelated.
     """
 
+    Roles: TypeAlias = GroupRoles
+
     name = models.CharField(max_length=255, validators=[validate_group_name])
     scope = models.ForeignKey(Scope, null=False, on_delete=models.PROTECT)
     users = models.ManyToManyField(
         User,
         blank=True,
+        through="db.GroupMembership",
         related_name="debusine_groups",
     )
     ephemeral = models.BooleanField(
         default=False, help_text="remove the group if it has no roles assigned"
     )
 
-    objects = GroupManager()
+    objects = GroupManager.from_queryset(GroupQuerySet)()
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -386,8 +475,52 @@ class Group(models.Model):
         """Return the scoped group name."""
         return f"{self.scope.name}/{self.name}"
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this user."""
+        # Prevent circular import
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.scope.name):
+            return reverse(
+                "groups:detail",
+                kwargs={"group": self.name},
+            )
+
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the group can be displayed."""
+        assert user is not None  # enforced by decorator
+        # Workers cannot display group details
+        if context.worker_token:
+            return False
+        # Anonymous users cannot display group details
+        if not user.is_authenticated:
+            return False
+        # Otherwise any logged in user can display group details
+        return True
+
+    @permission_check("{user} cannot manage {resource}")
+    def can_manage(self, user: PermissionUser) -> bool:
+        """Check if the group can be managed."""
+        assert user is not None  # enforced by decorator
+        # Workers cannot manage groups
+        if context.worker_token:
+            return False
+        # Anonymous users cannot manage groups
+        if not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.scope.context_has_role(user, Scope.Roles.OWNER):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY | PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return Group.objects.can_manage(user).filter(pk=self.pk).exists()
+
     def assign_role(
-        self, resource: models.Model, role: Roles | str
+        self, resource: models.Model, role: permissions.Roles | str
     ) -> models.Model:
         """Assign a role on a resource."""
         if get_resource_scope(resource) != self.scope:
@@ -405,3 +538,68 @@ class Group(models.Model):
             resource=resource, group=self, role=role
         )
         return cast(models.Model, assignment)
+
+    def get_user_role(self, user: User) -> GroupRoles:
+        """Get the role of an existing group member."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        return cast(GroupRoles, membership.role)
+
+    def set_user_role(self, user: User, role: Roles) -> "GroupMembership":
+        """Set the role of an existing group member."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        membership.role = role
+        membership.save()
+        return membership
+
+    def add_user(
+        self, user: User, role: Roles = Roles.MEMBER
+    ) -> "GroupMembership":
+        """Add a user to the group."""
+        membership, created = GroupMembership.objects.get_or_create(
+            group=self, user=user, defaults={"role": role}
+        )
+        if not created:
+            raise ValueError(f"{user} is already a member of group {self}")
+        return membership
+
+    def remove_user(self, user: User) -> None:
+        """Remove an existing member from the group."""
+        try:
+            membership = GroupMembership.objects.get(group=self, user=user)
+        except GroupMembership.DoesNotExist:
+            raise ValueError(f"User {user} is not a member of group {self}")
+        membership.delete()
+
+
+class GroupMembership(models.Model):
+    """Membership of a user in a group."""
+
+    Roles: TypeAlias = GroupRoles
+
+    group = models.ForeignKey(
+        Group, on_delete=models.CASCADE, related_name="membership"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="group_memberships"
+    )
+    role = models.CharField(
+        max_length=16, choices=Roles.choices, default=Roles.MEMBER
+    )
+
+    def __str__(self) -> str:
+        """Return a string representation."""
+        return f"{self.group}:{self.user}"
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["group", "user"],
+                name="%(app_label)s_%(class)s_unique_group_user",
+            ),
+        ]

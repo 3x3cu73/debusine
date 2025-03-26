@@ -82,6 +82,11 @@ The ``task_data`` associated to this task can contain the following keys:
   Supported keys are ``global``, ``factor``, ``short``, ``install``, ``test``,
   ``copy`` and ``build``.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.autopkgtest::Autopkgtest.build_dynamic_data
+
 .. note::
 
    At this point, we have voluntarily not added any key for the

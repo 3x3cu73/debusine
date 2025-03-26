@@ -15,7 +15,7 @@ from django.core.management import CommandParser
 
 from debusine.db.models import Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import Workers
+from debusine.server.management.management_utils import Workers
 
 
 class Command(DebusineBaseCommand):

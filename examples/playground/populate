@@ -33,6 +33,8 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
 from django.db import transaction  # noqa: E402, I100, I202
 
+from debusine.db.models import Group, User  # noqa: E402
+from debusine.db.models.auth import Identity  # noqa: E402
 from debusine.db.playground import Playground, scenarios  # noqa: E402
 
 
@@ -85,6 +87,9 @@ def main():
     debusine_admin(
         "delete_workspace", "debusine/Playground", "--yes", "--force"
     )
+    Group.objects.filter(name="Friends").delete()
+    User.objects.filter(username="other").delete()
+    Identity.objects.all().delete()
 
     with transaction.atomic():
         playground = Playground(

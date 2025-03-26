@@ -79,6 +79,11 @@ class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
     def get_local_path(self) -> Path | None:
         """Return the path to a local copy of the file when possible or None."""
 
+    @contextlib.contextmanager
+    @abstractmethod
+    def get_temporary_local_path(self) -> Generator[Path]:
+        """Yield the path to a possibly-temporary local copy of the file."""
+
     @abstractmethod
     def get_url(self, content_type: str | None = None) -> str | None:
         """
@@ -171,6 +176,18 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
     def get_local_path(self, fileobj: File) -> Path | None:
         """Return the path to a local copy of the file when possible or None."""
         return self.get_entry(fileobj).get_local_path()
+
+    @contextlib.contextmanager
+    def get_temporary_local_path(self, fileobj: File) -> Generator[Path]:
+        """
+        Yield the path to a possibly-temporary local copy of the file.
+
+        If the backend already has a local copy, it can just yield it
+        directly.  Otherwise, it downloads it to a temporary file, which it
+        removes after this context manager exits.
+        """
+        with self.get_entry(fileobj).get_temporary_local_path() as temp_path:
+            yield temp_path
 
     def get_url(
         self, fileobj: File, content_type: str | None = None

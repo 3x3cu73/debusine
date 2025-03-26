@@ -27,7 +27,11 @@ from debusine.server.tasks.models import (
     PackageUploadTarget,
 )
 from debusine.server.tasks.wait.models import ExternalDebsignData
-from debusine.server.workflows import Workflow, WorkflowValidationError
+from debusine.server.workflows import (
+    Workflow,
+    WorkflowValidationError,
+    workflow_utils,
+)
 from debusine.server.workflows.models import (
     PackageUploadWorkflowData,
     WorkRequestWorkflowData,
@@ -142,10 +146,15 @@ class PackageUploadWorkflow(
 
         self._populate_package_uploads()
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: source package names (separated by spaces) of
+          ``binary_artifacts`` and ``source_artifact``
+        """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
             workflow_root=self.work_request.get_workflow_root(),
@@ -153,7 +162,7 @@ class PackageUploadWorkflow(
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
-        source_package_names = self.get_source_package_names(
+        source_package_names = workflow_utils.get_source_package_names(
             binaries,
             configuration_key="binary_artifacts",
             artifact_expected_categories=(
@@ -172,7 +181,7 @@ class PackageUploadWorkflow(
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
 
-            source_artifact_names = self.get_source_package_names(
+            source_artifact_names = workflow_utils.get_source_package_names(
                 [source_artifact],
                 configuration_key="source_artifact",
                 artifact_expected_categories=(
@@ -184,9 +193,7 @@ class PackageUploadWorkflow(
                 set(source_package_names) | set(source_artifact_names)
             )
 
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def _populate_make_source_package_upload(
         self,

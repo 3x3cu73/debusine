@@ -65,8 +65,10 @@ code-linting:
     # https://github.com/pypa/setuptools/issues/4519
     - echo 'setuptools<72' >constraints.txt
     - $DROP_PRIVS env PIP_CONSTRAINT="$(pwd)/constraints.txt" pre-commit run -a
-  except:
-    - schedules
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success
 
 migrations:
   stage: upstream-tests
@@ -82,8 +84,10 @@ migrations:
 .unit-tests-shared: &unit-tests-shared
   stage: upstream-tests
   dependencies: []
-  except:
-    - schedules
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success
 
 .unit-tests-coverage: &unit-tests-coverage
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
@@ -116,6 +120,12 @@ unit-tests-trixie:
     - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1
     - *unit-tests-shared-cleanup
   allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      when: never
+    - when: on_success
 
 unit-tests:
   <<: *unit-tests-shared
@@ -143,6 +153,10 @@ unit-tests-pip:
     - *unit-tests-shared-prepare
     - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1 TOTAL_COVERAGE=1"
     - *unit-tests-shared-cleanup
+  rules:
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      when: never
+    - when: on_success
 
 # Pass git-derived version information through to the generated tarball.
 # This requires complete history.
@@ -181,6 +195,10 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
           - "--test-name=integration-tests-task-simplesystemimagebuild"
   allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      when: never
+    - when: on_success
 
 piuparts:
   extends: .test-piuparts
@@ -210,11 +228,10 @@ pages:
   artifacts:
     paths:
       - public
-  only:
-    refs:
-      - devel
-    variables:
-      # Don't publish the documentation in random forks
-      - $CI_PROJECT_PATH == "freexian-team/debusine" || $CI_PROJECT_PATH == "rhertzog/debusine"
-  except:
-    - schedules
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    # Don't publish the documentation in random forks
+    - if: $CI_PROJECT_PATH != "freexian-team/debusine" && $CI_PROJECT_PATH != "rhertzog/debusine"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "devel"

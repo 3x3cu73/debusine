@@ -8,4 +8,5 @@ Tasks
 
     task-types
     ontology-generic-tasks
+    statistics
     specs

@@ -24,15 +24,13 @@ from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import (
-    DEFAULT_WORKSPACE_NAME,
     SYSTEM_USER_NAME,
-    Scope,
     User,
     WorkRequest,
     WorkflowTemplate,
-    Workspace,
 )
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.management_utils import get_workspace
 
 
 class Command(DebusineBaseCommand):
@@ -49,7 +47,10 @@ class Command(DebusineBaseCommand):
             default=SYSTEM_USER_NAME,
         )
         parser.add_argument(
-            "--workspace", help="Workspace", default=DEFAULT_WORKSPACE_NAME
+            "--workspace",
+            metavar="scope/name",
+            help="Workspace",
+            default=settings.DEBUSINE_DEFAULT_WORKSPACE,
         )
         parser.add_argument(
             "--data",
@@ -66,31 +67,13 @@ class Command(DebusineBaseCommand):
         if options["data"] != sys.stdin:
             options["data"].close()
 
-    def get_workspace(self, name: str) -> Workspace:
-        """Get a workspace from the user-provided name."""
-        if "/" in name:
-            scope_name, workspace_name = name.split("/", 1)
-        else:
-            scope_name = settings.DEBUSINE_DEFAULT_SCOPE
-            workspace_name = name
-
-        try:
-            scope = Scope.objects.get(name=scope_name)
-        except Scope.DoesNotExist:
-            raise CommandError(f'Scope {scope_name!r} not found', returncode=3)
-
-        try:
-            return Workspace.objects.get(name=workspace_name, scope=scope)
-        except Workspace.DoesNotExist:
-            raise CommandError(f'Workspace {name!r} not found', returncode=3)
-
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the workflow."""
         template_name = options["template_name"]
         created_by_name = options["created_by"]
         data = self.parse_yaml_data(options["data"].read()) or {}
 
-        workspace = self.get_workspace(options["workspace"])
+        workspace = get_workspace(options["workspace"])
 
         try:
             created_by = get_user_model().objects.get(username=created_by_name)

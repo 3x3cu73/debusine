@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import BinaryIO
 
-from debusine.signing.utils import SensitiveTemporaryDirectory
+from debusine.signing.signing_utils import SensitiveTemporaryDirectory
 
 
 def openssl_generate(

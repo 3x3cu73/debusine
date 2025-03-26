@@ -51,10 +51,14 @@ class MakeSourcePackageUpload(
         self._changes_path: Path
         self._shell_script: Path
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> MakeSourcePackageUploadDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        :subject: source package name of ``input.source_artifact``
+        """
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )

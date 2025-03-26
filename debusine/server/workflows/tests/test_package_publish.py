@@ -21,13 +21,14 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.workflows import PackagePublishWorkflow, Workflow
+from debusine.server.workflows import PackagePublishWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     PackagePublishWorkflowData,
     SbuildWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
@@ -35,9 +36,8 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.test_utils import preserve_task_registry
 
 
 class PackagePublishWorkflowTests(TestCase):
@@ -99,7 +99,7 @@ class PackagePublishWorkflowTests(TestCase):
         """Create and orchestrate a PackagePublishWorkflow."""
 
         class ExamplePipeline(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Example pipeline for package publishing."""
 
@@ -298,7 +298,6 @@ class PackagePublishWorkflowTests(TestCase):
             task_name="copycollectionitems"
         )
 
-        self.maxDiff = None
         self.assertEqual(
             copy_collection_items.task_data,
             {
@@ -323,6 +322,87 @@ class PackagePublishWorkflowTests(TestCase):
                             }
                         ],
                         "target_collection": target_build_logs_collection.id,
+                        "unembargo": True,
+                        "replace": False,
+                    },
+                ]
+            },
+        )
+
+    @preserve_task_registry()
+    def test_populate_package_task_history(self) -> None:
+        """Test population with binary artifacts and copying build logs."""
+        with context.disable_permission_checks():
+            source_workspace = self.playground.create_workspace(name="source")
+            self.playground.create_group_role(
+                source_workspace, Workspace.Roles.OWNER, users=[self.user]
+            )
+            target_workspace = self.playground.create_workspace(name="target")
+            self.playground.create_group_role(
+                target_workspace, Workspace.Roles.OWNER, users=[self.user]
+            )
+        source_workspace.set_inheritance([target_workspace])
+        target_suite = self.create_suite_collection(
+            "bookworm", workspace=target_workspace
+        )
+        source_task_history_collection = (
+            self.playground.create_singleton_collection(
+                CollectionCategory.TASK_HISTORY,
+                workspace=source_workspace,
+            )
+        )
+        target_task_history_collection = (
+            self.playground.create_singleton_collection(
+                CollectionCategory.TASK_HISTORY,
+                workspace=target_workspace,
+            )
+        )
+        architectures = ("amd64", "i386", "all")
+        binary_artifacts_lookup = [
+            f"internal@collections/name:build-{arch}" for arch in architectures
+        ]
+
+        root = self.orchestrate(
+            task_data=PackagePublishWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj(
+                    binary_artifacts_lookup
+                ),
+                target_suite=(
+                    f"{target_suite.name}@{CollectionCategory.SUITE}"
+                ),
+                unembargo=True,
+            ),
+            architectures=architectures,
+            workspace=source_workspace,
+        )
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+
+        self.assertEqual(
+            copy_collection_items.task_data,
+            {
+                "copies": [
+                    {
+                        "source_items": binary_artifacts_lookup,
+                        "target_collection": target_suite.id,
+                        "unembargo": True,
+                        "replace": False,
+                        "variables": {},
+                    },
+                    {
+                        "source_items": [
+                            {
+                                "collection": source_task_history_collection.id,
+                                "lookup_filters": [
+                                    ["same_workflow", binary_artifacts_lookup]
+                                ],
+                            }
+                        ],
+                        "target_collection": target_task_history_collection.id,
                         "unembargo": True,
                         "replace": False,
                     },

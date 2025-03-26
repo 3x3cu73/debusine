@@ -9,25 +9,16 @@
 
 """Unit tests for the base Workflow classes."""
 import abc
-import re
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-    DebianSourcePackage,
-    DebusinePromise,
-)
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import CollectionItem, WorkRequest, default_workspace
-from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import NoopWorkflow, Workflow
-from debusine.server.workflows.base import ArtifactHasNoArchitecture
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (
@@ -36,9 +27,8 @@ from debusine.tasks.models import (
     LookupMultiple,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.test_utils import preserve_task_registry
 
 
 class WorkflowTests(TestCase):
@@ -49,7 +39,7 @@ class WorkflowTests(TestCase):
         """Test instantiating a Workflow."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -70,7 +60,7 @@ class WorkflowTests(TestCase):
         """Test class subclass registry."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -79,14 +69,13 @@ class WorkflowTests(TestCase):
                 raise NotImplementedError()
 
         class ExampleWorkflowABC(
-            TestTaskMixin,
-            Workflow[BaseWorkflowData, BaseDynamicTaskData],
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData],
             abc.ABC,
         ):
             """Abstract workflow subclass to use for tests."""
 
         class ExampleWorkflowName(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Workflow subclass with a custom name."""
 
@@ -115,7 +104,7 @@ class WorkflowTests(TestCase):
         """Test provides_artifact() update event_reactions.on_creation."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -197,7 +186,7 @@ class WorkflowTests(TestCase):
         r"""Test requires_artifact() LookupError: key starts with promise\_."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -223,7 +212,7 @@ class WorkflowTests(TestCase):
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -275,7 +264,7 @@ class WorkflowTests(TestCase):
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -340,278 +329,12 @@ class WorkflowTests(TestCase):
         )
         self.assertEqual(Workflow.from_name("noop"), NoopWorkflow)
 
-    def test_lookup_result_architecture_promise_with_architecture(self) -> None:
-        """lookup_result_architecture with a binary promise."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection,
-            "test",
-            category=BareDataCategory.PROMISE,
-            data={
-                "promise_work_request_id": 2,
-                "promise_workflow_id": 1,
-                "promise_category": ArtifactCategory.TEST,
-                "architecture": "amd64",
-            },
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-
-        self.assertEqual(Workflow.lookup_result_architecture(result), "amd64")
-
-    def test_lookup_result_architecture_promise_no_architecture(self) -> None:
-        """lookup_result_architecture rejects promise without architecture."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection,
-            "test",
-            category=BareDataCategory.PROMISE,
-            data=DebusinePromise(
-                promise_work_request_id=2,
-                promise_workflow_id=1,
-                promise_category=ArtifactCategory.TEST,
-            ),
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-
-        with self.assertRaisesRegex(
-            ValueError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            Workflow.lookup_result_architecture(result)
-
-    def test_lookup_result_binary_packages_artifact(self) -> None:
-        """lookup_result_architecture with a binary-packages artifact."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0-1", "1.0-1", "i386"
-            )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-
-        self.assertEqual(Workflow.lookup_result_architecture(result), "i386")
-
-    def test_lookup_result_binary_packages_artifact_item(self) -> None:
-        """lookup_result_architecture with a binary-packages artifact item."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        artifact = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "i386"
-        )
-        item = CollectionItem.objects.create_from_artifact(
-            artifact,
-            parent_collection=collection,
-            name="hello",
-            data={},
-            created_by_user=self.playground.get_default_user(),
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT,
-            collection_item=item,
-            artifact=artifact,
-        )
-
-        self.assertEqual(Workflow.lookup_result_architecture(result), "i386")
-
-    def test_lookup_result_debian_binary_package(self) -> None:
-        """lookup_result_architecture return arch from a binary package."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data={
-                    "srcpkg_name": "hello",
-                    "srcpkg_version": "1.0.0",
-                    "deb_fields": {"Architecture": "amd64"},
-                    "deb_control_files": [],
-                },
-            )
-
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-
-        self.assertEqual(
-            Workflow.lookup_result_architecture(result),
-            "amd64",
-        )
-
-    def test_lookup_result_debian_binary_package_item(self) -> None:
-        """lookup_result_architecture return arch from a binary package item."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": "hello",
-                "srcpkg_version": "1.0.0",
-                "deb_fields": {"Architecture": "amd64"},
-                "deb_control_files": [],
-            },
-        )
-        item = CollectionItem.objects.create_from_artifact(
-            artifact,
-            parent_collection=collection,
-            name="hello",
-            data={},
-            created_by_user=self.playground.get_default_user(),
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT,
-            collection_item=item,
-            artifact=artifact,
-        )
-
-        self.assertEqual(
-            Workflow.lookup_result_architecture(result),
-            "amd64",
-        )
-
-    def test_lookup_result_debian_upload(self) -> None:
-        """lookup_result_architecture return arch from an upload artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.UPLOAD,
-                data={
-                    "type": "dpkg",
-                    "changes_fields": {
-                        "Architecture": "amd64",
-                        "Files": [{"name": "test.deb"}],
-                    },
-                },
-            )
-
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-
-        self.assertEqual(
-            Workflow.lookup_result_architecture(result),
-            "amd64",
-        )
-
-    def test_lookup_result_debian_upload_item(self) -> None:
-        """lookup_result_architecture return arch from an upload item."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.UPLOAD,
-            data={
-                "type": "dpkg",
-                "changes_fields": {
-                    "Architecture": "amd64",
-                    "Files": [{"name": "test.deb"}],
-                },
-            },
-        )
-        item = CollectionItem.objects.create_from_artifact(
-            artifact,
-            parent_collection=collection,
-            name="hello",
-            data={},
-            created_by_user=self.playground.get_default_user(),
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT,
-            collection_item=item,
-            artifact=artifact,
-        )
-
-        self.assertEqual(
-            Workflow.lookup_result_architecture(result),
-            "amd64",
-        )
-
-    def test_lookup_result_other_artifacts(self) -> None:
-        """lookup_result_architecture with source package artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data={
-                    "name": "hello",
-                    "version": "1.0-1",
-                    "type": "dpkg",
-                    "dsc_fields": {"Architecture": "any"},
-                },
-            )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-
-        with self.assertRaisesRegex(
-            ArtifactHasNoArchitecture,
-            re.escape(f"{DebianSourcePackage!r}"),
-        ):
-            Workflow.lookup_result_architecture(result)
-
-    def test_lookup_result_collection(self) -> None:
-        """lookup_result_architecture with a collection."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.COLLECTION, collection=collection
-        )
-
-        with self.assertRaisesRegex(
-            ValueError,
-            re.escape(
-                "Unexpected result: must have collection_item or artifact"
-            ),
-        ):
-            Workflow.lookup_result_architecture(result)
-
-    def test_lookup_result_architecture_collection_item_invalid(self) -> None:
-        """lookup_result_architecture raise error: invalid architecture type."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection,
-            "test",
-            category=BareDataCategory.PROMISE,
-            data={
-                "promise_work_request_id": 2,
-                "promise_workflow_id": 1,
-                "promise_category": ArtifactCategory.TEST,
-                "architecture": 000,
-            },
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-
-        with self.assertRaisesRegex(
-            ValueError,
-            "Cannot determine architecture for lookup result:",
-        ):
-            Workflow.lookup_result_architecture(result)
-
-    def test_lookup_result_unexpected_result(self) -> None:
-        """lookup_result_architecture raise error: unexpected result."""
-        result = LookupResult(result_type=CollectionItem.Types.BARE)
-
-        with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
-            Workflow.lookup_result_architecture(result)
-
     @preserve_task_registry()
     def test_work_request_ensure_child(self) -> None:
         """Test work_request_ensure_child create or return work request."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 

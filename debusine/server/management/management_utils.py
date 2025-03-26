@@ -18,11 +18,13 @@ from typing import Any, ClassVar, IO, cast
 
 import rich
 import yaml
+from django.conf import settings
+from django.core.management import CommandError
 from django.db.models import QuerySet
 from rich.table import Table
 
 from debusine.assets.models import AssetCategory
-from debusine.db.models import Asset
+from debusine.db.models import Asset, Scope, WorkerPool, Workspace
 from debusine.db.models.assets import AssetUsageRole
 
 
@@ -131,6 +133,7 @@ class Tokens(Printer):
         Column("hash", 'Token hash (do not copy)'),
         AttrColumn("user", 'User', "username"),
         Column("created", 'Created'),
+        Column("expires", 'Expires'),
         Column("enabled", 'Enabled'),
         Column("comment", 'Comment'),
     ]
@@ -142,6 +145,7 @@ class Tokens(Printer):
                 token.hash,
                 token.user,
                 token.created_at,
+                token.expire_at,
                 token.enabled,
                 token.comment,
             ]
@@ -334,3 +338,62 @@ class AssetUsageRoles(Printer):
                 asset_usage_role.group.name,
                 asset_usage_role.role,
             ]
+
+
+class WorkerPools(Printer):
+    """Display a queryset of worker_pools."""
+
+    columns = [
+        Column("name", "Name"),
+        Column("provider_account", "Provider Account"),
+        Column("enabled", "Enabled"),
+        Column("specifications", "Specifications"),
+        Column("limits", "Limits"),
+    ]
+
+    def rows(
+        self, qs: QuerySet[WorkerPool]
+    ) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for worker_pool in qs.order_by("id"):
+            yield [
+                worker_pool.name,
+                worker_pool.provider_account.data["name"],
+                worker_pool.enabled,
+                sort_keys(worker_pool.specifications),
+                sort_keys(worker_pool.limits),
+            ]
+
+
+def get_scope(scope_name: str) -> Scope:
+    """Look up a scope by name."""
+    try:
+        return Scope.objects.get(name=scope_name)
+    except Scope.DoesNotExist:
+        raise CommandError(f"Scope {scope_name!r} not found", returncode=3)
+
+
+def get_workspace(name: str, require_scope: bool = False) -> Workspace:
+    """Get a workspace from the user-provided name."""
+    if "/" in name:
+        scope_name, workspace_name = name.split("/", 1)
+    elif require_scope:
+        raise CommandError(
+            (
+                f"scope_workspace {name!r} should be in the form "
+                f"'scopename/workspacename'"
+            ),
+            returncode=3,
+        )
+    else:
+        scope_name = settings.DEBUSINE_DEFAULT_SCOPE
+        workspace_name = name
+
+    scope = get_scope(scope_name)
+    try:
+        return Workspace.objects.get(name=workspace_name, scope=scope)
+    except Workspace.DoesNotExist:
+        raise CommandError(
+            f"Workspace {workspace_name!r} not found in scope {scope.name!r}",
+            returncode=3,
+        )

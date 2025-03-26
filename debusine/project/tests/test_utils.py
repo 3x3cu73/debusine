@@ -7,17 +7,17 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for functions in debusine.utils."""
+"""Unit tests for functions in debusine.project_utils."""
 
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from debusine.project import utils
+from debusine.project import project_utils
 from debusine.test.django import TestCase
 
 
-class UtilsTests(TestCase):
+class ProjectUtilsTests(TestCase):
     """Tests for functions in defaults.py."""
 
     SECRET_KEY = "this-is-a-secret-key"
@@ -34,17 +34,19 @@ class UtilsTests(TestCase):
         """read_secret_key return the key in the file."""
         secret_key_file = self.create_secret_key_file(0o600)
         self.assertEqual(
-            self.SECRET_KEY, utils.read_secret_key(secret_key_file)
+            self.SECRET_KEY, project_utils.read_secret_key(secret_key_file)
         )
 
     def test_read_secret_key_cannot_read_file(self) -> None:
         """read_secret_key cannot read the file, raises ImproperlyConfigured."""
         with self.assertRaisesRegex(ImproperlyConfigured, "Cannot read"):
-            utils.read_secret_key("/tmp/a-file-that-does-not-exist-24241")
+            project_utils.read_secret_key(
+                "/tmp/a-file-that-does-not-exist-24241"
+            )
 
     def test_read_secret_key_file_permissions_too_open(self) -> None:
         """read_secret_key file permissions too open, raises exception."""
         secret_key_file = self.create_secret_key_file(0o640)
 
         with self.assertRaisesRegex(ImproperlyConfigured, "too open"):
-            utils.read_secret_key(secret_key_file)
+            project_utils.read_secret_key(secret_key_file)

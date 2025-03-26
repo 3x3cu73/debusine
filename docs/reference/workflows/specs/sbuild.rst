@@ -40,6 +40,11 @@ This workflow takes a source package and creates sbuild work requests (see
     architecture to list of names of binary packages that should be used as
     templates by the :ref:`task-extract-for-signing`
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.sbuild::SbuildWorkflow.build_dynamic_data
+
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field
 of the source package. Architecture ``all`` packages are built on

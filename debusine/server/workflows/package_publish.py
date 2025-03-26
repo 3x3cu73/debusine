@@ -16,7 +16,7 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.server.workflows import Workflow
+from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
     WorkRequestWorkflowData,
@@ -67,14 +67,24 @@ class PackagePublishWorkflow(
         ]
 
         if self.data.binary_artifacts.__root__:
-            source_build_logs_collection = self.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS
-            )
-            target_build_logs_collection = self.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS,
-                workspace=target_workspace,
-            )
-            if source_build_logs_collection != target_build_logs_collection:
+            try:
+                source_build_logs_collection = self.lookup_singleton_collection(
+                    CollectionCategory.PACKAGE_BUILD_LOGS
+                )
+            except KeyError:
+                source_build_logs_collection = None
+            try:
+                target_build_logs_collection = self.lookup_singleton_collection(
+                    CollectionCategory.PACKAGE_BUILD_LOGS,
+                    workspace=target_workspace,
+                )
+            except KeyError:
+                target_build_logs_collection = None
+            if (
+                source_build_logs_collection is not None
+                and target_build_logs_collection is not None
+                and source_build_logs_collection != target_build_logs_collection
+            ):
                 copies.append(
                     CopyCollectionItemsCopies(
                         source_items=LookupMultiple.parse_obj(
@@ -91,6 +101,45 @@ class PackagePublishWorkflow(
                     )
                 )
 
+            try:
+                source_task_history_collection = (
+                    self.lookup_singleton_collection(
+                        CollectionCategory.TASK_HISTORY
+                    )
+                )
+            except KeyError:
+                source_task_history_collection = None
+            try:
+                target_task_history_collection = (
+                    self.lookup_singleton_collection(
+                        CollectionCategory.TASK_HISTORY,
+                        workspace=target_workspace,
+                    )
+                )
+            except KeyError:
+                target_task_history_collection = None
+            if (
+                source_task_history_collection is not None
+                and target_task_history_collection is not None
+                and source_task_history_collection
+                != target_task_history_collection
+            ):
+                copies.append(
+                    CopyCollectionItemsCopies(
+                        source_items=LookupMultiple.parse_obj(
+                            {
+                                "collection": source_task_history_collection.id,
+                                "lookup__same_workflow": (
+                                    self.data.binary_artifacts
+                                ),
+                            }
+                        ),
+                        target_collection=target_task_history_collection.id,
+                        unembargo=self.data.unembargo,
+                        replace=self.data.replace,
+                    )
+                )
+
         wr = self.work_request_ensure_child(
             task_type=TaskTypes.SERVER,
             task_name="copycollectionitems",
@@ -102,10 +151,15 @@ class PackagePublishWorkflow(
         )
         self.requires_artifact(wr, copies[0].source_items)
 
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+    def build_dynamic_data(
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: package names of ``binary_artifacts`` separated by spaces
+        """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
             workflow_root=self.work_request.get_workflow_root(),
@@ -114,15 +168,13 @@ class PackagePublishWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        source_package_names = self.get_source_package_names(
+        source_package_names = workflow_utils.get_source_package_names(
             binaries,
             configuration_key="binary_artifacts",
             artifact_expected_categories=(ArtifactCategory.UPLOAD,),
         )
 
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def get_label(self) -> str:
         """Return the task label."""

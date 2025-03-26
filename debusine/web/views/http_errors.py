@@ -37,7 +37,7 @@ class HttpError400(HttpError):
 
 
 def catch_http_errors(
-    view_func: Callable[..., HttpResponseBase]
+    view_func: Callable[..., HttpResponseBase],
 ) -> Callable[..., HttpResponseBase]:
     """Wrap a view function to render raised HttpError exceptions."""
     # We mostly use this of HTTP 400, for which there is BadRequest. However,

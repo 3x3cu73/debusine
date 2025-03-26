@@ -17,6 +17,7 @@ them idempotent.
 import argparse
 import sys
 from collections.abc import Callable
+from functools import partial
 from typing import Any, IO, NoReturn, cast
 
 from django.core.exceptions import ValidationError
@@ -35,10 +36,15 @@ from debusine.db.models.assets import (
 )
 from debusine.db.models.permissions import Roles
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import (
+from debusine.server.management.management_utils import (
     AssetUsageRoles as AssetUsageRolesPrinter,
 )
-from debusine.server.management.utils import Assets, ResourceRoles
+from debusine.server.management.management_utils import (
+    Assets,
+    ResourceRoles,
+    get_scope,
+    get_workspace,
+)
 
 
 class Command(DebusineBaseCommand):
@@ -57,7 +63,7 @@ class Command(DebusineBaseCommand):
         create.add_argument(
             "--workspace",
             metavar="scope/name",
-            type=self.get_workspace,
+            type=partial(get_workspace, require_scope=True),
             help="Create asset in this workspace",
         )
         create.add_argument(
@@ -90,13 +96,13 @@ class Command(DebusineBaseCommand):
         )
         list_.add_argument(
             "--scope",
-            type=self.get_scope,
+            type=get_scope,
             help="list only assets in this scope",
         )
         list_.add_argument(
             "--workspace",
             metavar="scope/name",
-            type=self.get_workspace,
+            type=partial(get_workspace, require_scope=True),
             help="list only assets in this workspace",
         )
 
@@ -119,7 +125,7 @@ class Command(DebusineBaseCommand):
         grant_role.add_argument(
             "--workspace",
             metavar="scope/name",
-            type=self.get_workspace,
+            type=partial(get_workspace, require_scope=True),
             help="Workspace to apply permissions in",
         )
         grant_role.add_argument(
@@ -142,7 +148,7 @@ class Command(DebusineBaseCommand):
         revoke_role.add_argument(
             "--workspace",
             metavar="scope/name",
-            type=self.get_workspace,
+            type=partial(get_workspace, require_scope=True),
             help="Workspace to apply permissions in",
         )
         revoke_role.add_argument(
@@ -170,33 +176,6 @@ class Command(DebusineBaseCommand):
             return Asset.objects.get(id=int(id_))
         except Asset.DoesNotExist:
             raise CommandError(f"Asset ID {id_!r} not found", returncode=3)
-
-    def get_scope(self, scope_name: str) -> Scope:
-        """Lookup a scope by name."""
-        try:
-            return Scope.objects.get(name=scope_name)
-        except Scope.DoesNotExist:
-            raise CommandError(f"Scope {scope_name!r} not found", returncode=3)
-
-    def get_workspace(self, scoped_workspace_name: str) -> Workspace:
-        """Lookup a workspace by scope/workspace_name."""
-        scope_name, _, workspace_name = scoped_workspace_name.partition('/')
-        if not (scope_name and workspace_name):
-            raise CommandError(
-                (
-                    f"scope_workspace {scoped_workspace_name!r} should be in "
-                    f"the form 'scopename/workspacename'"
-                ),
-                returncode=3,
-            )
-        scope = self.get_scope(scope_name)
-        try:
-            return Workspace.objects.get(scope=scope, name=workspace_name)
-        except Workspace.DoesNotExist:
-            raise CommandError(
-                f"Workspace {workspace_name!r} does not exist within {scope!r}",
-                returncode=3,
-            )
 
     def get_group(self, scope: Scope, group_name: str) -> Group:
         """Lookup a group in a scope."""

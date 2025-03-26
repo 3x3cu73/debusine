@@ -15,6 +15,11 @@ following additional keys in ``task_data``:
     do not pass the keyrings to APT via the ``Signed-By`` sources.list
     option, instead we rely on the ``--keyring`` command line parameter.
 
+The task computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.tasks.mmdebstrap::MmDebstrap.build_dynamic_data
+
 The keys from ``bootstrap_options`` are mapped to command line options:
 
 * ``variant`` maps to ``--variant`` (and it supports more values than

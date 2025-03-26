@@ -30,7 +30,7 @@ except ImportError:
 
 import debusine.artifacts.models as data_models
 from debusine import utils
-from debusine.artifacts.utils import files_in_meta_file_match_files
+from debusine.artifacts.artifact_utils import files_in_meta_file_match_files
 from debusine.assets import KeyPurpose
 from debusine.client.models import (
     ArtifactCreateRequest,
@@ -371,7 +371,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
 
 @overload
 def deb822dict_to_dict(
-    element: dict[Any, Any] | deb822.Deb822Dict
+    element: dict[Any, Any] | deb822.Deb822Dict,
 ) -> dict[Any, Any]: ...
 
 

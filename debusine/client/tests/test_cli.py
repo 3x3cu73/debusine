@@ -54,7 +54,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.test import TestCase
-from debusine.test.utils import (
+from debusine.test.test_utils import (
     create_artifact_response,
     create_file_response,
     create_work_request_response,
@@ -209,7 +209,7 @@ class CliTests(BaseCliTests):
                 # Argparse prints help and exits with exit_code=2
                 cli.execute()
 
-        self.assertTrue(len(stderr.getvalue()) > 80)
+        self.assertGreater(len(stderr.getvalue()), 80)
 
     def test_client_help_include_default_setting(self) -> None:
         """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH."""

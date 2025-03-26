@@ -11,14 +11,13 @@ Workflows are created from a workflow template chosen from a set maintained by
 the server administrators, plus data coming from user input.
 
 See the :ref:`explanation-workflows` for an overview, and below for
-technical details.
+technical details.  There is also documentation of the :ref:`internal API
+<api-workflows>` used by workflow orchestrators.
 
 
 .. toctree::
 
-    implementation
     event-reactions
     group
     template
     specs
-    advanced-sub-workflows

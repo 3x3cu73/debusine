@@ -67,6 +67,10 @@ For larger features that require significant design work, it is
 recommended to first write a *development blueprint* (see
 :ref:`design-with-blueprints`).
 
+A particular case where we expect and invite contributions is that of new
+workflows.  See :ref:`contribute-workflow` for more details of how to go
+about doing that.
+
 .. _developer-setup:
 
 How to contribute
