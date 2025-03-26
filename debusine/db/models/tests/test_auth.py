@@ -32,7 +32,12 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.db.models.auth import GroupAuditLog, GroupMembership, system_user
+from debusine.db.models.auth import (
+    ClientEnroll,
+    GroupAuditLog,
+    GroupMembership,
+    system_user,
+)
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -1073,3 +1078,25 @@ class GroupAuditLogEntryTests(TestCase):
         """Test GroupAuditLogMemberRemoved.description."""
         entry = auth.GroupAuditLogMemberRemoved(actor="actor", user="test")
         self.assertEqual(entry.description(), "actor removed test")
+
+
+class ClientEnrollTests(TestCase):
+    """Tests for :py:class:`ClientEnroll`."""
+
+    def test_fields(self) -> None:
+        """Test basic model fields."""
+        ce = ClientEnroll.objects.create(
+            nonce="12345678", payload={"foo": "bar"}
+        )
+        self.assertEqual(ce.nonce, "12345678")
+        self.assertEqual(ce.payload, {"foo": "bar"})
+
+    def test_nonce_unique(self) -> None:
+        """Nonce must be unique."""
+        ClientEnroll.objects.create(nonce="12345678", payload={"foo": "bar"})
+        with self.assertRaisesRegex(
+            IntegrityError, "db_clientenroll_nonce_key"
+        ):
+            ClientEnroll.objects.create(
+                nonce="12345678", payload={"foo": "baz"}
+            )
