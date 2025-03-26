@@ -737,7 +737,7 @@ class Cli:
 
             # Call debsign.
             subprocess.run(
-                ["debsign", changes_path.name, *debsign_args],
+                ["debsign", "--re-sign", changes_path.name, *debsign_args],
                 cwd=tmp,
                 check=True,
             )
