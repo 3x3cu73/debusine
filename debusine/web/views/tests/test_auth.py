@@ -10,6 +10,7 @@
 """Tests for the auth views."""
 import re
 from datetime import timedelta
+from textwrap import dedent
 from typing import Any, ClassVar
 from urllib.parse import urlencode
 
@@ -256,15 +257,17 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         fqdn = settings.DEBUSINE_FQDN
         self.assertTextContentEqual(
             sample_cfg,
-            f"""
-    [General]
-    default-server = {fqdn}
+            dedent(
+                f"""
+                [General]
+                default-server = {fqdn}
 
-    [server:{fqdn}]
-    api-url = https://{fqdn}/api
-    scope = {self.scenario.scope}
-    token = generated-token-goes-here
-    """,
+                [server:{fqdn}]
+                api-url = https://{fqdn}/api
+                scope = {self.scenario.scope}
+                token = generated-token-goes-here
+                """
+            ),
         )
         self.assertFalse(tree.xpath("ul[@id='scope-list']"))
 
@@ -283,15 +286,17 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         fqdn = settings.DEBUSINE_FQDN
         self.assertTextContentEqual(
             sample_cfg,
-            f"""
-    [General]
-    default-server = {fqdn}
+            dedent(
+                f"""
+                [General]
+                default-server = {fqdn}
 
-    [server:{fqdn}]
-    api-url = https://{fqdn}/api
-    scope = one-of-the-scopes-listed-below
-    token = generated-token-goes-here
-    """,
+                [server:{fqdn}]
+                api-url = https://{fqdn}/api
+                scope = one-of-the-scopes-listed-below
+                token = generated-token-goes-here
+                """
+            ),
         )
         ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
         self.assertTextContentEqual(ul.li[0], "debusine")

@@ -11,14 +11,14 @@
     <p>
         Here is an example <tt>~/.config/debusine/client/config.ini</tt> file you can use:
     </p>
-    <pre id="example-config">
-    [General]
-    default-server = {{DEBUSINE_FQDN}}
+    <pre id="example-config" style="padding-left: 2em;">
+[General]
+default-server = {{DEBUSINE_FQDN}}
 
-    [server:{{DEBUSINE_FQDN}}]
-    api-url = https://{{DEBUSINE_FQDN}}/api
-    scope = {% if only_one_scope %}{{scopes.0}}{% else %}one-of-the-scopes-listed-below{% endif %}
-    token = generated-token-goes-here
+[server:{{DEBUSINE_FQDN}}]
+api-url = https://{{DEBUSINE_FQDN}}/api
+scope = {% if only_one_scope %}{{scopes.0}}{% else %}one-of-the-scopes-listed-below{% endif %}
+token = generated-token-goes-here
     </pre>
     {% if not only_one_scope %}
         <h2>Scopes</h2>
