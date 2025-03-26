@@ -10,7 +10,7 @@
 """Pydantic models used by debusine workflows."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -437,7 +437,7 @@ class ExperimentWorkspaceData(BaseWorkflowData):
     public: bool = True
     owner_group: str | None = None
     workflow_template_names: list[str] = []
-    expiration_delay: timedelta | None = timedelta(days=60)
+    expiration_delay: int | None = 60
 
     @pydantic.validator("experiment_name")
     @classmethod

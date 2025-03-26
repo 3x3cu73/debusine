@@ -20,9 +20,9 @@ invoke the :ref:`corresponding task <task-create-experiment-workspace>`.
   * ``workflow_template_names`` (list of strings, defaults to the empty
     list): names of workflow templates to copy from the base workspace to
     the new workspace
-  * ``expiration_delay`` (duration, optional, defaults to 60 days): time
-    interval since the last task completion time after which the new
-    workspace can be deleted
+  * ``expiration_delay`` (integer, optional, defaults to 60): number of days
+    since the last task completion time after which the new workspace can be
+    deleted
 
 The workflow creates a :ref:`task-create-experiment-workspace`, with the
 same task data.

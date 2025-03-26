@@ -20,9 +20,9 @@ The ``task_data`` for this task may contain the following keys:
 * ``workflow_template_names`` (list of strings, defaults to the empty list):
   names of workflow templates to copy from the base workspace to the new
   workspace
-* ``expiration_delay`` (duration, optional, defaults to 60 days): time
-  interval since the last task completion time after which the new workspace
-  can be deleted
+* ``expiration_delay`` (integer, optional, defaults to 60): number of days
+  since the last task completion time after which the new workspace can be
+  deleted
 
 The base workspace is the workspace that this task runs in.  The task
 creates a new workspace whose name is composed of the name of the base
