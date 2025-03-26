@@ -133,7 +133,7 @@ class CreateExperimentWorkspaceTests(TestCase):
             public=False,
             owner_group=self.scenario.workspace_owners.name,
             workflow_template_names=["workflow_template_1"],
-            expiration_delay=timedelta(days=7),
+            expiration_delay=7,
         )
         self.assertTrue(task.execute())
 

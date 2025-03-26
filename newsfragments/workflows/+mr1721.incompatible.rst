@@ -1,0 +1,1 @@
+:ref:`create_experiment_workspace <workflow-create-experiment-workspace>`: Redefine ``expiration_delay`` as a number of days rather than a duration.
