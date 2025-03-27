@@ -12,7 +12,8 @@ import datetime
 import hashlib
 import shlex
 import tarfile
-from collections.abc import Mapping
+from collections.abc import Collection as AbcCollection
+from collections.abc import Mapping, Sequence
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
@@ -32,6 +33,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    RelationType,
     StrMaxLength255,
 )
 from debusine.tasks import BaseExternalTask, BaseTask, BaseTaskWithExecutor
@@ -85,11 +87,19 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
             ]
             | None
         ) = None,
+        relations: (
+            Mapping[
+                tuple[Sequence[int], ArtifactCategory, RelationType],
+                list[ArtifactInfo],
+            ]
+            | None
+        ) = None,
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
+        self.relations = relations or {}
         self.settings = settings or {}
 
     @overload
@@ -128,6 +138,19 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
             return MultipleArtifactInfo()
         return MultipleArtifactInfo(
             self.multiple_lookups[(lookup, default_category)]
+        )
+
+    def find_related_artifacts(
+        self,
+        artifact_ids: AbcCollection[int],
+        target_category: ArtifactCategory,
+        relation_type: RelationType = RelationType.RELATES_TO,
+    ) -> MultipleArtifactInfo:
+        """Pretend to find artifacts via relations."""
+        return MultipleArtifactInfo(
+            self.relations[
+                (tuple(artifact_ids), target_category, relation_type)
+            ]
         )
 
     @overload

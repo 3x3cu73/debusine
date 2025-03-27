@@ -16,8 +16,8 @@ The ``task_data`` for this task may contain the following keys:
     ``debian:binary-package`` artifact containing a `template package
     <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`_
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    ``debian:binary-package`` artifacts used to find the packages
-    referred to by the template's ``files.json``
+    ``debian:binary-package`` or ``debian:upload`` artifacts used to find
+    the packages referred to by the template's ``files.json``
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact
@@ -30,6 +30,11 @@ The task computes dynamic metadata as:
 
 The task operates as follows:
 
+* It finds the set of binary artifacts to operate on from
+  ``binary_artifacts``.  It uses ``debian:binary-package`` artifacts
+  directly; if it finds ``debian:upload`` artifacts, it follows ``extends``
+  relationships from those to find individual ``debian:binary-package``
+  artifacts, and uses those.
 * It extracts the
   ``/usr/share/code-signing/$binary_package_name/files.json`` file from the
   template binary package.

@@ -12,8 +12,15 @@
 from typing import ClassVar
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.db.context import context
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest, Workspace
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    TaskDatabase,
+    WorkRequest,
+    Workspace,
+)
 from debusine.tasks.models import LookupMultiple
 from debusine.tasks.server import ArtifactInfo
 from debusine.test.django import TestCase
@@ -136,6 +143,74 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_multiple_artifacts(
                 LookupMultiple.parse_obj({"collection": "debian"})
             )
+
+    @context.disable_permission_checks()
+    def test_find_related_artifacts(self) -> None:
+        """Find artifacts via relations."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            binaries=["libhello1", "hello"]
+        )
+        task_db = TaskDatabase(self.work_request)
+
+        self.assertCountEqual(
+            task_db.find_related_artifacts(
+                [upload_artifacts.upload.id], ArtifactCategory.SOURCE_PACKAGE
+            ),
+            [],
+        )
+        self.assertCountEqual(
+            task_db.find_related_artifacts(
+                [upload_artifacts.upload.id],
+                ArtifactCategory.SOURCE_PACKAGE,
+                relation_type=RelationType.EXTENDS,
+            ),
+            [
+                ArtifactInfo(
+                    id=upload_artifacts.source.id,
+                    category=upload_artifacts.source.category,
+                    data=upload_artifacts.source.data,
+                )
+            ],
+        )
+        self.assertCountEqual(
+            task_db.find_related_artifacts(
+                [upload_artifacts.upload.id], ArtifactCategory.BINARY_PACKAGE
+            ),
+            [],
+        )
+        self.assertCountEqual(
+            task_db.find_related_artifacts(
+                [upload_artifacts.upload.id],
+                ArtifactCategory.BINARY_PACKAGE,
+                relation_type=RelationType.EXTENDS,
+            ),
+            [
+                ArtifactInfo(
+                    id=artifact.id,
+                    category=artifact.category,
+                    data=artifact.data,
+                )
+                for artifact in upload_artifacts.binaries
+            ],
+        )
+
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=upload_artifacts.source,
+            relation_type=ArtifactRelation.Relations.RELATES_TO,
+        )
+        self.assertCountEqual(
+            task_db.find_related_artifacts(
+                [upload_artifacts.upload.id], ArtifactCategory.SOURCE_PACKAGE
+            ),
+            [
+                ArtifactInfo(
+                    id=upload_artifacts.source.id,
+                    category=upload_artifacts.source.category,
+                    data=upload_artifacts.source.data,
+                )
+            ],
+        )
 
     def test_lookup_single_collection(self) -> None:
         """Look up a single collection."""
