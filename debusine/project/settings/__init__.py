@@ -28,7 +28,9 @@ if sys.argv[1:2] == ['test']:
 else:
     try:
         from debusine.project.settings.local import *  # noqa: F403
-    except ImportError:
+    except ModuleNotFoundError as e:
+        if e.name != "debusine.project.settings.local":
+            raise
         from debusine.project.settings.selected import *  # noqa: F403
 
 compute_default_settings(globals())  # noqa: F405
