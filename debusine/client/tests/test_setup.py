@@ -24,8 +24,10 @@ from debusine.client.models import (
     EnrollPayload,
 )
 from debusine.client.setup import (
+    KNOWN_SERVERS,
     ServerConfig,
     ServerConfigEditor,
+    ServerInfo,
     ServerSelector,
     setup_server,
 )
@@ -34,6 +36,135 @@ from debusine.test import TestCase
 
 FEEDBACK_CONFIG_SAVED = "👍 Configuration saved"
 FEEDBACK_TOKEN_ACQUIRED = "✅ Confirmation confirmed, token acquired"
+
+
+class ServerInfoTests(TestCase):
+    """Tests for :py:class:`ServerInfo`."""
+
+    def test_from_config(self) -> None:
+        """Test from_config."""
+        workdir = self.create_temporary_directory()
+        path = workdir / "debusine.ini"
+        desc = f"Configured in {path}"
+        for name, cfg, info in (
+            (
+                "example",
+                {"api-url": "http://example.org/api/", "scope": "debusine"},
+                ServerInfo(
+                    name="example",
+                    api_url="http://example.org/api/",
+                    desc=desc,
+                    scope="debusine",
+                ),
+            ),
+            (
+                "debian",
+                {"scope": "debusine"},
+                ServerInfo(
+                    name="debian",
+                    api_url="https://debusine.debian.net/api/",
+                    desc=desc,
+                    scope="debusine",
+                ),
+            ),
+            (
+                "empty",
+                {},
+                ServerInfo(
+                    name="empty",
+                    api_url="https://empty/api/",
+                    desc=desc,
+                    scope="debusine",
+                ),
+            ),
+        ):
+            initial_cfg = ConfigObj({f"server:{name}": cfg})
+            initial_cfg.filename = path.as_posix()
+            initial_cfg.write()
+            loaded_cfg = ConfigObj(path.as_posix())
+            loaded_info = ServerInfo.from_config(
+                name, loaded_cfg[f"server:{name}"]
+            )
+            self.assertEqual(loaded_info, info)
+
+    def test_from_string_known(self) -> None:
+        """Test from_string with a known name or hostname."""
+        for arg, name in (
+            # Match by name
+            ("debian", "debian"),
+            ("localhost", "localhost"),
+            # Match by hostname
+            ("debusine.debian.net", "debian"),
+            ("localhost:8000", "localhost"),
+            (":8000", "localhost"),
+            # Match by URL hostname
+            ("https://debusine.debian.net/", "debian"),
+            ("http://localhost:8000/api/", "localhost"),
+        ):
+            with self.subTest(arg=arg):
+                self.assertIs(
+                    ServerInfo.from_string(arg, desc="test"),
+                    KNOWN_SERVERS[name],
+                )
+
+    def test_from_string(self) -> None:
+        """Test building a ServerInfo from a string argument."""
+        for server, server_name, api_url in (
+            # Bare name
+            ("example", "example", "https://example/api/"),
+            # Domain name
+            (
+                "example.org",
+                "example.org",
+                "https://example.org/api/",
+            ),
+            # Domain name and port
+            (
+                "example.org:8000",
+                "example.org",
+                "https://example.org:8000/api/",
+            ),
+            # Base URL
+            (
+                "https://example.org",
+                "example.org",
+                "https://example.org/api/",
+            ),
+            # API URL without trailing slash
+            (
+                "https://example.org/api",
+                "example.org",
+                "https://example.org/api/",
+            ),
+            # API URL with trailing slash
+            (
+                "https://example.org/api/",
+                "example.org",
+                "https://example.org/api/",
+            ),
+            # Subdir URL without trailing slash
+            (
+                "https://example.org/debusine",
+                "example.org",
+                "https://example.org/debusine/api/",
+            ),
+            # Subdir URL with trailing slash
+            (
+                "https://example.org/debusine/",
+                "example.org",
+                "https://example.org/debusine/api/",
+            ),
+        ):
+            with self.subTest(server=server):
+                self.assertEqual(
+                    ServerInfo.from_string(server, "desc"),
+                    ServerInfo(
+                        name=server_name,
+                        api_url=api_url,
+                        scope="debusine",
+                        desc="desc",
+                    ),
+                )
 
 
 class ServerConfigTests(TestCase):
@@ -54,8 +185,8 @@ class ServerConfigTests(TestCase):
                 body(
                     """
                     [server:localhost]
-                    api-url = http://localhost/api/
-                    scope = debian
+                    api-url = http://localhost:8000/api/
+                    scope = debusine
                     """
                 ),
             ),
@@ -82,8 +213,8 @@ class ServerConfigTests(TestCase):
                     # Test comment
                     token = 12345678
                     [server:localhost]
-                    api-url = http://localhost/api/
-                    scope = debian
+                    api-url = http://localhost:8000/api/
+                    scope = debusine
                     """
                 ),
             ),
@@ -160,7 +291,10 @@ class ServerConfigTests(TestCase):
             ):
                 cfg_file.write(initial)
                 cfg_file.flush()
-                cfg = ServerConfig(ConfigObj(cfg_file.name), server)
+                cfg = ServerConfig(
+                    ConfigObj(cfg_file.name),
+                    ServerInfo.from_string(server, desc="desc"),
+                )
                 for k, v in changed.items():
                     setattr(cfg, k, v)
                 cfg.save()
@@ -174,120 +308,12 @@ class ServerConfigTests(TestCase):
         configfile = configdir / "config.ini"
         self.assertFalse(configdir.exists())
         self.assertFalse(configfile.exists())
-        cfg = ServerConfig(ConfigObj(configfile.as_posix()), "localhost")
+        cfg = ServerConfig(
+            ConfigObj(configfile.as_posix()), KNOWN_SERVERS["localhost"]
+        )
         cfg.save()
         self.assertTrue(configdir.is_dir())
         self.assertTrue(configfile.is_file())
-
-    def test_set_server_name(self) -> None:
-        """Test ServerConfig construction with an empty configuration."""
-        for server, server_name, api_url in (
-            # Bare name
-            ("example", "example", "https://example/api/"),
-            # Domain name
-            ("example.org", "example.org", "https://example.org/api/"),
-            # Domain name and port
-            (
-                "example.org:8000",
-                "example.org",
-                "https://example.org:8000/api/",
-            ),
-            # Localhost
-            ("localhost", "localhost", "http://localhost/api/"),
-            # Localhost and port
-            ("localhost:8000", "localhost", "http://localhost:8000/api/"),
-            # Port only
-            (":8000", "localhost", "http://localhost:8000/api/"),
-            # Base URL
-            ("https://example.org", "example.org", "https://example.org/api/"),
-            # API URL without trailing slash
-            (
-                "https://example.org/api",
-                "example.org",
-                "https://example.org/api/",
-            ),
-            # API URL with trailing slash
-            (
-                "https://example.org/api/",
-                "example.org",
-                "https://example.org/api/",
-            ),
-            # Subdir URL without trailing slash
-            (
-                "https://example.org/debusine",
-                "example.org",
-                "https://example.org/debusine/api/",
-            ),
-            # Subdir URL with trailing slash
-            (
-                "https://example.org/debusine/",
-                "example.org",
-                "https://example.org/debusine/api/",
-            ),
-        ):
-            with self.subTest(server=server):
-                cfg = ServerConfig(ConfigObj(), server)
-                self.assertEqual(cfg.server_name, server_name)
-                self.assertEqual(cfg.api_url, api_url)
-                self.assertEqual(cfg.scope, "debian")
-                self.assertIsNone(cfg.api_token)
-
-    def test_set_server_name_preserves_config(self) -> None:
-        """Test ServerConfig construction with an existing configuration."""
-        cfg = ServerConfig(
-            ConfigObj(
-                textwrap.dedent(
-                    """
-                    [server:localhost]
-                    api-url = http://localhost:8000/api/
-                    scope = debusine
-
-                    [server:debian]
-                    api-url = https://debusine.debian.net/api/
-                    scope = debian
-                    token = 12345678
-                    """
-                ).splitlines()
-            ),
-            "example.org",
-        )
-        self.assertEqual(cfg.server_name, "example.org")
-        self.assertEqual(cfg.api_url, "https://example.org/api/")
-        self.assertIsNone(cfg.api_token)
-        self.assertEqual(cfg.scope, "debian")
-
-        for server, server_name, api_url, scope, token in (
-            # Existing localhost defaults
-            (
-                "localhost",
-                "localhost",
-                "http://localhost:8000/api/",
-                "debusine",
-                None,
-            ),
-            # Existing debian defaults
-            (
-                "debian",
-                "debian",
-                "https://debusine.debian.net/api/",
-                "debian",
-                "12345678",
-            ),
-            # New section
-            (
-                "example.net",
-                "example.net",
-                "https://example.net/api/",
-                "debian",
-                None,
-            ),
-        ):
-            with self.subTest(server=server):
-                cfg.set_server(server)
-                self.assertEqual(cfg.server_name, server_name)
-                self.assertEqual(cfg.api_url, api_url)
-                self.assertEqual(cfg.scope, scope)
-                self.assertEqual(cfg.api_token, token)
 
     def test_lint_api_url(self) -> None:
         """Test linting of API URLs."""
@@ -328,7 +354,7 @@ class ServerConfigTests(TestCase):
                     ConfigObj(
                         ["[server:name]"] + textwrap.dedent(config).splitlines()
                     ),
-                    "name",
+                    ServerInfo.from_string("name", "test"),
                 )
                 self.assertEqual(cfg.lint(), messages)
 
@@ -402,7 +428,7 @@ class ServerConfigTests(TestCase):
         )
 
         # Fetch the token
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg, nonce, challenge)
         self.assertTrue(result)
 
@@ -426,7 +452,7 @@ class ServerConfigTests(TestCase):
         )
 
         # Fetch the token
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg, nonce, challenge)
         self.assertTrue(result)
 
@@ -446,7 +472,7 @@ class ServerConfigTests(TestCase):
         )
 
         # Fetch the token
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(feedback, ["❗ request to server failed: 3"])
@@ -461,7 +487,7 @@ class ServerConfigTests(TestCase):
             json={"title": "fake server error"},
         )
 
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(
@@ -482,7 +508,7 @@ class ServerConfigTests(TestCase):
             json={"mischief": True},
         )
 
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(
@@ -503,7 +529,7 @@ class ServerConfigTests(TestCase):
             body="fake internal server error",
         )
 
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(
@@ -524,7 +550,7 @@ class ServerConfigTests(TestCase):
             content_type="application/json",
         )
 
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(feedback, ["❗ Invalid JSON in response"])
@@ -538,7 +564,7 @@ class ServerConfigTests(TestCase):
             json={"mischief": True},
         )
 
-        cfg = ServerConfig(ConfigObj(), "https://debusine.debian.net")
+        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
         result, feedback = self._fetch_token(cfg)
         self.assertFalse(result)
         self.assertEqual(feedback, ["❗ Invalid response payload"])
@@ -569,7 +595,9 @@ class ServerSelectorTests(TestCase):
             ) as cmdloop,
             mock.patch("debusine.client.setup.ServerSelector.do_new") as do_new,
         ):
-            selector = ServerSelector(["a", "b"], console=TestConsole())
+            selector = ServerSelector(
+                list(KNOWN_SERVERS.values()), console=TestConsole()
+            )
             selector.cmdloop()
         cmdloop.assert_called()
         do_new.assert_not_called()
@@ -578,11 +606,21 @@ class ServerSelectorTests(TestCase):
         """Test do_new."""
         for entered, stored in (
             ("", None),
-            ("localhost", "localhost"),
-            ("https://debusine.debian.net", "https://debusine.debian.net"),
+            ("localhost", KNOWN_SERVERS["localhost"]),
+            (
+                "https://example.org",
+                ServerInfo(
+                    "example.org",
+                    desc="Manually entered",
+                    api_url="https://example.org/api/",
+                    scope="debusine",
+                ),
+            ),
         ):
             with self.subTest(entered=entered):
-                selector = ServerSelector(["localhost"], console=TestConsole())
+                selector = ServerSelector(
+                    [KNOWN_SERVERS["localhost"]], console=TestConsole()
+                )
                 with mock.patch(
                     "debusine.client.dataentry.DataEntry.input_line",
                     return_value=entered,
@@ -594,8 +632,11 @@ class ServerSelectorTests(TestCase):
         """Test menu prompt."""
         for entries, expected in (
             ([], "new, quit:"),
-            (["a"], "1, new, quit:"),
-            (["a", "b", "c"], "1…3, new, quit:"),
+            ([ServerInfo.from_string("a", "a")], "1, new, quit:"),
+            (
+                [ServerInfo.from_string(x, x) for x in ("a", "b", "c")],
+                "1…3, new, quit:",
+            ),
         ):
             with self.subTest(entries=entries):
                 console = TestConsole()
@@ -607,28 +648,31 @@ class ServerSelectorTests(TestCase):
 
     def test_enter_number(self) -> None:
         """Test entering a number to pick an entry."""
-        selector = ServerSelector(["a", "b"], console=TestConsole())
+        selector = ServerSelector(
+            list(KNOWN_SERVERS.values()), console=TestConsole()
+        )
         self.assertTrue(selector.onecmd("2"))
-        self.assertEqual(selector.selected, "b")
+        self.assertIs(selector.selected, KNOWN_SERVERS["freexian"])
 
     def test_enter_number_out_of_range(self) -> None:
         """Test entering a number out of range."""
         console = TestConsole()
-        selector = ServerSelector(["a", "b"], console=console)
-        for num in 0, 3, 10:
+        selector = ServerSelector(list(KNOWN_SERVERS.values()), console=console)
+        for num in 0, len(KNOWN_SERVERS) + 1, len(KNOWN_SERVERS) + 10:
             with self.subTest(num=num):
                 console.reset_output()
                 self.assertFalse(selector.onecmd(str(num)))
                 self.assertEqual(
                     console.output.getvalue(),
-                    "Entry number must be between 1 and 2\n",
+                    "Entry number must be between"
+                    f" 1 and {len(KNOWN_SERVERS)}\n",
                 )
                 self.assertIsNone(selector.selected)
 
     def test_enter_invalid_command(self) -> None:
         """Test entering an invalid command."""
         console = TestConsole()
-        selector = ServerSelector(["a", "b"], console=console)
+        selector = ServerSelector(list(KNOWN_SERVERS.values()), console=console)
         for cmd in "-1", "14.3", "mischief":
             with self.subTest(cmd=cmd):
                 console.reset_output()
@@ -644,7 +688,7 @@ class ServerConfigEditorTests(TestCase):
     """Tests for :py:class:`ServerConfigEditor`."""
 
     def _config(self) -> ServerConfig:
-        return ServerConfig(config=ConfigObj(), server="debian")
+        return ServerConfig(config=ConfigObj(), server=KNOWN_SERVERS["debian"])
 
     def test_menu(self) -> None:
         """Test formatting the menu."""
@@ -660,7 +704,7 @@ class ServerConfigEditorTests(TestCase):
         self.assertIn("[server:debian]", output)
         self.assertIn("scope = debian", output)
         self.assertIn("token = acquired on save", output)
-        self.assertIn("api-url = https://debian/api/", output)
+        self.assertIn("api-url = https://debusine.debian.net/api/", output)
 
     def test_menu_with_token(self) -> None:
         """Test formatting the menu when the token is set."""
@@ -702,8 +746,8 @@ class ServerConfigEditorTests(TestCase):
 
     def test_edit_url(self) -> None:
         """Edit the api url."""
-        old_url = "https://debian/api/"
-        new_url = "https://debusine.debian.net/api/"
+        old_url = "https://debusine.debian.net/api/"
+        new_url = "https://debusine.debian.org/api/"
         cfg = self._config()
         self.assertEqual(cfg.api_url, old_url)
         console = TestConsole()
@@ -895,7 +939,7 @@ class SetupServerTests(TestCase):
         console = TestConsole()
 
         def _select_server(self: ServerSelector) -> None:
-            self.selected = "name"
+            self.selected = ServerInfo.from_string("name", desc="desc")
 
         with (
             mock.patch(
@@ -914,11 +958,11 @@ class SetupServerTests(TestCase):
 
         selector_cmdloop.assert_called()
         selector = selector_cmdloop.call_args.args[0]
-        self.assertEqual(selector.entries, [])
+        self.assertEqual(selector.entries, list(KNOWN_SERVERS.values()))
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server_name, "name")
-        self.assertEqual(editor.config.scope, "debian")
+        self.assertEqual(editor.config.server.name, "name")
+        self.assertEqual(editor.config.scope, "debusine")
 
     def test_no_server_selected(self) -> None:
         """Invoke with no arguments."""
@@ -964,8 +1008,8 @@ class SetupServerTests(TestCase):
         selector_cmdloop.assert_not_called()
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server_name, "name")
-        self.assertEqual(editor.config.scope, "debian")
+        self.assertEqual(editor.config.server.name, "name")
+        self.assertEqual(editor.config.scope, "debusine")
 
     def test_scope_provided(self) -> None:
         """Invoke with scope set."""
@@ -973,7 +1017,7 @@ class SetupServerTests(TestCase):
         console = TestConsole()
 
         def _select_server(self: ServerSelector) -> None:
-            self.selected = "name"
+            self.selected = ServerInfo.from_string("name", desc="desc")
 
         with (
             mock.patch(
@@ -994,10 +1038,10 @@ class SetupServerTests(TestCase):
 
         selector_cmdloop.assert_called()
         selector = selector_cmdloop.call_args.args[0]
-        self.assertEqual(selector.entries, [])
+        self.assertEqual(selector.entries, list(KNOWN_SERVERS.values()))
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server_name, "name")
+        self.assertEqual(editor.config.server.name, "name")
         self.assertEqual(editor.config.scope, "scope")
 
     def test_existing_config(self) -> None:
@@ -1013,13 +1057,14 @@ class SetupServerTests(TestCase):
                 [server:debian]
                 scope = debian
                 api-url = http://debusine.debian.net/api/
+                [server:example]
                 """
             )
         )
         console = TestConsole()
 
         def _select_server(self: ServerSelector) -> None:
-            self.selected = "debian"
+            self.selected = KNOWN_SERVERS["debian"]
 
         with (
             mock.patch(
@@ -1039,10 +1084,13 @@ class SetupServerTests(TestCase):
 
         selector_cmdloop.assert_called()
         selector = selector_cmdloop.call_args.args[0]
-        self.assertEqual(selector.entries, ["localhost", "debian"])
+        self.assertEqual(
+            [x.name for x in selector.entries],
+            ["localhost", "debian", "example", "freexian"],
+        )
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server_name, "debian")
+        self.assertEqual(editor.config.server.name, "debian")
         self.assertEqual(editor.config.scope, "debian")
 
     def test_existing_config_override_scope(self) -> None:
@@ -1075,5 +1123,5 @@ class SetupServerTests(TestCase):
 
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server_name, "localhost")
+        self.assertEqual(editor.config.server.name, "localhost")
         self.assertEqual(editor.config.scope, "debian")

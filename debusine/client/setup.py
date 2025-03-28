@@ -16,7 +16,7 @@ import re
 import secrets
 import urllib.parse
 from pathlib import Path
-from typing import Any, assert_never
+from typing import Any, NamedTuple, Self, assert_never
 
 import configobj
 import requests
@@ -36,11 +36,120 @@ from debusine.client.models import (
 )
 
 
+class ServerInfo(NamedTuple):
+    """Information about a known server."""
+
+    #: Server name to use in configuration
+    name: str
+    #: User-visible description
+    desc: str
+    #: Default API URL
+    api_url: str
+    #: Default Scope
+    scope: str
+
+    @classmethod
+    def from_config(cls, name: str, section: configobj.Section) -> Self:
+        """Infer a ServerInfo from an existing configuration."""
+        inferred = cls.from_string(name, desc="temporary serverinfo")
+        return cls(
+            name=name,
+            desc=f"Configured in {section.main.filename}",
+            api_url=section.get("api-url", inferred.api_url),
+            scope=section.get("scope", inferred.scope),
+        )
+
+    @classmethod
+    def from_string(cls, name: str, desc: str) -> Self | "ServerInfo":
+        """Infer a ServerInfo from a user-provided name."""
+        if ":" not in name:
+            # plain hostname
+            server_url_parsed = urllib.parse.ParseResult(
+                scheme="",
+                netloc=name,
+                path="",
+                params="",
+                query="",
+                fragment="",
+            )
+            server_name = name
+        elif re.match(r"^[^/]*:\d+(?:/|$)", name):
+            # hostname:port, or just :port
+            server_url_parsed = urllib.parse.ParseResult(
+                scheme="",
+                netloc=(f"localhost{name}" if name.startswith(":") else name),
+                path="",
+                params="",
+                query="",
+                fragment="",
+            )
+            assert server_url_parsed.hostname
+            server_name = server_url_parsed.hostname
+        else:
+            # URL
+            server_url_parsed = urllib.parse.urlparse(name)
+            assert server_url_parsed.hostname
+            server_name = server_url_parsed.hostname
+
+        # Lookup known names
+        assert server_url_parsed.hostname
+        if known := KNOWN_SERVERS.get(server_url_parsed.hostname):
+            return known
+        # Lookup known hostnames
+        for info in KNOWN_SERVERS.values():
+            info_parsed = urllib.parse.urlparse(info.api_url)
+            if info_parsed.hostname == server_url_parsed.hostname:
+                return info
+
+        if not server_url_parsed.scheme:
+            server_url_parsed = server_url_parsed._replace(scheme="https")
+
+        if os.path.basename(server_url_parsed.path.rstrip("/")) != "api":
+            api_url_parsed = server_url_parsed._replace(
+                path=os.path.join(server_url_parsed.path, "api")
+            )
+        else:
+            api_url_parsed = server_url_parsed
+
+        api_url = urllib.parse.urlunparse(api_url_parsed)
+        if not api_url.endswith("/"):
+            api_url += "/"
+
+        return cls(
+            name=server_name, desc=desc, api_url=api_url, scope="debusine"
+        )
+
+
+KNOWN_SERVERS: dict[str, ServerInfo] = {
+    info.name: info
+    for info in (
+        ServerInfo(
+            name="debian",
+            desc="debusine.debian.net",
+            api_url="https://debusine.debian.net/api/",
+            scope="debian",
+        ),
+        ServerInfo(
+            name="freexian",
+            desc="Freexian (E)LTS",
+            api_url="https://debusine.freexian.com/api/",
+            scope="freexian",
+        ),
+        ServerInfo(
+            name="localhost",
+            desc="debusine-admin runserver for development",
+            api_url="http://localhost:8000/api/",
+            scope="debusine",
+        ),
+    )
+}
+
+
 class ServerConfig:
     """Server configuration editor backend."""
 
-    #: Server name identifying the configuration section to edit
-    server_name: str
+    #: Server to configure
+    server: ServerInfo
     #: Default scope
     scope: str
     #: API URL
@@ -48,21 +157,25 @@ class ServerConfig:
     #: API token
     api_token: str | None
 
-    def __init__(self, config: ConfigObj, server: str) -> None:
+    def __init__(self, config: ConfigObj, server: ServerInfo) -> None:
         """
         Create a ServerConfig.
 
         :param config: configuration file
-        :param server: server name or URL
+        :param server: ServerInfo with the server to configure
         """
         self.config = config
-        # Load defaults from the provided server name
-        self.set_server(server)
-
+        self.server = server
         xkcd_wordfile = xkcd_password.locate_wordfile()
         self.xkcd_words = xkcd_password.generate_wordlist(
             wordfile=xkcd_wordfile, min_length=5, max_length=8
         )
+
+        # Load initial values from config, using server as defaults
+        server_section = self.server_section
+        self.api_url = server_section.get("api-url", server.api_url)
+        self.scope = server_section.get("scope", server.scope)
+        self.api_token = server_section.get("token")
 
     def save(self) -> None:
         """Save the configuration."""
@@ -81,76 +194,11 @@ class ServerConfig:
     @property
     def server_section(self) -> configobj.Section:
         """Return the ConfigObj section we are editing."""
-        key = f"server:{self.server_name}"
+        key = f"server:{self.server.name}"
         if (section := self.config.get(key)) is None:
             self.config[key] = {}
             section = self.config[key]
         return section
-
-    def set_server(self, server_name: str) -> None:
-        """
-        Set server name and URL.
-
-        :param name: hostname or URL for the server.
-        """
-        if ":" not in server_name:
-            # plain hostname
-            server_url_parsed = urllib.parse.ParseResult(
-                scheme="",
-                netloc=server_name,
-                path="",
-                params="",
-                query="",
-                fragment="",
-            )
-            self.server_name = server_name
-        elif re.match(r"^[^/]*:\d+(?:/|$)", server_name):
-            # hostname:port, or just :port
-            server_url_parsed = urllib.parse.ParseResult(
-                scheme="",
-                netloc=(
-                    f"localhost{server_name}"
-                    if server_name.startswith(":")
-                    else server_name
-                ),
-                path="",
-                params="",
-                query="",
-                fragment="",
-            )
-            assert server_url_parsed.hostname
-            self.server_name = server_url_parsed.hostname
-        else:
-            # URL
-            server_url_parsed = urllib.parse.urlparse(server_name)
-            assert server_url_parsed.hostname
-            self.server_name = server_url_parsed.hostname
-
-        if not server_url_parsed.scheme:
-            server_url_parsed = server_url_parsed._replace(
-                scheme=(
-                    "http"
-                    if server_url_parsed.hostname == "localhost"
-                    else "https"
-                )
-            )
-
-        if os.path.basename(server_url_parsed.path.rstrip("/")) != "api":
-            api_url_parsed = server_url_parsed._replace(
-                path=os.path.join(server_url_parsed.path, "api")
-            )
-        else:
-            api_url_parsed = server_url_parsed
-        self.api_url = urllib.parse.urlunparse(api_url_parsed)
-        if not self.api_url.endswith("/"):
-            self.api_url += "/"
-
-        # Override detected value with existing values found in config
-        server_section = self.server_section
-        if api_url := server_section.get("api-url"):
-            self.api_url = api_url
-        self.scope = server_section.get("scope", "debian")
-        self.api_token = server_section.get("token")
 
     def lint(self) -> list[str]:
         """
@@ -299,13 +347,13 @@ class ServerConfigEditor(DataEntry):
         """Print a menu for the user."""
         table = Table(box=rich.box.SIMPLE)
         table.add_column(
-            f"Configuration for {self.config.server_name}",
+            f"Configuration for {self.config.server.name}",
             justify="left",
             no_wrap=True,
         )
         table.add_column("", justify="left", no_wrap=True)
 
-        table.add_row(fr"\[server:[bold]{self.config.server_name}[bold]]", "")
+        table.add_row(fr"\[server:[bold]{self.config.server.name}[bold]]", "")
         table.add_row(
             f"scope = [bold]{self.config.scope}[bold]", "([bold]sc[/]ope)"
         )
@@ -383,11 +431,11 @@ class ServerSelector(DataEntry):
 
     prompt = "> "
 
-    entries: list[str]
-    selected: str | None
+    entries: list[ServerInfo]
+    selected: ServerInfo | None
 
     def __init__(
-        self, entries: list[str], console: Console | None = None
+        self, entries: list[ServerInfo], console: Console | None = None
     ) -> None:
         """Initialize the Server selector."""
         super().__init__(console=console)
@@ -399,9 +447,10 @@ class ServerSelector(DataEntry):
         table = Table(title="Configured servers", box=rich.box.SIMPLE)
         table.add_column("#", justify="right", no_wrap=True)
         table.add_column("Name", justify="left", no_wrap=True)
+        table.add_column("Description", justify="left", no_wrap=True)
 
-        for idx, name in enumerate(self.entries, start=1):
-            table.add_row(str(idx), name)
+        for idx, info in enumerate(self.entries, start=1):
+            table.add_row(str(idx), info.name, info.desc)
 
         self.console.print(table)
 
@@ -425,7 +474,9 @@ class ServerSelector(DataEntry):
         if not entry:
             return False
         else:
-            self.selected = entry
+            self.selected = ServerInfo.from_string(
+                entry, desc="Manually entered"
+            )
             return True
 
     # Cmd.default is really expected to return a bool|None, and it looks like
@@ -473,16 +524,26 @@ def setup_server(
 
     if server is None:
         # Ask the user to pick a server
-        servers = [k[7:] for k in config.keys() if k.startswith("server:")]
+        servers = [
+            ServerInfo.from_config(name[7:], section)
+            for name, section in config.items()
+            if name.startswith("server:")
+        ]
+        seen = {x.name for x in servers}
+        for info in KNOWN_SERVERS.values():
+            if info.name in seen:
+                continue
+            servers.append(info)
         server_selector = ServerSelector(servers, console=console)
         server_selector.cmdloop()
-        server = server_selector.selected
+        if server_selector.selected is None:
+            # Abort if no server was selected
+            return
+        server_info = server_selector.selected
+    else:
+        server_info = ServerInfo.from_string(server, "provided on command line")
 
-    if server is None:
-        # Abort if no server was selected
-        return
-
-    server_config = ServerConfig(config, server)
+    server_config = ServerConfig(config, server_info)
     if scope is not None:
         server_config.scope = scope
 
