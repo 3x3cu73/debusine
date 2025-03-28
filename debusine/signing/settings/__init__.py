@@ -26,7 +26,9 @@ if sys.argv[1:2] == ['test']:
 else:
     try:
         from debusine.signing.settings.local import *  # noqa: F403
-    except ImportError:
+    except ModuleNotFoundError as e:
+        if e.name != "debusine.signing.settings.local":
+            raise
         from debusine.signing.settings.selected import *  # noqa: F403
 
 compute_default_settings(globals())  # noqa: F405
