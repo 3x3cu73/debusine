@@ -26,19 +26,8 @@ token = $token_client
 EOF
 
 # Give owner permission on the default workspace to the test user
-sudo -u debusine-server debusine-admin group create debusine/Owners
-sudo -u debusine-server debusine-admin \
-  create_workspace --with-owners-group Owners debusine/System
-sudo -u debusine-server debusine-admin \
-  group members debusine/Owners --add "$user"
-
-# Allow test user to add workflow templates
-sudo -u debusine-server debusine-admin shell << EOF
-from django.contrib.auth.models import Permission
-from debusine.db.models import User
-user = User.objects.get(username="$user")
-permission = Permission.objects.get_by_natural_key(
-    "add_workflowtemplate", "db", "workflowtemplate"
-)
-user.user_permissions.add(permission)
-EOF
+sudo -u debusine-server debusine-admin group create debusine/Admins
+sudo -u debusine-server debusine-admin workspace grant_role \
+  debusine/System owner Admins
+sudo -u debusine-server debusine-admin group members debusine/Admins \
+  --add "$user"

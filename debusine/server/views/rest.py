@@ -14,8 +14,7 @@ from typing import Any, TYPE_CHECKING
 
 from django.http import JsonResponse
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
-from rest_framework.permissions import BasePermission, DjangoModelPermissions
+from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 
 if TYPE_CHECKING:
@@ -83,33 +82,6 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
             and request.auth.enabled
             and request.auth.user is not None
         )
-
-
-class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
-    """
-    Allow access if a Token-authenticated user has model permissions.
-
-    This is similar to :py:class:`DjangoModelPermissions`, except that it
-    checks Token authentication.
-    """
-
-    def has_permission(self, request: Request, view: "APIView") -> bool:
-        """Return True if the user has the right permissions."""
-        token = request.auth
-        if not token or not token.user:
-            return False
-
-        queryset = self._queryset(view)
-        assert request.method is not None
-        perms = self.get_required_permissions(request.method, queryset.model)
-
-        if not token.user.has_perms(perms):
-            # Raise this rather than the default NotAuthenticated exception
-            # when an authenticator fails; in this case the user is
-            # authenticated, but doesn't have the right permissions.
-            raise DRFPermissionDenied()
-
-        return True
 
 
 class IsWorkerAuthenticated(IsTokenAuthenticated):
