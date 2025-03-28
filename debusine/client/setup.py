@@ -130,6 +130,12 @@ KNOWN_SERVERS: dict[str, ServerInfo] = {
             scope="debian",
         ),
         ServerInfo(
+            name="freexian",
+            desc="Freexian (E)LTS",
+            api_url="https://debusine.freexian.com/api/",
+            scope="freexian",
+        ),
+        ServerInfo(
             name="localhost",
             desc="debusine-admin runserver for development",
             api_url="http://localhost:8000/api/",

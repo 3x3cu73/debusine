@@ -652,19 +652,20 @@ class ServerSelectorTests(TestCase):
             list(KNOWN_SERVERS.values()), console=TestConsole()
         )
         self.assertTrue(selector.onecmd("2"))
-        self.assertIs(selector.selected, KNOWN_SERVERS["localhost"])
+        self.assertIs(selector.selected, KNOWN_SERVERS["freexian"])
 
     def test_enter_number_out_of_range(self) -> None:
         """Test entering a number out of range."""
         console = TestConsole()
         selector = ServerSelector(list(KNOWN_SERVERS.values()), console=console)
-        for num in 0, 3, 10:
+        for num in 0, len(KNOWN_SERVERS) + 1, len(KNOWN_SERVERS) + 10:
             with self.subTest(num=num):
                 console.reset_output()
                 self.assertFalse(selector.onecmd(str(num)))
                 self.assertEqual(
                     console.output.getvalue(),
-                    "Entry number must be between 1 and 2\n",
+                    "Entry number must be between"
+                    f" 1 and {len(KNOWN_SERVERS)}\n",
                 )
                 self.assertIsNone(selector.selected)
 
@@ -1085,7 +1086,7 @@ class SetupServerTests(TestCase):
         selector = selector_cmdloop.call_args.args[0]
         self.assertEqual(
             [x.name for x in selector.entries],
-            ["localhost", "debian", "example"],
+            ["localhost", "debian", "example", "freexian"],
         )
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
