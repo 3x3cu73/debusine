@@ -14,6 +14,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from unittest import mock
 
+from django.contrib.postgres.functions import TransactionNow
+from django.db import connection
 from django.utils import timezone
 
 from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
@@ -250,14 +252,61 @@ class WorkerAllocatorTests(TestCase):
             (allocator.start_of_month + datetime.timedelta(days=60), 4),
         ):
             ws = WorkerPoolStatistics.objects.create(
-                worker_pool=pool,
-                worker=worker,
-                runtime=runtime,
+                worker_pool=pool, worker=worker, runtime=runtime
             )
             ws.timestamp = timestamp
             ws.save()
 
         self.assertEqual(allocator.get_used_seconds(pool), 6)
+
+    def test_get_used_seconds_adds_connected(self) -> None:
+        """get_used_seconds adds runtime from connected workers."""
+        pool = self.playground.create_worker_pool()
+        workers = [
+            self.playground.create_worker(worker_pool=pool) for _ in range(2)
+        ]
+        workers.append(
+            self.playground.create_worker(
+                worker_pool=self.playground.create_worker_pool(
+                    name="test2", provider_account=pool.provider_account
+                )
+            )
+        )
+        allocator = WorkerAllocator()
+
+        ws = WorkerPoolStatistics.objects.create(
+            worker_pool=pool, worker=workers[0], runtime=10
+        )
+        ws.timestamp = allocator.start_of_month
+        ws.save()
+        expected_used_seconds = 10
+
+        workers[0].connected_at = workers[0].instance_created_at = (
+            TransactionNow() - datetime.timedelta(minutes=1)
+        )
+        workers[0].save()
+        expected_used_seconds += 60
+
+        workers[1].connected_at = workers[1].instance_created_at = (
+            allocator.start_of_month - datetime.timedelta(hours=1)
+        )
+        workers[1].save()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT CURRENT_TIMESTAMP")
+            [now] = cursor.fetchone()
+        expected_used_seconds += int(
+            (now - allocator.start_of_month).total_seconds()
+        )
+
+        # This worker's runtime is not added, since it's in a different pool.
+        workers[2].connected_at = workers[2].instance_created_at = (
+            allocator.start_of_month
+        )
+        workers[2].save()
+
+        self.assertEqual(
+            allocator.get_used_seconds(pool), expected_used_seconds
+        )
 
     def test_limit_max_seconds_per_month_no_limit(self) -> None:
         """Call with ScopeWorkerPool having None as limit: no limits."""
@@ -491,6 +540,79 @@ class ScopeWorkerAllocatorTests(TestCase):
         allocator2 = ScopeWorkerAllocator(worker_allocator, scope2)
         self.assertEqual(allocator2.get_used_seconds(pool1), 4)
         self.assertEqual(allocator2.get_used_seconds(pool2), 8)
+
+    def test_get_used_seconds_adds_running(self) -> None:
+        """get_used_seconds adds runtime from running work requests."""
+        pool = self.playground.create_worker_pool()
+        workers = [
+            self.playground.create_worker(worker_pool=pool) for _ in range(3)
+        ]
+        workers.append(
+            self.playground.create_worker(
+                worker_pool=self.playground.create_worker_pool(
+                    name="test2", provider_account=pool.provider_account
+                )
+            )
+        )
+        worker_allocator = WorkerAllocator()
+        allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
+
+        ws = WorkerPoolTaskExecutionStatistics.objects.create(
+            worker_pool=pool,
+            worker=workers[0],
+            scope=self.scenario.scope,
+            runtime=10,
+        )
+        ws.timestamp = worker_allocator.start_of_month
+        ws.save()
+        expected_used_seconds = 10
+
+        workspace_in_other_scope = self.playground.create_workspace(
+            scope=self.playground.get_or_create_scope(name="other-scope")
+        )
+        work_requests = [
+            self.playground.create_work_request(workspace=workspace)
+            for workspace in (
+                self.scenario.workspace,
+                self.scenario.workspace,
+                workspace_in_other_scope,
+                self.scenario.workspace,
+            )
+        ]
+        for worker, work_request in zip(workers, work_requests):
+            work_request.assign_worker(worker)
+            work_request.mark_running()
+
+        work_requests[0].started_at = TransactionNow() - datetime.timedelta(
+            minutes=1
+        )
+        work_requests[0].save()
+        expected_used_seconds += 60
+
+        work_requests[1].started_at = (
+            worker_allocator.start_of_month - datetime.timedelta(hours=1)
+        )
+        work_requests[1].save()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT CURRENT_TIMESTAMP")
+            [now] = cursor.fetchone()
+        expected_used_seconds += int(
+            (now - worker_allocator.start_of_month).total_seconds()
+        )
+
+        # This work request's runtime is not added, since it's in a
+        # different scope.
+        work_requests[2].started_at = worker_allocator.start_of_month
+        work_requests[2].save()
+
+        # This work request's runtime is not added, since it's in a
+        # different pool.
+        work_requests[3].started_at = worker_allocator.start_of_month
+        work_requests[3].save()
+
+        self.assertEqual(
+            allocator.get_used_seconds(pool), expected_used_seconds
+        )
 
     def test_allocate_workers(self) -> None:
         pool = WorkerPool()

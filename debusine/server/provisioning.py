@@ -15,10 +15,11 @@ See docs/reference/devel-blueprints/dynamic-compute.rst
 
 import math
 from functools import cached_property
-from typing import cast
 
 from celery import shared_task
+from django.contrib.postgres.functions import TransactionNow
 from django.db.models import Sum
+from django.db.models.functions import Extract, Greatest
 from django.utils import timezone
 
 from debusine.db.models import (
@@ -101,14 +102,27 @@ class WorkerAllocator:
 
     def get_used_seconds(self, pool: WorkerPool) -> int:
         """Count the seconds of pool usage for this month."""
-        result = WorkerPoolStatistics.objects.filter(
-            worker_pool=pool,
-            timestamp__gte=self.start_of_month,
-        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
-        if result is None:
-            return 0
-        else:
-            return cast(int, result)
+        completed = (
+            WorkerPoolStatistics.objects.filter(
+                worker_pool=pool,
+                timestamp__gte=self.start_of_month,
+            ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+            or 0
+        )
+        connected = (
+            Worker.objects.connected()
+            .filter(worker_pool=pool)
+            .annotate(
+                runtime=Extract(
+                    TransactionNow()
+                    - Greatest("instance_created_at", self.start_of_month),
+                    "epoch",
+                )
+            )
+            .aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+            or 0
+        )
+        return completed + connected
 
     def limit_by_pool_target_max_seconds_per_month(
         self, pool: WorkerPool, amount: int
@@ -148,15 +162,34 @@ class ScopeWorkerAllocator:
 
     def get_used_seconds(self, pool: WorkerPool) -> int:
         """Count the seconds of pool usage for the current scope this month."""
-        result = WorkerPoolTaskExecutionStatistics.objects.filter(
-            worker_pool=pool,
-            scope=self.scope,
-            timestamp__gte=self.worker_allocator.start_of_month,
-        ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
-        if result is None:
-            return 0
-        else:
-            return cast(int, result)
+        completed = (
+            WorkerPoolTaskExecutionStatistics.objects.filter(
+                worker_pool=pool,
+                scope=self.scope,
+                timestamp__gte=self.worker_allocator.start_of_month,
+            ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+            or 0
+        )
+        running = (
+            WorkRequest.objects.running()
+            .filter(
+                worker__worker_pool=pool,
+                workspace__scope=self.scope,
+                started_at__isnull=False,
+            )
+            .annotate(
+                runtime=Extract(
+                    TransactionNow()
+                    - Greatest(
+                        "started_at", self.worker_allocator.start_of_month
+                    ),
+                    "epoch",
+                )
+            )
+            .aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+            or 0
+        )
+        return completed + running
 
     def limit_by_scope_pool_target_max_seconds_per_month(
         self, pool: WorkerPool, amount: int
