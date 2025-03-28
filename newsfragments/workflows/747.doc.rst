@@ -1,0 +1,1 @@
+:ref:`make_signed_source <workflow-make-signed-source>`: No longer document :ref:`debian:binary-packages <artifact-binary-packages>` artifacts as being accepted in ``binary_artifacts``; they never worked.

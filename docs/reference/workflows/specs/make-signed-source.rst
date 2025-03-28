@@ -11,8 +11,8 @@ and some binary packages.
 * ``task_data``:
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-packages``, ``debian:binary-package`` or ``debian:upload``
-    artifacts representing the binary packages to sign
+    ``debian:binary-package`` or ``debian:upload`` artifacts representing
+    the binary packages to sign
   * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-package`` artifacts representing
     the binary packages to sign

@@ -70,7 +70,6 @@ class MakeSignedSourceWorkflow(
             configuration_key="binary_artifacts",
             artifact_expected_categories=(
                 ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
                 ArtifactCategory.UPLOAD,
             ),
         )

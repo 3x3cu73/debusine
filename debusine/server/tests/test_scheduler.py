@@ -14,7 +14,7 @@ import logging
 import re
 from collections.abc import Callable
 from datetime import timedelta
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -29,12 +29,10 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.db.context import context
 from debusine.db.models import (
-    Artifact,
     TaskDatabase,
     Token,
     WorkRequest,
     Worker,
-    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import RunInParallelTransaction
@@ -55,7 +53,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     LintianData,
     LintianInput,
-    LookupMultiple,
     LookupSingle,
     TaskTypes,
     WorkerType,
@@ -186,166 +183,6 @@ class SchedulerTestCase(PlaygroundTestCase):
         assert hasattr(self, "worker")
         self.worker.static_metadata["tasks_denylist"] = denylist
         self.worker.save()
-
-
-class TaskDatabaseTests(TestCase):
-    """Test database interaction in worker tasks."""
-
-    workspace: ClassVar[Workspace]
-    work_request: ClassVar[WorkRequest]
-
-    @classmethod
-    @context.disable_permission_checks()
-    def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
-        super().setUpTestData()
-        cls.workspace = cls.playground.create_workspace(
-            name="test", public=True
-        )
-        cls.work_request = cls.playground.create_work_request(
-            task_name="noop", workspace=cls.workspace
-        )
-
-    @context.disable_permission_checks()
-    def test_lookup_single_artifact(self) -> None:
-        """Look up a single artifact."""
-        collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
-        )
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(
-                codename="bookworm", architecture="amd64"
-            ),
-        )
-        collection.manager.add_artifact(
-            artifact, user=self.playground.get_default_user()
-        )
-        task_db = TaskDatabase(self.work_request)
-
-        self.assertEqual(
-            task_db.lookup_single_artifact(
-                "debian@debian:environments/match:codename=bookworm"
-            ),
-            ArtifactInfo(
-                id=artifact.id, category=artifact.category, data=artifact.data
-            ),
-        )
-        self.assertEqual(
-            task_db.lookup_single_artifact(
-                "debian/match:codename=bookworm",
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ),
-            ArtifactInfo(
-                id=artifact.id, category=artifact.category, data=artifact.data
-            ),
-        )
-        with self.assertRaisesRegex(
-            LookupError,
-            "'debian' does not specify a category and the context does not "
-            "supply a default",
-        ):
-            task_db.lookup_single_artifact("debian/match:codename=bookworm")
-
-    @context.disable_permission_checks()
-    def test_lookup_multiple_artifacts(self) -> None:
-        """Look up multiple artifacts."""
-        collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
-        )
-        artifacts: list[Artifact] = []
-        for codename in "bookworm", "trixie":
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(
-                    codename=codename, architecture="amd64"
-                ),
-            )
-            collection.manager.add_artifact(
-                artifact, user=self.playground.get_default_user()
-            )
-            artifacts.append(artifact)
-        task_db = TaskDatabase(self.work_request)
-
-        self.assertCountEqual(
-            task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj(
-                    {"collection": "debian@debian:environments"}
-                )
-            ),
-            [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.data,
-                )
-                for artifact in artifacts
-            ],
-        )
-        self.assertCountEqual(
-            task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj({"collection": "debian"}),
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ),
-            [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.data,
-                )
-                for artifact in artifacts
-            ],
-        )
-        with self.assertRaisesRegex(
-            LookupError,
-            "'debian' does not specify a category and the context does not "
-            "supply a default",
-        ):
-            task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj({"collection": "debian"})
-            )
-
-    def test_lookup_single_collection(self) -> None:
-        """Look up a single collection."""
-        collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
-        )
-        task_db = TaskDatabase(self.work_request)
-
-        self.assertEqual(
-            task_db.lookup_single_collection("debian@debian:environments"),
-            collection.id,
-        )
-        self.assertEqual(
-            task_db.lookup_single_collection(
-                "debian",
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ),
-            collection.id,
-        )
-        with self.assertRaisesRegex(
-            LookupError,
-            "'debian' does not specify a category and the context does not "
-            "supply a default",
-        ):
-            task_db.lookup_single_collection("debian")
-
-    def test_lookup_singleton_collection(self) -> None:
-        """Look up a singleton collection."""
-        collection = self.playground.create_singleton_collection(
-            CollectionCategory.PACKAGE_BUILD_LOGS, workspace=self.workspace
-        )
-        task_db = TaskDatabase(self.work_request)
-
-        self.assertEqual(
-            task_db.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS
-            ),
-            collection.id,
-        )
-        self.assertIsNone(
-            task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
-        )
 
 
 class SchedulerTests(SchedulerTestCase, TestCase):

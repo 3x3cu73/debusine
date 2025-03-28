@@ -166,7 +166,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         binary_artifact = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
             )
         )
@@ -558,27 +558,25 @@ class MakeSignedSourceWorkflowTests(TestCase):
         with context.disable_permission_checks():
             architectures = ["amd64"]
 
-            binary_artifact_1 = (
-                self.playground.create_minimal_binary_packages_artifact(
-                    "hello", "1.0.0", "1.0.0", "amd64"
-                )
-            )
-            binary_artifact_2 = (
+            binary_artifact = (
                 self.playground.create_minimal_binary_package_artifact(
-                    "coreutils", "9.1", "9.1-1", "amd64"
+                    "hello", "1.0.0", "hello", "1.0.0", "amd64"
                 )
             )
+            upload_artifact = self.playground.create_upload_artifacts(
+                src_name="coreutils", version="9.1"
+            ).upload
             signing_artifact = self.create_signing_template_artifact("amd64")
 
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello2", "1.0.0", "1.0.0", "i386"
+            self.playground.create_minimal_binary_package_artifact(
+                "hello2", "1.0.0", "hello2", "1.0.0", "i386"
             )
             self.create_signing_template_artifact("i386")
 
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=LookupMultiple.parse_obj(
-                    [binary_artifact_1.id, binary_artifact_2.id]
+                    [binary_artifact.id, upload_artifact.id]
                 ),
                 signing_template_artifacts=LookupMultiple.parse_obj(
                     [signing_artifact.id]
