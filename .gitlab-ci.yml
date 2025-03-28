@@ -146,7 +146,7 @@ unit-tests-pip:
     - apt-get install -y python3-venv sensible-utils postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev devscripts
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
-    - $DROP_PRIVS venv/bin/pip install -e .[server,signing,tests] coverage
+    - $DROP_PRIVS venv/bin/pip install -e .[server,client,signing,tests] coverage
     # We have to symlink the gpg module in from the system rather than
     # installing it from PyPI.
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/gpg venv/lib/python*/site-packages/

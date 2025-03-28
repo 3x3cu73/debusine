@@ -378,6 +378,11 @@ class EnrollPayload(pydantic.BaseModel):
     nonce: str
     #: Human-readable challenge to verify the client in the web UI
     challenge: str
+    #: Scope. Informational, the confirmation page will warn if invalid
+    scope: str
+    #: Hostname. Informational, shown in the confirmation page and in the
+    #: generated token comment
+    hostname: str
 
     @pydantic.validator("nonce", pre=True)
     @classmethod
@@ -399,6 +404,13 @@ class EnrollPayload(pydantic.BaseModel):
 re_token = re.compile(r"^[A-Za-z0-9]{8,64}$")
 
 
+class EnrollOutcome(StrEnum):
+    """User action in response to an enroll confirmation request."""
+
+    CONFIRM = "confirm"
+    CANCEL = "cancel"
+
+
 class EnrollConfirmPayload(pydantic.BaseModel):
     """Enrollment response from the server."""
 
@@ -408,13 +420,14 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         validate_assignment = True
         extra = pydantic.Extra.forbid
 
-    token: str
+    outcome: EnrollOutcome
+    token: str | None = None
 
     @pydantic.validator("token", pre=True)
     @classmethod
-    def _validate_token(cls, token: str) -> str:
+    def _validate_token(cls, token: str | None) -> str | None:
         """Validate that the token is well formed."""
-        if not re_token.match(token):
+        if token is not None and not re_token.match(token):
             raise ValueError("Token is malformed")
         return token
 

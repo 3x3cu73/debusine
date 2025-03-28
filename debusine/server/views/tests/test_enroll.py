@@ -24,7 +24,11 @@ from django.test import AsyncClient, Client
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.client.models import EnrollConfirmPayload, EnrollPayload
+from debusine.client.models import (
+    EnrollConfirmPayload,
+    EnrollOutcome,
+    EnrollPayload,
+)
 from debusine.db.models.auth import ClientEnroll
 from debusine.test.django import TestCase, TestResponseType
 
@@ -40,7 +44,10 @@ class EnrollViewTests(TestCase):
         """Set up common data."""
         super().setUpTestData()
         cls.payload = EnrollPayload(
-            nonce="12345678", challenge="correct horse battery staple"
+            nonce="12345678",
+            challenge="correct horse battery staple",
+            hostname="hostname",
+            scope="scope",
         )
         cls.url = reverse("api:enroll")
 
@@ -195,7 +202,9 @@ class EnrollViewTests(TestCase):
 
         # Send confirmation
         channel_layer = get_channel_layer()
-        confirmation = EnrollConfirmPayload(token="a" * 32)
+        confirmation = EnrollConfirmPayload(
+            outcome=EnrollOutcome.CONFIRM, token="a" * 32
+        )
         await channel_layer.send(
             f"enroll.{self.payload.nonce}", confirmation.dict()
         )
@@ -232,7 +241,9 @@ class EnrollViewTests(TestCase):
 
         # Send confirmation to complete the first response
         channel_layer = get_channel_layer()
-        confirmation = EnrollConfirmPayload(token="a" * 32)
+        confirmation = EnrollConfirmPayload(
+            outcome=EnrollOutcome.CONFIRM, token="a" * 32
+        )
         await channel_layer.send(
             f"enroll.{self.payload.nonce}", confirmation.dict()
         )

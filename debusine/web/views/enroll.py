@@ -19,8 +19,12 @@ from django.http import HttpRequest, HttpResponse, HttpResponseServerError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
-from debusine.client.models import EnrollConfirmPayload, EnrollPayload
-from debusine.db.models import Token
+from debusine.client.models import (
+    EnrollConfirmPayload,
+    EnrollOutcome,
+    EnrollPayload,
+)
+from debusine.db.models import Scope, Token
 from debusine.db.models.auth import ClientEnroll
 from debusine.web.views.base import BaseUIView, DetailViewBase
 
@@ -43,10 +47,16 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add the parsed payload."""
         ctx = super().get_context_data(**kwargs)
+        payload: EnrollPayload | None
         try:
-            ctx["payload"] = EnrollPayload.parse_obj(self.object.payload)
+            payload = EnrollPayload.parse_obj(self.object.payload)
         except ValueError:
-            ctx["payload"] = None
+            payload = None
+        ctx["payload"] = payload
+        if payload:
+            ctx["scope_valid"] = Scope.objects.filter(
+                name=payload.scope
+            ).exists()
         return ctx
 
     def get(
@@ -73,14 +83,24 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
         channel_layer = get_channel_layer()
         channel_name = f"enroll.{payload.nonce}"
 
-        # Generate the new token
-        token = Token.objects.create(
-            enabled=True,
-            user=request.user,
-            comment="obtained via debusine-client setup",
-        )
+        try:
+            outcome = EnrollOutcome(request.POST["outcome"])
+        except ValueError:
+            return HttpResponseServerError("Invalid outcome in POST data")
 
-        confirmation = EnrollConfirmPayload(token=token.key)
+        if outcome == EnrollOutcome.CONFIRM:
+            # Generate the new token
+            token = Token.objects.create(
+                enabled=True,
+                user=request.user,
+                comment=(
+                    f"obtained via debusine-client setup on {payload.hostname}"
+                ),
+            ).key
+        else:
+            token = None
+
+        confirmation = EnrollConfirmPayload(outcome=outcome, token=token)
         async_to_sync(channel_layer.send)(channel_name, confirmation.dict())
 
         return redirect(
