@@ -253,6 +253,7 @@ linkcheck_request_headers = {
     # at least a bit like a browser.
     "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
     "https://docs.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
+    "https://www.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
 }
 
 
