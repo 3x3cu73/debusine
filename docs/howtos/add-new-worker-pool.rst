@@ -30,6 +30,12 @@ Initial Configuration
 #. Sign up for an account with the provider and `create an API key
    <https://docs.hetzner.com/cloud/api/getting-started/generating-api-token>`_.
 
+#. Ensure that your Debusine server is visible to cloud instances within
+   the cloud provider at its configured ``DEBUSINE_FQDN`` URL.
+   If it's a private instance, not on the Internet, then you may need to
+   run it within the cloud, or provide a tunnel from your private
+   network in the cloud to the Debusine server.
+
 #. Create a YAML file (``hetzner-account.yaml``) describing a
    :ref:`debusine:cloud-provider-account asset
    <asset-cloud-provider-account>`:
