@@ -50,3 +50,77 @@ class TestMakeDebusineClient(TestCase):
         )
         self.assertEqual(client.token, "some-token")
         self.assertEqual(client.scope, "debian")
+
+    def test_searches_for_server(self) -> None:
+        """The client searches for a server section with the right api-url."""
+        config_file_path = self.create_temporary_file()
+        config_file_path.write_text(
+            dedent(
+                """\
+                [General]
+                default-server = debusine.incus
+
+                [server:debusine.incus]
+                api-url = https://debusine.incus:8000/api
+                token = some-token
+                scope = debusine
+
+                [server:example]
+                api-url = https://debusine.example.net/api
+                token = some-token
+                scope = debusine
+
+                [server:another-example]
+                api-url = https://debusine.another-example.net/api
+                token = some-token
+                scope = debusine
+                """
+            )
+        )
+        profile = {
+            "debusine": {"scope": "debian", "workspace": "base"},
+            "fqdn": "debusine.example.net",
+        }
+
+        with mock.patch(
+            "debusine.client.dput_ng.dput_ng_utils.ConfigHandler",
+            partial(ConfigHandler, config_file_path=config_file_path),
+        ):
+            client = make_debusine_client(profile)
+
+        self.assertEqual(
+            client.base_api_url, "https://debusine.example.net/api"
+        )
+        self.assertEqual(client.token, "some-token")
+        self.assertEqual(client.scope, "debian")
+
+    def test_missing_server(self) -> None:
+        """The client reports an error if there is no suitable configuration."""
+        config_file_path = self.create_temporary_file()
+        config_file_path.write_text(
+            dedent(
+                """\
+                [server:debusine.incus]
+                api-url = https://debusine.incus:8000/api
+                token = some-token
+                scope = debusine
+                """
+            )
+        )
+        profile = {
+            "debusine": {"scope": "debian", "workspace": "base"},
+            "fqdn": "debusine.example.net",
+        }
+
+        with (
+            mock.patch(
+                "debusine.client.dput_ng.dput_ng_utils.ConfigHandler",
+                partial(ConfigHandler, config_file_path=config_file_path),
+            ),
+            self.assertRaisesRegex(
+                ValueError,
+                r"No debusine client configuration for debusine\.example\.net; "
+                r"run 'debusine setup'",
+            ),
+        ):
+            make_debusine_client(profile)

@@ -11,6 +11,7 @@
 
 from collections.abc import MutableMapping
 from typing import Any
+from urllib.parse import urlparse
 
 from dput.core import logger
 
@@ -24,7 +25,19 @@ def get_debusine_client_config(fqdn: str) -> MutableMapping[str, str]:
 
     This is a useful hook for testing.
     """
-    configuration = ConfigHandler(server_name=fqdn)
+    configuration = ConfigHandler()
+    for section in configuration.sections():
+        if (
+            section.startswith("server:")
+            and (api_url := configuration[section].get("api-url")) is not None
+            and urlparse(api_url).hostname == fqdn
+        ):
+            configuration._server_name = section[len("server:") :]
+            break
+    else:
+        raise ValueError(
+            f"No debusine client configuration for {fqdn}; run 'debusine setup'"
+        )
     return configuration.server_configuration()
 
 
