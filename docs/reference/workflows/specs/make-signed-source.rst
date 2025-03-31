@@ -76,6 +76,9 @@ output in the workflow's internal collection for use by later tasks:
   * ``prefix``: ``signed-source/``
   * ``input.source_artifact``: the output of the previous task, from the
     workflow's internal collection
+  * ``input.extra_binary_artifacts``: the subset of the lookup in this
+    workflow's ``binary_artifacts`` for each of ``all`` and the concrete
+    architecture in question that exist
   * ``target_distribution``: ``{vendor}:{codename}``
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: if ``{architectures}`` is set, then
