@@ -9,6 +9,7 @@ looking to deploy a debusine instance.
 
    runtime-environment
    package-repositories
+   worker-pools
 
 .. todo::
 
