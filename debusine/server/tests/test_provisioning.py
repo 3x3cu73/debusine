@@ -145,8 +145,11 @@ class WorkerAllocatorTests(TestCase):
         self.assertEqual(allocator.static_workers_count, 0)
 
     def test_static_workers_count(self) -> None:
-        """Static workers count counts only static workers."""
+        """Static workers count counts only connected static workers."""
         pool = self.playground.create_worker_pool()
+        connected_static_worker = self.playground.create_worker()
+        connected_static_worker.mark_connected()
+        self.playground.create_worker()
         self.playground.create_worker()
         self.playground.create_worker(worker_pool=pool)
         self.playground.create_worker(worker_pool=pool)
@@ -741,9 +744,11 @@ class ScopeWorkerAllocatorTests(TestCase):
             "other", instance_wide=False, provider_account=provider_account
         )
 
-        # 1 static workers
-        for _ in range(1):
-            self.playground.create_worker()
+        # 3 static workers, of which 1 is connected
+        for connected in (True, False, False):
+            worker = self.playground.create_worker()
+            if connected:
+                worker.mark_connected()
 
         # 2 workers in instance_wide pool
         for _ in range(2):

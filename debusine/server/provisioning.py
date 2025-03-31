@@ -78,9 +78,9 @@ class WorkerAllocator:
     def __init__(self) -> None:
         """Prefetch common information from the database."""
         #: Number of available static workers
-        self.static_workers_count = Worker.objects.filter(
-            worker_pool__isnull=True
-        ).count()
+        self.static_workers_count = (
+            Worker.objects.connected().filter(worker_pool__isnull=True).count()
+        )
 
         self.start_of_month = timezone.now().replace(
             day=1, hour=0, minute=0, second=0, microsecond=0
