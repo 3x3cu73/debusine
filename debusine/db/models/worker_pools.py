@@ -9,6 +9,7 @@
 
 """Data models for pools of workers."""
 
+import logging
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -17,6 +18,7 @@ from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
 from django.utils import timezone
 
+from debusine.db.context import context
 from debusine.db.models.scopes import Scope
 from debusine.server.worker_pools import (
     ScopeWorkerPoolLimits,
@@ -38,6 +40,8 @@ if TYPE_CHECKING:
     from debusine.db.models.workers import Worker
 else:
     TypedModelMeta = object
+
+logger = logging.getLogger(__name__)
 
 
 class WorkerPoolManager(models.Manager["WorkerPool"]):
@@ -141,6 +145,9 @@ class WorkerPool(models.Model):
 
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the specified worker instance."""
+        # Import here to prevent circular imports
+        from debusine.db.models.work_requests import CannotRetry, WorkRequest
+
         if worker.worker_pool != self:
             raise ValueError(
                 f"pool {self} cannot terminate worker"
@@ -167,6 +174,17 @@ class WorkerPool(models.Model):
 
         # Trigger worker termination
         self.provider_interface.terminate_worker(worker)
+
+        # Retry any work requests that were previously running on the worker
+        for running in WorkRequest.objects.running(worker=worker):
+            running.mark_aborted()
+            try:
+                with context.disable_permission_checks():
+                    running.retry()
+            except CannotRetry as e:
+                logger.debug(  # noqa: G200
+                    "Cannot retry previously-running work request: %s", e
+                )
 
     def clean(self) -> None:
         """
