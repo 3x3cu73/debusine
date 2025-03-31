@@ -65,7 +65,7 @@
                                     <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=running&amp;workflow_templates={{ t.name }}">{{ t.running_workflows }}</a>
                                 </td>
                                 <td>
-                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?runtime_statuses=Needs_Input&amp;workflow_templates={{ t.name }}">{{ t.needs_input_workflows }}</a>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=running__needs_input&amp;workflow_templates={{ t.name }}">{{ t.needs_input_workflows }}</a>
                                 </td>
                                 <td>
                                     <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=completed&amp;workflow_templates={{ t.name }}">{{ t.completed_workflows }}</a>
