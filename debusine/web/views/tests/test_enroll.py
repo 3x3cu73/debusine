@@ -91,7 +91,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(
             msg,
             "The data filed for this enrollment seem to be corrupted:"
-            " please retry the procedure with debusine-client.",
+            " please retry the procedure with debusine setup.",
         )
         self.assertFalse(tree.xpath(self.xpath_form))
 
@@ -171,7 +171,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         p_challenge = self.assertHasElement(tree, "//p[@id='challenge']")
         self.assertTextContentEqual(
             p_challenge,
-            "Please check that the challenge words in debusine-client's"
+            "Please check that the challenge words in debusine setup's"
             f" output are: {self.payload.challenge}.",
         )
         self.assertHasElement(tree, self.xpath_form)
@@ -208,7 +208,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
             hash=Token._generate_hash(confirm_payload.token)
         )
         self.assertEqual(
-            token.comment, "obtained via debusine-client setup on hostname"
+            token.comment, "obtained via 'debusine setup' on hostname"
         )
 
     def test_valid_POST_cancel(self) -> None:
