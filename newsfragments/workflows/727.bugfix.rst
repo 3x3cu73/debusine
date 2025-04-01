@@ -1,0 +1,1 @@
+:ref:`make_signed_source <workflow-make-signed-source>`: Pass unsigned binary artifacts to :ref:`sbuild <workflow-sbuild>` sub-workflow via ``input.extra_binary_artifacts``.

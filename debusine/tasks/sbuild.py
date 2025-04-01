@@ -226,17 +226,20 @@ class Sbuild(
             if artifact.category in (
                 ArtifactCategory.BINARY_PACKAGE,
                 ArtifactCategory.BINARY_PACKAGES,
+                ArtifactCategory.UPLOAD,
             ):
                 for file in artifact.files:
-                    self._extra_packages.append(destination / file)
+                    if file.endswith(".deb"):
+                        self._extra_packages.append(destination / file)
             else:
                 self.append_to_log_file(
                     "fetch_input.log",
                     [
                         f"input.extra_binary_artifacts includes artifact "
                         f"{artifact_id}, a {artifact.category}, not the "
-                        f"expected {ArtifactCategory.BINARY_PACKAGE} or "
-                        f"{ArtifactCategory.BINARY_PACKAGES}."
+                        f"expected {ArtifactCategory.BINARY_PACKAGE}, "
+                        f"{ArtifactCategory.BINARY_PACKAGES}, or "
+                        f"{ArtifactCategory.UPLOAD}."
                     ],
                 )
                 return False

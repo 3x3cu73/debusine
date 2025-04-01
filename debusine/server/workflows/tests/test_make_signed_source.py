@@ -439,7 +439,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "input": {
                         "source_artifact": (
                             f"internal@collections/name:signed-source-{arch}"
-                        )
+                        ),
+                        "extra_binary_artifacts": [
+                            f"internal@collections/name:build-{arch}"
+                        ],
                     },
                     "target_distribution": "debian:bookworm",
                 },
