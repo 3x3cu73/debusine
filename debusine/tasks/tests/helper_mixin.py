@@ -536,13 +536,19 @@ class ExternalTaskHelperMixin(
             files_to_upload=[],
         )
 
-    def fake_debian_upload_artifact(self) -> ArtifactResponse:
+    def fake_debian_upload_artifact(
+        self,
+        source_package_name: str = "foo",
+        architecture: str = "source",
+        names: list[str] | None = None,
+    ) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:upload."""
-        names = [
-            "foo_1.0.orig.tar.xz",
-            "foo_1.0-1.debian.tar.xz",
-            "foo_1.0-1.dsc",
-        ]
+        if names is None:
+            names = [
+                "{source_package_name}_1.0.orig.tar.xz",
+                "{source_package_name}_1.0-1.debian.tar.xz",
+                "{source_package_name}_1.0-1.dsc",
+            ]
         return ArtifactResponse(
             id=8,
             workspace="Testing",
@@ -553,7 +559,7 @@ class ExternalTaskHelperMixin(
             data={
                 "type": "dpkg",
                 "changes_fields": {
-                    "Architecture": "source",
+                    "Architecture": architecture,
                     "Files": [{"name": name} for name in names],
                 },
             },
@@ -575,7 +581,10 @@ class ExternalTaskHelperMixin(
                             pydantic.AnyUrl, f"https://example.com/{name}"
                         ),
                     )
-                    for name in ["foo_1.0-1_source.changes", *names]
+                    for name in [
+                        f"{source_package_name}_1.0-1_{architecture}.changes",
+                        *names,
+                    ]
                 }
             ),
             files_to_upload=[],

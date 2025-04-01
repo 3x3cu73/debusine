@@ -405,18 +405,29 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         binary_artifact = self.fake_debian_binary_package_artifact()
+        binary_upload_artifact = self.fake_debian_upload_artifact(
+            source_package_name="bar",
+            architecture="amd64",
+            names=["bar_1.0-1_all.deb", "bar-doc_1.0-1_all.deb"],
+        )
         self.configure_task(
             override={
                 "input": {
                     "source_artifact": source_artifact.id,
-                    "extra_binary_artifacts": [binary_artifact.id],
+                    "extra_binary_artifacts": [
+                        binary_artifact.id,
+                        binary_upload_artifact.id,
+                    ],
                 },
             }
         )
         self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=source_artifact.id,
-            input_extra_binary_artifacts_ids=[binary_artifact.id],
+            input_extra_binary_artifacts_ids=[
+                binary_artifact.id,
+                binary_upload_artifact.id,
+            ],
         )
         debusine_mock = self.mock_debusine()
 
@@ -424,8 +435,10 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             """Fake for debusine client artifact_get."""
             if artifact_id == source_artifact.id:
                 return source_artifact
-            if artifact_id == binary_artifact.id:
+            elif artifact_id == binary_artifact.id:
                 return binary_artifact
+            elif artifact_id == binary_upload_artifact.id:
+                return binary_upload_artifact
             raise AssertionError("Unknown artifact requested.")
 
         debusine_mock.artifact_get.side_effect = artifact_get
@@ -449,6 +462,14 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             result = self.task.fetch_input(directory)
 
         self.assertTrue(result)
+        self.assertEqual(
+            self.task._extra_packages,
+            [
+                directory / "foo_1.0-1_all.deb",
+                directory / "bar_1.0-1_all.deb",
+                directory / "bar-doc_1.0-1_all.deb",
+            ],
+        )
         fetch_artifact_mocked.assert_has_calls(
             [
                 call(source_artifact.id, directory),
@@ -492,7 +513,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             (
                 "input.extra_binary_artifacts includes artifact 6, a "
                 "debian:source-package, not the expected "
-                "debian:binary-package or debian:binary-packages.\n"
+                "debian:binary-package, debian:binary-packages, or "
+                "debian:upload.\n"
             ),
         )
 
