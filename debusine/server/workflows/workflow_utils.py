@@ -116,18 +116,21 @@ def filter_artifact_lookup_by_arch(
     architectures: Iterable[str],
 ) -> LookupMultiple:
     """Filter an artifact lookup by architecture."""
+    workflow_root = workflow.work_request.get_workflow_root()
     results = lookup_multiple(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
     relevant: list[LookupSingle] = []
     for result in results:
         arch_in_lookup = lookup_result_architecture(result)
         if arch_in_lookup in architectures:
-            relevant.append(reconstruct_lookup(result))
+            relevant.append(
+                reconstruct_lookup(result, workflow_root=workflow_root)
+            )
 
     return LookupMultiple.parse_obj(sorted(relevant))
 

@@ -1226,7 +1226,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
 class ReconstructLookupTests(LookupMixin, TestCase):
     """Tests for reconstruct_lookup."""
 
-    @context.disable_permission_checks()
     def test_collection_item(self) -> None:
         """A result with a collection item returns a lookup for that item."""
         collection = self.playground.create_collection(
@@ -1235,6 +1234,7 @@ class ReconstructLookupTests(LookupMixin, TestCase):
         item_bare = self.playground.create_bare_data_item(collection, "bare")
         item_artifact = self.create_artifact_item(collection, "artifact")
         item_collection = self.create_collection_item(collection, "collection")
+        workflow = self.playground.create_workflow()
 
         for item, name in (
             (item_bare, "bare"),
@@ -1245,8 +1245,39 @@ class ReconstructLookupTests(LookupMixin, TestCase):
                 reconstruct_lookup(self.make_result(item)),
                 f"{collection.id}@collections/name:{name}",
             )
+            self.assertEqual(
+                reconstruct_lookup(
+                    self.make_result(item), workflow_root=workflow
+                ),
+                f"{collection.id}@collections/name:{name}",
+            )
 
-    @context.disable_permission_checks()
+    def test_collection_item_internal_collection(self) -> None:
+        """Collection items in the internal collection are handled specially."""
+        workflow = self.playground.create_workflow()
+        assert workflow.internal_collection is not None
+        item_bare = self.playground.create_bare_data_item(
+            workflow.internal_collection, "bare"
+        )
+        item_artifact = self.create_artifact_item(
+            workflow.internal_collection, "artifact"
+        )
+        item_collection = self.create_collection_item(
+            workflow.internal_collection, "collection"
+        )
+
+        for item, name in (
+            (item_bare, "bare"),
+            (item_artifact, "artifact"),
+            (item_collection, "collection"),
+        ):
+            self.assertEqual(
+                reconstruct_lookup(
+                    self.make_result(item), workflow_root=workflow
+                ),
+                f"internal@collections/name:{name}",
+            )
+
     def test_artifact(self) -> None:
         """A result with an artifact returns a lookup for that artifact."""
         artifact, _ = self.playground.create_artifact(
@@ -1267,4 +1298,24 @@ class ReconstructLookupTests(LookupMixin, TestCase):
         self.assertEqual(
             reconstruct_lookup(self.make_result(collection)),
             f"{collection.id}@collections",
+        )
+        self.assertEqual(
+            reconstruct_lookup(
+                self.make_result(collection),
+                workflow_root=self.playground.create_workflow(),
+            ),
+            f"{collection.id}@collections",
+        )
+
+    def test_collection_internal_collection(self) -> None:
+        """The internal collection is handled specially."""
+        workflow = self.playground.create_workflow()
+        assert workflow.internal_collection is not None
+
+        self.assertEqual(
+            reconstruct_lookup(
+                self.make_result(workflow.internal_collection),
+                workflow_root=workflow,
+            ),
+            "internal@collections",
         )

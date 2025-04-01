@@ -178,8 +178,6 @@ class LintianWorkflowTests(TestCase):
         # architecture "all" does not have a lintian job
         self.assertEqual(lintians.count(), len(architectures) - 1)
 
-        collection_id = root.internal_collection_id
-
         for architecture in architectures:
             if architecture == "all":
                 continue
@@ -199,7 +197,7 @@ class LintianWorkflowTests(TestCase):
                     "input": {
                         "binary_artifacts": sorted(
                             [
-                                f"{collection_id}@collections/name:build-{arch}"
+                                f"internal@collections/name:build-{arch}"
                                 for arch in (architecture, "all")
                             ]
                         ),
@@ -304,8 +302,6 @@ class LintianWorkflowTests(TestCase):
         # architecture "all" does not have a lintian job
         self.assertEqual(lintians.count(), len(architectures) - 1)
 
-        collection_id = root.internal_collection_id
-
         for architecture in architectures:
             if architecture == "all":
                 continue
@@ -325,7 +321,7 @@ class LintianWorkflowTests(TestCase):
                     "input": {
                         "binary_artifacts": sorted(
                             [
-                                f"{collection_id}@collections/name:build-{arch}"
+                                f"internal@collections/name:build-{arch}"
                                 for arch in (architecture, "all")
                             ]
                         ),
