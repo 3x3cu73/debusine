@@ -33,7 +33,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
     """Confirm a waiting client."""
 
     template_name = "web/enroll-confirm.html"
-    title = "Confirm debusine-client setup"
+    title = "Confirm 'debusine setup'"
     model = ClientEnroll
 
     def get_object(
@@ -94,7 +94,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
                 enabled=True,
                 user=request.user,
                 comment=(
-                    f"obtained via debusine-client setup on {payload.hostname}"
+                    f"obtained via 'debusine setup' on {payload.hostname}"
                 ),
             ).key
         else:
