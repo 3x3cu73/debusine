@@ -14,3 +14,4 @@ Command line tools
    :caption: Configuration files
 
    debusine-cli-config
+   dput-ng-profiles
