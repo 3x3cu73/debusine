@@ -222,7 +222,42 @@ class CollectionViewsTests(ViewTestMixin, TestCase):
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
+        tree = self.assertHTMLValid(response)
+
+        # Check table
+        # First row
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[1]/th[1]'
+        )
+        self.assertTextContentEqual(
+            element, "Full history retention period (days)"
+        )
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[1]/td[1]'
+        )
+        self.assertTextContentEqual(element, "Always")
+
+        # Second row
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[2]/th[1]'
+        )
+        self.assertTextContentEqual(
+            element, "Metadata only retention period (days)"
+        )
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[2]/td[1]'
+        )
+        self.assertTextContentEqual(element, "Always")
+
+        # Third row
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[3]/th[1]'
+        )
+        self.assertTextContentEqual(element, "Retains artifacts")
+        element = self.assertHasElement(
+            tree, '//table[@id="collection-details-table"]/tbody/tr[3]/td[1]'
+        )
+        self.assertTextContentEqual(element, "Always")
 
     def test_search_permissions(self) -> None:
         """Test permissions on the collection search view."""
