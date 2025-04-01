@@ -1,1 +1,1 @@
-Added an audit log for group-related changes.
+Add an audit log for group-related changes.
