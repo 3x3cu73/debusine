@@ -1,0 +1,1 @@
+Limit status views of running external tasks (``/api/1.0/service-status/`` and ``/-/status/queue/``) to worker tasks.

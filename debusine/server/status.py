@@ -201,7 +201,9 @@ class WorkerStatus:
             host_architecture = cls._task_host_architecture(work_request)
             result[host_architecture].pending += 1
 
-        for work_request in WorkRequest.objects.running():
+        for work_request in WorkRequest.objects.running().filter(
+            task_type=TaskTypes.WORKER
+        ):
             host_architecture = cls._task_host_architecture(work_request)
             result[host_architecture].running += 1
 
