@@ -262,10 +262,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
         self.assertEqual(sbuild_workflows.count(), len(architectures))
 
         for arch in architectures:
-            collection_id = root.internal_collection_id
             extract_for_signing = extract_for_signings.get(
                 task_data__input__template_artifact__startswith=(
-                    f"{collection_id}@collections/name:signing-template-{arch}-"
+                    f"internal@collections/name:signing-template-{arch}-"
                 )
             )
             self.assertEqual(
@@ -274,10 +273,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "environment": "debian/match:codename=bookworm",
                     "input": {
                         "binary_artifacts": [
-                            f"{collection_id}@collections/name:build-{arch}"
+                            f"internal@collections/name:build-{arch}"
                         ],
                         "template_artifact": (
-                            f"{collection_id}@collections/"
+                            f"internal@collections/"
                             f"name:signing-template-{arch}-hello-{arch}-signed"
                         ),
                     },
@@ -390,7 +389,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 {
                     "environment": "debian/match:codename=bookworm",
                     "template": (
-                        f"{collection_id}@collections/"
+                        f"internal@collections/"
                         f"name:signing-template-{arch}-hello-{arch}-signed"
                     ),
                 },

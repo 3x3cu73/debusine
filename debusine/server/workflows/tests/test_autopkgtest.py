@@ -306,7 +306,6 @@ class AutopkgtestWorkflowTests(TestCase):
                     AutopkgtestWorkflow(autopkgtest).populate()
 
             root = self.playground.create_workflow(task_name="examplepipeline")
-            assert (internal_collection := root.internal_collection) is not None
 
             root.mark_running()
             orchestrate_workflow(root)
@@ -335,10 +334,9 @@ class AutopkgtestWorkflowTests(TestCase):
                             ],
                             "binary_artifacts": sorted(
                                 [
-                                    f"{internal_collection.id}@collections/"
+                                    f"internal@collections/"
                                     f"name:build-{architecture}",
-                                    f"{internal_collection.id}@collections/"
-                                    f"name:build-all",
+                                    "internal@collections/name:build-all",
                                 ]
                             ),
                             "context_artifacts": [],
@@ -481,7 +479,6 @@ class AutopkgtestWorkflowTests(TestCase):
                     AutopkgtestWorkflow(autopkgtest).populate()
 
             root = self.playground.create_workflow(task_name="examplepipeline")
-            assert (internal_collection := root.internal_collection) is not None
 
             root.mark_running()
             orchestrate_workflow(root)
@@ -510,10 +507,9 @@ class AutopkgtestWorkflowTests(TestCase):
                             ),
                             "binary_artifacts": sorted(
                                 [
-                                    f"{internal_collection.id}@collections/"
+                                    f"internal@collections/"
                                     f"name:build-{architecture}",
-                                    f"{internal_collection.id}@collections/"
-                                    f"name:build-all",
+                                    "internal@collections/name:build-all",
                                 ]
                             ),
                             "context_artifacts": [],
