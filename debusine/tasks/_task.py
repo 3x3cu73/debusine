@@ -833,8 +833,12 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     file=stages_log,
                 )
 
-            log_stage("Fetching input")
-            if not self.fetch_input(download_directory):
+            try:
+                log_stage("Fetching input")
+                if not self.fetch_input(download_directory):
+                    return False
+            except Exception as exc:
+                self._log_exception(exc, stage="fetch_input")
                 return False
 
             try:
