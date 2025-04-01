@@ -486,6 +486,9 @@ class Debusine:
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
             for name, file in artifact.files.items():
+                self._logger.debug(
+                    "Downloading artifact file %s from %s", name, file.url
+                )
                 path = destination / name
                 if path.parent != destination:
                     if not path.is_relative_to(destination):
