@@ -894,6 +894,26 @@ class BaseExternalTaskTests(TestCase):
             self.create_temporary_directory(), execution_success=True
         )
 
+    def test_execute_fetch_input_logs(self) -> None:
+        """_execute(): if fetch_input() raises an exception: log it."""
+        msg = "There is some exception"
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True, side_effect=exc
+        ):
+            self.assertFalse(self.task._execute())
+
+        assert self.task._debug_log_files_directory
+        log = (
+            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
+
     def test_execute_configure_for_execution_logs(self) -> None:
         """_execute(): if configure_for_execution() raises an exc: log it."""
         msg = "There is some exception"
