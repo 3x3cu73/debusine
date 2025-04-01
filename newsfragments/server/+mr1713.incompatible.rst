@@ -1,0 +1,1 @@
+Use debusine permissions for managing workflow templates.  If you previously granted yourself the ``add_workflowtemplate`` permission, see the :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself owner access to a workspace.
