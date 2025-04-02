@@ -777,6 +777,11 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_success(self) -> None:
         """Create a workflow."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.scenario.user],
+        )
         artifact = self.playground.create_source_artifact()
         for architecture in ("amd64", "arm64"):
             self.playground.create_debian_environment(
@@ -824,6 +829,11 @@ class WorkflowViewTests(TestCase):
         workspace = self.playground.create_workspace(
             name="test-workspace", public=True
         )
+        self.playground.create_group_role(
+            workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.scenario.user],
+        )
         artifact = self.playground.create_source_artifact(workspace=workspace)
         for architecture in ("amd64", "arm64"):
             self.playground.create_debian_environment(
@@ -869,6 +879,11 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_invalid_task_data(self) -> None:
         """Creating a workflow validates task data."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.scenario.user],
+        )
         self.playground.create_workflow_template(name="noop", task_name="noop")
 
         with self.assert_model_count_unchanged(WorkRequest):
@@ -886,6 +901,11 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_thorough_input_validation(self) -> None:
         """Creating a workflow does thorough validation of input data."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.scenario.user],
+        )
         self.playground.create_workflow_template(
             name="sbuild", task_name="sbuild"
         )
@@ -952,6 +972,12 @@ class WorkflowViewTests(TestCase):
             (workspace1, ["amd64"]),
             (workspace2, ["i386"]),
         ):
+            self.playground.create_group_role(
+                workspace,
+                Workspace.Roles.CONTRIBUTOR,
+                [self.scenario.user],
+            )
+
             response = self.post_workflow(
                 {
                     "template_name": "test",

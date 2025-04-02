@@ -17,7 +17,6 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import (
     ArtifactRelation,
-    WorkRequest,
     WorkflowTemplate,
     Workspace,
     default_workspace,
@@ -35,6 +34,11 @@ class DeleteWorkspaceCommandTests(TestCase):
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
         workspace = self.playground.create_workspace(name="Test", scope=scope)
+        self.playground.create_group_role(
+            workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.playground.get_default_user()],
+        )
         for architecture in ("amd64", "s390x"):
             self.playground.create_debian_environment(
                 codename="bookworm",
@@ -117,16 +121,15 @@ class DeleteWorkspaceCommandTests(TestCase):
             workspace=workspace,
         )
 
-        workflow = WorkRequest.objects.create_workflow(
-            template=sbuild_template,
-            data={
+        workflow = self.playground.create_workflow(
+            sbuild_template,
+            task_data={
                 "input": {
                     "source_artifact": udev.pk,
                 },
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
-            created_by=self.playground.get_default_user(),
         )
         workflow.mark_running()
         workflow.save()

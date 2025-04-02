@@ -151,8 +151,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data={},
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
+        root = self.playground.create_workflow(
+            template, task_data={}, created_by=user
         )
         WorkRequest.objects.create_synchronization_point(
             parent=root, step="test"

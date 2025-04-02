@@ -543,22 +543,15 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data={},
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
-        child = WorkRequest.objects.create_workflow(
-            template=child_template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            parent=root,
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
         )
         grandchildren = []
         for i in range(2):
@@ -635,22 +628,15 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data={},
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
-        child = WorkRequest.objects.create_workflow(
-            template=child_template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            parent=root,
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
         )
         grandchildren = []
         for i in range(2):
@@ -718,11 +704,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             user, WorkRequest, "change_workrequest"
         )
         template = self.playground.create_workflow_template("test", "noop")
-        root = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            status=WorkRequest.Statuses.RUNNING,
+        root = self.playground.create_workflow(
+            template, task_data={}, status=WorkRequest.Statuses.RUNNING
         )
         work_request = WorkRequest.objects.create_synchronization_point(
             parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
@@ -896,11 +879,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_data={},
             workspace=self.scenario.workspace,
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.scenario.user,
-        )
+        root = self.playground.create_workflow(template, task_data={})
         WorkRequest.objects.create_synchronization_point(
             parent=root, step="test"
         )
@@ -1353,10 +1332,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         template = cls.playground.create_workflow_template("test", "noop")
-        cls.workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=cls.scenario.user,
+        cls.workflow = cls.playground.create_workflow(
+            template,
+            task_data={},
             status=WorkRequest.Statuses.RUNNING,
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(

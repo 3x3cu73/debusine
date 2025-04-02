@@ -446,6 +446,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         from debusine.server.workflows import Workflow
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
+        enforce(template.can_run)
+        if created_by != context.require_user():
+            raise AssertionError("created_by does not match context user")
+
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
 

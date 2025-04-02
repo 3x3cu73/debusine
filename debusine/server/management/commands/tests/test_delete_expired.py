@@ -344,10 +344,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         collections: dict[WorkRequest.Statuses, Collection] = {}
         artifacts: dict[WorkRequest.Statuses, Artifact] = {}
         for status in WorkRequest.Statuses:
-            workflow = WorkRequest.objects.create_workflow(
-                template=template,
-                data={},
-                created_by=self.playground.get_default_user(),
+            workflow = self.playground.create_workflow(
+                template,
+                task_data={},
             )
             workflow.status = status
             workflow.save()
