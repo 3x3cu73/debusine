@@ -149,8 +149,9 @@ class ExtractForSigning(
         """Download the required artifacts."""
         assert self.dynamic_data is not None
 
+        (template_destination := destination / "template").mkdir()
         artifact = self.fetch_artifact(
-            self.dynamic_data.input_template_artifact_id, destination
+            self.dynamic_data.input_template_artifact_id, template_destination
         )
         if artifact.category != ArtifactCategory.BINARY_PACKAGE:
             self.append_to_log_file(
@@ -175,12 +176,13 @@ class ExtractForSigning(
                 ],
             )
             return False
-        self._template_path = destination / template_file
+        self._template_path = template_destination / template_file
 
+        (binary_destination := destination / "binary").mkdir()
         self._binary_artifacts = {}
         self._binary_paths = {}
         for artifact_id in self.dynamic_data.input_binary_artifacts_ids:
-            artifact = self.fetch_artifact(artifact_id, destination)
+            artifact = self.fetch_artifact(artifact_id, binary_destination)
             # Checked by build_dynamic_data.
             assert artifact.category == ArtifactCategory.BINARY_PACKAGE
             binary_deb_name = artifact.data["deb_fields"]["Package"]
@@ -188,7 +190,9 @@ class ExtractForSigning(
             # Checked by BinaryPackage validator.
             assert len(artifact.files) == 1
             binary_file = list(artifact.files)[0]
-            self._binary_paths[binary_deb_name] = destination / binary_file
+            self._binary_paths[binary_deb_name] = (
+                binary_destination / binary_file
+            )
 
         return True
 
