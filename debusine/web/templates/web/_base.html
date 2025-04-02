@@ -267,8 +267,9 @@
             </footer>
         </div>
         <div id="beta-stamp">BETA</div>
-        <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
-        <script>
+        {% block tail_js %}
+            <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
+            <script>
             (function() {
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
@@ -276,6 +277,7 @@
                 toast.show()
             })
             })()
-        </script>
+            </script>
+        {% endblock %}
     </body>
 </html>

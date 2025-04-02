@@ -1,26 +1,28 @@
 {% extends base_template %}
+{% block tail_js %}
+    {{ block.super }}
+    <script>
+(function() {
+document.addEventListener("DOMContentLoaded", evt => {
+    document.getElementById("copy-token").addEventListener("click", evt => {
+        navigator.clipboard.writeText("{{token.key}}");
+    });
+});
+})();
+    </script>
+{% endblock %}
 {% block content %}
     <h1>{{ title }}</h1>
     <div class="alert alert-primary" role="alert">New token created.</div>
     <table class="table table-sm">
         <tbody>
             <tr>
-                <th class="col-2">Token key</th>
-                <td>
-                    <button class="btn btn-primary btn-sm"
-                            type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target=".token-secret">Show / Hide Token</button>
-                    <div class="collapse token-secret">
-                        <p>
-                            Token key: <code>{{ token.key }}</code>
-                        </p>
-                        <p>
-                            Here is an example <tt>~/.config/debusine/client/config.ini</tt> file:
-                        </p>
-                        {% include "web/user_token-config_snippet.html" with config_token=token.key %}
-                    </div>
-                </td>
+                <th class="col-2">Created at</th>
+                <td>{{ token.created_at|date:"Y-m-d H:i:s" }}</td>
+            </tr>
+            <tr>
+                <th>Enabled</th>
+                <td>{% include "web/_check_icon.html" with value=token.enabled only %}</td>
             </tr>
             <tr>
                 <th>Comment</th>
@@ -33,12 +35,26 @@
                 </td>
             </tr>
             <tr>
-                <th>Enabled</th>
-                <td>{% include "web/_check_icon.html" with value=token.enabled only %}</td>
-            </tr>
-            <tr>
-                <th>Created at</th>
-                <td>{{ token.created_at }}</td>
+                <th>Token key</th>
+                <td>
+                    <button class="btn btn-primary btn-sm"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target=".token-secret">
+                        <i class="bi bi-search" title="Show/hide token"></i>
+                    </button>
+                    <button class="btn btn-primary btn-sm" type="button" id="copy-token">
+                        <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
+                    </button>
+                    <code class="collapse token-secret ms-2">{{ token.key }}</code>
+                    <div class="collapse token-secret">
+                        <p></p>
+                        <p>
+                            Here is an example <tt>~/.config/debusine/client/config.ini</tt> file:
+                        </p>
+                        {% include "web/user_token-config_snippet.html" with config_token=token.key %}
+                    </div>
+                </td>
             </tr>
         </tbody>
     </table>
