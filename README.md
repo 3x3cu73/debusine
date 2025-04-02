@@ -1,6 +1,6 @@
-# debusine
+# Debusine
 
-debusine is a general purpose software factory tailored to the needs of a
+Debusine is a general purpose software factory tailored to the needs of a
 Debian-based distribution. It brings together:
 - an artifact storage system
 - a task scheduler
@@ -31,7 +31,7 @@ in the docs subdirectory of the debusine git repository.
 
 ### How to contribute
 
-Have a look at the ["Contribute to debusine"
+Have a look at the ["Contribute to Debusine"
 section](https://freexian-team.pages.debian.net/debusine/howtos/contribute.html) of the
 documentation.
 

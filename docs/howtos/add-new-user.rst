@@ -5,7 +5,7 @@ Add a new user
 With debusine-admin
 -------------------
 
-The debusine administrator can use the :ref:`debusine-admin
+The Debusine administrator can use the :ref:`debusine-admin
 <debusine-admin-cli>` command to create a new user:
 
 .. code-block:: console
@@ -15,7 +15,7 @@ The debusine administrator can use the :ref:`debusine-admin
 The password for this user will be printed on the stdout.
 
 The email is required and used to send notifications (e.g. when a job
-fails) if the debusine server is configured to send emails, a channel is
+fails) if the Debusine server is configured to send emails, a channel is
 created on the server and the work request include the notification
 settings.
 

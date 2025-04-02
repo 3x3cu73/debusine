@@ -11,7 +11,7 @@ is the :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.
 You will launch a :ref:`workflow template <workflow-template>`, which
 provides some default settings, rather than directly launching the bare
 workflow.
-These are configured by debusine instance admins, and are listed on the
+These are configured by Debusine instance admins, and are listed on the
 Workspace's details page. (e.g. for `debusine.debian.net
 <https://debusine.debian.net/debian/developers/>`_).
 

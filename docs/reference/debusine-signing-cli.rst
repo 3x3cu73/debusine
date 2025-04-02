@@ -8,7 +8,7 @@ The ``debusine-signing`` command starts and manages a :ref:`signing worker
 <explanation-workers>`.  It is provided by the ``debusine-signing`` package.
 It is the usual `django-admin
 <https://docs.djangoproject.com/en/4.2/ref/django-admin/>`_ command of a
-Django project, but debusine adds some `custom management commands
+Django project, but Debusine adds some `custom management commands
 <https://docs.djangoproject.com/en/4.2/howto/custom-management-commands/>`_
 that are documented on this page.
 

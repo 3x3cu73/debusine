@@ -7,7 +7,7 @@ File stores have some policies that apply to the store as a whole, which can
 be set using ``debusine-admin file_store create``:
 
 * ``instance_wide`` (boolean, defaults to True): If True, this store can be
-  used by any scope on this debusine instance.  If False, it may only be
+  used by any scope on this Debusine instance.  If False, it may only be
   used by a single scope.
 
 * ``soft_max_size`` (integer, optional): A soft limit in bytes for the total
@@ -24,13 +24,13 @@ which can be set using ``debusine-manage scope add_file_store`` and
 ``debusine-manage scope edit_file_store``:
 
 * ``upload_priority`` (integer, optional): The priority of this store for
-  the purpose of storing new files.  When adding a new file, debusine tries
+  the purpose of storing new files.  When adding a new file, Debusine tries
   stores whose policies allow adding new files in descending order of upload
   priority, counting null as the lowest.
 
 * ``download_priority`` (integer, optional): The priority of this store for
   the purpose of serving files to clients.  When downloading a file,
-  debusine tries stores in descending order of download priority, counting
+  Debusine tries stores in descending order of download priority, counting
   null as the lowest; it breaks ties in descending order of upload priority,
   again counting null as the lowest.  If there is still a tie, it picks one
   of the possibilities arbitrarily.
@@ -49,14 +49,14 @@ which can be set using ``debusine-manage scope add_file_store`` and
 * ``drain_to`` (string, optional): If this field is set, then constrain
   ``drain`` to use the store with the given name in this scope.
 
-* ``read_only`` (boolean, defaults to False): If True, debusine will not add
+* ``read_only`` (boolean, defaults to False): If True, Debusine will not add
   new files to this store.  Use this in combination with ``drain`` to
   prepare for removing the file store.
 
-* ``write_only`` (boolean, defaults to False): If True, debusine will not
+* ``write_only`` (boolean, defaults to False): If True, Debusine will not
   read files from this store.  This is suitable for provider storage classes
   that are designed for long-term archival rather than routine retrieval,
-  such as S3 Glacier Deep Archive.  debusine will only upload files to this
+  such as S3 Glacier Deep Archive.  Debusine will only upload files to this
   store when applying the ``populate`` policy.
 
 * ``soft_max_size`` (integer, optional): An integer specifying the number of
@@ -79,7 +79,7 @@ least-recently-created artifacts to other file stores.
 
 To guard against data loss, files may be in multiple stores: for example, a
 backup store might use the ``populate`` policy to ensure that it has a copy
-of all files, and perhaps ``write_only`` to ensure that debusine does not
+of all files, and perhaps ``write_only`` to ensure that Debusine does not
 try to serve files directly from it.  Alternatively, an administrator might
 use lower-level tools such as `rclone <https://rclone.org/>`__ to handle
 backups.

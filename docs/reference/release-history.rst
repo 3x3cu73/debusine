@@ -19,7 +19,7 @@ Incompatible Changes
 
 - :ref:`CreateExperimentWorkspace <task-create-experiment-workspace>`: Redefine
   ``expiration_delay`` as a number of days rather than a duration.
-- Use debusine permissions for managing workflow templates.  If you previously
+- Use Debusine permissions for managing workflow templates.  If you previously
   granted yourself the ``add_workflowtemplate`` permission, see the
   :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
   owner access to a workspace.
@@ -541,7 +541,7 @@ Incompatible Changes
   Existing work requests and workflows are migrated to refer to signing keys by
   fingerprint.
   Existing ``debusine:signing-key`` artifacts are migrated to assets.
-  We recommend that debusine admins audit their database for any remaining
+  We recommend that Debusine admins audit their database for any remaining
   artifacts with category ``debusine:signing-key``, and remove them after
   confirming that they have been migrated to assets. This will require removing
   any related artifact relations first. Audit query: ``SELECT * FROM
@@ -1293,7 +1293,7 @@ Documentation
 Quality
 ~~~~~~~
 
-* Support building debusine itself with ``nocheck`` and ``nodoc`` build
+* Support building Debusine itself with ``nocheck`` and ``nodoc`` build
   profiles.
 * Add `pre-commit <https://pre-commit.com/>`__ configuration.
 * Fix various :py:exc:`ResourceWarning`\ s.
@@ -1304,7 +1304,7 @@ Quality
   <https://www.debian.org/doc/manuals/dbconfig-common/>`__ for database
   configuration, avoiding services restarting indefinitely after initial
   installation.
-* Ensure that debusine starts after and stops before a PostgreSQL service
+* Ensure that Debusine starts after and stops before a PostgreSQL service
   running on the same machine.
 * Make task-killing tests more reliable.
 
@@ -1445,7 +1445,7 @@ Worker
 Documentation
 ~~~~~~~~~~~~~
 
-* Fix several errors in the "Getting started with debusine" tutorial.
+* Fix several errors in the "Getting started with Debusine" tutorial.
 * Adjust "The debusine command" reference to refer to self-documenting
   ``--help`` output.
 
@@ -1559,9 +1559,9 @@ Documentation
 
 * Move unimplemented features to a new "Development blueprints" section.
 * Add design practices.
-* Rework "Where to start" section in "Contribute to debusine".
+* Rework "Where to start" section in "Contribute to Debusine".
 * Clarify parameters to ``piuparts`` task.
-* Clarify the role of Incus when installing a debusine instance.
+* Clarify the role of Incus when installing a Debusine instance.
 * Add design for tasks that update collections.
 * Document work request scheduling and associated worker metadata.
 * Add design for workflows.
@@ -1573,9 +1573,9 @@ Documentation
 * Add how-to for setting up APT mirroring.
 * Add example script to automate Incus configuration for workers.
 * Document packages required for Incus VMs.
-* Add example script to populate a debusine instance with example data.
+* Add example script to populate a Debusine instance with example data.
 * Document environment requirements for executor backends.
-* Update "Getting started with debusine" tutorial to use workflows and
+* Update "Getting started with Debusine" tutorial to use workflows and
   collections.
 * Add more documentation of worker behaviour.
 
@@ -1583,7 +1583,7 @@ Quality
 ~~~~~~~
 
 * Validate the summary in ``debian:lintian`` artifacts.
-* Drop compatibility with Debian bullseye; debusine now requires Python >=
+* Drop compatibility with Debian bullseye; Debusine now requires Python >=
   3.11.
 * Enforce pydantic models for ``WorkRequest.workflow_data`` and
   ``WorkRequest.event_reactions``.
@@ -1747,9 +1747,9 @@ Documentation
 * Clarify copyright notice, contributor status and list of contributors.
 * Enable the Sphinx copybutton plugin.
 * Add some documentation for the Python client API.
-* Improve the "Getting started with debusine" tutorial.
+* Improve the "Getting started with Debusine" tutorial.
 * Add documentation for ``debusine-admin`` commands.
-* Add "Install your first debusine instance" tutorial.
+* Add "Install your first Debusine instance" tutorial.
 * Add initial design for collections.
 * Refine design for workflows.
 

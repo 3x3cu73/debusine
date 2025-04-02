@@ -34,7 +34,7 @@ Incus needs some basic configuration. See `upstream docs
 <https://linuxcontainers.org/incus/docs/main/howto/initialize/>`_ for
 more details.
 
-The debusine repository includes a script
+The Debusine repository includes a script
 ``bin/configure-worker-incus.sh`` that will automatically configure
 Incus for a worker.
 If you use this script, you can skip down to the :ref:`steps to enable
@@ -95,7 +95,7 @@ Create a Debusine profile
 Debusine task instances use a dedicated profile, assigning them to the
 network bridge above.
 
-The debusine VM images use ``systemd-boot``, which `isn't signed for
+The Debusine VM images use ``systemd-boot``, which `isn't signed for
 Secure Boot <https://bugs.debian.org/1033725>`_.
 
 Create a ``debusine`` profile:

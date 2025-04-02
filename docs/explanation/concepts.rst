@@ -9,11 +9,11 @@ perform various “tasks” producing “artifacts”. Interesting artifacts tha
 we want to keep in the long term are stored in “collections”.
 
 While tasks can be scheduled as individual “work requests”, the power of
-debusine lies in its ability to combine multiple (different) tasks in
+Debusine lies in its ability to combine multiple (different) tasks in
 “workflows”, where each workflow has its own logic to orchestrate multiple
 work requests across the available workers.
 
-A debusine instance can be multi-tenant, divided into “scopes” of users
+A Debusine instance can be multi-tenant, divided into “scopes” of users
 and groups. These contain “workspaces” that have their own sets of
 artifacts and collections. Workspaces can inherit from one another in
 order to share collections and artifacts when required.
@@ -136,7 +136,7 @@ Worker tasks
 
 Worker tasks run on external workers, often within some controlled
 :ref:`execution environments <reference-execution-environment>`. They can
-only interact with debusine through the public API. Hence they will
+only interact with Debusine through the public API. Hence they will
 typically only consume and produce artifacts, and create relationships
 between them.
 
@@ -175,7 +175,7 @@ to customize the behaviour of the task).
    all share the same work request structure for the purpose of being
    scheduled. This includes workflows, thus much of what is said about
    work requests also apply to the concept of workflows even if we present
-   workflows separately from tasks due to their special role in debusine.
+   workflows separately from tasks due to their special role in Debusine.
 
 Worker tasks and workflows are the two types of tasks that can be
 scheduled individually by Debusine users. All the other types of tasks are
@@ -282,7 +282,7 @@ workspace, then it does not need to be reuploaded; but otherwise, it must be
 reuploaded to avoid users obtaining unauthorized access to existing file
 contents.
 
-Local storage is useful as the initial destination for uploads to debusine,
+Local storage is useful as the initial destination for uploads to Debusine,
 but it has to be backed up manually and might not scale to sufficiently
 large volumes of data.  Remote storage such as S3 is also available.  It is
 possible to serve a file from any store, with policies for which one to
@@ -302,7 +302,7 @@ Scopes
 ======
 
 Scopes are the foundational concept used to implement multi-tenancy in
-debusine. They are an administrative grouping of users, groups and
+Debusine. They are an administrative grouping of users, groups and
 workspaces. They appear as the initial segment in the URL path of most web
 views.
 
@@ -350,7 +350,7 @@ and WebSockets.
 External workers process one task at a time, and only process ``Worker``
 tasks.
 
-To support spikes in work requests, debusine is able to use
+To support spikes in work requests, Debusine is able to use
 :ref:`dynamic-worker-pools` to host external workers in clouds.
 These are provisioned as required, and terminated when idle.
 

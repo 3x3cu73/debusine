@@ -1,7 +1,7 @@
 .. _reference-contributors:
 
 ===================================
-Reference for debusine contributors
+Reference for Debusine contributors
 ===================================
 
 .. toctree::

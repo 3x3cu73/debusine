@@ -119,7 +119,7 @@ majority of merge requests to be smaller than that.
 
 If you are working on a large feature, we expect you to submit it
 progressively in multiple independent steps. If the separate merge of
-those individual steps would break debusine, then ask us to create a
+those individual steps would break Debusine, then ask us to create a
 staging branch for your new feature and target that separate branch in
 your merge requests.
 

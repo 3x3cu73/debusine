@@ -4,7 +4,7 @@
 Expiration of data
 ==================
 
-The lifetime of most data in debusine is controlled by multiple
+The lifetime of most data in Debusine is controlled by multiple
 parameters: at the collection-level, at the workspace level and
 at the artifact or work-request level.
 
@@ -23,7 +23,7 @@ date is computed by adding this delay to the ``created_at`` timestamp.
 .. note::
 
    When the expiration delay is set to 0, it effectively instructs
-   debusine to keep the artifact forever (that is until it is manually
+   Debusine to keep the artifact forever (that is until it is manually
    deleted).
 
 In principle an artifact is thus deleted when its expiration date is
@@ -58,7 +58,7 @@ Collection items
 ================
 
 Collection items and the artifacts they refer to may be retained in
-debusine's database for some time after the item is removed from the
+Debusine's database for some time after the item is removed from the
 collection, depending on the values of ``full_history_retention_period`` and
 ``metadata_only_retention_period``.  The sequence of events is as follows:
 

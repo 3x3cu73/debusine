@@ -6,7 +6,7 @@ Add a new Cloud Worker Pool
 Introduction
 ------------
 
-To support spikes in work requests, debusine needs to be able to dynamically
+To support spikes in work requests, Debusine needs to be able to dynamically
 make use of compute resources in clouds.  Static workers may still be
 useful for various reasons, such as:
 

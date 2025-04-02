@@ -3,7 +3,7 @@ Build instructions
 ==================
 
 This page discusses various ways to control the package building process
-in debusine. The idea is to achieve at a minimum some level of parity with
+in Debusine. The idea is to achieve at a minimum some level of parity with
 features proposed by buildd and wanna-build. But ideally we want to go
 further than that.
 

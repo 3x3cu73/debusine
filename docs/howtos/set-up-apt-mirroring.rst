@@ -7,9 +7,9 @@ Set up APT mirroring
 Introduction
 ------------
 
-debusine can mirror a suite from a remote APT repository, allowing automated
+Debusine can mirror a suite from a remote APT repository, allowing automated
 tasks to be performed on all the packages in that suite.  This will copy all
-the source and binary packages from that suite into debusine.
+the source and binary packages from that suite into Debusine.
 
 Create the target collection
 ----------------------------
@@ -25,7 +25,7 @@ it will be stored in.
 If you want to run a private mirror, you can use the ``--workspace`` option
 to create the collection in your own workspace.  However, for public
 mirrors, it is useful to create the collection in the default public
-workspace so that it can be used by anyone on the same debusine instance.
+workspace so that it can be used by anyone on the same Debusine instance.
 
 Run the mirror task
 -------------------

@@ -56,7 +56,7 @@ inspecting history.
 
 The same artifact or collection may be present more than once in the same
 containing collection, with different properties. For example, this is
-useful when debusine needs to use the same artifact in more than one similar
+useful when Debusine needs to use the same artifact in more than one similar
 situation, such as a single system tarball that should be used for builds
 for more than one suite.
 

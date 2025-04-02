@@ -72,7 +72,7 @@ corresponding dependencies.  Binary promises must include an
 ``architecture`` field in their data.
 
 The effective set of architectures is ``{architectures}`` (defaulting to all
-architectures supported by this debusine instance and the
+architectures supported by this Debusine instance and the
 ``{vendor}:{codename}`` suite, plus ``all``), intersecting
 ``{architectures_allowlist}`` if set, and subtracting
 ``{architectures_denylist}`` if set.

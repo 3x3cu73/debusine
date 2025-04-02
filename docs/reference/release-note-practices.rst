@@ -35,11 +35,11 @@ News fragment sections
 We have the following sections for news fragments, each of which corresponds
 to a section in the assembled release notes:
 
-* Server (``newsfragments/server/``): Backend code on the debusine
+* Server (``newsfragments/server/``): Backend code on the Debusine
   server, especially changes to ``debusine/db/`` and ``debusine/server/``.
   This includes ``Server``, ``Internal``, and ``Wait`` tasks.
 
-* Web UI (``newsfragments/web/``): The debusine web user interface,
+* Web UI (``newsfragments/web/``): The Debusine web user interface,
   especially changes to ``debusine/web/``.
 
 * Client (``newsfragments/client/``): The ``debusine`` client,
@@ -52,10 +52,10 @@ to a section in the assembled release notes:
   changes to ``debusine/tasks/``, ``debusine/server/tasks/``, and
   ``debusine/signing/tasks``.
 
-* Worker (``newsfragments/worker/``): The debusine worker,
+* Worker (``newsfragments/worker/``): The Debusine worker,
   especially changes to ``debusine/worker/``.
 
-* Signing (``newsfragments/signing/``): The debusine signing
+* Signing (``newsfragments/signing/``): The Debusine signing
   worker, especially changes to ``debusine/signing/``.
 
 * General (``newsfragments/``): Anything that does not fit into the above

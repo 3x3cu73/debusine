@@ -1,10 +1,10 @@
 .. _contribute-to-debusine:
 
 ======================
-Contribute to debusine
+Contribute to Debusine
 ======================
 
-Contributions to debusine are greatly appreciated!
+Contributions to Debusine are greatly appreciated!
 You can contribute in many ways, be it writing documentation and blog
 posts, or fixing bugs and implementing new features.
 
@@ -79,7 +79,7 @@ How to contribute
 .. note:: See :ref:`runtime environment <runtime-environment>` to understand
    the runtime environment.
 
-Ready to contribute? Here's how to set up debusine for local
+Ready to contribute? Here's how to set up Debusine for local
 development:
 
   #. Create a guest account on `Salsa <https://salsa.debian.org>`_ (a GitLab
@@ -99,11 +99,11 @@ development:
      an account on this service.
 
   #. Visit the `project's page <https://salsa.debian.org/freexian-team/debusine>`_
-     and fork debusine in your own account. See `GitLab's
+     and fork Debusine in your own account. See `GitLab's
      help on how to fork a project
      <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#user-content-create-a-fork>`_.
 
-  #. Clone debusine locally:
+  #. Clone Debusine locally:
 
      .. code-block:: console
 
@@ -220,7 +220,7 @@ development:
 
   #. Submit us your work, ideally by opening a
      `merge request <https://salsa.debian.org/freexian-team/debusine/-/merge_requests/>`_.
-     You can do this easily by visiting the debusine project fork hosted in
+     You can do this easily by visiting the Debusine project fork hosted in
      your own account (either through the “Branches” page, or through the
      “Merge requests” page). See `GitLab's help on merge requests
      <https://salsa.debian.org/help/user/project/merge_requests/creating_merge_requests.md>`_

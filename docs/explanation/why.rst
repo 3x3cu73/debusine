@@ -33,7 +33,7 @@ move distro-tracker into some territory that is not in line with
 its initial design: be a central place for sharing already-existing
 information.
 
-That's how the idea of debusine came up. I wanted a place where we
+That's how the idea of Debusine came up. I wanted a place where we
 would be able to centralize all the tasks that are processing the Debian
 archive and store the generated data.
 
@@ -47,11 +47,11 @@ infrastructure is aging and that the idea of PPA in Debian has been
 stalled precisely for this reason and the lack of persons willing to
 hack on it. Then you remember of all the archive rebuilds that have
 been done on Amazon AWS without using buildd/wanna-build and you decide
-that debusine ought to be a replacement for wanna-build and the buildd
+that Debusine ought to be a replacement for wanna-build and the buildd
 network, and that it will be cloud-friendly so that it's easy
 to do archive rebuild with some special tweaks.
 
-So now debusine must accept "uploads" of source packages, but we know
+So now Debusine must accept "uploads" of source packages, but we know
 that FTP uploads of GPG signed files are a thing of the past, we want
 to accept file-uploads via HTTP but also we want to support alternate
 ways to get a source package: think fetching them from a signed tag
@@ -82,7 +82,7 @@ And GitLab integration
 And obviously, with all those nifty checks, developers will want to have
 them run earlier, before any upload, so it should be possible to hook
 all this with GitLab merge request. As soon as someone creates a merge
-request, GitLab would trigger debusine which would run the checks and make
+request, GitLab would trigger Debusine which would run the checks and make
 the results available back in the merge request.
 
 You might think that this last feature duplicates `salsa-ci
@@ -106,7 +106,7 @@ it has inherent limitations:
 Conclusion
 ==========
 
-I hope that this explanation convinced you of the need for debusine.
+I hope that this explanation convinced you of the need for Debusine.
 If not, at least you know where I come from and where I want to go.
 
 -- Raphaël Hertzog
