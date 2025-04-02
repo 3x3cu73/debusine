@@ -1,11 +1,11 @@
 .. _tutorial-install-debusine:
 
 ====================================
-Install your first debusine instance
+Install your first Debusine instance
 ====================================
 
-In this tutorial, you will install your first debusine server and your
-first debusine worker. To provide a reproducible experience in a well
+In this tutorial, you will install your first Debusine server and your
+first Debusine worker. To provide a reproducible experience in a well
 defined environment, you will install both in the same virtual machine
 running Debian 12 (bookworm).
 
@@ -17,7 +17,7 @@ running Debian 12 (bookworm).
    other virtualization tools (libvirt and virt-manager, virtualbox,
    etc.), feel free to use those and to adapt the instructions.
 
-Configure the hypervisor to host the debusine instance (with Incus)
+Configure the hypervisor to host the Debusine instance (with Incus)
 -------------------------------------------------------------------
 
 If you have never used Incus, you have to install it and configure it:
@@ -57,7 +57,7 @@ this command:
    immediately have the newly granted group. Otherwise you have to
    close your session and start a new one to get the new privilege.
 
-Install the debusine virtual machine
+Install the Debusine virtual machine
 ------------------------------------
 
 With incus, there's no installation involved, as we can simply rely
@@ -93,7 +93,7 @@ virtual machine:
 All the commands in this tutorial that start with the ``root@debusine``
 prompt are to be executed in such a shell inside the virtual machine.
 
-In order to work properly, the debusine server needs to have a fully
+In order to work properly, the Debusine server needs to have a fully
 qualified domain name and unfortunately Incus doesn't set one for us.
 Let's fix this by granting the ``debusine.internal`` name on top of the
 plain unqualified hostname (``debusine``):
@@ -119,7 +119,7 @@ First you want to configure APT with the bookworm-backports repository:
 
 Then you install a bunch of packages:
 
-* the three packages for the debusine server, the worker, and the signing
+* the three packages for the Debusine server, the worker, and the signing
   worker
 * some Debian tools that are required for the worker to be able to perform
   some useful tasks
@@ -172,9 +172,9 @@ You will now configure the webserver:
 Test the access to the web interface
 ------------------------------------
 
-Now it's time to ensure that you can open debusine's web interface.
+Now it's time to ensure that you can open Debusine's web interface.
 
-The default configuration of the debusine server assumes that you will
+The default configuration of the Debusine server assumes that you will
 access it through the fully qualified name obtained with ``hostname -f``
 in the virtual machine.
 
@@ -190,7 +190,7 @@ machine, associate it with the same hostname by creating an entry in
    10.178.127.31 debusine.internal
    $ xdg-open http://$DEBUSINE_HOSTNAME/
 
-If you want to be able to connect to debusine over HTTPS (optional), extract
+If you want to be able to connect to Debusine over HTTPS (optional), extract
 the virtual machine's self-signed certificate and add it to your machine's
 certificate collection.  You can then open your web browser on the
 corresponding HTTPS URL, although you'll have to accept a security warning
@@ -203,7 +203,7 @@ about the self-signed certificate:
    $ sudo update-ca-certificates
    $ xdg-open https://$DEBUSINE_HOSTNAME/
 
-The debusine server is running:
+The Debusine server is running:
 
 .. image:: debusine-homepage.png
 
@@ -254,8 +254,8 @@ Finally, you approve the worker on the server side:
    root@debusine:~# sudo -u debusine-server \
         debusine-admin manage_worker enable debusine-internal
 
-The recommended worker backend for debusine is Incus. To use this,
-install Incus on your debusine worker. For more details, see
+The recommended worker backend for Debusine is Incus. To use this,
+install Incus on your Debusine worker. For more details, see
 :ref:`set-up-incus`:
 
 .. code-block:: console
@@ -308,5 +308,5 @@ Approve the signing worker on the server side:
 Next steps
 ----------
 
-You can start to experiment with debusine's features. For this, you can
+You can start to experiment with Debusine's features. For this, you can
 follow the tutorial :ref:`tutorial-getting-started`.

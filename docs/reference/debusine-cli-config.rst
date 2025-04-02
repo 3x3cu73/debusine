@@ -35,7 +35,7 @@ server is explicitly specified on the command line.
 ``[server:*]`` section
 ======================
 
-The configuration defines a **server** section for each server the debusine
+The configuration defines a **server** section for each server the Debusine
 command can access. The section name starts with ``server:`` followed by the
 server name.
 

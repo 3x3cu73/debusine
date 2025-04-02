@@ -46,7 +46,7 @@ We want to be able to track the resource usage of workspaces and scopes.  If
 artifacts are copied between workspaces (and hence perhaps between scopes),
 then the same files may exist in multiple workspaces, complicating this kind
 of analysis.  The question is likely to be something along the lines of "how
-much data does debusine need to store on behalf of this workspace or scope
+much data does Debusine need to store on behalf of this workspace or scope
 that it would not otherwise need to store?".
 
 A reasonable first cut would be to track the origin of copies, and to

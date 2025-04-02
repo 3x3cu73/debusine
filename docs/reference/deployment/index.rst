@@ -3,7 +3,7 @@ Deployment
 ==========
 
 This is reference documentation that you might find relevant when you are
-looking to deploy a debusine instance.
+looking to deploy a Debusine instance.
 
 .. toctree::
 

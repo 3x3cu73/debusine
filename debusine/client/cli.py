@@ -78,7 +78,7 @@ class Cli:
         """Parse argv and store results in self.args."""
         parser = argparse.ArgumentParser(
             prog='debusine',
-            description='Interacts with a debusine server.',
+            description='Interacts with a Debusine server.',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         )
 

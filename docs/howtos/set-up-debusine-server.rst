@@ -1,13 +1,13 @@
 .. _set-up-debusine-server:
 
 ========================
-Set up a debusine server
+Set up a Debusine server
 ========================
 
 Introduction
 ------------
 
-The debusine server waits for workers to connect and receives work requests
+The Debusine server waits for workers to connect and receives work requests
 from the clients. When a work request is received by the server it tries
 to match a worker for it and sends the work request to the worker.
 
@@ -65,7 +65,7 @@ Follow the steps below to finalize the set-up:
 
        $ sudo -u debusine-server debusine-admin help
 
-     The debusine specific commands are under the ``[server]`` section.
+     The Debusine specific commands are under the ``[server]`` section.
 
   #. Configure a webserver (see below for details on how to use
      Nginx with the default setup of debusine-server using daphne).
@@ -195,8 +195,8 @@ file to make it available.
             /etc/nginx/sites-available/debusine.example.net
 
      Change the variable "server_name" by the correct one. For testing, if the only
-     "site-available" in Nginx is debusine the default ``localhost`` can be left. It is
-     possible to access debusine via IP. Otherwise edit the file:
+     "site-available" in Nginx is Debusine the default ``localhost`` can be left. It is
+     possible to access Debusine via IP. Otherwise edit the file:
 
      .. code-block:: console
 
@@ -224,7 +224,7 @@ file to make it available.
        $ sudo systemctl restart nginx
 
   #. If the server's hostname does not match the HTTP VirtualHost, set
-     DEBUSINE_FQDN in debusine settings:
+     DEBUSINE_FQDN in Debusine settings:
 
      .. code-block:: console
 

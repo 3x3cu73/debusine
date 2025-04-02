@@ -20,7 +20,7 @@ of the requests.
 Initial setup
 -------------
 
-The debusine client needs the Debusine server URL and an enabled token for
+The Debusine client needs the Debusine server URL and an enabled token for
 the server (see :ref:`create-api-token`).  With ``debusine-client`` version
 0.10.0 or newer, ``debusine setup`` will create this for you.  Otherwise,
 you can create it manually as follows:
@@ -53,7 +53,7 @@ you can create it manually as follows:
 Test the configuration
 ----------------------
 
-Run the following command to ensure that the debusine client can
+Run the following command to ensure that the Debusine client can
 successfully authenticate with the server:
 
 .. code-block:: console
@@ -66,4 +66,4 @@ successfully authenticate with the server:
 If you don't see ``result: success``, then you likely have done something
 wrong. If the output doesn't clearly tell you what went wrong, you can
 rerun the command with ``--debug`` to have more details. You can also
-check the debusine server logs to see if an error has been reported.
+check the Debusine server logs to see if an error has been reported.

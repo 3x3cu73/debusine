@@ -6,7 +6,7 @@ The debusine-admin command
 
 The ``debusine-admin`` command is the usual `django-admin
 <https://docs.djangoproject.com/en/4.2/ref/django-admin/>`_ command
-of a Django project, but debusine adds many `custom management commands
+of a Django project, but Debusine adds many `custom management commands
 <https://docs.djangoproject.com/en/4.2/howto/custom-management-commands/>`_
 that are documented on this page.
 
@@ -67,7 +67,7 @@ To stop the running work requests on the worker run in the worker:
 ``edit_worker_metadata``
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-A debusine sysadmin can attach static metadata to a worker. To edit the
+A Debusine sysadmin can attach static metadata to a worker. To edit the
 worker metadata for ``worker-01`` you would run:
 
 .. code-block:: console
@@ -135,10 +135,10 @@ new user will be printed.
   $ sudo -u debusine-server debusine-admin create_user john.doe john@example.org
   m;Ag[2BcyItI..=M
 
-A user can login on the website and then create tokens to be used by debusine
+A user can login on the website and then create tokens to be used by Debusine
 client.
 
-Tokens for a debusine user (to be used by debusine client) can also be created
+Tokens for a Debusine user (to be used by Debusine client) can also be created
 using the command ``create_token``.
 
 ``manage_user``
@@ -363,7 +363,7 @@ Manage work requests
 ~~~~~~~~~~~~~~~~~~~~~~
 
 List the work requests and its status. Similar information can be displayed
-using the web interface of debusine.
+using the web interface of Debusine.
 
 .. code-block:: console
 
@@ -466,7 +466,7 @@ stdout. Users can also create tokens using the web interface.
 
 The tokens created by ``create_token`` are enabled by default.
 
-In debusine, there can be tokens that are not associated to users. They are
+In Debusine, there can be tokens that are not associated to users. They are
 created when a debusine-worker registers to debusine-server.
 
 ``list_tokens``

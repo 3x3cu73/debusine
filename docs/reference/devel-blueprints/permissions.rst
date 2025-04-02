@@ -9,7 +9,7 @@ Permission management
   Permission design is currently only relevant at the enforcement and validation
   level. Permission-related UI features, like filtering a workflow input
   parameter with only the collections a user can write to, are out of scope in
-  this stage of debusine development.
+  this stage of Debusine development.
 
 Relevant domain examples
 ========================
@@ -17,12 +17,12 @@ Relevant domain examples
 Permission-related needs
 ------------------------
 
-* Different organizations hosted in the same debusine instance, each with its
+* Different organizations hosted in the same Debusine instance, each with its
   own set of admins/permissions
 * Sudden loss of trust on a person
 * Delegation (people with admin access to something can grant further
   permissions to other people)
-* Make sure that private keys managed by debusine can only be used by
+* Make sure that private keys managed by Debusine can only be used by
   authorized people for specific operations
 
 Examples of operations
@@ -84,7 +84,7 @@ Permission management vocabulary
 Scope
 -----
 
-A debusine instance hosts one or more *scopes*.
+A Debusine instance hosts one or more *scopes*.
 
 Scopes are potentially separate and unrelated entities. They should be
 broad. For example two separate customers hosted on the same Debusine
@@ -94,7 +94,7 @@ instance in a software as a service arrangement.
 User
 ----
 
-A user identified by the debusine instance.
+A user identified by the Debusine instance.
 
 Users can have access to one or more scopes (as in the example of Debian
 and Freexian)

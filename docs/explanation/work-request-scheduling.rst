@@ -7,12 +7,12 @@ Work request scheduling
 Lifecycle of a user-submitted work request
 ==========================================
 
-When a work request gets submitted by a user, debusine records it with a
+When a work request gets submitted by a user, Debusine records it with a
 ``pending`` status and with no worker assigned. The list of pending work
 requests constitutes the queue of work requests that are waiting to be
 processed.
 
-When the debusine scheduler finds a suitable worker (it must be idle and
+When the Debusine scheduler finds a suitable worker (it must be idle and
 must match the requirements defined by the planned task), the work
 request is assigned to the worker and the worker is notified of the
 availability of a new work request to process. When the worker starts

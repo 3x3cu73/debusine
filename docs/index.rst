@@ -8,10 +8,10 @@ tasks to distributed worker machines.
 The documentation is structured by following the `Diátaxis
 <https://diataxis.fr/>`_ principles: tutorials and explanation
 are mainly useful to discover and learn, howtos and reference are
-more useful when you are familiar with debusine already and you
+more useful when you are familiar with Debusine already and you
 have some specific action to perform or goal to achieve.
 
-If you are new to debusine, you will want to read
+If you are new to Debusine, you will want to read
 :ref:`introduction` first.
 
 .. toctree::

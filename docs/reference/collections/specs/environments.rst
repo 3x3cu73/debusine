@@ -26,7 +26,7 @@ subject to change.
   * ``variant`` (optional): identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
-  * ``backend`` (optional): name of the debusine backend that this tarball
+  * ``backend`` (optional): name of the Debusine backend that this tarball
     or image is intended to be used by
 
 * Data: none
@@ -47,7 +47,7 @@ subject to change.
   * ``variant``: an optional identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
-  * ``backend``: optional name of the debusine backend that this tarball or
+  * ``backend``: optional name of the Debusine backend that this tarball or
     image is intended to be used by
 
 * Lookup names:

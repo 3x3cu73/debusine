@@ -1,7 +1,7 @@
 .. _set-up-debusine-worker:
 
 ========================
-Set up a debusine worker
+Set up a Debusine worker
 ========================
 
 Introduction
@@ -14,8 +14,8 @@ to a Debusine server, waits for tasks and executes tasks locally.  See
 Initial setup
 -------------
 
-Install the ``debusine-worker`` package. The :ref:`Initial setup using debusine server<initial-setup-debusine-server>`
-has the instructions how to add the debusine repository.
+Install the ``debusine-worker`` package. The :ref:`Initial setup using Debusine server<initial-setup-debusine-server>`
+has the instructions how to add the Debusine repository.
 
 To know what the package does
 during installation see the :ref:`What the package does on installation
@@ -52,7 +52,7 @@ the steps below to finalize the set-up.
 
   #. Following the restart, the token will appear in ``/etc/debusine/worker/token`` and
      in the log file ``/var/log/debusine/worker/worker.log``.
-     The debusine admin should :ref:`approve the tokens pending for approval
+     The Debusine admin should :ref:`approve the tokens pending for approval
      <add-new-worker>`. Nothing needs to be done from the side of
      debusine-worker.
 

@@ -7,7 +7,7 @@ This artifact represents an upload of source and/or binary packages.
 Currently uploads are always represented with ``.changes`` file but the
 structure of the artifact makes it possible to represent other kind of
 uploads in the future (like uploads with signed git tags, or some
-debusine native internal upload).
+Debusine native internal upload).
 
 Note that source uploads in artifacts of this category may lack
 ``.orig.tar.*`` files.  Workflows whose tasks need the actual contents of

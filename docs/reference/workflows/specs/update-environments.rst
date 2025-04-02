@@ -24,7 +24,7 @@ adds them to a :ref:`debian:environments collection
       adding the resulting artifacts to the target collection, or a list of
       such identifiers; if not given, the default is not to set a variant
       name
-    * ``backends`` (optional): the name of the debusine backend to use when
+    * ``backends`` (optional): the name of the Debusine backend to use when
       adding the resulting artifacts to the target collection, or a list of
       such names; if not given, the default is not to set a backend name
     * ``architectures`` (required): a list of architecture names of

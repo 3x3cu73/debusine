@@ -76,7 +76,7 @@ adds corresponding dependencies.  Binary promises must include a
 
 As usual, the workflow as a whole will succeed only if all the sub-workflows
 succeed.  Individual results are available in the workflow's internal
-collection: for example, a sub-workflow that tests debusine 0.5.0 on amd64
+collection: for example, a sub-workflow that tests Debusine 0.5.0 on amd64
 and arm64 will provide the items ``debusine_0.5.0/autopkgtest-amd64`` and
 ``debusine_0.5.0/autopkgtest-arm64``.
 

@@ -4,7 +4,7 @@ Category: ``debusine:cloud-provider-account``
 =============================================
 
 This asset stores details of a cloud provider account to be used by this
-debusine instance.
+Debusine instance.
 
 The details of the data in this asset are subject to change until at least
 two providers have been implemented.
@@ -57,7 +57,7 @@ For ``provider_type: hetzner``:
 
 Only a single asset can exist for a given account name.
 
-At present, only instance administrators and the relevant debusine backend
+At present, only instance administrators and the relevant Debusine backend
 code can create, modify, or access this category of asset: ``can_display``
 should always return False, so that it can only be displayed in contexts
 that disable permission checks.  In future, this may be opened up to scope

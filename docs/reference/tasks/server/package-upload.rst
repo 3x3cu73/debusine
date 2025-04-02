@@ -6,7 +6,7 @@ PackageUpload task
 This server task uploads Debian packages to an upload queue.
 
 It is the equivalent of running ``dput``, but since other parts of
-debusine ensure that the upload is well-formed, there's no need for
+Debusine ensure that the upload is well-formed, there's no need for
 most of the complexity of ``dput`` and we can avoid needing an
 environment for it.
 
@@ -26,6 +26,6 @@ The ``task_data`` for this task may contain the following keys:
 
 The implementation should take care to use a suitable connection
 timeout.  An SSH private key should be provided in the ``~/.ssh/``
-directory of the user running debusine.
+directory of the user running Debusine.
 
 Used by the :ref:`package_upload workflow <workflow-package-upload>`.

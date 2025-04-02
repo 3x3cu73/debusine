@@ -4,7 +4,7 @@
 The debusine command
 ====================
 
-The ``debusine`` command is a command line interface to the debusine API.
+The ``debusine`` command is a command line interface to the Debusine API.
 It is provided by the ``debusine-client`` package and contains many
 sub-commands.
 
@@ -47,7 +47,7 @@ Sub-commands
                     {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}
                     ...
     
-    Interacts with a debusine server.
+    Interacts with a Debusine server.
     
     positional arguments:
       {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}

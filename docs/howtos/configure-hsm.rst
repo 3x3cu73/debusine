@@ -1,7 +1,7 @@
 .. _configure-hsm:
 
 ======================================
-Configure an HSM for use with debusine
+Configure an HSM for use with Debusine
 ======================================
 
 After :ref:`setting up a signing worker <set-up-debusine-signing>`, you may
