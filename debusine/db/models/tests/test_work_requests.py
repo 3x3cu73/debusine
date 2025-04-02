@@ -52,6 +52,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.work_requests import (
     CannotRetry,
     DeleteUnused,
@@ -4002,6 +4003,17 @@ class WorkflowTemplateTests(TestCase):
             {"task_data": ["example message"]},
         )
 
+    def test_predicate_deny_from_context(self) -> None:
+        """Test predicates propagating DENY from context_has_role."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        with mock.patch(
+            "debusine.db.models.workspaces.Workspace.context_has_role",
+            return_value=PartialCheckResult.DENY,
+        ):
+            self.assertFalse(template.can_run(self.scenario.user))
+
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
         template = self.playground.create_workflow_template(
@@ -4019,6 +4031,102 @@ class WorkflowTemplateTests(TestCase):
                 users=(AnonymousUser(), self.scenario.user),
                 denied=template,
             )
+
+    def test_can_run_public_workspace(self) -> None:
+        """Test can_run on public workspaces."""
+        self.scenario.workspace.public = True
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermission(
+            "can_run",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[template],
+        )
+
+    def test_can_run_current_owner(self) -> None:
+        """Test can_run on owned workspaces."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user, user1],
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_current_contributor(self) -> None:
+        """Test can_run on a workspace where the user is a contributor."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user, user1],
+        )
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_by_roles(self) -> None:
+        """Test can_run behaviour with roles."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermissionWhenRole(
+            template.can_run,
+            self.scenario.user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_run_with_token(self) -> None:
+        """Test can_run with a worker token."""
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        # Anonymous cannot
+        self.assertPermission(
+            "can_run",
+            users=AnonymousUser(),
+            denied=[template],
+        )
+
+        # User can
+        self.assertPermission(
+            "can_run",
+            users=self.scenario.user,
+            allowed=[template],
+        )
+
+        # A worker token cannot in any case
+        self.assertPermission(
+            "can_run",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[template],
+            token=self.playground.create_worker_token(),
+        )
 
     def test_completed_workflows(self) -> None:
         """Test completed_workflows()."""

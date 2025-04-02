@@ -159,6 +159,22 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
+    @permission_filter
+    def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
+        """Keep only WorkflowTemplates that can be started."""
+        assert user is not None  # Enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return self.none()
+        return self.filter(
+            WORKSPACE_ROLES(
+                user,
+                scope=[Scope.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
+                member="workspace",
+            )
+        ).distinct()
+
 
 class WorkflowTemplateManager(models.Manager["WorkflowTemplate"]):
     """Manager for WorkflowTemplate model."""
@@ -228,6 +244,31 @@ class WorkflowTemplate(models.Model):
         """Check if the workflow template can be displayed."""
         # Delegate to workspace can_display check
         return self.workspace.can_display(user)
+
+    @permission_check("{user} cannot run {resource}")
+    def can_run(self, user: PermissionUser) -> bool:
+        """Check if the workflow template can be run."""
+        assert user is not None  # enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.workspace.context_has_role(
+            user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return (
+            WorkflowTemplate.objects.can_run(user).filter(pk=self.pk).exists()
+        )
 
     def completed_workflows(self) -> int:
         """Count completed workflows for this template in context.workspace."""
