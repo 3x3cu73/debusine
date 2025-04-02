@@ -18,8 +18,8 @@ from functools import cached_property
 
 from celery import shared_task
 from django.contrib.postgres.functions import TransactionNow
-from django.db.models import Sum
-from django.db.models.functions import Extract, Greatest
+from django.db.models import F, IntegerField, Sum
+from django.db.models.functions import Cast, Extract, Greatest, Least
 from django.utils import timezone
 
 from debusine.db.models import (
@@ -78,9 +78,9 @@ class WorkerAllocator:
     def __init__(self) -> None:
         """Prefetch common information from the database."""
         #: Number of available static workers
-        self.static_workers_count = Worker.objects.filter(
-            worker_pool__isnull=True
-        ).count()
+        self.static_workers_count = (
+            Worker.objects.connected().filter(worker_pool__isnull=True).count()
+        )
 
         self.start_of_month = timezone.now().replace(
             day=1, hour=0, minute=0, second=0, microsecond=0
@@ -104,9 +104,23 @@ class WorkerAllocator:
         """Count the seconds of pool usage for this month."""
         completed = (
             WorkerPoolStatistics.objects.filter(
-                worker_pool=pool,
-                timestamp__gte=self.start_of_month,
-            ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+                worker_pool=pool, timestamp__gte=self.start_of_month
+            )
+            .annotate(
+                runtime_this_month=Least(
+                    "runtime",
+                    Cast(
+                        Extract(
+                            F("timestamp") - self.start_of_month,  # type: ignore[operator] # noqa: E501
+                            "epoch",
+                        ),
+                        IntegerField(),
+                    ),
+                )
+            )
+            .aggregate(seconds_per_month=Sum("runtime_this_month"))[
+                "seconds_per_month"
+            ]
             or 0
         )
         connected = (
@@ -167,7 +181,23 @@ class ScopeWorkerAllocator:
                 worker_pool=pool,
                 scope=self.scope,
                 timestamp__gte=self.worker_allocator.start_of_month,
-            ).aggregate(seconds_per_month=Sum("runtime"))["seconds_per_month"]
+            )
+            .annotate(
+                runtime_this_month=Least(
+                    "runtime",
+                    Cast(
+                        Extract(
+                            F("timestamp")
+                            - self.worker_allocator.start_of_month,  # type: ignore[operator] # noqa: E501
+                            "epoch",
+                        ),
+                        IntegerField(),
+                    ),
+                )
+            )
+            .aggregate(seconds_per_month=Sum("runtime_this_month"))[
+                "seconds_per_month"
+            ]
             or 0
         )
         running = (

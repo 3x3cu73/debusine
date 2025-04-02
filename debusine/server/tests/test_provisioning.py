@@ -145,8 +145,11 @@ class WorkerAllocatorTests(TestCase):
         self.assertEqual(allocator.static_workers_count, 0)
 
     def test_static_workers_count(self) -> None:
-        """Static workers count counts only static workers."""
+        """Static workers count counts only connected static workers."""
         pool = self.playground.create_worker_pool()
+        connected_static_worker = self.playground.create_worker()
+        connected_static_worker.mark_connected()
+        self.playground.create_worker()
         self.playground.create_worker()
         self.playground.create_worker(worker_pool=pool)
         self.playground.create_worker(worker_pool=pool)
@@ -245,19 +248,24 @@ class WorkerAllocatorTests(TestCase):
         pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=pool)
         allocator = WorkerAllocator()
+        expected_used_seconds = 0
 
-        for timestamp, runtime in (
-            (allocator.start_of_month - datetime.timedelta(days=60), 1),
-            (allocator.start_of_month, 2),
-            (allocator.start_of_month + datetime.timedelta(days=60), 4),
+        for since_start_of_month, runtime, runtime_this_month in (
+            (-datetime.timedelta(days=60), 1, 0),
+            (datetime.timedelta(), 2, 0),
+            (datetime.timedelta(seconds=2), 10, 2),
+            (datetime.timedelta(days=60), 4, 4),
         ):
             ws = WorkerPoolStatistics.objects.create(
                 worker_pool=pool, worker=worker, runtime=runtime
             )
-            ws.timestamp = timestamp
+            ws.timestamp = allocator.start_of_month + since_start_of_month
             ws.save()
+            expected_used_seconds += runtime_this_month
 
-        self.assertEqual(allocator.get_used_seconds(pool), 6)
+        self.assertEqual(
+            allocator.get_used_seconds(pool), expected_used_seconds
+        )
 
     def test_get_used_seconds_adds_connected(self) -> None:
         """get_used_seconds adds runtime from connected workers."""
@@ -277,9 +285,9 @@ class WorkerAllocatorTests(TestCase):
         ws = WorkerPoolStatistics.objects.create(
             worker_pool=pool, worker=workers[0], runtime=10
         )
-        ws.timestamp = allocator.start_of_month
+        ws.timestamp = allocator.start_of_month + datetime.timedelta(seconds=2)
         ws.save()
-        expected_used_seconds = 10
+        expected_used_seconds = 2
 
         workers[0].connected_at = workers[0].instance_created_at = (
             TransactionNow() - datetime.timedelta(minutes=1)
@@ -462,11 +470,13 @@ class ScopeWorkerAllocatorTests(TestCase):
         worker = self.playground.create_worker(worker_pool=pool)
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
+        expected_used_seconds = 0
 
-        for timestamp, runtime in (
-            (worker_allocator.start_of_month - datetime.timedelta(days=60), 1),
-            (worker_allocator.start_of_month, 2),
-            (worker_allocator.start_of_month + datetime.timedelta(days=60), 4),
+        for since_start_of_month, runtime, runtime_this_month in (
+            (-datetime.timedelta(days=60), 1, 0),
+            (datetime.timedelta(), 2, 0),
+            (datetime.timedelta(seconds=2), 10, 2),
+            (datetime.timedelta(days=60), 4, 4),
         ):
             ws = WorkerPoolTaskExecutionStatistics.objects.create(
                 worker_pool=pool,
@@ -474,10 +484,15 @@ class ScopeWorkerAllocatorTests(TestCase):
                 scope=self.scenario.scope,
                 runtime=runtime,
             )
-            ws.timestamp = timestamp
+            ws.timestamp = (
+                worker_allocator.start_of_month + since_start_of_month
+            )
             ws.save()
+            expected_used_seconds += runtime_this_month
 
-        self.assertEqual(allocator.get_used_seconds(pool), 6)
+        self.assertEqual(
+            allocator.get_used_seconds(pool), expected_used_seconds
+        )
 
     def test_get_used_seconds_only_selected_scope_pool(self) -> None:
         """get_used_seconds uses only data from the selected scope and pool."""
@@ -563,9 +578,11 @@ class ScopeWorkerAllocatorTests(TestCase):
             scope=self.scenario.scope,
             runtime=10,
         )
-        ws.timestamp = worker_allocator.start_of_month
+        ws.timestamp = worker_allocator.start_of_month + datetime.timedelta(
+            seconds=2
+        )
         ws.save()
-        expected_used_seconds = 10
+        expected_used_seconds = 2
 
         workspace_in_other_scope = self.playground.create_workspace(
             scope=self.playground.get_or_create_scope(name="other-scope")
@@ -727,9 +744,11 @@ class ScopeWorkerAllocatorTests(TestCase):
             "other", instance_wide=False, provider_account=provider_account
         )
 
-        # 1 static workers
-        for _ in range(1):
-            self.playground.create_worker()
+        # 3 static workers, of which 1 is connected
+        for connected in (True, False, False):
+            worker = self.playground.create_worker()
+            if connected:
+                worker.mark_connected()
 
         # 2 workers in instance_wide pool
         for _ in range(2):
