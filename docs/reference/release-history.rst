@@ -6,6 +6,140 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.10.0:
+
+0.10.0 (2025-04-02)
+-------------------
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`CreateExperimentWorkspace <task-create-experiment-workspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
+- Use debusine permissions for managing workflow templates.  If you previously
+  granted yourself the ``add_workflowtemplate`` permission, see the
+  :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
+  owner access to a workspace.
+
+
+Features
+^^^^^^^^
+
+- Store worker pool statistics on task completion and worker shutdown.
+  Implement provisioning of pool workers. (`#721
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/721>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Retry any running work requests when terminating pool workers. (`#731
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/731>`__)
+- Limit status views of running external tasks (``/api/1.0/service-status/``
+  and ``/-/status/queue/``) to worker tasks. (`#750
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/750>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Document cloud worker pools and storage. (`#735
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/735>`__)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add an audit log for group-related changes. (`#734
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/734>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix link to workflows that need input.
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``debusine setup`` for editing server configuration interactively. (`#711
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/711>`__)
+- Add ``dput-ng`` integration. (`#713
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/713>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- ``debusine provide-signature``: Always pass ``--re-sign`` to ``debsign``.
+  (`#713 <https://salsa.debian.org/freexian-team/debusine/-/issues/713>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`create_experiment_workspace <workflow-create-experiment-workspace>`:
+  Redefine ``expiration_delay`` as a number of days rather than a duration.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`make_signed_source <workflow-make-signed-source>`: Pass unsigned binary
+  artifacts to :ref:`sbuild <workflow-sbuild>` sub-workflow via
+  ``input.extra_binary_artifacts``. (`#727
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
+- :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`lintian <workflow-lintian>`:
+  Handle :ref:`debian:upload <artifact-upload>` source artifacts without
+  original upstream source. (`#744
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/744>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- :ref:`make_signed_source <workflow-make-signed-source>`: No longer document
+  :ref:`debian:binary-packages <artifact-binary-packages>` artifacts as being
+  accepted in ``binary_artifacts``; they never worked. (`#747
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`Sbuild <task-sbuild>`: Accept ``debian:upload`` artifacts in
+  ``input.extra_binary_artifacts``. (`#727
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`ExtractForSigning <task-extract-for-signing>`: If given
+  :ref:`debian:upload <artifact-upload>` artifacts in ``binary_artifacts``,
+  follow ``extends`` relationships to find the underlying
+  :ref:`debian:binary-package <artifact-binary-package>` artifacts. (`#747
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
+- Handle errors while fetching task input more gracefully. (`#763
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
+
+
 .. _release-0.9.1:
 
 0.9.1 (2025-03-24)

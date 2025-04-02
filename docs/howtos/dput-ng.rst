@@ -10,7 +10,7 @@ Debusine includes support for uploading packages using `dput-ng
 Initial setup
 -------------
 
-You must have at least ``debusine-client`` version 0.9.2, and you must have
+You must have at least ``debusine-client`` version 0.10.0, and you must have
 permission to upload to the Debian archive.
 
 Follow :ref:`set-up-debusine-client` to configure the Debusine client for

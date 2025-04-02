@@ -1,1 +1,0 @@
-``debusine provide-signature``: Always pass ``--re-sign`` to ``debsign``.

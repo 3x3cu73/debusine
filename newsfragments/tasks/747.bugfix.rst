@@ -1,1 +1,0 @@
-:ref:`ExtractForSigning <task-extract-for-signing>`: If given :ref:`debian:upload <artifact-upload>` artifacts in ``binary_artifacts``, follow ``extends`` relationships to find the underlying :ref:`debian:binary-package <artifact-binary-package>` artifacts.

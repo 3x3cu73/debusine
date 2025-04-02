@@ -1,2 +1,0 @@
-Store worker pool statistics on task completion and worker shutdown.
-Implement provisioning of pool workers.

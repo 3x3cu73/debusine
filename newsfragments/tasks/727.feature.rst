@@ -1,1 +1,0 @@
-:ref:`Sbuild <task-sbuild>`: Accept ``debian:upload`` artifacts in ``input.extra_binary_artifacts``.
