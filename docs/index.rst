@@ -20,6 +20,7 @@ If you are new to Debusine, you will want to read
 
    tutorials/install-your-first-debusine-instance
    tutorials/getting-started-with-debusine
+   tutorials/set-up-workflow-templates
 
 .. toctree::
    :caption: Explanations
