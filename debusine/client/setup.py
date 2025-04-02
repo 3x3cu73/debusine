@@ -221,8 +221,10 @@ class ServerConfig:
                 f" should it be [bold]{expected_scheme}[/]?"
             )
 
-        if not self.api_url.endswith("/api/"):
-            res.append("API URL does not end in /api/")
+        if not self.api_url.endswith("/api") and not self.api_url.endswith(
+            "/api/"
+        ):
+            res.append("API URL does not end in /api or /api/")
 
         return res
 

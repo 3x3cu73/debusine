@@ -332,20 +332,17 @@ class ServerConfigTests(TestCase):
                     " should it be [bold]https[/]?"
                 ],
             ),
-            (
-                "api-url = https://example.org/api",
-                ["API URL does not end in /api/"],
-            ),
+            ("api-url = https://example.org/api", []),
             (
                 "api-url = https://example.org/other/",
-                ["API URL does not end in /api/"],
+                ["API URL does not end in /api or /api/"],
             ),
             (
-                "api-url = http://example.org/api",
+                "api-url = http://example.org/",
                 [
                     "Server url is an [bold]http[/] url,"
                     " should it be [bold]https[/]?",
-                    "API URL does not end in /api/",
+                    "API URL does not end in /api or /api/",
                 ],
             ),
         ):
