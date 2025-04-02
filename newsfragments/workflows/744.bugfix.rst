@@ -1,1 +1,0 @@
-:ref:`autopkgtest <workflow-autopkgtest>`, :ref:`lintian <workflow-lintian>`: Handle :ref:`debian:upload <artifact-upload>` source artifacts without original upstream source.

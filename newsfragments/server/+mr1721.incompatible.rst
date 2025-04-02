@@ -1,1 +1,0 @@
-:ref:`CreateExperimentWorkspace <task-create-experiment-workspace>`: Redefine ``expiration_delay`` as a number of days rather than a duration.
