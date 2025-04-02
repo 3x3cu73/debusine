@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Tests for the auth views."""
-import re
 from datetime import timedelta
 from textwrap import dedent
 from typing import Any, ClassVar
@@ -284,6 +283,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(response)
         sample_cfg = self.assertHasElement(tree, "//pre[@id='example-config']")
         fqdn = settings.DEBUSINE_FQDN
+        scope_list = " or ".join(str(s) for s in response.context["scopes"])
         self.assertTextContentEqual(
             sample_cfg,
             dedent(
@@ -293,14 +293,11 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
 
                 [server:{fqdn}]
                 api-url = https://{fqdn}/api
-                scope = one-of-the-scopes-listed-below
+                scope = {scope_list}
                 token = generated-token-goes-here
                 """
             ),
         )
-        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
-        self.assertTextContentEqual(ul.li[0], "debusine")
-        self.assertTextContentEqual(ul.li[1], "test")
 
     def test_logged_no_tokens(self) -> None:
         """Logged in user with no tokens."""
@@ -421,7 +418,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         )
 
 
-class UserTokenCreateViewTests(TestCase):
+class UserTokenCreateViewTests(ViewTestMixin, TestCase):
     """Tests for UserTokenCreateView."""
 
     user: ClassVar[User]
@@ -443,31 +440,26 @@ class UserTokenCreateViewTests(TestCase):
                 "user:token-create",
                 kwargs={"username": self.user.username},
             ),
-            {"comment": comment},
+            {"comment": comment, "enabled": "true"},
         )
+        # This post, even if successful, renders a template and does not
+        # redirect
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
 
-        # The token got created...
+        # The token got created, enabled, with user assigned
         token = Token.objects.get(comment=comment)
-
-        # and has the user assigned
         self.assertEqual(token.user, self.user)
+        self.assertTrue(token.enabled)
 
-        # check the returned token matches one in the db
-        token_key_re = re.compile(
-            r".*<code>(?P<token>[a-z0-9]*).*</code>.*",
-            re.DOTALL,
-        )
-        match = token_key_re.match(response.content.decode())
-        assert match is not None
-        resp_key = match.group("token")
-        self.assertEqual(token, Token.objects.get_token_or_none(resp_key))
+        # No expiration, no use yet
+        self.assertIsNone(token.expire_at)
+        self.assertIsNone(token.last_seen_at)
 
-        self.assertContains(
-            response,
-            _html_collapse_token(resp_key),
-            status_code=status.HTTP_200_OK,
-            html=True,
-        )
+        # Ensure token key shown matches the one of the new token
+        key_element = self.assertHasElement(tree, "//code[@id='token-key']")
+        key = self.get_node_text_normalized(key_element)
+        self.assertEqual(token, Token.objects.get_token_or_none(key))
 
     def test_no_logged(self) -> None:
         """Request with a non-logged user: cannot create a token."""
@@ -1643,16 +1635,3 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(response)
         rows = self.assertHasRows(tree)
         self.assertEqual(rows, [5, 4, 3, 2, 1, 0])
-
-
-def _html_collapse_token(key: str) -> str:
-    """Return HTML for a show/hide button for token key."""
-    return f'''<button class="btn btn-primary btn-sm" type="button"
-        data-bs-toggle="collapse"
-            data-bs-target="#{key}Div">
-        Show / Hide Token
-        </button>
-        <div class="collapse" id="{key}Div">
-            <code>{key}</code>
-        </div>
-    '''
