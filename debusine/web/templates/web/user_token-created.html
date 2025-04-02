@@ -5,7 +5,13 @@
 (function() {
 document.addEventListener("DOMContentLoaded", evt => {
     document.getElementById("copy-token").addEventListener("click", evt => {
-        navigator.clipboard.writeText("{{token.key}}");
+        navigator.clipboard.writeText("{{token.key}}").then(() => {
+            let message = document.createElement("div");
+            let icon = document.createElement("i");
+            icon.classList.add("bi", "bi-clipboard-plus");
+            message.append(icon, "Token copied to clipboard");
+            debusine.toast_notify({message: message, close_button: false, delay: 1000});
+        });
     });
 });
 })();
