@@ -7,9 +7,24 @@ Create an API token
 As a debusine user
 ------------------
 
-If you have regular user access to debusine, you need to connect to the web
-interface, authenticate yourself, click on "Tokens" on your user menu at
-the top right of the page, then follow the instructions to create a new token.
+If you have regular user access to debusine, you can generate your own token.
+
+Automatic enrollment
+~~~~~~~~~~~~~~~~~~~~
+
+With ``debusine-client`` version 0.10.0 or newer, you can run ``debusine
+setup``.  If the server is one of those listed, you can select its number;
+otherwise, select "new" and enter its name or URL.  Then select "save" and
+follow the prompts to confirm registration.
+
+Manual generation
+~~~~~~~~~~~~~~~~~
+
+With older versions of ``debusine-client``, you need to connect to the web
+interface of your debusine instance (e.g. ``http://debusine.internal/`` or
+https://debusine.debian.net/), authenticate yourself, click on "Tokens" on
+your user menu at the top right of the page, then follow the instructions to
+create a new token.
 
 You can enter a comment to document the expected use of the token and
 decide if you want to enable it immediately or not. After submission,
@@ -20,7 +35,7 @@ As a debusine administrator
 ---------------------------
 
 If you are a debusine administrator, then you can rely on the
-ref:`debusine-admin <debusine-admin-cli>` command to create a new token
+:ref:`debusine-admin <debusine-admin-cli>` command to create a new token
 for any user:
 
 .. code-block:: console

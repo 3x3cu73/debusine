@@ -20,8 +20,10 @@ of the requests.
 Initial setup
 -------------
 
-The debusine client needs the Debusine server URL and an enabled token for the
-server (see :ref:`create-api-token`).
+The debusine client needs the Debusine server URL and an enabled token for
+the server (see :ref:`create-api-token`).  With ``debusine-client`` version
+0.10.0 or newer, ``debusine setup`` will create this for you.  Otherwise,
+you can create it manually as follows:
 
   #. Create the directory for the ``config.ini`` file:
 
