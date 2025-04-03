@@ -70,6 +70,16 @@
         <h2>Validation error</h2>
         <pre><code>{{ validation_error }}</code></pre>
     {% endif %}
+    {% if work_request.output_data.errors %}
+        <h2>Errors</h2>
+        <ul id="errors">
+            {% for error in work_request.output_data.errors %}
+                <li>
+                    <pre><code>{{ error.message }}</code></pre>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
     <div id="metadata" class="card mb-2">
         {% if task_data_configured %}
             <div class="card-header">

@@ -49,6 +49,8 @@ from debusine.tasks.models import (
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     NoopData,
+    OutputData,
+    OutputDataError,
     SystemBootstrapRepository,
     TaskTypes,
 )
@@ -352,6 +354,35 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             [item.content for item in sidebar if item.label == "Duration"],
             ["10\xa0minutes"],
         )
+
+    def test_get_work_request_no_output_data_errors(self) -> None:
+        """If the work request has no output data errors, they are not shown."""
+        response = self.client.get(self.work_request.get_absolute_url())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//ul[@id='errors']"))
+        self.assertNotContains(response, "<h2>Errors</h2>")
+
+    def test_get_work_request_output_data_errors(self) -> None:
+        """If the work request has output data errors, they are shown."""
+        self.work_request.result = WorkRequest.Results.ERROR
+        self.work_request.output_data = OutputData(
+            errors=[
+                OutputDataError(message="One error", code=""),
+                OutputDataError(message="Another error", code=""),
+            ]
+        )
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        errors = tree.xpath("//ul[@id='errors']")[0]
+        self.assertEqual(len(errors.li), 2)
+        self.assertTextContentEqual(errors.li[0], "One error")
+        self.assertTextContentEqual(errors.li[1], "Another error")
 
     @context.disable_permission_checks()
     def make_work_request_lintian(self, work_request: WorkRequest) -> None:
