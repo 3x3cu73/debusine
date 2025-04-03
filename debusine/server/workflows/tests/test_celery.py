@@ -15,8 +15,8 @@ from unittest import mock
 from django.db import connections
 
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.base import WorkflowRunError
 from debusine.server.workflows.celery import run_workflow_task
+from debusine.tasks.models import OutputData, OutputDataError
 from debusine.test.django import TestCase, TransactionTestCase
 
 
@@ -38,26 +38,39 @@ class RunWorkflowTaskTests(TestCase):
         self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
 
     def test_not_running(self) -> None:
-        """The Celery task fails if the work request is not running."""
+        """The Celery task returns False if the work request is not running."""
         wr = self.playground.create_workflow(task_name="noop")
 
         with self.assertLogsContains(
             f"Error running work request Workflow/noop ({wr.id}): "
-            f"work request is in status pending, not running",
+            f"Work request is in status pending, not running",
             logger="debusine.server.workflows.base",
             level=logging.WARNING,
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, WorkflowRunError)
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
+        wr.refresh_from_db()
+        self.assertIsNotNone(wr.completed_at)
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
         self.assertEqual(
-            result.result.message,
-            "work request is in status pending, not running",
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=(
+                            "Work request is in status pending, not running"
+                        ),
+                        code="wrong-status",
+                    )
+                ]
+            ),
         )
 
     def test_sub_workflow(self) -> None:
-        """The Celery task fails if given a sub-workflow."""
+        """The Celery task returns False if given a sub-workflow."""
         root_wr = self.playground.create_workflow(task_name="noop")
         sub_wr = self.playground.create_workflow(
             task_name="noop", parent=root_wr
@@ -65,7 +78,7 @@ class RunWorkflowTaskTests(TestCase):
         sub_wr.mark_running()
 
         with self.assertLogsContains(
-            f"Error running work request Workflow/noop ({sub_wr.id}): must be "
+            f"Error running work request Workflow/noop ({sub_wr.id}): Must be "
             f"populated by its parent workflow instead",
             logger="debusine.server.workflows.celery",
             level=logging.ERROR,
@@ -79,6 +92,19 @@ class RunWorkflowTaskTests(TestCase):
         self.assertIsNotNone(sub_wr.completed_at)
         self.assertEqual(sub_wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(sub_wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            sub_wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=(
+                            "Must be populated by its parent workflow instead"
+                        ),
+                        code="non-root-workflow",
+                    )
+                ]
+            ),
+        )
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""

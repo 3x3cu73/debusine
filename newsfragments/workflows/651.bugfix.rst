@@ -1,0 +1,1 @@
+Record orchestrator errors in ``WorkRequest.output_data``.

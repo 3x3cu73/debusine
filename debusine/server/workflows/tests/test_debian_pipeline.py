@@ -487,7 +487,7 @@ class DebianPipelineWorkflowTests(TestCase):
     ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
         msg = (
-            'orchestrator failed: "make_signed_source_purpose" must be '
+            'Orchestrator failed: "make_signed_source_purpose" must be '
             'set when signing the source'
         )
         with self.assertRaisesRegex(WorkflowRunError, msg):
@@ -505,7 +505,7 @@ class DebianPipelineWorkflowTests(TestCase):
     ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
         msg = (
-            'orchestrator failed: "make_signed_source_key" must be set '
+            'Orchestrator failed: "make_signed_source_key" must be set '
             'when signing the source'
         )
         with self.assertRaisesRegex(WorkflowRunError, msg):

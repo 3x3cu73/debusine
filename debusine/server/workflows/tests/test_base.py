@@ -141,7 +141,9 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             orchestrate_workflow(wr)
 
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -154,7 +156,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
-        expected_message = "failed to configure: 1 validation error"
+        expected_message = "Failed to configure: 1 validation error"
 
         with (
             mock.patch(
@@ -171,9 +173,9 @@ class OrchestrateWorkflowTests(TestCase):
             orchestrate_workflow(wr)
 
         mock_noop_callback.assert_not_called()
-        self.assertEqual(len(raised.exception.args), 2)
-        self.assertEqual(raised.exception.args[0], wr)
-        self.assertTrue(raised.exception.args[1].startswith(expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertTrue(raised.exception.message.startswith(expected_message))
+        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -206,13 +208,15 @@ class OrchestrateWorkflowTests(TestCase):
             f"Task data: {parent.task_data} Error: Boom",
             "\n".join(log.output),
         )
-        expected_message = "failed to compute dynamic data"
+        expected_message = "Failed to compute dynamic data"
         self.assertIn(
             f"Error running work request Internal/workflow ({wr.id}): "
             f"{expected_message}",
             "\n".join(log.output),
         )
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "dynamic-data-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -223,7 +227,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
-        expected_message = "orchestrator failed: Boom"
+        expected_message = "Orchestrator failed: Boom"
 
         with (
             mock.patch(
@@ -241,7 +245,9 @@ class OrchestrateWorkflowTests(TestCase):
             orchestrate_workflow(wr)
 
         mock_noop_callback.assert_called_once_with(wr)
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "orchestrator-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -321,7 +327,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr.task_data = {"nonsense": ""}
         wr.save()
         wr.mark_running()
-        expected_message = "failed to configure: 1 validation error"
+        expected_message = "Failed to configure: 1 validation error"
 
         with (
             mock.patch(
@@ -338,9 +344,9 @@ class OrchestrateWorkflowTests(TestCase):
             orchestrate_workflow(wr)
 
         mock_noop_populate.assert_not_called()
-        self.assertEqual(len(raised.exception.args), 2)
-        self.assertEqual(raised.exception.args[0], wr)
-        self.assertTrue(raised.exception.args[1].startswith(expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertTrue(raised.exception.message.startswith(expected_message))
+        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -371,13 +377,15 @@ class OrchestrateWorkflowTests(TestCase):
             f"Task data: {wr.task_data} Error: Boom",
             "\n".join(log.output),
         )
-        expected_message = "failed to compute dynamic data"
+        expected_message = "Failed to compute dynamic data"
         self.assertIn(
             f"Error running work request Workflow/noop ({wr.id}): "
             f"{expected_message}",
             "\n".join(log.output),
         )
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "dynamic-data-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -386,7 +394,7 @@ class OrchestrateWorkflowTests(TestCase):
         """A workflow that fails is logged."""
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
-        expected_message = "orchestrator failed: Boom"
+        expected_message = "Orchestrator failed: Boom"
 
         with (
             mock.patch(
@@ -404,7 +412,9 @@ class OrchestrateWorkflowTests(TestCase):
             orchestrate_workflow(wr)
 
         mock_noop_populate.assert_called_once_with()
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "orchestrator-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
@@ -436,7 +446,7 @@ class OrchestrateWorkflowTests(TestCase):
     def test_wrong_task_type(self) -> None:
         """Attempts to orchestrate non-workflows are logged."""
         wr = self.playground.create_work_request()
-        expected_message = "does not have a workflow orchestrator"
+        expected_message = "Does not have a workflow orchestrator"
 
         with (
             self.assertLogsContains(
@@ -449,7 +459,9 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             orchestrate_workflow(wr)
 
-        self.assertEqual(raised.exception.args, (wr, expected_message))
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)

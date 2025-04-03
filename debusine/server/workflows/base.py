@@ -50,6 +50,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     LookupMultiple,
     LookupSingle,
+    OutputData,
+    OutputDataError,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -68,10 +70,13 @@ class WorkflowValidationError(Exception):
 class WorkflowRunError(Exception):
     """Running a workflow orchestrator or callback failed."""
 
-    def __init__(self, work_request: WorkRequest, message: str) -> None:
+    def __init__(
+        self, work_request: WorkRequest, message: str, code: str
+    ) -> None:
         """Construct the exception."""
         self.work_request = work_request
         self.message = message
+        self.code = code
 
 
 class ArtifactHasNoArchitecture(Exception):
@@ -392,24 +397,32 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 try:
                     orchestrator = work_request.get_task()
                 except InternalTaskError as exc:
-                    raise WorkflowRunError(work_request, str(exc)) from exc
+                    raise WorkflowRunError(
+                        work_request, str(exc), "configure-failed"
+                    ) from exc
                 except TaskConfigError as exc:
                     raise WorkflowRunError(
-                        work_request, f"failed to configure: {exc}"
+                        work_request,
+                        f"Failed to configure: {exc}",
+                        "configure-failed",
                     ) from exc
                 else:
                     assert isinstance(orchestrator, Workflow)
 
             case _:
                 raise WorkflowRunError(
-                    work_request, "does not have a workflow orchestrator"
+                    work_request,
+                    "Does not have a workflow orchestrator",
+                    "configure-failed",
                 )
 
         if not orchestrator.ensure_dynamic_data(
             TaskDatabase(orchestrator.work_request)
         ):
             raise WorkflowRunError(
-                work_request, "failed to compute dynamic data"
+                work_request,
+                "Failed to compute dynamic data",
+                "dynamic-data-failed",
             )
 
         match (work_request.task_type, work_request.task_name):
@@ -418,7 +431,9 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     orchestrator.callback(work_request)
                 except Exception as exc:
                     raise WorkflowRunError(
-                        work_request, f"orchestrator failed: {exc}"
+                        work_request,
+                        f"Orchestrator failed: {exc}",
+                        "orchestrator-failed",
                     ) from exc
 
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
@@ -434,15 +449,18 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     case _:
                         raise WorkflowRunError(
                             work_request,
-                            f"work request is in status {work_request.status}, "
+                            f"Work request is in status {work_request.status}, "
                             f"not running",
+                            "wrong-status",
                         )
 
                 try:
                     orchestrator.populate()
                 except Exception as exc:
                     raise WorkflowRunError(
-                        work_request, f"orchestrator failed: {exc}"
+                        work_request,
+                        f"Orchestrator failed: {exc}",
+                        "orchestrator-failed",
                     ) from exc
 
                 if work_request.children.exists():
@@ -468,5 +486,10 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
             exc.work_request.id,
             exc.message,
         )
-        work_request.mark_completed(WorkRequest.Results.ERROR)
+        work_request.mark_completed(
+            WorkRequest.Results.ERROR,
+            output_data=OutputData(
+                errors=[OutputDataError(message=exc.message, code=exc.code)]
+            ),
+        )
         raise
