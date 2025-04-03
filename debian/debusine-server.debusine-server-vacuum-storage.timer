@@ -2,7 +2,7 @@
 Description=Regular Debusine storage maintenance
 
 [Timer]
-# Deliberately offset from debusine-server-artifacts-cleanup.timer.
+# Deliberately offset from debusine-server-delete-expired.timer.
 OnCalendar=*-*-* 02:00:00
 
 [Install]
