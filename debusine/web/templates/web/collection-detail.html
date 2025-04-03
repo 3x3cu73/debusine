@@ -7,7 +7,7 @@
 {% block content %}
     <h1>{{ collection.name }}@{{ collection.category }} collection</h1>
     <h2>Details</h2>
-    <table class="table table-hover">
+    <table class="table table-hover" id="collection-details-table">
         <tbody>
             <tr>
                 <th>Full history retention period (days)</th>
@@ -19,7 +19,7 @@
             </tr>
             <tr>
                 <th>Retains artifacts</th>
-                <td>{{ collection.retains_artifacts }}</td>
+                <td>{{ collection.get_retains_artifacts_display }}</td>
             </tr>
             {% if collection.workflow %}
                 <tr>
