@@ -465,6 +465,10 @@ class UploadFileView(BaseAPIView):
                     f"Received: {hash_digest.hex()}"
                 ),
                 status_code=status.HTTP_409_CONFLICT,
+                # Don't roll back; the caller wants to delete the FileUpload
+                # in this case, and we haven't made any other database
+                # changes yet.
+                rollback_transaction=False,
             )
 
         scope = file_in_artifact.artifact.workspace.scope

@@ -13,7 +13,6 @@ import itertools
 import logging
 from typing import Any
 
-from django.db import transaction
 from django.http import Http404
 from django.http.response import HttpResponseBase
 from rest_framework import status
@@ -202,7 +201,6 @@ class WorkRequestView(
         try:
             w.get_task().compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
-            transaction.set_rollback(True)
             raise DebusineAPIException(
                 title=(
                     "Cannot create work request: error computing dynamic data"
