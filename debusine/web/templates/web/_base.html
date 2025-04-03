@@ -269,15 +269,19 @@
         <div id="beta-stamp">BETA</div>
         {% block tail_js %}
             <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
-            <script src="{% static "web/js/debusine.js" %}"></script>
-            <script>
-            (function() {
+            <script type="importmap">
+            {
+                "imports": {
+                    "debusine": "{% static "web/js/debusine.js" %}"
+                }
+            }
+            </script>
+            <script type="module">
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
                 let toast = new bootstrap.Toast(toastEl, {autohide:false});
                 toast.show()
             })
-            })()
             </script>
         {% endblock %}
     </body>

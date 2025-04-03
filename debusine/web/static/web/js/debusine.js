@@ -1,6 +1,3 @@
-(function() {
-"use strict";
-
 /**
  * Generate a self-closed notification using Bootstrap toasts
  *
@@ -8,7 +5,7 @@
  * :param close_button: Whether to show a close button
  * :param delay: Delay in milliseconds after which the notification disappears.
  */
-function toast_notify({message, close_button=true, delay=2000})
+export function toast_notify({message, close_button=true, delay=2000})
 {
     let main_toast_container = document.getElementById("user-message-container").children[0];
 
@@ -39,8 +36,9 @@ function toast_notify({message, close_button=true, delay=2000})
         close_button.attributes["data-bs-dismiss"] = "toast";
         close_button.attributes["aria-label"] = "Close";
         dflex.append(close_button);
-    } else
+    } else {
         toast.append(toast_body);
+    }
 
     main_toast_container.append(toast);
 
@@ -54,9 +52,3 @@ function toast_notify({message, close_button=true, delay=2000})
     });
     bs_toast.show();
 }
-
-if (window.debusine === undefined)
-    window.debusine = {};
-window.debusine.toast_notify = toast_notify;
-
-})();
