@@ -64,7 +64,7 @@ have at least the "contributor" role.
 If you're using your own instance, then the default workspace (``System``) is
 fine.  Otherwise, you will need to add appropriate ``--workspace`` options to
 the commands below.  For example, on debusine.debian.net, Debian developers may
-use ``--workspace developer`` (see https://wiki.debian.org/DebusineDebianNet
+use ``--workspace developers`` (see https://wiki.debian.org/DebusineDebianNet
 for more details).
 
 Create an artifact by uploading a source package
