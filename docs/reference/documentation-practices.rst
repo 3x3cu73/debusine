@@ -16,4 +16,4 @@ Debian bookworm to install..."`.
 
 For explanations and reference use impersonal and passive forms. For example
 `"Debian bookworm can be used..."`, "Execution of the command results in..."`,
-`"The command outputs..."` or `"Output is procued by the command"`.
+`"The command outputs..."` or `"Output is produced by the command"`.

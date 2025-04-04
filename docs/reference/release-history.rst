@@ -341,7 +341,7 @@ Features
   If run on the server, it should be able to automatically configure itself.
   It provides three graphs.
   The workrequest queue length is graphed by type and by worker architecture.
-  The third graph showes the number of registered, connected and busy workers.
+  The third graph shows the number of registered, connected and busy workers.
 
 
 Bug Fixes

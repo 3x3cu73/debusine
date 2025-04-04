@@ -36,9 +36,9 @@ will run. This can be used to ensure that the assigned worker:
 Execution environment
 ---------------------
 
-Debusine supports multiple different virtualisation backends to execute
+Debusine supports multiple different virtualization backends to execute
 ``Worker`` tasks, from lightweight containers (e.g. ``unshare``) to VMs
-(e.g. ``incus-vm``). Some tasks let you control the virtualisation
+(e.g. ``incus-vm``). Some tasks let you control the virtualization
 backend to use through the ``backend`` parameter (in ``task_data``).
 
 The currently supported backends are:
