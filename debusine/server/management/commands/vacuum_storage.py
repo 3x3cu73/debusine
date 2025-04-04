@@ -14,12 +14,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, NoReturn
 
+from django.conf import settings
 from django.core.management import CommandParser
 from django.db import transaction
 from django.db.models import F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from debusine.db.models import (
+    Artifact,
     File,
     FileInStore,
     FileStore,
@@ -28,7 +30,6 @@ from debusine.db.models import (
     Scope,
 )
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.project import settings
 from debusine.server.file_backend.interface import FileBackendEntryInterface
 
 
@@ -53,7 +54,7 @@ class Command(DebusineBaseCommand):
         self._delete_empty_directories_in_the_store_directory(dry_run=dry_run)
         storage_policies_correct = self._apply_storage_policies(dry_run=dry_run)
         with transaction.atomic():
-            self._delete_unfinished_uploads(dry_run=dry_run)
+            self._delete_incomplete_old_artifacts(dry_run=dry_run)
         with transaction.atomic():
             self._delete_orphan_files_from_upload_directory(dry_run=dry_run)
         with transaction.atomic():
@@ -511,22 +512,32 @@ class Command(DebusineBaseCommand):
 
         return ok
 
-    def _delete_unfinished_uploads(self, *, dry_run: bool) -> None:
-        """Delete from DB and disk uploads that started more than 1 day ago."""
-        self.print_verbose("Checking unfinished file uploads")
+    def _delete_incomplete_old_artifacts(self, *, dry_run: bool) -> None:
+        """Delete artifacts that are incomplete and created > 1 day ago."""
+        self.print_verbose("Checking incomplete artifacts")
 
         one_day_ago = timezone.now() - timedelta(days=1)
 
-        old_file_uploads = FileUpload.objects.filter(
-            last_activity_at__lt=one_day_ago
+        to_delete = (
+            Artifact.objects.filter(created_at__lt=one_day_ago)
+            .annotate_complete()
+            .filter(complete=False)
+            .prefetch_related("fileinartifact_set")
         )
 
-        for file_upload in old_file_uploads:
-            if not dry_run:
-                file_upload.delete()
-                Path(file_upload.path).unlink(missing_ok=True)
+        for artifact in to_delete:
+            for file_in_artifact in artifact.fileinartifact_set.all():
+                if not dry_run:
+                    if hasattr(file_in_artifact, "fileupload"):
+                        file_in_artifact.fileupload.delete()
 
-            self.print_verbose(f"Deleted unfinished upload {file_upload}")
+                    file_in_artifact.delete()
+
+            artifact_id = artifact.id
+            if not dry_run:
+                artifact.delete()
+
+            self.print_verbose(f"Deleted incomplete artifact {artifact_id}")
 
     def _delete_orphan_files_from_upload_directory(
         self, *, dry_run: bool
@@ -539,11 +550,9 @@ class Command(DebusineBaseCommand):
             filters=[self._path_older_than_one_day],
         )
 
-        debusine_upload_directory = Path(settings.DEBUSINE_UPLOAD_DIRECTORY)
-
         paths_in_db = set()
-        for path in FileUpload.objects.all().values_list("path", flat=True):
-            paths_in_db.add(debusine_upload_directory / path)
+        for file_upload in FileUpload.objects.all():
+            paths_in_db.add(file_upload.absolute_file_path())
 
         files_to_remove = paths_in_disk - paths_in_db
 
@@ -600,15 +609,10 @@ class Command(DebusineBaseCommand):
 
         files_in_disk = self._list_directory(settings.DEBUSINE_UPLOAD_DIRECTORY)
 
-        files_in_db = set()
-        for file_in_db in (
-            FileUpload.objects.all()
-            .order_by("path")
-            .values_list("path", flat=True)
-        ):
-            files_in_db.add(
-                Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / file_in_db
-            )
+        files_in_db = {
+            file_upload.absolute_file_path()
+            for file_upload in FileUpload.objects.all()
+        }
 
         orphan_files = files_in_db - files_in_disk
 
