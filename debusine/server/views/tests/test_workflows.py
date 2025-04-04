@@ -856,9 +856,10 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_nonexistent_template(self) -> None:
         """The view returns HTTP 404 if the workflow template does not exist."""
-        response = self.post_workflow(
-            {"template_name": "test", "task_data": {}}
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {"template_name": "test", "task_data": {}}
+            )
 
         self.assertResponseProblem(
             response,
@@ -870,9 +871,10 @@ class WorkflowViewTests(TestCase):
         """Creating a workflow validates task data."""
         self.playground.create_workflow_template(name="noop", task_name="noop")
 
-        response = self.post_workflow(
-            {"template_name": "noop", "task_data": {"nonexistent": True}}
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {"template_name": "noop", "task_data": {"nonexistent": True}}
+            )
 
         self.assertResponseProblem(
             response,
@@ -891,16 +893,17 @@ class WorkflowViewTests(TestCase):
             category=ArtifactCategory.TEST
         )
 
-        response = self.post_workflow(
-            {
-                "template_name": "sbuild",
-                "task_data": {
-                    "input": {"source_artifact": artifact.id},
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["amd64"],
-                },
-            }
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {
+                    "template_name": "sbuild",
+                    "task_data": {
+                        "input": {"source_artifact": artifact.id},
+                        "target_distribution": "debian:bookworm",
+                        "architectures": ["amd64"],
+                    },
+                }
+            )
 
         self.assertResponseProblem(
             response,
@@ -966,14 +969,15 @@ class WorkflowViewTests(TestCase):
             self.assertEqual(workflow.workspace, workspace)
             self.assertEqual(workflow.task_data["architectures"], architectures)
 
-        response = self.post_workflow(
-            {
-                "template_name": "test",
-                "workspace": "common-name",
-                "task_data": task_data,
-            },
-            scope=scope3.name,
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {
+                    "template_name": "test",
+                    "workspace": "common-name",
+                    "task_data": task_data,
+                },
+                scope=scope3.name,
+            )
         self.assertResponseProblem(
             response,
             "Workspace not found",
@@ -985,9 +989,10 @@ class WorkflowViewTests(TestCase):
         """POST with no workspace in a scope without a default workspace."""
         scope = self.playground.get_or_create_scope("empty-scope")
 
-        response = self.post_workflow(
-            {"template_name": "test"}, scope=scope.name
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {"template_name": "test"}, scope=scope.name
+            )
 
         self.assertResponseProblem(
             response,
@@ -1004,10 +1009,11 @@ class WorkflowViewTests(TestCase):
             name="test", task_name="noop", workspace=private_workspace
         )
 
-        response = self.post_workflow(
-            {"template_name": "test", "workspace": private_workspace.name},
-            scope=private_workspace.scope.name,
-        )
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_workflow(
+                {"template_name": "test", "workspace": private_workspace.name},
+                scope=private_workspace.scope.name,
+            )
 
         self.assertResponseProblem(
             response,

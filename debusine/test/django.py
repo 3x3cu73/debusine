@@ -478,6 +478,19 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                     print(f"* {error}", file=buf)
                 self.fail(buf.getvalue())
 
+    @contextlib.contextmanager
+    def assert_model_count_unchanged(
+        self, model_cls: type[Model]
+    ) -> Generator[None, None, None]:
+        """Context manager to assert count of rows in a model is unchanged."""
+        initial_count = getattr(model_cls, "objects").count()
+        try:
+            yield
+        finally:
+            self.assertEqual(
+                getattr(model_cls, "objects").count(), initial_count
+            )
+
 
 class PlaygroundTestCase(BaseDjangoTestCase):
     """

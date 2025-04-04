@@ -11,8 +11,6 @@
 
 import re
 from base64 import b64encode
-from collections.abc import Generator
-from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, ClassVar
 from unittest import mock
@@ -587,7 +585,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             )
             self.verify_post_success(workspace=workspace)
 
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(
                 {"workspace": workspace1.name, "task_name": "noop"},
                 scope=scope3.name,
@@ -604,7 +602,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         assert self.worker_01.token is not None
         scope = self.playground.get_or_create_scope("empty-scope")
 
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(
                 {"task_name": "noop"}, scope=scope.name
             )
@@ -619,7 +617,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_unauthorized(self) -> None:
         """POST without the right permission returns 403."""
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests({"task_name": "noop"})
 
         self.assertResponseProblem(
@@ -638,7 +636,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -656,7 +654,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -691,7 +689,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         response = self.post_work_requests(work_request_serialized)
 
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             self.assertResponseProblem(
                 response,
                 "Cannot deserialize work request",
@@ -715,7 +713,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ]
             },
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -728,7 +726,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_invalid": []},
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -743,7 +741,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_failure": [{"channel": "my-changes"}]},
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -772,7 +770,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 "environment": "NON-EXISTING/match:codename=trixie",
             },
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -798,7 +796,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ]
             },
         }
-        with self.assert_work_request_count_unchanged():
+        with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
@@ -1193,17 +1191,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "Cannot deserialize work request update",
             validation_errors_pattern="Invalid fields: priority_base",
         )
-
-    @contextmanager
-    def assert_work_request_count_unchanged(
-        self,
-    ) -> Generator[None, None, None]:
-        """Context manager to assert count of WorkRequests is unchanged."""
-        initial_count = WorkRequest.objects.count()
-        try:
-            yield
-        finally:
-            self.assertEqual(WorkRequest.objects.count(), initial_count)
 
 
 class WorkRequestRetryViewTests(TestCase):

@@ -1,0 +1,1 @@
+Don't create a workflow if its input validation fails.
