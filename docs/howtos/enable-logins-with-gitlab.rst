@@ -20,7 +20,7 @@ In your local settings:
 
 .. code-block:: python3
 
-    from debusine.project.utils import read_secret_key
+    from debusine.project.project_utils import read_secret_key
     from debusine.server.signon import providers
 
     SIGNON_PROVIDERS = [
