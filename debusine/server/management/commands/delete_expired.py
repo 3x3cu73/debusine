@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to delete expired artifacts."""
+"""debusine-admin command to delete expired objects."""
 
 import contextlib
 import io

@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily cleanup of Debusine expired or unused artifacts
+Description=Daily cleanup of Debusine expired or unused objects
 
 [Timer]
 OnCalendar=daily
