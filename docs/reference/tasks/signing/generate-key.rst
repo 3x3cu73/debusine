@@ -15,6 +15,11 @@ The ``task_data`` for this task may contain the following keys:
 
 The output will be provided as a :ref:`debusine:signing-key
 <asset-signing-key>` asset.
+You can find the output asset with the debusine client:
+
+.. code-block:: console
+
+    $ debusine list-assets --work-request $work_request_id
 
 .. todo::
 
