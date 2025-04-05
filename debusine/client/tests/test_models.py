@@ -9,6 +9,7 @@
 
 """Test for the main entry point of debusine."""
 
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -22,6 +23,9 @@ from debusine.client.models import (
     ArtifactCreateRequest,
     AssetResponse,
     AssetsResponse,
+    EnrollConfirmPayload,
+    EnrollOutcome,
+    EnrollPayload,
     FileRequest,
     FilesRequestType,
     LookupMultipleResponse,
@@ -376,3 +380,175 @@ class AssetsResponsesTest(TestCase):
             ]
         )
         self.assertEqual(len(list(responses)), 1)
+
+
+class EnrollPayloadTest(TestCase):
+    """Test for :py:class:`EnrollPayload`."""
+
+    def test_invalid_nonces(self) -> None:
+        """Invalid nonces are caught."""
+        for nonce in (
+            # Too short
+            "",
+            "a",
+            "a" * 7,
+            # Too long
+            "a" * 65,
+            "a" * 128,
+            # Path components
+            "/foo/bar",
+            "../foobar",
+            # Query strings
+            "?mischief",
+            # Phrases
+            "foo bar baz",
+        ):
+            with (
+                self.subTest(nonce=nonce),
+                self.assertRaisesRegex(ValueError, "Nonce is malformed"),
+            ):
+                EnrollPayload(
+                    nonce=nonce,
+                    challenge="correct horse battery staple",
+                    hostname="hostname",
+                    scope="scope",
+                )
+
+    def test_valid_nonces(self) -> None:
+        """Acceptable nonces."""
+        # The character set used by secrets.token_urlsafe should be accepted
+        for nonce in (
+            # Between 8 and 64 characters
+            "a" * 8,
+            "a" * 64,
+            # Letters (upper and lowercase)
+            "ABCDefgh",
+            # Numbers
+            "12345678",
+            # Underscores and dashes
+            "_-_-_-_-",
+        ):
+            with self.subTest(nonce=nonce):
+                payload = EnrollPayload(
+                    nonce=nonce,
+                    challenge="correct horse battery staple",
+                    hostname="hostnmame",
+                    scope="scope",
+                )
+                self.assertEqual(payload.nonce, nonce)
+
+    def test_invalid_challenges(self) -> None:
+        """Invalid challenges are caught."""
+        for challenge in (
+            # Empty string
+            "",
+            # Blank string
+            " " * 16,
+            "\t" * 16,
+            "\n" * 16,
+            # Nonwords
+            "...... ..... .....",
+            # Short words
+            "a b c d e",
+            "foo bar baz",
+            # At least 3 words
+            "wibble",
+            "wibble wobble",
+            # Maximum 8 words
+            "first second third fourth fifth sixth seventh eight ninth",
+            # Words of up to 10 characters
+            f"{'a' * 11} {'a' * 11} {'a' * 11}",
+            # Non-ASCII letters
+            "ÆØÅ àéíòùý",
+            # HTML
+            "<blink>Don't blink</blink>",
+        ):
+            with (
+                self.subTest(challenge=challenge),
+                self.assertRaisesRegex(ValueError, "Challenge is malformed"),
+            ):
+                EnrollPayload(
+                    nonce="12345678",
+                    challenge=challenge,
+                    hostname="hostname",
+                    scope="scope",
+                )
+
+    def test_valid_challenges(self) -> None:
+        """Acceptable challenges."""
+        for challenge in (
+            # Words of at least 4 letters
+            "ciao ciao ciao",
+            # At least 3 words
+            "wibble wabble wobble wubble",
+            # Up to 8 words
+            "first second third fourth fifth sixth seventh eight",
+            # Words of up to 10 characters
+            f"{'a' * 8} {'a' * 9} {'a' * 10}",
+            # XKCD passwords
+            "correct horse battery staple",
+        ):
+            with self.subTest(challenge=challenge):
+                payload = EnrollPayload(
+                    nonce="12345678",
+                    challenge=challenge,
+                    hostname="hostname",
+                    scope="scope",
+                )
+                self.assertEqual(payload.challenge, challenge)
+
+
+class EnrollConfirmPayloadTest(TestCase):
+    """Test for :py:class:`EnrollConfirmPayload`."""
+
+    def test_invalid_tokens(self) -> None:
+        """Invalid tokens are caught."""
+        for token in (
+            # Too short
+            "",
+            "a",
+            "a" * 7,
+            # Too long
+            "a" * 65,
+            "a" * 128,
+            # Path components
+            "/foo/bar",
+            "../foobar",
+            # Query strings
+            "?mischief",
+            # Phrases
+            "foo bar baz",
+            # Blank string
+            " " * 16,
+            "\t" * 16,
+            "\n" * 16,
+            # Only letters and numbers
+            "................",
+            "wibble wobble",
+            "ÆØÅ àéíòùý",
+            "<blink>Don't blink</blink>",
+        ):
+            with (
+                self.subTest(token=token),
+                self.assertRaisesRegex(ValueError, "Token is malformed"),
+            ):
+                EnrollConfirmPayload(outcome=EnrollOutcome.CONFIRM, token=token)
+
+    def test_valid_tokens(self) -> None:
+        """Acceptable tokens."""
+        for token in (
+            # Output of token_hex
+            secrets.token_hex(32),
+            # Between 8 and 64 characters
+            "a" * 8,
+            "a" * 64,
+            # Letters (upper and lowercase)
+            "ABCDefgh",
+            # Numbers
+            "12345678",
+        ):
+            with self.subTest(token=token):
+                payload = EnrollConfirmPayload(
+                    outcome=EnrollOutcome.CONFIRM, token=token
+                )
+                self.assertEqual(payload.token, token)

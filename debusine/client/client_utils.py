@@ -12,8 +12,11 @@
 import hashlib
 import logging
 import os
-from collections.abc import Generator, Iterable
+import re
+import sys
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, TypeAlias, Union
@@ -23,6 +26,13 @@ import requests
 from debian.deb822 import Changes, Deb822, Dsc
 from requests_file import FileAdapter
 
+from debusine.artifacts import (
+    BinaryPackage,
+    BinaryPackages,
+    LocalArtifact,
+    SourcePackage,
+    Upload,
+)
 from debusine.client import exceptions
 
 SOURCE_PACKAGE_HASHES = ("sha256", "sha1", "md5")
@@ -257,3 +267,90 @@ def get_debian_package(path: str) -> Generator[Path, None, None]:
             yield work_path / os.path.basename(parsed.path)
     else:
         raise ValueError(f"Not a supported URL scheme: {path}")
+
+
+def prepare_changes_for_upload(changes: Path) -> list[LocalArtifact[Any]]:
+    """Prepare artifacts to upload based on a ``.changes`` file."""
+    with changes.open("rb") as f:
+        parsed = Changes(f)
+    architectures = parsed["Architecture"].split()
+    artifact_factories: list[Callable[[], LocalArtifact[Any]]] = []
+    for architecture in architectures:
+        if architecture == "source":
+            dscs = [
+                file["name"]
+                for file in parsed["Files"]
+                if file["name"].endswith(".dsc")
+            ]
+            if len(dscs) != 1:
+                print(
+                    f"Expecting exactly 1 .dsc in source package, "
+                    f"found {len(dscs)}",
+                    file=sys.stderr,
+                )
+                raise SystemExit(3)
+            artifact_factories.append(
+                partial(prepare_dsc_for_upload, changes.parent / dscs[0])
+            )
+        else:
+            debs = [
+                changes.parent / file["name"]
+                for file in parsed["Files"]
+                if file["name"].endswith(
+                    (
+                        f"_{architecture}.deb",
+                        f"_{architecture}.udeb",
+                    )
+                )
+            ]
+            if len(debs) < 1:
+                print(
+                    "Expecting at least one .deb per arch in binary packages",
+                    file=sys.stderr,
+                )
+                raise SystemExit(3)
+
+            srcpkg_name = parsed["Source"]
+            srcpkg_version = parsed["Version"]
+            m = re.match(r"^(?P<name>\S+) \((?P<version>\S+)\)$", srcpkg_name)
+            if m:
+                srcpkg_name = m.group("name")
+                srcpkg_version = m.group("version")
+
+            # Create artifacts for each individual .deb.
+            for deb in debs:
+                artifact_factories.append(partial(prepare_deb_for_upload, deb))
+            # For convenience, also create a grouped artifact for all
+            # the .debs.
+            artifact_factories.append(
+                partial(
+                    BinaryPackages.create,
+                    srcpkg_name=srcpkg_name,
+                    srcpkg_version=srcpkg_version,
+                    version=parsed["Version"],
+                    architecture=architecture,
+                    files=debs,
+                )
+            )
+    artifacts: list[LocalArtifact[Any]] = [
+        Upload.create(changes_file=changes)
+    ] + [factory() for factory in artifact_factories]
+    return artifacts
+
+
+def prepare_dsc_for_upload(dsc: Path) -> SourcePackage:
+    """Prepare an artifact to upload based on a ``.dsc`` file."""
+    files = [dsc]
+    directory = dsc.parent
+    with dsc.open() as f:
+        parsed = Dsc(f)
+        name = parsed["source"]
+        version = parsed["version"]
+        for file in parsed["files"]:
+            files.append(directory / file["name"])
+    return SourcePackage.create(name=name, version=version, files=files)
+
+
+def prepare_deb_for_upload(deb: Path) -> BinaryPackage:
+    """Prepare an artifact to upload based on a ``.deb`` file."""
+    return BinaryPackage.create(file=deb)

@@ -14,12 +14,14 @@ This TaskDatabase extension is used when Task code is run server-side with
 database access.
 """
 
-from typing import TYPE_CHECKING, overload
+from collections.abc import Collection as AbcCollection
+from typing import overload
 
 from django.conf import settings
 
-from debusine.artifacts.models import CollectionCategory
-from debusine.client.models import LookupChildType
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import LookupChildType, RelationType
+from debusine.db.models.artifacts import Artifact
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
@@ -27,9 +29,6 @@ from debusine.tasks.server import (
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
-
-if TYPE_CHECKING:
-    from debusine.db.models.artifacts import Artifact
 
 
 class TaskDatabase(TaskDatabaseInterface):
@@ -128,6 +127,35 @@ class TaskDatabase(TaskDatabaseInterface):
                     default_category=default_category,
                     workflow_root=self.work_request.get_workflow_root(),
                     expect_type=LookupChildType.ARTIFACT,
+                )
+            ]
+        )
+
+    def find_related_artifacts(
+        self,
+        artifact_ids: AbcCollection[int],
+        target_category: ArtifactCategory,
+        relation_type: RelationType = RelationType.RELATES_TO,
+    ) -> MultipleArtifactInfo:
+        """
+        Find artifacts via relations.
+
+        For each of the artifacts in ``artifact_ids``, find all artifacts of
+        ``target_category`` that are related to the initial artifacts with a
+        relation of type ``relation_type``.
+
+        :param artifact_ids: The IDs of artifacts to start from.
+        :param target_category: The category of artifacts to find.
+        :param relation_type: The type of relation to follow.
+        :return: Information about each artifact.
+        """
+        return MultipleArtifactInfo(
+            [
+                self._make_artifact_info(artifact)
+                for artifact in Artifact.objects.filter(
+                    targeted_by__artifact__in=artifact_ids,
+                    category=target_category,
+                    targeted_by__type=relation_type,
                 )
             ]
         )

@@ -44,41 +44,10 @@ configure APT with one of the :ref:`supported package repositories
 
    $ sudo apt install debusine-client
 
-Now it's time to create yourself a :ref:`token <create-api-token>`
-that the client will use to connect to the server. For this open your
-web browser and visit the URL of your debusine instance
-(e.g. ``http://debusine.internal`` or
-https://debusine.debian.net). Then login with your user credentials
-(or with the salsa.debian.org authentication) and open the user menu
-(in the top right corner, or behind the "hamburger" menu) and click on
-the *Tokens* page.
-
-Click the link *create a new token* and input a comment describing the
-token's intended usage (for example "On my laptop") and click the *Create*
-button. You will receive the token, which you should copy before exiting
-the page as the token will only be shown once.
-
-Finally, we can create debusine-client's configuration file. It indicates
-the server URL and the token to use (please adjust the DEBUSINE_URL to
-match your specific case and paste the value of the token in the
-TOKEN variable):
-
-.. code-block:: console
-
-   $ DEBUSINE_URL="http://debusine.internal" # or DEBUSINE_URL="https://debusine.debian.net"
-   $ TOKEN="1e81fb5f00a489344ddfe4e34588c84d202a97ca87cc136d15d17cb3d1eb4e82"
-   $ DEBUSINE_FQDN=$(basename $DEBUSINE_URL)
-   $ SCOPE=debusine
-   $ mkdir -p ~/.config/debusine/client
-   $ cat >~/.config/debusine/client/config.ini <<END
-   [General]
-   default-server = $DEBUSINE_FQDN
-
-   [server:$DEBUSINE_FQDN]
-   api-url = $DEBUSINE_URL/api
-   scope = $SCOPE
-   token = $TOKEN
-   END
+Now it's time to create yourself a token that the client will use to connect to
+the server.  With ``debusine-client`` version 0.10.0 or newer, you can run
+``debusine setup`` and follow the prompts.  With older versions, see
+:ref:`create-api-token`.
 
 More information about the debusine command line interface is available
 in :ref:`debusine-cli`.
@@ -97,21 +66,16 @@ Otherwise, start by creating a :ref:`debian:environments
     $ sudo -u debusine-server debusine-admin create_collection \
         debian debian:environments </dev/null
 
-You'll also need to have the necessary permissions to create workflow
-templates.  We don't yet have a good interface for granting this permission, so
-for now you'll need to insert this into the database by hand:
+You'll also need to make yourself an owner of the default workspace in order
+to be allowed to create workflow templates in it.
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin shell
-    from django.contrib.auth import get_user_model
-    from django.contrib.auth.models import Permission
-    User = get_user_model()
-    user = User.objects.get(username="YOUR-USER-NAME")
-    permission = Permission.objects.get_by_natural_key(
-        "add_workflowtemplate", "db", "workflowtemplate"
-    )
-    user.user_permissions.add(permission)
+    $ sudo -u debusine-server debusine-admin group create debusine/Admins
+    $ sudo -u debusine-server debusine-admin workspace grant_role \
+        debusine/System owner Admins
+    $ sudo -u debusine-server debusine-admin group members debusine/Admins \
+        --add YOUR-USER-NAME
 
 Then create an :ref:`update_environments <workflow-update-environments>`
 workflow template and start it running:

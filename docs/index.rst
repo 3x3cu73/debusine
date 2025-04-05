@@ -46,6 +46,7 @@ If you are new to debusine, you will want to read
 
    howtos/set-up-debusine-client
    howtos/create-an-api-token
+   howtos/dput-ng
    howtos/index-admin
    howtos/contribute
    howtos/contribute-workflow

@@ -229,6 +229,18 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     tests that do depend on Django code.
     """
 
+    @classmethod
+    def setUpClass(cls) -> None:
+        """
+        Reset context before the TestCase initializes.
+
+        Context is likely to be accessed by class-level test case setup (like
+        ``setUpTestData``), and a context left over from a previous test will
+        interfere with that
+        """
+        context.reset()
+        super().setUpClass()
+
     def setUp(self) -> None:
         """Ensure test methods do not change the global scope."""
         super().setUp()

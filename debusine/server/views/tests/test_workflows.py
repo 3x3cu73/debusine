@@ -250,15 +250,17 @@ class WorkflowTemplateViewTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="You do not have permission to perform this action.",
+            f"{self.scenario.user} cannot configure workspace "
+            f"{default_workspace()}",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
     def test_post_success(self) -> None:
         """Create a new workflow template."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         task_data = {
             "target_distribution": "debian:bookworm",
@@ -284,13 +286,13 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self) -> None:
         """Create a new workflow template in a non-default workspace."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
-        )
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(
                 name="test-workspace", public=True
             )
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
         task_data = {"target_distribution": "debian:bookworm"}
 
         response = self.post_workflow_template(
@@ -312,9 +314,6 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_honours_scope(self) -> None:
         """Creating a workflow template looks up workspace in current scope."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
-        )
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
         scope3 = self.playground.get_or_create_scope("scope3")
@@ -326,6 +325,10 @@ class WorkflowTemplateViewTests(TestCase):
         )
 
         for workspace in (workspace1, workspace2):
+            self.playground.create_group_role(
+                workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+            )
+
             response = self.post_workflow_template(
                 {
                     "name": "test",
@@ -359,9 +362,6 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_no_default_workspace(self) -> None:
         """POST with no workspace in a scope without a default workspace."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
-        )
         scope = self.playground.get_or_create_scope("empty-scope")
 
         response = self.post_workflow_template(
@@ -379,9 +379,6 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_private_workspace_unauthorized(self) -> None:
         """POST to private workspaces 404s to the unauthorized."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
-        )
         private_workspace = self.playground.create_workspace(name="Private")
 
         response = self.post_workflow_template(
@@ -406,9 +403,6 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_private_workspace_authorized(self) -> None:
         """POST to private workspaces succeeds for the authorized."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
-        )
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
             private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
@@ -430,9 +424,11 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(template.workspace, private_workspace)
 
     def test_post_positive_priority_without_permissions(self) -> None:
-        """Unprivileged users may not create with positive priorities."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        """Creating with positive priorities requires a special permission."""
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
 
         response = self.post_workflow_template(
@@ -453,8 +449,10 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_with_permissions(self) -> None:
         """Privileged users may create with positive priorities."""
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         self.playground.add_user_permission(
             self.scenario.user, WorkRequest, "manage_workrequest_priorities"
@@ -490,8 +488,8 @@ class WorkflowTemplateViewTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="You do not have permission to perform this action.",
+            f"{self.scenario.user} cannot configure workspace "
+            f"{default_workspace()}",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
@@ -503,8 +501,10 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         task_data = {"architectures": ["amd64", "arm64"]}
 
@@ -517,12 +517,14 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(template.task_data, task_data)
 
     def test_patch_positive_priority_without_permissions(self) -> None:
-        """Unprivileged users may not update with positive priorities."""
+        """Updating with positive priorities requires a special permission."""
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
 
         response = self.patch_workflow_template(template.id, {"priority": 1})
@@ -539,8 +541,10 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         self.playground.add_user_permission(
             self.scenario.user, WorkRequest, "manage_workrequest_priorities"
@@ -565,8 +569,8 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         task_data = {"architectures": ["amd64", "arm64"]}
 
@@ -599,9 +603,6 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
-        )
         task_data = {"architectures": ["amd64", "arm64"]}
 
         response = self.patch_workflow_template(
@@ -629,9 +630,6 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
-        )
         task_data = {"architectures": ["amd64", "arm64"]}
 
         response = self.patch_workflow_template(
@@ -653,8 +651,8 @@ class WorkflowTemplateViewTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="You do not have permission to perform this action.",
+            f"{self.scenario.user} cannot configure workspace "
+            f"{default_workspace()}",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
@@ -663,8 +661,10 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        self.playground.create_group_role(
+            default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
 
         response = self.delete_workflow_template(template.id)
@@ -683,8 +683,8 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=workspace, task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
         response = self.get_workflow_template(template.id, scope=scope2.name)
@@ -709,9 +709,6 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=private_workspace, task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
-        )
 
         response = self.delete_workflow_template(
             template.id, scope=private_workspace.scope.name
@@ -733,8 +730,8 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=private_workspace, task_name="noop"
         )
-        self.playground.add_user_permission(
-            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
         response = self.delete_workflow_template(

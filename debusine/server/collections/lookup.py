@@ -450,7 +450,22 @@ def lookup_multiple(
     return tuple(results)
 
 
-def reconstruct_lookup(result: LookupResult) -> LookupSingle:
+def _reconstruct_collection_lookup(
+    collection_id: int, workflow_root: WorkRequest | None = None
+) -> LookupSingle:
+    """Reconstruct a lookup for a collection ID."""
+    if (
+        workflow_root is not None
+        and collection_id == workflow_root.internal_collection_id
+    ):
+        return "internal@collections"
+    else:
+        return f"{collection_id}@collections"
+
+
+def reconstruct_lookup(
+    result: LookupResult, workflow_root: WorkRequest | None = None
+) -> LookupSingle:
     """
     Reconstruct a lookup matching a given result.
 
@@ -462,9 +477,14 @@ def reconstruct_lookup(result: LookupResult) -> LookupSingle:
     that it still exists.
     """
     if (item := result.collection_item) is not None:
-        return f"{item.parent_collection_id}@collections/name:{item.name}"
+        collection_lookup = _reconstruct_collection_lookup(
+            item.parent_collection_id, workflow_root=workflow_root
+        )
+        return f"{collection_lookup}/name:{item.name}"
     elif result.artifact is not None:
         return f"{result.artifact.id}@artifacts"
     else:
         assert result.collection is not None
-        return f"{result.collection.id}@collections"
+        return _reconstruct_collection_lookup(
+            result.collection.id, workflow_root=workflow_root
+        )

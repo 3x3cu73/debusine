@@ -13,7 +13,7 @@ provides some default settings, rather than directly launching the bare
 workflow.
 These are configured by debusine instance admins, and are listed on the
 Workspace's details page. (e.g. for `debusine.debian.net
-<https://debusine.debian.net/debusine/System/>`_).
+<https://debusine.debian.net/debian/developers/>`_).
 
 .. toctree::
    :glob:

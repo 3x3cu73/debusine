@@ -14,37 +14,33 @@ import http
 import logging
 import math
 import os
-import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import types
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
-from functools import partial
 from itertools import islice
 from pathlib import Path
 from typing import Any, NoReturn
 
 import yaml
 from dateutil.parser import isoparse
-from debian.deb822 import Changes, Dsc
 from requests.exceptions import RequestException
 from yaml import YAMLError
 
-from debusine.artifacts import (
-    BinaryPackage,
-    BinaryPackages,
-    LocalArtifact,
-    SourcePackage,
-    Upload,
-)
+from debusine.artifacts import LocalArtifact, Upload
 from debusine.assets import AssetCategory, asset_data_model
 from debusine.client import exceptions
-from debusine.client.client_utils import get_debian_package
+from debusine.client.client_utils import (
+    get_debian_package,
+    prepare_changes_for_upload,
+    prepare_deb_for_upload,
+    prepare_dsc_for_upload,
+)
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
@@ -408,6 +404,8 @@ class Cli:
             help="Path to the command to execute",
         )
 
+        subparsers.add_parser("setup", help="Guided setup of debusine-client")
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self) -> Debusine:
@@ -473,6 +471,20 @@ class Cli:
         signal.signal(signal.SIGTERM, self._exit)
 
         self._parse_args()
+
+        # Early dispatch for subcommands that do not need the Debusine object
+        # to operate
+        match getattr(self.args, 'sub-command'):
+            case "setup":
+                from debusine.client.setup import setup_server
+
+                setup_server(
+                    config_file_path=self.args.config_file,
+                    server=self.args.server,
+                    scope=self.args.scope,
+                )
+                return
+
         debusine = self._build_debusine_object()
         self._setup_http_logging()
 
@@ -737,7 +749,7 @@ class Cli:
 
             # Call debsign.
             subprocess.run(
-                ["debsign", changes_path.name, *debsign_args],
+                ["debsign", "--re-sign", changes_path.name, *debsign_args],
                 cwd=tmp,
                 check=True,
             )
@@ -985,92 +997,6 @@ class Cli:
             with self._api_call_or_fail():
                 debusine.upload_files(artifact_created.id, files_to_upload)
 
-    def _prepare_changes_for_upload(
-        self, changes: Path
-    ) -> list[LocalArtifact[Any]]:
-        with changes.open("rb") as f:
-            parsed = Changes(f)
-        architectures = parsed["Architecture"].split()
-        artifact_factories: list[Callable[[], LocalArtifact[Any]]] = []
-        for architecture in architectures:
-            if architecture == "source":
-                dscs = [
-                    file["name"]
-                    for file in parsed["Files"]
-                    if file["name"].endswith(".dsc")
-                ]
-                if len(dscs) != 1:
-                    self._fail(
-                        f"Expecting exactly 1 .dsc in source package, "
-                        f"found {len(dscs)}"
-                    )
-                artifact_factories.append(
-                    partial(
-                        self._prepare_dsc_for_upload, changes.parent / dscs[0]
-                    )
-                )
-            else:
-                debs = [
-                    changes.parent / file["name"]
-                    for file in parsed["Files"]
-                    if file["name"].endswith(
-                        (
-                            f"_{architecture}.deb",
-                            f"_{architecture}.udeb",
-                        )
-                    )
-                ]
-                if len(debs) < 1:
-                    self._fail(
-                        "Expecting at least one .deb per arch in "
-                        "binary packages"
-                    )
-
-                srcpkg_name = parsed["Source"]
-                srcpkg_version = parsed["Version"]
-                m = re.match(
-                    r"^(?P<name>\S+) \((?P<version>\S+)\)$", srcpkg_name
-                )
-                if m:
-                    srcpkg_name = m.group("name")
-                    srcpkg_version = m.group("version")
-
-                # Create artifacts for each individual .deb.
-                for deb in debs:
-                    artifact_factories.append(
-                        partial(BinaryPackage.create, file=deb)
-                    )
-                # For convenience, also create a grouped artifact for all
-                # the .debs.
-                artifact_factories.append(
-                    partial(
-                        BinaryPackages.create,
-                        srcpkg_name=srcpkg_name,
-                        srcpkg_version=srcpkg_version,
-                        version=parsed["Version"],
-                        architecture=architecture,
-                        files=debs,
-                    )
-                )
-        artifacts: list[LocalArtifact[Any]] = [
-            Upload.create(changes_file=changes)
-        ] + [factory() for factory in artifact_factories]
-        return artifacts
-
-    def _prepare_dsc_for_upload(self, dsc: Path) -> SourcePackage:
-        files = [dsc]
-        directory = dsc.parent
-        with dsc.open() as f:
-            parsed = Dsc(f)
-            name = parsed["source"]
-            version = parsed["version"]
-            for file in parsed["files"]:
-                files.append(directory / file["name"])
-        return SourcePackage.create(name=name, version=version, files=files)
-
-    def _prepare_deb_for_upload(self, deb: Path) -> BinaryPackage:
-        return BinaryPackage.create(file=deb)
-
     def _import_debian_artifact(
         self,
         debusine: Debusine,
@@ -1084,11 +1010,11 @@ class Cli:
             with get_debian_package(upload) as path:
                 artifacts: list[LocalArtifact[Any]]
                 if path.suffix == ".changes":
-                    artifacts = self._prepare_changes_for_upload(path)
+                    artifacts = prepare_changes_for_upload(path)
                 elif path.suffix == ".dsc":
-                    artifacts = [self._prepare_dsc_for_upload(path)]
+                    artifacts = [prepare_dsc_for_upload(path)]
                 elif path.suffix in (".deb", ".ddeb", ".udeb"):
-                    artifacts = [self._prepare_deb_for_upload(path)]
+                    artifacts = [prepare_deb_for_upload(path)]
                 else:
                     raise ValueError(
                         "Only source packages (.dsc), binary packages (.deb), "

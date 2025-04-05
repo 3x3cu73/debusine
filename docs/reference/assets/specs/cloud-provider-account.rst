@@ -27,6 +27,8 @@ For ``provider_type: aws``:
     * ``region_name`` (string, optional): name of AWS region (e.g.
       ``eu-west-1``); recommended for AWS S3, but may be left unset for
       other S3-compatible providers
+    * ``ec2_endpoint_url`` (string, optional): EC2 endpoint URL (e.g.
+      ``https://ec2.eu-west-2.amazonaws.com/``)
     * ``s3_endpoint_url`` (string, optional): S3 endpoint URL (e.g.
       ``https://s3.eu-west-2.amazonaws.com/`` or
       ``https://hel1.your-objectstorage.com/``); this may be set for non-AWS
@@ -40,6 +42,18 @@ For ``provider_type: aws``:
 
     * ``access_key_id``: 20-character string
     * ``secret_access_key``: 40-character string
+
+For ``provider_type: hetzner``:
+
+  * ``configuration``:
+
+    * ``region_name`` (string, optional): name of Hetzner Cloud region
+
+  * ``credentials`` (see `Generating an API Token
+    <https://docs.hetzner.com/cloud/api/getting-started/generating-api-token>`_
+    in the Hetzner Cloud documentation):
+
+    * ``api_token``: (string): The API token.
 
 Only a single asset can exist for a given account name.
 

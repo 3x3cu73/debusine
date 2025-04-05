@@ -25,6 +25,7 @@ from django.db import transaction
 from django.db.models import F
 from rich.table import Table
 
+from debusine.db.context import context
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
     File,
@@ -184,6 +185,7 @@ class Command(DebusineBaseCommand):
 
         func(*args, **options)
 
+    @context.disable_permission_checks()
     def handle_create(
         self,
         *,

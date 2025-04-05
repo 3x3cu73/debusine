@@ -9,7 +9,6 @@
 
 """Unit tests for the package_publish workflow."""
 
-import datetime
 from typing import Any
 
 from debusine.client.models import model_to_json_serializable_dict
@@ -49,9 +48,7 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
         self.assertTrue(workflow.data.public)
         self.assertIsNone(workflow.data.owner_group)
         self.assertEqual(workflow.data.workflow_template_names, [])
-        self.assertEqual(
-            workflow.data.expiration_delay, datetime.timedelta(days=60)
-        )
+        self.assertEqual(workflow.data.expiration_delay, 60)
 
     def orchestrate(
         self,
@@ -90,7 +87,7 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
             create_experiment_workspace.task_data,
             {
                 "experiment_name": "test",
-                "expiration_delay": 60 * 86400.0,
+                "expiration_delay": 60,
                 "owner_group": None,
                 "public": True,
                 "workflow_template_names": [],

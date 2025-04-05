@@ -11,8 +11,8 @@ and some binary packages.
 * ``task_data``:
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-packages``, ``debian:binary-package`` or ``debian:upload``
-    artifacts representing the binary packages to sign
+    ``debian:binary-package`` or ``debian:upload`` artifacts representing
+    the binary packages to sign
   * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-package`` artifacts representing
     the binary packages to sign
@@ -76,6 +76,9 @@ output in the workflow's internal collection for use by later tasks:
   * ``prefix``: ``signed-source/``
   * ``input.source_artifact``: the output of the previous task, from the
     workflow's internal collection
+  * ``input.extra_binary_artifacts``: the subset of the lookup in this
+    workflow's ``binary_artifacts`` for each of ``all`` and the concrete
+    architecture in question that exist
   * ``target_distribution``: ``{vendor}:{codename}``
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: if ``{architectures}`` is set, then

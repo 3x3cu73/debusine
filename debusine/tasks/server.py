@@ -17,10 +17,16 @@ interface that is implemented by server code.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Collection as AbcCollection
 from dataclasses import dataclass
 from typing import overload
 
-from debusine.artifacts.models import ArtifactData, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    ArtifactData,
+    CollectionCategory,
+)
+from debusine.client.models import RelationType
 from debusine.tasks.models import LookupMultiple, LookupSingle
 
 
@@ -75,6 +81,15 @@ class TaskDatabaseInterface(ABC):
         default_category: CollectionCategory | None = None,
     ) -> MultipleArtifactInfo:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
+
+    @abstractmethod
+    def find_related_artifacts(
+        self,
+        artifact_ids: AbcCollection[int],
+        target_category: ArtifactCategory,
+        relation_type: RelationType = RelationType.RELATES_TO,
+    ) -> MultipleArtifactInfo:
+        """Find artifacts via relations."""
 
     @overload
     @abstractmethod
