@@ -1,0 +1,1 @@
+Record errors from ``Workflow.ensure_dynamic_data``.

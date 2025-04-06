@@ -186,6 +186,10 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        expected_message = (
+            f"Failed to compute dynamic data for Workflow/noop ({parent.id}): "
+            f"Boom"
+        )
 
         with (
             mock.patch(
@@ -196,24 +200,17 @@ class OrchestrateWorkflowTests(TestCase):
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.callback"
             ) as mock_noop_callback,
-            self.assertLogs("debusine", level=logging.WARNING) as log,
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_callback.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to pre-process task data for "
-            f"WorkRequest {parent.id}. "
-            f"Task data: {parent.task_data} Error: Boom",
-            "\n".join(log.output),
-        )
-        expected_message = "Failed to compute dynamic data"
-        self.assertIn(
-            f"Error running work request Internal/workflow ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.work_request, wr)
         self.assertEqual(raised.exception.message, expected_message)
         self.assertEqual(raised.exception.code, "dynamic-data-failed")
@@ -355,6 +352,7 @@ class OrchestrateWorkflowTests(TestCase):
         """A workflow where computing dynamic data fails is skipped."""
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
+        expected_message = "Failed to compute dynamic data: Boom"
 
         with (
             mock.patch(
@@ -365,24 +363,17 @@ class OrchestrateWorkflowTests(TestCase):
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
-            self.assertLogs("debusine", level=logging.WARNING) as log,
+            self.assertLogsContains(
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_populate.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to pre-process task data for "
-            f"WorkRequest {wr.id}. "
-            f"Task data: {wr.task_data} Error: Boom",
-            "\n".join(log.output),
-        )
-        expected_message = "Failed to compute dynamic data"
-        self.assertIn(
-            f"Error running work request Workflow/noop ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.work_request, wr)
         self.assertEqual(raised.exception.message, expected_message)
         self.assertEqual(raised.exception.code, "dynamic-data-failed")
