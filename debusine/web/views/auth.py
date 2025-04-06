@@ -102,9 +102,7 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
         queryset = cast(UserQuerySet[Any], super().get_queryset())
         return queryset.can_display(context.user)
 
-    def get_object(
-        self, queryset: QuerySet[User] | None = None  # noqa: U100
-    ) -> User:
+    def get_object(self, queryset: QuerySet[User] | None = None) -> User:
         """Return the collection object to show."""
         if queryset is None:
             queryset = self.get_queryset()  # pragma: no cover

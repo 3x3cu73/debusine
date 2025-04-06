@@ -545,8 +545,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
 
-class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
-    """Test ArtifactDetailFileView."""
+class FileDetailViewTests(ViewTestMixin, PermissionTests):
+    """Test FileDetailView."""
 
     user: ClassVar[User]
     token: ClassVar[Token]
@@ -593,16 +593,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
 
     def test_permissions(self) -> None:
         """Test basic permission enforcement."""
-        url = reverse(
-            "workspaces:artifacts:detail-file",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "file_in_artifact_id": self.file.id,
-                "path": self.file.path,
-            },
-        )
-
+        url = self.file.get_absolute_url()
         self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
         self.assertEnforcesPermission(
             self.artifact.can_display,
@@ -615,11 +606,10 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file",
+                "workspaces:artifacts:file-detail",
                 kwargs={
                     "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
-                    "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
                 },
             ),
@@ -628,41 +618,17 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
-            "No file in artifact found matching the query",
-        )
-
-    def test_invalid_file_in_artifact_id(self) -> None:
-        """Test viewing a file_in_artifact ID that does not exist."""
-        file_in_artifact_id = (
-            FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
-        )
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file",
-                kwargs={
-                    "wname": self.artifact.workspace.name,
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": file_in_artifact_id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No file in artifact found matching the query",
+            "No FileInArtifact matches the given query.",
         )
 
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file",
+                "workspaces:artifacts:file-detail",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
                 },
             ),
@@ -671,7 +637,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
-            "No file in artifact found matching the query",
+            "No FileInArtifact matches the given query.",
         )
 
     def test_get(self) -> None:
@@ -713,8 +679,8 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         )
 
 
-class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
-    """Test ArtifactDetailFileRawView."""
+class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
+    """Test FileDetailRawView."""
 
     playground_memory_file_store = False
 
@@ -771,59 +737,14 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "get",
         )
 
-    def test_invalid_artifact_id(self) -> None:
-        """Test viewing an artifact ID that does not exist."""
-        artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file-raw",
-                kwargs={
-                    "wname": self.playground.get_default_workspace().name,
-                    "artifact_id": artifact_id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No FileInArtifact matches the given query.",
-        )
-
-    def test_invalid_file_in_artifact_id(self) -> None:
-        """Test viewing a file_in_artifact ID that does not exist."""
-        file_in_artifact_id = (
-            FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
-        )
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file-raw",
-                kwargs={
-                    "wname": self.artifact.workspace.name,
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": file_in_artifact_id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No FileInArtifact matches the given query.",
-        )
-
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file-raw",
+                "workspaces:artifacts:file-raw",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
                 },
             ),
@@ -904,7 +825,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
             reverse(
-                "workspaces:artifacts:download-path",
+                "workspaces:artifacts:file-download",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
@@ -934,7 +855,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
 
         return self.client.get(
             reverse(
-                "workspaces:artifacts:download-path",
+                "workspaces:artifacts:file-download",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": artifact_id,
@@ -958,7 +879,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         }
         viewname = "workspaces:artifacts:download"
         if subdirectory is not None:
-            viewname = "workspaces:artifacts:download-path"
+            viewname = "workspaces:artifacts:file-download"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -1029,7 +950,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     def test_permissions(self) -> None:
         """Test basic permission enforcement."""
         url = reverse(
-            "workspaces:artifacts:download-path",
+            "workspaces:artifacts:file-download",
             kwargs={
                 "wname": self.artifact.workspace.name,
                 "artifact_id": self.artifact.id,
@@ -1051,7 +972,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "workspaces:artifacts:download-path",
+            "workspaces:artifacts:file-download",
             kwargs={"wname": "test", "artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
@@ -1285,7 +1206,7 @@ class DownloadPathViewAuthTests(TestCase):
         }
 
         if subpath:
-            viewname = "workspaces:artifacts:download-path"
+            viewname = "workspaces:artifacts:file-download"
             reverse_kwargs["path"] = "README"
         else:
             viewname = "workspaces:artifacts:download"
