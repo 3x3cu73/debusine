@@ -97,7 +97,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             f'</td>'
         )
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_status_disabled(self) -> None:
@@ -113,7 +113,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3],
+            table.tbody.tr[0].td[4],
             '<td><span class="badge text-bg-danger">Disabled</span></td>',
         )
 
@@ -127,7 +127,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3],
+            table.tbody.tr[0].td[4],
             '<td> <span class="badge text-bg-success">Idle</span> </td>',
         )
 
@@ -141,7 +141,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3],
+            table.tbody.tr[0].td[4],
             '<td> <span class="badge text-bg-warning">'
             'Disconnected</span> </td>',
         )
@@ -182,7 +182,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         # Assert status for external worker: "Running ..."
         external_running = '<td>Private Task<br/></td>'
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_template_with_private_work_request_authenticated(self) -> None:
@@ -210,7 +210,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         path = work_request.get_absolute_url()
         external_running = f'<td><a href="{path}">noop</a><br/></td>'
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[3], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_celery_worker(self) -> None:
@@ -224,10 +224,10 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Last Seen At is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[2], "<td>-</td>")
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
 
         # Status is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[3], "<td>-</td>")
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
 
 
 class WorkersListViewOrderingTests(ViewTestMixin, TestCase):

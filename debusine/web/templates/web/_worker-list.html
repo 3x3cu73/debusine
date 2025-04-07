@@ -5,6 +5,7 @@
             <tr>
                 <th class="col-1">{% widget pagination.columns.type %}</th>
                 <th>{% widget pagination.columns.name %}</th>
+                <th>{% widget pagination.columns.pool %}</th>
                 <th>{% widget pagination.columns.last_seen %}</th>
                 <th>Status</th>
             </tr>
@@ -24,6 +25,7 @@
                         {% endif %}
                     </td>
                     <td>{{ worker.name }}</td>
+                    <td>{{ worker.worker_pool.name|default:"-" }}</td>
                     <td>
                         {% if worker.worker_type == WorkerType.CELERY %}
                             -

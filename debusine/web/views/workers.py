@@ -28,12 +28,13 @@ class WorkersListView(BaseUIView, ListViewBase[Worker]):
         ctx = super().get_context_data(**kwargs)
         pagination = Pagination(
             self.request,
-            self.get_queryset(),
+            self.get_queryset().select_related("worker_pool"),
             default_ordering=["name"],
             page_size=50,
         )
         pagination.add_column("type", "Type", Ordering("worker_type"))
         pagination.add_column("name", "Name", Ordering("name"))
+        pagination.add_column("pool", "Pool", Ordering("worker_pool"))
         pagination.add_column(
             "last_seen", "Last seen", Ordering("token__last_seen_at")
         )
