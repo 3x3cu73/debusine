@@ -1,0 +1,5 @@
+Removed FileInArtifact IDs from file links.
+
+`<scope>/<workspace>/artifact/<artifact_id>/raw/<file_in_artifact_id>/<path>` becomes `…/<artifact_id>/raw/<path>`.
+
+`<scope>/<workspace>/artifact/<artifact_id>/file/<file_in_artifact_id>/<path>` becomes `…/<artifact_id>/file/<path>`.
