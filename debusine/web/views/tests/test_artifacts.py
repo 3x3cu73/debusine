@@ -217,15 +217,22 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             tree, "//div[@id='file-contents']"
         )
 
+        self.assertTextContentEqual(file_contents.div[0].div[0], file.path)
+        gadgets = file_contents.div[0].div[1]
+
         if file.complete:
-            self.assertTextContentEqual(file_contents.div[0], file.path)
+            self.assertEqual(gadgets.get("class"), "btn-group btn-group-sm")
+            self.assertEqual(
+                gadgets.a[0].get("href"), file.get_absolute_url_raw()
+            )
+            self.assertEqual(
+                gadgets.a[1].get("href"), file.get_absolute_url_download()
+            )
             card_body_class = file_contents.div[1].get("class")
             assert card_body_class is not None
             self.assertIn("card-body", card_body_class.split())
         else:
-            self.assertTextContentEqual(
-                file_contents.div[0], f"{file.path} (incomplete)"
-            )
+            self.assertTextContentEqual(gadgets, "incomplete")
             self.assertEqual(len(file_contents.div), 1)
 
     def assertFileList(
