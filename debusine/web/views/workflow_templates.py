@@ -37,13 +37,11 @@ class WorkflowTemplateDetailView(
 
     def get_object(
         self,
-        queryset: (  # noqa: U100
-            QuerySet[WorkflowTemplate, WorkflowTemplate] | None
-        ) = None,
+        queryset: QuerySet[WorkflowTemplate, WorkflowTemplate] | None = None,
     ) -> WorkflowTemplate:
         """Return the workflow template object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
 
         workflow_template = queryset.get(name=self.kwargs["name"])
         self.enforce(workflow_template.can_display)

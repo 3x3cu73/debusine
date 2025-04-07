@@ -104,8 +104,8 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
 
     def get_object(self, queryset: QuerySet[User] | None = None) -> User:
         """Return the collection object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
         return get_object_or_404(queryset, username=self.kwargs["username"])
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -343,12 +343,11 @@ class GroupDetailView(
         return f"Group {self.object}"
 
     def get_object(
-        self,
-        queryset: QuerySet[Group, Group] | None = None,
+        self, queryset: QuerySet[Group, Group] | None = None
     ) -> Group:
         """Get the Group to display."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
         group = get_object_or_404(
             cast(GroupQuerySet[Any], queryset).can_display(
                 context.require_user()
@@ -439,12 +438,11 @@ class MembershipView(SingleObjectMixinBase[GroupMembership], BaseUIView):
     """Base view for group management for a user."""
 
     def get_object(
-        self,
-        queryset: QuerySet[GroupMembership, GroupMembership] | None = None,
+        self, queryset: QuerySet[GroupMembership, GroupMembership] | None = None
     ) -> GroupMembership:
         """Get the GroupMembership to display."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
         membership = get_object_or_404(
             queryset.filter(
                 group__in=Group.objects.can_manage(context.require_user()),

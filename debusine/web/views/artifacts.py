@@ -211,8 +211,8 @@ class FileView(
         # Prevent repeated queries: get_artifact calls get_object before
         # dispatch, and Django's BaseDetailView calls get_object in get()
         if not hasattr(self, "object"):
-            if queryset is None:
-                queryset = self.get_queryset()  # pragma: no cover
+            assert queryset is None
+            queryset = self.get_queryset()
             self.object = get_object_or_404(queryset, path=self.kwargs["path"])
         return self.object
 
