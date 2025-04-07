@@ -149,7 +149,7 @@ DEPLOY_PLAYBOOK = r"""
      become: yes
      become_user: debusine-server
      ansible.builtin.command:
-       argv: ["/srv/sources/debusine/examples/playground/populate"]
+       argv: ["/srv/sources/debusine/bin/playground-populate"]
    - name: "Get https certificate for {{hostname}}"
      ansible.builtin.command:
        argv: [certbot, run, "--nginx", "--domain", "{{hostname}}",

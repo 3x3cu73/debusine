@@ -33,7 +33,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
 from django.db import transaction  # noqa: E402, I100, I202
 
-from debusine.db.models import Group, User  # noqa: E402
+from debusine.db.models import Group, User, Worker, WorkerPool  # noqa: E402
 from debusine.db.models.auth import Identity  # noqa: E402
 from debusine.db.playground import Playground, scenarios  # noqa: E402
 
@@ -79,19 +79,29 @@ def debusine_admin(
         return subprocess.run(cmdline, **kwargs)
 
 
+def remove_playground():
+    """Remove data from an old playground, if present."""
+    debusine_admin(
+        "delete_workspace", "debusine/Playground", "--yes", "--force"
+    )
+    Group.objects.filter(name="Playground").delete()
+    User.objects.filter(username="playground-other").delete()
+    Identity.objects.filter(subject="playground@debian.example.org").delete()
+    Worker.objects.filter(name__startswith="playground").delete()
+    for wp in WorkerPool.objects.filter(name="playground").select_related(
+        "provider_account"
+    ):
+        wp.delete()
+        wp.provider_account.delete()
+
+
 def main():
     """Run the populate program."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
-    # Remove possible data from an old playground
-    debusine_admin(
-        "delete_workspace", "debusine/Playground", "--yes", "--force"
-    )
-    Group.objects.filter(name="Friends").delete()
-    User.objects.filter(username="other").delete()
-    Identity.objects.all().delete()
-
     with transaction.atomic():
+        remove_playground()
+
         playground = Playground(
             default_user_password="playground",
             default_workspace_name="Playground",
