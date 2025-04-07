@@ -1,0 +1,3 @@
+Downloading an artifact without the archive= query parameter autodetects the file type.
+
+This means that a download will by default produce a tarball only if the artifact contains more than one file. One can explicitly add `?archive=tar.gz` to force always returning a tarball.

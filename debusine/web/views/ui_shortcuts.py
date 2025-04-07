@@ -146,7 +146,7 @@ def create_artifact_download(artifact: Artifact) -> UIShortcut:
     return UIShortcut(
         label="Download artifact",
         icon=Icons.ARTIFACT_DOWNLOAD,
-        url=artifact.get_absolute_url_download() + "?archive=tar.gz",
+        url=artifact.get_absolute_url_download(),
     )
 
 
