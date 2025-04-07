@@ -14,53 +14,31 @@ from typing import Any
 from debusine.db.models import Worker
 from debusine.tasks.models import WorkerType
 from debusine.web.views.base import BaseUIView, ListViewBase
-from debusine.web.views.view_utils import PaginationMixin
+from debusine.web.views.pagination import Ordering, Pagination
 
 
-class WorkersListView(BaseUIView, PaginationMixin, ListViewBase[Worker]):
+class WorkersListView(BaseUIView, ListViewBase[Worker]):
     """List workers."""
 
     model = Worker
     template_name = "web/worker-list.html"
-    context_object_name = "worker_list"
-    ordering = "name"
-    paginate_by = 50
-
-    # Maps URL query parameter names to model field names for sorting
-    ORDERING_FIELDS = {
-        "name": ["name"],
-        "worker_type": ["worker_type"],
-        "registered_at": ["registered_at"],
-        "last_seen_at": ["token__last_seen_at"],
-        "enabled": ["token__enabled"],
-    }
-
-    def get_ordering(self) -> list[str]:
-        """Return fields used for sorting."""
-        order = self.request.GET.get("order", "")
-        if order_fields := self.ORDERING_FIELDS.get(order):
-            if self.request.GET.get("asc", "0") == "0":
-                return [f"-{field}" for field in order_fields]
-            else:
-                return order_fields
-
-        return ["name"]
-
-    def get_ordering_query_parameter(self) -> str:
-        """Return sorting's GET parameter. Default is "name"."""
-        if (param := self.request.GET.get("order", "")) in self.ORDERING_FIELDS:
-            return param
-
-        return "name"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
-        context = super().get_context_data(**kwargs)
+        ctx = super().get_context_data(**kwargs)
+        pagination = Pagination(
+            self.request,
+            self.get_queryset(),
+            default_ordering=["name"],
+            page_size=50,
+        )
+        pagination.add_column("type", "Type", Ordering("worker_type"))
+        pagination.add_column("name", "Name", Ordering("name"))
+        pagination.add_column(
+            "last_seen", "Last seen", Ordering("token__last_seen_at")
+        )
+        ctx["pagination"] = pagination
 
-        context["order"] = self.get_ordering_query_parameter()
+        ctx["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
 
-        context["asc"] = self.request.GET.get("asc", "0")
-
-        context["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
-
-        return context
+        return ctx

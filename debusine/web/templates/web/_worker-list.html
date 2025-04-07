@@ -1,25 +1,29 @@
+{% load debusine %}
 {% if worker_list %}
     <table class="table table-sm" id="worker-list">
         <thead>
             <tr>
-                <th>
-                    Name (Type)
-                    {% include "web/_order.html" with name="name" order=order asc=asc only %}
-                </th>
-                <th>
-                    Last seen
-                    {% include "web/_order.html" with name="last_seen_at" order=order asc=asc only %}
-                </th>
-                <th>
-                    Status
-                    {% include "web/_order.html" with name="enabled" order=order asc=asc only %}
-                </th>
+                <th class="col-1">{% widget pagination.columns.type %}</th>
+                <th>{% widget pagination.columns.name %}</th>
+                <th>{% widget pagination.columns.last_seen %}</th>
+                <th>Status</th>
             </tr>
         </thead>
         <tbody>
-            {% for worker in worker_list %}
+            {% for worker in pagination.page_obj.object_list %}
                 <tr>
-                    <td>{% include "_worker_name_type.html" with worker=worker only %}</td>
+                    <td>
+                        {% if worker.worker_type == "external" %}
+                            <i class="bi {% icon "worker_external" %}" title="External"></i>
+                        {% elif worker.worker_type == "celery" %}
+                            <i class="bi {% icon "worker_celery" %}" title="Celery"></i>
+                        {% elif worker.worker_type == "signing" %}
+                            <i class="bi {% icon "worker_signing" %}" title="Signing"></i>
+                        {% else %}
+                            {{ worker.worker_type }}
+                        {% endif %}
+                    </td>
+                    <td>{{ worker.name }}</td>
                     <td>
                         {% if worker.worker_type == WorkerType.CELERY %}
                             -
@@ -43,7 +47,7 @@
                         {% elif worker.running_work_requests %}
                             {% spaceless %}
                                 {% for work_request in worker.running_work_requests %}
-                                    {% if work_request.workspace.public or request.user.is_authenticated %}
+                                    {% if work_request.workspace|has_perm:"can_display" %}
                                         <a href="{{ work_request.get_absolute_url }}">{{ work_request.get_label }}</a>
                                     {% else %}
                                         Private Task
@@ -58,6 +62,11 @@
                 </tr>
             {% endfor %}
         </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="5">{% widget pagination.page_navigation %}</td>
+            </tr>
+        </tfoot>
     </table>
 {% else %}
     <p>No workers registered in this debusine instance.</p>
