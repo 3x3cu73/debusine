@@ -38,7 +38,7 @@ The Debusine repository includes a script
 ``bin/configure-worker-incus.sh`` that will automatically configure
 Incus for a worker.
 If you use this script, you can skip down to the :ref:`steps to enable
-virtualisation <enable_virtualization>`.
+virtualization <enable_virtualization>`.
 
 If you'd like to configure Incus manually, first give yourself
 administrative powers in Incus:
@@ -174,10 +174,10 @@ Enable Virtualization
 =====================
 
 If you are running your Debusine worker on bare-metal hardware, ensure
-hardware virtualisation is enabled in the BIOS/Firmware configuration.
+hardware virtualization is enabled in the BIOS/Firmware configuration.
 
 If you are running your Debusine worker inside a VM, you'll need to
-enable `Nested Virtualisation on the host
+enable `Nested Virtualization on the host
 <https://www.linux-kvm.org/page/Nested_Guests>`_, to be able to use KVM
 within the VM.
 
@@ -190,7 +190,7 @@ To use VMs in Incus, you'll need to install some dependencies:
 
    $ sudo apt install ovmf qemu-kvm udev
 
-Nested Container Virtualisation
+Nested Container Virtualization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 If you are running your Debusine worker inside an Incus/LXD container,
