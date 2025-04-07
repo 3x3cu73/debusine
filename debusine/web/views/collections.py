@@ -265,8 +265,8 @@ class CollectionItemDetailView(
         self, queryset: QuerySet[CollectionItem] | None = None
     ) -> CollectionItem:
         """Return the collection object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
         try:
             return queryset.filter(removed_at__isnull=True).get(
                 pk=self.kwargs["iid"], parent_collection=self.collection
