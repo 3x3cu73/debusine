@@ -18,7 +18,6 @@ from dataclasses import dataclass
 
 from django.template.backends.utils import csrf_input
 from django.template.context import BaseContext
-from django.urls import reverse
 from django.utils.html import format_html
 
 from debusine.artifacts.models import ArtifactCategory
@@ -130,14 +129,7 @@ def create_file_download(file_in_artifact: FileInArtifact) -> UIShortcut:
     return UIShortcut(
         label=f"Download {file_in_artifact.path}",
         icon=Icons.FILE_DOWNLOAD,
-        url=reverse(
-            "workspaces:artifacts:download-path",
-            kwargs={
-                "wname": file_in_artifact.artifact.workspace.name,
-                "artifact_id": file_in_artifact.artifact_id,
-                "path": file_in_artifact.path,
-            },
-        ),
+        url=file_in_artifact.get_absolute_url_download(),
     )
 
 

@@ -507,7 +507,7 @@ class ArtifactSerializerResponseTests(TestCase):
                 ).hex()
             }
             path = reverse(
-                "workspaces:artifacts:download-path",
+                "workspaces:artifacts:file-download",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
