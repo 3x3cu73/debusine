@@ -483,7 +483,7 @@ class Playground(ArtifactPlayground):
         Return a new instance of WorkRequest.
 
         :param mark_running: if True call mark_running() method
-        :param assign_new_worker: if not None assign worker to the work request
+        :param assign_new_worker: if True assign worker to the work request
         :param result: if not None call mark_completed(result)
         :param expired: True to create an expired work request
           (created_at: 1 year ago, expiration_delay: 1 day)
@@ -550,6 +550,7 @@ class Playground(ArtifactPlayground):
         worker_type: WorkerType = WorkerType.EXTERNAL,
         extra_dynamic_metadata: dict[str, Any] | None = None,
         worker_pool: WorkerPool | None = None,
+        fqdn: str = "computer.lan",
     ) -> Worker:
         """Return a new Worker."""
         if worker_pool is not None:
@@ -560,7 +561,7 @@ class Playground(ArtifactPlayground):
             ).latest("registered_at")
         else:
             worker = Worker.objects.create_with_fqdn(
-                "computer.lan",
+                fqdn,
                 worker_type=worker_type,
                 token=self.create_bare_token(),
             )

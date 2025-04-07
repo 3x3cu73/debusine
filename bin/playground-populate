@@ -33,7 +33,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
 from django.db import transaction  # noqa: E402, I100, I202
 
-from debusine.db.models import Group, User  # noqa: E402
+from debusine.db.models import Group, User, Worker, WorkerPool  # noqa: E402
 from debusine.db.models.auth import Identity  # noqa: E402
 from debusine.db.playground import Playground, scenarios  # noqa: E402
 
@@ -84,9 +84,15 @@ def remove_playground():
     debusine_admin(
         "delete_workspace", "debusine/Playground", "--yes", "--force"
     )
-    Group.objects.filter(name="Friends").delete()
-    User.objects.filter(username="other").delete()
-    Identity.objects.filter(subject="playground@debian.org").delete()
+    Group.objects.filter(name="Playground").delete()
+    User.objects.filter(username="playground-other").delete()
+    Identity.objects.filter(subject="playground@debian.example.org").delete()
+    Worker.objects.filter(name__startswith="playground").delete()
+    for wp in WorkerPool.objects.filter(name="playground").select_related(
+        "provider_account"
+    ):
+        wp.delete()
+        wp.provider_account.delete()
 
 
 def main():
