@@ -7,29 +7,34 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Run mergechanges on multiple uploads."""
+"""Merge the ``.changes`` files from multiple uploads."""
+
 import re
+from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+
+from debian.deb822 import Changes
 
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianUpload,
     get_source_package_name,
 )
 from debusine.client.models import RelationType
-from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class MergeUploads(
-    RunCommandTask[MergeUploadsData, MergeUploadsDynamicData],
-    BaseTaskWithExecutor[MergeUploadsData, MergeUploadsDynamicData],
-):
+class MergeUploadsError(Exception):
+    """An error raised while merging upload artifacts."""
+
+
+class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     """
     Combines multiple debian:upload artifacts into a single one.
 
@@ -38,13 +43,6 @@ class MergeUploads(
 
     TASK_VERSION = 1
 
-    # Target .changes file: use CAPTURE_OUTPUT_FILENAME mechanic.
-    # We could use `mergechanges -f` which automatically names the
-    # output .changes, but it does that inside the container's
-    # download_directory which can't easily scan and grab after the
-    # process finishes. So we use a static predictable output filename.
-    CAPTURE_OUTPUT_FILENAME = "multi.changes"
-
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -52,7 +50,8 @@ class MergeUploads(
     ) -> None:
         """Initialize (constructor)."""
         super().__init__(task_data, dynamic_task_data)
-        self._changes_files: list[Path] = []
+        self._changes_paths: list[Path] = []
+        self._upload_artifact: Upload | None = None
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -86,13 +85,7 @@ class MergeUploads(
         )
 
         return MergeUploadsDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
-            input_uploads_ids=upload_artifacts.get_ids(),
-            subject=subject,
+            input_uploads_ids=upload_artifacts.get_ids(), subject=subject
         )
 
     def fetch_input(self, destination: Path) -> bool:
@@ -119,9 +112,9 @@ class MergeUploads(
 
     def configure_for_execution(self, download_directory: Path) -> bool:
         r"""
-        Find the .changes files for mergechanges.
+        Find the .changes files to merge.
 
-        Set self._changes_files to the relevant files.
+        Set self._changes_paths to the relevant files.
 
         :param download_directory: where to find the .dsc file
           (downloaded via fetch_input)
@@ -129,45 +122,132 @@ class MergeUploads(
         :return: True if valid files were found
         """
         # Find the files to merge or early exit if not files
-        self._changes_files = debusine.utils.find_files_suffixes(
+        self._changes_paths = debusine.utils.find_files_suffixes(
             download_directory, [".changes"]
         )
         # Ensure we've got 1 .changes file per upload, see:
         # debusine.artifacts.local_artifacts.Upload.files_contain_changes
-        assert len(self._changes_files) >= 1
-
-        self._prepare_executor_instance()
-
-        # Install devscripts for mergechanges
-        # This has lots of dependencies, so we may want to rewrite mergechanges:
-        # https://salsa.debian.org/freexian-team/debusine/-/merge_requests/1117#note_527761
-        if self.executor_instance is None:
-            raise AssertionError("self.executor_instance cannot be None")
-        self.executor_instance.run(
-            ["apt-get", "update"], run_as_root=True, check=True
-        )
-        self.executor_instance.run(
-            [
-                "apt-get",
-                "--no-install-recommends",
-                "--yes",
-                "install",
-                "devscripts",
-            ],
-            run_as_root=True,
-            check=True,
-        )
+        assert len(self._changes_paths) >= 1
 
         return True
 
-    def _cmdline(self) -> list[str]:
-        """Build full mergechanges command line."""
-        cmdline = ['mergechanges']
+    @staticmethod
+    def _read_changes(path: Path) -> Changes:
+        """Read a .changes file."""
+        with open(path) as f:
+            return Changes(f)
 
-        for changes_file in self._changes_files:
-            cmdline.append(str(changes_file))
+    @staticmethod
+    def _check_simple_fields(all_changes: Sequence[Changes]) -> None:
+        """Check whether simple fields in some .changes files are consistent."""
+        if all_changes[0]["Format"] != "1.8":
+            raise MergeUploadsError(
+                f"Unknown .changes format: {all_changes[0]['Format']}"
+            )
 
-        return cmdline
+        for field in ("Format", "Source", "Version"):
+            values = [changes[field] for changes in all_changes]
+            if len(set(values)) != 1:
+                raise MergeUploadsError(
+                    f"{field} fields do not match: {values}"
+                )
+
+    @staticmethod
+    def _check_descriptions(all_changes: Sequence[Changes]) -> None:
+        """Check that descriptions in some .changes files are consistent."""
+        changes_description_re = re.compile(r"^ ([^ ]+) - (.+)")
+        descriptions: dict[str, str] = {}
+        for changes in all_changes:
+            for description_line in changes.get("Description", "").splitlines():
+                if not description_line:
+                    continue
+                elif m := changes_description_re.match(description_line):
+                    name, description = m.groups()
+                    if (
+                        name in descriptions
+                        and descriptions[name] != description
+                    ):
+                        raise MergeUploadsError(
+                            f"Descriptions for {name} do not match: "
+                            f"{descriptions[name]!r} != {description!r}"
+                        )
+                    descriptions[name] = description
+
+    @staticmethod
+    def _check_checksums(all_changes: Sequence[Changes]) -> None:
+        """Check that checksums in some .changes files are consistent."""
+        checksums: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
+        for changes in all_changes:
+            for field in changes:
+                if field.lower().startswith(
+                    "checksums-"
+                ) and field.lower() not in {
+                    "checksums-sha1",
+                    "checksums-sha256",
+                }:
+                    raise MergeUploadsError(
+                        f"Unsupported checksum field: {field}"
+                    )
+
+            for field in ("Files", "Checksums-Sha1", "Checksums-Sha256"):
+                for checksum in changes.get(field, []):
+                    name = checksum["name"]
+                    if (
+                        name in checksums[field]
+                        and checksums[field][name] != checksum
+                    ):
+                        raise MergeUploadsError(
+                            f"Entries in {field} for {name} do not match: "
+                            f"{checksums[field][name]} != {checksum}"
+                        )
+                    checksums[field][name] = checksum
+
+    def merge_changes(self, all_changes: Sequence[Changes]) -> Changes:
+        """Merge some .changes files."""
+        self._check_simple_fields(all_changes)
+        self._check_descriptions(all_changes)
+        self._check_checksums(all_changes)
+
+        merged = all_changes[0]
+        for to_merge in all_changes[1:]:
+            merged.merge_fields("Binary", to_merge)
+            merged.merge_fields("Architecture", to_merge)
+            merged.merge_fields("Description", to_merge)
+
+            for field in ("Files", "Checksums-Sha1", "Checksums-Sha256"):
+                existing = {
+                    tuple(checksum.items()) for checksum in merged[field]
+                }
+                for checksum in to_merge[field]:
+                    assert tuple(checksum.items()) not in existing
+                    merged[field].append(checksum)
+
+        merged.order_before("Binary", "Source")
+        merged.order_before("Description", "Changes")
+
+        return merged
+
+    def make_upload_artifact(self, merged: Changes) -> Upload:
+        """Make an Upload artifact from a merged .changes file."""
+        # Write merged .changes file to the same directory as the files it
+        # references so that Upload can validate them, named according to
+        # the same "multi" suffix convention as mergechanges(1) from
+        # devscripts.
+        ref_path = self._changes_paths[0]
+        version_without_epoch = re.sub(r"^\d+:", "", merged["Version"])
+        merged_changes_path = ref_path.with_name(
+            f"{merged['Source']}_{version_without_epoch}_multi.changes"
+        )
+        with open(merged_changes_path, "w") as f:
+            merged.dump(f, text_mode=True)
+        return Upload.create(changes_file=merged_changes_path)
+
+    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+        """Do the main work of the task."""
+        all_changes = [self._read_changes(path) for path in self._changes_paths]
+        merged = self.merge_changes(all_changes)
+        self._upload_artifact = self.make_upload_artifact(merged)
+        return True
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
@@ -176,21 +256,10 @@ class MergeUploads(
         if not self.debusine:
             raise AssertionError("self.debusine not set")
         assert self.dynamic_data
-        assert self.executor_instance
+        assert self._upload_artifact is not None
 
-        target_changes_file = execute_directory / self.CAPTURE_OUTPUT_FILENAME
-        # Move to source directory so Upload can validate referenced files.
-        # Rename following mergechanges' "multi" suffix convention.
-        ref_path = self._changes_files[0]
-        target_filename = re.sub(
-            '_[a-z]+.changes$', '_multi.changes', ref_path.name
-        )
-        target_changes_file = target_changes_file.rename(
-            ref_path.with_name(target_filename)
-        )
-        changes_artifact = Upload.create(changes_file=target_changes_file)
         changes_uploaded = self.debusine.upload_artifact(
-            changes_artifact,
+            self._upload_artifact,
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )

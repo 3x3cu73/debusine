@@ -94,16 +94,6 @@ class PackageUploadWorkflow(
                     f'artifact category is {ArtifactCategory.SOURCE_PACKAGE}'
                 )
 
-        if self.data.merge_uploads and (
-            self.data.vendor is None or self.data.codename is None
-        ):
-            # MergeUploads will be used but self.data.vendor or
-            # self.data.codename are not set
-            raise WorkflowValidationError(
-                '"vendor" and "codename" are required when '
-                '"merge_uploads" is set'
-            )
-
     def populate(self) -> None:
         """Create package upload work requests."""
         workflow_root = self.work_request.get_workflow_root()
@@ -303,10 +293,6 @@ class PackageUploadWorkflow(
             wr = self.work_request_ensure_child(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
-                    environment=(
-                        f"{self.data.vendor}/match:"
-                        f"codename={self.data.codename}"
-                    ),
                     input=MergeUploadsInput(
                         uploads=LookupMultiple.parse_obj(
                             self._artifacts_pending_upload

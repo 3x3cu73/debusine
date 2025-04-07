@@ -1,0 +1,1 @@
+:ref:`MergeUploads <task-merge-uploads>`: Reimplement ``mergechanges`` in Python, for efficiency and to avoid problems with buggy versions of ``mawk`` in some old Debian releases.
