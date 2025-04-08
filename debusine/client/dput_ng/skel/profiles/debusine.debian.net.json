@@ -1,17 +1,15 @@
 {
     "allow_unsigned_uploads": true,
-    "debusine": {
-        "scope": "debian",
-        "workflows_by_distribution": {
-            "sid": "upload-to-unstable",
-            "unstable": "upload-to-unstable",
-            "experimental": "upload-to-experimental"
-        },
-        "workflow_data": {
-            "source_artifact": "@UPLOAD@"
-        },
-        "workspace": "developers"
+    "debusine_scope": "debian",
+    "debusine_workflows_by_distribution": {
+        "sid": "upload-to-unstable",
+        "unstable": "upload-to-unstable",
+        "experimental": "upload-to-experimental"
     },
+    "debusine_workflow_data": {
+        "source_artifact": "@UPLOAD@"
+    },
+    "debusine_workspace": "developers",
     "fqdn": "debusine.debian.net",
     "incoming": "/",
     "meta": "debusine",
