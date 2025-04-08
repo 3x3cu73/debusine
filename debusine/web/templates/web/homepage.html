@@ -35,8 +35,8 @@
             are scheduled to be processed by workers. Here you can see a list of your
             current and past work requests processed by Debusine.
         </p>
-        {% if work_request_list %}
-            {% include "web/_work_request-list.html" with work_request_list=work_request_list user=user only %}
+        {% if work_requests %}
+            {% widget work_requests %}
         {% else %}
             <p>No work requests created by {{ user.username }}.</p>
         {% endif %}

@@ -9,7 +9,7 @@
 
 """debusine list view paginators."""
 
-from debusine.db.models import Worker
+from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import Ordering, Table
 
@@ -21,7 +21,7 @@ class GroupMembershipTable(Table[GroupMembership]):
     default_column = "role"
 
     def init(self) -> None:
-        """Set up the paginator."""
+        """Set up the table."""
         super().init()
         self.add_column(
             "name",
@@ -47,7 +47,7 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
     default_column = "-date"
 
     def init(self) -> None:
-        """Set up the paginator."""
+        """Set up the table."""
         super().init()
         self.add_column("date", "Date", Ordering("created_at"))
         self.add_column(
@@ -68,7 +68,7 @@ class WorkerTable(Table[Worker]):
     default_column = "name"
 
     def init(self) -> None:
-        """Set up the paginator."""
+        """Set up the table."""
         super().init()
         self.add_column("type", "Type", Ordering("worker_type"))
         self.add_column("name", "Name", Ordering("name"))
@@ -77,3 +77,20 @@ class WorkerTable(Table[Worker]):
             "last_seen", "Last seen", Ordering("token__last_seen_at")
         )
         self.add_column("status", "Status")
+
+
+class WorkRequestTable(Table[WorkRequest]):
+    """Table set up for WorkRequest."""
+
+    template_name = "web/_work_request-list.html"
+    default_column = "-created_at"
+
+    def init(self) -> None:
+        """Set up the table."""
+        super().init()
+        self.add_column("id", "ID", Ordering("pk"))
+        self.add_column("created_at", "Created", Ordering("created_at"))
+        self.add_column("task_type", "Task type", Ordering("task_type"))
+        self.add_column("task_name", "Task", Ordering("task_name"))
+        self.add_column("status", "Status", Ordering("status"))
+        self.add_column("result", "Result", Ordering("result"))
