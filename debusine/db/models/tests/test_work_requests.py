@@ -56,6 +56,8 @@ from debusine.db.models.work_requests import (
     CannotRetry,
     DeleteUnused,
     InternalTaskError,
+    MAX_AUTOMATIC_RETRIES,
+    WorkRequestRetryReason,
     compute_workflow_runtime_status,
 )
 from debusine.db.playground import scenarios
@@ -1217,7 +1219,7 @@ class WorkRequestTests(TestCase):
 
         # wr_failed gets retried
         self.assertTrue(wr_failed.verify_retry())
-        wr_new = wr_failed.retry()
+        wr_new = wr_failed.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
         self.assertGreater(wr_new.created_at, wr_failed.created_at)
@@ -1310,8 +1312,28 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr.superseded, wr_new)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
-    def test_retry_supersede_increments_retry_count(self) -> None:
-        """Retrying a task increments its retry count."""
+    def test_retry_supersede_worker_failed_checks_retry_count(self) -> None:
+        """Retrying a task (worker failed) checks its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        with self.assertRaisesRegex(
+            CannotRetry, "Maximum number of automatic retries exceeded"
+        ):
+            wr.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_worker_failed_increments_retry_count(self) -> None:
+        """Retrying a task (worker failure) increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
@@ -1322,9 +1344,50 @@ class WorkRequestTests(TestCase):
             workflow_data=WorkRequestWorkflowData(retry_count=1),
         )
 
-        wr_new = wr.retry()
+        wr_new = wr.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
 
         self.assertEqual(wr_new.workflow_data_json, {"retry_count": 2})
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_delay_increments_retry_count(self) -> None:
+        """Retrying a task (delay) increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        wr_new = wr.retry(reason=WorkRequestRetryReason.DELAY)
+
+        self.assertEqual(
+            wr_new.workflow_data_json,
+            {"retry_count": MAX_AUTOMATIC_RETRIES + 1},
+        )
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_manual_resets_retry_count(self) -> None:
+        """Retrying a task (manual) resets its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.workflow_data_json, {"retry_count": 0})
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_in_running_workflow(self) -> None:
@@ -1427,7 +1490,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
 
         # Retry it
-        wr = self.workflow.retry()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
         self.assertEqual(wr.pk, self.workflow.pk)
 
         self.workflow.refresh_from_db()
@@ -1450,6 +1513,7 @@ class WorkRequestTests(TestCase):
         wr_aborted_new = wr_aborted.superseded
         self.assertEqual(wr_aborted_new.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr_aborted_new.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_aborted_new.workflow_data.retry_count, 1)
 
         # Complete the one running task
         wr_aborted_new.mark_completed(WorkRequest.Results.SUCCESS)
@@ -1573,14 +1637,54 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
-    def test_retry_workflow_increments_retry_count(self) -> None:
-        """Retrying a workflow increments its retry count."""
+    def test_retry_workflow_worker_failed_checks_retry_count(self) -> None:
+        """Automatically retrying a workflow checks its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+
+        with self.assertRaisesRegex(
+            CannotRetry, "Maximum number of automatic retries exceeded"
+        ):
+            self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_worker_failed_increments_retry_count(self) -> None:
+        """Retrying a workflow (worker failed) increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.workflow_data = WorkRequestWorkflowData(retry_count=1)
         self.workflow.save()
-        wr = self.workflow.retry()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
         self.assertEqual(wr.pk, self.workflow.pk)
         self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_delay_increments_retry_count(self) -> None:
+        """Retrying a workflow (delay) increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.DELAY)
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(
+            wr.workflow_data_json, {"retry_count": MAX_AUTOMATIC_RETRIES + 1}
+        )
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_manual_resets_retry_count(self) -> None:
+        """Retrying a workflow (manual) resets its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+        wr = self.workflow.retry()
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(wr.workflow_data_json, {"retry_count": 0})
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_update_debusine_promise_work_request_id(self) -> None:
@@ -3493,7 +3597,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow = self.playground.create_workflow(
             status=WorkRequest.Statuses.RUNNING
         )
-        action = ActionRetryWithDelays(delays=["30m", "1h", "2d", "1w"])
+        action = ActionRetryWithDelays(
+            delays=["5m", "30m", "1h", "2h", "2d", "1w"]
+        )
         wr = workflow.create_child(
             "noop",
             status=WorkRequest.Statuses.PENDING,
@@ -3501,10 +3607,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
 
         for retry_count, delay in (
-            (1, timedelta(minutes=30)),
-            (2, timedelta(hours=1)),
-            (3, timedelta(days=2)),
-            (4, timedelta(weeks=1)),
+            (1, timedelta(minutes=5)),
+            (2, timedelta(minutes=30)),
+            (3, timedelta(hours=1)),
+            (4, timedelta(hours=2)),
+            (5, timedelta(days=2)),
+            (6, timedelta(weeks=1)),
         ):
             now = timezone.now()
 

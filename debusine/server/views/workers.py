@@ -16,7 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.db.models.work_requests import CannotRetry
+from debusine.db.models.work_requests import CannotRetry, WorkRequestRetryReason
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -87,7 +87,7 @@ class GetNextWorkRequestView(BaseAPIView):
         for running in WorkRequest.objects.running(worker=worker):
             running.mark_aborted()
             try:
-                running.retry()
+                running.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
             except CannotRetry as e:
                 logger.debug(  # noqa: G200
                     "Cannot retry previously-running work request: %s", e

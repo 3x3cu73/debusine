@@ -1,0 +1,1 @@
+Only retry work requests up to three times in a row due to worker failures.

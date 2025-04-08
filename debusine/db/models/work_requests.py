@@ -15,6 +15,7 @@ from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from enum import Enum, auto
 from functools import cached_property
 from itertools import chain
 from typing import (
@@ -100,6 +101,9 @@ logger = logging.getLogger(__name__)
 
 A = TypeVar("A")
 
+#: Limit on how many times a work request may be retried automatically.
+MAX_AUTOMATIC_RETRIES = 3
+
 
 class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
@@ -111,6 +115,25 @@ class CannotUnblock(Exception):
 
 class InternalTaskError(Exception):
     """Exception raised when trying to instantiate an internal task."""
+
+
+class WorkRequestRetryReason(Enum):
+    """The reason for retrying a work request."""
+
+    #: The worker that was running this work request failed or was
+    #: terminated.  Only retry up to the limit set by
+    #: :py:const:`MAX_AUTOMATIC_RETRIES`, just in case this work request is
+    #: killing the worker, and increment the retry count.
+    WORKER_FAILED = auto()
+
+    #: The work request is being automatically retried due to a
+    #: ``retry-with-delays`` action.  Increment the retry count, but ignore
+    #: :py:const:`MAX_AUTOMATIC_RETRIES`; the ``delays`` option sets a limit
+    #: on how many times the work request will be retried.
+    DELAY = auto()
+
+    #: A user requested a retry.  Reset the (automatic) retry count.
+    MANUAL = auto()
 
 
 class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
@@ -998,7 +1021,7 @@ class WorkRequest(models.Model):
             return False
         return True
 
-    def _retry_workflow(self) -> Self:
+    def _retry_workflow(self, reason: WorkRequestRetryReason) -> Self:
         """Retry logic for workflows."""
         # Import here to prevent circular imports
         from debusine.server.workflows.base import orchestrate_workflow
@@ -1008,9 +1031,15 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.PENDING
         self.mark_running()
 
-        # Increment the retry count
+        # Update the retry count
         workflow_data = self.workflow_data
-        workflow_data.retry_count += 1
+        if reason in {
+            WorkRequestRetryReason.WORKER_FAILED,
+            WorkRequestRetryReason.DELAY,
+        }:
+            workflow_data.retry_count += 1
+        else:
+            workflow_data.retry_count = 0
         self.workflow_data = workflow_data
         self.save()
 
@@ -1027,7 +1056,7 @@ class WorkRequest(models.Model):
                 .order_by("id")
             ):
                 try:
-                    child.retry()
+                    child.retry(reason=reason)
                 except CannotRetry as exc:
                     raise CannotRetry(
                         f"child work request {child.pk} cannot be retried"
@@ -1037,7 +1066,7 @@ class WorkRequest(models.Model):
 
         return self
 
-    def _retry_supersede(self) -> "WorkRequest":
+    def _retry_supersede(self, reason: WorkRequestRetryReason) -> "WorkRequest":
         """Retry logic superseding work requests."""
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
@@ -1076,9 +1105,15 @@ class WorkRequest(models.Model):
             workflow.completed_at = None
             workflow.save()
 
-        # Increment the retry count
+        # Update the retry count
         workflow_data = work_request.workflow_data
-        workflow_data.retry_count += 1
+        if reason in {
+            WorkRequestRetryReason.WORKER_FAILED,
+            WorkRequestRetryReason.DELAY,
+        }:
+            workflow_data.retry_count += 1
+        else:
+            workflow_data.retry_count = 0
         work_request.workflow_data = workflow_data
         work_request.save()
 
@@ -1105,15 +1140,31 @@ class WorkRequest(models.Model):
 
         return work_request
 
-    def retry(self) -> "WorkRequest":
-        """Create a WorkRequest that supersedes this one."""
+    def retry(
+        self, reason: WorkRequestRetryReason = WorkRequestRetryReason.MANUAL
+    ) -> "WorkRequest":
+        """
+        Create a WorkRequest that supersedes this one.
+
+        :param reason: The reason for retrying this work request.  If it is
+          ``WORKER_FAILED``, then only allow the retry if the retry count is
+          less than :py:const:`MAX_AUTOMATIC_RETRIES`.  If it is either
+          ``WORKER_FAILED`` or ``DELAY``, then increment the work request's
+          ``retry_count``; otherwise, set it back to 0.
+        """
         enforce(self.can_retry)
         self._verify_retry()
 
+        if (
+            reason == WorkRequestRetryReason.WORKER_FAILED
+            and self.workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES
+        ):
+            raise CannotRetry("Maximum number of automatic retries exceeded")
+
         if self.task_type == TaskTypes.WORKFLOW:
-            return self._retry_workflow()
+            return self._retry_workflow(reason=reason)
         else:
-            return self._retry_supersede()
+            return self._retry_supersede(reason=reason)
 
     def clean(self) -> None:
         """
@@ -1592,7 +1643,7 @@ class WorkRequest(models.Model):
                 status=self.Statuses.PENDING,
                 workflow_data=WorkRequestWorkflowData(needs_input=False),
             )
-            wr_retried = self.retry()
+            wr_retried = self.retry(reason=WorkRequestRetryReason.DELAY)
             wr_retried.add_dependency(wr_delay)
 
     def process_record_in_task_history(
