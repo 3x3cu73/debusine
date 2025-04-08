@@ -50,6 +50,12 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
         """Return connected workers."""
         return self.filter(connected_at__isnull=False).order_by('connected_at')
 
+    def active(self) -> "WorkerQuerySet[Any]":
+        """Exclude inactive workers from worker pools."""
+        return self.exclude(
+            worker_pool__isnull=False, instance_created_at__isnull=True
+        )
+
     def waiting_for_work_request(self) -> "WorkerQuerySet[Any]":
         """
         Return workers that can be assigned a new work request.
