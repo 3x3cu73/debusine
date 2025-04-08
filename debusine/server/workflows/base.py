@@ -243,7 +243,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         try:
             lookup_single(
-                f"internal@collections/{name}",
+                f"internal@collections/name:{name}",
                 work_request.workspace,
                 user=work_request.created_by or AnonymousUser(),
                 workflow_root=work_request.get_workflow_root(),

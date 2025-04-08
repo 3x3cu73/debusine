@@ -120,7 +120,7 @@ class WorkflowTests(TestCase):
 
         self.assert_work_request_event_reactions(child, on_creation=[])
 
-        name = "testing"
+        name = "hello_1:1.0-1|testing"
         data = {"architecture": "amd64"}
         category = ArtifactCategory.TEST
         artifact_filters = {"xxx": "yyy"}
