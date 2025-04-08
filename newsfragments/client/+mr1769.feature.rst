@@ -1,0 +1,1 @@
+Add ``bullseye-security``, ``bookworm``, and ``bookworm-security`` entries to the ``dput-ng`` profile for ``debusine.debian.net``.
