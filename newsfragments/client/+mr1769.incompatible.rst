@@ -1,0 +1,1 @@
+Move Debusine-specific entries in ``dput-ng`` profiles from keys in a nested ``debusine`` object to top-level ``debusine_*`` keys, to make them easier to override in local profiles.

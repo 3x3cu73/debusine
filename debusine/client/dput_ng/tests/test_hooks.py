@@ -37,10 +37,10 @@ class TestChooseWorkflow(TestCase):
     def test_override(self) -> None:
         changes = Changes(string="Distribution: unstable\n")
         profile = {
-            "debusine": {
-                "workflows_by_distribution": {"unstable": "upload-to-unstable"},
-                "workflow": "overridden",
-            }
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable"
+            },
+            "debusine_workflow": "overridden",
         }
 
         self.assertEqual(choose_workflow(changes, profile), "overridden")
@@ -48,11 +48,9 @@ class TestChooseWorkflow(TestCase):
     def test_select_from_changes(self) -> None:
         changes = Changes(string="Distribution: unstable\n")
         profile = {
-            "debusine": {
-                "workflows_by_distribution": {
-                    "experimental": "upload-to-experimental",
-                    "unstable": "upload-to-unstable",
-                }
+            "debusine_workflows_by_distribution": {
+                "experimental": "upload-to-experimental",
+                "unstable": "upload-to-unstable",
             }
         }
 
@@ -63,8 +61,8 @@ class TestChooseWorkflow(TestCase):
     def test_unknown(self) -> None:
         changes = Changes(string="Distribution: oldstable\n")
         profile = {
-            "debusine": {
-                "workflows_by_distribution": {"unstable": "upload-to-unstable"}
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable"
             }
         }
 
@@ -81,8 +79,8 @@ class TestCheckWorkflow(TestCase):
     def test_success(self) -> None:
         changes = Changes(string="Distribution: unstable\n")
         profile = {
-            "debusine": {
-                "workflows_by_distribution": {"unstable": "upload-to-unstable"}
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable"
             }
         }
 
@@ -91,8 +89,8 @@ class TestCheckWorkflow(TestCase):
     def test_failure(self) -> None:
         changes = Changes(string="Distribution: unknown\n")
         profile = {
-            "debusine": {
-                "workflows_by_distribution": {"unstable": "upload-to-unstable"}
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable"
             }
         }
 
@@ -110,8 +108,8 @@ class TestCreateWorkflow(TestCase):
     def test_success(self) -> None:
         changes = Changes(string="Distribution: unstable\n")
         profile = load_local_profile("debusine.debian.net")
-        profile["debusine"]["workspace"] = "base"
-        profile["debusine"]["artifact_ids"] = {"changes": 42}
+        profile["debusine_workspace"] = "base"
+        profile["debusine_artifact_ids"] = {"changes": 42}
 
         with (
             mock_client_config(
@@ -152,9 +150,9 @@ class TestCreateWorkflow(TestCase):
     def test_non_default_workflow_data(self) -> None:
         changes = Changes(string="Distribution: unstable\n")
         profile = load_local_profile("debusine.debian.net")
-        profile["debusine"]["workspace"] = "base"
-        profile["debusine"]["artifact_ids"] = {"changes": 42}
-        profile["debusine"]["workflow_data"]["enable_piuparts"] = False
+        profile["debusine_workspace"] = "base"
+        profile["debusine_artifact_ids"] = {"changes": 42}
+        profile["debusine_workflow_data"]["enable_piuparts"] = False
 
         with (
             mock_client_config(
