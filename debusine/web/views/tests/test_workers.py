@@ -8,8 +8,13 @@
 # contained in the LICENSE file.
 
 """Tests related to workers views."""
+
+import datetime
+import re
 from typing import ClassVar
 
+import lxml
+import yaml
 from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
@@ -289,3 +294,195 @@ class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
         self.assertTableEntries(
             response, ["c-signing", "b-celery", "a-external"]
         )
+
+
+class WorkerDetailViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`WorkersDetailView`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def assertHasDatetime(
+        self, tr: lxml.objectify.ObjectifiedElement, xpath: str = "td"
+    ) -> datetime.datetime:
+        """Ensure the row contains a date, and return it."""
+        td = self.assertHasElement(tr, xpath)
+        text = self.get_node_text_normalized(td[0])
+        mo = re.search(r"\d+-\d+-\d+ \d+:\d+", text)
+        if not mo:
+            self.fail(
+                f"text content {text!r} does not contain"
+                " a YYYY-MM-DD HH:MM datetime"
+            )
+        return datetime.datetime.strptime(mo.group(), "%Y-%m-%d %H:%M").replace(
+            tzinfo=datetime.UTC
+        )
+
+    def test_assertHasDatetime_no_td(self) -> None:
+        """Test the assertHasDatetime function."""
+        tree = self.assertHTMLValid("<ul><li></li></ul>")
+        tr = self.assertHasElement(tree, "//ul")
+        with self.assertRaisesRegex(
+            self.failureException, r"'td' not found in tree"
+        ):
+            self.assertHasDatetime(tr)
+
+    def test_assertHasDatetime_no_datetime(self) -> None:
+        """Test the assertHasDatetime function."""
+        tree = self.assertHTMLValid("<tr><th></th><td>never</td></tr>")
+        tr = self.assertHasElement(tree, "//tr")
+        with self.assertRaisesRegex(
+            self.failureException,
+            r"text content 'never' does not contain"
+            r" a YYYY-MM-DD HH:MM datetime",
+        ):
+            self.assertHasDatetime(tr)
+
+    def test_authenticated(self) -> None:
+        """Test a GET with an authenticated user."""
+        worker = self.playground.create_worker()
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        el = self.assertHasElement(tree, "//tr[@id='row-name']")
+        self.assertTextContentEqual(el.td[0], worker.name)
+        el = self.assertHasElement(tree, "//tr[@id='row-worker_type']")
+        self.assertTextContentEqual(el.td[0], worker.worker_type)
+        el = self.assertHasElement(tree, "//tr[@id='row-registered_at']")
+        dt = self.assertHasDatetime(el)
+        self.assertEqual(
+            dt, worker.registered_at.replace(second=0, microsecond=0)
+        )
+        el = self.assertHasElement(tree, "//tr[@id='row-connected_at']")
+        self.assertTextContentEqual(el.td[0], "never")
+        el = self.assertHasElement(tree, "//tr[@id='row-instance_created_at']")
+        self.assertTextContentEqual(el.td[0], "never")
+        el = self.assertHasElement(tree, "//tr[@id='row-concurrency']")
+        self.assertTextContentEqual(el.td[0], str(worker.concurrency))
+
+        el = self.assertHasElement(tree, "//tr[@id='row-metadata']")
+        body = self.assertHasElement(
+            el, ".//div[contains(@class, 'card-body')]"
+        )
+        self.assertEqual(
+            yaml.safe_load("".join(body.itertext())), worker.metadata()
+        )
+        footer = self.assertHasElement(
+            el, ".//div[contains(@class, 'card-footer')]"
+        )
+        dt = self.assertHasDatetime(footer, "//em")
+        assert worker.dynamic_metadata_updated_at is not None
+        self.assertEqual(
+            dt,
+            worker.dynamic_metadata_updated_at.replace(second=0, microsecond=0),
+        )
+        self.assertFalse(tree.xpath("//tr[@id='row-worker_pool']"))
+
+    def test_dates(self) -> None:
+        """Test a GET with all dates present."""
+        worker = self.playground.create_worker()
+        worker.instance_created_at = datetime.datetime(
+            2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+        )
+        worker.dynamic_metadata_updated_at = datetime.datetime(
+            2024, 2, 2, 0, 0, 0, tzinfo=datetime.UTC
+        )
+        worker.mark_connected()
+        worker.save()
+        assert worker.connected_at is not None
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        el = self.assertHasElement(tree, "//tr[@id='row-registered_at']")
+        dt = self.assertHasDatetime(el)
+        self.assertEqual(
+            dt, worker.registered_at.replace(second=0, microsecond=0)
+        )
+
+        el = self.assertHasElement(tree, "//tr[@id='row-connected_at']")
+        dt = self.assertHasDatetime(el)
+        self.assertEqual(
+            dt, worker.connected_at.replace(second=0, microsecond=0)
+        )
+
+        el = self.assertHasElement(tree, "//tr[@id='row-instance_created_at']")
+        dt = self.assertHasDatetime(el)
+        self.assertEqual(
+            dt, worker.instance_created_at.replace(second=0, microsecond=0)
+        )
+
+        el = self.assertHasElement(tree, "//tr[@id='row-metadata']")
+        footer = self.assertHasElement(
+            el, ".//div[contains(@class, 'card-footer')]"
+        )
+        dt = self.assertHasDatetime(footer, "//em")
+        self.assertEqual(
+            dt,
+            worker.dynamic_metadata_updated_at.replace(second=0, microsecond=0),
+        )
+
+    def test_no_dynamic_metadata_updated_at(self) -> None:
+        """Test a GET with no dynamic_metadata_updated_at."""
+        worker = self.playground.create_worker()
+        worker.dynamic_metadata_updated_at = None
+        worker.save()
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        el = self.assertHasElement(tree, "//tr[@id='row-metadata']")
+        footer = self.assertHasElement(
+            el, ".//div[contains(@class, 'card-footer')]"
+        )
+        self.assertTextContentEqual(footer, "Dynamic metadata never updated.")
+
+    def test_worker_pool(self) -> None:
+        """Check presentation of worker pool information."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        worker.worker_pool_data = {"foo": "bar"}
+        worker.save()
+        assert worker.worker_pool is not None
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
+        card = self.assertHasElement(td, "div[@class='card']")
+        self.assertTextContentEqual(card.div[0], worker.worker_pool.name)
+        self.assertEqual(
+            yaml.safe_load("".join(card.div[1].itertext())),
+            worker.worker_pool_data,
+        )
+
+    def test_worker_pool_no_data(self) -> None:
+        """Check worker pool information without worker_pool_data."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        worker.worker_pool_data = None
+        worker.save()
+        assert worker.worker_pool is not None
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
+        self.assertFalse(td.xpath("div[@class='card']"))
+        self.assertTextContentEqual(td, worker.worker_pool.name)
+
+    def test_worker_pool_anonymous(self) -> None:
+        """Anonymous users cannot see worker_pool_data."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        worker.worker_pool_data = {"foo": "bar"}
+        worker.save()
+        assert worker.worker_pool is not None
+        response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
+        self.assertFalse(td.xpath("div[@class='card']"))
+        self.assertTextContentEqual(td, worker.worker_pool.name)

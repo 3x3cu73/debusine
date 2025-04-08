@@ -42,6 +42,10 @@ pre.file_contents_lineno a:hover {
     text-decoration: underline;
 }
 
+div.file_highlighted pre {
+    margin: 0;
+}
+
 table.wr-artifacts tbody:before {
     content: '';
     margin-top: 1em;

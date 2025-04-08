@@ -27,6 +27,7 @@ from django.db.models import (
 )
 from django.db.models.expressions import Case, When
 from django.db.models.functions import Extract, Greatest, Now
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -331,3 +332,7 @@ class Worker(models.Model):
     def __str__(self) -> str:
         """Return the id and name of the Worker."""
         return f"Id: {self.id} Name: {self.name}"
+
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this worker."""
+        return reverse("workers:detail", kwargs={"name": self.name})
