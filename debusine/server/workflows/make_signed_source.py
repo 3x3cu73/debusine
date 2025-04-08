@@ -301,7 +301,7 @@ class MakeSignedSourceWorkflow(
             task_type=TaskTypes.WORKFLOW,
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                prefix="signed-source/",
+                prefix="signed-source|",
                 input=SbuildInput(
                     source_artifact=assembled,
                     extra_binary_artifacts=extra_binary_artifacts,

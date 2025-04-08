@@ -225,6 +225,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Create an event reaction for ``on_success`` to update the collection
         with the relevant artifact.
         """
+        if "/" in name:
+            # This wouldn't work well, because "/" is used to separate
+            # lookup string segments.
+            raise ValueError('Collection item name may not contain "/".')
+
         if data is not None:
             for key, value in data.items():
                 if key.startswith("promise_"):

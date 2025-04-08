@@ -869,7 +869,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         """Test get_label."""
         wr = WorkRequest(
             task_data={
-                "prefix": "signed-source/",
+                "prefix": "signed-source|",
                 "input": {
                     "source_artifact": 42,
                 },
@@ -879,4 +879,4 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
-        self.assertEqual(w.get_label(), "signed-source/build a package")
+        self.assertEqual(w.get_label(), "signed-source|build a package")
