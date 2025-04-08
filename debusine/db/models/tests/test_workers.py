@@ -275,7 +275,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -290,7 +290,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -309,7 +309,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 0)
 
     def test_with_idle_time_completed_task(self) -> None:
@@ -328,7 +328,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 6 * 3600)
         self.assertLessEqual(idle_time, 7 * 3600)
 
