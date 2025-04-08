@@ -14,11 +14,6 @@ The ``task_data`` for this task may contain the following keys:
   * ``uploads`` (:ref:`lookup-multiple`, required): a list of
     ``debian:upload`` artifacts
 
-* ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): ``debian:system-tarball``
-  artifact that will be used to run ``mergechanges`` using the
-  ``unshare`` backend.
-
 The task computes dynamic metadata as:
 
 .. dynamic_data::
