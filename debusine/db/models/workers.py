@@ -240,9 +240,14 @@ class Worker(models.Model):
         on_delete=models.SET_NULL,
         related_name="activating_worker",
     )
+    # Set by debusine-admin edit_worker_metadata.
+    # Note: contents will be displayed to users in the web UI
     static_metadata = JSONField(default=dict, blank=True)
+    # Information about features supported by workers.
+    # Note: contents will be displayed to users in the web UI
     dynamic_metadata = JSONField(default=dict, blank=True)
-
+    # Information needed to track cloud workers.
+    # Note: contents will be displayed to users in the web UI
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
     worker_type = models.CharField(
