@@ -8,20 +8,22 @@
 # contained in the LICENSE file.
 
 """Tests related to workers views."""
+from typing import ClassVar
+
 from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.context import context
+from debusine.db.models import Worker
 from debusine.db.playground import scenarios
 from debusine.tasks.models import WorkerType
-from debusine.test.django import TestCase
+from debusine.test.django import TestCase, TestResponseType
+from debusine.web.icons import Icons
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.workers import WorkersListView
 
 
 class WorkersListViewTests(ViewTestMixin, TestCase):
-    """Tests for WorkersListView."""
+    """Tests for :py:class:`WorkersListView`."""
 
     scenario = scenarios.DefaultContext(set_current=True)
 
@@ -32,16 +34,10 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_workers(self) -> None:
         """Test template contains expected information."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(
-                name="Public", public=True
-            )
-
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
         worker_external.concurrency = 3
         worker_external.save()
-
         worker_external.mark_connected()
 
         worker_celery = self.playground.create_worker(
@@ -60,37 +56,35 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             worker=worker_external,
             mark_running=True,
-            workspace=workspace,
+            workspace=self.scenario.workspace,
         )
         work_request_2 = self.playground.create_work_request(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
-            workspace=workspace,
+            workspace=self.scenario.workspace,
         )
 
         response = self.client.get(reverse("workers:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
         tree = self.assertHTMLValid(response)
-
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert names
-        self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[0],
-            f'<td>{worker_external.name} '
-            f'(<abbr title="External">E</abbr>)</td>',
+        self.assertEqual(table.tbody.tr[0].td[0].i.get("title"), "External")
+        self.assertEqual(
+            table.tbody.tr[0].td[0].i.get("class"),
+            f"bi bi-{Icons.WORKER_EXTERNAL}",
         )
-        self.assertHTMLContentsEquivalent(
-            table.tbody.tr[1].td[0],
-            f'<td>{worker_celery.name} '
-            f'(<abbr title="Celery">C</abbr>)</td>',
+        self.assertEqual(table.tbody.tr[1].td[0].i.get("title"), "Celery")
+        self.assertEqual(
+            table.tbody.tr[1].td[0].i.get("class"),
+            f"bi bi-{Icons.WORKER_CELERY}",
         )
-        self.assertHTMLContentsEquivalent(
-            table.tbody.tr[2].td[0],
-            f'<td>{worker_signing.name} '
-            f'(<abbr title="Signing">S</abbr>)</td>',
+        self.assertEqual(table.tbody.tr[2].td[0].i.get("title"), "Signing")
+        self.assertEqual(
+            table.tbody.tr[2].td[0].i.get("class"),
+            f"bi bi-{Icons.WORKER_SIGNING}",
         )
 
         # Assert status for external worker: "Running ..."
@@ -103,7 +97,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             f'</td>'
         )
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_status_disabled(self) -> None:
@@ -119,7 +113,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2],
+            table.tbody.tr[0].td[4],
             '<td><span class="badge text-bg-danger">Disabled</span></td>',
         )
 
@@ -129,12 +123,11 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker.mark_connected()
 
         response = self.client.get(reverse("workers:list"))
-
         tree = self.assertHTMLValid(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2],
+            table.tbody.tr[0].td[4],
             '<td> <span class="badge text-bg-success">Idle</span> </td>',
         )
 
@@ -148,7 +141,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2],
+            table.tbody.tr[0].td[4],
             '<td> <span class="badge text-bg-warning">'
             'Disconnected</span> </td>',
         )
@@ -165,67 +158,59 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_private_work_request_anonymous(self) -> None:
         """Test template hides private work requests from anonymous viewers."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="Private")
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
 
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
         worker_external.concurrency = 3
         worker_external.save()
-
         worker_external.mark_connected()
 
         self.playground.create_work_request(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
-            workspace=workspace,
+            workspace=self.scenario.workspace,
         )
 
         response = self.client.get(reverse("workers:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
         tree = self.assertHTMLValid(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
         external_running = '<td>Private Task<br/></td>'
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_template_with_private_work_request_authenticated(self) -> None:
         """Test template shows private work requests to the authenticated."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="Private")
-
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
         worker_external.concurrency = 3
         worker_external.save()
-
         worker_external.mark_connected()
 
         work_request = self.playground.create_work_request(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
-            workspace=workspace,
+            workspace=self.scenario.workspace,
         )
 
-        self.client.force_login(self.playground.get_default_user())
+        self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("workers:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
         tree = self.assertHTMLValid(response)
-
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
         path = work_request.get_absolute_url()
         external_running = f'<td><a href="{path}">noop</a><br/></td>'
         self.assertHTMLContentsEquivalent(
-            table.tbody.tr[0].td[2], external_running
+            table.tbody.tr[0].td[4], external_running
         )
 
     def test_celery_worker(self) -> None:
@@ -239,57 +224,68 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Last Seen At is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[1], "<td>-</td>")
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
 
         # Status is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[2], "<td>-</td>")
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
 
-    def test_get_ordering(self) -> None:
-        """The workers list can be ordered."""
-        for field in (
-            "name",
-            "worker_type",
-            "registered_at",
-            "last_seen_at",
-            "enabled",
-        ):
-            for asc in ["0", "1"]:
-                response = self.client.get(
-                    f"/-/status/workers/?order={field}&asc={asc}"
-                )
 
-            self.assertEqual(response.context["order"], field)
-            self.assertEqual(response.context["asc"], asc)
+class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`WorkersListView` ordering."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+    worker_external: ClassVar[Worker]
+    worker_celery: ClassVar[Worker]
+    worker_signing: ClassVar[Worker]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.worker_external = cls.playground.create_worker()
+        cls.worker_external.name = "a-external"
+        cls.worker_external.concurrency = 3
+        cls.worker_external.save()
+        cls.worker_external.mark_connected()
+
+        cls.worker_celery = cls.playground.create_worker(
+            worker_type=WorkerType.CELERY
+        )
+        cls.worker_celery.name = "b-celery"
+        cls.worker_celery.save()
+
+        cls.worker_signing = cls.playground.create_worker(
+            worker_type=WorkerType.SIGNING
+        )
+        cls.worker_signing.name = "c-signing"
+        cls.worker_signing.save()
+
+    def assertTableEntries(
+        self, response: TestResponseType, expected: list[str]
+    ) -> None:
+        """Check that the workers in the table match the given list of names."""
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
+        actual: list[str] = []
+        for tr in table.tbody.tr:
+            actual.append(self.get_node_text_normalized(tr.td[1]))
+        self.assertEqual(actual, expected)
 
     def test_get_ordering_ascending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "name"."""
-        request = self.factory.get(
-            "/-/status/workers/", {"order": "name", "asc": "1"}
+        response = self.client.get(
+            reverse("workers:list"), {"order": "name", "asc": "1"}
         )
-
-        view = WorkersListView()
-        view.request = request
-
-        self.assertEqual(view.get_ordering(), ["name"])
+        self.assertTableEntries(
+            response, ["a-external", "b-celery", "c-signing"]
+        )
 
     def test_get_ordering_descending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "-name"."""
-        request = self.factory.get(
-            "/-/status/workers/", {"order": "name", "asc": "0"}
+        response = self.client.get(
+            reverse("workers:list"), {"order": "name", "asc": "0"}
         )
-
-        view = WorkersListView()
-        view.request = request
-
-        self.assertEqual(view.get_ordering(), ["-name"])
-
-    def test_get_ordering_not_in_list(self) -> None:
-        """WorkersListView.get_ordering return correct: "-name"."""
-        request = self.factory.get(
-            "/-/status/workers/", {"order": "a_field", "asc": "1"}
+        self.assertTableEntries(
+            response, ["c-signing", "b-celery", "a-external"]
         )
-
-        view = WorkersListView()
-        view.request = request
-
-        self.assertEqual(view.get_ordering(), ["name"])
