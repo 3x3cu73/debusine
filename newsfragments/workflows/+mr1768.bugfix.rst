@@ -1,0 +1,2 @@
+Use ``|`` instead of ``/`` as a collection item prefix separator in workflows, since ``/`` is used to separate lookup string segments.
+:ref:`reverse_dependencies_autopkgtest <workflow-reverse-dependencies-autopkgtest>`: Fix orchestration failure for source package versions containing a colon.

@@ -212,6 +212,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Create an event reaction for ``on_success`` to update the collection
         with the relevant artifact.
         """
+        if "/" in name:
+            # This wouldn't work well, because "/" is used to separate
+            # lookup string segments.
+            raise ValueError('Collection item name may not contain "/".')
+
         if data is not None:
             for key, value in data.items():
                 if key.startswith("promise_"):
@@ -225,7 +230,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         try:
             lookup_single(
-                f"internal@collections/{name}",
+                f"internal@collections/name:{name}",
                 work_request.workspace,
                 user=work_request.created_by or AnonymousUser(),
                 workflow_root=work_request.get_workflow_root(),

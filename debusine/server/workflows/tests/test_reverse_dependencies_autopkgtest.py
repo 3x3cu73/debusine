@@ -710,7 +710,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 self.assertEqual(
                     child.task_data,
                     {
-                        "prefix": f"{source}/",
+                        "prefix": f"{source}|",
                         "source_artifact": (
                             f"{self.sid.id}@collections/source-version:{source}"
                         ),
@@ -789,7 +789,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                             {
                                 "action": "update-collection-with-artifacts",
                                 "collection": "internal@collections",
-                                "name_template": f"{source}/autopkgtest-amd64",
+                                "name_template": f"{source}|autopkgtest-amd64",
                                 "variables": None,
                                 "artifact_filters": {
                                     "category": ArtifactCategory.AUTOPKGTEST

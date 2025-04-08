@@ -410,7 +410,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             task_type=TaskTypes.WORKFLOW,
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
-                prefix=f"{source.name}_{source.version}/",
+                prefix=f"{source.name}_{source.version}|",
                 source_artifact=source.to_lookup(),
                 binary_artifacts=LookupMultiple.parse_obj(
                     sorted([binary.to_lookup() for binary in binaries])

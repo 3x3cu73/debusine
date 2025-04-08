@@ -72,7 +72,8 @@ have a optional ``prefix`` field in their task data to allow multiple
 instances of the same workflow to cooperate under the same root workflow.
 The :py:meth:`provides_artifact
 <debusine.server.workflows.base.Workflow.provides_artifact>` method helps
-with this.
+with this.  Note that ``prefix`` may not contain ``/``, since that separates
+lookup segments; the convention is to use ``|`` as a separator.
 
 On the requiring side, workflows look up the names of artifacts they require
 in the internal collection; each of those lookups may return nothing, or a
