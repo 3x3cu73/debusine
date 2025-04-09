@@ -91,5 +91,8 @@
             {% endif %}
         </tbody>
     </table>
-    {% comment %}TODO: pagination of last work_requests processed{% endcomment %}
+    {% if work_requests %}
+        <h2>Work requests served</h2>
+        {% widget work_requests %}
+    {% endif %}
 {% endblock %}

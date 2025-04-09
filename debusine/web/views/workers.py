@@ -14,12 +14,13 @@ from typing import Any, cast
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 
-from debusine.db.models import Worker
+from debusine.db.context import context
+from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
 from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
 from debusine.web.views.table import TableMixin
-from debusine.web.views.tables import WorkerTable
+from debusine.web.views.tables import WorkRequestTable, WorkerTable
 
 
 class WorkersListView(BaseUIView, TableMixin[Worker], ListViewBase[Worker]):
@@ -69,4 +70,11 @@ class WorkerDetailView(BaseUIView, DetailViewBase[Worker]):
         """Add to context data."""
         ctx = super().get_context_data(**kwargs)
         ctx["show_metadata"] = self.request.user.is_authenticated
+        ctx["work_requests"] = WorkRequestTable(
+            self.request,
+            cast(
+                QuerySet[WorkRequest],
+                self.object.assigned_work_requests.can_display(context.user),
+            ),
+        ).get_paginator(per_page=10)
         return ctx
