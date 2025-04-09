@@ -18,6 +18,7 @@ from unittest import mock
 
 import lxml.etree
 import lxml.objectify
+import yaml
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
@@ -137,10 +138,10 @@ class ViewTestMixin(BaseDjangoTestCase):
             lxml.objectify.ObjectifyElementClassLookup()
         )
         with io.BytesIO(content) as fd:
-            root = lxml.etree.parse(fd, parser)
+            tree = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
         self.assertEqual(errors, [])
-        return cast(lxml.objectify.ObjectifiedElement, root)
+        return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
 
     def assertHasElement(
         self, tree: lxml.objectify.ObjectifiedElement, xpath: str
@@ -237,6 +238,17 @@ class ViewTestMixin(BaseDjangoTestCase):
         )
         expected = dt.replace(second=0, microsecond=0)
         self.assertEqual(actual, expected)
+
+    def assertYAMLContentEqual(
+        self, node: lxml.objectify.ObjectifiedElement, data: Any
+    ) -> None:
+        """Ensure that the node contents match yaml-formatted data."""
+        encoded = "".join(node.itertext())
+        try:
+            actual = yaml.safe_load(encoded)
+        except yaml.parser.ParserError as e:
+            self.fail(f"node text {encoded!r} does not parse as YAML: {e}")
+        self.assertEqual(actual, data)
 
     def assertWorkRequestRow(
         self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest

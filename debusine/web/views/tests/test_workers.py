@@ -12,7 +12,6 @@
 import datetime
 from typing import ClassVar
 
-import yaml
 from django.urls import reverse
 from rest_framework import status
 
@@ -311,9 +310,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         body = self.assertHasElement(
             el, ".//div[contains(@class, 'card-body')]"
         )
-        self.assertEqual(
-            yaml.safe_load("".join(body.itertext())), worker.metadata()
-        )
+        self.assertYAMLContentEqual(body, worker.metadata())
         footer = self.assertHasElement(
             el, ".//div[contains(@class, 'card-footer')]"
         )
@@ -384,10 +381,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
         card = self.assertHasElement(td, "div[@class='card']")
         self.assertTextContentEqual(card.div[0], worker.worker_pool.name)
-        self.assertEqual(
-            yaml.safe_load("".join(card.div[1].itertext())),
-            worker.worker_pool_data,
-        )
+        self.assertYAMLContentEqual(card.div[1], worker.worker_pool_data)
 
     def test_worker_pool_no_data(self) -> None:
         """Check worker pool information without worker_pool_data."""

@@ -13,10 +13,13 @@ from datetime import datetime, timezone
 import lxml
 import lxml.objectify
 from django.urls import reverse
+from django.utils.html import escape
 from rest_framework import status
 
+from debusine.assets.models import CloudProvidersType
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.view_utils import format_yaml
 
 
 class TestWebUtils(ViewTestMixin, TestCase):
@@ -158,3 +161,35 @@ class TestWebUtils(ViewTestMixin, TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertDatetimeContentEqual(tree.xpath("//ul")[0], expected)
+
+    def test_assertYAMLContentEqual(self) -> None:
+        """Test :py:meth:`assertYAMLContentEqual`."""
+        for data in (
+            None,
+            42,
+            "test",
+            [],
+            {},
+            [1, 2, 3],
+            ["one", "two", "three"],
+            {1: "one", "two": 2},
+            {'provider_type': CloudProvidersType.DUMMY, 'features': []},
+        ):
+            with self.subTest(data=data):
+                html = format_yaml(data)
+                tree = self.assertHTMLValid(html)
+                self.assertYAMLContentEqual(tree, data)
+
+    def test_assertYAMLContentEqualBadYAML(self) -> None:
+        """Test :py:meth:`assertYAMLContentEqual` with bad YAML."""
+        for text in (
+            "[",
+            "{",
+        ):
+            with self.subTest(text=text):
+                tree = self.assertHTMLValid(f"<pre>{escape(text)}</pre>")
+                with self.assertRaisesRegex(
+                    self.failureException,
+                    r"node text .+ does not parse as YAML",
+                ):
+                    self.assertYAMLContentEqual(tree, {})
