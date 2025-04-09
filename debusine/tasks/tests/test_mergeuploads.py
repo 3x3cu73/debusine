@@ -405,6 +405,53 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 ]
             )
 
+    def test_merge_descriptions_left_only(self) -> None:
+        """Merge ``Description`` where it is only on the left side."""
+        merged = deb822.Changes({"Description": "\n foo - package foo"})
+        to_merge = deb822.Changes()
+
+        self.task._merge_descriptions(merged, to_merge)
+
+        self.assertEqual(merged["Description"], "\n foo - package foo")
+
+    def test_merge_descriptions_right_only(self) -> None:
+        """Merge ``Description`` where it is only on the right side."""
+        merged = deb822.Changes()
+        to_merge = deb822.Changes({"Description": "\n foo - package foo"})
+
+        self.task._merge_descriptions(merged, to_merge)
+
+        self.assertEqual(merged["Description"], "\n foo - package foo")
+
+    def test_merge_descriptions_both(self) -> None:
+        """Merge ``Description`` where it is on both sides."""
+        merged = deb822.Changes(
+            {"Description": ("\n foo - package foo\n bar - package bar")}
+        )
+        to_merge = deb822.Changes(
+            {
+                "Description": (
+                    "\n"
+                    " bar - package bar\n"
+                    " baz - package baz\n"
+                    " quux - package quux"
+                )
+            }
+        )
+
+        self.task._merge_descriptions(merged, to_merge)
+
+        self.assertEqual(
+            merged["Description"],
+            (
+                "\n"
+                " foo - package foo\n"
+                " bar - package bar\n"
+                " baz - package baz\n"
+                " quux - package quux"
+            ),
+        )
+
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.task.work_request_id = 2
@@ -434,17 +481,17 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             binaries=["meritous-data"],
             version="1.5-1.1",
         )
-        f_deb_amd64 = download_directory / "meritous_1.5-1.1_amd64.deb"
-        f_deb_amd64.write_bytes(
-            f_deb_amd64_contents := f_deb_amd64.name.encode()
-        )
+        f_deb_lib = download_directory / "libmeritous1_1.5-1.1_amd64.deb"
+        f_deb_lib.write_bytes(f_deb_lib_contents := f_deb_lib.name.encode())
+        f_deb_prog = download_directory / "meritous_1.5-1.1_amd64.deb"
+        f_deb_prog.write_bytes(f_deb_prog_contents := f_deb_prog.name.encode())
         f_changes_amd64 = download_directory / "meritous_1.5-1.1_amd64.changes"
         ArtifactPlayground.write_deb822_file(
             deb822.Changes,
             f_changes_amd64,
-            [f_deb_amd64],
+            [f_deb_lib, f_deb_prog],
             source="meritous",
-            binaries=["meritous"],
+            binaries=["libmeritous1", "meritous"],
             version="1.5-1.1",
         )
 
@@ -464,7 +511,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 type="dpkg",
                 changes_fields={
                     "Architecture": "all amd64",
-                    "Binary": "meritous meritous-data",
+                    "Binary": "libmeritous1 meritous meritous-data",
                     "Changes": changes_all["Changes"],
                     "Checksums-Sha1": [
                         {
@@ -474,7 +521,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                         }
                         for path, contents in (
                             (f_deb_all, f_deb_all_contents),
-                            (f_deb_amd64, f_deb_amd64_contents),
+                            (f_deb_lib, f_deb_lib_contents),
+                            (f_deb_prog, f_deb_prog_contents),
                         )
                     ],
                     "Checksums-Sha256": [
@@ -485,13 +533,15 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                         }
                         for path, contents in (
                             (f_deb_all, f_deb_all_contents),
-                            (f_deb_amd64, f_deb_amd64_contents),
+                            (f_deb_lib, f_deb_lib_contents),
+                            (f_deb_prog, f_deb_prog_contents),
                         )
                     ],
                     "Date": changes_all["Date"],
                     "Description": (
                         "\n"
                         " meritous-data - A Description\n"
+                        " libmeritous1 - A Description\n"
                         " meritous - A Description"
                     ),
                     "Distribution": changes_all["Distribution"],
@@ -505,7 +555,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                         }
                         for path, contents in (
                             (f_deb_all, f_deb_all_contents),
-                            (f_deb_amd64, f_deb_amd64_contents),
+                            (f_deb_lib, f_deb_lib_contents),
+                            (f_deb_prog, f_deb_prog_contents),
                         )
                     ],
                     "Format": "1.8",
