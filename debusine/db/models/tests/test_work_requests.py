@@ -59,6 +59,7 @@ from debusine.db.models.work_requests import (
     MAX_AUTOMATIC_RETRIES,
     WorkRequestRetryReason,
     compute_workflow_runtime_status,
+    workflow_flattened,
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
@@ -2094,15 +2095,15 @@ class WorkRequestTests(TestCase):
         )
 
     def test_flattened(self) -> None:
-        """Test _workflow_flattened."""
+        """Test workflow_flattened."""
         child_1 = self.workflow.create_child(task_name="noop")
         child_2 = self.workflow.create_child(
             task_type=TaskTypes.WORKFLOW, task_name="noop"
         )
         child_3 = child_2.create_child(task_name="noop")
 
-        self.assertCountEqual(
-            self.workflow._workflow_flattened, [child_1, child_3]
+        self.assertQuerySetEqual(
+            workflow_flattened(self.workflow), [child_1, child_3], ordered=False
         )
 
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
