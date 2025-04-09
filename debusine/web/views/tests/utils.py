@@ -12,7 +12,7 @@
 import io
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, TypeVar, Union, cast
 from unittest import mock
 
@@ -216,6 +216,27 @@ class ViewTestMixin(BaseDjangoTestCase):
         sample = self.get_node_text_normalized(node)
         text = " ".join(text.strip().split())
         self.assertEqual(sample, text)
+
+    def assertDatetimeContentEqual(
+        self, node: lxml.objectify.ObjectifiedElement, dt: datetime
+    ) -> None:
+        """
+        Ensure the row contains a datetime matching the given one.
+
+        Text surrounding the datetime value is ignored.
+        """
+        text = self.get_node_text_normalized(node)
+        mo = re.search(r"\d+-\d+-\d+ \d+:\d+", text)
+        if not mo:
+            self.fail(
+                f"text content {text!r} does not contain"
+                " a YYYY-MM-DD HH:MM datetime"
+            )
+        actual = datetime.strptime(mo.group(), "%Y-%m-%d %H:%M").replace(
+            tzinfo=timezone.utc
+        )
+        expected = dt.replace(second=0, microsecond=0)
+        self.assertEqual(actual, expected)
 
     def assertWorkRequestRow(
         self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest
