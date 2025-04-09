@@ -1,0 +1,30 @@
+{% load debusine %}
+<table class="table table-sm" id="worker_pool-list">
+    <thead>
+        <tr>
+            <th>{% widget paginator.table.columns.name %}</th>
+            <th>{% widget paginator.table.columns.enabled %}</th>
+            <th>{% widget paginator.table.columns.ephemeral %}</th>
+            <th>{% widget paginator.table.columns.workers %}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for wp in paginator.page_obj.object_list %}
+            <tr>
+                <td>
+                    <a href="{{ wp.get_absolute_url }}">{{ wp.name }}</a>
+                </td>
+                <td>{{ wp.enabled|yesno }}</td>
+                <td>{{ wp.ephemeral|yesno }}</td>
+                <td>{{ wp.workers }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+    {% if paginator.has_page_navigation %}
+        <tfoot>
+            <tr>
+                <td colspan="4">{% widget paginator.page_navigation %}</td>
+            </tr>
+        </tfoot>
+    {% endif %}
+</table>
