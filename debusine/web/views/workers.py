@@ -9,9 +9,10 @@
 
 """Views related to workers."""
 
-from typing import Any
+from typing import Any, cast
 
 from debusine.db.models import Worker
+from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
 from debusine.web.views.base import BaseUIView, ListViewBase
 from debusine.web.views.pagination import Ordering, Pagination
@@ -23,12 +24,20 @@ class WorkersListView(BaseUIView, ListViewBase[Worker]):
     model = Worker
     template_name = "web/worker-list.html"
 
+    def get_queryset(self) -> WorkerQuerySet[Any]:
+        """Use the custom QuerySet."""
+        queryset = super().get_queryset()
+        queryset = cast(
+            WorkerQuerySet[Any], queryset.select_related("worker_pool")
+        )
+        return queryset.active()
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
         ctx = super().get_context_data(**kwargs)
         pagination = Pagination(
             self.request,
-            self.get_queryset().select_related("worker_pool"),
+            self.get_queryset(),
             default_ordering=["name"],
             page_size=50,
         )

@@ -38,6 +38,70 @@ class WorkerManagerTests(TestCase):
 
         self.assertQuerySetEqual(Worker.objects.connected(), [worker_connected])
 
+    def test_active(self) -> None:
+        """Test active() filter."""
+        worker_pool = self.playground.create_worker_pool()
+        workers: dict[str, Worker] = {}
+
+        workers["static_disconnected"] = self.playground.create_worker(
+            fqdn="disconnected.static.lan"
+        )
+
+        workers["static_connected_idle"] = self.playground.create_worker(
+            fqdn="idle.connected.static.lan"
+        )
+
+        workers["dynamic_terminated"] = self.playground.create_worker(
+            fqdn="disconnected.dynamic.lan", worker_pool=worker_pool
+        )
+        workers["dynamic_terminated"].instance_created_at = None
+        workers["dynamic_terminated"].save()
+
+        workers["dynamic_disconnected"] = self.playground.create_worker(
+            fqdn="disconnected.dynamic.lan", worker_pool=worker_pool
+        )
+
+        workers["dynamic_connected_idle"] = self.playground.create_worker(
+            fqdn="idle.connected.dynamic.lan", worker_pool=worker_pool
+        )
+        workers["dynamic_connected_idle"].connected_at = timezone.now()
+        workers["dynamic_connected_idle"].save()
+
+        workers["dynamic_connected_busy"] = self.playground.create_worker(
+            fqdn="busy.connected.dynamic.lan", worker_pool=worker_pool
+        )
+        workers["dynamic_connected_busy"].connected_at = timezone.now()
+        workers["dynamic_connected_busy"].save()
+        wr = self.playground.create_work_request()
+        wr.assign_worker(workers["dynamic_connected_busy"])
+        wr.mark_running()
+
+        workers["dynamic_connected_now_idle"] = self.playground.create_worker(
+            fqdn="now_idle.connected.dynamic.lan", worker_pool=worker_pool
+        )
+        workers["dynamic_connected_now_idle"].connected_at = timezone.now()
+        workers["dynamic_connected_now_idle"].save()
+        wr = self.playground.create_work_request()
+        wr.assign_worker(workers["dynamic_connected_now_idle"])
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
+
+        for worker, included in (
+            ("static_disconnected", True),
+            ("static_connected_idle", True),
+            ("dynamic_terminated", False),
+            ("dynamic_disconnected", True),
+            ("dynamic_connected_idle", True),
+            ("dynamic_connected_busy", True),
+            ("dynamic_connected_now_idle", True),
+        ):
+            with self.subTest(worker=worker):
+                self.assertEqual(
+                    Worker.objects.active()
+                    .filter(pk=workers[worker].pk)
+                    .exists(),
+                    included,
+                )
+
     def test_waiting_for_work_request(self) -> None:
         """Test WorkerManager.waiting_for_work_request() return a Worker."""
         worker = Worker.objects.create_with_fqdn(
@@ -275,7 +339,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -290,7 +354,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -309,7 +373,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 0)
 
     def test_with_idle_time_completed_task(self) -> None:
@@ -328,7 +392,7 @@ class WorkerManagerTests(TestCase):
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time  # type: ignore[attr-defined]
+        ).idle_time
         self.assertGreaterEqual(idle_time, 6 * 3600)
         self.assertLessEqual(idle_time, 7 * 3600)
 
