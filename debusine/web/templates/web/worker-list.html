@@ -1,7 +1,6 @@
-{% extends "web/_base.html" %}
-{% block title %}List of workers{% endblock %}
+{% extends base_template %}
 {% block content %}
-    <h1>List of workers</h1>
+    <h1>{{ title }}</h1>
     <p>This is a list of all the registered workers and their running work requests.</p>
     {% include "web/_worker-list.html" %}
 {% endblock %}

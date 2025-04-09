@@ -552,3 +552,10 @@ class WorkerTests(TestCase):
             self.worker.__str__(),
             f"Id: {self.worker.id} Name: {self.worker.name}",
         )
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.worker.get_absolute_url(),
+            f"/-/status/workers/{self.worker.name}/",
+        )

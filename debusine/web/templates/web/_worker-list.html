@@ -24,7 +24,9 @@
                             {{ worker.worker_type }}
                         {% endif %}
                     </td>
-                    <td>{{ worker.name }}</td>
+                    <td>
+                        <a href="{{ worker.get_absolute_url }}">{{ worker.name }}</a>
+                    </td>
                     <td>{{ worker.worker_pool.name|default:"-" }}</td>
                     <td>
                         {% if worker.worker_type == WorkerType.CELERY %}

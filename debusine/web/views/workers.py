@@ -11,10 +11,13 @@
 
 from typing import Any, cast
 
+from django.db.models import QuerySet
+from django.shortcuts import get_object_or_404
+
 from debusine.db.models import Worker
 from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
-from debusine.web.views.base import BaseUIView, ListViewBase
+from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
 from debusine.web.views.pagination import Ordering, Pagination
 
 
@@ -23,6 +26,7 @@ class WorkersListView(BaseUIView, ListViewBase[Worker]):
 
     model = Worker
     template_name = "web/worker-list.html"
+    title = "List of workers"
 
     def get_queryset(self) -> WorkerQuerySet[Any]:
         """Use the custom QuerySet."""
@@ -51,4 +55,30 @@ class WorkersListView(BaseUIView, ListViewBase[Worker]):
 
         ctx["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
 
+        return ctx
+
+
+class WorkerDetailView(BaseUIView, DetailViewBase[Worker]):
+    """Show details about a worker."""
+
+    model = Worker
+    template_name = "web/worker-detail.html"
+    context_object_name = "worker"
+
+    def get_object(
+        self, queryset: QuerySet[Worker, Worker] | None = None
+    ) -> Worker:
+        """Return the Worker object to show."""
+        assert queryset is None
+        queryset = self.get_queryset()
+        return get_object_or_404(queryset, name=self.kwargs["name"])
+
+    def get_title(self) -> str:
+        """Get the title for the page."""
+        return f"Worker {self.object.name}"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add to context data."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["show_metadata"] = self.request.user.is_authenticated
         return ctx

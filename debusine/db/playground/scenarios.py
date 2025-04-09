@@ -164,6 +164,7 @@ class UIPlayground(DefaultContext):
     worker_static: Worker
     worker_celery: Worker
     worker_in_pool: Worker
+    worker_in_pool_busy: Worker
 
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
@@ -211,6 +212,9 @@ class UIPlayground(DefaultContext):
             worker_type=WorkerType.CELERY, fqdn="playground.lan"
         )
         self.worker_in_pool = self.playground.create_worker(
+            fqdn="playground.lan", worker_pool=self.worker_pool
+        )
+        self.worker_in_pool_busy = self.playground.create_worker(
             fqdn="playground.lan", worker_pool=self.worker_pool
         )
 
@@ -297,6 +301,10 @@ class UIPlayground(DefaultContext):
             status=WorkRequest.Statuses.ABORTED,
             task_name="noop",
         )
+
+        wr = self.playground.create_work_request(task_name="noop")
+        wr.assign_worker(self.worker_in_pool_busy)
+        wr.mark_running()
 
         self.simulate_sbuild_workflow(self.template_sbuild, self.source_udev)
 

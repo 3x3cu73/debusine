@@ -165,7 +165,12 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the edit_worker_metadata command."""
         parser.add_argument(
-            '--set', help='Filename with the metadata in YAML', metavar='PATH'
+            '--set',
+            help=(
+                "Filename with the metadata in YAML"
+                " (note: its contents will be displayed to users in the web UI)"
+            ),
+            metavar='PATH',
         )
         parser.add_argument(
             'worker_name',
