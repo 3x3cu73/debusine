@@ -28,6 +28,7 @@ from typing import (
     TypeAlias,
     TypeVar,
     assert_never,
+    cast,
 )
 
 from django.core.exceptions import FieldError, ValidationError
@@ -280,6 +281,39 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     def in_current_workspace(self) -> "WorkRequestQuerySet[A]":
         """Filter to work requests in the current workspace."""
         return self.filter(workspace=context.require_workspace())
+
+    def can_be_unblocked(self) -> "WorkRequestQuerySet[WorkRequest]":
+        """Filter to work requests that can be unblocked at all."""
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(
+                # The work request must currently be blocked.
+                Q(status=WorkRequest.Statuses.BLOCKED)
+                # If this work request is in a workflow, then that workflow
+                # must be running.
+                & (
+                    Q(parent__isnull=True)
+                    | Q(parent__status=WorkRequest.Statuses.RUNNING)
+                )
+            ),
+        )
+
+    def can_be_automatically_unblocked(
+        self,
+    ) -> "WorkRequestQuerySet[WorkRequest]":
+        """Filter to work requests that can be automatically unblocked."""
+        return self.can_be_unblocked().filter(
+            # DEPS work requests can be unblocked if and only if all their
+            # dependencies have completed.  We don't know how to deal with
+            # other unblock strategies automatically.
+            Q(unblock_strategy=WorkRequest.UnblockStrategy.DEPS)
+            & ~Exists(
+                WorkRequest.objects.filter(
+                    Q(reverse_dependencies=OuterRef("id"))
+                    & ~Q(status=WorkRequest.Statuses.COMPLETED)
+                )
+            )
+        )
 
     @permission_filter
     def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
@@ -1774,34 +1808,17 @@ class WorkRequest(models.Model):
 
     def can_be_unblocked(self) -> bool:
         """Return True iff this work request can be unblocked at all."""
-        # The work request must currently be blocked.
-        if self.status != WorkRequest.Statuses.BLOCKED:
-            return False
-
-        # If this work request is in a workflow, then that workflow must
-        # be running.
-        if (
-            self.parent is not None
-            and self.parent.status != WorkRequest.Statuses.RUNNING
-        ):
-            return False
-
-        return True
+        return (
+            WorkRequest.objects.can_be_unblocked().filter(id=self.id).exists()
+        )
 
     def can_be_automatically_unblocked(self) -> bool:
         """Return True iff this work request can be automatically unblocked."""
-        if not self.can_be_unblocked():
-            return False
-
-        if self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
-            # This work request can be unblocked if and only if all its
-            # dependencies have completed.
-            return not self.dependencies.filter(
-                ~Q(status=WorkRequest.Statuses.COMPLETED)
-            ).exists()
-        else:
-            # We don't know how to unblock this work request automatically.
-            return False
+        return (
+            WorkRequest.objects.can_be_automatically_unblocked()
+            .filter(id=self.id)
+            .exists()
+        )
 
     def unblock_reverse_dependencies(self) -> None:
         """Unblock reverse dependencies."""
@@ -1814,18 +1831,18 @@ class WorkRequest(models.Model):
             # lookup work requests that depend on the completed work
             # request and unblock them if no other work request is
             # blocking them
-            for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
-                if rdep.can_be_automatically_unblocked():
-                    rdep.mark_pending()
+            for (
+                rdep
+            ) in self.reverse_dependencies.can_be_automatically_unblocked():
+                rdep.mark_pending()
         else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 rdep.mark_aborted()
 
     def unblock_workflow_children(self) -> None:
         """Unblock children of a workflow that has just started running."""
-        for child in self.children.filter(status=WorkRequest.Statuses.BLOCKED):
-            if child.can_be_automatically_unblocked():
-                child.mark_pending()
+        for child in self.children.can_be_automatically_unblocked():
+            child.mark_pending()
 
     def review_manual_unblock(
         self,
