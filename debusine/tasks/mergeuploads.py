@@ -202,6 +202,21 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
                         )
                     checksums[field][name] = checksum
 
+    def _merge_descriptions(self, merged: Changes, to_merge: Changes) -> None:
+        """
+        Merge Description from ``to_merge`` into ``merged``.
+
+        Works around a bug fixed here:
+        https://salsa.debian.org/python-debian-team/python-debian/-/merge_requests/148
+        """
+        if to_merge.get("Description"):
+            if merged.get("Description"):
+                for item in to_merge["Description"].splitlines():
+                    if item not in merged["Description"].splitlines():
+                        merged["Description"] += "\n" + item
+            else:
+                merged["Description"] = to_merge["Description"]
+
     def merge_changes(self, all_changes: Sequence[Changes]) -> Changes:
         """Merge some .changes files."""
         self._check_simple_fields(all_changes)
@@ -212,7 +227,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         for to_merge in all_changes[1:]:
             merged.merge_fields("Binary", to_merge)
             merged.merge_fields("Architecture", to_merge)
-            merged.merge_fields("Description", to_merge)
+            self._merge_descriptions(merged, to_merge)
 
             for field in ("Files", "Checksums-Sha1", "Checksums-Sha256"):
                 existing = {
