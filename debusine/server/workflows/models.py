@@ -110,6 +110,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: Whether this task requires user input.  Only relevant for WAIT tasks.
     needs_input: bool | None = None
 
+    #: The number of times this task has been retried automatically.
     retry_count: int = pydantic.Field(default=0)
 
 
