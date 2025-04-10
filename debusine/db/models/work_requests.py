@@ -47,6 +47,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
+from django_cte import CTEQuerySet, With
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -2120,39 +2121,39 @@ class WorkRequest(models.Model):
             cls._workflow_update_runtime_status(workflow.parent)
 
     @cached_property
-    def _workflow_flattened(self) -> list["WorkRequest"]:
-        return workflow_flattened(self)
-
-    @cached_property
     def workflow_work_requests_success(self) -> int:
         """Return number of successful work requests."""
-        return sum(
-            child.result == WorkRequest.Results.SUCCESS
-            for child in self._workflow_flattened
+        return (
+            workflow_flattened(self)
+            .filter(result=WorkRequest.Results.SUCCESS)
+            .count()
         )
 
     @cached_property
     def workflow_work_requests_failure(self) -> int:
         """Return number of failed work requests."""
-        return sum(
-            child.result == WorkRequest.Results.FAILURE
-            for child in self._workflow_flattened
+        return (
+            workflow_flattened(self)
+            .filter(result=WorkRequest.Results.FAILURE)
+            .count()
         )
 
     @cached_property
     def workflow_work_requests_pending(self) -> int:
         """Return number of pending work requests."""
-        return sum(
-            child.result == WorkRequest.Statuses.PENDING
-            for child in self._workflow_flattened
+        return (
+            workflow_flattened(self)
+            .filter(status=WorkRequest.Statuses.PENDING)
+            .count()
         )
 
     @cached_property
     def workflow_work_requests_blocked(self) -> int:
         """Return number of blocked work requests."""
-        return sum(
-            child.result == WorkRequest.Statuses.BLOCKED
-            for child in self._workflow_flattened
+        return (
+            workflow_flattened(self)
+            .filter(status=WorkRequest.Statuses.BLOCKED)
+            .count()
         )
 
     @property
@@ -2261,23 +2262,41 @@ class NotificationChannel(models.Model):
         return self.name
 
 
-def workflow_flattened(workflow: WorkRequest) -> list["WorkRequest"]:
+def workflow_flattened(workflow: WorkRequest) -> QuerySet[WorkRequest]:
     """
-    Return list of all the work requests part of the workflow.
+    Return queryset of all the work requests that are part of the workflow.
 
     Does not include work requests of type workflow.
     """
     assert workflow.task_type == TaskTypes.WORKFLOW
 
-    work_requests = []
+    work_request_queryset = CTEQuerySet(
+        type(workflow), using=WorkRequest.objects._db
+    )
 
-    for child in workflow.children.all():
-        if child.task_type == TaskTypes.WORKFLOW:
-            work_requests.extend(workflow_flattened(child))
-        else:
-            work_requests.append(child)
+    def workflow_flattened_cte(cte: With) -> QuerySet[WorkRequest]:
+        recursive = (
+            # .id is evasive action for problems encountered when `workflow`
+            # is from a model retrieved as part of a migration.
+            work_request_queryset.filter(parent=workflow.id)
+            .values("parent", child=F("id"))
+            .union(
+                cte.join(type(workflow), parent=cte.col.child).values(
+                    "parent", child=F("id")
+                )
+            )
+        )
+        assert isinstance(recursive, QuerySet)
+        return recursive
 
-    return work_requests
+    cte = With.recursive(workflow_flattened_cte)
+    flattened = (
+        cte.join(work_request_queryset, id=cte.col.child)
+        .with_cte(cte)
+        .exclude(task_type=TaskTypes.WORKFLOW)
+    )
+    assert isinstance(flattened, QuerySet)
+    return flattened
 
 
 def compute_workflow_runtime_status(
@@ -2293,41 +2312,37 @@ def compute_workflow_runtime_status(
 
     flattened = workflow_flattened(workflow)
 
-    if any(
-        child.task_type == TaskTypes.WAIT
-        and child.status == _WorkRequestStatuses.RUNNING
-        and child.workflow_data_json.get("needs_input")
-        for child in flattened
-    ):
+    if flattened.filter(
+        task_type=TaskTypes.WAIT,
+        status=WorkRequest.Statuses.RUNNING,
+        workflow_data_json__needs_input=True,
+    ).exists():
         return _RuntimeStatuses.NEEDS_INPUT
 
-    if any(
-        child.task_type != TaskTypes.WAIT
-        and child.status == _WorkRequestStatuses.RUNNING
-        for child in flattened
+    if (
+        flattened.exclude(task_type=TaskTypes.WAIT)
+        .filter(status=WorkRequest.Statuses.RUNNING)
+        .exists()
     ):
         return _RuntimeStatuses.RUNNING
 
-    if any(
-        child.task_type == TaskTypes.WAIT
-        and child.status == _WorkRequestStatuses.RUNNING
-        and child.workflow_data_json["needs_input"] is False
-        for child in flattened
-    ):
+    if flattened.filter(
+        task_type=TaskTypes.WAIT,
+        status=WorkRequest.Statuses.RUNNING,
+        workflow_data_json__needs_input=False,
+    ).exists():
         return _RuntimeStatuses.WAITING
 
-    if any(child.status == _WorkRequestStatuses.PENDING for child in flattened):
+    if flattened.filter(status=WorkRequest.Statuses.PENDING).exists():
         return _RuntimeStatuses.PENDING
 
-    if any(child.status == _WorkRequestStatuses.BLOCKED for child in flattened):
+    if flattened.filter(status=WorkRequest.Statuses.BLOCKED).exists():
         return _RuntimeStatuses.BLOCKED
 
-    if any(child.status == _WorkRequestStatuses.ABORTED for child in flattened):
+    if flattened.filter(status=WorkRequest.Statuses.ABORTED).exists():
         return _RuntimeStatuses.ABORTED
 
-    if all(
-        child.status == _WorkRequestStatuses.COMPLETED for child in flattened
-    ):
+    if not flattened.exclude(status=WorkRequest.Statuses.COMPLETED).exists():
         return _RuntimeStatuses.COMPLETED
 
     # Any possibility should have been dealt with
