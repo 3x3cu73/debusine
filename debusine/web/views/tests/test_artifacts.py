@@ -48,6 +48,7 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views import ui_shortcuts
+from debusine.web.views.artifacts import ArtifactDetailView, FileView
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
 
@@ -317,6 +318,12 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             "get_context_data",
         )
 
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = ArtifactDetailView()
+        view.object = self.artifact
+        self.assertEqual(view.get_title(), "Artifact debusine:test")
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -552,6 +559,40 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
 
+class FileViewTests(TestCase):
+    """Test :py:class:`FileView`."""
+
+    contents: ClassVar[dict[str, bytes]]
+    artifact: ClassVar[Artifact]
+    file: ClassVar[FileInArtifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the common test fixture."""
+        super().setUpTestData()
+        cls.contents = {
+            "file.md": b"Line 1\nLine 2\n",
+        }
+        cls.artifact, _ = cls.playground.create_artifact(
+            paths=cls.contents,
+            create_files=True,
+        )
+        cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = FileView()
+        view.object = self.file
+        self.assertEqual(view.get_title(), self.file.path)
+
+    def test_get_title_incomplete(self) -> None:
+        """Test get_title method with an incomplete file."""
+        self.file.complete = False
+        view = FileView()
+        view.object = self.file
+        self.assertEqual(view.get_title(), self.file.path + " (incomplete)")
+
+
 class FileDetailViewTests(ViewTestMixin, PermissionTests):
     """Test FileDetailView."""
 
@@ -562,7 +603,6 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
     file: ClassVar[FileInArtifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
