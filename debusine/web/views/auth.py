@@ -97,6 +97,10 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
     # current user
     context_object_name = "person"
 
+    def get_title(self) -> str:
+        """Return the page title."""
+        return self.object.get_full_name()
+
     def get_queryset(self) -> QuerySet[User]:
         """All workspaces for authenticated users or only public ones."""
         queryset = cast(UserQuerySet[Any], super().get_queryset())

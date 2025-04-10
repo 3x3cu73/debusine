@@ -286,6 +286,7 @@ class WorkRequestListView(
     template_name = "web/work_request-list.html"
     context_object_name = "work_request_list"
     paginate_by = 50
+    title = "List of work requests"
 
     @staticmethod
     def _filter_by_architecture(
@@ -403,6 +404,7 @@ class WorkRequestCreateView(
     model = WorkRequest
     template_name = "web/work_request-create.html"
     form_class = WorkRequestForm
+    title = "Create work request"
 
     def init_view(self) -> None:
         """Set the current workspace."""

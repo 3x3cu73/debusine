@@ -38,6 +38,10 @@ class CollectionListView(WorkspaceView, ListViewBase[Collection]):
     context_object_name = "collection_list"
     ordering = ["category", "name"]
 
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"{context.require_workspace().name} collections"
+
     def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
@@ -54,6 +58,13 @@ class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
     template_name = "web/collection-category-list.html"
     context_object_name = "collection_list"
     ordering = ["name"]
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return (
+            f"{context.require_workspace().name}"
+            f" {self.kwargs['ccat']} collections"
+        )
 
     def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""

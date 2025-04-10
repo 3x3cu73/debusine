@@ -89,8 +89,7 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
 
 
 class ArtifactDetailView(
-    ArtifactView,
-    DetailViewBase[Artifact],
+    ArtifactView, DetailViewBase[Artifact], RightbarUIView
 ):
     """Display an artifact and its file(s)."""
 
@@ -408,6 +407,7 @@ class CreateArtifactView(
 
     template_name = "web/artifact-create.html"
     form_class = ArtifactForm
+    title = "Create artifact"
 
     def init_view(self) -> None:
         """Check can_create_artifacts permission."""

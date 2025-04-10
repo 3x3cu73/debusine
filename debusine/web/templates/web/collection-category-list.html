@@ -1,7 +1,6 @@
-{% extends "web/_base.html" %}
-{% block title %}List of {{ workspace.name }} {{ category }} collections{% endblock %}
+{% extends base_template %}
 {% block content %}
-    <h1>{{ workspace.name }} {{ category }} collections</h1>
+    <h1>{{ title }}</h1>
     <p>
         A Collection is a set of artifacts or other collections that are intended to be used together.
         See <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#collections">Collections documentation</a>
