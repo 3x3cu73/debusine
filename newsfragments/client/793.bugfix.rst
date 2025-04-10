@@ -1,0 +1,1 @@
+Fix file uploads if ``api-url`` is configured with a trailing slash.
