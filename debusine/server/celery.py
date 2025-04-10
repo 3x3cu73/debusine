@@ -17,6 +17,11 @@ from django.db import transaction
 
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
+from debusine.db.models.work_requests import (
+    compute_workflow_last_activity,
+    compute_workflow_runtime_status,
+    workflow_ancestors,
+)
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import OutputData, OutputDataError, TaskTypes
@@ -121,3 +126,30 @@ def run_server_task(work_request_id: int) -> bool:
             ),
         )
         raise
+
+
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task  # type: ignore[misc]
+def update_workflows() -> None:
+    """
+    Update expensive properties of workflows.
+
+    The ``workflow_last_activity_at`` and ``workflow_runtime_status`` fields
+    of workflows are used in the web UI and need to be kept up to date.
+    """
+    workflow_ancestor_ids = workflow_ancestors(
+        WorkRequest.objects.filter(workflows_need_update=True)
+    ).values_list("id", flat=True)
+    for workflow in WorkRequest.objects.filter(
+        id__in=workflow_ancestor_ids
+    ).select_for_update():
+        assert workflow.task_type == TaskTypes.WORKFLOW
+        workflow.workflow_last_activity_at = compute_workflow_last_activity(
+            workflow
+        )
+        workflow.workflow_runtime_status = compute_workflow_runtime_status(
+            workflow
+        )
+        workflow.workflows_need_update = False
+        workflow.save()

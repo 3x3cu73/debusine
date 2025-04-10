@@ -32,19 +32,21 @@ from typing import (
 
 from django.core.exceptions import FieldError, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import models
+from django.db import connection, models, transaction
 from django.db.models import (
+    DateTimeField,
     Exists,
     ExpressionWrapper,
     F,
     IntegerField,
     JSONField,
+    Max,
     OuterRef,
     Q,
     QuerySet,
     UniqueConstraint,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
 from django_cte import CTEQuerySet, With
@@ -637,6 +639,10 @@ class WorkRequest(models.Model):
         blank=True,
         null=True,
     )
+    # Flag indicating that debusine.server.celery.update_workflows needs to
+    # update workflow_last_activity_at and workflow_runtime_status on
+    # workflows containing this work request.
+    workflows_need_update = models.BooleanField(default=False)
     result = models.CharField(
         max_length=7,
         choices=Results.choices,
@@ -762,6 +768,11 @@ class WorkRequest(models.Model):
                         _WorkRequestStatuses.RUNNING,
                     )
                 ),
+            ),
+            # Handles debusine.server.celery.update_workflows.
+            models.Index(
+                "workflows_need_update",
+                name="%(app_label)s_%(class)s_wf_update_idx",
             ),
         ]
         permissions = [
@@ -1136,8 +1147,7 @@ class WorkRequest(models.Model):
                 )
                 debusine_promise.save()
 
-        if self.parent is not None:
-            self._workflow_update_runtime_status(self.parent)
+        self.schedule_workflow_update()
 
         return work_request
 
@@ -1358,9 +1368,7 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.RUNNING
         self.save()
 
-        if self.parent is not None:
-            self._workflow_propagate_last_activity(self.parent, self.started_at)
-            self._workflow_update_runtime_status(self.parent)
+        self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
@@ -1401,11 +1409,7 @@ class WorkRequest(models.Model):
                 runtime=output_data.runtime_statistics.duration,
             )
 
-        if self.parent is not None:
-            self._workflow_propagate_last_activity(
-                self.parent, self.completed_at
-            )
-            self._workflow_update_runtime_status(self.parent)
+        self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
@@ -1708,8 +1712,7 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.PENDING
         self.save()
 
-        if self.parent:
-            self._workflow_update_runtime_status(self.parent)
+        self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as pending", self.pk)
         self.process_event_reactions("on_unblock")
@@ -1909,10 +1912,7 @@ class WorkRequest(models.Model):
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
-            self._workflow_propagate_last_activity(
-                self.parent, self.completed_at
-            )
-            self._workflow_update_runtime_status(self.parent)
+        self.schedule_workflow_update()
 
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
@@ -2089,36 +2089,33 @@ class WorkRequest(models.Model):
         else:
             return template_name
 
-    def _workflow_propagate_last_activity(
-        self, workflow: "WorkRequest", timestamp: datetime
-    ) -> None:
+    def schedule_workflow_update(self) -> None:
         """
-        Propagate the last activity timestamp through the workflow hierarchy.
+        Schedule updates of expensive properties of containing workflows.
 
-        Updates the `workflow_last_activity_at` field of the given workflow and
-        recursively propagates the same timestamp to its parent workflows,
-        if any.
+        The ``workflow_last_activity_at`` and ``workflow_runtime_status``
+        fields of workflows are used in the web UI and need to be kept up to
+        date, but updating them requires scanning the workflow graph and can
+        be expensive.  When making changes to a large workflow graph, much
+        of this work can be amortized: for example, we only need to update
+        the root workflow once even if many work requests under it have
+        changed.  We therefore defer that work until the end of the
+        transaction and run it in a Celery task.
         """
-        assert workflow.task_type == TaskTypes.WORKFLOW
+        from debusine.server.celery import update_workflows
 
-        workflow.workflow_last_activity_at = timestamp
-        workflow.save()
+        if self.parent:
+            self.workflows_need_update = True
+            self.save()
 
-        if workflow.parent is not None:
-            self._workflow_propagate_last_activity(workflow.parent, timestamp)
-
-    @classmethod
-    def _workflow_update_runtime_status(cls, workflow: "WorkRequest") -> None:
-        """Update runtime status of `workflow` and its parent."""
-        assert workflow.task_type == TaskTypes.WORKFLOW
-
-        workflow.workflow_runtime_status = compute_workflow_runtime_status(
-            workflow
-        )
-        workflow.save()
-
-        if workflow.parent:
-            cls._workflow_update_runtime_status(workflow.parent)
+            # Run the update on commit, but only once per savepoint.  This
+            # uses undocumented Django internals, but if it goes wrong
+            # without an obvious unit test failure, then the worst case
+            # should be some extra workflow updates.
+            if (set(connection.savepoint_ids), update_workflows.delay) not in [
+                hook[:2] for hook in connection.run_on_commit
+            ]:
+                transaction.on_commit(update_workflows.delay)
 
     @cached_property
     def workflow_work_requests_success(self) -> int:
@@ -2279,10 +2276,10 @@ def workflow_flattened(workflow: WorkRequest) -> QuerySet[WorkRequest]:
             # .id is evasive action for problems encountered when `workflow`
             # is from a model retrieved as part of a migration.
             work_request_queryset.filter(parent=workflow.id)
-            .values("parent", child=F("id"))
+            .values(rec_parent=F("parent"), rec_child=F("id"))
             .union(
-                cte.join(type(workflow), parent=cte.col.child).values(
-                    "parent", child=F("id")
+                cte.join(type(workflow), parent=cte.col.rec_child).values(
+                    rec_parent=F("parent"), rec_child=F("id")
                 )
             )
         )
@@ -2291,12 +2288,28 @@ def workflow_flattened(workflow: WorkRequest) -> QuerySet[WorkRequest]:
 
     cte = With.recursive(workflow_flattened_cte)
     flattened = (
-        cte.join(work_request_queryset, id=cte.col.child)
+        cte.join(work_request_queryset, id=cte.col.rec_child)
         .with_cte(cte)
         .exclude(task_type=TaskTypes.WORKFLOW)
     )
     assert isinstance(flattened, QuerySet)
     return flattened
+
+
+def compute_workflow_last_activity(workflow: WorkRequest) -> datetime | None:
+    """
+    Compute the last activity timestamp of a workflow.
+
+    This is the latest ``started_at``/``completed_at`` of its descendants.
+    """
+    last_activity = workflow_flattened(workflow).aggregate(
+        last_activity=Max(
+            Greatest("started_at", "completed_at"),
+            output_field=DateTimeField(blank=True, null=True),
+        )
+    )["last_activity"]
+    assert last_activity is None or isinstance(last_activity, datetime)
+    return last_activity
 
 
 def compute_workflow_runtime_status(
@@ -2349,6 +2362,43 @@ def compute_workflow_runtime_status(
     raise AssertionError(
         f"Could not compute runtime status for workflow {workflow}"
     )
+
+
+def workflow_ancestors(
+    work_requests: QuerySet[WorkRequest],
+) -> QuerySet[WorkRequest]:
+    """
+    Return workflows containing any of these work requests.
+
+    This returns any workflows that are one of the given work requests, or
+    direct or indirect ancestors.
+    """
+    work_request_queryset = CTEQuerySet(
+        WorkRequest, using=WorkRequest.objects._db
+    )
+
+    def workflow_ancestors_cte(cte: With) -> QuerySet[WorkRequest]:
+        recursive = (
+            work_request_queryset.filter(id__in=work_requests)
+            .values(rec_parent=F("parent"), rec_child=F("id"))
+            .union(
+                cte.join(WorkRequest, id=cte.col.rec_parent).values(
+                    rec_parent=F("parent"), rec_child=F("id")
+                )
+            )
+        )
+        assert isinstance(recursive, QuerySet)
+        return recursive
+
+    cte = With.recursive(workflow_ancestors_cte)
+    ancestors = (
+        cte.join(work_request_queryset, id=cte.col.rec_child)
+        .with_cte(cte)
+        .distinct("id")
+        .filter(task_type=TaskTypes.WORKFLOW)
+    )
+    assert isinstance(ancestors, QuerySet)
+    return ancestors
 
 
 class DeleteUnused:
