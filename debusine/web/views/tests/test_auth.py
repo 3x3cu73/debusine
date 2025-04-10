@@ -33,6 +33,7 @@ from debusine.test.django import (
     TestResponseType,
     override_permission,
 )
+from debusine.web.views.auth import UserDetailView
 from debusine.web.views.tests.utils import (
     ViewTestMixin,
     date_format,
@@ -109,6 +110,12 @@ class UserDetailViewTests(ViewTestMixin, TestCase):
     """Test for UserDetailView class."""
 
     scenario = scenarios.DefaultScopeUser()
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = UserDetailView()
+        view.object = self.scenario.user
+        self.assertEqual(view.get_title(), self.scenario.user.get_full_name())
 
     def test_anonymous(self) -> None:
         """Test accessing as anonymous user."""

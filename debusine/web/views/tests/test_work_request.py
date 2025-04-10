@@ -167,6 +167,15 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         else:
             return yaml.safe_load("".join(metadata.div[1].itertext()))
 
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = WorkRequestDetailView()
+        view.object = self.work_request
+        self.assertEqual(
+            view.get_title(),
+            f"{self.work_request.pk}: {self.work_request.get_label()}",
+        )
+
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
         with context.disable_permission_checks():

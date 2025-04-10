@@ -18,6 +18,7 @@ from debusine.db.playground import scenarios
 from debusine.server.status import TaskQueueSummary, WorkerSummary
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
+from debusine.web.views.task_status import TaskStatusView
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -30,6 +31,11 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         """Set up objects."""
         super().setUp()
         self.factory = RequestFactory()
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = TaskStatusView()
+        self.assertEqual(view.get_title(), "Task queue")
 
     def test_template_no_work_requests(self) -> None:
         """Test template display the "No work requests..." message."""
@@ -168,6 +174,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
                 "arch_status": arch_status,
                 "worker_status": worker_status,
                 "workspace": context.workspace,
+                "base_template": "web/_base.html",
             }
         )
 

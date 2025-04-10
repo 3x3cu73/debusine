@@ -49,10 +49,7 @@ class LoginView(BaseUIView, auth_views.LoginView):
     """Class for the login view."""
 
     template_name = "account/login.html"
-
-    def get_title(self) -> str:
-        """Return the page title."""
-        return "Log in"
+    title = "Log in"
 
     def get(
         self, request: HttpRequest, *args: Any, **kwargs: Any
@@ -76,10 +73,7 @@ class LogoutView(
     """Class for the logout view."""
 
     template_name = "account/logged_out.html"
-
-    def get_title(self) -> str:
-        """Return the page title."""
-        return "Logged out"
+    title = "Logged out"
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Tell the base template we are a logout view."""
@@ -96,6 +90,10 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
     # We need something that is not "user" not to confuse it with the
     # current user
     context_object_name = "person"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return self.object.get_full_name()
 
     def get_queryset(self) -> QuerySet[User]:
         """All workspaces for authenticated users or only public ones."""

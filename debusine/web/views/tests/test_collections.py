@@ -18,17 +18,24 @@ from rest_framework import status
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, Workspace
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
 )
 from debusine.web.views import ui_shortcuts
+from debusine.web.views.collections import (
+    CollectionCategoryListView,
+    CollectionItemDetailView,
+    CollectionListView,
+)
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class CollectionViewsTests(ViewTestMixin, TestCase):
-    """Tests for Collection views."""
+class CollectionViewsTestsBase(ViewTestMixin, TestCase):
+    """Base fixture for testing Collection views."""
 
+    scenario = scenarios.DefaultContext(set_current=True)
     workspace_public: ClassVar[Workspace]
     workspace_private: ClassVar[Workspace]
     collection_public: ClassVar[Collection]
@@ -65,51 +72,6 @@ class CollectionViewsTests(ViewTestMixin, TestCase):
                     data={"idx": i},
                 )
             )
-
-    def test_list_permissions(self) -> None:
-        """Test permissions on the collection list view."""
-        response = self.client.get(
-            reverse("workspaces:collections:list", kwargs={"wname": "Public"})
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        response = self.client.get(
-            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
-        response = self.client.get(
-            reverse(
-                "workspaces:collections:list",
-                kwargs={"wname": "does-not-exist"},
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
-        self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(
-            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.playground.create_group_role(
-            self.workspace_private,
-            Workspace.Roles.OWNER,
-            users=[self.playground.get_default_user()],
-        )
-        response = self.client.get(
-            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_list(self) -> None:
-        """Test collection list view."""
-        response = self.client.get(
-            reverse("workspaces:collections:list", kwargs={"wname": "Public"})
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
-        # TODO: add more functional view tests here once the actual UI
-        # interaction gets validated
 
     def assertCollectionDetailViewPermissions(self, url_name: str) -> None:
         """Test permission on views that show a collection."""
@@ -203,6 +165,79 @@ class CollectionViewsTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+
+class CollectionListViewTests(CollectionViewsTestsBase):
+    """Tests for :py:class:`CollectionListView`."""
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = CollectionListView()
+        self.assertEqual(
+            view.get_title(), f"{self.scenario.workspace.name} collections"
+        )
+
+    def test_list_permissions(self) -> None:
+        """Test permissions on the collection list view."""
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        response = self.client.get(
+            reverse(
+                "workspaces:collections:list",
+                kwargs={"wname": "does-not-exist"},
+            )
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.client.force_login(self.playground.get_default_user())
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.playground.create_group_role(
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            users=[self.playground.get_default_user()],
+        )
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_list(self) -> None:
+        """Test collection list view."""
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertHTMLValid(response)
+        # TODO: add more functional view tests here once the actual UI
+        # interaction gets validated
+
+
+class CollectionCategoryListViewTests(CollectionViewsTestsBase):
+    """Tests for :py:class:`CollectionCategoryListView`."""
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = CollectionCategoryListView()
+        view.kwargs = {"ccat": "testcategory"}
+        self.assertEqual(
+            view.get_title(),
+            f"{self.scenario.workspace.name} testcategory collections",
+        )
+
+
+class CollectionDetailViewTests(CollectionViewsTestsBase):
+    """Tests for :py:class:`CollectionDetailView`."""
+
     def test_detail_permissions(self) -> None:
         """Test permissions on the collection details view."""
         self.assertCollectionDetailViewPermissions(
@@ -258,6 +293,10 @@ class CollectionViewsTests(ViewTestMixin, TestCase):
             tree, '//table[@id="collection-details-table"]/tbody/tr[3]/td[1]'
         )
         self.assertTextContentEqual(element, "Always")
+
+
+class CollectionSearchViewTests(CollectionViewsTestsBase):
+    """Tests for :py:class:`CollectionSearchView`."""
 
     def test_search_permissions(self) -> None:
         """Test permissions on the collection search view."""
@@ -350,3 +389,13 @@ class CollectionViewsTests(ViewTestMixin, TestCase):
 
     # TODO: add more functional view tests here once the actual UI
     # interaction gets validated
+
+
+class CollectionItemDetailViewTests(CollectionViewsTestsBase):
+    """Tests for :py:class:`CollectionItemDetailView`."""
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = CollectionItemDetailView()
+        view.object = self.collection_public_items[0]
+        self.assertEqual(view.get_title(), view.object.name)
