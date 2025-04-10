@@ -79,6 +79,9 @@ class GetNextWorkRequestView(BaseAPIView):
         """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+        # This can't be None at this point, since IsWorkerAuthenticated
+        # passed.
+        assert worker is not None
 
         # This view is normally only called when a worker is idle, but if
         # the worker was restarted then the server may still think it has a
