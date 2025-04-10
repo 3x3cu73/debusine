@@ -9,7 +9,7 @@
 
 """debusine list view paginators."""
 
-from debusine.db.models import WorkRequest, Worker
+from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import Ordering, Table
 
@@ -94,3 +94,17 @@ class WorkRequestTable(Table[WorkRequest]):
         self.add_column("task_name", "Task", Ordering("task_name"))
         self.add_column("status", "Status", Ordering("status"))
         self.add_column("result", "Result", Ordering("result"))
+
+
+class CollectionItemTable(Table[CollectionItem]):
+    """Table set up for CollectionItem."""
+
+    template_name = "web/_collection_item-list.html"
+    default_column = "category"
+
+    def init(self) -> None:
+        """Set up the paginator."""
+        super().init()
+        self.add_column("category", "Category", Ordering("category"))
+        self.add_column("name", "Name", Ordering("name"))
+        self.add_column("created_at", "Created at", Ordering("created_at"))

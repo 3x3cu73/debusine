@@ -14,7 +14,7 @@ from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.template.response import TemplateResponse
 from django.test import RequestFactory
 from django.views.generic import TemplateView
@@ -75,6 +75,14 @@ class TestBaseUI(ViewTestMixin, TestCase):
             ),
         ):
             view.enforce(scope.can_display)
+
+    def test_set_current_workspace_wrong_name(self) -> None:
+        """Test setting the current workspace to an invalid name."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+        view = BaseUIView()
+        with self.assertRaises(Http404):
+            view.set_current_workspace("does-not-exist")
 
     def _call_init_view(self, method: str, add_method: bool) -> bool:
         """Check if init_view is called for the given method."""
