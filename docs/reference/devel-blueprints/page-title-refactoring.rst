@@ -24,11 +24,15 @@ Describing a page visually
 All pages currently in debusine use a string for title except for artifact
 views, which also have an icon.
 
+Pages could also distinguish from a shorter title and a more detailed
+description, depending on layout tradeoffs between size and detail.
+
 A page could then be described, with all attributes needed to represent it
 visually, by a structure like this::
 
     class PageInfo(NamedTuple):
         title: str
+        long_title: str | None = None
         url: str | None = None
         icon: str | None = None
 
@@ -72,3 +76,7 @@ breadcrumbs and titles, and we are then free to experiment with doing away from
 ``<h1>`` elements altogether, incorporating context into breadcrumbs, or with
 providing breadcrumbs and visible page titles, as we see fit and as site usage
 evolves.
+
+There is enough information to be creative: for example, short titles could be
+used for all steps except the last one, which can use the long title to give
+more details about the current page.
