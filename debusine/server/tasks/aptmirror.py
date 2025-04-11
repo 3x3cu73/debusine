@@ -24,9 +24,11 @@ from typing import Generic, TypeVar
 
 from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
+from django_pglocks import advisory_lock
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -485,18 +487,36 @@ class APTMirror(
 
     def _execute(self) -> bool:
         """Execute the task."""
-        # This task may take a long time, so it commits transactions as it
-        # goes rather than taking a single long transaction.  If processing
-        # an item fails, then the results of earlier processing will remain
-        # visible.
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-aptmirror-"
-        ) as temp_dir:
-            temp_path = Path(temp_dir)
-            self.fetch_indexes(temp_path)
-            self.update_sources(temp_path, self.plan_sources(temp_path))
-            self.update_binaries(temp_path, self.plan_binaries(temp_path))
-        return True
+        with advisory_lock(
+            (
+                LockType.APT_MIRROR,
+                # Only use the bottom 31 bits, in order that this fits into
+                # PostgreSQL's int type.  In the unlikely event that we have
+                # enough mirrored collections for there to be a collision,
+                # then it just means that the colliding collections can't be
+                # mirrored simultaneously.
+                self.collection.id & (2**31 - 1),
+            ),
+            wait=False,
+        ) as acquired:
+            if not acquired:
+                raise LockError(
+                    f"Another APTMirror task for {self.data.collection} is "
+                    f"already running"
+                )
+
+            # This task may take a long time, so it commits transactions as
+            # it goes rather than taking a single long transaction.  If
+            # processing an item fails, then the results of earlier
+            # processing will remain visible.
+            with tempfile.TemporaryDirectory(
+                prefix="debusine-aptmirror-"
+            ) as temp_dir:
+                temp_path = Path(temp_dir)
+                self.fetch_indexes(temp_path)
+                self.update_sources(temp_path, self.plan_sources(temp_path))
+                self.update_binaries(temp_path, self.plan_binaries(temp_path))
+            return True
 
     def get_label(self) -> str:
         """Return the task label."""
