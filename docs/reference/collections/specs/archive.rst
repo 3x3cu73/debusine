@@ -18,7 +18,7 @@ This collection represents a `Debian archive (a.k.a. repository)
 
 * Valid items:
 
-  * ``debian:suite`` collections
+  * ``debian:suite`` collections (see :ref:`collection-suite`)
 
 * Per-item data: none
 
