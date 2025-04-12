@@ -30,6 +30,7 @@ class GroupMembershipTable(Table[GroupMembership]):
                 asc=["user__username", "role"], desc=["-user__username", "role"]
             ),
         )
+        self.add_column("display_name", "Display name")
         self.add_column(
             "role",
             "Role",
@@ -48,11 +49,7 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
         """Set up the paginator."""
         super().init()
         self.set_default_ordering("-created_at")
-        self.add_column(
-            "date",
-            "Date",
-            Ordering("created_at"),
-        )
+        self.add_column("date", "Date", Ordering("created_at"))
         self.add_column(
             "actor",
             "User",
@@ -61,6 +58,7 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
                 desc=["-actor__username", "-created_at"],
             ),
         )
+        self.add_column("message", "Message")
 
 
 class WorkerTable(Table[Worker]):
@@ -79,3 +77,4 @@ class WorkerTable(Table[Worker]):
         self.add_column(
             "last_seen", "Last seen", Ordering("token__last_seen_at")
         )
+        self.add_column("status", "Status")

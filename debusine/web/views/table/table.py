@@ -123,7 +123,9 @@ class Table(Generic[M]):
         """Set the default ordering."""
         self.default_ordering = order_by_tuple(ordering)
 
-    def add_column(self, name: str, title: str, ordering: Ordering) -> Column:
+    def add_column(
+        self, name: str, title: str, ordering: Ordering | None = None
+    ) -> Column:
         """Add a column definition."""
         self.columns[name] = col = Column(
             self,
@@ -143,9 +145,10 @@ class Table(Generic[M]):
             else:
                 return queryset.order_by(*self.default_ordering)
 
-        ordering = self.current_column.ordering
-
-        if self.current_column.state == ColumnState.ASCENDING:
-            return queryset.order_by(*ordering.asc)
+        if ordering := self.current_column.ordering:
+            if self.current_column.state == ColumnState.ASCENDING:
+                return queryset.order_by(*ordering.asc)
+            else:
+                return queryset.order_by(*ordering.desc)
         else:
-            return queryset.order_by(*ordering.desc)
+            return queryset

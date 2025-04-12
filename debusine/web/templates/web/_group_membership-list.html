@@ -3,7 +3,7 @@
     <thead>
         <tr>
             <th>{% widget members.table.columns.name %}</th>
-            <th>Display name</th>
+            <th>{% widget members.table.columns.display_name %}</th>
             <th>{% widget members.table.columns.role %}</th>
             {% if can_manage %}<th>Actions</th>{% endif %}
         </tr>

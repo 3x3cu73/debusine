@@ -11,7 +11,7 @@
 
 from enum import StrEnum
 from functools import cached_property
-from typing import Any, TYPE_CHECKING, TypeVar, assert_never
+from typing import Any, TYPE_CHECKING, TypeVar, Union, assert_never
 
 from django.db.models import Model
 from django.template.context import BaseContext
@@ -47,14 +47,14 @@ class Column(Widget):
     #: Column title
     title: str
     #: Ordering
-    ordering: "Ordering"
+    ordering: Union["Ordering", None]
 
     def __init__(
         self,
         table: "Table[Any]",
         name: str,
         title: str,
-        ordering: "Ordering",
+        ordering: Union["Ordering", None] = None,
     ) -> None:
         """Store arguments in the Column object for rendering."""
         self.table = table
@@ -81,6 +81,8 @@ class Column(Widget):
 
     def render(self, context: BaseContext) -> str:  # noqa: U100
         """Render the shortcut as a form."""
+        if self.ordering is None:
+            return self.title
         match self.state:
             case ColumnState.INACTIVE:
                 return format_html(
