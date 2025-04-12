@@ -18,15 +18,18 @@ from debusine.db.models import Worker
 from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
 from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
-from debusine.web.views.pagination import Ordering, Pagination
+from debusine.web.views.table import TableMixin
+from debusine.web.views.tables import WorkerTable
 
 
-class WorkersListView(BaseUIView, ListViewBase[Worker]):
+class WorkersListView(BaseUIView, TableMixin[Worker], ListViewBase[Worker]):
     """List workers."""
 
     model = Worker
     template_name = "web/worker-list.html"
     title = "List of workers"
+    table_class = WorkerTable
+    paginate_by = 50
 
     def get_queryset(self) -> WorkerQuerySet[Any]:
         """Use the custom QuerySet."""
@@ -39,22 +42,7 @@ class WorkersListView(BaseUIView, ListViewBase[Worker]):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
         ctx = super().get_context_data(**kwargs)
-        pagination = Pagination(
-            self.request,
-            self.get_queryset(),
-            default_ordering=["name"],
-            page_size=50,
-        )
-        pagination.add_column("type", "Type", Ordering("worker_type"))
-        pagination.add_column("name", "Name", Ordering("name"))
-        pagination.add_column("pool", "Pool", Ordering("worker_pool"))
-        pagination.add_column(
-            "last_seen", "Last seen", Ordering("token__last_seen_at")
-        )
-        ctx["pagination"] = pagination
-
         ctx["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
-
         return ctx
 
 

@@ -1,0 +1,82 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Pagination support widgets."""
+
+from functools import cached_property
+from typing import Generic, TYPE_CHECKING, TypeVar
+
+from django.core import paginator as django_paginator
+from django.db.models import Model
+
+from debusine.web.views.table.page_navigation import PageNavigation
+
+if TYPE_CHECKING:
+    from django.core.paginator import _SupportsPagination
+
+    from debusine.web.views.table.table import Table
+
+    PaginatorBase = django_paginator.Paginator
+    PageBase = django_paginator.Page
+    _SupportsPagination  # fake usage for vulture
+else:
+    # Django's Paginator don't support generic types at run-time yet.
+    class _PaginatorBase:
+        def __class_getitem__(*args):
+            return django_paginator.Paginator
+
+    class _PageBase:
+        def __class_getitem__(*args):
+            return django_paginator.Page
+
+    PaginatorBase = _PaginatorBase
+    PageBase = _PageBase
+
+
+M = TypeVar("M", bound=Model)
+
+
+class Paginator(PaginatorBase[M], Generic[M]):
+    """Pagination handling via widgets."""
+
+    def __init__(
+        self,
+        table: "Table[M]",
+        per_page: int,
+        *,
+        orphans: int = 0,
+        allow_empty_first_page: bool = True,
+    ) -> None:
+        """
+        Build the Pagination object.
+
+        :param table: the table to paginate
+        :param per_page: passed to Django's Paginator
+        :param orphans: passed to Django's Paginator
+        :param allow_empty_first_page: passed to Django's Paginator
+        """
+        super().__init__(
+            table.rows,
+            per_page,
+            orphans=orphans,
+            allow_empty_first_page=allow_empty_first_page,
+        )
+        self.table = table
+
+    @cached_property
+    def page_obj(self) -> PageBase[M]:
+        """Return the Django paginator.Page object."""
+        return self.get_page(
+            self.table.request.GET.get(f"{self.table.prefix}page")
+        )
+
+    @cached_property
+    def page_navigation(self) -> PageNavigation:
+        """Return the PageNavigation widget."""
+        return PageNavigation(self)

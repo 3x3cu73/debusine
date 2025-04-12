@@ -5,13 +5,13 @@
     <table class="table table-sm" id="audit-log">
         <thead>
             <tr>
-                <th>{% widget pagination.columns.date %}</th>
-                <th>{% widget pagination.columns.user %}</th>
+                <th>{% widget paginator.table.columns.date %}</th>
+                <th>{% widget paginator.table.columns.actor %}</th>
                 <th>Message</th>
             </tr>
         </thead>
         <tbody>
-            {% for a in pagination.page_obj.object_list %}
+            {% for a in page_obj.object_list %}
                 <tr>
                     <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
                     <td>{% include "web/_user_link_full.html" with user=a.actor only %}</td>
@@ -22,7 +22,7 @@
         {% if audit_log_more %}
             <tfoot>
                 <tr>
-                    <td colspan="3">{% widget pagination.page_navigation %}</td>
+                    <td colspan="3">{% widget paginator.page_navigation %}</td>
                 </tr>
             </tfoot>
         {% endif %}

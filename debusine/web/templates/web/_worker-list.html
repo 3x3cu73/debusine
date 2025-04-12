@@ -3,15 +3,15 @@
     <table class="table table-sm" id="worker-list">
         <thead>
             <tr>
-                <th class="col-1">{% widget pagination.columns.type %}</th>
-                <th>{% widget pagination.columns.name %}</th>
-                <th>{% widget pagination.columns.pool %}</th>
-                <th>{% widget pagination.columns.last_seen %}</th>
+                <th class="col-1">{% widget paginator.table.columns.type %}</th>
+                <th>{% widget paginator.table.columns.name %}</th>
+                <th>{% widget paginator.table.columns.pool %}</th>
+                <th>{% widget paginator.table.columns.last_seen %}</th>
                 <th>Status</th>
             </tr>
         </thead>
         <tbody>
-            {% for worker in pagination.page_obj.object_list %}
+            {% for worker in paginator.page_obj.object_list %}
                 <tr>
                     <td>
                         {% if worker.worker_type == "external" %}
@@ -68,7 +68,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="5">{% widget pagination.page_navigation %}</td>
+                <td colspan="5">{% widget paginator.page_navigation %}</td>
             </tr>
         </tfoot>
     </table>

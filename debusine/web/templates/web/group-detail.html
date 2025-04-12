@@ -16,14 +16,14 @@
     <table class="table table-sm" id="members">
         <thead>
             <tr>
-                <th>{% widget pagination.columns.name %}</th>
+                <th>{% widget members.table.columns.name %}</th>
                 <th>Display name</th>
-                <th>{% widget pagination.columns.role %}</th>
+                <th>{% widget members.table.columns.role %}</th>
                 {% if can_manage %}<th>Actions</th>{% endif %}
             </tr>
         </thead>
         <tbody>
-            {% for gm in pagination.page_obj.object_list %}
+            {% for gm in members.page_obj.object_list %}
                 <tr>
                     <td>
                         {% if gm.user == user %}
@@ -51,7 +51,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="3">{% widget pagination.page_navigation %}</td>
+                <td colspan="3">{% widget members.page_navigation %}</td>
             </tr>
         </tfoot>
     </table>
