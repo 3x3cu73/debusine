@@ -13,7 +13,9 @@ from functools import cached_property
 from typing import Generic, TYPE_CHECKING, TypeVar
 
 from django.core import paginator as django_paginator
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
+from django.template.context import Context
 
 from debusine.web.views.table.page_navigation import PageNavigation
 
@@ -69,6 +71,10 @@ class Paginator(PaginatorBase[M], Generic[M]):
         )
         self.table = table
 
+    def __bool__(self) -> bool:
+        """Check if the current page has rows to display."""
+        return bool(self.page_obj)
+
     @cached_property
     def page_obj(self) -> PageBase[M]:
         """Return the Django paginator.Page object."""
@@ -85,3 +91,17 @@ class Paginator(PaginatorBase[M], Generic[M]):
     def has_page_navigation(self) -> bool:
         """Check if page navigation is needed."""
         return self.num_pages > 1
+
+    def render(self, context: Context) -> str:
+        """Render as a widget if template_name is set."""
+        if self.table.template_name is None:
+            raise ImproperlyConfigured(
+                "Table.template_name needs to be set"
+                " to use Paginator as a widget"
+            )
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            self.table.template_name
+        )
+        with context.update({"paginator": self}):
+            return template.render(context)

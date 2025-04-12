@@ -43,7 +43,7 @@ from debusine.web.views.base import (
     UpdateViewBase,
 )
 from debusine.web.views.table import TableMixin
-from debusine.web.views.tables import GroupAuditLogTable, GroupTable
+from debusine.web.views.tables import GroupAuditLogTable, GroupMembershipTable
 
 
 class LoginView(BaseUIView, auth_views.LoginView):
@@ -371,7 +371,7 @@ class GroupDetailView(
             **kwargs,
         )
 
-        ctx["members"] = GroupTable(
+        ctx["members"] = GroupMembershipTable(
             request=self.request,
             object_list=GroupMembership.objects.filter(
                 group=self.object

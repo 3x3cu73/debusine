@@ -2,29 +2,5 @@
 {% load debusine %}
 {% block content %}
     <h1>{{ title }}</h1>
-    <table class="table table-sm" id="audit-log">
-        <thead>
-            <tr>
-                <th>{% widget paginator.table.columns.date %}</th>
-                <th>{% widget paginator.table.columns.actor %}</th>
-                <th>Message</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in page_obj.object_list %}
-                <tr>
-                    <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
-                    <td>{% include "web/_user_link_full.html" with user=a.actor only %}</td>
-                    <td>{{ a.changes_model.description }}</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-        {% if paginator.has_page_navigation %}
-            <tfoot>
-                <tr>
-                    <td colspan="3">{% widget paginator.page_navigation %}</td>
-                </tr>
-            </tfoot>
-        {% endif %}
-    </table>
+    {% widget paginator %}
 {% endblock %}

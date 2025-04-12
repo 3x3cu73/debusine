@@ -36,6 +36,7 @@ class Table(Generic[M]):
     object_list: "_SupportsPagination[M]"
     columns: dict[str, Column]
     default_ordering: tuple[OrderBy, ...]
+    template_name: str | None = None
 
     # TODO: declarative column definition?
 

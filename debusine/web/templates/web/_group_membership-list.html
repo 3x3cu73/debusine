@@ -1,0 +1,45 @@
+{% load debusine %}
+<table class="table table-sm" id="members">
+    <thead>
+        <tr>
+            <th>{% widget members.table.columns.name %}</th>
+            <th>Display name</th>
+            <th>{% widget members.table.columns.role %}</th>
+            {% if can_manage %}<th>Actions</th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for gm in members.page_obj.object_list %}
+            <tr>
+                <td>
+                    {% if gm.user == user %}
+                        <b>{{ gm.user.username }}</b> (you)
+                    {% else %}
+                        {{ gm.user.username }}
+                    {% endif %}
+                </td>
+                <td>{{ gm.user.get_full_name }}</td>
+                <td>
+                    {% if can_manage %}
+                        <a href="{% url 'groups:update-member' group=group.name user=gm.user.username %}"><i class="bi bi-gear-fill"></i> {{ gm.role }}</a>
+                    {% else %}
+                        {{ gm.role }}
+                    {% endif %}
+                </td>
+                {% if can_manage %}
+                    <td>
+                        <a class="btn btn-sm btn-danger"
+                           href="{% url 'groups:remove-member' group=group.name user=gm.user.username %}">Remove</a>
+                    </td>
+                {% endif %}
+            </tr>
+        {% endfor %}
+    </tbody>
+    {% if members.has_page_navigation %}
+        <tfoot>
+            <tr>
+                <td colspan="3">{% widget members.page_navigation %}</td>
+            </tr>
+        </tfoot>
+    {% endif %}
+</table>

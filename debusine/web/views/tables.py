@@ -14,8 +14,10 @@ from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import Ordering, Table
 
 
-class GroupTable(Table[GroupMembership]):
+class GroupMembershipTable(Table[GroupMembership]):
     """Table set up for Group."""
+
+    template_name = "web/_group_membership-list.html"
 
     def init(self) -> None:
         """Set up the paginator."""
@@ -40,6 +42,8 @@ class GroupTable(Table[GroupMembership]):
 class GroupAuditLogTable(Table[GroupAuditLog]):
     """Table set up for GroupAuditLog."""
 
+    template_name = "web/_group_audit_log-list.html"
+
     def init(self) -> None:
         """Set up the paginator."""
         super().init()
@@ -61,6 +65,8 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
 
 class WorkerTable(Table[Worker]):
     """Table set up for Worker."""
+
+    template_name = "web/_worker-list.html"
 
     def init(self) -> None:
         """Set up the paginator."""

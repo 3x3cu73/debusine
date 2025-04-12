@@ -9,6 +9,10 @@
 
 """Tests for the paginator extensions."""
 
+from django.core.exceptions import ImproperlyConfigured
+from django.template import engines
+from django.test import override_settings
+
 from debusine.db.models import User
 from debusine.web.views.table import Ordering, Table
 from debusine.web.views.table.tests.test_table import TableTestCase
@@ -32,6 +36,17 @@ class PaginatorTests(TableTestCase):
 
         return _Table
 
+    def test_bool_has_rows(self) -> None:
+        """Test __bool__."""
+        p = self._table().get_paginator(per_page=3)
+        self.assertTrue(p)
+
+    def test_bool_has_no_rows(self) -> None:
+        """Test __bool__."""
+        User.objects.all().delete()
+        p = self._table().get_paginator(per_page=3)
+        self.assertFalse(p)
+
     def test_pages(self) -> None:
         """Test with no columns defined."""
         p = self._table().get_paginator(per_page=3)
@@ -50,3 +65,42 @@ class PaginatorTests(TableTestCase):
             with self.subTest(page_size=page_size):
                 p = table.get_paginator(per_page=page_size)
                 self.assertEqual(p.has_page_navigation, expected)
+
+    def test_render(self) -> None:
+        """Test rendering as a widget."""
+        with self.template_dir() as template_dir:
+            (template_dir / "test.html").write_text("{{paginator.per_page}}")
+            table = self._table()
+            table.template_name = "test.html"
+            p = table.get_paginator(per_page=42)
+
+            template = engines["django"].from_string(
+                "{% load debusine %}{% widget widget %}"
+            )
+            setattr(template, "engine", engines["django"])
+            # Set DEBUG=True to have render raise exceptions instead of logging
+            # them
+            with override_settings(DEBUG=True):
+                rendered = template.render({"widget": p})
+            self.assertEqual(rendered, "42")
+
+    def test_render_without_template_name(self) -> None:
+        """Test rendering as a widget."""
+        table = self._table()
+        p = table.get_paginator(per_page=42)
+
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget widget %}"
+        )
+        setattr(template, "engine", engines["django"])
+        # Set DEBUG=True to have render raise exceptions instead of logging
+        # them
+        with (
+            self.assertRaisesRegex(
+                ImproperlyConfigured,
+                "Table.template_name needs to be set"
+                " to use Paginator as a widget",
+            ),
+            override_settings(DEBUG=True),
+        ):
+            template.render({"widget": p})
