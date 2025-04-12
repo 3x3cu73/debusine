@@ -33,6 +33,7 @@ class PageNavigationTests(TableTestCase):
             def init(self) -> None:
                 super().init()
                 self.add_column("user", "User", Ordering("username"))
+                self.default_column = "user"
 
         return _Table
 

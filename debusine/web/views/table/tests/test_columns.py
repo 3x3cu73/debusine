@@ -22,23 +22,14 @@ class ColumnTests(TableTestCase):
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
+            default_column = "user"
+
             def init(self) -> None:
                 super().init()
                 self.add_column("user", "User", Ordering("username"))
+                self.add_column("email", "Email", Ordering("email"))
 
         return _Table
-
-    def test_column(self) -> None:
-        """Test a simple use case."""
-        table = self._table()
-        col = table.columns["user"]
-        self.assertIs(col.table, table)
-        self.assertEqual(col.name, "user")
-        self.assertEqual(col.title, "User")
-        self.assertEqual(col.state, ColumnState.INACTIVE)
-        self.assertEqual(col.query_asc, "order=user&asc=1")
-        self.assertEqual(col.query_desc, "order=user&asc=0")
-        self.assertHTMLValid(col.render(Context()))
 
     def test_current(self) -> None:
         """Test the current sorting column."""
@@ -47,4 +38,16 @@ class ColumnTests(TableTestCase):
         self.assertEqual(col.state, ColumnState.ASCENDING)
         self.assertEqual(col.query_asc, "order=user&foo=bar&asc=1")
         self.assertEqual(col.query_desc, "order=user&foo=bar&asc=0")
+        self.assertHTMLValid(col.render(Context()))
+
+    def test_inactive(self) -> None:
+        """Test a simple use case."""
+        table = self._table()
+        col = table.columns["email"]
+        self.assertIs(col.table, table)
+        self.assertEqual(col.name, "email")
+        self.assertEqual(col.title, "Email")
+        self.assertEqual(col.state, ColumnState.INACTIVE)
+        self.assertEqual(col.query_asc, "order=email&asc=1")
+        self.assertEqual(col.query_desc, "order=email&asc=0")
         self.assertHTMLValid(col.render(Context()))

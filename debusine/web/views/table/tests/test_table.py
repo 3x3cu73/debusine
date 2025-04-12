@@ -9,30 +9,32 @@
 
 """Tests for tabular representation of querysets."""
 
+import abc
 from urllib.parse import urlencode
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import QuerySet
 from django.test import RequestFactory
 
 from debusine.db.models import User
 from debusine.test.django import TestCase
-from debusine.web.views.table import OrderBys, Ordering, Table
+from debusine.web.views.table import Ordering, Table
 from debusine.web.views.table.columns import ColumnState
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class TableTestCase(ViewTestMixin, TestCase):
+class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
     """Common test infrastructure."""
 
+    @abc.abstractmethod
     def get_table_class(self) -> type[Table[User]]:
         """Get the table class to use for tests."""
-        return Table[User]
 
     def _table(
         self,
         queryset: QuerySet[User, User] | None = None,
         prefix: str = "",
-        default_ordering: OrderBys | None = "username",
+        default_column: str | None = None,
         table_class: type[Table[User]] | None = None,
         **kwargs: str,
     ) -> Table[User]:
@@ -49,7 +51,7 @@ class TableTestCase(ViewTestMixin, TestCase):
             request=request,
             object_list=queryset,
             prefix=prefix,
-            default_ordering=default_ordering,
+            default_column=default_column,
         )
 
 
@@ -65,33 +67,58 @@ class TableTests(TableTestCase):
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
+            default_column = "user"
+
             def init(self) -> None:
                 super().init()
                 self.add_column("user", "User", Ordering("username"))
+                self.add_column("email", "Email", Ordering("email"))
 
         return _Table
 
-    def test_no_columns(self) -> None:
-        """Test with no columns defined."""
+    def test_default_column(self) -> None:
+        """Test with default ordering."""
         t = self._table()
-        self.assertIsNone(t.current_column)
+        self.assertEqual(t.default_column, "user")
+        self.assertEqual(t.current_column.name, "user")
+        self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
             t.rows, list(User.objects.all().order_by("username"))
         )
 
-    def test_column_not_current(self) -> None:
-        """Test with no columns defined."""
-        t = self._table()
-        self.assertIsNone(t.current_column)
+    def test_default_column_in_constructor(self) -> None:
+        """Test with default ordering set in constructor."""
+        t = self._table(default_column="email")
+        self.assertEqual(t.default_column, "email")
+        self.assertEqual(t.current_column.name, "email")
+        self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
+        self.assertQuerySetEqual(
+            t.rows, list(User.objects.all().order_by("email"))
+        )
+
+    def test_default_column_in_constructor_desc(self) -> None:
+        """Test with default ordering set in constructor, descending."""
+        t = self._table(default_column="-email")
+        self.assertEqual(t.default_column, "-email")
+        self.assertEqual(t.current_column.name, "email")
+        self.assertEqual(t.current_column.state, ColumnState.DESCENDING)
+        self.assertQuerySetEqual(
+            t.rows, list(User.objects.all().order_by("-email"))
+        )
+
+    def test_column_invalid_in_args(self) -> None:
+        """An invalid column in query string defaults to default ordering."""
+        t = self._table(order="does-not-exist")
+        self.assertIs(t.current_column.name, "user")
+        self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
             t.rows, list(User.objects.all().order_by("username"))
         )
 
     def test_column_current(self) -> None:
-        """Test with no columns defined."""
+        """Test selecting the current column via query string."""
         t = self._table(order="user")
-        self.assertIs(t.current_column, t.columns["user"])
-        assert t.current_column is not None
+        self.assertIs(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
             t.rows, list(User.objects.all().order_by("username"))
@@ -100,19 +127,56 @@ class TableTests(TableTestCase):
     def test_column_current_desc(self) -> None:
         """Test with no columns defined."""
         t = self._table(order="user", asc="0")
-        self.assertIs(t.current_column, t.columns["user"])
-        assert t.current_column is not None
+        self.assertIs(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.DESCENDING)
         self.assertQuerySetEqual(
             t.rows, list(User.objects.all().order_by("-username"))
         )
 
-    def test_no_default_ordering(self) -> None:
-        """Test with no default ordering."""
+    def test_order_by_no_ordering_column(self) -> None:
+        """Test selecting a non-orderable column."""
+
+        class _Table(self.get_table_class()):  # type: ignore[misc]
+            """Table with default ordering not set."""
+
+            def init(self) -> None:
+                """Add a non-orderable column."""
+                super().init()
+                self.add_column("test", "Test")
+                self.default_column = "email"
+
         t = self._table(
-            queryset=User.objects.order_by("-username"), default_ordering=()
+            table_class=_Table,
+            queryset=User.objects.order_by("username"),
+            order="test",
         )
-        self.assertIsNone(t.current_column)
+        self.assertIs(t.current_column.name, "email")
+        self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("-username"))
+            t.rows, list(User.objects.all().order_by("email"))
         )
+
+    def test_missing_default_column(self) -> None:
+        """Test with no default ordering."""
+
+        class _Table(self.get_table_class()):  # type: ignore[misc]
+            """Table with default ordering not set."""
+
+            default_column = None
+
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"default_column not set in class or constructor arguments,"
+            r" and not set in init\(\)",
+        ):
+            self._table(table_class=_Table, queryset=User.objects.all())
+
+    def test_invalid_default_column(self) -> None:
+        """Test with no default ordering."""
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"default_column 'does-not-exist' is not a valid column name",
+        ):
+            self._table(
+                queryset=User.objects.all(), default_column="does-not-exist"
+            )

@@ -14,11 +14,10 @@ from typing import Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
-from django.db.models.expressions import OrderBy
 from django.http import HttpRequest
 
 from debusine.web.views.table.columns import Column, ColumnState
-from debusine.web.views.table.ordering import OrderBys, Ordering, order_by_tuple
+from debusine.web.views.table.ordering import Ordering
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -35,8 +34,10 @@ class Table(Generic[M]):
 
     object_list: "_SupportsPagination[M]"
     columns: dict[str, Column]
-    default_ordering: tuple[OrderBy, ...]
+    default_column: str
     template_name: str | None = None
+    #: The column selected for sorting
+    current_column: Column
 
     # TODO: declarative column definition?
 
@@ -46,7 +47,7 @@ class Table(Generic[M]):
         object_list: "_SupportsPagination[M]",
         *,
         prefix: str = "",
-        default_ordering: OrderBys | None = None,
+        default_column: str | None = None,
     ) -> None:
         """
         Build the table definition.
@@ -56,17 +57,18 @@ class Table(Generic[M]):
         :param prefix: the query string prefix for paginator arguments (set
                        this if you paginate multiple object lists in the same
                        page)
-        :param default_ordering: ordering to apply when no column is selected
-                                 for sorting (empty tuple for no ordering)
+        :param default_column: name of the default column to use for sorting.
+                               Prefix with '-' to make it descending.
         """
         self.request = request
         self.object_list = object_list
         self.prefix = prefix
-        if default_ordering is not None:
-            self.set_default_ordering(default_ordering)
         self.columns = {}
         self.init()
-        self.post_init()
+        # Override definition default with user-provided column name
+        if default_column is not None:
+            self.default_column = default_column
+        self._post_init()
 
     def init(self) -> None:
         """
@@ -77,30 +79,54 @@ class Table(Generic[M]):
         """
         pass
 
-    def post_init(self) -> None:
+    def _post_init(self) -> None:
         """Finish setting up after the table definition is complete."""
-        if getattr(self, "default_ordering", None) is None:
+        if getattr(self, "default_column", None) is None:
             raise ImproperlyConfigured(
-                "default_ordering not set in class or constructor arguments,"
+                "default_column not set in class or constructor arguments,"
                 " and not set in init()"
             )
 
-        if self.current_column:
+        self._init_current_column()
+
+    def _init_current_column(self) -> None:
+        """
+        Set self.current_column.
+
+        User section from query string has precedence. Missing that,
+        self.default_column is used.
+        """
+        # Try setting from query string
+        if (
+            (column_name := self.request.GET.get(f"{self.prefix}order"))
+            and (column := self.columns.get(column_name))
+            and (column.ordering is not None)
+        ):
             ascending = self.request.GET.get(f"{self.prefix}asc", "1") != "0"
-            self.current_column.state = (
+            column.state = (
                 ColumnState.ASCENDING if ascending else ColumnState.DESCENDING
             )
+            self.current_column = column
+            return
+
+        # Fall back to self.default_column
+        if self.default_column.startswith("-"):
+            state = ColumnState.DESCENDING
+            column_name = self.default_column[1:]
+        else:
+            state = ColumnState.ASCENDING
+            column_name = self.default_column
+        if (column := self.columns.get(column_name)) is None:
+            raise ImproperlyConfigured(
+                f"default_column {self.default_column!r} is not"
+                " a valid column name"
+            )
+        column.state = state
+        self.current_column = column
 
     def __getitem__(self, name: str) -> Column:
         """Get a column by name."""
         return self.columns[name]
-
-    @cached_property
-    def current_column(self) -> Column | None:
-        """Return the column selected for sorting (if any)."""
-        if current_column_name := self.request.GET.get(f"{self.prefix}order"):
-            return self.columns.get(current_column_name)
-        return None
 
     def get_paginator(
         self,
@@ -119,10 +145,6 @@ class Table(Generic[M]):
             allow_empty_first_page=allow_empty_first_page,
         )
 
-    def set_default_ordering(self, ordering: OrderBys) -> None:
-        """Set the default ordering."""
-        self.default_ordering = order_by_tuple(ordering)
-
     def add_column(
         self, name: str, title: str, ordering: Ordering | None = None
     ) -> Column:
@@ -139,16 +161,11 @@ class Table(Generic[M]):
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
         queryset: QuerySet[M, M] = cast(QuerySet[M, M], self.object_list)
-        if self.current_column is None:
-            if not self.default_ordering:
-                return queryset
-            else:
-                return queryset.order_by(*self.default_ordering)
 
-        if ordering := self.current_column.ordering:
-            if self.current_column.state == ColumnState.ASCENDING:
-                return queryset.order_by(*ordering.asc)
-            else:
-                return queryset.order_by(*ordering.desc)
+        ordering = self.current_column.ordering
+        # This is checked in _post_init
+        assert ordering is not None
+        if self.current_column.state == ColumnState.DESCENDING:
+            return queryset.order_by(*ordering.desc)
         else:
-            return queryset
+            return queryset.order_by(*ordering.asc)

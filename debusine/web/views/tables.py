@@ -18,11 +18,11 @@ class GroupMembershipTable(Table[GroupMembership]):
     """Table set up for Group."""
 
     template_name = "web/_group_membership-list.html"
+    default_column = "role"
 
     def init(self) -> None:
         """Set up the paginator."""
         super().init()
-        self.set_default_ordering(ordering=("role", "user__username"))
         self.add_column(
             "name",
             "Name",
@@ -44,11 +44,11 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
     """Table set up for GroupAuditLog."""
 
     template_name = "web/_group_audit_log-list.html"
+    default_column = "-date"
 
     def init(self) -> None:
         """Set up the paginator."""
         super().init()
-        self.set_default_ordering("-created_at")
         self.add_column("date", "Date", Ordering("created_at"))
         self.add_column(
             "actor",
@@ -65,12 +65,11 @@ class WorkerTable(Table[Worker]):
     """Table set up for Worker."""
 
     template_name = "web/_worker-list.html"
+    default_column = "name"
 
     def init(self) -> None:
         """Set up the paginator."""
         super().init()
-        self.set_default_ordering("name")
-
         self.add_column("type", "Type", Ordering("worker_type"))
         self.add_column("name", "Name", Ordering("name"))
         self.add_column("pool", "Pool", Ordering("worker_pool"))
