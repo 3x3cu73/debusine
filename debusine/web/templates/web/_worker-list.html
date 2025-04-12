@@ -66,11 +66,13 @@
                 </tr>
             {% endfor %}
         </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="5">{% widget paginator.page_navigation %}</td>
-            </tr>
-        </tfoot>
+        {% if paginator.has_page_navigation %}
+            <tfoot>
+                <tr>
+                    <td colspan="5">{% widget paginator.page_navigation %}</td>
+                </tr>
+            </tfoot>
+        {% endif %}
     </table>
 {% else %}
     <p>No workers registered in this debusine instance.</p>

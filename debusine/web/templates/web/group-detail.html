@@ -49,11 +49,13 @@
                 </tr>
             {% endfor %}
         </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="3">{% widget members.page_navigation %}</td>
-            </tr>
-        </tfoot>
+        {% if members.has_page_navigation %}
+            <tfoot>
+                <tr>
+                    <td colspan="3">{% widget members.page_navigation %}</td>
+                </tr>
+            </tfoot>
+        {% endif %}
     </table>
     {% if can_manage %}
         <h2>Add user</h2>

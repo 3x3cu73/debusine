@@ -37,3 +37,16 @@ class PaginatorTests(TableTestCase):
         p = self._table().get_paginator(per_page=3)
         self.assertEqual(p.num_pages, 4)
         self.assertFalse(p.page_obj.has_previous())
+
+    def test_has_page_navigation(self) -> None:
+        """Test has_page_navigation attribute."""
+        table = self._table()
+        for page_size, expected in (
+            (3, True),
+            (10, True),
+            (11, False),
+            (12, False),
+        ):
+            with self.subTest(page_size=page_size):
+                p = table.get_paginator(per_page=page_size)
+                self.assertEqual(p.has_page_navigation, expected)

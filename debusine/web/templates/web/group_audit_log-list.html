@@ -19,7 +19,7 @@
                 </tr>
             {% endfor %}
         </tbody>
-        {% if audit_log_more %}
+        {% if paginator.has_page_navigation %}
             <tfoot>
                 <tr>
                     <td colspan="3">{% widget paginator.page_navigation %}</td>

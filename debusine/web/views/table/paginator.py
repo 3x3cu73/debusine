@@ -80,3 +80,8 @@ class Paginator(PaginatorBase[M], Generic[M]):
     def page_navigation(self) -> PageNavigation:
         """Return the PageNavigation widget."""
         return PageNavigation(self)
+
+    @cached_property
+    def has_page_navigation(self) -> bool:
+        """Check if page navigation is needed."""
+        return self.num_pages > 1

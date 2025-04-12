@@ -42,6 +42,15 @@ class PageNavigationTests(TableTestCase):
         items = tree.xpath("//li[contains(@class, 'page-item')]")
         return [self.get_node_text_normalized(li) for li in items]
 
+    def test_render_single_page(self) -> None:
+        """Test rendering when no pagination is needed."""
+        table = self._table()
+        paginator = table.get_paginator(per_page=20)
+        self.assertEqual(paginator.num_pages, 1)
+        nav = paginator.page_navigation
+        self.assertIs(nav.paginator, paginator)
+        self.assertEqual(nav.render(Context()), "")
+
     def test_render(self) -> None:
         """Test a simple use case."""
         table = self._table()
