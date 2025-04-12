@@ -11,7 +11,6 @@
 
 from django.test import TestCase
 from django.urls import reverse
-from rest_framework import status
 
 from debusine.web.views.tests.utils import ViewTestMixin
 
@@ -23,8 +22,7 @@ class LoginTests(ViewTestMixin, TestCase):
         """Generic test of the view."""
         next_path = "/workers"
         response = self.client.get(reverse("login") + f"?next={next_path}")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
 
         # Correct title
         self.assertContains(response, "Log in")
@@ -34,8 +32,6 @@ class LoginTests(ViewTestMixin, TestCase):
         self.assertContains(response, "Password:")
 
         # Has "next" form hidden field
-        tree = self.assertHTMLValid(response)
-
         input_next = tree.xpath(
             ".//form//input[@name='next' and @type='hidden']"
         )

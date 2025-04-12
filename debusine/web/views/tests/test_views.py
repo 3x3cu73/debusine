@@ -72,8 +72,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         )
 
         response = self.client.get(reverse("homepage:homepage"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Welcome to debusine!")
 
@@ -95,7 +94,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         """User is logged in: contains "You are authenticated as: username"."""
         self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertNavCommonElements(tree, is_homepage=True)
         self.assertNavHasUser(tree, self.scenario.user)
@@ -126,7 +125,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         )
 
         response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='work_request-list']")
         self.assertWorkRequestRow(table.tbody.tr[0], work_request2)
         self.assertWorkRequestRow(table.tbody.tr[1], work_request1)
@@ -161,7 +160,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         )
 
         response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='work_request-list']")
         self.assertWorkRequestRow(table.tbody.tr[0], root)
         self.assertEqual(len(table.tbody.tr), 1)
@@ -184,7 +183,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         ):
             response = self.client.get(reverse("homepage:homepage"))
 
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         div = self.assertHasElement(tree, "//div[@id='user-message-container']")
         msgdiv = div.div.div
         self.assertEqual(msgdiv.get("class"), "toast")
@@ -201,8 +200,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             Scope, "can_display", ListFilter, exclude=[scope1]
         ):
             response = self.client.get(reverse("homepage:homepage"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
         self.assertEqual(
             [self.get_node_text_normalized(li) for li in ul.li],

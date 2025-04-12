@@ -85,9 +85,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         """Scope view loads."""
         self.scenario.set_current()
         response = self.client.get(reverse("scopes:detail"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         title = self.assertHasElement(tree, "//title")
         self.assertTextContentEqual(
@@ -103,8 +101,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
     def test_view_anonymous(self) -> None:
         """Ensure anonymous users only see public workspaces."""
         response = self.client.get(reverse("scopes:detail"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         # Only public workspaces are shown
         self.assertWorkspaces(tree, [self.scenario.workspace])
 
@@ -117,8 +114,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         )
         self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("scopes:detail"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertWorkspaces(
             tree, [self.scenario.workspace, self.private_workspace]
         )
@@ -128,9 +124,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         with urlconf_scope("scope"):
             url = reverse("scopes:detail")
         response = self.client.get(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         title = self.assertHasElement(tree, "//title")
         self.assertTextContentEqual(title, f"Debusine - {self.scope.name}")
@@ -145,6 +139,6 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         self.scenario.workspace.default_expiration_delay = timedelta(400)
         self.scenario.workspace.save()
         response = self.client.get(reverse("scopes:detail"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         rows = self.workspace_list_table_rows(tree)
         self.assertTextContentEqual(rows[0].td[2], "400")
