@@ -79,4 +79,42 @@ evolves.
 
 There is enough information to be creative: for example, short titles could be
 used for all steps except the last one, which can use the long title to give
-more details about the current page.
+more details about the current page. Some pages may indeed benefit from
+retaining a big title.
+
+
+A more comprehensive proposal
+=============================
+
+A more comprehensive version of the above is to introduce the concept of a Place::
+
+    class Place:
+        """Describe a page in Debusine's web space."""
+
+        #: Short title
+        title: str
+        #: Long title (defaulting to short)
+        long_title: str | None = None
+        #: URL
+        url: str | None = None
+        #: Icon
+        icon: str | None = None
+
+We can create collections of ``Place`` factories as we have for ``sidebar`` and
+``ui_shortcut``::
+
+    debusine.web.views.places:
+
+    def create_workspace(workspace: Workspace) -> Place:
+        return Place(
+            workspace.name, f"{workspace.name} workspace",
+            workspace.get_absolute_url(), Icons.ICON_WORKSPACE
+        )
+
+``Place`` objects can then be used by ``BaseUIView.get_title`` as well as by ui
+shortcuts and sidebar items.
+
+We can experiment with ways for ``Place`` objects to render themselves, either
+with methods similar to Django's ``Form``, (``as_a``, ``as_a_long``, ...) or
+using the Debusine widget template, possibly augmented with a parameter to
+select rendering variants, such as ``{% widget my_place long %}``.
