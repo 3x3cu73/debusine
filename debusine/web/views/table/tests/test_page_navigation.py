@@ -14,7 +14,7 @@ import lxml
 from django.template import Context
 
 from debusine.db.models import User
-from debusine.web.views.table import Ordering, Table
+from debusine.web.views.table import Column, Table
 from debusine.web.views.table.tests.test_table import TableTestCase
 
 
@@ -30,10 +30,8 @@ class PageNavigationTests(TableTestCase):
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
-            def init(self) -> None:
-                super().init()
-                self.add_column("user", "User", Ordering("username"))
-                self.default_column = "user"
+            user = Column("User", ordering="username")
+            default_column = "user"
 
         return _Table
 

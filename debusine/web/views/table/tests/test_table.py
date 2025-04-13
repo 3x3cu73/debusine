@@ -19,7 +19,7 @@ from django.test import RequestFactory
 from debusine.db.models import User
 from debusine.test.django import TestCase
 from debusine.web.views.table import Ordering, Table
-from debusine.web.views.table.columns import ColumnState
+from debusine.web.views.table.columns import Column, ColumnState
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -67,14 +67,88 @@ class TableTests(TableTestCase):
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            email = Column("Email", ordering="email")
             default_column = "user"
 
-            def init(self) -> None:
-                super().init()
-                self.add_column("user", "User", Ordering("username"))
-                self.add_column("email", "Email", Ordering("email"))
-
         return _Table
+
+    def test_declarative(self) -> None:
+        """Test declarative column definition."""
+
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            default_column = "user"
+
+        self.assertEqual(list(_Table.column_definitions.keys()), ["user"])
+
+        table = self._table(table_class=_Table)
+        self.assertEqual(list(table.columns.keys()), ["user"])
+        col = table.columns["user"]
+        self.assertEqual(col.name, "user")
+        self.assertEqual(col.title, "User")
+        self.assertEqual(col.column.ordering, Ordering("username"))
+
+    def test_declarative_aliased(self) -> None:
+        """Test declarative column definition with an aliased name."""
+
+        class _Table(Table[User]):
+            type_ = Column("Type", ordering="username", name="type")
+            default_column = "type"
+
+        self.assertEqual(list(_Table.column_definitions.keys()), ["type"])
+
+        table = self._table(table_class=_Table)
+        self.assertEqual(list(table.columns.keys()), ["type"])
+        col = table.columns["type"]
+        self.assertEqual(col.name, "type")
+        self.assertEqual(col.title, "Type")
+        self.assertEqual(col.column.ordering, Ordering("username"))
+
+    def test_declarative_inherited(self) -> None:
+        """Test declarative column inherited from base classes."""
+
+        class _Base(Table[User]):
+            name = Column("Name")
+
+        class _Derived(_Base):
+            email = Column("Email")
+
+        self.assertEqual(list(_Base.column_definitions), ["name"])
+        self.assertEqual(list(_Derived.column_definitions), ["name", "email"])
+
+    def test_declarative_non_table_base(self) -> None:
+        """Test declarative column inherited from base classes."""
+
+        class Mixin:
+            pass
+
+        class _Base(Table[User]):
+            name = Column("Name")
+
+        class _Derived(Mixin, _Base):
+            email = Column("Email")
+
+        self.assertEqual(list(_Base.column_definitions), ["name"])
+        self.assertEqual(list(_Derived.column_definitions), ["name", "email"])
+
+    def test_declarative_multiple_inheritance(self) -> None:
+        """Test declarative column inherited from base classes."""
+
+        class _Base1(Table[User]):
+            name = Column("Name")
+
+        class _Base2(Table[User]):
+            status = Column("Status")
+
+        class _Derived(_Base1, _Base2):
+            email = Column("Email")
+
+        self.assertEqual(list(_Base1.column_definitions), ["name"])
+        self.assertEqual(list(_Base2.column_definitions), ["status"])
+        self.assertEqual(
+            list(_Derived.column_definitions), ["name", "status", "email"]
+        )
 
     def test_default_column(self) -> None:
         """Test with default ordering."""
@@ -141,11 +215,8 @@ class TableTests(TableTestCase):
         class _Table(self.get_table_class()):  # type: ignore[misc]
             """Table with default ordering not set."""
 
-            def init(self) -> None:
-                """Add a non-orderable column."""
-                super().init()
-                self.add_column("test", "Test")
-                self.default_column = "email"
+            test = Column("Test")
+            default_column = "email"
 
         t = self._table(
             table_class=_Table,

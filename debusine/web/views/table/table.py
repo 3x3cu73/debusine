@@ -10,14 +10,13 @@
 """Tabular presentation of QuerySets."""
 
 from functools import cached_property
-from typing import Generic, TYPE_CHECKING, TypeVar, cast
+from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest
 
-from debusine.web.views.table.columns import Column, ColumnState
-from debusine.web.views.table.ordering import Ordering
+from debusine.web.views.table.columns import BoundColumn, Column, ColumnState
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -32,14 +31,36 @@ M = TypeVar("M", bound=Model)
 class Table(Generic[M]):
     """Definition of a tabular presentation of a QuerySet."""
 
+    column_definitions: ClassVar[dict[str, Column]]
     object_list: "_SupportsPagination[M]"
-    columns: dict[str, Column]
+    columns: dict[str, BoundColumn[M]]
     default_column: str
     template_name: str | None = None
     #: The column selected for sorting
-    current_column: Column
+    current_column: BoundColumn[M]
 
-    # TODO: declarative column definition?
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Collect column definitions."""
+        super().__init_subclass__(**kwargs)
+        # We cannot use inspect.getmembers as it sorts results by name
+        column_definitions: dict[str, Column] = {}
+
+        # Add definitions from base classes
+        for base in cls.__bases__:
+            if not issubclass(base, Table):
+                continue
+            column_definitions.update(getattr(base, "column_definitions", {}))
+
+        # Add definitions from class dict
+        for name, column in cls.__dict__.items():
+            if not isinstance(column, Column):
+                continue
+
+            # Set the default name
+            if not hasattr(column, "name"):
+                column.name = name
+            column_definitions[column.name] = column
+        cls.column_definitions = column_definitions
 
     def __init__(
         self,
@@ -77,7 +98,9 @@ class Table(Generic[M]):
         This function does nothing by default, and can be overridden by
         subclasses to customize the paginator for their specific use.
         """
-        pass
+        # Instantiate declaratively defined columns
+        for name, column in self.column_definitions.items():
+            self.columns[name] = BoundColumn(column, self)
 
     def _post_init(self) -> None:
         """Finish setting up after the table definition is complete."""
@@ -100,7 +123,7 @@ class Table(Generic[M]):
         if (
             (column_name := self.request.GET.get(f"{self.prefix}order"))
             and (column := self.columns.get(column_name))
-            and (column.ordering is not None)
+            and column.has_ordering()
         ):
             ascending = self.request.GET.get(f"{self.prefix}asc", "1") != "0"
             column.state = (
@@ -124,7 +147,7 @@ class Table(Generic[M]):
         column.state = state
         self.current_column = column
 
-    def __getitem__(self, name: str) -> Column:
+    def __getitem__(self, name: str) -> BoundColumn[M]:
         """Get a column by name."""
         return self.columns[name]
 
@@ -145,27 +168,8 @@ class Table(Generic[M]):
             allow_empty_first_page=allow_empty_first_page,
         )
 
-    def add_column(
-        self, name: str, title: str, ordering: Ordering | None = None
-    ) -> Column:
-        """Add a column definition."""
-        self.columns[name] = col = Column(
-            self,
-            name=name,
-            title=title,
-            ordering=ordering,
-        )
-        return col
-
     @cached_property
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
         queryset: QuerySet[M, M] = cast(QuerySet[M, M], self.object_list)
-
-        ordering = self.current_column.ordering
-        # This is checked in _post_init
-        assert ordering is not None
-        if self.current_column.state == ColumnState.DESCENDING:
-            return queryset.order_by(*ordering.desc)
-        else:
-            return queryset.order_by(*ordering.asc)
+        return self.current_column.order_queryset(queryset)

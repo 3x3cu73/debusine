@@ -9,12 +9,14 @@
 
 """Paginator extensions for debusine."""
 
+from debusine.web.views.table.columns import Column
 from debusine.web.views.table.ordering import OrderBys, Ordering
 from debusine.web.views.table.paginator import Paginator
 from debusine.web.views.table.table import Table
 from debusine.web.views.table.views import TableMixin
 
 __all__ = [
+    "Column",
     "OrderBys",
     "Ordering",
     "Paginator",
