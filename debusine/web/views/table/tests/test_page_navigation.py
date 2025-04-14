@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the paginator extensions."""
+"""Tests for the the page navigation widget."""
 
 
 import lxml
@@ -37,9 +37,10 @@ class PageNavigationTests(TableTestCase):
 
         return _Table
 
-    def _page_numbers(
+    def get_page_numbers(
         self, tree: lxml.objectify.ObjectifiedElement
     ) -> list[str]:
+        """Return the list of page numbers in the rendered widget."""
         items = tree.xpath("//li[contains(@class, 'page-item')]")
         return [self.get_node_text_normalized(li) for li in items]
 
@@ -62,7 +63,7 @@ class PageNavigationTests(TableTestCase):
         tree = self.assertHTMLValid(nav.render(Context()))
         current = self.assertHasElement(tree, "//li[@class='page-item active']")
         self.assertTextContentEqual(current, "1")
-        self.assertEqual(self._page_numbers(tree), ["1", "2", "3", "4"])
+        self.assertEqual(self.get_page_numbers(tree), ["1", "2", "3", "4"])
 
     def test_ellipsis(self) -> None:
         """Test page navigation with ellipses."""
@@ -74,5 +75,5 @@ class PageNavigationTests(TableTestCase):
         self.assertIs(nav.paginator, paginator)
         tree = self.assertHTMLValid(nav.render(Context()))
         self.assertEqual(
-            self._page_numbers(tree), ["1", "2", "3", "4", "…", "10", "11"]
+            self.get_page_numbers(tree), ["1", "2", "3", "4", "…", "10", "11"]
         )

@@ -93,7 +93,7 @@ class Table(Generic[M]):
         """
         Set self.current_column.
 
-        User section from query string has precedence. Missing that,
+        User selection from query string has precedence. Missing that,
         self.default_column is used.
         """
         # Try setting from query string

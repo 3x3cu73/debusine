@@ -83,7 +83,7 @@ class TableTests(TableTestCase):
         self.assertEqual(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("username"))
+            t.rows, list(User.objects.order_by("username"))
         )
 
     def test_default_column_in_constructor(self) -> None:
@@ -92,9 +92,7 @@ class TableTests(TableTestCase):
         self.assertEqual(t.default_column, "email")
         self.assertEqual(t.current_column.name, "email")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
-        self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("email"))
-        )
+        self.assertQuerySetEqual(t.rows, list(User.objects.order_by("email")))
 
     def test_default_column_in_constructor_desc(self) -> None:
         """Test with default ordering set in constructor, descending."""
@@ -102,9 +100,7 @@ class TableTests(TableTestCase):
         self.assertEqual(t.default_column, "-email")
         self.assertEqual(t.current_column.name, "email")
         self.assertEqual(t.current_column.state, ColumnState.DESCENDING)
-        self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("-email"))
-        )
+        self.assertQuerySetEqual(t.rows, list(User.objects.order_by("-email")))
 
     def test_column_invalid_in_args(self) -> None:
         """An invalid column in query string defaults to default ordering."""
@@ -112,7 +108,7 @@ class TableTests(TableTestCase):
         self.assertIs(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("username"))
+            t.rows, list(User.objects.order_by("username"))
         )
 
     def test_column_current(self) -> None:
@@ -121,8 +117,14 @@ class TableTests(TableTestCase):
         self.assertIs(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
         self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("username"))
+            t.rows, list(User.objects.order_by("username"))
         )
+
+    def test_column_not_current(self) -> None:
+        """The columns that are not selected have status INACTIVE."""
+        t = self._table(order="user")
+        col = t.columns["email"]
+        self.assertEqual(col.state, ColumnState.INACTIVE)
 
     def test_column_current_desc(self) -> None:
         """Test with no columns defined."""
@@ -130,7 +132,7 @@ class TableTests(TableTestCase):
         self.assertIs(t.current_column.name, "user")
         self.assertEqual(t.current_column.state, ColumnState.DESCENDING)
         self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("-username"))
+            t.rows, list(User.objects.order_by("-username"))
         )
 
     def test_order_by_no_ordering_column(self) -> None:
@@ -152,9 +154,7 @@ class TableTests(TableTestCase):
         )
         self.assertIs(t.current_column.name, "email")
         self.assertEqual(t.current_column.state, ColumnState.ASCENDING)
-        self.assertQuerySetEqual(
-            t.rows, list(User.objects.all().order_by("email"))
-        )
+        self.assertQuerySetEqual(t.rows, list(User.objects.order_by("email")))
 
     def test_missing_default_column(self) -> None:
         """Test with no default ordering."""

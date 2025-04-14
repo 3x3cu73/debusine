@@ -45,7 +45,7 @@ class PageNavigation(Widget):
                             "<li class='page-item active' aria-current='page'>"
                             "<span class='page-link'>{page_number}</span>"
                             "</li>",
-                            page_number=str(page_number),
+                            page_number=page_number,
                         )
                     )
                 elif (
@@ -57,7 +57,7 @@ class PageNavigation(Widget):
                             "<li class='page-item'>"
                             "<span class='page-link'>{page_number}</span>"
                             "</li>",
-                            page_number=str(page_number),
+                            page_number=page_number,
                         )
                     )
                 else:
@@ -75,4 +75,4 @@ class PageNavigation(Widget):
                     )
             chunks.append(SafeString("</ul>"))
             chunks.append(SafeString("</nav>"))
-        return mark_safe(SafeString("").join(chunks))
+        return mark_safe(SafeString("\n").join(chunks))

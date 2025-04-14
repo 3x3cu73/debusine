@@ -35,7 +35,7 @@ def to_order_by(val: str | F | OrderBy) -> OrderBy:
 
 
 def order_by_tuple(arg: OrderBys) -> tuple[OrderBy, ...]:
-    """Normalise an argument to a tuple of OrderBy expressions."""
+    """Normalize an argument to a tuple of OrderBy expressions."""
     match arg:
         case str() | F() | OrderBy():
             return (to_order_by(arg),)

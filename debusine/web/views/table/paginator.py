@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     PageBase = django_paginator.Page
     _SupportsPagination  # fake usage for vulture
 else:
-    # Django's Paginator don't support generic types at run-time yet.
+    # Django's Paginator doesn't support generic types at run-time yet.
     class _PaginatorBase:
         def __class_getitem__(*args):
             return django_paginator.Paginator

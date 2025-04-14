@@ -80,7 +80,7 @@ class Column(Widget):
         return query.urlencode()
 
     def render(self, context: BaseContext) -> str:  # noqa: U100
-        """Render the shortcut as a form."""
+        """Render the column header."""
         if self.ordering is None:
             return self.title
         match self.state:
