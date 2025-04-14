@@ -1436,6 +1436,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_internal(self) -> None:
         """Internal work requests can be retried."""
@@ -1446,8 +1447,10 @@ class WorkRequestTests(TestCase):
         )
 
         self.assertTrue(wr_aborted.verify_retry())
-        wr_aborted.retry()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr_aborted.retry()
 
+        self.workflow.refresh_from_db()
         self.assertIsNotNone(self.workflow.workflow_runtime_status)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
@@ -2106,10 +2109,13 @@ class WorkRequestTests(TestCase):
             workflow_flattened(self.workflow), [child_1, child_3], ordered=False
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
         """Test mark_aborted() propagates last_activity_at to workflow."""
-        wr = self.workflow.create_child("noop")
-        wr.mark_aborted()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.workflow.create_child("noop")
+
+            wr.mark_aborted()
 
         self.workflow.refresh_from_db()
 
@@ -2117,30 +2123,32 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        self.assertTrue(wr.mark_running())
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                assign_new_worker=True, parent=self.workflow, task_name="noop"
+            )
+
+            self.assertTrue(wr.mark_running())
 
         self.workflow.refresh_from_db()
 
         self.assertEqual(self.workflow.workflow_last_activity_at, wr.started_at)
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_propagates_last_activity_at(self) -> None:
         """Test mark_completed() propagates last_activity_at to workflow."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.mark_running()
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+
+            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
 
         self.workflow.refresh_from_db()
 
@@ -2148,16 +2156,18 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_updates_runtime_status(self) -> None:
         """Test mark_aborted() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
 
-        self.assertTrue(wr.mark_aborted())
+            self.assertTrue(wr.mark_aborted())
 
         self.workflow.refresh_from_db()
 
@@ -2166,17 +2176,18 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.ABORTED,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_updates_runtime_status(self) -> None:
         """Test mark_completed() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
 
-        wr.mark_running()
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
 
         self.workflow.refresh_from_db()
 
@@ -2185,18 +2196,20 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_pending_updates_runtime_status(self) -> None:
         """Test mark_pending() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.status = WorkRequest.Statuses.BLOCKED
-        wr.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+            wr.status = WorkRequest.Statuses.BLOCKED
+            wr.save()
 
-        wr.mark_pending()
+            wr.mark_pending()
 
         self.workflow.refresh_from_db()
 
@@ -2205,44 +2218,23 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.PENDING,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_updates_runtime_status(self) -> None:
         """Test mark_running() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.mark_running()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+
+            wr.mark_running()
 
         self.workflow.refresh_from_db()
 
         self.assertEqual(
             self.workflow.workflow_runtime_status,
             WorkRequest.RuntimeStatuses.RUNNING,
-        )
-
-    def test_workflow_update_runtime_status(self) -> None:
-        """Test workflow_update_runtime_status()."""
-        sub_workflow = self.playground.create_workflow(
-            parent=self.workflow,
-            task_name="noop",
-        )
-
-        self.assertIsNone(sub_workflow.workflow_runtime_status)
-        self.assertIsNone(self.workflow.workflow_runtime_status)
-
-        WorkRequest._workflow_update_runtime_status(sub_workflow)
-
-        sub_workflow.refresh_from_db()
-        self.workflow.refresh_from_db()
-
-        self.assertEqual(
-            sub_workflow.workflow_runtime_status,
-            WorkRequest.RuntimeStatuses.COMPLETED,
-        )
-        self.assertEqual(
-            self.workflow.workflow_runtime_status,
-            WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
     @preserve_task_registry()
@@ -2352,6 +2344,56 @@ class WorkRequestTests(TestCase):
             compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.BLOCKED,
         )
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_schedule_workflow_update(self) -> None:
+        """Test schedule_workflow_update()."""
+        sub_workflow = self.playground.create_workflow(
+            parent=self.workflow,
+            task_name="noop",
+        )
+
+        self.assertIsNone(sub_workflow.workflow_runtime_status)
+        self.assertIsNone(self.workflow.workflow_runtime_status)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            sub_workflow.schedule_workflow_update()
+            self.assertTrue(sub_workflow.workflows_need_update)
+
+        sub_workflow.refresh_from_db()
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            sub_workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+        self.assertFalse(sub_workflow.workflows_need_update)
+
+    def test_schedule_workflow_update_batches(self) -> None:
+        """schedule_workflow_update() runs the update once per savepoint."""
+        sub_workflow = self.playground.create_workflow(
+            parent=self.workflow,
+            task_name="noop",
+        )
+        wr = sub_workflow.create_child("noop")
+
+        with (
+            mock.patch(
+                "debusine.server.celery.update_workflows.delay"
+            ) as mock_delay,
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+        ):
+            wr.schedule_workflow_update()
+            wr.schedule_workflow_update()
+            sub_workflow.schedule_workflow_update()
+            self.workflow.schedule_workflow_update()
+
+        self.assertEqual(len(callbacks), 1)
+        mock_delay.assert_called_once()
 
     def test_workflow_display_name_parameters_template_name(self) -> None:
         """Test workflow_display_name_parameters returns template name."""
