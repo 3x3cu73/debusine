@@ -52,9 +52,7 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
     def test_detail_view(self) -> None:
         """Test detail view."""
         response = self.client.get(self.template.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         h1 = self.assertHasElement(tree, "//h1[1]")
         self.assertEqual(h1, f"Workflow template {self.template.name}")

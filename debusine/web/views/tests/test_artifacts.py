@@ -341,10 +341,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-
-        tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
@@ -355,9 +353,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             complete=False
         )
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
@@ -367,9 +364,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         with context.disable_permission_checks():
             self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFile(tree, self.artifact)
 
@@ -378,9 +374,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         self.artifact.fileinartifact_set.update(complete=False)
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFile(tree, self.artifact)
 
@@ -389,7 +384,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         with context.disable_permission_checks():
             artifact, _ = self.playground.create_artifact([])
         response = self._get(artifact.id)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
         no_files = self.assertHasElement(tree, "//p[@id='no-files']")
@@ -415,7 +410,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.artifact, other_artifact
             )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_fwd_relations_incomplete(self) -> None:
@@ -425,7 +420,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
         self.playground.create_artifact_relation(self.artifact, other_artifact)
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_rev_relations(self) -> None:
@@ -441,7 +436,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 relation_type=ArtifactRelation.Relations.EXTENDS,
             )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_rev_relations_incomplete(self) -> None:
@@ -456,7 +451,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_ui_shortcuts_source(self) -> None:
@@ -690,7 +685,7 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
     def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -700,7 +695,6 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
-        tree = self.assertHTMLValid(response)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
 
@@ -709,7 +703,7 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         self.file.complete = False
         self.file.save()
         response = self.permission_tests_get(include_token=True)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -719,7 +713,6 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
-        tree = self.assertHTMLValid(response)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(
             title, f"Debusine - {self.file.path} (incomplete)"

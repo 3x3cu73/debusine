@@ -71,8 +71,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         )
 
         response = self.client.get(reverse("workers:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert names
@@ -113,8 +112,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker.token.save()
 
         response = self.client.get(reverse("workers:list"))
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
@@ -128,7 +126,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker.mark_connected()
 
         response = self.client.get(reverse("workers:list"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
@@ -141,8 +139,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker()
 
         response = self.client.get(reverse("workers:list"))
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
@@ -180,8 +177,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         )
 
         response = self.client.get(reverse("workers:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
@@ -207,8 +203,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("workers:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
@@ -223,8 +218,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker(WorkerType.CELERY)
 
         response = self.client.get(reverse("workers:list"))
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
@@ -270,7 +264,7 @@ class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
     ) -> None:
         """Check that the workers in the table match the given list of names."""
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
         actual: list[str] = []
         for tr in table.tbody.tr:
@@ -342,8 +336,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         worker = self.playground.create_worker()
         self.client.force_login(self.scenario.user)
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         el = self.assertHasElement(tree, "//tr[@id='row-name']")
         self.assertTextContentEqual(el.td[0], worker.name)
@@ -393,8 +386,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         assert worker.connected_at is not None
         self.client.force_login(self.scenario.user)
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         el = self.assertHasElement(tree, "//tr[@id='row-registered_at']")
         dt = self.assertHasDatetime(el)
@@ -431,8 +423,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         worker.save()
         self.client.force_login(self.scenario.user)
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         el = self.assertHasElement(tree, "//tr[@id='row-metadata']")
         footer = self.assertHasElement(
             el, ".//div[contains(@class, 'card-footer')]"
@@ -448,8 +439,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         assert worker.worker_pool is not None
         self.client.force_login(self.scenario.user)
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
         card = self.assertHasElement(td, "div[@class='card']")
         self.assertTextContentEqual(card.div[0], worker.worker_pool.name)
@@ -467,8 +457,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         assert worker.worker_pool is not None
         self.client.force_login(self.scenario.user)
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
         self.assertFalse(td.xpath("div[@class='card']"))
         self.assertTextContentEqual(td, worker.worker_pool.name)
@@ -481,8 +470,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         worker.save()
         assert worker.worker_pool is not None
         response = self.client.get(worker.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
         self.assertFalse(td.xpath("div[@class='card']"))
         self.assertTextContentEqual(td, worker.worker_pool.name)

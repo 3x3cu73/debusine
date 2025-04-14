@@ -204,6 +204,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": self.scenario.workspace.name},
             ),
         )
+        tree = self.assertResponseHTML(response)
         link = (
             "https://freexian-team.pages.debian.net/"
             "debusine/explanation/concepts.html#workflows"
@@ -216,7 +217,6 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-        tree = self.assertHTMLValid(response)
         table = self.assertHasElement(
             tree, "//table[@id='workflow-list-table']"
         )
@@ -240,8 +240,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             ),
             data=form.cleaned_data,
         )
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(
             tree, "//table[@id='workflow-list-table']"
         )
@@ -379,7 +378,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             )
             + "?order=id&asc=0"
         )
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(
             tree, "//table[@id='workflow-list-table']"
         )
@@ -399,7 +398,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             )
             + "?order=id&asc=1"
         )
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         table = self.assertHasElement(
             tree, "//table[@id='workflow-list-table']"
         )
@@ -436,5 +435,5 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertHasElement(tree, "//ul[@class='pagination']")

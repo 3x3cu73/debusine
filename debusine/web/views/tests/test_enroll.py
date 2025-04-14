@@ -85,8 +85,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         )
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         msg = self.assertHasElement(tree, self.xpath_bad_payload)
         self.assertTextContentEqual(
             msg,
@@ -115,8 +114,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         )
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         msg = self.assertHasElement(tree, self.xpath_bad_scope)
         self.assertTextContentEqual(
             msg,
@@ -158,8 +156,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath(self.xpath_bad_payload))
         self.assertFalse(tree.xpath(self.xpath_bad_scope))
         p_created_at = self.assertHasElement(tree, "//p[@id='created-at']")

@@ -184,9 +184,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             artifact.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         sidebar = response.context["sidebar_items"]
         self.assertEqual(sidebar[0].value, "build hello")
@@ -231,10 +229,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertIn("task_data_original", response.context)
         self.assertTrue(response.context["task_data_configured"])
-        tree = self.assertHTMLValid(response)
         configured, orig = self.assertHasMetadata(tree)
         self.assertEqual(configured["host_architecture"], "arm64")
         self.assertEqual(orig["host_architecture"], "amd64")
@@ -250,9 +247,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         artifact.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertArtifacts(tree, [], [artifact])
 
     def test_get_work_request_private_workspace_unauthenticated(self) -> None:
@@ -367,9 +362,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def test_get_work_request_no_output_data_errors(self) -> None:
         """If the work request has no output data errors, they are not shown."""
         response = self.client.get(self.work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//ul[@id='errors']"))
         self.assertNotContains(response, "<h2>Errors</h2>")
 
@@ -385,9 +378,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         errors = tree.xpath("//ul[@id='errors']")[0]
         self.assertEqual(len(errors.li), 2)
         self.assertTextContentEqual(errors.li[0], "One error")
@@ -532,9 +523,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         card = tree.xpath("//div[@id='metadata']")[0]
 
         self.assertTextContentEqual(
@@ -761,10 +750,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(user)
         response = self.client.get(work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-
+        tree = self.assertResponseHTML(response)
         tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
         self.assertEqual(len(tbody.tr), 1)
         self.assertEqual(tbody.tr.td[1], self.scenario.user.username)
@@ -801,9 +787,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(user)
         response = self.client.get(work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         requires_signature = tree.xpath("//div[@id='requires-signature']")[0]
         self.assertTextContentEqual(
             requires_signature.div[0], "Waiting for signature"
@@ -830,9 +814,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(other_user)
         response = self.client.get(work_request.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertEqual(tree.xpath("//div[@id='requires-signature']"), [])
 
 
@@ -874,8 +856,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertNoWorkRequests(tree)
 
     def test_get_work_requests_workspace_filter(self) -> None:
@@ -900,8 +881,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertListsWorkRequests(tree, [public_work_request])
 
         response = self.client.get(
@@ -910,8 +890,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": private_workspace.name},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertListsWorkRequests(tree, [private_work_request])
 
         # the view have the handle to sort the table
@@ -941,8 +920,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(response.context_data["object_list"], [root])
 
