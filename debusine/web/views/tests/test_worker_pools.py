@@ -162,7 +162,7 @@ class WorkerPoolDetailViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(el.td[0], "yes" if wp.ephemeral else "no")
 
         el = self.assertHasElement(tree, "//tr[@id='row-registered_at']")
-        self.assertDatetimeContentEqual(el, wp.registered_at)
+        self.assertDatetimeContentEqual(el, wp.registered_at, anywhere=True)
 
         el = self.assertHasElement(tree, "//tr[@id='row-architectures']")
         self.assertTextContentEqual(el.td[0], ", ".join(wp.architectures))

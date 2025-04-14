@@ -55,7 +55,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             },
         ).mark_connected()
         response = self.client.get(reverse("task-status"))
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         arch_table = self.assertHasElement(
             tree, "//table[@id='task-arch-queue']"
         )
@@ -91,8 +91,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.playground.create_work_request(task_name="sbuild")
 
         response = self.client.get(reverse("task-status"))
-
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         type_table = self.assertHasElement(tree, "//table[@id='task-queue']")
         row = self.assertHasElement(
