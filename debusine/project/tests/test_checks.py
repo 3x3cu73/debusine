@@ -304,7 +304,7 @@ class ChecksTests(TestCase):
     def test_all_migrations_applied_return_error(self) -> None:
         """all_migrations_applied() return a non-applied migration."""
         # Create and apply a temporary migration
-        if "AUTOPKGTEST_TMP" in os.environ:
+        if "AUTOPKGTEST_TMP" in os.environ:  # pragma: no cover
             self.skipTest("Cannot create migration if running in autopkgtest")
 
         app_name = "db"
@@ -337,7 +337,7 @@ class ChecksTests(TestCase):
         used. E.g. the sysadmin / developer want to apply the migration.
 
         """
-        if "AUTOPKGTEST_TMP" in os.environ:
+        if "AUTOPKGTEST_TMP" in os.environ:  # pragma: no cover
             self.skipTest("Cannot create migration if running in autopkgtest")
 
         app_name = "db"
