@@ -33,8 +33,8 @@ subject to change.
 
 * Valid items:
 
-  * ``debian:system-tarball`` artifacts
-  * ``debian:system-image`` artifacts
+  * ``debian:system-tarball`` artifacts (see :ref:`artifact-system-tarball`)
+  * ``debian:system-image`` artifacts (see :ref:`artifact-system-image`)
 
 * Per-item data:
 
