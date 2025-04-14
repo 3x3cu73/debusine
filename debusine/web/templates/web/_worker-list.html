@@ -1,77 +1,75 @@
 {% load debusine %}
-{% if worker_list %}
-    <table class="table table-sm" id="worker-list">
-        <thead>
+<table class="table table-sm" id="worker-list">
+    <thead>
+        <tr>
+            <th class="col-1">{% widget paginator.table.columns.type %}</th>
+            <th>{% widget paginator.table.columns.name %}</th>
+            <th>{% widget paginator.table.columns.pool %}</th>
+            <th>{% widget paginator.table.columns.last_seen %}</th>
+            <th>{% widget paginator.table.columns.status %}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for worker in paginator.page_obj.object_list %}
             <tr>
-                <th class="col-1">{% widget pagination.columns.type %}</th>
-                <th>{% widget pagination.columns.name %}</th>
-                <th>{% widget pagination.columns.pool %}</th>
-                <th>{% widget pagination.columns.last_seen %}</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for worker in pagination.page_obj.object_list %}
-                <tr>
-                    <td>
-                        {% if worker.worker_type == "external" %}
-                            <i class="bi {% icon "worker_external" %}" title="External"></i>
-                        {% elif worker.worker_type == "celery" %}
-                            <i class="bi {% icon "worker_celery" %}" title="Celery"></i>
-                        {% elif worker.worker_type == "signing" %}
-                            <i class="bi {% icon "worker_signing" %}" title="Signing"></i>
-                        {% else %}
-                            {{ worker.worker_type }}
-                        {% endif %}
-                    </td>
-                    <td>
-                        <a href="{{ worker.get_absolute_url }}">{{ worker.name }}</a>
-                    </td>
-                    <td>{{ worker.worker_pool.name|default:"-" }}</td>
-                    <td>
-                        {% if worker.worker_type == WorkerType.CELERY %}
-                            -
-                        {% else %}
-                            {% with last_seen_at=worker.token.last_seen_at %}
-                                {% if last_seen_at %}
-                                    {{ last_seen_at|timesince }} ago
+                <td>
+                    {% if worker.worker_type == "external" %}
+                        <i class="bi {% icon "worker_external" %}" title="External"></i>
+                    {% elif worker.worker_type == "celery" %}
+                        <i class="bi {% icon "worker_celery" %}" title="Celery"></i>
+                    {% elif worker.worker_type == "signing" %}
+                        <i class="bi {% icon "worker_signing" %}" title="Signing"></i>
+                    {% else %}
+                        {{ worker.worker_type }}
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{{ worker.get_absolute_url }}">{{ worker.name }}</a>
+                </td>
+                <td>{{ worker.worker_pool.name|default:"-" }}</td>
+                <td>
+                    {% if worker.worker_type == WorkerType.CELERY %}
+                        -
+                    {% else %}
+                        {% with last_seen_at=worker.token.last_seen_at %}
+                            {% if last_seen_at %}
+                                {{ last_seen_at|timesince }} ago
+                            {% else %}
+                                Never
+                            {% endif %}
+                        {% endwith %}
+                    {% endif %}
+                </td>
+                <td>
+                    {% if worker.worker_type == WorkerType.CELERY %}
+                        -
+                    {% elif not worker.token.enabled %}
+                        {% include "web/_worker-status.html" with status="disabled" %}
+                    {% elif not worker.connected %}
+                        {% include "web/_worker-status.html" with status="disconnected" %}
+                    {% elif worker.running_work_requests %}
+                        {% spaceless %}
+                            {% for work_request in worker.running_work_requests %}
+                                {% if work_request.workspace|has_perm:"can_display" %}
+                                    <a href="{{ work_request.get_absolute_url }}">{{ work_request.get_label }}</a>
                                 {% else %}
-                                    Never
+                                    Private Task
                                 {% endif %}
-                            {% endwith %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if worker.worker_type == WorkerType.CELERY %}
-                            -
-                        {% elif not worker.token.enabled %}
-                            {% include "web/_worker-status.html" with status="disabled" %}
-                        {% elif not worker.connected %}
-                            {% include "web/_worker-status.html" with status="disconnected" %}
-                        {% elif worker.running_work_requests %}
-                            {% spaceless %}
-                                {% for work_request in worker.running_work_requests %}
-                                    {% if work_request.workspace|has_perm:"can_display" %}
-                                        <a href="{{ work_request.get_absolute_url }}">{{ work_request.get_label }}</a>
-                                    {% else %}
-                                        Private Task
-                                    {% endif %}
-                                    <br>
-                                {% endfor %}
-                            {% endspaceless %}
-                        {% else %}
-                            {% include "web/_worker-status.html" with status="idle" %}
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-        </tbody>
+                                <br>
+                            {% endfor %}
+                        {% endspaceless %}
+                    {% else %}
+                        {% include "web/_worker-status.html" with status="idle" %}
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+    {% if paginator.has_page_navigation %}
         <tfoot>
             <tr>
-                <td colspan="5">{% widget pagination.page_navigation %}</td>
+                <td colspan="5">{% widget paginator.page_navigation %}</td>
             </tr>
         </tfoot>
-    </table>
-{% else %}
-    <p>No workers registered in this debusine instance.</p>
-{% endif %}
+    {% endif %}
+</table>

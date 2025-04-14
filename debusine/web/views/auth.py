@@ -42,7 +42,8 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     UpdateViewBase,
 )
-from debusine.web.views.pagination import Ordering, Pagination
+from debusine.web.views.table import TableMixin
+from debusine.web.views.tables import GroupAuditLogTable, GroupMembershipTable
 
 
 class LoginView(BaseUIView, auth_views.LoginView):
@@ -364,35 +365,21 @@ class GroupDetailView(
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Add bits needed by the template."""
         assert context.user and context.user.is_authenticated
-        pagination = Pagination(
-            self.request,
-            GroupMembership.objects.filter(group=self.object).select_related(
-                "user"
-            ),
-            default_ordering=("role", "user__username"),
-        )
-        pagination.add_column(
-            "name",
-            "Name",
-            Ordering(
-                asc=["user__username", "role"], desc=["-user__username", "role"]
-            ),
-        )
-        pagination.add_column(
-            "role",
-            "Role",
-            Ordering(
-                asc=["role", "user__username"], desc=["-role", "user__username"]
-            ),
-        )
-
         ctx = super().get_context_data(
-            pagination=pagination,
             asc=self.request.GET.get("asc", "1"),
             order=self.request.GET.get("order"),
             **kwargs,
         )
+
+        ctx["members"] = GroupMembershipTable(
+            request=self.request,
+            object_list=GroupMembership.objects.filter(
+                group=self.object
+            ).select_related("user"),
+        ).get_paginator(per_page=10)
+
         ctx["can_manage"] = self.object.can_manage(context.require_user())
+
         audit_log = self.object.audit_log.order_by(
             "-created_at"
         ).select_related("actor")[:6]
@@ -404,6 +391,7 @@ class GroupDetailView(
             ).role
         except GroupMembership.DoesNotExist:
             pass
+
         return ctx
 
     # Adapted from BaseDeleteView, since ProcessFormView does not set
@@ -514,12 +502,16 @@ class MembershipDeleteView(
         return self.object.group.get_absolute_url()
 
 
-class GroupAuditLogView(ListViewBase[GroupAuditLog], BaseUIView):
+class GroupAuditLogView(
+    TableMixin[GroupAuditLog], ListViewBase[GroupAuditLog], BaseUIView
+):
     """View for showing the full group audit log."""
 
     model = GroupAuditLog
     template_name = "web/group_audit_log-list.html"
     context_object_name = "audit_log"
+    table_class = GroupAuditLogTable
+    paginate_by = 10
 
     @cached_property
     def group(self) -> Group:
@@ -544,25 +536,3 @@ class GroupAuditLogView(ListViewBase[GroupAuditLog], BaseUIView):
     def get_title(self) -> str:
         """Return the page title."""
         return f"Audit log for {self.group}"
-
-    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        """Add bits needed by the template."""
-        ctx = super().get_context_data(**kwargs)
-        pagination = Pagination(
-            self.request, self.get_queryset(), default_ordering="-created_at"
-        )
-        pagination.add_column(
-            "date",
-            "Date",
-            Ordering("created_at"),
-        )
-        pagination.add_column(
-            "actor",
-            "User",
-            Ordering(
-                asc=["actor__username", "-created_at"],
-                desc=["-actor__username", "-created_at"],
-            ),
-        )
-        ctx["pagination"] = pagination
-        return ctx

@@ -18,6 +18,7 @@ import io
 import itertools
 import unittest
 from collections.abc import Callable, Collection, Generator
+from pathlib import Path
 from typing import (
     Any,
     ClassVar,
@@ -36,6 +37,7 @@ import django.test
 import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
@@ -490,6 +492,17 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             self.assertEqual(
                 getattr(model_cls, "objects").count(), initial_count
             )
+
+    @contextlib.contextmanager
+    def template_dir(self) -> Generator[Path, None, None]:
+        """Prepend a temporary directory to the template search paths."""
+        template_dir = self.create_temporary_directory()
+        template_settings = copy.deepcopy(settings.TEMPLATES)
+        cast(list[str], template_settings[0]["DIRS"]).insert(
+            0, template_dir.as_posix()
+        )
+        with django.test.override_settings(TEMPLATES=template_settings):
+            yield template_dir
 
 
 class PlaygroundTestCase(BaseDjangoTestCase):
