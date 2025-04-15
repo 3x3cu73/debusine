@@ -15,6 +15,7 @@ from debusine.web.views.table.columns import (
     NumberColumn,
     StringColumn,
 )
+from debusine.web.views.table.filters import FilterText
 from debusine.web.views.table.ordering import (
     DateTimeOrdering,
     NumberOrdering,
@@ -31,6 +32,7 @@ __all__ = [
     "Column",
     "DateTimeColumn",
     "DateTimeOrdering",
+    "FilterText",
     "NumberColumn",
     "NumberOrdering",
     "OrderBys",

@@ -73,8 +73,15 @@ class Paginator(Widget, PaginatorBase[M], Generic[M]):
         self.table = table
 
     def __bool__(self) -> bool:
-        """Check if the current page has rows to display."""
-        return bool(self.page_obj)
+        """
+        Check if the current page has information to display.
+
+        Returns True if any of this is true:
+
+         * The current page has rows to show
+         * There is at least one active filter
+        """
+        return bool(self.page_obj) or bool(self.table.filters.active)
 
     @cached_property
     def page_obj(self) -> PageBase[M]:

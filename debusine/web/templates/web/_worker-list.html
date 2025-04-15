@@ -1,6 +1,11 @@
 {% load debusine %}
 <table class="table table-sm" id="worker-list">
     <thead>
+        {% if paginator.table.filters %}
+            <tr>
+                <th colspan="5">{% widget paginator.table.filters %}</th>
+            </tr>
+        {% endif %}
         <tr>
             <th class="col-1">{% widget paginator.table.columns.type %}</th>
             <th>{% widget paginator.table.columns.name %}</th>
@@ -68,6 +73,10 @@
                         {% include "web/_worker-status.html" with status="idle" %}
                     {% endif %}
                 </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="5">There are no rows to show matching the current filter</td>
             </tr>
         {% endfor %}
     </tbody>

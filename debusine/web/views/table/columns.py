@@ -7,14 +7,15 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Pagination support widgets."""
+"""Table column definition and rendering."""
 
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
+from typing import Any, Generic, TYPE_CHECKING, TypeVar
 
 from django.db.models import Model, QuerySet
 from django.template.context import Context
 
 from debusine.web.views.base import Widget
+from debusine.web.views.table.declarative import Attribute
 from debusine.web.views.table.ordering import (
     BoundOrdering,
     DateTimeOrdering,
@@ -25,42 +26,36 @@ from debusine.web.views.table.ordering import (
 )
 
 if TYPE_CHECKING:
-    from django.core.paginator import _SupportsPagination
-
     from debusine.web.views.table.table import Table
-
-    _SupportsPagination  # fake usage for vulture
 
 
 M = TypeVar("M", bound=Model)
 
 
-class Column:
+class Column(Attribute):
     """A table column definition."""
 
     #: Default Ordering class to use
     ordering_class: type[Ordering] = Ordering
 
-    #: Column name
-    name: str
     #: Column title
     title: str
     #: Ordering
-    ordering: Union["Ordering", None]
+    ordering: Ordering | None
 
     def __init__(
         self,
         title: str,
         *,
-        ordering: Union["Ordering", "OrderBys", None] = None,
+        ordering: Ordering | OrderBys | None = None,
         name: str | None = None,
     ) -> None:
         """Store arguments in the Column object for rendering."""
+        super().__init__(name=name)
         from debusine.web.views.table.ordering import Ordering, order_by_tuple
 
-        if name is not None:
-            self.name = name
         self.title = title
+
         match ordering:
             case Ordering() | None:
                 self.ordering = ordering

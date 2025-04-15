@@ -1,0 +1,60 @@
+{% load debusine %}
+<div class="d-flex">
+    <div class="dropdown">
+        <button class="btn btn-light dropdown-toggle"
+                type="button"
+                data-bs-toggle="dropdown"
+                aria-expanded="false">
+            <i class="bi bi-funnel" title="Add filter"></i>
+        </button>
+        <ul class="dropdown-menu">
+            {% for f in filters.available %}
+                <li>
+                    <a class="dropdown-item"
+                       data-bs-toggle="collapse"
+                       href="#filters-form-{{ f.filter_prefix }}"
+                       aria-expanded="false"
+                       aria-controls="filters-form-{{ f.filter_prefix }}">{{ f.label }}</a>
+                </li>
+            {% endfor %}
+            <li>
+                <hr class="dropdown-divider">
+            </hr>
+        </li>
+        <li>
+            <a class="dropdown-item" href="?{{ column.filters.qs_clear_filters }}">Reset filters</a>
+        </li>
+    </ul>
+</div>
+<div class="d-flex" id="filters-{{ filters.filter_prefix }}">
+    <div class="collapse show align-self-center"
+         id="filters-current-{{ filters.filter_prefix }}"
+         data-bs-parent="#filters-{{ filters.filter_prefix }}">
+        {% for f in filters.active %}
+            <a class="btn btn-sm text-bg-secondary" href="?{{ f.qs_remove }}">
+                {{ f.label }}: {{ f.value }}
+                <i class="bi bi-x-circle"></i>
+            </a>
+        {% endfor %}
+    </div>
+    {% for f in filters.available %}
+        <div class="collapse align-self-center"
+             id="filters-form-{{ f.filter_prefix }}"
+             data-bs-parent="#filters-{{ filters.filter_prefix }}">
+            <form class="d-flex" method="get">
+                {% for k, v in f.base_filter_args %}
+                    <input type="hidden" name="{{ k }}" value="{{ v }}">
+                </input>
+            {% endfor %}
+            <div class="align-self-center ms-2">{% widget f %}</div>
+            <button class="btn btn-sm btn-secondary align-self-center ms-2" type="submit">Add filter</button>
+            <a class="btn btn-sm btn-secondary align-self-center ms-2"
+               data-bs-toggle="collapse"
+               href="#filters-current-{{ filters.filter_prefix }}"
+               aria-expanded="false"
+               aria-controls="filters-current-{{ filters.filter_prefix }}">Cancel</a>
+        </form>
+    </div>
+{% endfor %}
+</div>
+</div>
