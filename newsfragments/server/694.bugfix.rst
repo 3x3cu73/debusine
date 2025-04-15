@@ -1,0 +1,1 @@
+:ref:`APTMirror <task-apt-mirror>`: Ensure that only one mirroring task for a given collection runs at once.
