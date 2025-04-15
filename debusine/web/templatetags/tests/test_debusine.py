@@ -19,7 +19,7 @@ from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
 from debusine.test.django import TestCase
-from debusine.web.templatetags.debusine import has_perm
+from debusine.web.templatetags.debusine import has_perm, sorted_
 
 
 class WithscopeTests(TestCase):
@@ -184,3 +184,11 @@ class HaspermTests(TestCase):
         )
         assert resource.user is not None
         self.assertEqual(resource.user, user)
+
+
+class SortedTests(TestCase):
+    """Test the sorted template filter."""
+
+    def test_sorted(self) -> None:
+        """Test sorting a seguence."""
+        self.assertEqual(sorted_([1, 5, 2, 4, 3]), [1, 2, 3, 4, 5])

@@ -135,3 +135,9 @@ def format_yaml(value: Any) -> str:
 def icon(name: str) -> str:
     """Lookup an icon by name."""
     return "bi-" + getattr(Icons, name.upper(), "square-fill")
+
+
+@register.filter(name="sorted")
+def sorted_(value: Any) -> Any:
+    """Sort a sequence of values."""
+    return sorted(value)

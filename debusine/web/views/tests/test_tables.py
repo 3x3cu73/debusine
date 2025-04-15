@@ -11,9 +11,42 @@
 
 from django.test import RequestFactory
 
-from debusine.db.models import WorkRequest
+from debusine.db.models import WorkRequest, Worker, WorkerPool
 from debusine.test.django import TestCase
-from debusine.web.views.tables import WorkRequestTable
+from debusine.web.views.tables import (
+    WorkRequestTable,
+    WorkerPoolTable,
+    WorkerTable,
+)
+
+
+class WorkerTableTests(TestCase):
+    """Tests for :py:class:`WorkerTable`."""
+
+    def test_defaults(self) -> None:
+        """Test default arguments for custom Pagination object."""
+        request = RequestFactory().get("/")
+        table = WorkerTable(request, Worker.objects.all())
+        self.assertEqual(table.default_column, "name")
+        self.assertEqual(
+            list(table.columns.keys()),
+            ["type", "name", "pool", "last_seen", "status"],
+        )
+        self.assertEqual(table.template_name, "web/_worker-list.html")
+
+
+class WorkerPoolTableTests(TestCase):
+    """Tests for :py:class:`WorkerPoolTable`."""
+
+    def test_defaults(self) -> None:
+        """Test default arguments for custom Pagination object."""
+        request = RequestFactory().get("/")
+        table = WorkerPoolTable(request, WorkerPool.objects.all())
+        self.assertEqual(table.default_column, "name")
+        self.assertEqual(
+            list(table.columns.keys()),
+            ["name", "enabled", "instance_wide", "ephemeral", "workers"],
+        )
 
 
 class WorkRequestTableTests(TestCase):

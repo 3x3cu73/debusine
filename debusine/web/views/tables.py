@@ -9,7 +9,7 @@
 
 """debusine list view paginators."""
 
-from debusine.db.models import CollectionItem, WorkRequest, Worker
+from debusine.db.models import CollectionItem, WorkRequest, Worker, WorkerPool
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import Ordering, Table
 
@@ -77,6 +77,24 @@ class WorkerTable(Table[Worker]):
             "last_seen", "Last seen", Ordering("token__last_seen_at")
         )
         self.add_column("status", "Status")
+
+
+class WorkerPoolTable(Table[WorkerPool]):
+    """Table set up for WorkerPool."""
+
+    template_name = "web/_worker_pool-list.html"
+    default_column = "name"
+
+    def init(self) -> None:
+        """Set up the table."""
+        super().init()
+        self.add_column("name", "Name", Ordering("name"))
+        self.add_column("enabled", "Enabled", Ordering("enabled"))
+        self.add_column(
+            "instance_wide", "Instance-wide", Ordering("instance_wide")
+        )
+        self.add_column("ephemeral", "Ephemeral", Ordering("ephemeral"))
+        self.add_column("workers", "Workers", Ordering("workers"))
 
 
 class WorkRequestTable(Table[WorkRequest]):
