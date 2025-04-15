@@ -153,10 +153,9 @@ class PackageUploadWorkflowTests(TestCase):
             task_name="package_upload",
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            data={**{"target": "sftp://upload.example.org/queue"}, **data},
-            created_by=self.playground.get_default_user(),
+        wr = self.playground.create_workflow(
+            template,
+            task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
         )
 
         wr.mark_running()

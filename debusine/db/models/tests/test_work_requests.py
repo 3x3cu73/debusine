@@ -52,6 +52,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.work_requests import (
     CannotRetry,
     DeleteUnused,
@@ -156,9 +157,7 @@ class WorkRequestManagerTests(TestCase):
             priority=10,
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.workflow_template, template)
@@ -188,20 +187,17 @@ class WorkRequestManagerTests(TestCase):
 
     def test_create_workflow_with_parent(self) -> None:
         """A sub-workflow does not have its own internal collection."""
-        user = self.playground.get_default_user()
         template = WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
             task_name="workrequestmanagerteststestworkflow",
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        root = self.playground.create_workflow(template, task_data={})
         sub_template = WorkflowTemplate.objects.create(
             name="subtest", workspace=default_workspace(), task_name="noop"
         )
-        sub = WorkRequest.objects.create_workflow(
-            template=sub_template, created_by=user, data={}, parent=root
+        sub = self.playground.create_workflow(
+            sub_template, task_data={}, parent=root
         )
 
         self.assertEqual(sub.status, WorkRequest.Statuses.PENDING)
@@ -215,8 +211,6 @@ class WorkRequestManagerTests(TestCase):
 
     def test_create_workflow_with_parms(self) -> None:
         """Check that WorkflowTemplate parameters have precedence."""
-        user = self.playground.get_default_user()
-
         workflow_name = "workrequestmanagerteststestworkflow"
 
         template = WorkflowTemplate.objects.create(
@@ -226,23 +220,17 @@ class WorkRequestManagerTests(TestCase):
             task_data={"ivar": 2, "dvar": {"a": 1}},
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=user,
-            data={"ivar": 3, "dvar": {"b": 2}},
+        wr = self.playground.create_workflow(
+            template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
         self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
 
         template.task_data = {"ivar": 1}
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=user,
-            data={"ivar": 3, "dvar": {"b": 2}},
+        wr = self.playground.create_workflow(
+            template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
         self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
 
@@ -260,16 +248,10 @@ class WorkRequestManagerTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError, "extra fields not permitted"
         ):
-            WorkRequest.objects.create_workflow(
-                template=template,
-                created_by=self.scenario.user,
-                data={"noise": 1},
-            )
+            self.playground.create_workflow(template, task_data={"noise": 1})
 
     def test_create_workflow_thorough_validation(self) -> None:
         """Check validation of parameters on workflow instantiation."""
-        user = self.playground.get_default_user()
-
         workflow_name = "workrequestmanagerteststestworkflow"
 
         template = WorkflowTemplate.objects.create(
@@ -280,10 +262,8 @@ class WorkRequestManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, "Sentinel found"):
-            WorkRequest.objects.create_workflow(
-                template=template,
-                created_by=user,
-                data={"dvar": {"sentinel": True}},
+            self.playground.create_workflow(
+                template, task_data={"dvar": {"sentinel": True}}
             )
 
     def test_create_synchronization_point(self) -> None:
@@ -696,8 +676,8 @@ class WorkRequestTests(TestCase):
             name="test",
             task_name="noop",
         )
-        cls.workflow = WorkRequest.objects.create_workflow(
-            template=cls.template, data={}, created_by=cls.scenario.user
+        cls.workflow = cls.playground.create_workflow(
+            cls.template, task_data={}
         )
 
     def assert_data_must_be_dictionary(
@@ -1700,10 +1680,7 @@ class WorkRequestTests(TestCase):
             workspace=default_workspace(),
             task_name="noop",
         )
-
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
 
         collection = workflow.internal_collection
         assert collection is not None
@@ -1810,11 +1787,8 @@ class WorkRequestTests(TestCase):
             task_name="noop",
             task_data={},
         )
-        child = WorkRequest.objects.create_workflow(
-            template=child_template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            parent=root,
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
         )
         wr = self.playground.create_work_request(parent=child)
 
@@ -2554,11 +2528,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         Only when the work request is part of a workflow.
         """
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child(
             task_name="noop", task_type=TaskTypes.WORKFLOW
         )
@@ -2601,11 +2571,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         Only when the work request is part of a workflow.
         """
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child(
             task_name="noop", task_type=TaskTypes.WORKFLOW
         )
@@ -2638,11 +2604,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_already_aborted(self) -> None:
         """`maybe_finish_workflow` does nothing if it was already aborted."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         workflow.create_child("noop", status=WorkRequest.Statuses.COMPLETED)
         self.assertTrue(workflow.mark_aborted())
 
@@ -2654,11 +2616,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_has_children_in_progress(self) -> None:
         """`maybe_finish_workflow` does nothing if a child is in progress."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2673,11 +2631,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_all_succeeded(self) -> None:
         """All children succeeded: COMPLETED/SUCCESS."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2695,11 +2649,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_allow_failure(self) -> None:
         """Some children failed but are allowed to fail: COMPLETED/SUCCESS."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [
             workflow.create_child(
                 "noop",
@@ -2726,11 +2676,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_some_failed(self) -> None:
         """Some children failed: COMPLETED/FAILURE."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2749,11 +2695,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_some_aborted(self) -> None:
         """Some children were aborted: `maybe_finish_workflow` sets ABORTED."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2771,11 +2713,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_superseded_aborted(self) -> None:
         """Some aborted children were superseded: ignores them."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.started_at = timezone.now()
         workflow.status = WorkRequest.Statuses.RUNNING
@@ -2947,11 +2885,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=self.playground.get_default_user(),
-            data={},
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
 
         children[0].add_dependency(children[1])
@@ -2963,11 +2897,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=self.playground.get_default_user(),
-            data={},
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         child = workflow.create_child("noop")
         outside = self.playground.create_work_request()
 
@@ -3084,11 +3014,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_in_pending_workflow(self) -> None:
         """Parent workflow that isn't running yet keeps rdep blocked."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child("noop")
         self.work_request.parent = workflow
         self.work_request.save()
@@ -3100,11 +3026,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_in_running_workflow(self) -> None:
         """Parent workflow in running status gets rdep pending."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child("noop")
         self.work_request.parent = workflow
         self.work_request.save()
@@ -4002,6 +3924,17 @@ class WorkflowTemplateTests(TestCase):
             {"task_data": ["example message"]},
         )
 
+    def test_predicate_deny_from_context(self) -> None:
+        """Test predicates propagating DENY from context_has_role."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        with mock.patch(
+            "debusine.db.models.workspaces.Workspace.context_has_role",
+            return_value=PartialCheckResult.DENY,
+        ):
+            self.assertFalse(template.can_run(self.scenario.user))
+
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
         template = self.playground.create_workflow_template(
@@ -4019,6 +3952,102 @@ class WorkflowTemplateTests(TestCase):
                 users=(AnonymousUser(), self.scenario.user),
                 denied=template,
             )
+
+    def test_can_run_public_workspace(self) -> None:
+        """Test can_run on public workspaces."""
+        self.scenario.workspace.public = True
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermission(
+            "can_run",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[template],
+        )
+
+    def test_can_run_current_owner(self) -> None:
+        """Test can_run on owned workspaces."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user, user1],
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_current_contributor(self) -> None:
+        """Test can_run on a workspace where the user is a contributor."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user, user1],
+        )
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_by_roles(self) -> None:
+        """Test can_run behaviour with roles."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermissionWhenRole(
+            template.can_run,
+            self.scenario.user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_run_with_token(self) -> None:
+        """Test can_run with a worker token."""
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        # Anonymous cannot
+        self.assertPermission(
+            "can_run",
+            users=AnonymousUser(),
+            denied=[template],
+        )
+
+        # User can
+        self.assertPermission(
+            "can_run",
+            users=self.scenario.user,
+            allowed=[template],
+        )
+
+        # A worker token cannot in any case
+        self.assertPermission(
+            "can_run",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[template],
+            token=self.playground.create_worker_token(),
+        )
 
     def test_completed_workflows(self) -> None:
         """Test completed_workflows()."""

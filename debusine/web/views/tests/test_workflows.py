@@ -43,15 +43,13 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             "name-2", "noop", workspace=cls.scenario.workspace
         )
 
-        cls.workflow_1 = WorkRequest.objects.create_workflow(
-            template=cls.template,
-            data={},
-            created_by=cls.scenario.user,
+        cls.workflow_1 = cls.playground.create_workflow(
+            cls.template,
+            task_data={},
         )
-        cls.workflow_2 = WorkRequest.objects.create_workflow(
-            template=cls.template,
-            data={},
-            created_by=cls.scenario.user,
+        cls.workflow_2 = cls.playground.create_workflow(
+            cls.template,
+            task_data={},
         )
 
     def assertWorkflowRow(
@@ -182,11 +180,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
         template_unused = self.playground.create_workflow_template(
             "name-1", "noop", workspace=workspace_unused
         )
-        WorkRequest.objects.create_workflow(
-            template=template_unused,
-            data={},
-            created_by=self.scenario.user,
-        )
+        self.playground.create_workflow(template_unused, task_data={})
 
         wr = self.workflow_1.create_child("noop")
         wr.started_at = timezone.now()

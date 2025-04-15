@@ -23,6 +23,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
+from debusine.db.context import context
 from debusine.db.models import (
     SYSTEM_USER_NAME,
     User,
@@ -67,6 +68,7 @@ class Command(DebusineBaseCommand):
         if options["data"] != sys.stdin:
             options["data"].close()
 
+    @context.local()
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the workflow."""
         template_name = options["template_name"]
@@ -91,10 +93,14 @@ class Command(DebusineBaseCommand):
                 f'Workflow template "{template_name}" not found', returncode=3
             )
 
-        with transaction.atomic():
+        context.set_scope(workspace.scope)
+        context.set_user(created_by)
+        workspace.set_current()
+
+        with context.disable_permission_checks(), transaction.atomic():
             try:
                 workflow = WorkRequest.objects.create_workflow(
-                    template=template, data=data, created_by=created_by
+                    template=template, data=data
                 )
                 workflow.full_clean()
             except Exception as e:

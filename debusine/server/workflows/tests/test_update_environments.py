@@ -102,11 +102,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 ],
             }
         )
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
         orchestrate_workflow(wr)
@@ -265,11 +261,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 ],
             }
         )
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         wr.mark_running()
         orchestrate_workflow(wr)
         child = WorkRequest.objects.get(parent=wr)

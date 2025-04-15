@@ -437,7 +437,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_workflow(
         self,
-        task_name: str = "noop",
+        task_name: str | WorkflowTemplate = "noop",
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
@@ -445,27 +445,40 @@ class Playground(ArtifactPlayground):
         validate: bool = True,
     ) -> WorkRequest:
         """Create a workflow."""
-        workflow_template_name = f"{task_name}-template"
-        try:
-            template = WorkflowTemplate.objects.get(name=workflow_template_name)
-        except WorkflowTemplate.DoesNotExist:
-            template = self.create_workflow_template(
-                name=workflow_template_name, task_name=task_name
-            )
+        if created_by is None:
+            created_by = self.get_default_user()
+
+        if isinstance(task_name, WorkflowTemplate):
+            template = task_name
+        else:
+            workflow_template_name = f"{task_name}-template"
+            try:
+                template = WorkflowTemplate.objects.get(
+                    name=workflow_template_name
+                )
+            except WorkflowTemplate.DoesNotExist:
+                template = self.create_workflow_template(
+                    name=workflow_template_name, task_name=task_name
+                )
 
         if isinstance(task_data, BaseWorkflowData):
             task_data = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
             )
 
-        return WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=created_by or self.get_default_user(),
-            data=task_data or {},
-            parent=parent,
-            status=status,
-            validate=validate,
-        )
+        with context.local():
+            context.reset()
+            context.set_scope(template.workspace.scope)
+            context.set_user(created_by)
+            template.workspace.set_current()
+            with context.disable_permission_checks():
+                return WorkRequest.objects.create_workflow(
+                    template=template,
+                    data=task_data or {},
+                    parent=parent,
+                    status=status,
+                    validate=validate,
+                )
 
     @context.disable_permission_checks()
     def create_work_request(

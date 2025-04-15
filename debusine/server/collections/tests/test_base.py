@@ -18,12 +18,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
 )
 from debusine.db.context import context
-from debusine.db.models import (
-    Collection,
-    CollectionItem,
-    WorkRequest,
-    default_workspace,
-)
+from debusine.db.models import Collection, CollectionItem, default_workspace
 from debusine.server.collections import (
     CollectionManagerInterface,
     DebianSuiteManager,
@@ -50,8 +45,8 @@ class CollectionManagerInterfaceTests(TestCase):
             name="test",
             task_name="noop",
         )
-        self.workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.user
+        self.workflow = self.playground.create_workflow(
+            template, task_data={}, created_by=self.user
         )
 
         self.workspace = default_workspace()
