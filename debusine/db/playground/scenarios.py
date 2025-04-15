@@ -359,7 +359,6 @@ class UIPlayground(DefaultContext):
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
-            created_by=self.user,
         )
         workflow.mark_running()
         workflow.save()

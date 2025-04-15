@@ -474,7 +474,6 @@ class Playground(ArtifactPlayground):
             with context.disable_permission_checks():
                 return WorkRequest.objects.create_workflow(
                     template=template,
-                    created_by=created_by,
                     data=task_data or {},
                     parent=parent,
                     status=status,

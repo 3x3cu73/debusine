@@ -100,7 +100,7 @@ class Command(DebusineBaseCommand):
         with context.disable_permission_checks(), transaction.atomic():
             try:
                 workflow = WorkRequest.objects.create_workflow(
-                    template=template, data=data, created_by=created_by
+                    template=template, data=data
                 )
                 workflow.full_clean()
             except Exception as e:

@@ -436,7 +436,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         *,
         template: WorkflowTemplate,
         data: dict[str, Any],
-        created_by: "User",
         parent: Optional["WorkRequest"] = None,
         status: _WorkRequestStatuses | None = None,
         validate: bool = True,
@@ -447,8 +446,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
         enforce(template.can_run)
-        if created_by != context.require_user():
-            raise AssertionError("created_by does not match context user")
+        created_by = context.require_user()
+        assert created_by.is_authenticated
 
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
