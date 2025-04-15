@@ -10,7 +10,7 @@
 """Table ordering definitions."""
 
 from collections.abc import Sequence
-from typing import TypeAlias, assert_never, cast
+from typing import Any, TypeAlias, assert_never, cast
 
 from django.db.models import F
 from django.db.models.expressions import OrderBy
@@ -64,3 +64,19 @@ class Ordering:
             )
         else:
             self.desc = order_by_tuple(desc)
+
+    def __repr__(self) -> str:
+        """Generate a string representation useful for tests."""
+        return f"Ordering(asc={self.asc!r}, desc={self.desc!r})"
+
+    def __eq__(self, other: Any) -> bool:
+        """Two Orderings are equal if their asc/desc fields match."""
+        if not isinstance(other, self.__class__):
+            return False
+        return (
+            [repr(x) for x in self.asc],
+            [repr(x) for x in self.desc],
+        ) == (
+            [repr(x) for x in other.asc],
+            [repr(x) for x in other.desc],
+        )

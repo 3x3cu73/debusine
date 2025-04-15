@@ -12,7 +12,7 @@
 from django.template import Context
 
 from debusine.db.models import User
-from debusine.web.views.table import Ordering, Table
+from debusine.web.views.table import Column, Table
 from debusine.web.views.table.columns import ColumnState
 from debusine.web.views.table.tests.test_table import TableTestCase
 
@@ -22,12 +22,10 @@ class ColumnTests(TableTestCase):
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            email = Column("Email", ordering="email")
+            extra = Column("Extra")
             default_column = "user"
-
-            def init(self) -> None:
-                super().init()
-                self.add_column("user", "User", Ordering("username"))
-                self.add_column("email", "Email", Ordering("email"))
 
         return _Table
 
@@ -51,3 +49,28 @@ class ColumnTests(TableTestCase):
         self.assertEqual(col.query_asc, "order=email&asc=1")
         self.assertEqual(col.query_desc, "order=email&asc=0")
         self.assertHTMLValid(col.render(Context()))
+
+    def test_order_queryset_no_ordering(self) -> None:
+        """Test ordering queryset with no ordering specified."""
+        table = self._table()
+        extra = table.columns["extra"]
+        q = extra.order_queryset(User.objects.all())
+        self.assertFalse(q.ordered)
+
+    def test_order_queryset_ascending(self) -> None:
+        """Test ordering queryset ascending."""
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+        table = self._table(order="user", asc="1")
+        col = table.current_column
+        q = col.order_queryset(User.objects.filter(username__startswith="user"))
+        self.assertQuerySetEqual(q, [user1, user2])
+
+    def test_order_queryset_descending(self) -> None:
+        """Test ordering queryset descending."""
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+        table = self._table(order="user", asc="0")
+        col = table.current_column
+        q = col.order_queryset(User.objects.filter(username__startswith="user"))
+        self.assertQuerySetEqual(q, [user2, user1])

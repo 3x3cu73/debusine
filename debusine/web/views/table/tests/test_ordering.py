@@ -97,3 +97,21 @@ class OrderingTests(TestCase):
         o = Ordering("name", "-name")
         self.assertEqual(str(o.asc), "(OrderBy(F(name), descending=False),)")
         self.assertEqual(str(o.desc), "(OrderBy(F(name), descending=True),)")
+
+    def test_equal(self) -> None:
+        """Test Ordering equality testing True."""
+        for a, b in (
+            (Ordering("name", "-name"), Ordering("name")),
+            (Ordering("name"), Ordering(F("name"), F("name").desc())),
+        ):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(a, b)
+
+    def test_not_equal(self) -> None:
+        """Test Ordering equality testing False."""
+        for a, b in (
+            (Ordering("name", "-name"), Ordering("-name")),
+            (Ordering("name", "-name"), "name"),
+        ):
+            with self.subTest(a=a, b=b):
+                self.assertNotEqual(a, b)
