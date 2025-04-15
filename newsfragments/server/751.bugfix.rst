@@ -1,1 +1,0 @@
-Don't set the Celery worker's concurrency to 1 in the database when starting the scheduler or provisioner service.

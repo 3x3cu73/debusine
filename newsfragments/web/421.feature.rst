@@ -1,1 +1,0 @@
-Better usability for the token generation UI: copy token to clipboard, show a config snippet with the token.

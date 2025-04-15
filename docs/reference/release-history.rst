@@ -6,6 +6,195 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.11.0:
+
+0.11.0 (2025-04-15)
+-------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Delete artifacts that were created more than a day ago and are still
+  incomplete. (`#667
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Don't create a workflow if its input validation fails. (`#432
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/432>`__)
+- Only retry work requests up to three times in a row due to worker failures.
+  (`#477 <https://salsa.debian.org/freexian-team/debusine/-/issues/477>`__)
+- Rename ``debusine-server-artifacts-cleanup.{service,timer}`` to
+  ``debusine-server-delete-expired.{service,timer}``, to better reflect the
+  function of those units. (`#636
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/636>`__)
+- :ref:`APTMirror <task-apt-mirror>`: Ensure that only one mirroring task for a
+  given collection runs at once. (`#694
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/694>`__)
+- Don't set the Celery worker's concurrency to 1 in the database when starting
+  the scheduler or provisioner service. (`#751
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/751>`__)
+- Record errors from server tasks in ``WorkRequest.output_data``. (`#785
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/785>`__)
+- Optimize computing the runtime status of large workflows.
+  Batch expensive workflow updates and defer them to a Celery task. (`#786
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/786>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Update :ref:`configure-gitlab-sso` to account for a renamed module.
+
+
+Web UI
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Remove FileInArtifact IDs from file links.
+
+``<scope>/<workspace>/artifact/<artifact_id>/raw/<file_in_artifact_id>/<path>``
+  becomes ``…/<artifact_id>/raw/<path>``.
+
+``<scope>/<workspace>/artifact/<artifact_id>/file/<file_in_artifact_id>/<path>``
+  becomes ``…/<artifact_id>/file/<path>``. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+
+
+Features
+^^^^^^^^
+
+- Better usability for the token generation UI: copy token to clipboard, show a
+  config snippet with the token. (`#421
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/421>`__)
+- Downloading an artifact without the archive= query parameter autodetects the
+  file type.
+
+  This means that a download will by default produce a tarball only if the
+  artifact contains more than one file. One can explicitly add
+  ``?archive=tar.gz`` to force always returning a tarball. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+- Add view raw and download buttons to all file display widgets. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+- Add an indication to ``/-/status/workers/`` showing each worker's pool.
+  Exclude inactive pool workers from ``/-/status/workers/``.
+  Add worker details page. (`#733
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Work requests now show validation/configuration errors. (`#651
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+
+
+Client
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Move Debusine-specific entries in ``dput-ng`` profiles from keys in a nested
+  ``debusine`` object to top-level ``debusine_*`` keys, to make them easier to
+  override in local profiles.
+
+
+Features
+^^^^^^^^
+
+- Add ``bullseye-security``, ``bookworm``, and ``bookworm-security`` entries to
+  the ``dput-ng`` profile for ``debusine.debian.net``.
+- Show more useful information for 404 responses.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix file uploads if ``api-url`` is configured with a trailing slash. (`#793
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/793>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- Restrict starting workflows to workspace contributors. (`#625
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/625>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Record errors from ``Workflow.ensure_dynamic_data``. (`#589
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/589>`__)
+- Record orchestrator errors in ``WorkRequest.output_data``.
+  :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`: Validate ``suite_collection``
+  parameter. (`#651
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+- Use ``|`` instead of ``/`` as a collection item prefix separator in
+  workflows, since ``/`` is used to separate lookup string segments.
+  :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`: Fix orchestration failure for
+  source package versions containing a colon.
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`MergeUploads <task-merge-uploads>`: Reimplement ``mergechanges`` in
+  Python, for efficiency and to avoid problems with buggy versions of ``mawk``
+  in some old Debian releases. (`#512
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/512>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`ExtractForSigning <task-extract-for-signing>`: Tolerate overlap between
+  template and binary artifacts. (`#763
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
+
+
+Signing
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Document how to find generated signing keys. (`#771
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/771>`__)
+
+
+General
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Rework :ref:`tutorial-getting-started` to create a workflow. (`#764
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/764>`__)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#743 <https://salsa.debian.org/freexian-team/debusine/-/issues/743>`__
+
+
 .. _release-0.10.0:
 
 0.10.0 (2025-04-02)

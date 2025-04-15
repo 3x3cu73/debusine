@@ -1,1 +1,0 @@
-:ref:`ExtractForSigning <task-extract-for-signing>`: Tolerate overlap between template and binary artifacts.

@@ -1,2 +1,0 @@
-Record orchestrator errors in ``WorkRequest.output_data``.
-:ref:`reverse_dependencies_autopkgtest <workflow-reverse-dependencies-autopkgtest>`: Validate ``suite_collection`` parameter.
