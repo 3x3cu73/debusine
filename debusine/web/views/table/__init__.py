@@ -15,7 +15,14 @@ from debusine.web.views.table.columns import (
     NumberColumn,
     StringColumn,
 )
-from debusine.web.views.table.ordering import OrderBys, Ordering
+from debusine.web.views.table.ordering import (
+    DateTimeOrdering,
+    NumberOrdering,
+    OrderBys,
+    Ordering,
+    Sort,
+    StringOrdering,
+)
 from debusine.web.views.table.paginator import Paginator
 from debusine.web.views.table.table import Table
 from debusine.web.views.table.views import TableMixin
@@ -23,11 +30,15 @@ from debusine.web.views.table.views import TableMixin
 __all__ = [
     "Column",
     "DateTimeColumn",
+    "DateTimeOrdering",
     "NumberColumn",
+    "NumberOrdering",
     "OrderBys",
     "Ordering",
     "Paginator",
+    "Sort",
     "StringColumn",
-    "TableMixin",
+    "StringOrdering",
     "Table",
+    "TableMixin",
 ]

@@ -1,7 +1,35 @@
 <div class="d-flex align-items-center h-100">
     <div class="me-1 h-100 align-middle">{{ column.title }}</div>
-    {% if column.ordering %}
-        <a href="?{{ action }}"
-           class="btn btn-sm{% if current %} active{% endif %}"><i class="bi bi-{{ icon }}" title="{{ tooltip }}"></i></a>
+    {% if column.sort %}
+        {% if shortcut %}
+            <a href="?{{ shortcut.query_string }}" class="btn btn-sm active"><i class="bi bi-{{ column.sort.icon }}"
+   title="{{ column.sort.label }} → {{ shortcut.label }}"></i></a>
+        {% else %}
+            <span class="btn btn-sm active"><i class="bi bi-{{ column.sort.icon }}" title="{{ column.sort.label }}"></i></span>
+        {% endif %}
+    {% else %}
+        {% if shortcut %}
+            <a href="?{{ shortcut.query_string }}" class="btn btn-sm"><i class="bi bi-{{ shortcut.icon }}" title="{{ shortcut.label }}"></i></a>
+        {% else %}
+        {% endif %}
+    {% endif %}
+    {% if column.sort_options %}
+        <div class="dropdown">
+            <button class="btn btn-sm dropdown-toggle dropdown-toggle-split"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                <span class="visually-hidden">Toggle Dropdown</span>
+            </button>
+            <ul class="dropdown-menu">
+                {% for o in column.sort_options.values %}
+                    <li>
+                        <a class="dropdown-item{% if o.active %} active{% endif %}"
+                           href="?{{ o.query_string }}"
+                           {% if o.active %}aria-current="true"{% endif %}><i class="bi bi-{{ o.icon }}"></i> {{ o.label }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
     {% endif %}
 </div>

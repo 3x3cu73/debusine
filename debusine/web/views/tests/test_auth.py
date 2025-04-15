@@ -1191,7 +1191,6 @@ class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
         response = self._get(order="name")
         tree = self.assertResponseHTML(response)
         ctx = response.context
-        self.assertEqual(ctx["asc"], "1")
         self.assertEqual(ctx["order"], "name")
         self.assertGroupTable(
             tree,
@@ -1209,11 +1208,10 @@ class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
             ],
         )
 
-        response = self._get(order="name", asc="0")
+        response = self._get(order="name.desc")
         tree = self.assertResponseHTML(response)
         ctx = response.context
-        self.assertEqual(ctx["asc"], "0")
-        self.assertEqual(ctx["order"], "name")
+        self.assertEqual(ctx["order"], "name.desc")
         self.assertGroupTable(
             tree,
             [
@@ -1235,7 +1233,6 @@ class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
         response = self._get(order="role")
         tree = self.assertResponseHTML(response)
         ctx = response.context
-        self.assertEqual(ctx["asc"], "1")
         self.assertEqual(ctx["order"], "role")
         self.assertGroupTable(
             tree,
@@ -1253,11 +1250,10 @@ class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
             ],
         )
 
-        response = self._get(order="role", asc="0")
+        response = self._get(order="role.desc")
         tree = self.assertResponseHTML(response)
         ctx = response.context
-        self.assertEqual(ctx["asc"], "0")
-        self.assertEqual(ctx["order"], "role")
+        self.assertEqual(ctx["order"], "role.desc")
         self.assertGroupTable(
             tree,
             [

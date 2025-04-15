@@ -10,8 +10,9 @@
 """Table ordering definitions."""
 
 from collections.abc import Sequence
-from typing import Any, TypeAlias, assert_never, cast
+from typing import TypeAlias, assert_never, cast
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
 from django.db.models.expressions import OrderBy
 
@@ -43,40 +44,112 @@ def order_by_tuple(arg: OrderBys) -> tuple[OrderBy, ...]:
             return tuple(to_order_by(x) for x in arg)
 
 
+class Sort:
+    """A way to sort a column."""
+
+    #: Django ORM order_by expression
+    order_by: tuple[OrderBy, ...]
+    #: User-visible label
+    label: str
+    #: Icon name
+    icon: str
+
+    def __init__(
+        self, order_by: OrderBys, label: str, icon: str = "sort-alpha-down"
+    ):
+        """Store sort information."""
+        self.order_by = order_by_tuple(order_by)
+        self.label = label
+        self.icon = icon
+
+
 class Ordering:
     """OrderBy expression for ascending and descending ordering."""
 
-    #: QuerySet.order_by arguments for ascending sort
-    asc: tuple[OrderBy, ...]
-    #: QuerySet.order_by arguments for descending sort
-    desc: tuple[OrderBy, ...]
+    #: order_by expressions indexed by ordering name
+    order_by: dict[str, Sort]
 
     def __init__(
         self,
-        asc: OrderBys,
-        desc: OrderBys | None = None,
+        asc: Sort | OrderBys | None = None,
+        desc: Sort | OrderBys | None = None,
+        **kwargs: Sort | OrderBys,
     ) -> None:
-        """Convert arguments to OrderBy expressions."""
-        self.asc = order_by_tuple(asc)
-        if desc is None:
-            self.desc = tuple(
-                cast(OrderBy, x.copy().reverse_ordering()) for x in self.asc
+        """Parse arguments into Sort instances."""
+        self.order_by = {}
+        if asc is not None:
+            self.order_by["asc"] = (
+                asc if isinstance(asc, Sort) else self.make_asc(asc)
             )
-        else:
-            self.desc = order_by_tuple(desc)
+        if desc is not None:
+            self.order_by["desc"] = (
+                desc if isinstance(desc, Sort) else self.make_desc(desc)
+            )
+        elif asc is not None:
+            self.order_by["desc"] = self.make_desc(
+                tuple(
+                    cast(OrderBy, x.copy().reverse_ordering())
+                    for x in self.order_by["asc"].order_by
+                )
+            )
+        for name, sort in kwargs.items():
+            if not isinstance(sort, Sort):
+                raise ImproperlyConfigured(
+                    "ordering that isn't 'asc' or 'desc' needs"
+                    " to be given as full 'Sort' instances"
+                )
+            self.order_by[name] = sort
 
-    def __repr__(self) -> str:
-        """Generate a string representation useful for tests."""
-        return f"Ordering(asc={self.asc!r}, desc={self.desc!r})"
+    def make_asc(self, order_by: OrderBys) -> Sort:
+        """Infer details for ascending sorting."""
+        return Sort(
+            order_by_tuple(order_by), "Alphabetical order", "sort-alpha-down"
+        )
 
-    def __eq__(self, other: Any) -> bool:
-        """Two Orderings are equal if their asc/desc fields match."""
-        if not isinstance(other, self.__class__):
-            return False
-        return (
-            [repr(x) for x in self.asc],
-            [repr(x) for x in self.desc],
-        ) == (
-            [repr(x) for x in other.asc],
-            [repr(x) for x in other.desc],
+    def make_desc(self, order_by: OrderBys) -> Sort:
+        """Infer details for descending sorting."""
+        return Sort(
+            order_by_tuple(order_by),
+            "Reverse alphabetical order",
+            "sort-alpha-up-alt",
+        )
+
+
+class StringOrdering(Ordering):
+    """Sorts strings alphabetically."""
+
+
+class NumberOrdering(Ordering):
+    """Sort numbers."""
+
+    def make_asc(self, order_by: OrderBys) -> Sort:
+        """Infer details for ascending sorting."""
+        return Sort(
+            order_by_tuple(order_by), "Lowest first", "sort-numeric-down"
+        )
+
+    def make_desc(self, order_by: OrderBys) -> Sort:
+        """Infer details for descending sorting."""
+        return Sort(
+            order_by_tuple(order_by),
+            "Highest first",
+            "sort-numeric-up-alt",
+        )
+
+
+class DateTimeOrdering(Ordering):
+    """Sort datetimes."""
+
+    def make_asc(self, order_by: OrderBys) -> Sort:
+        """Infer details for ascending sorting."""
+        return Sort(
+            order_by_tuple(order_by), "Oldest first", "sort-numeric-down"
+        )
+
+    def make_desc(self, order_by: OrderBys) -> Sort:
+        """Infer details for descending sorting."""
+        return Sort(
+            order_by_tuple(order_by),
+            "Newest first",
+            "sort-numeric-up-alt",
         )

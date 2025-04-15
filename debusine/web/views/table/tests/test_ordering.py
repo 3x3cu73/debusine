@@ -11,10 +11,19 @@
 
 from typing import cast
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
 
 from debusine.test.django import TestCase
-from debusine.web.views.table.ordering import OrderBys, Ordering, order_by_tuple
+from debusine.web.views.table.ordering import (
+    DateTimeOrdering,
+    NumberOrdering,
+    OrderBys,
+    Ordering,
+    Sort,
+    StringOrdering,
+    order_by_tuple,
+)
 
 
 class OrderByTupleTests(TestCase):
@@ -59,11 +68,14 @@ class OrderingTests(TestCase):
         for val in ("name", F("name"), F("name").asc()):
             with self.subTest(val=val):
                 o = Ordering(val)
+                self.assertEqual(list(o.order_by.keys()), ["asc", "desc"])
                 self.assertEqual(
-                    str(o.asc), "(OrderBy(F(name), descending=False),)"
+                    str(o.order_by["asc"].order_by),
+                    "(OrderBy(F(name), descending=False),)",
                 )
                 self.assertEqual(
-                    str(o.desc), "(OrderBy(F(name), descending=True),)"
+                    str(o.order_by["desc"].order_by),
+                    "(OrderBy(F(name), descending=True),)",
                 )
 
     def test_default_desc_multi(self) -> None:
@@ -75,13 +87,14 @@ class OrderingTests(TestCase):
         ):
             with self.subTest(val=val):
                 o = Ordering(val)
+                self.assertEqual(list(o.order_by.keys()), ["asc", "desc"])
                 self.assertEqual(
-                    str(o.asc),
+                    str(o.order_by["asc"].order_by),
                     "(OrderBy(F(name1), descending=False),"
                     " OrderBy(F(name2), descending=False))",
                 )
                 self.assertEqual(
-                    str(o.desc),
+                    str(o.order_by["desc"].order_by),
                     "(OrderBy(F(name1), descending=True),"
                     " OrderBy(F(name2), descending=True))",
                 )
@@ -89,29 +102,113 @@ class OrderingTests(TestCase):
     def test_asc_desc(self) -> None:
         """Test inferring descending with a single field."""
         o = Ordering("name1", "name2")
-        self.assertEqual(str(o.asc), "(OrderBy(F(name1), descending=False),)")
-        self.assertEqual(str(o.desc), "(OrderBy(F(name2), descending=False),)")
+        self.assertEqual(list(o.order_by.keys()), ["asc", "desc"])
+        self.assertEqual(
+            str(o.order_by["asc"].order_by),
+            "(OrderBy(F(name1), descending=False),)",
+        )
+        self.assertEqual(
+            str(o.order_by["desc"].order_by),
+            "(OrderBy(F(name2), descending=False),)",
+        )
 
     def test_dash(self) -> None:
         """Test inferring descending with a single field."""
         o = Ordering("name", "-name")
-        self.assertEqual(str(o.asc), "(OrderBy(F(name), descending=False),)")
-        self.assertEqual(str(o.desc), "(OrderBy(F(name), descending=True),)")
+        self.assertEqual(list(o.order_by.keys()), ["asc", "desc"])
+        self.assertEqual(
+            str(o.order_by["asc"].order_by),
+            "(OrderBy(F(name), descending=False),)",
+        )
+        self.assertEqual(
+            str(o.order_by["desc"].order_by),
+            "(OrderBy(F(name), descending=True),)",
+        )
 
-    def test_equal(self) -> None:
-        """Test Ordering equality testing True."""
-        for a, b in (
-            (Ordering("name", "-name"), Ordering("name")),
-            (Ordering("name"), Ordering(F("name"), F("name").desc())),
-        ):
-            with self.subTest(a=a, b=b):
-                self.assertEqual(a, b)
+    def test_kwargs(self) -> None:
+        """Test passing fields as kwargs."""
+        o = Ordering(asc="name", desc="-name")
+        self.assertEqual(list(o.order_by.keys()), ["asc", "desc"])
+        self.assertEqual(
+            str(o.order_by["asc"].order_by),
+            "(OrderBy(F(name), descending=False),)",
+        )
+        self.assertEqual(
+            str(o.order_by["desc"].order_by),
+            "(OrderBy(F(name), descending=True),)",
+        )
 
-    def test_not_equal(self) -> None:
-        """Test Ordering equality testing False."""
-        for a, b in (
-            (Ordering("name", "-name"), Ordering("-name")),
-            (Ordering("name", "-name"), "name"),
+    def test_arbitrary_incomplete(self) -> None:
+        """Arbitrary orderings not fully specified: ImproperlyConfigured."""
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"ordering that isn't 'asc' or 'desc'"
+            r" needs to be given as full 'Sort' instances",
         ):
-            with self.subTest(a=a, b=b):
-                self.assertNotEqual(a, b)
+            Ordering(foo="foo")
+
+    def test_arbitrary(self) -> None:
+        """Test arbitrary orderings, with default icon."""
+        o = Ordering(foo=Sort("foo", "Label", "icon"))
+        self.assertEqual(list(o.order_by.keys()), ["foo"])
+        self.assertEqual(o.order_by["foo"].label, "Label")
+        self.assertEqual(o.order_by["foo"].icon, "icon")
+        self.assertEqual(
+            str(o.order_by["foo"].order_by),
+            "(OrderBy(F(foo), descending=False),)",
+        )
+
+    def test_arbitrary_default_icon(self) -> None:
+        """Test arbitrary orderings, with default icon."""
+        o = Ordering(foo=Sort("foo", "Label"))
+        self.assertEqual(list(o.order_by.keys()), ["foo"])
+        self.assertEqual(o.order_by["foo"].label, "Label")
+        self.assertEqual(o.order_by["foo"].icon, "sort-alpha-down")
+        self.assertEqual(
+            str(o.order_by["foo"].order_by),
+            "(OrderBy(F(foo), descending=False),)",
+        )
+
+    def test_infer(self) -> None:
+        """Infer label and icon (defaults to string)."""
+        o = Ordering("name")
+        self.assertEqual(o.order_by["asc"].label, "Alphabetical order")
+        self.assertEqual(o.order_by["asc"].icon, "sort-alpha-down")
+        self.assertEqual(o.order_by["desc"].label, "Reverse alphabetical order")
+        self.assertEqual(o.order_by["desc"].icon, "sort-alpha-up-alt")
+
+
+class StringOrderingTests(TestCase):
+    """Tests for :py:class:`StringOrdering`."""
+
+    def test_infer(self) -> None:
+        """Infer label and icon."""
+        o = StringOrdering("field")
+        self.assertEqual(o.order_by["asc"].label, "Alphabetical order")
+        self.assertEqual(o.order_by["asc"].icon, "sort-alpha-down")
+        self.assertEqual(o.order_by["desc"].label, "Reverse alphabetical order")
+        self.assertEqual(o.order_by["desc"].icon, "sort-alpha-up-alt")
+
+
+class NumberOrderingTests(TestCase):
+    """Tests for :py:class:`NumberOrdering`."""
+
+    def test_infer(self) -> None:
+        """Infer label and icon."""
+        o = NumberOrdering("field")
+        self.assertEqual(o.order_by["asc"].label, "Lowest first")
+        self.assertEqual(o.order_by["asc"].icon, "sort-numeric-down")
+        self.assertEqual(o.order_by["desc"].label, "Highest first")
+        self.assertEqual(o.order_by["desc"].icon, "sort-numeric-up-alt")
+
+
+class DateTimeOrderingTests(TestCase):
+    """Tests for :py:class:`DateTimeOrdering`."""
+
+    def test_infer(self) -> None:
+        """Infer label and icon."""
+        o = DateTimeOrdering("field")
+        self.assertEqual(o.order_by["asc"].label, "Oldest first")
+        self.assertEqual(o.order_by["asc"].icon, "sort-numeric-down")
+        self.assertEqual(o.order_by["desc"].label, "Newest first")
+        self.assertEqual(o.order_by["desc"].icon, "sort-numeric-up-alt")
