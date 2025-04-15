@@ -61,3 +61,14 @@ table.wr-artifacts tbody:before {
     cursor: pointer;
     padding: 0;
 }
+
+/*
+ * A height attribute (any height attribute) is needed on a table element to be
+ * able to use height: 100% inside table cells.
+ *
+ * See https://stackoverflow.com/a/73399942
+ */
+table {
+    height: fit-content;
+}
+

@@ -11,11 +11,18 @@
 
 from enum import StrEnum
 from functools import cached_property
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union, assert_never
+from typing import (
+    Any,
+    Generic,
+    NamedTuple,
+    TYPE_CHECKING,
+    TypeVar,
+    Union,
+    assert_never,
+)
 
 from django.db.models import Model, QuerySet
-from django.template.context import BaseContext
-from django.utils.html import format_html
+from django.template.context import Context
 
 from debusine.web.views.base import Widget
 
@@ -31,12 +38,27 @@ if TYPE_CHECKING:
 M = TypeVar("M", bound=Model)
 
 
+class ColumnType(StrEnum):
+    """Supported column types."""
+
+    STRING = "string"
+    NUMBER = "number"
+    DATETIME = "datetime"
+
+
 class ColumnState(StrEnum):
     """Activity state of a column."""
 
     INACTIVE = "inactive"
     ASCENDING = "ascending"
     DESCENDING = "descending"
+
+
+class IconSet(NamedTuple):
+    """Names for sorting icons."""
+
+    ascending: str
+    descending: str
 
 
 class Column:
@@ -48,6 +70,8 @@ class Column:
     title: str
     #: Ordering
     ordering: Union["Ordering", None]
+    #: Data type
+    ctype: ColumnType
 
     def __init__(
         self,
@@ -55,6 +79,7 @@ class Column:
         *,
         ordering: Union["Ordering", "OrderBys", None] = None,
         name: str | None = None,
+        ctype: ColumnType = ColumnType.STRING,
     ) -> None:
         """Store arguments in the Column object for rendering."""
         from debusine.web.views.table.ordering import Ordering, order_by_tuple
@@ -67,6 +92,55 @@ class Column:
                 self.ordering = ordering
             case _:
                 self.ordering = Ordering(order_by_tuple(ordering))
+        self.ctype = ctype
+
+
+class StringColumn(Column):
+    """A table column that sorts alphabetically."""
+
+    def __init__(
+        self,
+        title: str,
+        *,
+        ordering: Union["Ordering", "OrderBys", None] = None,
+        name: str | None = None,
+    ) -> None:
+        """Set default ctype to STRING."""
+        return super().__init__(
+            title, ordering=ordering, name=name, ctype=ColumnType.STRING
+        )
+
+
+class NumberColumn(Column):
+    """A table column that sorts numerically."""
+
+    def __init__(
+        self,
+        title: str,
+        *,
+        ordering: Union["Ordering", "OrderBys", None] = None,
+        name: str | None = None,
+    ) -> None:
+        """Set default ctype to NUMBER."""
+        return super().__init__(
+            title, ordering=ordering, name=name, ctype=ColumnType.NUMBER
+        )
+
+
+class DateTimeColumn(Column):
+    """A table column that sorts as datetime."""
+
+    def __init__(
+        self,
+        title: str,
+        *,
+        ordering: Union["Ordering", "OrderBys", None] = None,
+        name: str | None = None,
+    ) -> None:
+        """Set default ctype to DATETIME."""
+        return super().__init__(
+            title, ordering=ordering, name=name, ctype=ColumnType.DATETIME
+        )
 
 
 class BoundColumn(Widget, Generic[M]):
@@ -87,6 +161,24 @@ class BoundColumn(Widget, Generic[M]):
     def title(self) -> str:
         """Return the column title."""
         return self.column.title
+
+    @property
+    def ordering(self) -> Union["Ordering", None]:
+        """Return the column ordering."""
+        return self.column.ordering
+
+    @cached_property
+    def iconset(self) -> IconSet:
+        """Get the ascending/descending icon names."""
+        match self.column.ctype:
+            case ColumnType.STRING:
+                return IconSet("sort-alpha-down", "sort-alpha-up-alt")
+            case ColumnType.NUMBER:
+                return IconSet("sort-numeric-down", "sort-numeric-up-alt")
+            case ColumnType.DATETIME:
+                return IconSet("sort-numeric-down", "sort-numeric-up-alt")
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def has_ordering(self) -> bool:
         """Check if this column can sort rows."""
@@ -117,38 +209,28 @@ class BoundColumn(Widget, Generic[M]):
         else:
             return queryset.order_by(*self.column.ordering.asc)
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: Context) -> str:
         """Render the column header."""
-        if self.column.ordering is None:
-            return self.column.title
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            "web/_table_column_header.html"
+        )
+        ctx = {"column": self, "current": self.state != ColumnState.INACTIVE}
         match self.state:
             case ColumnState.INACTIVE:
-                return format_html(
-                    "{title} "
-                    "<a href='?{query_asc}' class='order-inactive'>&#9650;</a>"
-                    "<a href='?{query_desc}'"
-                    " class='order-inactive'>&#9660;</a>",
-                    title=self.column.title,
-                    query_asc=self.query_asc,
-                    query_desc=self.query_desc,
-                )
+                ctx["icon"] = self.iconset.ascending
+                ctx["tooltip"] = "Sort ascending"
+                ctx["action"] = self.query_asc
             case ColumnState.ASCENDING:
-                return format_html(
-                    "{title} "
-                    "<span class='order-active'>&#9650;</span>"
-                    "<a href='?{query}' class='order-inactive'>"
-                    "<span class='arrow'>&#9660;</span></a>",
-                    title=self.column.title,
-                    query=self.query_desc,
-                )
+                ctx["icon"] = self.iconset.ascending
+                ctx["tooltip"] = "Sort descending"
+                ctx["action"] = self.query_desc
             case ColumnState.DESCENDING:
-                return format_html(
-                    "{title} "
-                    "<a href='?{query}' class='order-inactive'>"
-                    "<span class='arrow'>&#9650;</span></a>"
-                    "<span class='order-active'>&#9660;</span>",
-                    title=self.column.title,
-                    query=self.query_asc,
-                )
+                ctx["icon"] = self.iconset.descending
+                ctx["tooltip"] = "Sort ascending"
+                ctx["action"] = self.query_asc
             case _ as unreachable:
                 assert_never(unreachable)
+
+        with context.update(ctx):
+            return template.render(context)

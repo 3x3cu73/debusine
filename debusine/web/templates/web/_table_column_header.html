@@ -1,0 +1,7 @@
+<div class="d-flex align-items-center h-100">
+    <div class="me-1 h-100 align-middle">{{ column.title }}</div>
+    {% if column.ordering %}
+        <a href="?{{ action }}"
+           class="btn btn-sm{% if current %} active{% endif %}"><i class="bi bi-{{ icon }}" title="{{ tooltip }}"></i></a>
+    {% endif %}
+</div>
