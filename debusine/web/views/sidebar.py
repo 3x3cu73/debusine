@@ -318,7 +318,9 @@ def create_worker(worker: Worker | None) -> SidebarItem:
     }
     if worker is None:
         return SidebarElement(**kwargs)
-    return SidebarElement(value=worker.name, **kwargs)
+    return SidebarAction(
+        value=worker.name, url=worker.get_absolute_url(), **kwargs
+    )
 
 
 def create_work_request_started_at(work_request: WorkRequest) -> SidebarItem:

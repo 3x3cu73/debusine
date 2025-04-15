@@ -19,10 +19,16 @@ from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Worker
+from debusine.db.models import WorkRequest, Worker
 from debusine.db.playground import scenarios
 from debusine.tasks.models import WorkerType
-from debusine.test.django import TestCase, TestResponseType
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    TestResponseType,
+    override_permission,
+)
 from debusine.web.icons import Icons
 from debusine.web.views.tests.utils import ViewTestMixin
 
@@ -371,6 +377,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
             worker.dynamic_metadata_updated_at.replace(second=0, microsecond=0),
         )
         self.assertFalse(tree.xpath("//tr[@id='row-worker_pool']"))
+        self.assertFalse(tree.xpath("//table[@id='work_request-list']"))
 
     def test_dates(self) -> None:
         """Test a GET with all dates present."""
@@ -474,3 +481,32 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         td = self.assertHasElement(tree, "//tr[@id='row-worker_pool']/td")
         self.assertFalse(td.xpath("div[@class='card']"))
         self.assertTextContentEqual(td, worker.worker_pool.name)
+
+    def test_work_requests_visible(self) -> None:
+        """Check the list of assigned work requests."""
+        worker = self.playground.create_worker()
+        work_request = self.playground.create_work_request()
+        work_request.assign_worker(worker)
+
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_display", AllowAll):
+            response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        table = self.assertHasElement(tree, "//table[@id='work_request-list']")
+        self.assertEqual(len(table.tbody.tr), 1)
+
+    def test_work_requests_private(self) -> None:
+        """Check that private work requests are hidden."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        worker = self.playground.create_worker()
+        work_request = self.playground.create_work_request()
+        work_request.assign_worker(worker)
+
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_display", DenyAll):
+            response = self.client.get(worker.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='work_request-list']"))
