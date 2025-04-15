@@ -130,11 +130,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertWorkRequestRow(table.tbody.tr[0], work_request2)
         self.assertWorkRequestRow(table.tbody.tr[1], work_request1)
 
-        # the view does not have the handle to sort the table
-        self.assertNotContains(response, _sort_table_handle, html=True)
-
         # latest first
-        self.assertEqual(response.context["work_request_list"][0].id, 12)
+        self.assertEqual(
+            response.context["work_requests"].page_obj.object_list[0].id, 12
+        )
 
     def test_homepage_exclude_internal_work_requests(self) -> None:
         """The homepage excludes the user's INTERNAL work requests."""
@@ -412,6 +411,3 @@ class LegacyRedirectTests(TestCase):
                         status_code=status.HTTP_301_MOVED_PERMANENTLY,
                         fetch_redirect_response=False,
                     )
-
-
-_sort_table_handle = '<span class="order-active">&#9660;</span>'

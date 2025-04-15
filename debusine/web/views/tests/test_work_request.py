@@ -11,7 +11,6 @@
 
 import textwrap
 from datetime import timedelta
-from types import GeneratorType
 from typing import Any, ClassVar
 
 import lxml
@@ -58,16 +57,12 @@ from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
-from debusine.web.views.tests.test_views import _sort_table_handle
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.work_request import (
-    WorkRequestDetailView,
-    WorkRequestListView,
-)
+from debusine.web.views.work_request import WorkRequestDetailView
 
 
 class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
-    """Tests for WorkRequestDetailView class."""
+    """Tests for :py:class:`WorkRequestDetailView`."""
 
     scenario = scenarios.DefaultContext()
     source: ClassVar[Artifact]
@@ -893,9 +888,6 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertListsWorkRequests(tree, [private_work_request])
 
-        # the view have the handle to sort the table
-        self.assertContains(response, _sort_table_handle, html=True)
-
     def test_get_work_requests_exclude_internal(self) -> None:
         """The list excludes INTERNAL work requests."""
         template = WorkflowTemplate.objects.create(
@@ -932,57 +924,17 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         """Pagination is set up and rendered by the template."""
         self.playground.create_work_request(task_name="noop")
 
-        self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
         response = self.client.get(
             reverse(
                 "workspaces:work-requests:list",
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        self.assertContains(response, '<nav aria-label="pagination">')
-        self.assertIsInstance(
-            response.context["elided_page_range"], GeneratorType
-        )
-
-    def test_sorting(self) -> None:
-        """Test sorting."""
-        for field in ["id", "created_at", "task_name", "status", "result"]:
-            for asc in ["0", "1"]:
-                response = self.client.get(
-                    reverse(
-                        "workspaces:work-requests:list",
-                        kwargs={"wname": self.scenario.workspace.name},
-                    )
-                    + f"?order={field}&asc={asc}"
-                )
-
-            self.assertEqual(response.context["order"], field)
-            self.assertEqual(response.context["asc"], asc)
-
-    def test_sorting_invalid_field(self) -> None:
-        """Test sorting by a non-valid field: sorted by id."""
-        response = self.client.get(
-            reverse(
-                "workspaces:work-requests:list",
-                kwargs={"wname": self.scenario.workspace.name},
-            )
-            + "?order=something"
-        )
-
-        self.assertEqual(response.context["order"], "created_at")
-        self.assertEqual(response.context["asc"], "0")
-
-    def test_sorting_field_is_valid(self) -> None:
-        """Test sorting with asc=0: valid order and asc."""
-        response = self.client.get(
-            reverse(
-                "workspaces:work-requests:list",
-                kwargs={"wname": self.scenario.workspace.name},
-            )
-            + "?order=id&asc=0"
-        )
-        self.assertEqual(response.context["order"], "id")
-        self.assertEqual(response.context["asc"], "0")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertHasElement(tree, "//table[@id='work_request-list']")
+        pagination = response.context["paginator"]
+        self.assertEqual(pagination.per_page, 50)
 
     def test_filter_by_status(self) -> None:
         """Test get_queryset() with status=XX returns expected WorkRequests."""
@@ -1055,7 +1007,8 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
-            response.context_data["work_request_list"], [work_request]
+            response.context_data["paginator"].page_obj.object_list,
+            [work_request],
         )
 
     def test_get_queryset_filter_by_architecture_wrong_status(self) -> None:
@@ -1152,7 +1105,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
-            response.context_data["work_request_list"],
+            response.context_data["paginator"].page_obj.object_list,
             [work_request_amd64_2, work_request_amd64_1],
         )
 
