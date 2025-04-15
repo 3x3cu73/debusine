@@ -1,0 +1,1 @@
+Update :ref:`configure-gitlab-sso` to account for a renamed module.
