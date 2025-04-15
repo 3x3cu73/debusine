@@ -1,1 +1,0 @@
-Record errors from server tasks in ``WorkRequest.output_data``.

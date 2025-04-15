@@ -1,2 +1,0 @@
-Optimize computing the runtime status of large workflows.
-Batch expensive workflow updates and defer them to a Celery task.

@@ -1,3 +1,0 @@
-Add an indication to ``/-/status/workers/`` showing each worker's pool.
-Exclude inactive pool workers from ``/-/status/workers/``.
-Add worker details page.

@@ -1,1 +1,0 @@
-Add view raw and download buttons to all file display widgets.

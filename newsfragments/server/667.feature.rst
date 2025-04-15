@@ -1,1 +1,0 @@
-Delete artifacts that were created more than a day ago and are still incomplete.

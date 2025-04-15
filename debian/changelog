@@ -1,3 +1,15 @@
+debusine (0.11.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Improve error reporting from tasks and workflows.
+    - Improve usability of token generation UI.
+    - Restructure dput-ng profiles to make them easier to override locally.
+    - Restrict starting workflows to workspace contributors.
+  * Debconf translations:
+    - Catalan (thanks, poc senderi).
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 15 Apr 2025 15:49:02 +0100
+
 debusine (0.10.0) unstable; urgency=medium
 
   * New release.  Highlights:
