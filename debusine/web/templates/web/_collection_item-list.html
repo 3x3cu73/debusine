@@ -1,0 +1,43 @@
+{% load debusine %}
+<table class="table table-sm" id="collection-item-list">
+    <thead>
+        <tr>
+            <th>{% widget paginator.columns.category %}</th>
+            <th>{% widget paginator.columns.name %}</th>
+            <th>{% widget paginator.columns.created_at %}</th>
+            <th>Details</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in paginator.page_obj.object_list %}
+            <tr>
+                <td>{{ item.category }}</td>
+                <td>
+                    {% if item.artifact %}
+                        <a href="{{ item.artifact.get_absolute_url }}">{{ item.name }}</a>
+                    {% elif item.collection %}
+                        <a href="{{ item.collection.get_absolute_url }}">{{ item.name }}</a>
+                    {% else %}
+                        <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+                    {% endif %}
+                </td>
+                <td>{{ item.created_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    <div class="btn-group btn-group-sm"
+                         role="group"
+                         aria-label="Item shortcuts">
+                        {% ui_shortcuts item as shortcuts %}
+                        {% for shortcut in shortcuts %}
+                            {% widget shortcut %}
+                        {% endfor %}
+                    </div>
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="3">{% widget pagination.page_navigation %}</td>
+        </tr>
+    </tfoot>
+</table>
