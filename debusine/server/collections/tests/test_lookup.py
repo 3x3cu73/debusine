@@ -34,7 +34,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.collections import CollectionManagerInterface
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import (
     LookupResult,
@@ -653,14 +652,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
-        self.assertCountEqual(
+        self.assertEqual(
             lookup_multiple(
                 self.parse_lookup(lookup),
                 workspace or default_workspace(),
                 user=self.user,
                 **kwargs,
             ),
-            [self.make_result(item) for item in expected],
+            tuple(self.make_result(item) for item in expected),
         )
 
     def assert_lookup_fails(
@@ -769,7 +768,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "collection": "bookworm@debian:suite",
                 "child_type": "artifact-or-promise",
             },
-            items[:2] + [bare2],
+            [bare2] + items[:2],
         )
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite"}, items[:2]
@@ -1038,15 +1037,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
             self.assertIsInstance(value, LookupSingle)
             return Q(data__package=value)
 
-        with (
-            mock.patch.dict(
-                CollectionManagerInterface.MANAGERS,
-                {CollectionCategory.TEST: TestManager},
-            ),
-            mock.patch.object(
-                TestManager, "do_lookup_filter", side_effect=do_lookup_filter
-            ) as mock_do_lookup_filter,
-        ):
+        with mock.patch.object(
+            TestManager, "do_lookup_filter", side_effect=do_lookup_filter
+        ) as mock_do_lookup_filter:
             self.assert_lookup_equal(
                 {
                     "collection": f"collection@{CollectionCategory.TEST}",
