@@ -1,0 +1,1 @@
+Return multiple lookup results in a predictable order, to make it easier for workflows to be idempotent.
