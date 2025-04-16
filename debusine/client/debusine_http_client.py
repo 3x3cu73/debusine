@@ -328,7 +328,7 @@ class DebusineHttpClient:
     @staticmethod
     def _debusine_problem(response: requests.Response) -> dict[Any, Any] | None:
         """If response is an application/problem+json returns the body JSON."""
-        if response.headers["content-type"] == "application/problem+json":
+        if response.headers.get("content-type") == "application/problem+json":
             try:
                 content = response.json()
             except json.JSONDecodeError:
