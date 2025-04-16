@@ -9,6 +9,8 @@
 
 """Tests for table columns."""
 
+from unittest import mock
+
 from debusine.db.models import User
 from debusine.web.views.table import (
     Column,
@@ -17,13 +19,12 @@ from debusine.web.views.table import (
     StringColumn,
     Table,
 )
-from debusine.web.views.table.columns import SortOption
-from debusine.web.views.table.ordering import Ordering, Sort, order_by_tuple
+from debusine.web.views.table.ordering import Ordering, Sort
 from debusine.web.views.table.tests.test_table import TableTestCase
 
 
-class ColumnTests(TableTestCase):
-    """Tests for :py:class:`Column`."""
+class BoundColumnTests(TableTestCase):
+    """Tests for :py:class:`BoundColumn`."""
 
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
@@ -39,190 +40,113 @@ class ColumnTests(TableTestCase):
 
     def test_column(self) -> None:
         """Test Column defaulting to StringColumn."""
-        table = self._table(order="user")
-        col = table.columns["user"]
-        # We need to repr because Django's OrderBy does not support __eq__
-        self.assertEqual(
-            repr(col.sort_options),
-            repr(
-                {
-                    "asc": SortOption(
-                        "asc",
-                        "sort-alpha-down",
-                        "Alphabetical order",
-                        order_by=order_by_tuple("username"),
-                        query_string="order=user.asc",
-                        active=True,
-                    ),
-                    "desc": SortOption(
-                        "desc",
-                        "sort-alpha-up-alt",
-                        "Reverse alphabetical order",
-                        order_by=order_by_tuple("-username"),
-                        query_string="order=user.desc",
-                        active=False,
-                    ),
-                }
-            ),
-        )
+        col = self._column("user")
+        assert col.ordering is not None
         self.assertEqual(str(col), "user")
         self.assertEqual(repr(col), "BoundColumn('user')")
-        self.assertEqual(col.table, table)
         self.assertEqual(col.name, "user")
-        self.assertEqual(col.sort, col.sort_options["asc"])
+        self.assertEqual(col.title, "User")
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
         self.assertEqual(
-            col.get_context_data(),
-            {"column": col, "shortcut": col.sort_options["desc"]},
+            col.ordering.options["asc"].label, "Alphabetical order"
         )
+        ctx = col.get_context_data()
+        self.assertEqual(ctx["column"], col)
+        self.assertIn("sort_icon", ctx)
 
     def test_string_column(self) -> None:
         """Test StringColumn."""
-        table = self._table(order="email")
-        col = table.columns["email"]
-        # We need to repr because Django's OrderBy does not support __eq__
-        self.assertEqual(
-            repr(col.sort_options),
-            repr(
-                {
-                    "asc": SortOption(
-                        "asc",
-                        "sort-alpha-down",
-                        "Alphabetical order",
-                        order_by=order_by_tuple("email"),
-                        query_string="order=email.asc",
-                        active=True,
-                    ),
-                    "desc": SortOption(
-                        "desc",
-                        "sort-alpha-up-alt",
-                        "Reverse alphabetical order",
-                        order_by=order_by_tuple("-email"),
-                        query_string="order=email.desc",
-                        active=False,
-                    ),
-                }
-            ),
-        )
+        col = self._column("email")
+        assert col.ordering is not None
         self.assertEqual(str(col), "email")
         self.assertEqual(repr(col), "BoundColumn('email')")
-        self.assertEqual(col.table, table)
         self.assertEqual(col.name, "email")
-        self.assertEqual(col.sort, col.sort_options["asc"])
+        self.assertEqual(col.title, "Email")
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
         self.assertEqual(
-            col.get_context_data(),
-            {"column": col, "shortcut": col.sort_options["desc"]},
+            col.ordering.options["asc"].label, "Alphabetical order"
         )
+        ctx = col.get_context_data()
+        self.assertEqual(ctx["column"], col)
+        self.assertIn("sort_icon", ctx)
 
     def test_number_column(self) -> None:
         """Test NumberColumn."""
-        table = self._table(order="age")
-        col = table.columns["age"]
-        # We need to repr because Django's OrderBy does not support __eq__
-        self.assertEqual(
-            repr(col.sort_options),
-            repr(
-                {
-                    "asc": SortOption(
-                        "asc",
-                        "sort-numeric-down",
-                        "Lowest first",
-                        order_by=order_by_tuple("age"),
-                        query_string="order=age.asc",
-                        active=True,
-                    ),
-                    "desc": SortOption(
-                        "desc",
-                        "sort-numeric-up-alt",
-                        "Highest first",
-                        order_by=order_by_tuple("-age"),
-                        query_string="order=age.desc",
-                        active=False,
-                    ),
-                }
-            ),
-        )
+        col = self._column("age")
+        assert col.ordering is not None
         self.assertEqual(str(col), "age")
         self.assertEqual(repr(col), "BoundColumn('age')")
-        self.assertEqual(col.table, table)
         self.assertEqual(col.name, "age")
-        self.assertEqual(col.sort, col.sort_options["asc"])
-        self.assertEqual(
-            col.get_context_data(),
-            {"column": col, "shortcut": col.sort_options["desc"]},
-        )
+        self.assertEqual(col.title, "Age")
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+        self.assertEqual(col.ordering.options["asc"].label, "Lowest first")
+        ctx = col.get_context_data()
+        self.assertEqual(ctx["column"], col)
+        self.assertIn("sort_icon", ctx)
 
     def test_datetime_column(self) -> None:
         """Test DateTimeColumn."""
-        table = self._table(order="last_seen")
-        col = table.columns["last_seen"]
-        # We need to repr because Django's OrderBy does not support __eq__
-        self.assertEqual(
-            repr(col.sort_options),
-            repr(
-                {
-                    "asc": SortOption(
-                        "asc",
-                        "sort-numeric-down",
-                        "Oldest first",
-                        order_by=order_by_tuple("last_seen"),
-                        query_string="order=last_seen.asc",
-                        active=True,
-                    ),
-                    "desc": SortOption(
-                        "desc",
-                        "sort-numeric-up-alt",
-                        "Newest first",
-                        order_by=order_by_tuple("-last_seen"),
-                        query_string="order=last_seen.desc",
-                        active=False,
-                    ),
-                }
-            ),
-        )
+        col = self._column("last_seen")
+        assert col.ordering is not None
         self.assertEqual(str(col), "last_seen")
         self.assertEqual(repr(col), "BoundColumn('last_seen')")
-        self.assertEqual(col.table, table)
         self.assertEqual(col.name, "last_seen")
-        self.assertEqual(col.sort, col.sort_options["asc"])
-        self.assertEqual(
-            col.get_context_data(),
-            {"column": col, "shortcut": col.sort_options["desc"]},
-        )
+        self.assertEqual(col.title, "Last Seen")
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+        self.assertEqual(col.ordering.options["asc"].label, "Oldest first")
+        ctx = col.get_context_data()
+        self.assertEqual(ctx["column"], col)
+        self.assertIn("sort_icon", ctx)
 
-    def test_shortcut_wraparound(self) -> None:
-        """Test selecting the last ordering, shortcuts wraps to first."""
-        table = self._table(order="email.desc")
-        col = table.columns["email"]
-        self.assertEqual(col.sort, col.sort_options["desc"])
-        self.assertEqual(
-            col.get_context_data(),
-            {"column": col, "shortcut": col.sort_options["asc"]},
-        )
+    def test_unsortable_column(self) -> None:
+        """Test data of unsortable columns."""
+        col = self._column("extra")
+        self.assertEqual(str(col), "extra")
+        self.assertEqual(repr(col), "BoundColumn('extra')")
+        self.assertEqual(col.name, "extra")
+        self.assertEqual(col.title, "Extra")
+        self.assertIsNone(col.ordering)
+        ctx = col.get_context_data()
+        self.assertEqual(ctx["column"], col)
+        self.assertNotIn("sort_icon", ctx)
+
+    def test_order_queryset(self) -> None:
+        """Test ordering a queryset with ordering options."""
+        col = self._column("user")
+        queryset = User.objects.all()
+        with mock.patch.object(col.ordering, "order_queryset") as meth:
+            col.order_queryset(queryset)
+        meth.assert_called_once_with(queryset)
+
+    def test_order_unsortable_queryset(self) -> None:
+        """Test ordering a queryset without ordering options."""
+        col = self._column("extra")
+        queryset = User.objects.all()
+        with mock.patch(
+            "debusine.web.views.table.ordering.BoundOrdering.order_queryset"
+        ) as meth:
+            col.order_queryset(queryset)
+        meth.assert_not_called()
+
+        ordered = col.order_queryset(queryset)
+        self.assertEqual(ordered, queryset)
 
     def test_render_current(self) -> None:
         """Render the current column."""
-        table = self._table(order="user")
-        col = table.columns["user"]
-        assert col.sort is not None
-        ctx = col.get_context_data()
-        shortcut = ctx["shortcut"]
+        col = self._column("user", order="user")
+        assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
         self.assertTextContentEqual(header.div[0], col.title)
-        a = self.assertHasElement(header, "a")
-        self.assertEqual(a.get("href"), "?" + shortcut.query_string)
-        self.assertEqual(a.get("class"), "btn btn-sm active")
-        self.assertEqual(a.i.get("class"), f"bi bi-{col.sort.icon}")
-        self.assertEqual(
-            a.i.get("title"), f"{col.sort.label} → {shortcut.label}"
-        )
         ul = self.assertHasElement(header, "div/ul")
         self.assertEqual(
-            ul.li[0].a.get("href"), "?" + col.sort_options["asc"].query_string
+            ul.li[0].a.get("href"),
+            "?" + col.ordering.options["asc"].query_string,
         )
         self.assertEqual(ul.li[0].a.get("class"), "dropdown-item active")
         self.assertEqual(
-            ul.li[1].a.get("href"), "?" + col.sort_options["desc"].query_string
+            ul.li[1].a.get("href"),
+            "?" + col.ordering.options["desc"].query_string,
         )
         self.assertEqual(ul.li[1].a.get("class"), "dropdown-item")
 
@@ -230,23 +154,19 @@ class ColumnTests(TableTestCase):
         """Render the current column."""
         table = self._table(order="email")
         col = table.columns["user"]
-        ctx = col.get_context_data()
-        shortcut = ctx["shortcut"]
+        assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
         self.assertTextContentEqual(header.div[0], col.title)
-        a = self.assertHasElement(header, "a")
-        self.assertEqual(a.get("href"), "?" + shortcut.query_string)
-        self.assertEqual(a.get("class"), "btn btn-sm")
-        self.assertEqual(a.i.get("class"), f"bi bi-{shortcut.icon}")
-        self.assertEqual(a.i.get("title"), shortcut.label)
         ul = self.assertHasElement(header, "div/ul")
         self.assertEqual(
-            ul.li[0].a.get("href"), "?" + col.sort_options["asc"].query_string
+            ul.li[0].a.get("href"),
+            "?" + col.ordering.options["asc"].query_string,
         )
         self.assertEqual(ul.li[0].a.get("class"), "dropdown-item")
         self.assertEqual(
-            ul.li[1].a.get("href"), "?" + col.sort_options["desc"].query_string
+            ul.li[1].a.get("href"),
+            "?" + col.ordering.options["desc"].query_string,
         )
         self.assertEqual(ul.li[1].a.get("class"), "dropdown-item")
 
@@ -262,19 +182,14 @@ class ColumnTests(TableTestCase):
 
         table = self._table(table_class=_Table)
         col = table.columns["user"]
-        assert col.sort is not None
-        ctx = col.get_context_data()
-        self.assertNotIn("shortcut", ctx)
+        assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
         self.assertTextContentEqual(header.div[0], col.title)
-        span = self.assertHasElement(header, "span")
-        self.assertEqual(span.get("class"), "btn btn-sm active")
-        self.assertEqual(span.i.get("class"), f"bi bi-{col.sort.icon}")
-        self.assertEqual(span.i.get("title"), col.sort.label)
         ul = self.assertHasElement(header, "div/ul")
         self.assertEqual(
-            ul.li[0].a.get("href"), "?" + col.sort_options["test"].query_string
+            ul.li[0].a.get("href"),
+            "?" + col.ordering.options["test"].query_string,
         )
         self.assertEqual(ul.li[0].a.get("class"), "dropdown-item active")
         self.assertEqual(len(ul.li), 1)
@@ -291,18 +206,14 @@ class ColumnTests(TableTestCase):
 
         table = self._table(table_class=_Table)
         col = table.columns["user"]
-        ctx = col.get_context_data()
-        shortcut = ctx["shortcut"]
+        assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
         self.assertTextContentEqual(header.div[0], col.title)
-        a = self.assertHasElement(header, "a")
-        self.assertEqual(a.get("href"), "?" + shortcut.query_string)
-        self.assertEqual(a.i.get("class"), f"bi bi-{shortcut.icon}")
-        self.assertEqual(a.i.get("title"), shortcut.label)
         ul = self.assertHasElement(header, "div/ul")
         self.assertEqual(
-            ul.li[0].a.get("href"), "?" + col.sort_options["test"].query_string
+            ul.li[0].a.get("href"),
+            "?" + col.ordering.options["test"].query_string,
         )
         self.assertEqual(ul.li[0].a.get("class"), "dropdown-item")
         self.assertEqual(len(ul.li), 1)
@@ -311,8 +222,7 @@ class ColumnTests(TableTestCase):
         """Render the current column."""
         table = self._table(order="user")
         col = table.columns["extra"]
-        ctx = col.get_context_data()
-        self.assertNotIn("shortcut", ctx)
+        self.assertIsNone(col.ordering)
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
         self.assertTextContentEqual(header.div[0], col.title)
@@ -323,16 +233,16 @@ class ColumnTests(TableTestCase):
         """Test a simple use case."""
         table = self._table()
         col = table.columns["email"]
+        assert col.ordering is not None
         self.assertIs(col.table, table)
-        self.assertIsNone(col.sort)
+        self.assertIsNone(col.ordering.current)
         self.assertHTMLValid(self.render_widget(col))
 
     def test_order_queryset_no_ordering(self) -> None:
         """Test ordering queryset with no ordering specified."""
         table = self._table()
         col = table.columns["extra"]
-        self.assertIsNone(col.sort)
-        self.assertEqual(col.sort_options, {})
+        self.assertIsNone(col.ordering)
         q = col.order_queryset(User.objects.all())
         self.assertFalse(q.ordered)
         tree = self.assertHTMLValid(self.render_widget(col))

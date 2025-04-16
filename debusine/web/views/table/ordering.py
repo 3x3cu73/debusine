@@ -10,11 +10,27 @@
 """Table ordering definitions."""
 
 from collections.abc import Sequence
-from typing import TypeAlias, assert_never, cast
+from typing import (
+    Any,
+    Generic,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    assert_never,
+    cast,
+)
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import F
+from django.db.models import F, Model, QuerySet
 from django.db.models.expressions import OrderBy
+from django.template.context import Context
+
+from debusine.web.views.base import Widget
+
+if TYPE_CHECKING:
+    from debusine.web.views.table.columns import BoundColumn
+
+M = TypeVar("M", bound=Model)
 
 OrderBys: TypeAlias = str | F | OrderBy | Sequence[str | F | OrderBy]
 
@@ -67,7 +83,7 @@ class Ordering:
     """OrderBy expression for ascending and descending ordering."""
 
     #: order_by expressions indexed by ordering name
-    order_by: dict[str, Sort]
+    options: dict[str, Sort]
 
     def __init__(
         self,
@@ -76,20 +92,20 @@ class Ordering:
         **kwargs: Sort | OrderBys,
     ) -> None:
         """Parse arguments into Sort instances."""
-        self.order_by = {}
+        self.options = {}
         if asc is not None:
-            self.order_by["asc"] = (
+            self.options["asc"] = (
                 asc if isinstance(asc, Sort) else self.make_asc(asc)
             )
         if desc is not None:
-            self.order_by["desc"] = (
+            self.options["desc"] = (
                 desc if isinstance(desc, Sort) else self.make_desc(desc)
             )
         elif asc is not None:
-            self.order_by["desc"] = self.make_desc(
+            self.options["desc"] = self.make_desc(
                 tuple(
                     cast(OrderBy, x.copy().reverse_ordering())
-                    for x in self.order_by["asc"].order_by
+                    for x in self.options["asc"].order_by
                 )
             )
         for name, sort in kwargs.items():
@@ -98,7 +114,7 @@ class Ordering:
                     "ordering that isn't 'asc' or 'desc' needs"
                     " to be given as full 'Sort' instances"
                 )
-            self.order_by[name] = sort
+            self.options[name] = sort
 
     def make_asc(self, order_by: OrderBys) -> Sort:
         """Infer details for ascending sorting."""
@@ -153,3 +169,115 @@ class DateTimeOrdering(Ordering):
             "Newest first",
             "sort-numeric-up-alt",
         )
+
+
+class BoundSort(Generic[M]):
+    """Instantiated sorting action."""
+
+    def __init__(
+        self,
+        sort: Sort,
+        ordering: "BoundOrdering[M]",
+        name: str,
+        query_string: str,
+    ) -> None:
+        """Ordering action bound to a table column."""
+        #: Sorting definition
+        self.sort = sort
+        #: Bound column to sort
+        self.ordering = ordering
+        #: Codename of this sort option
+        self.name: str = name
+        #: Django ORM order_by expression
+        # order_by: tuple[OrderBy, ...]
+        #: URL query string to activate this ordering
+        self.query_string: str = query_string
+        #: Whether this is the current ordering
+        self.active: bool = False
+
+    @property
+    def label(self) -> str:
+        """Label describing the ordering."""
+        return self.sort.label
+
+    @property
+    def icon(self) -> str:
+        """Icon representing the ordering."""
+        return self.sort.icon
+
+
+class SortIcon(Widget, Generic[M]):
+    """Icon to show and change sorting for a column."""
+
+    def __init__(self, ordering: "BoundOrdering[M]") -> None:
+        """Build the sort icon."""
+        self.ordering = ordering
+        #: Current ordering
+        self.current: BoundSort[M] | None = self.ordering.current
+        #: Ordering activated by clicking on the icon
+        self.next: BoundSort[M] | None = None
+
+        if len(self.ordering.options) == 1:
+            # Activate the sort option if inactive
+            if self.ordering.current is None:
+                self.next = next(iter(self.ordering.options.values()))
+            else:
+                self.next = None
+        else:
+            # Cycle between available sort options
+            cycle = list(self.ordering.options.values())
+            if self.ordering.current is None:
+                self.next = cycle[0]
+            else:
+                current = cycle.index(self.ordering.current)
+                self.next = cycle[(current + 1) % len(cycle)]
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Return context for rendering."""
+        return {"current": self.current, "next": self.next}
+
+    def render(self, context: Context) -> str:
+        """Render the column header."""
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            "web/_table_column_sort_icon.html"
+        )
+        with context.update(self.get_context_data()):
+            return template.render(context)
+
+
+class BoundOrdering(Generic[M]):
+    """Instantiated column ordering."""
+
+    def __init__(self, ordering: Ordering, column: "BoundColumn[M]") -> None:
+        """Ordering bound to a column."""
+        self.ordering = ordering
+        self.column = column
+        #: Currently active sort option (if any)
+        self.current: BoundSort[M] | None = None
+        #: Available sort options
+        self.options: dict[str, BoundSort[M]] = {}
+        self.init()
+
+    def init(self) -> None:
+        """Initialize sorting."""
+        query = self.column.table.request.GET.copy()
+        order_field = f"{self.column.table.prefix}order"
+        for name, sort in self.ordering.options.items():
+            query[order_field] = f"{self.column.name}.{name}"
+            self.options[name] = BoundSort(
+                sort=sort,
+                ordering=self,
+                name=name,
+                query_string=query.urlencode(),
+            )
+
+    def order_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
+        """Order a queryset."""
+        if self.current is None:
+            return queryset
+        return queryset.order_by(*self.current.sort.order_by)
+
+    def get_sort_icon(self) -> SortIcon[M]:
+        """Return a sort icon for this column ordering."""
+        return SortIcon(self)

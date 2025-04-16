@@ -9,15 +9,14 @@
 
 """Pagination support widgets."""
 
-from dataclasses import dataclass
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
 
 from django.db.models import Model, QuerySet
-from django.db.models.expressions import OrderBy
 from django.template.context import Context
 
 from debusine.web.views.base import Widget
 from debusine.web.views.table.ordering import (
+    BoundOrdering,
     DateTimeOrdering,
     NumberOrdering,
     OrderBys,
@@ -34,24 +33,6 @@ if TYPE_CHECKING:
 
 
 M = TypeVar("M", bound=Model)
-
-
-@dataclass
-class SortOption:
-    """Describe a sorting option for a column."""
-
-    #: Codename of this sort option
-    name: str
-    #: Icon name
-    icon: str
-    #: User-visible label
-    label: str
-    #: Django ORM order_by expression
-    order_by: tuple[OrderBy, ...]
-    #: URL query string to activate this ordering
-    query_string: str = ""
-    #: Whether this is the current ordering
-    active: bool = False
 
 
 class Column:
@@ -112,11 +93,10 @@ class BoundColumn(Widget, Generic[M]):
         """Store arguments in the Column object for rendering."""
         self.column = column
         self.table = table
-        #: Currently active sort option (if any)
-        self.sort: SortOption | None = None
         #: Available sort options
-        self.sort_options: dict[str, SortOption] = {}
-        self.init_sorting()
+        self.ordering: BoundOrdering[M] | None = None
+        if column.ordering:
+            self.ordering = BoundOrdering(column.ordering, self)
 
     def __str__(self) -> str:
         """Return the column name."""
@@ -125,22 +105,6 @@ class BoundColumn(Widget, Generic[M]):
     def __repr__(self) -> str:
         """Return a debugging representation."""
         return f"BoundColumn({self.name!r})"
-
-    def init_sorting(self) -> None:
-        """Initialize sorting."""
-        if not self.column.ordering:
-            return
-        query = self.table.request.GET.copy()
-        order_field = f"{self.table.prefix}order"
-        for name, sort in self.column.ordering.order_by.items():
-            query[order_field] = f"{self.name}.{name}"
-            self.sort_options[name] = SortOption(
-                name=name,
-                icon=sort.icon,
-                label=sort.label,
-                order_by=sort.order_by,
-                query_string=query.urlencode(),
-            )
 
     @property
     def name(self) -> str:
@@ -154,26 +118,15 @@ class BoundColumn(Widget, Generic[M]):
 
     def order_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
         """Order a queryset."""
-        if self.sort is None:
+        if self.ordering is None:
             return queryset
-        return queryset.order_by(*self.sort.order_by)
+        return self.ordering.order_queryset(queryset)
 
     def get_context_data(self) -> dict[str, Any]:
         """Return context for rendering."""
         ctx: dict[str, Any] = {"column": self}
-        if not self.sort_options:
-            pass
-        elif len(self.sort_options) == 1:
-            if self.sort is None:
-                ctx["shortcut"] = next(iter(self.sort_options.values()))
-        else:
-            # Shortcut to cycle between available sort options
-            cycle = list(self.sort_options.values())
-            if self.sort is None:
-                ctx["shortcut"] = cycle[0]
-            else:
-                current = cycle.index(self.sort)
-                ctx["shortcut"] = cycle[(current + 1) % len(cycle)]
+        if self.ordering:
+            ctx["sort_icon"] = self.ordering.get_sort_icon()
         return ctx
 
     def render(self, context: Context) -> str:

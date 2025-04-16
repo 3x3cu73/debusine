@@ -10,6 +10,7 @@
 """Tests for tabular representation of querysets."""
 
 import abc
+from typing import Any
 from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
@@ -19,7 +20,7 @@ from django.test import RequestFactory
 from debusine.db.models import User
 from debusine.test.django import TestCase
 from debusine.web.views.table import Ordering, Sort, Table
-from debusine.web.views.table.columns import Column
+from debusine.web.views.table.columns import BoundColumn, Column
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -54,6 +55,13 @@ class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
             default_column=default_column,
         )
 
+    def _column(self, name: str, **kwargs: Any) -> BoundColumn[User]:
+        """Return a column from the test table."""
+        table = self._table(**kwargs)
+        col = table.columns[name]
+        self.assertEqual(col.table, table)
+        return col
+
 
 class TableTests(TableTestCase):
     """Tests for :py:class:`Table`."""
@@ -86,9 +94,10 @@ class TableTests(TableTestCase):
         table = self._table(table_class=_Table)
         self.assertEqual(list(table.columns.keys()), ["user"])
         col = table.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(col.name, "user")
         self.assertEqual(col.title, "User")
-        self.assertEqual(list(col.sort_options.keys()), ["asc", "desc"])
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
     def test_declarative_aliased(self) -> None:
         """Test declarative column definition with an aliased name."""
@@ -102,9 +111,10 @@ class TableTests(TableTestCase):
         table = self._table(table_class=_Table)
         self.assertEqual(list(table.columns.keys()), ["type"])
         col = table.columns["type"]
+        assert col.ordering is not None
         self.assertEqual(col.name, "type")
         self.assertEqual(col.title, "Type")
-        self.assertEqual(list(col.sort_options.keys()), ["asc", "desc"])
+        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
     def test_declarative_inherited(self) -> None:
         """Test declarative column inherited from base classes."""
@@ -156,16 +166,18 @@ class TableTests(TableTestCase):
         t = self._table()
         col_user = t.columns["user"]
         col_email = t.columns["email"]
+        assert col_user.ordering is not None
+        assert col_email.ordering is not None
 
         for order, exp_col, exp_sort in (
-            ("user", col_user, col_user.sort_options["asc"]),
-            ("-user", col_user, col_user.sort_options["desc"]),
-            ("user.asc", col_user, col_user.sort_options["asc"]),
-            ("user.desc", col_user, col_user.sort_options["desc"]),
-            ("email", col_email, col_email.sort_options["asc"]),
-            ("-email", col_email, col_email.sort_options["desc"]),
-            ("email.asc", col_email, col_email.sort_options["asc"]),
-            ("email.desc", col_email, col_email.sort_options["desc"]),
+            ("user", col_user, col_user.ordering.options["asc"]),
+            ("-user", col_user, col_user.ordering.options["desc"]),
+            ("user.asc", col_user, col_user.ordering.options["asc"]),
+            ("user.desc", col_user, col_user.ordering.options["desc"]),
+            ("email", col_email, col_email.ordering.options["asc"]),
+            ("-email", col_email, col_email.ordering.options["desc"]),
+            ("email.asc", col_email, col_email.ordering.options["asc"]),
+            ("email.desc", col_email, col_email.ordering.options["desc"]),
             ("foo", None, None),
             ("-foo", None, None),
             ("foo.asc", None, None),
@@ -189,13 +201,14 @@ class TableTests(TableTestCase):
 
         t = self._table(table_class=_Table)
         col_user = t.columns["user"]
+        assert col_user.ordering is not None
 
         for order, exp_col, exp_sort in (
-            ("user", col_user, col_user.sort_options["test"]),
+            ("user", col_user, col_user.ordering.options["test"]),
             ("-user", None, None),
             ("user.asc", None, None),
             ("user.desc", None, None),
-            ("user.test", col_user, col_user.sort_options["test"]),
+            ("user.test", col_user, col_user.ordering.options["test"]),
         ):
             with self.subTest(order=order):
                 col, sort = t._resolve_order(order)
@@ -206,9 +219,10 @@ class TableTests(TableTestCase):
         """Test with default ordering."""
         t = self._table()
         col = t.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(t.default_column, "user")
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(
             t.rows, list(User.objects.order_by("username"))
         )
@@ -217,36 +231,40 @@ class TableTests(TableTestCase):
         """Test default ordering set in constructor."""
         t = self._table(default_column="email")
         col = t.columns["email"]
+        assert col.ordering is not None
         self.assertEqual(t.default_column, "email")
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(t.rows, list(User.objects.order_by("email")))
 
     def test_default_column_in_constructor_desc(self) -> None:
         """Test default ordering set in constructor, descending."""
         t = self._table(default_column="-email")
         col = t.columns["email"]
+        assert col.ordering is not None
         self.assertEqual(t.default_column, "-email")
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["desc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["desc"])
         self.assertQuerySetEqual(t.rows, list(User.objects.order_by("-email")))
 
     def test_default_column_in_constructor_explicit_asc(self) -> None:
         """Test default ordering set in constructor, explicit ascending."""
         t = self._table(default_column="email.asc")
         col = t.columns["email"]
+        assert col.ordering is not None
         self.assertEqual(t.default_column, "email.asc")
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(t.rows, list(User.objects.order_by("email")))
 
     def test_default_column_in_constructor_explicit_desc(self) -> None:
         """Test default ordering set in constructor, explicit descending."""
         t = self._table(default_column="user.asc")
         col = t.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(t.default_column, "user.asc")
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(
             t.rows, list(User.objects.order_by("username"))
         )
@@ -255,8 +273,9 @@ class TableTests(TableTestCase):
         """An invalid column in query string defaults to default ordering."""
         t = self._table(order="does-not-exist")
         col = t.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(
             t.rows, list(User.objects.order_by("username"))
         )
@@ -265,8 +284,9 @@ class TableTests(TableTestCase):
         """An invalid column in query string defaults to default ordering."""
         t = self._table(order="user:foo")
         col = t.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
         self.assertQuerySetEqual(
             t.rows, list(User.objects.order_by("username"))
         )
@@ -275,20 +295,23 @@ class TableTests(TableTestCase):
         """The columns that are not selected have sort set to None."""
         t = self._table(order="user")
         col = t.columns["user"]
-        self.assertEqual(col.sort, col.sort_options["asc"])
+        assert col.ordering is not None
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
 
     def test_select_column_not_current(self) -> None:
         """The columns that are not selected have sort set to None."""
         t = self._table(order="user")
         col = t.columns["email"]
-        self.assertIsNone(col.sort)
+        assert col.ordering is not None
+        self.assertIsNone(col.ordering.current)
 
     def test_order_by_no_ordering_column(self) -> None:
         """Selecting a non-orderable column falls back to default."""
         t = self._table(order="test")
         col = t.columns["user"]
+        assert col.ordering is not None
         self.assertEqual(t.current_column, col)
-        self.assertEqual(t.current_column.sort, col.sort_options["asc"])
+        self.assertEqual(col.ordering.current, col.ordering.options["asc"])
 
     def test_missing_default_column(self) -> None:
         """Test with no default ordering."""

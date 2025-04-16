@@ -1,19 +1,10 @@
+{% load debusine %}
 <div class="d-flex align-items-center h-100">
     <div class="me-1 h-100 align-middle">{{ column.title }}</div>
-    {% if column.sort %}
-        {% if shortcut %}
-            <a href="?{{ shortcut.query_string }}" class="btn btn-sm active"><i class="bi bi-{{ column.sort.icon }}"
-   title="{{ column.sort.label }} → {{ shortcut.label }}"></i></a>
-        {% else %}
-            <span class="btn btn-sm active"><i class="bi bi-{{ column.sort.icon }}" title="{{ column.sort.label }}"></i></span>
-        {% endif %}
-    {% else %}
-        {% if shortcut %}
-            <a href="?{{ shortcut.query_string }}" class="btn btn-sm"><i class="bi bi-{{ shortcut.icon }}" title="{{ shortcut.label }}"></i></a>
-        {% else %}
-        {% endif %}
+    {% if sort_icon %}
+        {% widget sort_icon %}
     {% endif %}
-    {% if column.sort_options %}
+    {% if column.ordering %}
         <div class="dropdown">
             <button class="btn btn-sm dropdown-toggle dropdown-toggle-split"
                     type="button"
@@ -22,7 +13,7 @@
                 <span class="visually-hidden">Toggle Dropdown</span>
             </button>
             <ul class="dropdown-menu">
-                {% for o in column.sort_options.values %}
+                {% for o in column.ordering.options.values %}
                     <li>
                         <a class="dropdown-item{% if o.active %} active{% endif %}"
                            href="?{{ o.query_string }}"

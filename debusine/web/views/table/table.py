@@ -16,7 +16,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest
 
-from debusine.web.views.table.columns import BoundColumn, Column, SortOption
+from debusine.web.views.table.columns import BoundColumn, Column
+from debusine.web.views.table.ordering import BoundSort
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -112,47 +113,20 @@ class Table(Generic[M]):
                 " and not set in init()"
             )
 
-        self._init_current_column()
-
-    def _resolve_order(
-        self, order: str
-    ) -> tuple[BoundColumn[M], SortOption] | tuple[None, None]:
-        """Resolve an order string from query string or default_column."""
-        if order.startswith("-"):
-            if col := self.columns.get(order[1:]):
-                if col.sort_options and (sort := col.sort_options.get("desc")):
-                    return col, sort
-        elif "." not in order:
-            if col := self.columns.get(order):
-                if col.sort_options:
-                    return col, next(iter(col.sort_options.values()))
-        else:
-            colname, sortname = order.split(".", 1)
-            if col := self.columns.get(colname):
-                if col.sort_options and (
-                    sort := col.sort_options.get(sortname)
-                ):
-                    return col, sort
-        return None, None
-
-    def _init_current_column(self) -> None:
-        """
-        Get the current ordering as (column_name, sort_name).
-
-        Use self.default_column if none is provided by query string.
-        """
         if order := self.request.GET.get(f"{self.prefix}order"):
             col, sort = self._resolve_order(order)
             if col is not None and sort is not None:
+                assert col.ordering is not None
                 sort.active = True
-                col.sort = sort
+                col.ordering.current = sort
                 self.current_column = col
                 return
 
         col, sort = self._resolve_order(self.default_column)
         if col is not None and sort is not None:
+            assert col.ordering is not None
             sort.active = True
-            col.sort = sort
+            col.ordering.current = sort
             self.current_column = col
             return
 
@@ -160,6 +134,27 @@ class Table(Generic[M]):
             f"default_column {self.default_column!r}"
             " does not match available columns and sort types"
         )
+
+    def _resolve_order(
+        self, order: str
+    ) -> tuple[BoundColumn[M], BoundSort[M]] | tuple[None, None]:
+        """Resolve an order string from query string or default_column."""
+        if order.startswith("-"):
+            if col := self.columns.get(order[1:]):
+                if col.ordering and (sort := col.ordering.options.get("desc")):
+                    return col, sort
+        elif "." not in order:
+            if col := self.columns.get(order):
+                if col.ordering:
+                    return col, next(iter(col.ordering.options.values()))
+        else:
+            colname, sortname = order.split(".", 1)
+            if col := self.columns.get(colname):
+                if col.ordering and (
+                    sort := col.ordering.options.get(sortname)
+                ):
+                    return col, sort
+        return None, None
 
     def __getitem__(self, name: str) -> BoundColumn[M]:
         """Get a column by name."""
