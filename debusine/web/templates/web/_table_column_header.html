@@ -14,11 +14,7 @@
             </button>
             <ul class="dropdown-menu">
                 {% for o in column.ordering.options.values %}
-                    <li>
-                        <a class="dropdown-item{% if o.active %} active{% endif %}"
-                           href="?{{ o.query_string }}"
-                           {% if o.active %}aria-current="true"{% endif %}><i class="bi bi-{{ o.icon }}"></i> {{ o.label }}</a>
-                    </li>
+                    <li>{% widget o %}</li>
                 {% endfor %}
             </ul>
         </div>

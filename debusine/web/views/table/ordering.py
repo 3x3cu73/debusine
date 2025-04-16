@@ -24,6 +24,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F, Model, QuerySet
 from django.db.models.expressions import OrderBy
 from django.template.context import Context
+from django.utils.html import format_html
 
 from debusine.web.views.base import Widget
 
@@ -171,7 +172,7 @@ class DateTimeOrdering(Ordering):
         )
 
 
-class BoundSort(Generic[M]):
+class BoundSort(Widget, Generic[M]):
     """Instantiated sorting action."""
 
     def __init__(
@@ -204,6 +205,18 @@ class BoundSort(Generic[M]):
     def icon(self) -> str:
         """Icon representing the ordering."""
         return self.sort.icon
+
+    def render(self, context: Context) -> str:  # noqa: U100
+        """Render the ordering as a menu entry."""
+        return format_html(
+            "<a class='dropdown-item{active}' href='?{query_string}'"
+            "{aria_current}><i class='bi bi-{icon}'></i> {label}</a>",
+            label=self.label,
+            icon=self.icon,
+            query_string=self.query_string,
+            active=" active" if self.active else "",
+            aria_current="aria-current='true'" if self.active else "",
+        )
 
 
 class SortIcon(Widget, Generic[M]):
