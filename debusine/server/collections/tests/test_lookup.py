@@ -34,7 +34,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.collections import CollectionManagerInterface
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import (
     LookupResult,
@@ -1038,15 +1037,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
             self.assertIsInstance(value, LookupSingle)
             return Q(data__package=value)
 
-        with (
-            mock.patch.dict(
-                CollectionManagerInterface.MANAGERS,
-                {CollectionCategory.TEST: TestManager},
-            ),
-            mock.patch.object(
-                TestManager, "do_lookup_filter", side_effect=do_lookup_filter
-            ) as mock_do_lookup_filter,
-        ):
+        with mock.patch.object(
+            TestManager, "do_lookup_filter", side_effect=do_lookup_filter
+        ) as mock_do_lookup_filter:
             self.assert_lookup_equal(
                 {
                     "collection": f"collection@{CollectionCategory.TEST}",
