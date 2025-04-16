@@ -73,7 +73,7 @@ output in the workflow's internal collection for use by later tasks:
 
 * an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
 
-  * ``prefix``: ``signed-source/``
+  * ``prefix``: ``signed-source|``
   * ``input.source_artifact``: the output of the previous task, from the
     workflow's internal collection
   * ``input.extra_binary_artifacts``: the subset of the lookup in this
