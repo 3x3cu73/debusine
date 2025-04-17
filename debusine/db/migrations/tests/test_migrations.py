@@ -36,8 +36,6 @@ from debusine.db.models import (
     SYSTEM_USER_NAME,
     User,
     WorkRequest,
-    default_file_store,
-    default_workspace,
 )
 from debusine.db.models.collections import (
     _CollectionItemTypes,
@@ -66,8 +64,30 @@ def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
         connection.check_constraints()
 
 
+LATEST_IRREVERSIBLE_MIGRATION = [("db", "0013_expiration_delay")]
+
+
 class MigrationTests(TestCase):
     """Test migrations."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        # It seems to be faster to apply most of the migrations forwards
+        # rather than backwards.  Migrate back as far as we can before
+        # running this test suite.
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(LATEST_IRREVERSIBLE_MIGRATION)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDownClass()
 
     @staticmethod
     def get_test_user_for_apps(apps: StateApps) -> User:
@@ -89,7 +109,15 @@ class MigrationTests(TestCase):
 
     def test_default_store_created(self) -> None:
         """Assert Default FileStore has been created."""
-        default_file_store = FileStore.default()
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(LATEST_IRREVERSIBLE_MIGRATION)
+        apps = executor.loader.project_state(LATEST_IRREVERSIBLE_MIGRATION).apps
+
+        default_file_store = apps.get_model("db", "FileStore").objects.get(
+            name=DEFAULT_FILE_STORE_NAME
+        )
 
         self.assertEqual(
             default_file_store.backend, FileStore.BackendChoices.LOCAL
@@ -99,9 +127,23 @@ class MigrationTests(TestCase):
 
     def test_system_workspace_created(self) -> None:
         """Assert System Workspace has been created."""
-        workspace = default_workspace()
+        migrate_to = [("db", "0120_scope_file_stores_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_to)
+        apps = executor.loader.project_state(migrate_to).apps
+
+        workspace = apps.get_model("db", "Workspace").objects.get(
+            scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE,
+        )
+        default_file_store = apps.get_model("db", "FileStore").objects.get(
+            name=DEFAULT_FILE_STORE_NAME
+        )
         self.assertQuerySetEqual(
-            workspace.scope.file_stores.all(), [default_file_store()]
+            workspace.scope.file_stores.all(), [default_file_store]
         )
 
     def test_artifact_underscore_names(self) -> None:
