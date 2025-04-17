@@ -76,7 +76,7 @@ development is happening on a clear schedule.
 You can see the funded milestones and their progress directly in the
 `Debusine project on Salsa <https://salsa.debian.org/freexian-team/debusine/-/milestones>`_
 
-.. _STF: https://www.sovereign.tech/en
+.. _STF: https://www.sovereign.tech/
 
 Learn more
 ----------
