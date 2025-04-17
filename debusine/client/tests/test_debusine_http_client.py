@@ -12,12 +12,18 @@
 import json
 from collections import deque
 from importlib.metadata import version
+from io import BytesIO
 from itertools import count
 from typing import Any
 from unittest import mock, skipIf
 
 import requests
 import responses
+
+# Exported from top-level urllib3 module in >= 2.0.0, but that isn't in
+# bookworm.
+from urllib3.response import HTTPHeaderDict  # type: ignore[attr-defined]
+from urllib3.response import HTTPResponse
 
 from debusine.client import exceptions
 from debusine.client.debusine_http_client import DebusineHttpClient
@@ -484,6 +490,37 @@ class DebusineHttpClientTests(TestCase):
             self.assert_token_key_included_in_all_requests(self.token)
             assert responses.calls[0].request.body is not None
             self.assertEqual(json.loads(responses.calls[0].request.body), data)
+
+    @responses.activate
+    def test_api_request_ok_no_content_type(self) -> None:
+        """_api_request() handles a 200 response with no Content-Type."""
+
+        class EmptyResponse(responses.BaseResponse):
+            """A response without even a Content-Type."""
+
+            def get_response(
+                self, request: requests.PreparedRequest
+            ) -> HTTPResponse:
+                headers = HTTPHeaderDict()
+                body = BytesIO()
+                # See comments in responses._form_response for the mypy
+                # suppressions here.
+                orig_response = HTTPResponse(
+                    body=body,
+                    msg=headers,  # type: ignore[arg-type]
+                )
+                return HTTPResponse(
+                    status=requests.codes.ok,
+                    body=body,
+                    headers=headers,
+                    original_response=orig_response,  # type: ignore[arg-type]
+                    request_method=request.method,
+                )
+
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        responses.add(EmptyResponse("PUT", self.api_url))
+
+        debusine_client._api_request("PUT", self.api_url, None)
 
     @responses.activate
     def test_debusine_error_details_combinations_everything(self) -> None:
