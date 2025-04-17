@@ -213,6 +213,19 @@ class WorkerManager(models.Manager["Worker"]):
                 registered_at=timezone.now(),
             )
 
+    def mark_all_disconnected(self) -> None:
+        """
+        Mark all non-Celery workers as disconnected.
+
+        When debusine-server starts, depending on how it exited, workers
+        might still be registered as connected in the database.  To avoid
+        confusion, mark them as disconnected until they explicitly connect
+        again.
+        """
+        Worker.objects.connected().exclude(
+            worker_type=WorkerType.CELERY
+        ).update(connected_at=None)
+
 
 class Worker(models.Model):
     """Database model of a worker."""
