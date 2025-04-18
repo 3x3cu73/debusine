@@ -2,9 +2,9 @@
 <table class="table table-sm" id="collection-item-list">
     <thead>
         <tr>
-            <th>{% widget paginator.columns.category %}</th>
-            <th>{% widget paginator.columns.name %}</th>
-            <th>{% widget paginator.columns.created_at %}</th>
+            <th>{% widget paginator.table.columns.category %}</th>
+            <th>{% widget paginator.table.columns.name %}</th>
+            <th>{% widget paginator.table.columns.created_at %}</th>
             <th>Details</th>
         </tr>
     </thead>
@@ -37,7 +37,7 @@
     </tbody>
     <tfoot>
         <tr>
-            <td colspan="3">{% widget pagination.page_navigation %}</td>
+            <td colspan="3">{% widget paginator.page_navigation %}</td>
         </tr>
     </tfoot>
 </table>
