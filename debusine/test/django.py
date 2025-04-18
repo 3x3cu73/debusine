@@ -34,6 +34,7 @@ from unittest import mock
 from unittest.util import safe_repr
 
 import django.test
+import lxml
 import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -41,6 +42,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
+from rest_framework import status
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Token, User, WorkRequest, Workspace
@@ -262,6 +264,24 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         sid = transaction.savepoint()
         yield sid
         transaction.savepoint_rollback(sid)
+
+    def assertResponseHTML(
+        self,
+        response: TestResponseType,
+        status_code: int = status.HTTP_200_OK,
+        content_type: str = "text/html; charset=utf-8",
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Check that the response is valid HTML.
+
+        :param response: the Django response to check
+        :param status_code: expected status code
+        :param content_type: expected content type
+        :returns: the parsed HTML contents
+        """
+        self.assertEqual(response.status_code, status_code)
+        self.assertEqual(response.headers["Content-Type"], content_type)
+        return self.assertHTMLValid(response.content)
 
     def assertResponse400(
         self, response: "_MonkeyPatchedWSGIResponse", error: str

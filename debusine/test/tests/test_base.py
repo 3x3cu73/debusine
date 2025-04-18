@@ -12,7 +12,9 @@
 import logging
 import os
 from configparser import ConfigParser
+from datetime import datetime, timezone
 
+import lxml
 import requests
 import responses
 
@@ -230,3 +232,124 @@ class TestCaseTests(TestCase):
             ):
                 logging.warning('Unrelated message')
                 raise SystemExit(3)
+
+    def test_invalid_html(self) -> None:
+        """Test warnings on invalid HTML."""
+        content = b"<!DOCTYPE html><html><does-not-exist></html>"
+        with self.assertRaisesRegex(
+            AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+        ):
+            self.assertHTMLValid(content)
+
+        content = b"<!DOCTYPE html><html"
+        with self.assertRaisesRegex(
+            AssertionError,
+            r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
+        ):
+            self.assertHTMLValid(content)
+
+    def test_assert_has_element(self) -> None:
+        """Test that assertHasElement works as expected."""
+        tree = lxml.objectify.fromstring("<p><b>this</b> is a <b>test</b></p>")
+
+        p = self.assertHasElement(tree, "//p")
+        self.assertTextContentEqual(p, "this is a test")
+
+        with self.assertRaisesRegex(AssertionError, "'//i' not found in tree"):
+            self.assertHasElement(tree, "//i")
+        with self.assertRaisesRegex(
+            AssertionError, "'//b' matched 2 elements instead of one"
+        ):
+            self.assertHasElement(tree, "//b")
+
+    def test_assertDatetimeContentEqual(self) -> None:
+        """Test :py:meth:`assertDatetimeContentEqual`."""
+        tree = self.assertHTMLValid(
+            "<p>created on <b>2025-01-01 12:30</b> at lunchtime</p>"
+        )
+        self.assertDatetimeContentEqual(
+            tree.xpath("//b")[0],
+            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+        )
+
+    def test_assertDatetimeContentEqual_anywhere(self) -> None:
+        """Test :py:meth:`assertDatetimeContentEqual`."""
+        tree = self.assertHTMLValid(
+            "<p>created on <b>2025-01-01 12:30</b> at lunchtime</p>"
+        )
+        self.assertDatetimeContentEqual(
+            tree.xpath("//p")[0],
+            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            anywhere=True,
+        )
+
+    def test_assertDatetimeContentEqualNoDatetime(self) -> None:
+        """Test :py:meth:`assertDatetimeContentEqual` with no datetime."""
+        tree = self.assertHTMLValid("<ul><li>none</li></ul>")
+        with self.assertRaisesRegex(
+            self.failureException,
+            r"text content 'none' does not contain"
+            r" a YYYY-MM-DD HH:MM datetime",
+        ):
+            self.assertDatetimeContentEqual(
+                tree.xpath("//ul")[0],
+                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            )
+
+    def test_assertDatetimeContentEqualDifferentDatetime(self) -> None:
+        """Test :py:meth:`assertDatetimeContentEqual` with another datetime."""
+        tree = self.assertHTMLValid("<ul><li>2025-01-01 12:31</li></ul>")
+        with self.assertRaisesRegex(
+            self.failureException,
+            r"datetime.datetime\(2025, 1, 1, 12, 31, tzinfo=\S+\)"
+            r" != datetime.datetime\(2025, 1, 1, 12, 30, tzinfo=\S+\)",
+        ):
+            self.assertDatetimeContentEqual(
+                tree.xpath("//ul")[0],
+                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            )
+
+    def test_assertDatetimeContentEqualIgnoreSeconds(self) -> None:
+        """:py:meth:`assertDatetimeContentEqual` ignores seconds."""
+        tree = self.assertHTMLValid("<ul><li>2025-01-01 12:30</li></ul>")
+        for expected in (
+            datetime(2025, 1, 1, 12, 30, 0, tzinfo=timezone.utc),
+            datetime(2025, 1, 1, 12, 30, 1, tzinfo=timezone.utc),
+            datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=timezone.utc),
+            datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=timezone.utc),
+        ):
+            with self.subTest(expected=expected):
+                self.assertDatetimeContentEqual(tree.xpath("//ul")[0], expected)
+
+    def test_assertYAMLContentEqual(self) -> None:
+        """Test :py:meth:`assertYAMLContentEqual`."""
+        from debusine.web.views.view_utils import format_yaml
+
+        for data in (
+            None,
+            42,
+            "test",
+            [],
+            {},
+            [1, 2, 3],
+            ["one", "two", "three"],
+            {1: "one", "two": 2},
+        ):
+            with self.subTest(data=data):
+                html = format_yaml(data)
+                tree = self.assertHTMLValid(html)
+                self.assertYAMLContentEqual(tree, data)
+
+    def test_assertYAMLContentEqualBadYAML(self) -> None:
+        """Test :py:meth:`assertYAMLContentEqual` with bad YAML."""
+        for text in (
+            "[",
+            "{",
+        ):
+            with self.subTest(text=text):
+                tree = self.assertHTMLValid(f"<pre>{text}</pre>")
+                with self.assertRaisesRegex(
+                    self.failureException,
+                    r"node text .+ does not parse as YAML",
+                ):
+                    self.assertYAMLContentEqual(tree, {})

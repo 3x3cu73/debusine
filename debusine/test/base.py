@@ -11,20 +11,27 @@
 
 import contextlib
 import hashlib
+import io
 import os
+import re
 import shutil
 import tempfile
 import textwrap
 import unittest
 from collections.abc import Generator
 from configparser import ConfigParser
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 from unittest import mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
+import lxml
+import lxml.etree
+import lxml.objectify
 import responses
+import yaml
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.artifacts.models import DebianSourcePackage
@@ -410,3 +417,134 @@ class TestCase(unittest.TestCase):
                 'Version': version,
             },
         )
+
+    # LXML does not seem to know about HTML5 structural tags
+    re_lxml_false_positive_tags = re.compile(
+        r"Tag (?:nav|footer|header|article) invalid"
+    )
+
+    def _filter_parser_error_log(
+        self, error_log: lxml.etree._ListErrorLog
+    ) -> list[str]:
+        """Filter lxml parser error log for known false positives."""
+        # _LogEntry documentation:
+        # https://lxml.de/apidoc/lxml.etree.html#lxml.etree._LogEntry
+        Domains = lxml.etree.ErrorDomains
+
+        errors: list[str] = []
+        for error in error_log:
+            match (error.domain, error.type_name):
+                case Domains.HTML, "HTML_UNKNOWN_TAG":
+                    if self.re_lxml_false_positive_tags.match(error.message):
+                        continue
+                    # Without this pass, python coverage is currently unable to
+                    # detect that code does flow through here
+                    pass
+
+            errors.append(f"{error.line}:{error.type_name}:{error.message}")
+        return errors
+
+    def assertHTMLValid(
+        self, content: str | bytes
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Parse ``content`` as HTML and ensure it is valid.
+
+        Returns the parsed tree.
+        """
+        if isinstance(content, str):
+            content = content.encode()
+            parser = lxml.etree.HTMLParser(
+                remove_blank_text=True, encoding="utf8"
+            )
+        else:
+            parser = lxml.etree.HTMLParser(remove_blank_text=True)
+        parser.set_element_class_lookup(
+            lxml.objectify.ObjectifyElementClassLookup()
+        )
+        with io.BytesIO(content) as fd:
+            tree = lxml.etree.parse(fd, parser)
+        errors = self._filter_parser_error_log(parser.error_log)
+        self.assertEqual(errors, [])
+        return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
+
+    def assertHasElement(
+        self, tree: lxml.objectify.ObjectifiedElement, xpath: str
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Ensure that the tree has strictly one matching element.
+
+        :param tree: tree to search
+        :param xpath: XPath query to match
+        :returns: resulting element
+        """
+        el = tree.xpath(xpath)
+        if not el:
+            self.fail(f"{xpath!r} not found in tree")
+        if len(el) > 1:
+            self.fail(f"{xpath!r} matched {len(el)} elements instead of one")
+        assert isinstance(el[0], lxml.objectify.ObjectifiedElement)
+        return el[0]
+
+    def get_node_text_normalized(
+        self, node: lxml.objectify.ObjectifiedElement
+    ) -> str:
+        """Get the node text contents, with spaces normalized."""
+        # itertext will iterate on whitespace-only blocks, so it needs two
+        # passes: one to reconstruct the text, and one to normalise whitespace
+        sample = "".join(node.itertext())
+        return " ".join(sample.strip().split())
+
+    def assertTextContentEqual(
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        text: str,
+    ) -> None:
+        """
+        Ensure that node.text matches the given text.
+
+        Both expected and actual text are normalised so that consecutive
+        whitespace and newlines become a single space, to simplify dealing with
+        the way HTML collapses whitespace.
+        """
+        sample = self.get_node_text_normalized(node)
+        text = " ".join(text.strip().split())
+        self.assertEqual(sample, text)
+
+    def assertDatetimeContentEqual(
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        dt: datetime,
+        anywhere: bool = False,
+    ) -> None:
+        """
+        Ensure the row contains a datetime matching the given one.
+
+        Text surrounding the datetime value is ignored.
+        """
+        text = self.get_node_text_normalized(node)
+        regex = r"\d+-\d+-\d+ \d+:\d+"
+        if not anywhere:
+            regex = f"^{regex}$"
+
+        if not (m := re.search(regex, text)):
+            self.fail(
+                f"text content {text!r} does not contain"
+                " a YYYY-MM-DD HH:MM datetime"
+            )
+        actual = datetime.strptime(m.group(), "%Y-%m-%d %H:%M").replace(
+            tzinfo=timezone.utc
+        )
+        expected = dt.replace(second=0, microsecond=0)
+        self.assertEqual(actual, expected)
+
+    def assertYAMLContentEqual(
+        self, node: lxml.objectify.ObjectifiedElement, data: Any
+    ) -> None:
+        """Ensure that the node contents match yaml-formatted data."""
+        encoded = "".join(node.itertext())
+        try:
+            actual = yaml.safe_load(encoded)
+        except yaml.parser.ParserError as e:
+            self.fail(f"node text {encoded!r} does not parse as YAML: {e}")
+        self.assertEqual(actual, data)
