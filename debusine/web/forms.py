@@ -449,7 +449,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
 
 @ui_prototype
-class CollectionSearchForm(Form):
+class CollectionSearchForm(BootstrapMixin, Form):
     """Form for collection search fields."""
 
     category = ChoiceField(required=False)
