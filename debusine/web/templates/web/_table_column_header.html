@@ -1,0 +1,26 @@
+{% load debusine %}
+<div class="d-flex align-items-center h-100">
+    <div class="me-1 h-100 align-middle">{{ column.title }}</div>
+    {% if sort_icon %}
+        {% widget sort_icon %}
+    {% endif %}
+    {% if column.ordering %}
+        <div class="dropdown">
+            <button class="btn btn-sm dropdown-toggle dropdown-toggle-split"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                <span class="visually-hidden">Toggle Dropdown</span>
+            </button>
+            <ul class="dropdown-menu">
+                {% for o in column.ordering.options.values %}
+                    <li>
+                        <a class="dropdown-item{% if o.active %} active{% endif %}"
+                           href="?{{ o.query_string }}"
+                           {% if o.active %}aria-current="true"{% endif %}><i class="bi bi-{{ o.icon }}"></i> {{ o.label }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+</div>

@@ -16,7 +16,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest
 
-from debusine.web.views.table.columns import BoundColumn, Column, ColumnState
+from debusine.web.views.table.columns import BoundColumn, Column
+from debusine.web.views.table.ordering import BoundSort
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -79,7 +80,9 @@ class Table(Generic[M]):
                        this if you paginate multiple object lists in the same
                        page)
         :param default_column: name of the default column to use for sorting.
-                               Prefix with '-' to make it descending.
+                               Prefix with '-' to make it descending. Use
+                               ``colname.sortname`` to specify the sort option
+                               by name.
         """
         self.request = request
         self.object_list = object_list
@@ -110,42 +113,48 @@ class Table(Generic[M]):
                 " and not set in init()"
             )
 
-        self._init_current_column()
+        if order := self.request.GET.get(f"{self.prefix}order"):
+            col, sort = self._resolve_order(order)
+            if col is not None and sort is not None:
+                assert col.ordering is not None
+                sort.active = True
+                col.ordering.current = sort
+                self.current_column = col
+                return
 
-    def _init_current_column(self) -> None:
-        """
-        Set self.current_column.
-
-        User selection from query string has precedence. Missing that,
-        self.default_column is used.
-        """
-        # Try setting from query string
-        if (
-            (column_name := self.request.GET.get(f"{self.prefix}order"))
-            and (column := self.columns.get(column_name))
-            and column.has_ordering()
-        ):
-            ascending = self.request.GET.get(f"{self.prefix}asc", "1") != "0"
-            column.state = (
-                ColumnState.ASCENDING if ascending else ColumnState.DESCENDING
-            )
-            self.current_column = column
+        col, sort = self._resolve_order(self.default_column)
+        if col is not None and sort is not None:
+            assert col.ordering is not None
+            sort.active = True
+            col.ordering.current = sort
+            self.current_column = col
             return
 
-        # Fall back to self.default_column
-        if self.default_column.startswith("-"):
-            state = ColumnState.DESCENDING
-            column_name = self.default_column[1:]
+        raise ImproperlyConfigured(
+            f"default_column {self.default_column!r}"
+            " does not match available columns and sort types"
+        )
+
+    def _resolve_order(
+        self, order: str
+    ) -> tuple[BoundColumn[M], BoundSort[M]] | tuple[None, None]:
+        """Resolve an order string from query string or default_column."""
+        if order.startswith("-"):
+            if col := self.columns.get(order[1:]):
+                if col.ordering and (sort := col.ordering.options.get("desc")):
+                    return col, sort
+        elif "." not in order:
+            if col := self.columns.get(order):
+                if col.ordering:
+                    return col, next(iter(col.ordering.options.values()))
         else:
-            state = ColumnState.ASCENDING
-            column_name = self.default_column
-        if (column := self.columns.get(column_name)) is None:
-            raise ImproperlyConfigured(
-                f"default_column {self.default_column!r} is not"
-                " a valid column name"
-            )
-        column.state = state
-        self.current_column = column
+            colname, sortname = order.split(".", 1)
+            if col := self.columns.get(colname):
+                if col.ordering and (
+                    sort := col.ordering.options.get(sortname)
+                ):
+                    return col, sort
+        return None, None
 
     def __getitem__(self, name: str) -> BoundColumn[M]:
         """Get a column by name."""

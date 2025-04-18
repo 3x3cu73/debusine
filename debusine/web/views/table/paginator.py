@@ -17,6 +17,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
 from django.template.context import Context
 
+from debusine.web.views.base import Widget
 from debusine.web.views.table.page_navigation import PageNavigation
 
 if TYPE_CHECKING:
@@ -44,7 +45,7 @@ else:
 M = TypeVar("M", bound=Model)
 
 
-class Paginator(PaginatorBase[M], Generic[M]):
+class Paginator(Widget, PaginatorBase[M], Generic[M]):
     """Pagination handling via widgets."""
 
     def __init__(

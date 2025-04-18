@@ -280,7 +280,7 @@ class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
     def test_get_ordering_descending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "-name"."""
         response = self.client.get(
-            reverse("workers:list"), {"order": "name", "asc": "0"}
+            reverse("workers:list"), {"order": "name.desc"}
         )
         self.assertTableEntries(
             response, ["c-signing", "b-celery", "a-external"]

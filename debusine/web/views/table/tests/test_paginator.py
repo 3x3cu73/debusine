@@ -72,15 +72,7 @@ class PaginatorTests(TableTestCase):
             table = self._table()
             table.template_name = "test.html"
             p = table.get_paginator(per_page=42)
-
-            template = engines["django"].from_string(
-                "{% load debusine %}{% widget widget %}"
-            )
-            setattr(template, "engine", engines["django"])
-            # Set DEBUG=True to have render raise exceptions instead of logging
-            # them
-            with override_settings(DEBUG=True):
-                rendered = template.render({"widget": p})
+            rendered = self.render_widget(p)
             self.assertEqual(rendered, "42")
 
     def test_render_without_template_name(self) -> None:

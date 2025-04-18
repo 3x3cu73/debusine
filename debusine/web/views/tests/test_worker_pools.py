@@ -104,28 +104,28 @@ class WorkerPoolsListViewOrderingTests(ViewTestMixin, TestCase):
     def test_name_ascending(self) -> None:
         """Sort by name ascending."""
         response = self.client.get(
-            reverse("worker-pools:list"), {"order": "name", "asc": "1"}
+            reverse("worker-pools:list"), {"order": "name"}
         )
         self.assertTableEntries(response, ["first", "second"])
 
     def test_name_descending(self) -> None:
         """Sort by name descending."""
         response = self.client.get(
-            reverse("worker-pools:list"), {"order": "name", "asc": "0"}
+            reverse("worker-pools:list"), {"order": "name.desc"}
         )
         self.assertTableEntries(response, ["second", "first"])
 
     def test_workers_ascending(self) -> None:
         """Sort by workers ascending."""
         response = self.client.get(
-            reverse("worker-pools:list"), {"order": "workers", "asc": "1"}
+            reverse("worker-pools:list"), {"order": "workers"}
         )
         self.assertTableEntries(response, ["second", "first"])
 
     def test_workers_descending(self) -> None:
         """Sort by workers descending."""
         response = self.client.get(
-            reverse("worker-pools:list"), {"order": "workers", "asc": "0"}
+            reverse("worker-pools:list"), {"order": "workers.desc"}
         )
         self.assertTableEntries(response, ["first", "second"])
 

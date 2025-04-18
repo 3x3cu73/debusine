@@ -21,7 +21,8 @@ import lxml.objectify
 import yaml
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
-from django.test import RequestFactory
+from django.template import engines
+from django.test import RequestFactory, override_settings
 from django.urls import resolve, reverse
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
@@ -37,6 +38,7 @@ from debusine.test.django import (
     TestResponseType,
     override_permission,
 )
+from debusine.web.views.base import Widget
 from debusine.web.web_utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
@@ -526,6 +528,17 @@ class ViewTestMixin(BaseDjangoTestCase):
     ) -> None:
         """Check that the page navbar has no "Plumbing" drop down."""
         self.assertFalse(tree.xpath("//a[@id='navbar-plumbing-actions']"))
+
+    def render_widget(self, widget: Widget) -> str:
+        """Render a widget."""
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget widget %}"
+        )
+        setattr(template, "engine", engines["django"])
+        # Set DEBUG=True to have render raise exceptions instead of logging
+        # them
+        with override_settings(DEBUG=True):
+            return template.render({"widget": widget})
 
 
 def html_check_icon(value: bool) -> str:

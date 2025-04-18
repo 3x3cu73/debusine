@@ -1,0 +1,12 @@
+{% if current %}
+    {% if next %}
+        <a href="?{{ next.query_string }}" class="btn btn-sm active"><i class="bi bi-{{ current.icon }}"
+   title="{{ current.label }} → {{ next.label }}"></i></a>
+    {% else %}
+        <span class="btn btn-sm active"><i class="bi bi-{{ current.icon }}" title="{{ current.label }}"></i></span>
+    {% endif %}
+{% else %}
+    {% if next %}
+        <a href="?{{ next.query_string }}" class="btn btn-sm"><i class="bi bi-{{ next.icon }}" title="{{ next.label }}"></i></a>
+    {% endif %}
+{% endif %}
