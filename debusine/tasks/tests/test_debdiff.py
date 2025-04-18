@@ -510,6 +510,15 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
         # Used to verify the relations
         self.task._source_artifacts_ids = [1]
+        binary_artifact_id_1 = 10
+        binary_artifact_id_2 = 11
+        self.task.dynamic_data = DebDiffDynamicData(
+            environment_id=1,
+            input_binary_artifacts_ids=[
+                [binary_artifact_id_1],
+                [binary_artifact_id_2],
+            ],
+        )
 
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
@@ -549,11 +558,19 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
         # Debusine mock relation_create expected calls
         relation_create_calls = []
+
         for uploaded_artifact, source_artifact_id in itertools.product(
             uploaded_artifacts, self.task._source_artifacts_ids
         ):
             relation_create_calls.append(
                 call(uploaded_artifact.id, source_artifact_id, "relates-to")
+            )
+
+        for uploaded_artifact, binary_artifact_id in itertools.product(
+            uploaded_artifacts, [binary_artifact_id_1, binary_artifact_id_2]
+        ):
+            relation_create_calls.append(
+                call(uploaded_artifact.id, binary_artifact_id, "relates-to")
             )
 
         # Assert that the artifacts were uploaded and relations created
