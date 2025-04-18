@@ -143,5 +143,5 @@ based on its own task data:
 
 .. todo::
 
-    Not implemented: ``enable_check_installability``, ``check_installability_suite``,
-    ``enable_reverse_dependencies_autopkgtest`` and ``reverse_dependencies_autopkgtest_suite``.
+    Not implemented: ``enable_check_installability`` and
+    ``check_installability_suite``.

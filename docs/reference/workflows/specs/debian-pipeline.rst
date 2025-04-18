@@ -74,6 +74,11 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     piuparts tasks
   * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
 
+  * ``enable_debdiff`` (boolean, defaults to False): whether to generate
+    debdiff for source and binary packages, comparing the supplied source
+    package and the built binary packages against the packages available in the
+    distribution identified by ``vendor`` and ``codename``.
+
   * ``enable_make_signed_source`` (boolean, defaults to False): whether to
     sign the contents of builds and make a signed source package
   * ``make_signed_source_purpose`` (string, required only if
@@ -193,9 +198,8 @@ sub-workflow <workflow-make-signed-source>` and the first work request in
 the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
 
 .. todo::
-    Not implemented: ``enable_check_installability``,
-    ``check_installability_suite``, ``enable_reverse_dependencies_autopkgtest``,
-    ``reverse_dependencies_autopkgtest_suite`` and ``enable_confirmation``.
+    Not implemented: `enable_debdiff`, ``enable_check_installability``,
+    ``check_installability_suite`` and ``enable_confirmation``.
     See the relevant blueprints for :ref:`task installability <task-check-installability>`,
     :ref:`reverse dependencies autopkgtest <workflow-reverse-dependencies-autopkgtest>` or
     :ref:`enable confirmation <task-confirm>`.

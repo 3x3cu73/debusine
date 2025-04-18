@@ -9,10 +9,12 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data
 
-  * ``source_artifacts`` (optional): a list with two elements.
-    Each of type (:ref:`lookup-single`): source artifact pointing to a source package.
-  * ``binary_artifacts:`` (optional): a list with two elements.
-    Each of type (:ref:`lookup-multiple`): binary artifact pointing to binary packages.
+  * ``source_artifacts`` (optional): a list with two elements (original, new).
+    Each element is a :ref:`lookup-single` pointing to an artifact of
+    category ``debian:source-package``.
+  * ``binary_artifacts:`` (optional): a list with two elements (original, new).
+    Each element is a :ref:`lookup-multiple` pointing to artifacts of
+    category ``debian:upload``.
 
 The task computes dynamic metadata as:
 
@@ -22,10 +24,17 @@ The task computes dynamic metadata as:
 
 .. note::
 
-  Note that exactly one of `source_artifacts` or `binary_artifacts` is required.
+  Note that exactly one of ``source_artifacts`` or ``binary_artifacts`` is required.
 
 * ``extra_flags`` (optional): a list of flags to be passed to the debdiff command, such as ``--nocontrol`` or ``--diffstat``.
   If an unsupported flag is passed then the request will fail.
+
+* ``environment`` (:ref:`lookup-single` with default category
+  ``debian:environments``, required): artifact that will be used to run
+  ``debdiff`` (it will be installed if necessary).
+
+* ``host_architecture`` (required): the architecture that we want to run
+  ``debdiff``.
 
 The ``debdiff`` output will be provided as a new artifact of category ``debian:debdiff``, described in the :ref:`artifacts reference <artifact-debdiff>`.
 
