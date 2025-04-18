@@ -448,7 +448,11 @@ class TestCase(unittest.TestCase):
         self, content: str | bytes
     ) -> lxml.objectify.ObjectifiedElement:
         """
-        Parse ``content`` as HTML and ensure it is valid.
+        Parse the response contents as HTML and checks contents.
+
+        Assert:
+        - HTML parses without errors
+        - No "debusine-widget-errors" in the contents
 
         Returns the parsed tree.
         """
@@ -466,6 +470,13 @@ class TestCase(unittest.TestCase):
             tree = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
         self.assertEqual(errors, [])
+
+        # Assert that no "debusine-widget-error" is displayed. It appears
+        # if a widget has an error
+        self.assertEqual(
+            tree.xpath('//*[@data-role="debusine-widget-error"]'), []
+        )
+
         return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
 
     def assertHasElement(
