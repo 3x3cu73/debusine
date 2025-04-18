@@ -143,6 +143,8 @@ Signing tasks
 workers. They typically interact with secret keys that required to perform
 the requested operation.
 
+.. _task-type-wait:
+
 Wait tasks
 ==========
 
