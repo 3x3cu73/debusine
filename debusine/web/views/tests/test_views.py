@@ -232,7 +232,8 @@ class WidgetTests(TestCase):
             with self.assertLogs("debusine.web") as log:
                 self.assertRegex(
                     template_debusine.widget(Context(), _TestWidget()),
-                    "<span class='[^']+'>.+UTC: .+failed to render</span>$",
+                    "<span data-role='debusine-widget-error' "
+                    "class='[^']+'>.+UTC: .+failed to render</span>$",
                 )
             self.assertIn("failed to render", log.output[0].split("\n")[0])
 

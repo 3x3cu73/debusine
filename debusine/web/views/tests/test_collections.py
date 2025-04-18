@@ -332,6 +332,12 @@ class CollectionSearchViewTests(CollectionViewsTestsBase):
         """Test collection search view."""
         response = self.client.get(self.trixie.get_absolute_url_search())
         tree = self.assertResponseHTML(response)
+
+        # Assert that no debusine-widget-error is displayed
+        self.assertEqual(
+            tree.xpath('//*[@data-role="debusine-widget-error"]'), []
+        )
+
         table = self.assertHasElement(
             tree, "//table[@id='collection-item-list']"
         )
