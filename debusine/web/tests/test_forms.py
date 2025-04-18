@@ -77,6 +77,9 @@ class BootstrapMixinForm(BootstrapMixin, forms.Form):
     date_field = forms.DateField(
         widget=forms.DateInput(attrs={"class": existing_class})
     )
+    boolean_field = forms.BooleanField(
+        widget=forms.CheckboxInput(attrs={"class": existing_class})
+    )
 
 
 class BootstrapMixinTests(TestCase):
@@ -152,6 +155,16 @@ class BootstrapMixinTests(TestCase):
         )
         self.assertEqual(
             date_widget_class, f"{BootstrapMixinForm.existing_class}"
+        )
+
+    def test_booleanfield_bootstrap_class(self) -> None:
+        """Test BooleanField has form-check-input."""
+        boolean_widget_class = self.form.fields[
+            "boolean_field"
+        ].widget.attrs.get("class")
+        self.assertEqual(
+            boolean_widget_class,
+            f"{BootstrapMixinForm.existing_class} form-check-input",
         )
 
     def test_asterisk_set_if_required(self) -> None:

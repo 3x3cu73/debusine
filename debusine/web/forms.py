@@ -149,6 +149,8 @@ class BootstrapMixin:
             bootstrap_class = "form-select"
         elif isinstance(field, (CharField, FileField, DateTimeField)):
             bootstrap_class = "form-control"
+        elif isinstance(field, BooleanField):
+            bootstrap_class = "form-check-input"
 
         if bootstrap_class and bootstrap_class not in existing_class.split():
             field.widget.attrs["class"] = (
