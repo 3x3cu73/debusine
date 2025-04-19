@@ -9,11 +9,14 @@
 
 """debusine list view paginators."""
 
+from django.db.models import Q
+
 from debusine.db.models import CollectionItem, WorkRequest, Worker, WorkerPool
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import (
     Column,
     DateTimeColumn,
+    FilterSelectOne,
     FilterText,
     NumberColumn,
     Ordering,
@@ -60,57 +63,6 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
     default_column = "-date"
 
 
-# class NoPoolFilter(FilterToggle[Worker]):
-#    """Filter static workers only."""
-#
-#    template_name = "web/_worker-table-static-filter.html"
-#
-#    def __init__(self) -> None:
-#        """Initialize with a query."""
-#        super().__init__(name="_static")
-#        self.query = Q(worker_pool__isnull=True)
-#
-#    def get_query(self) -> Q:
-#        """Return the query for this filter."""
-#        return self.query
-#
-#
-# class PoolFilter(FilterToggle[Worker]):
-#    """Filter by worker pool."""
-#
-#    template_name = "web/_worker-table-pool-filter.html"
-#
-#    def __init__(self, pk: int, name: str) -> None:
-#        """Initialize with a query."""
-#        super().__init__(name=name)
-#        self.query = Q(worker_pool__id=pk)
-#
-#    def get_query(self) -> Q:
-#        """Return the query for this filter."""
-#        return self.query
-#
-#
-# class WorkerStatusFilter(FilterToggle[Worker]):
-#    """Filter by status."""
-#
-#    template_name = "web/_worker-table-status-filter.html"
-#
-#    def __init__(self, name: str, query: Q) -> None:
-#        """Initialize with a query."""
-#        super().__init__(name=name)
-#        self.query = query
-#
-#    def get_context_data(self) -> dict[str, Any]:
-#        """Add the status name to render."""
-#        ctx = super().get_context_data()
-#        ctx["status"] = self.name
-#        return ctx
-#
-#    def get_query(self) -> Q:
-#        """Return the query for this filter."""
-#        return self.query
-
-
 class WorkerTable(Table[Worker]):
     """Table set up for Worker."""
 
@@ -121,56 +73,57 @@ class WorkerTable(Table[Worker]):
     status = StringColumn("Status")
 
     filter_name = FilterText("Name", field="name")
-    filter_test = FilterText("Test", field="name")
+    filter_pool = FilterSelectOne("Worker pool", field="pool")
+    filter_status = FilterSelectOne("Status", field="status")
 
     template_name = "web/_worker-list.html"
     default_column = "name"
 
     def init(self) -> None:
+        """Add filter options based on database contents."""
         super().init()
-        # pool = self.columns["pool"]
-        # pool.filters.add("_", NoPoolFilter())
-        # for pk, name in (
-        #     WorkerPool.objects.filter(worker__in=self.queryset)
-        #     .distinct()
-        #     .values_list("id", "name")
-        # ):
-        #     pool.filters.add(name, PoolFilter(pk))
 
-        # status = self.columns["status"]
-        # status.filters.add(
-        #     "disabled",
-        #     WorkerStatusFilter(Q(token__isnull=True) | Q(token__enabled=False)),
-        # )
-        # status.filters.add(
-        #     "disconnected",
-        #     WorkerStatusFilter(
-        #         Q(token__enabled=True, connected_at__isnull=True)
-        #     ),
-        # )
-        # status.filters.add(
-        #     "running",
-        #     WorkerStatusFilter(
-        #         Q(
-        #             token__enabled=True,
-        #             connected_at__isnull=False,
-        #             assigned_work_requests__status=(
-        #                 WorkRequest.Statuses.RUNNING
-        #             ),
-        #         )
-        #     ),
-        # )
-        # status.filters.add(
-        #     "idle",
-        #     WorkerStatusFilter(
-        #         Q(token__enabled=True, connected_at__isnull=False)
-        #         & ~Q(
-        #             assigned_work_requests__status=(
-        #                 WorkRequest.Statuses.RUNNING
-        #             ),
-        #         ),
-        #     ),
-        # )
+        # Add options to worker pool filter
+        self.filters["pool"].add_option(
+            "_none", "Static workers", Q(worker_pool__isnull=True)
+        )
+        for pk, name in (
+            WorkerPool.objects.filter(worker__in=self.queryset)
+            .distinct()
+            .values_list("id", "name")
+        ):
+            self.filters["pool"].add_option(
+                name=str(pk), label=name, query=Q(worker_pool__id=pk)
+            )
+
+        # Add options to status filter
+        self.filters["status"].add_option(
+            "disabled",
+            "Disabled",
+            Q(token__isnull=True) | Q(token__enabled=False),
+        )
+        self.filters["status"].add_option(
+            "disconnected",
+            "Disconnected",
+            Q(token__enabled=True, connected_at__isnull=True),
+        )
+        self.filters["status"].add_option(
+            "running",
+            "Running",
+            Q(
+                token__enabled=True,
+                connected_at__isnull=False,
+                assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
+            ),
+        )
+        self.filters["status"].add_option(
+            "idle",
+            "Idle",
+            Q(token__enabled=True, connected_at__isnull=False)
+            & ~Q(
+                assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
+            ),
+        )
 
 
 class WorkerPoolTable(Table[WorkerPool]):

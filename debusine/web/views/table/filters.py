@@ -12,9 +12,10 @@
 import abc
 from collections.abc import Collection
 from functools import cached_property
-from typing import Any, Generic, TYPE_CHECKING, TypeVar
+from typing import Any, Generic, NamedTuple, TYPE_CHECKING, TypeVar
 
-from django.db.models import Model, QuerySet
+from django.core.exceptions import ImproperlyConfigured
+from django.db.models import Model, Q, QuerySet
 from django.http import QueryDict
 from django.template.context import Context
 
@@ -28,12 +29,104 @@ if TYPE_CHECKING:
 M = TypeVar("M", bound=Model)
 
 
+class BoundFilter(Widget, Generic[M]):
+    """A Filter bound to a table."""
+
+    def __init__(
+        self,
+        filter_: "Filter",
+        filters: "Filters[M]",
+    ) -> None:
+        """Build from filter and table filters definition."""
+        self.filter = filter_
+        self.filters = filters
+        self.filter_prefix = self.get_filter_prefix()
+        self.value: str = (
+            self.filters.table.request.GET.get(self.filter_prefix) or ""
+        )
+        self.active: bool = self.value != ""
+
+        # Set up sq_remove
+        base_args = QueryDict(mutable=True)
+        base_arglist: list[tuple[str, str]] = []
+        for key, values in self.filters.table.request.GET.lists():
+            if key.startswith(self.filter_prefix):
+                continue
+            base_args.setlist(key, values)
+            for value in values:
+                base_arglist.append((key, value))
+        #: Query string to remove this filter
+        self.qs_remove = base_args.urlencode()
+        #: Form arguments for all aspects of this table except this filter
+        self.base_filter_args = base_arglist
+
+    def get_filter_prefix(self) -> str:
+        """Compute the filter prefix."""
+        return self.filters.filter_prefix + self.name
+
+    @property
+    def name(self) -> str:
+        """Return the filter name."""
+        return self.filter.name
+
+    @property
+    def label(self) -> str:
+        """Return the filter label."""
+        return self.filter.label
+
+    @property
+    def icon(self) -> str | None:
+        """Return the filter icon, if defined."""
+        return self.filter.icon
+
+    def format_value(self) -> str:
+        """Return a pretty printed value."""
+        if not self.value:
+            return ""
+        if isinstance(self.value, Collection):
+            return ", ".join(self.value)
+        return str(self.value)
+
+    def add_option(
+        self,
+        name: str,  # noqa: U100
+        label: str,  # noqa: U100
+        query: Q,  # noqa: U100
+        icon: str | None = None,  # noqa: U100
+    ) -> None:
+        """Add an option to the selection list."""
+        raise ImproperlyConfigured(
+            "add_option called on a field that does not support options."
+        )
+
+    def filter_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
+        """Filter the queryset."""
+        return self.filter.filter_queryset(queryset, self.value)
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Get context for widget rendering."""
+        ctx = {
+            "filter": self,
+        }
+        return ctx
+
+    def render(self, context: Context) -> str:
+        """Render the filter as widget."""
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            self.filter.template_name
+        )
+        with context.update(self.get_context_data()):
+            return template.render(context)
+
+
 class Filter(Attribute, abc.ABC):
     """A way of filtering a table."""
 
     label: str
     icon: str | None
     template_name: str
+    bound_class: type[BoundFilter[Any]] = BoundFilter[Any]
 
     def __init__(
         self,
@@ -80,96 +173,82 @@ class FilterText(Filter):
     def filter_queryset(
         self, queryset: QuerySet[M, M], value: str
     ) -> QuerySet[M, M]:
-        """Return unprefixed query string arguments to activate this filter."""
+        """Filter a queryset."""
         return queryset.filter(**{f"{self.field}__contains": value})
 
 
-# class FilterToggle(Filter[M]):
-#     """Filter that can be turned on or off."""
-#
-#     def is_current(self) -> bool:
-#         """Check if this field is currently active."""
-#         return self.request.GET.get(self.arg_filter, "0") == "1"
-#
-#     @cached_property
-#     def query_toggle(self) -> str:
-#         """Return the query string to toggle this filter."""
-#         if self.current:
-#             return self.query_base
-#         else:
-#             query = self.request.GET.copy()
-#             query[self.arg_filter] = "1"
-#             return query.urlencode()
+class SelectOption(NamedTuple):
+    """One option in a select/multiselect filter."""
 
-# TODO: checkbox (use select2 for input?)
-# TODO: radio buttons (or use a select for input?)
+    name: str
+    label: str
+    query: Q
+    icon: str | None = None
 
 
-class BoundFilter(Widget, Generic[M]):
-    """A Filter bound to a table."""
+class BoundFilterSelectOne(BoundFilter[M]):
+    """Filter specialization handling a set of selectable values."""
 
     def __init__(
         self,
-        filter_: Filter,
+        filter_: "FilterSelectOne",
         filters: "Filters[M]",
     ) -> None:
         """Build from filter and table filters definition."""
-        self.filter = filter_
-        self.filters = filters
-        self.filter_prefix = filters.filter_prefix + self.name
-        self.value: str = (
-            self.filters.table.request.GET.get(self.filter_prefix) or ""
-        )
-        self.active: bool = self.value != ""
+        super().__init__(filter_, filters)
+        self.options: dict[str, SelectOption] = {}
+        for option in filter_.options:
+            self.add(option)
 
-        # Set up sq_remove
-        base_args = QueryDict(mutable=True)
-        base_arglist: list[tuple[str, str]] = []
-        for key, values in self.filters.table.request.GET.lists():
-            if key.startswith(self.filter_prefix):
-                continue
-            base_args.setlist(key, values)
-            for value in values:
-                base_arglist.append((key, value))
-        #: Query string to remove this filter
-        self.qs_remove = base_args.urlencode()
-        #: Form arguments for all aspects of this table except this filter
-        self.base_filter_args = base_arglist
+    def add(self, option: SelectOption) -> None:
+        """Add an option to the selection list."""
+        self.options[option.name] = option
 
-    @property
-    def name(self) -> str:
-        """Return the filter name."""
-        return self.filter.name
-
-    @property
-    def label(self) -> str:
-        """Return the filter label."""
-        return self.filter.label
-
-    @property
-    def icon(self) -> str | None:
-        """Return the filter icon, if defined."""
-        return self.filter.icon
+    def add_option(
+        self, name: str, label: str, query: Q, icon: str | None = None
+    ) -> None:
+        """Add an option to the selection list."""
+        self.add(SelectOption(name=name, label=label, query=query, icon=icon))
 
     def filter_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
         """Filter the queryset."""
-        return self.filter.filter_queryset(queryset, self.value)
+        if option := self.options.get(self.value):
+            return queryset.filter(option.query)
+        else:
+            return queryset
 
-    def get_context_data(self) -> dict[str, Any]:
-        """Get context for widget rendering."""
-        ctx = {
-            "filter": self,
-        }
-        return ctx
 
-    def render(self, context: Context) -> str:
-        """Render the filter as widget."""
-        assert context.template is not None
-        template = context.template.engine.get_template(
-            self.filter.template_name
+class FilterSelectOne(Filter):
+    """Filter selecting one item among a finite set."""
+
+    bound_class = BoundFilterSelectOne
+    template_name = "web/_table_filter_select_one.html"
+
+    #: Options to select from
+    options: Collection[SelectOption]
+
+    def __init__(
+        self,
+        label: str,
+        *,
+        icon: str | None = None,
+        template_name: str | None = None,
+        field: str,
+        options: Collection[SelectOption] = (),
+    ) -> None:
+        """Store filter definition."""
+        super().__init__(label, icon=icon, template_name=template_name)
+        self.field = field
+        self.options = options
+
+    def filter_queryset(
+        self, queryset: QuerySet[M, M], value: str  # noqa: U100
+    ) -> QuerySet[M, M]:
+        """Filter a queryset."""
+        raise ImproperlyConfigured(
+            "FilterSelectOne should have bound_class"
+            " set to a BoundFilterSelectOne"
         )
-        with context.update(self.get_context_data()):
-            return template.render(context)
 
 
 class Filters(Widget, Generic[M]):
@@ -180,8 +259,7 @@ class Filters(Widget, Generic[M]):
     def __init__(self, table: "Table[M]") -> None:
         """Instantiate for the given table."""
         self.table = table
-            "FilterSelectOne should have bound_class"
-            " set to a BoundFilterSelectOne"
+
         #: Prefix for filter query string arguments for this table
         self.filter_prefix: str = f"{self.table.prefix}filter_"
 
@@ -190,7 +268,7 @@ class Filters(Widget, Generic[M]):
 
         #: Instantiate filters defined in the table
         for filter_ in table.filter_definitions.values():
-            self.options[filter_.name] = BoundFilter(filter_, self)
+            self.options[filter_.name] = filter_.bound_class(filter_, self)
 
         # Set up query string related members
         query = QueryDict(mutable=True)
@@ -214,6 +292,10 @@ class Filters(Widget, Generic[M]):
     def available(self) -> Collection[BoundFilter[M]]:
         """Return all available filters."""
         return self.options.values()
+
+    def __getitem__(self, name: str) -> BoundFilter[M]:
+        """Get a filter by name."""
+        return self.options[name]
 
     @cached_property
     def active(self) -> Collection[BoundFilter[M]]:
