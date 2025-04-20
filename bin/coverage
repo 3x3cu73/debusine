@@ -36,6 +36,8 @@ class Target(NamedTuple):
     relpath: Path
     #: Module name
     modname: str
+    #: Include pattern
+    include: str
 
 
 def run(*args, check: bool = True, **env: str) -> subprocess.CompletedProcess:
@@ -67,9 +69,26 @@ def main():
     # Build the list of test/coverage targets
     targets: list[Target] = []
     for path in args.path:
-        relpath = path.absolute().relative_to(top_srcdir)
-        modname = relpath.as_posix().replace("/", ".")
-        targets.append(Target(relpath, modname))
+        path = path.absolute()
+        relpath = path.relative_to(top_srcdir)
+        if path.is_dir():
+            modname = relpath.as_posix().replace("/", ".")
+            targets.append(Target(relpath, modname, f"{relpath}/*"))
+        else:
+            name = relpath.name.removesuffix(".py")
+            testfile = path.parent / "tests" / f"test_{name}.py"
+            testfile_relpath = testfile.relative_to(top_srcdir)
+            if not testfile.exists():
+                raise Fail(
+                    f"{testfile_relpath} not found for"
+                    f" {path.relative_to(top_srcdir)}"
+                )
+            modname = (
+                testfile_relpath.as_posix()
+                .removesuffix(".py")
+                .replace("/", ".")
+            )
+            targets.append(Target(relpath, modname, relpath.as_posix()))
 
     run("python3", "-m", "coverage", "erase")
     for target in targets:
@@ -94,7 +113,7 @@ def main():
     report_args = [
         "--precision=2",
         "--include",
-        ",".join(f"{t.relpath}/*" for t in targets),
+        ",".join(t.include for t in targets),
     ]
     run("python3", "-m", "coverage", "html", *report_args)
     run(
