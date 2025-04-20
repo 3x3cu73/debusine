@@ -45,6 +45,46 @@ else:
 M = TypeVar("M", bound=Model)
 
 
+class TableHead(Widget, Generic[M]):
+    """Render a standard table header."""
+
+    template_name = "web/_table_header.html"
+
+    def __init__(self, table: "Table[M]") -> None:
+        """Build a TableHead widget."""
+        self.table = table
+
+    def render(self, context: Context) -> str:
+        """Render as a widget if template_name is set."""
+        if self.template_name is None:
+            raise ImproperlyConfigured("TableHead.template_name is empty")
+        assert context.template is not None
+        template = context.template.engine.get_template(self.template_name)
+        with context.update({"table": self.table}):
+            return template.render(context)
+
+
+class TableFoot(Widget, Generic[M]):
+    """Render a standard table footer."""
+
+    template_name = "web/_table_footer.html"
+
+    def __init__(self, paginator: "Paginator[M]") -> None:
+        """Build a TableFoot widget."""
+        self.paginator = paginator
+
+    def render(self, context: Context) -> str:
+        """Render as a widget if template_name is set."""
+        if self.template_name is None:
+            raise ImproperlyConfigured("TableFoot.template_name is empty")
+        assert context.template is not None
+        template = context.template.engine.get_template(self.template_name)
+        with context.update(
+            {"paginator": self.paginator, "table": self.paginator.table}
+        ):
+            return template.render(context)
+
+
 class Paginator(Widget, PaginatorBase[M], Generic[M]):
     """Pagination handling via widgets."""
 
@@ -100,6 +140,16 @@ class Paginator(Widget, PaginatorBase[M], Generic[M]):
         """Check if page navigation is needed."""
         return self.num_pages > 1
 
+    @cached_property
+    def thead(self) -> TableHead[M]:
+        """Return a standard <thead> widget."""
+        return TableHead(self.table)
+
+    @cached_property
+    def tfoot(self) -> TableFoot[M]:
+        """Return a standard <tfoot> widget."""
+        return TableFoot(self)
+
     def render(self, context: Context) -> str:
         """Render as a widget if template_name is set."""
         if self.table.template_name is None:
@@ -111,5 +161,5 @@ class Paginator(Widget, PaginatorBase[M], Generic[M]):
         template = context.template.engine.get_template(
             self.table.template_name
         )
-        with context.update({"paginator": self}):
+        with context.update({"paginator": self, "table": self.table}):
             return template.render(context)

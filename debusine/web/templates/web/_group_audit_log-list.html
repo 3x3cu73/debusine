@@ -1,17 +1,6 @@
 {% load debusine %}
 <table class="table table-sm" id="audit-log">
-    <thead>
-        {% if paginator.table.filters %}
-            <tr>
-                <th colspan="3">{% widget paginator.table.filters %}</th>
-            </tr>
-        {% endif %}
-        <tr>
-            <th>{% widget paginator.table.columns.date %}</th>
-            <th>{% widget paginator.table.columns.actor %}</th>
-            <th>{% widget paginator.table.columns.message %}</th>
-        </tr>
-    </thead>
+    {% widget paginator.thead %}
     <tbody>
         {% for a in paginator.page_obj.object_list %}
             <tr>
@@ -21,15 +10,9 @@
             </tr>
         {% empty %}
             <tr>
-                <td colspan="3">There are no rows to show matching the current filter</td>
+                <td colspan="{{ table.columns|length }}">There are no rows to show matching the current filter</td>
             </tr>
         {% endfor %}
     </tbody>
-    {% if paginator.has_page_navigation %}
-        <tfoot>
-            <tr>
-                <td colspan="3">{% widget paginator.page_navigation %}</td>
-            </tr>
-        </tfoot>
-    {% endif %}
+    {% widget paginator.tfoot %}
 </table>

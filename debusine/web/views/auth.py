@@ -43,7 +43,11 @@ from debusine.web.views.base import (
     UpdateViewBase,
 )
 from debusine.web.views.table import TableMixin
-from debusine.web.views.tables import GroupAuditLogTable, GroupMembershipTable
+from debusine.web.views.tables import (
+    GroupAuditLogTable,
+    GroupMembershipAdminTable,
+    GroupMembershipTable,
+)
 
 
 class LoginView(BaseUIView, auth_views.LoginView):
@@ -371,14 +375,19 @@ class GroupDetailView(
             **kwargs,
         )
 
-        ctx["members"] = GroupMembershipTable(
+        ctx["can_manage"] = can_manage = self.object.can_manage(
+            context.require_user()
+        )
+
+        table_class = (
+            GroupMembershipAdminTable if can_manage else GroupMembershipTable
+        )
+        ctx["members"] = table_class(
             request=self.request,
             object_list=GroupMembership.objects.filter(
                 group=self.object
             ).select_related("user"),
         ).get_paginator(per_page=10)
-
-        ctx["can_manage"] = self.object.can_manage(context.require_user())
 
         audit_log = self.object.audit_log.order_by(
             "-created_at"

@@ -51,12 +51,15 @@ class WorkerPoolListViewTests(ViewTestMixin, TestCase):
         # Enabled
         self.assertTextContentEqual(table.tbody.tr[0].td[1], "yes")
         self.assertTextContentEqual(table.tbody.tr[1].td[1], "yes")
+        # Instance-wide
+        self.assertTextContentEqual(table.tbody.tr[0].td[2], "yes")
+        self.assertTextContentEqual(table.tbody.tr[1].td[2], "yes")
         # Ephemeral
-        self.assertTextContentEqual(table.tbody.tr[0].td[2], "no")
-        self.assertTextContentEqual(table.tbody.tr[1].td[2], "no")
+        self.assertTextContentEqual(table.tbody.tr[0].td[3], "no")
+        self.assertTextContentEqual(table.tbody.tr[1].td[3], "no")
         # Workers
-        self.assertTextContentEqual(table.tbody.tr[0].td[3], "1")
-        self.assertTextContentEqual(table.tbody.tr[1].td[3], "2")
+        self.assertTextContentEqual(table.tbody.tr[0].td[4], "1")
+        self.assertTextContentEqual(table.tbody.tr[1].td[4], "2")
 
         self.assertFalse(tree.xpath("//p[@id='worker_pool-list-empty']"))
 

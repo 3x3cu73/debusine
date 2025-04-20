@@ -26,7 +26,7 @@ from debusine.web.views.table import (
 
 
 class GroupMembershipTable(Table[GroupMembership]):
-    """Table set up for Group."""
+    """Table set up for GroupMembership."""
 
     name = StringColumn(
         "Name",
@@ -44,6 +44,12 @@ class GroupMembershipTable(Table[GroupMembership]):
 
     template_name = "web/_group_membership-list.html"
     default_column = "role"
+
+
+class GroupMembershipAdminTable(GroupMembershipTable):
+    """GroupMembership table with an Actions column."""
+
+    actions = Column("Actions")
 
 
 class GroupAuditLogTable(Table[GroupAuditLog]):

@@ -1,20 +1,6 @@
 {% load debusine %}
 <table class="table table-sm" id="work_request-list">
-    <thead>
-        {% if paginator.table.filters %}
-            <tr>
-                <th colspan="6">{% widget paginator.table.filters %}</th>
-            </tr>
-        {% endif %}
-        <tr>
-            <th>{% widget paginator.table.columns.id %}</th>
-            <th>{% widget paginator.table.columns.created_at %}</th>
-            <th>{% widget paginator.table.columns.task_type %}</th>
-            <th>{% widget paginator.table.columns.task_name %}</th>
-            <th>{% widget paginator.table.columns.status %}</th>
-            <th>{% widget paginator.table.columns.result %}</th>
-        </tr>
-    </thead>
+    {% widget paginator.thead %}
     <tbody>
         {% for work_request in paginator.page_obj.object_list %}
             <tr>
@@ -29,15 +15,9 @@
             </tr>
         {% empty %}
             <tr>
-                <td colspan="6">There are no rows to show matching the current filter</td>
+                <td colspan="{{ table.columns|length }}">There are no rows to show matching the current filter</td>
             </tr>
         {% endfor %}
     </tbody>
-    {% if paginator.has_page_navigation %}
-        <tfoot>
-            <tr>
-                <td colspan="6">{% widget paginator.page_navigation %}</td>
-            </tr>
-        </tfoot>
-    {% endif %}
+    {% widget paginator.tfoot %}
 </table>

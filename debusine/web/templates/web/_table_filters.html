@@ -5,8 +5,8 @@
                 type="button"
                 data-bs-toggle="dropdown"
                 aria-expanded="false">
+            {% if not filters.active %}Table filters{% endif %}
             <i class="bi bi-funnel" title="Add filter"></i>
-            {% if not filters.active %}Filter by…{% endif %}
         </button>
         <ul class="dropdown-menu" id="filters-list-{{ f.filter_prefix }}">
             {% for f in filters.available %}

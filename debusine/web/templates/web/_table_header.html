@@ -1,0 +1,13 @@
+{% load debusine %}
+<thead>
+    {% if table.filters %}
+        <tr>
+            <th colspan="{{ table.columns|length }}">{% widget table.filters %}</th>
+        </tr>
+    {% endif %}
+    <tr>
+        {% for column in table.columns.values %}
+            <th>{% widget column %}</th>
+        {% endfor %}
+    </tr>
+</thead>
