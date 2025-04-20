@@ -26,12 +26,11 @@ class Migration(migrations.Migration):
                 help_text='Synced from FileStore.instance_wide; do not update directly',
             ),
         ),
-        # https://github.com/AmbitionEng/django-pgtrigger/pull/200
-        pgtrigger.migrations.AddTrigger(  # type: ignore[no-untyped-call]
+        pgtrigger.migrations.AddTrigger(
             model_name='filestore',
-            trigger=pgtrigger.compiler.Trigger(  # type: ignore[no-untyped-call]
+            trigger=pgtrigger.compiler.Trigger(
                 name='db_filestore_sync_instance_wide',
-                sql=pgtrigger.compiler.UpsertTriggerSql(  # type: ignore[no-untyped-call]
+                sql=pgtrigger.compiler.UpsertTriggerSql(
                     func='UPDATE db_filestoreinscope SET file_store_instance_wide = NEW.instance_wide WHERE db_filestoreinscope.file_store_id = NEW.id AND db_filestoreinscope.file_store_instance_wide != NEW.instance_wide; RETURN NEW;',
                     hash='7dfd74c5dbb675f55873e1fa249285a172869cf3',
                     operation='INSERT OR UPDATE',
@@ -41,11 +40,11 @@ class Migration(migrations.Migration):
                 ),
             ),
         ),
-        pgtrigger.migrations.AddTrigger(  # type: ignore[no-untyped-call]
+        pgtrigger.migrations.AddTrigger(
             model_name='filestoreinscope',
-            trigger=pgtrigger.compiler.Trigger(  # type: ignore[no-untyped-call]
+            trigger=pgtrigger.compiler.Trigger(
                 name='db_filestoreinscope_sync_instance_wide',
-                sql=pgtrigger.compiler.UpsertTriggerSql(  # type: ignore[no-untyped-call]
+                sql=pgtrigger.compiler.UpsertTriggerSql(
                     func='NEW.file_store_instance_wide = (SELECT db_filestore.instance_wide FROM db_filestore WHERE db_filestore.id = NEW.file_store_id); RETURN NEW;',
                     hash='04b1ed9053b9e9ea2cf78d10850742c925eeae66',
                     operation='INSERT OR UPDATE',
