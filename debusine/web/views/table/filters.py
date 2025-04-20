@@ -41,12 +41,12 @@ class BoundFilter(Widget, Generic[M]):
         self.filter = filter_
         self.filters = filters
         self.filter_prefix = self.get_filter_prefix()
-        self.value: str = (
+        self.value: Any = (
             self.filters.table.request.GET.get(self.filter_prefix) or ""
         )
         self.active: bool = self.value != ""
 
-        # Set up sq_remove
+        # Set up qs_remove
         base_args = QueryDict(mutable=True)
         base_arglist: list[tuple[str, str]] = []
         for key, values in self.filters.table.request.GET.lists():
@@ -81,11 +81,15 @@ class BoundFilter(Widget, Generic[M]):
 
     def format_value(self) -> str:
         """Return a pretty printed value."""
-        if not self.value:
-            return ""
-        if isinstance(self.value, Collection):
-            return ", ".join(self.value)
-        return str(self.value)
+        match self.value:
+            case None:
+                return ""
+            case str():
+                return self.value
+            case Collection():
+                return ", ".join(self.value)
+            case _:
+                return str(self.value)
 
     def add_option(
         self,
@@ -268,7 +272,7 @@ class Filters(Widget, Generic[M]):
 
         #: Instantiate filters defined in the table
         for filter_ in table.filter_definitions.values():
-            self.options[filter_.name] = filter_.bound_class(filter_, self)
+            self.add(filter_)
 
         # Set up query string related members
         query = QueryDict(mutable=True)
@@ -304,7 +308,7 @@ class Filters(Widget, Generic[M]):
 
     def add(self, filter_: Filter) -> None:
         """Add a new filter."""
-        self.options[filter_.name] = BoundFilter(filter_, self)
+        self.options[filter_.name] = filter_.bound_class(filter_, self)
 
     def filter_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
         """Filter the queryset using the active filters."""

@@ -19,8 +19,8 @@ from django.test import RequestFactory
 
 from debusine.db.models import User
 from debusine.test.django import TestCase
-from debusine.web.views.table import Ordering, Sort, Table
-from debusine.web.views.table.columns import BoundColumn, Column
+from debusine.web.views.table import Column, FilterText, Ordering, Sort, Table
+from debusine.web.views.table.columns import BoundColumn
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -160,6 +160,48 @@ class TableTests(TableTestCase):
         self.assertEqual(
             list(_Derived.column_definitions), ["name", "status", "email"]
         )
+
+    def test_declarative_filter(self) -> None:
+        """Test declarative table filters."""
+
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_user = FilterText("User", field="username")
+            default_column = "user"
+
+        self.assertEqual(list(_Table.filter_definitions.keys()), ["user"])
+
+        table = self._table(table_class=_Table)
+        self.assertEqual(list(table.filters.options.keys()), ["user"])
+        flt = table.filters.options["user"]
+        self.assertEqual(flt.name, "user")
+        self.assertEqual(flt.label, "User")
+
+    def test_declarative_filter_prefix(self) -> None:
+        """Declarative filter members must start with ``filter_``."""
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"f_user = FilterText\(…\): assigned name"
+            r" does not start with 'filter_'",
+        ):
+
+            class _Table(Table[User]):
+                user = Column("User", ordering="username")
+                f_user = FilterText("User", field="username")
+                default_column = "user"
+
+    def test_mandate_queryset(self) -> None:
+        """Table needs a QuerySet for object_list."""
+        table_class = self.get_table_class()
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"Table cannot work with an object_list of class list,"
+            r" only with QuerySets",
+        ):
+            table_class(
+                request=RequestFactory().get("/"),
+                object_list=list(User.objects.all()),
+            )
 
     def test_resolve_order(self) -> None:
         """Test _resolve_order."""

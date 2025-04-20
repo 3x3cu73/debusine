@@ -56,8 +56,6 @@ class TableHead(Widget, Generic[M]):
 
     def render(self, context: Context) -> str:
         """Render as a widget if template_name is set."""
-        if self.template_name is None:
-            raise ImproperlyConfigured("TableHead.template_name is empty")
         assert context.template is not None
         template = context.template.engine.get_template(self.template_name)
         with context.update({"table": self.table}):
@@ -75,8 +73,6 @@ class TableFoot(Widget, Generic[M]):
 
     def render(self, context: Context) -> str:
         """Render as a widget if template_name is set."""
-        if self.template_name is None:
-            raise ImproperlyConfigured("TableFoot.template_name is empty")
         assert context.template is not None
         template = context.template.engine.get_template(self.template_name)
         with context.update(

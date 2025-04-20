@@ -91,7 +91,8 @@ class Table(Generic[M]):
             if prefix is not None:
                 if not name.startswith(prefix):
                     raise ImproperlyConfigured(
-                        f"{attr_class} member does not start with {prefix!r}"
+                        f"{name} = {member.__class__.__name__}(…):"
+                        f" assigned name does not start with {prefix!r}"
                     )
                 name = name.removeprefix(prefix)
 
@@ -145,7 +146,8 @@ class Table(Generic[M]):
 
         if not isinstance(object_list, QuerySet):
             raise ImproperlyConfigured(
-                f"Table cannot work with {object_list.__class__},"
+                "Table cannot work with an object_list"
+                f" of class {object_list.__class__.__name__},"
                 " only with QuerySets"
             )
         #: Queryset to filter
@@ -230,10 +232,6 @@ class Table(Generic[M]):
                 ):
                     return col, sort
         return None, None
-
-    def __getitem__(self, name: str) -> BoundColumn[M]:
-        """Get a column by name."""
-        return self.columns[name]
 
     def get_paginator(
         self,
