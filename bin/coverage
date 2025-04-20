@@ -1,0 +1,119 @@
+#!/usr/bin/python3
+#
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Run coverage testing on a subset of Debusine's code."""
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+from rich.console import Console
+
+console = Console()
+top_srcdir = Path(sys.argv[0]).parent.parent.absolute()
+
+
+class Fail(Exception):
+    """There was an error in the script."""
+
+
+class Target(NamedTuple):
+    """Test target."""
+
+    #: Path relative to top_srcdir
+    relpath: Path
+    #: Module name
+    modname: str
+
+
+def run(*args, check: bool = True, **env: str) -> subprocess.CompletedProcess:
+    """Run a command."""
+    kwargs: dict[str, str] = {}
+    if env:
+        run_env = dict(os.environ)
+        run_env.update(env)
+        kwargs["env"] = run_env
+
+    console.print(shlex.join(args), markup=False, style="green")
+    return subprocess.run(args, cwd=top_srcdir, check=check, **kwargs)
+
+
+def main():
+    """Run coverage testing on a subset of Debusine's code."""
+    parser = argparse.ArgumentParser(
+        description="Run coverage testing on a subset of Debusine's code."
+    )
+    parser.add_argument(
+        "path",
+        type=Path,
+        nargs="+",
+        action="store",
+        help="code path to test for coverage",
+    )
+    args = parser.parse_args()
+
+    # Build the list of test/coverage targets
+    targets: list[Target] = []
+    for path in args.path:
+        relpath = path.absolute().relative_to(top_srcdir)
+        modname = relpath.as_posix().replace("/", ".")
+        targets.append(Target(relpath, modname))
+
+    run("python3", "-m", "coverage", "erase")
+    for target in targets:
+        test_cmd = [
+            "python3",
+            "-m",
+            "coverage",
+            "run",
+            "./manage.py",
+            "test",
+            target.modname,
+        ]
+        env: dict[str, str] = {}
+        if target.modname.startswith("debusine-signing"):
+            env["DJANGO_SETTINGS_MODULE"] = "debusine.signing.settings"
+        result = run(*test_cmd, check=False, **env)
+        if result.returncode != 0:
+            raise Fail(f"Tests failed for {target.modname}")
+
+    run("python3", "-m", "coverage", "combine")
+
+    report_args = [
+        "--precision=2",
+        "--include",
+        ",".join(f"{t.relpath}/*" for t in targets),
+    ]
+    run("python3", "-m", "coverage", "html", *report_args)
+    run(
+        "python3",
+        "-m",
+        "coverage",
+        "report",
+        "--skip-covered",
+        "--show-missing",
+        *report_args,
+    )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Fail as e:
+        console.print(e, style="bold red")
+        sys.exit(1)
+    except Exception:
+        console.print_exception()
+        sys.exit(2)
