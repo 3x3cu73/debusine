@@ -335,6 +335,27 @@ class Cli:
             help="Show reverse relationships, rather than forward ones",
         )
 
+        copy_artifact = subparsers.add_parser(
+            "copy-artifact",
+            help="Copy an artifact between instances and/or scopes.",
+        )
+        copy_artifact.add_argument("--id", type=int, help="Artifact ID")
+        copy_artifact.add_argument(
+            "--dest-server", help="Destination server name (optional)"
+        )
+        copy_artifact.add_argument(
+            "--dest-scope", help="Destination scope name (optional)"
+        )
+        copy_artifact.add_argument(
+            "--workspace", help="Destination workspace name"
+        )
+        copy_artifact.add_argument(
+            "--expire-at",
+            type=isoparse,
+            help="If not passed: artifact does not expire. "
+            "If passed: set expire date of artifact.",
+        )
+
         create_asset = subparsers.add_parser(
             "create-asset", help="Create an asset"
         )
@@ -408,10 +429,12 @@ class Cli:
 
         self.args = parser.parse_args(self._argv)
 
-    def _build_debusine_object(self) -> Debusine:
+    def _build_debusine_object(
+        self, server: str, scope: str | None
+    ) -> Debusine:
         """Return the debusine object matching the command line parameters."""
         configuration = ConfigHandler(
-            server_name=self.args.server,
+            server_name=server,
             config_file_path=self.args.config_file,
         )
 
@@ -431,7 +454,7 @@ class Cli:
 
         return Debusine(
             base_api_url=server_configuration['api-url'],
-            scope=self.args.scope or server_configuration['scope'],
+            scope=scope or server_configuration['scope'],
             api_token=server_configuration['token'],
             logger=logger,
         )
@@ -485,7 +508,9 @@ class Cli:
                 )
                 return
 
-        debusine = self._build_debusine_object()
+        debusine = self._build_debusine_object(
+            self.args.server, self.args.scope
+        )
         self._setup_http_logging()
 
         match getattr(self.args, 'sub-command'):
@@ -544,6 +569,15 @@ class Cli:
                 )
             case "show-artifact":
                 self._show_artifact(debusine, self.args.id)
+            case "copy-artifact":
+                self._copy_artifact(
+                    debusine,
+                    artifact_id=self.args.id,
+                    server=self.args.dest_server,
+                    scope=self.args.dest_scope,
+                    workspace=self.args.workspace,
+                    expire_at=self.args.expire_at,
+                )
             case "show-artifact-relations":
                 self._show_artifact_relations(
                     debusine, self.args.id, self.args.reverse
@@ -1088,6 +1122,69 @@ class Cli:
         with self._api_call_or_fail():
             artifact = debusine.artifact_get(artifact_id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
+
+    def _copy_artifact(
+        self,
+        debusine: Debusine,
+        *,
+        artifact_id: int,
+        server: str | None,
+        scope: str | None,
+        workspace: str,
+        expire_at: datetime | None,
+    ) -> None:
+        if server or scope:
+            if server is None:
+                server = self.args.server
+            dest_debusine = self._build_debusine_object(server, scope)
+        else:
+            dest_debusine = debusine
+        result: dict[str, Any] = {}
+        try:
+            with (
+                self._api_call_or_fail(),
+                tempfile.TemporaryDirectory(
+                    prefix="debusine-copy-"
+                ) as tmp_name,
+            ):
+                tmp_path = Path(tmp_name)
+                src_artifact = debusine.download_artifact(
+                    artifact_id,
+                    destination=tmp_path,
+                )
+                artifact_cls = LocalArtifact.class_from_category(
+                    src_artifact.category
+                )
+                local_artifact = artifact_cls(
+                    data=src_artifact.data,
+                    files={
+                        fn: tmp_path / fn
+                        for fn, file in src_artifact.files.items()
+                    },
+                )
+                remote_artifact = dest_debusine.upload_artifact(
+                    local_artifact, workspace=workspace, expire_at=expire_at
+                )
+        except (FileNotFoundError, ValueError, RequestException) as err:
+            result["result"] = "failure"
+            result["error"] = str(err)
+        except DebusineError as err:
+            result["result"] = "failure"
+            result["error"] = err.asdict()
+        else:
+            result = {
+                "result": "success",
+                "message": (
+                    f"New artifact created in {dest_debusine.base_api_url} "
+                    f"in workspace {remote_artifact.workspace} with id "
+                    f"{remote_artifact.id}."
+                ),
+                "artifact_id": remote_artifact.id,
+            }
+
+        self._print_yaml(result)
+        if result["result"] != "success":
+            raise SystemExit(3)
 
     def _show_artifact_relations(
         self, debusine: Debusine, artifact_id: int, reverse: bool

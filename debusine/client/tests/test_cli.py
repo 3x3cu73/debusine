@@ -239,7 +239,7 @@ class CliTests(BaseCliTests):
 
         cli._parse_args()
 
-        debusine = cli._build_debusine_object()
+        debusine = cli._build_debusine_object(cli.args.server, cli.args.scope)
 
         self.assertEqual(debusine.base_api_url, server_config['api-url'])
         self.assertEqual(debusine.token, server_config['token'])
@@ -261,7 +261,7 @@ class CliTests(BaseCliTests):
         """Ensure debusine object uses the default or specific scope."""
         cli = self.create_cli(["--server", "kali", "show-work-request", "10"])
         cli._parse_args()
-        debusine = cli._build_debusine_object()
+        debusine = cli._build_debusine_object(cli.args.server, cli.args.scope)
         self.assertEqual(
             debusine.scope,
             self.servers["kali"]["scope"],
@@ -278,7 +278,7 @@ class CliTests(BaseCliTests):
             ]
         )
         cli._parse_args()
-        debusine = cli._build_debusine_object()
+        debusine = cli._build_debusine_object(cli.args.server, cli.args.scope)
         self.assertEqual(debusine.scope, "altscope")
 
     def test_build_debusine_object_logging_warning(self) -> None:
@@ -289,7 +289,7 @@ class CliTests(BaseCliTests):
 
         mocked_sys_stderr = self.patch_sys_stderr_write()
 
-        debusine = cli._build_debusine_object()
+        debusine = cli._build_debusine_object(cli.args.server, cli.args.scope)
 
         self.assertEqual(debusine._logger.level, logging.WARNING)
         self.assertFalse(debusine._logger.propagate)
@@ -306,7 +306,7 @@ class CliTests(BaseCliTests):
 
         cli._parse_args()
 
-        debusine = cli._build_debusine_object()
+        debusine = cli._build_debusine_object(cli.args.server, cli.args.scope)
 
         self.assertEqual(debusine._logger.level, logging.INFO)
 
