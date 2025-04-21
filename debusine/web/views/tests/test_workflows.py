@@ -20,9 +20,8 @@ from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.forms import WorkflowFilterForm
+from debusine.web.views.tables import WorkflowTable
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.view_utils import PaginationMixin
-from debusine.web.views.workflows import WorkflowsListView
 
 
 class WorkflowListViewTests(ViewTestMixin, TestCase):
@@ -337,31 +336,6 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
 
         self.assert_filtered(form, self.workflow_1)
 
-    def test_sorting(self) -> None:
-        """Test sorting parameters."""
-        for field in [
-            "id",
-            "workflow_template",
-            "status",
-            "result",
-            "started_at",
-            "completed_at",
-            "last_activity",
-            "started_by",
-        ]:
-            for asc in ["0", "1"]:
-                with self.subTest(f"sorted_by-{field}-{asc}"):
-                    response = self.client.get(
-                        reverse(
-                            "workspaces:workflows:list",
-                            kwargs={"wname": self.scenario.workspace.name},
-                        )
-                        + f"?order={field}&asc={asc}"
-                    )
-
-                self.assertEqual(response.context["order"], field)
-                self.assertEqual(response.context["asc"], asc)
-
     def test_sorting_id(self) -> None:
         """Test output of workflows for "id" and "-id" sorting."""
         # Request with order=id&asc=0
@@ -370,7 +344,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
                 "workspaces:workflows:list",
                 kwargs={"wname": self.scenario.workspace.name},
             )
-            + "?order=id&asc=0"
+            + "?order=id.desc"
         )
         tree = self.assertResponseHTML(response)
         table = self.assertHasElement(
@@ -390,7 +364,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
                 "workspaces:workflows:list",
                 kwargs={"wname": self.scenario.workspace.name},
             )
-            + "?order=id&asc=1"
+            + "?order=id.asc"
         )
         tree = self.assertResponseHTML(response)
         table = self.assertHasElement(
@@ -405,29 +379,16 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
 
         self.assertLess(int(id_1), int(id_2))
 
-    def test_sorting_invalid_field(self) -> None:
-        """Test sorting by an invalid field: sorted by id."""
-        response = self.client.get(
-            reverse(
-                "workspaces:workflows:list",
-                kwargs={"wname": self.scenario.workspace.name},
-            )
-            + "?order=something"
-        )
-
-        self.assertEqual(response.context["order"], "id")
-        self.assertEqual(response.context["asc"], "0")
-
     def test_pagination(self) -> None:
         """Pagination is enabled and rendered by the template."""
-        self.assertTrue(issubclass(WorkflowsListView, PaginationMixin))
-        self.assertEqual(WorkflowsListView.paginate_by, 50)
-
         response = self.client.get(
             reverse(
                 "workspaces:workflows:list",
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        tree = self.assertResponseHTML(response)
-        self.assertHasElement(tree, "//ul[@class='pagination']")
+        self.assertResponseHTML(response)
+        paginator = response.context["paginator"]
+        table = paginator.table
+        self.assertIsInstance(table, WorkflowTable)
+        self.assertEqual(paginator.per_page, 50)

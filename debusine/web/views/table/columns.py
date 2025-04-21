@@ -40,6 +40,8 @@ class Column(Attribute):
 
     #: Column title
     title: str
+    #: Column description
+    help_text: str | None
     #: Ordering
     ordering: Ordering | None
 
@@ -49,12 +51,14 @@ class Column(Attribute):
         *,
         ordering: Ordering | OrderBys | None = None,
         name: str | None = None,
+        help_text: str | None = None,
     ) -> None:
         """Store arguments in the Column object for rendering."""
         super().__init__(name=name)
         from debusine.web.views.table.ordering import Ordering, order_by_tuple
 
         self.title = title
+        self.help_text = help_text
 
         match ordering:
             case Ordering() | None:
