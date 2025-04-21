@@ -68,6 +68,17 @@ to the workspace detail view as the default top parent of all views inheriting
 from it.
 
 
+Pages that may have multiple parents
+------------------------------------
+
+Artifact views are an example of views that can appear in workspaces, in
+collections or in work requests, meaning that their generated parent lists have
+2 in 3 chances to lose context in navigation.
+
+This can be worked around by making artifact views appear multiple times in the
+URL namespace, and generate different parent lists depending on where they are.
+
+
 Experiment with layouts
 -----------------------
 
