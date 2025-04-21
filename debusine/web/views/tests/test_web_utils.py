@@ -32,15 +32,6 @@ class TestWebUtils(ViewTestMixin, TestCase):
         ):
             self.workspace_list_table_rows(tree)
 
-    def test_collection_list_not_found(self) -> None:
-        """Test that collection_list_table_rows errors when not found."""
-        response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertResponseHTML(response)
-        with self.assertRaisesRegex(
-            AssertionError, r"page has no collection list table"
-        ):
-            self.collection_list_table_rows(tree)
-
     def test_assert_html_contents_equivalent(self) -> None:
         """Test that assertHTMLContentsEquivalent works as expected."""
         node = lxml.objectify.fromstring(

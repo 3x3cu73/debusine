@@ -46,7 +46,6 @@ from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import WorkRequestTable
 from debusine.web.views.view_utils import format_yaml
-from debusine.web.web_utils import ui_prototype
 
 
 class WorkRequestObjectMixin(WorkspaceView):
@@ -113,7 +112,6 @@ class WorkRequestDetailView(
             actions.append(ui_shortcuts.create_work_request_retry(self.object))
         return actions
 
-    @ui_prototype
     def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
         """Return a list of sidebar items."""
         items = super().get_sidebar_items()

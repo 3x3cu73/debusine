@@ -64,7 +64,6 @@ from debusine.db.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
-from debusine.web.web_utils import ui_prototype
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm
@@ -450,7 +449,6 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         fields = ["category", "files", "data"]
 
 
-@ui_prototype
 class CollectionSearchForm(BootstrapMixin, Form):
     """Form for collection search fields."""
 
@@ -475,7 +473,6 @@ class CollectionSearchForm(BootstrapMixin, Form):
         cast(ChoiceField, self.fields["category"]).choices = choices
 
 
-@ui_prototype
 class WorkflowFilterForm(Form):
     """Form for filtering workflows."""
 
