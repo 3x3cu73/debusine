@@ -154,7 +154,7 @@ class Table(Generic[M]):
         self.queryset: QuerySet[M, M] = cast(QuerySet[M, M], object_list)
 
         #: Query string argument prefix
-        self.prefix = prefix
+        self.prefix = f"{prefix}-" if prefix else ""
 
         #: Column definitions
         self.columns: dict[str, BoundColumn[M]] = {}

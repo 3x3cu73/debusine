@@ -62,7 +62,7 @@ class BoundFilter(Widget, Generic[M]):
 
     def get_filter_prefix(self) -> str:
         """Compute the filter prefix."""
-        return self.filters.filter_prefix + self.name
+        return f"{self.filters.filter_prefix}-{self.name}"
 
     @property
     def name(self) -> str:
@@ -265,7 +265,7 @@ class Filters(Widget, Generic[M]):
         self.table = table
 
         #: Prefix for filter query string arguments for this table
-        self.filter_prefix: str = f"{self.table.prefix}filter_"
+        self.filter_prefix: str = f"{self.table.prefix}filter"
 
         #: Filters configured for the table
         self.options: dict[str, BoundFilter[M]] = {}

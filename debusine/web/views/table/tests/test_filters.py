@@ -149,7 +149,7 @@ class BoundFilterTests(TableTestCase):
         f = table.filters["user1"]
         self.assertIs(f.filter, table.__class__.filter_definitions["user1"])
         self.assertIs(f.filters, table.filters)
-        self.assertEqual(f.filter_prefix, "filter_user1")
+        self.assertEqual(f.filter_prefix, "filter-user1")
         self.assertEqual(f.value, "")
         self.assertFalse(f.active)
         self.assertEqual(f.qs_remove, "")
@@ -163,7 +163,7 @@ class BoundFilterTests(TableTestCase):
         """Ensure BoundFilter honors table_prefix."""
         table = self._table(prefix="test")
         f = table.filters["user1"]
-        self.assertEqual(f.filter_prefix, "testfilter_user1")
+        self.assertEqual(f.filter_prefix, "test-filter-user1")
 
     def test_format_value(self) -> None:
         table = self._table()
@@ -179,7 +179,7 @@ class BoundFilterTests(TableTestCase):
 
     def test_preserve_order(self) -> None:
         """Ensure BoundFilter query string handling preserves ordering."""
-        table = self._table(order="user")
+        table = self._table(qstring={"order": "user"})
         f = table.filters["user1"]
         self.assertEqual(f.qs_remove, "order=user")
         self.assertEqual(f.base_filter_args, [("order", "user")])
@@ -187,18 +187,26 @@ class BoundFilterTests(TableTestCase):
     def test_preserve_other_filters(self) -> None:
         """Ensure BoundFilter query string handling preserves other filterse."""
         table = self._table(
-            order="user", filter_user1="foo", filter_user2="bar"
+            qstring={
+                "order": "user",
+                "filter-user1": "foo",
+                "filter-user2": "bar",
+            }
         )
         f = table.filters["user1"]
-        self.assertEqual(f.qs_remove, "order=user&filter_user2=bar")
+        self.assertEqual(f.qs_remove, "order=user&filter-user2=bar")
         self.assertEqual(
-            f.base_filter_args, [("order", "user"), ("filter_user2", "bar")]
+            f.base_filter_args, [("order", "user"), ("filter-user2", "bar")]
         )
 
     def test_add_option(self) -> None:
         """BoundFilter.add_option refuses to work."""
         table = self._table(
-            order="user", filter_user1="foo", filter_user2="bar"
+            qstring={
+                "order": "user",
+                "filter-user1": "foo",
+                "filter-user2": "bar",
+            }
         )
         f = table.filters["user1"]
         with self.assertRaisesRegex(
@@ -209,7 +217,7 @@ class BoundFilterTests(TableTestCase):
 
     def test_filter_queryset(self) -> None:
         """Test :py:func:`filter_queryset`."""
-        table = self._table(filter_user1="foo")
+        table = self._table(qstring={"filter-user1": "foo"})
         f = table.filters["user1"]
         self.assertEqual(
             [u.username for u in f.filter_queryset(User.objects.all())],
@@ -218,7 +226,7 @@ class BoundFilterTests(TableTestCase):
 
     def test_render(self) -> None:
         """Test :py:func:`render` on FilterText."""
-        table = self._table(filter_user1="testvalue")
+        table = self._table(qstring={"filter-user1": "testvalue"})
         f = table.filters["user1"]
         tree = self.assertHTMLValid(self.render_widget(f))
         div = self.assertHasElement(tree, "body/div")
@@ -271,7 +279,7 @@ class BoundFilterSelectOneTests(TableTestCase):
         assert isinstance(f, BoundFilterSelectOne)
         self.assertIs(f.filter, table.__class__.filter_definitions["user2"])
         self.assertIs(f.filters, table.filters)
-        self.assertEqual(f.filter_prefix, "filter_user2")
+        self.assertEqual(f.filter_prefix, "filter-user2")
         self.assertEqual(f.value, "")
         self.assertFalse(f.active)
         self.assertEqual(f.qs_remove, "")
@@ -291,7 +299,7 @@ class BoundFilterSelectOneTests(TableTestCase):
 
     def test_filter_queryset(self) -> None:
         """Test :py:func:`filter_queryset`."""
-        table = self._table(filter_user2="foo")
+        table = self._table(qstring={"filter-user2": "foo"})
         f = table.filters["user2"]
         self.assertEqual(
             [u.username for u in f.filter_queryset(User.objects.all())],
@@ -300,7 +308,7 @@ class BoundFilterSelectOneTests(TableTestCase):
 
     def test_filter_queryset_invalid_value(self) -> None:
         """Test :py:func:`filter_queryset`."""
-        table = self._table(filter_user2="does-not-exist")
+        table = self._table(qstring={"filter_user2": "does-not-exist"})
         f = table.filters["user2"]
         self.assertEqual(
             {u.username for u in f.filter_queryset(User.objects.all())},
@@ -309,7 +317,7 @@ class BoundFilterSelectOneTests(TableTestCase):
 
     def test_render(self) -> None:
         """Test :py:func:`render` on FilterSelectOne."""
-        table = self._table(filter_user2="foo")
+        table = self._table(qstring={"filter-user2": "foo"})
         f = table.filters["user2"]
         self.assertEqual(f.value, "foo")
         self.assertTrue(f.active)
@@ -350,7 +358,7 @@ class FiltersTests(TableTestCase):
         table = self._table()
         filters = table.filters
         self.assertIs(filters.table, table)
-        self.assertEqual(filters.filter_prefix, "filter_")
+        self.assertEqual(filters.filter_prefix, "filter")
         self.assertEqual(list(filters.options.keys()), ["user1", "user2"])
         self.assertEqual(filters.qs_clear_filters, "")
         self.assertEqual(filters.non_filter_args, [])
@@ -365,7 +373,7 @@ class FiltersTests(TableTestCase):
 
     def test_qs_clear_filters(self) -> None:
         """qs_clear_filters preserves ordering elements."""
-        table = self._table(order="user", filter_user="test")
+        table = self._table(qstring={"order": "user", "filter-user": "test"})
         filters = table.filters
         self.assertEqual(filters.qs_clear_filters, "order=user")
         self.assertEqual(filters.non_filter_args, [("order", "user")])
@@ -373,16 +381,17 @@ class FiltersTests(TableTestCase):
     def test_qs_clear_filters_table_prefix(self) -> None:
         """qs_clear_filters preserves ordering elements."""
         table = self._table(
-            prefix="test_", test_order="user", test_filter_user="test"
+            prefix="test",
+            qstring={"test-order": "user", "test-filter-user": "test"},
         )
         filters = table.filters
-        self.assertEqual(filters.filter_prefix, "test_filter_")
-        self.assertEqual(filters.qs_clear_filters, "test_order=user")
-        self.assertEqual(filters.non_filter_args, [("test_order", "user")])
+        self.assertEqual(filters.filter_prefix, "test-filter")
+        self.assertEqual(filters.qs_clear_filters, "test-order=user")
+        self.assertEqual(filters.non_filter_args, [("test-order", "user")])
 
     def test_filter_queryset(self) -> None:
         """Test :py:func:`filter_queryset`."""
-        table = self._table(filter_user1="foo")
+        table = self._table(qstring={"filter-user1": "foo"})
         self.assertEqual(
             [
                 u.username
