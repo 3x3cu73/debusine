@@ -60,8 +60,8 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
             architectures.discard("all")
 
         # Define piuparts environment
-        environment = f"{self.data.vendor}/match:codename={self.data.codename}"
-        base_tgz = environment
+        base_tgz = f"{self.data.vendor}/match:codename={self.data.codename}"
+        environment = self.data.environment or base_tgz
         backend = self.data.backend
 
         for architecture in sorted(architectures):

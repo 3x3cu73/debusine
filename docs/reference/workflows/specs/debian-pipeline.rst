@@ -73,6 +73,8 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
   * ``enable_piuparts`` (boolean, defaults to True): whether to include
     piuparts tasks
   * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+  * ``piuparts_environment`` (string, optional): the environment to run
+    piuparts in
 
   * ``enable_debdiff`` (boolean, defaults to False): whether to generate
     debdiff for source and binary packages, comparing the supplied source

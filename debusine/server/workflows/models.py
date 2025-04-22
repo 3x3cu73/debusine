@@ -217,6 +217,7 @@ class PiupartsWorkflowData(BaseWorkflowData):
     codename: str
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
+    environment: LookupSingle | None = None
     arch_all_host_architecture: str = "amd64"
     extra_repositories: list[ExtraRepository] | None = None
 
@@ -318,6 +319,7 @@ class QAWorkflowData(BaseWorkflowData):
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+    piuparts_environment: LookupSingle | None = None
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -367,6 +369,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+    piuparts_environment: LookupSingle | None = None
 
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None

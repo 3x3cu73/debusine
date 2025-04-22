@@ -148,6 +148,7 @@ class DebianPipelineWorkflow(
                 lintian_fail_on_severity=self.data.lintian_fail_on_severity,
                 enable_piuparts=self.data.enable_piuparts,
                 piuparts_backend=self.data.piuparts_backend,
+                piuparts_environment=self.data.piuparts_environment,
             )
 
         if (
@@ -243,33 +244,37 @@ class DebianPipelineWorkflow(
         lintian_fail_on_severity: LintianFailOnSeverity,
         enable_piuparts: bool,
         piuparts_backend: BackendType,
+        piuparts_environment: LookupSingle | None,
     ) -> None:
         """Create work request for qa workflow."""
+        data = QAWorkflowData(
+            source_artifact=source_artifact,
+            binary_artifacts=binary_artifacts,
+            vendor=vendor,
+            codename=codename,
+            architectures=architectures,
+            arch_all_host_architecture=arch_all_host_architecture,
+            extra_repositories=self.data.extra_repositories,
+            enable_autopkgtest=enable_autopkgtest,
+            autopkgtest_backend=autopkgtest_backend,
+            enable_reverse_dependencies_autopkgtest=(
+                enable_reverse_dependencies_autopkgtest
+            ),
+            reverse_dependencies_autopkgtest_suite=(
+                reverse_dependencies_autopkgtest_suite
+            ),
+            enable_lintian=enable_lintian,
+            lintian_backend=lintian_backend,
+            lintian_fail_on_severity=lintian_fail_on_severity,
+            enable_piuparts=enable_piuparts,
+            piuparts_backend=piuparts_backend,
+        )
+        if piuparts_environment:
+            data.piuparts_environment = piuparts_environment
         wr = self.work_request_ensure_child(
             task_name="qa",
             task_type=TaskTypes.WORKFLOW,
-            task_data=QAWorkflowData(
-                source_artifact=source_artifact,
-                binary_artifacts=binary_artifacts,
-                vendor=vendor,
-                codename=codename,
-                architectures=architectures,
-                arch_all_host_architecture=arch_all_host_architecture,
-                extra_repositories=self.data.extra_repositories,
-                enable_autopkgtest=enable_autopkgtest,
-                autopkgtest_backend=autopkgtest_backend,
-                enable_reverse_dependencies_autopkgtest=(
-                    enable_reverse_dependencies_autopkgtest
-                ),
-                reverse_dependencies_autopkgtest_suite=(
-                    reverse_dependencies_autopkgtest_suite
-                ),
-                enable_lintian=enable_lintian,
-                lintian_backend=lintian_backend,
-                lintian_fail_on_severity=lintian_fail_on_severity,
-                enable_piuparts=enable_piuparts,
-                piuparts_backend=piuparts_backend,
-            ),
+            task_data=data,
             workflow_data=WorkRequestWorkflowData(
                 display_name="QA",
                 step="qa",

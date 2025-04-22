@@ -6,6 +6,13 @@ Piuparts task
 A specific task to represent a binary package check using the
 ``piuparts`` utility.
 
+To use ``piuparts`` under one of the container-based executors requires
+``piuparts >= 1.3``.
+This is available in Debian since ``trixie``, so we'd recommend using
+``trixie`` or later as the environment for ``piuparts`` tasks.
+Select the appropriate ``base_tgz`` for the distribution release
+actually under test.
+
 The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data

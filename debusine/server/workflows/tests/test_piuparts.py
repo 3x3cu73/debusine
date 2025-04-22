@@ -176,6 +176,8 @@ class PiupartsWorkflowTests(TestCase):
                 "vendor": "debian",
                 "codename": "bookworm",
                 "architectures": ["all"],
+                # Override the environment
+                "environment": "debian/match:codename=trixie",
             },
         )
         PiupartsWorkflow(o).populate()
@@ -204,7 +206,7 @@ class PiupartsWorkflowTests(TestCase):
                 },
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
-                "environment": "debian/match:codename=bookworm",
+                "environment": "debian/match:codename=trixie",
                 "extra_repositories": None,
             },
         )
