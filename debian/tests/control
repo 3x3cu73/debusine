@@ -121,3 +121,11 @@ Depends:
  ssl-cert,
  sudo,
 Restrictions: allow-stderr, needs-root, isolation-container
+
+Tests: smoke-test-server
+Depends:
+ curl,
+ debusine-server,
+ nginx,
+ postgresql
+Restrictions: allow-stderr, needs-root, isolation-container
