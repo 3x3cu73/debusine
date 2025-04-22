@@ -271,15 +271,16 @@
         </div>
         <div id="beta-stamp">BETA</div>
         {% block tail_js %}
-            <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
             <script type="importmap">
             {
                 "imports": {
+                    "bootstrap": "{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}",
                     "debusine": "{% static "web/js/debusine.js" %}"
                 }
             }
             </script>
             <script type="module">
+            import "bootstrap";
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
                 let toast = new bootstrap.Toast(toastEl, {autohide:false});
