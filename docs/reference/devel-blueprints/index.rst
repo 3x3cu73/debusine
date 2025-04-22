@@ -22,3 +22,4 @@ Development blueprints
     workflow-debdiff
     page-title-refactoring
     generate-repository-indexes
+    server-metrics
