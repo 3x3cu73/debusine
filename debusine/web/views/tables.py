@@ -16,8 +16,8 @@ from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import (
     Column,
     DateTimeColumn,
+    FilterField,
     FilterSelectOne,
-    FilterText,
     NumberColumn,
     Ordering,
     StringColumn,
@@ -78,7 +78,7 @@ class WorkerTable(Table[Worker]):
     last_seen = DateTimeColumn("Last seen", ordering="token__last_seen_at")
     status = StringColumn("Status")
 
-    filter_name = FilterText("Name")
+    filter_name = FilterField("Name")
     filter_pool = FilterSelectOne("Worker pool")
     filter_status = FilterSelectOne("Status")
 
