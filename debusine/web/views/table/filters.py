@@ -165,7 +165,7 @@ class Filter(Attribute, abc.ABC):
 
     @abc.abstractmethod
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter the queryset using the given filter value."""
 
@@ -202,7 +202,7 @@ class FilterText(Filter):
         return self._q_field or f"{self.name}__contains"
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         return queryset.filter(**{self.q_field: value})
@@ -276,7 +276,7 @@ class FilterSelectOne(Filter):
         self.options = options
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str  # noqa: U100
+        self, queryset: QuerySet[M, M], value: Any  # noqa: U100
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         raise ImproperlyConfigured(
@@ -340,7 +340,7 @@ class FilterField(Filter):
         return self._q_field or f"{self.name}__contains"
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         return queryset.filter(**{self.q_field: value})
