@@ -715,6 +715,42 @@ class QAWorkflowTests(TestCase):
             },
         )
 
+    @preserve_task_registry()
+    def test_populate_subworkflow_configuration(self) -> None:
+        """Populate configures sub-workflows according to specified data."""
+        self.playground.create_debian_environment()
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
+                "autopkgtest_backend": BackendType.INCUS_VM,
+                "lintian_backend": BackendType.UNSHARE,
+                "lintian_fail_on_severity": "pedantic",
+                "piuparts_backend": BackendType.INCUS_LXC,
+            }
+        )
+
+        autopkgtest = workflow.children.get(
+            task_name="autopkgtest", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(autopkgtest.task_data["backend"], BackendType.INCUS_VM)
+
+        lintian = workflow.children.get(
+            task_name="lintian", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(lintian.task_data["backend"], BackendType.UNSHARE)
+        self.assertEqual(lintian.task_data["fail_on_severity"], "pedantic")
+
+        piuparts = workflow.children.get(
+            task_name="piuparts", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(piuparts.task_data["backend"], BackendType.INCUS_LXC)
+
     def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_qa_workflow()
