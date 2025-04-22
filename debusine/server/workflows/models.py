@@ -369,6 +369,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+    piuparts_environment: LookupSingle | None = None
 
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None

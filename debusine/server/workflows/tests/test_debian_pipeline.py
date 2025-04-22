@@ -486,6 +486,50 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
+    def test_populate_qa_piuparts_configuration(self) -> None:
+        """Test populate create qa: piuparts non-default configuration."""
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_piuparts": True,
+                "piuparts_backend": BackendType.INCUS_LXC,
+                "piuparts_environment": "debian/match:codename=trixie",
+            }
+        )
+
+        self.assert_qa(
+            workflow,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["amd64"],
+                "autopkgtest_backend": BackendType.AUTO,
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "codename": "bookworm",
+                "extra_repositories": None,
+                "enable_autopkgtest": False,
+                "enable_lintian": False,
+                "enable_piuparts": True,
+                "enable_reverse_dependencies_autopkgtest": False,
+                "lintian_backend": BackendType.AUTO,
+                "lintian_fail_on_severity": "none",
+                "piuparts_backend": BackendType.INCUS_LXC,
+                "piuparts_environment": "debian/match:codename=trixie",
+                "reverse_dependencies_autopkgtest_suite": None,
+                "source_artifact": self.source_artifact.id,
+                "vendor": "debian",
+            },
+        )
+
     def test_populate_architectures_allow_deny(self) -> None:
         """Populate uses architectures, architectures_allow/deny."""
         workflow = self.orchestrate(
