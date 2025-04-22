@@ -319,6 +319,7 @@ class QAWorkflowData(BaseWorkflowData):
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+    piuparts_environment: LookupSingle | None = None
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod

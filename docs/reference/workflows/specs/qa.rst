@@ -60,6 +60,8 @@ Workflow ``qa``
   * ``enable_piuparts`` (boolean, defaults to True): whether to include
     piuparts tasks
   * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+  * ``piuparts_environment`` (string, optional): the environment to run
+    piuparts in
 
 The workflow computes dynamic metadata as:
 

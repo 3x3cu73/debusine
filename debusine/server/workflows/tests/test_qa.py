@@ -732,6 +732,7 @@ class QAWorkflowTests(TestCase):
                 "lintian_backend": BackendType.UNSHARE,
                 "lintian_fail_on_severity": "pedantic",
                 "piuparts_backend": BackendType.INCUS_LXC,
+                "piuparts_environment": "debian/match:codename=trixie",
             }
         )
 
@@ -750,6 +751,9 @@ class QAWorkflowTests(TestCase):
             task_name="piuparts", task_type=TaskTypes.WORKFLOW
         )
         self.assertEqual(piuparts.task_data["backend"], BackendType.INCUS_LXC)
+        self.assertEqual(
+            piuparts.task_data["environment"], "debian/match:codename=trixie"
+        )
 
     def test_get_label(self) -> None:
         """Test get_label()."""
