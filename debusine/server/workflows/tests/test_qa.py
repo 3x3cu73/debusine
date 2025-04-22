@@ -431,26 +431,12 @@ class QAWorkflowTests(TestCase):
         The user didn't specify "architectures", so QAWorkflow checks
         available architectures and "all" and uses them.
         """
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "debian",
-                CollectionCategory.ENVIRONMENTS,
-                workspace=self.playground.get_default_workspace(),
-            )
-            for arch in ["amd64", "i386"]:
-                artifact, _ = self.playground.create_artifact(
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data={"codename": "bookworm", "architecture": arch},
-                )
-                collection.manager.add_artifact(
-                    artifact, user=self.playground.get_default_user()
-                )
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            binary_artifact = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "amd64"
-            )
+        for arch in ["amd64", "i386"]:
+            self.playground.create_debian_environment(architecture=arch)
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
 
         workflow = self.orchestrate(
             extra_data={
