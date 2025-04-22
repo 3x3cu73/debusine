@@ -12,14 +12,17 @@
 """Run coverage testing on a subset of Debusine's code."""
 
 import argparse
+import enum
 import os
 import shlex
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Self, assert_never
 
 from rich.console import Console
+
+COVERAGE = ["python3", "-m", "coverage"]
 
 console = Console()
 top_srcdir = Path(sys.argv[0]).parent.parent.absolute()
@@ -27,6 +30,13 @@ top_srcdir = Path(sys.argv[0]).parent.parent.absolute()
 
 class Fail(Exception):
     """There was an error in the script."""
+
+
+class Runner(enum.StrEnum):
+    """Identify a test runner."""
+
+    DJANGO = "django"
+    UNITTEST = "unittest"
 
 
 class Target(NamedTuple):
@@ -38,43 +48,56 @@ class Target(NamedTuple):
     modname: str
     #: Include pattern
     include: str
+    #: Test runner to use
+    runner: Runner
+    #: Whether tests can be run in parallel
+    parallel: bool
+    #: Extra env vars for tests
+    env: dict[str, str]
+    #: True to stop tests at the first failure
+    failfast: bool
 
+    def run(self) -> None:
+        """Run the test."""
+        match self.runner:
+            case Runner.DJANGO:
+                test_cmd = ["pg_virtualenv"] + COVERAGE + ["run"]
+                if self.parallel:
+                    test_cmd.append("--concurrency=multiprocessing")
+                test_cmd += ["./manage.py", "test"]
+                if self.parallel:
+                    test_cmd.append("--parallel=auto")
+                test_cmd.append(self.modname)
+                if self.failfast:
+                    test_cmd.append("--failfast")
+            case Runner.UNITTEST:
+                test_cmd = COVERAGE + [
+                    "run",
+                    "-m",
+                    "unittest",
+                    "discover",
+                    self.modname,
+                ]
+                if self.failfast:
+                    test_cmd.append("--failfast")
+            case _ as undefined:
+                assert_never(undefined)
+        result = run(test_cmd, check=False, env=self.env)
+        if result.returncode != 0:
+            raise Fail(f"Tests failed for {self.modname}")
 
-def run(*args, check: bool = True, **env: str) -> subprocess.CompletedProcess:
-    """Run a command."""
-    kwargs: dict[str, str] = {}
-    if env:
-        run_env = dict(os.environ)
-        run_env.update(env)
-        kwargs["env"] = run_env
-
-    console.print(shlex.join(args), markup=False, style="green")
-    return subprocess.run(args, cwd=top_srcdir, check=check, **kwargs)
-
-
-def main():
-    """Run coverage testing on a subset of Debusine's code."""
-    parser = argparse.ArgumentParser(
-        description="Run coverage testing on a subset of Debusine's code."
-    )
-    parser.add_argument(
-        "path",
-        type=Path,
-        nargs="+",
-        action="store",
-        help="code path to test for coverage",
-    )
-    args = parser.parse_args()
-
-    # Build the list of test/coverage targets
-    targets: list[Target] = []
-    for path in args.path:
+    @classmethod
+    def create(cls, path: Path, failfast: bool = False) -> Self:
+        """Infer a test target from a path."""
         path = path.absolute()
         relpath = path.relative_to(top_srcdir)
         if path.is_dir():
+            # Test a whole package
             modname = relpath.as_posix().replace("/", ".")
-            targets.append(Target(relpath, modname, f"{relpath}/*"))
+            include = f"{relpath}/*"
         else:
+            # Test a single module, inferring test location from debusine
+            # coding practices
             name = relpath.name.removesuffix(".py")
             testfile = path.parent / "tests" / f"test_{name}.py"
             testfile_relpath = testfile.relative_to(top_srcdir)
@@ -88,43 +111,103 @@ def main():
                 .removesuffix(".py")
                 .replace("/", ".")
             )
-            targets.append(Target(relpath, modname, relpath.as_posix()))
+            include = relpath.as_posix()
 
-    run("python3", "-m", "coverage", "erase")
-    for target in targets:
-        test_cmd = [
-            "python3",
-            "-m",
-            "coverage",
-            "run",
-            "./manage.py",
-            "test",
-            target.modname,
-        ]
+        # debusine.signing tests need a different django setup
         env: dict[str, str] = {}
-        if target.modname.startswith("debusine-signing"):
+        if modname.startswith("debusine.signing"):
             env["DJANGO_SETTINGS_MODULE"] = "debusine.signing.settings"
-        result = run(*test_cmd, check=False, **env)
-        if result.returncode != 0:
-            raise Fail(f"Tests failed for {target.modname}")
 
-    run("python3", "-m", "coverage", "combine")
+        # Choose the test runner
+        runner = Runner.UNITTEST
+        for app in ("server", "web", "db", "signing"):
+            if modname == f"debusine.{app}" or modname.startswith(
+                f"debusine.{app}."
+            ):
+                runner = Runner.DJANGO
+
+        # Check if tests can be run in parallel
+        parallel = False
+        for mod in ("server", "web", "db.playground"):
+            if modname == f"debusine.{mod}" or modname.startswith(
+                f"debusine.{mod}."
+            ):
+                parallel = True
+
+        return Target(
+            relpath=relpath,
+            modname=modname,
+            include=include,
+            runner=runner,
+            parallel=parallel,
+            env=env,
+            failfast=failfast,
+        )
+
+
+def run(
+    args, *, check: bool = True, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
+    """Run a command."""
+    kwargs: dict[str, str] = {}
+    if env:
+        run_env = dict(os.environ)
+        run_env.update(env)
+        kwargs["env"] = run_env
+        for k, v in env.items():
+            console.print("$", f"export {k}={v!r}", markup=False, style="green")
+    console.print("$", shlex.join(args), markup=False, style="green")
+    return subprocess.run(args, cwd=top_srcdir, check=check, **kwargs)
+
+
+def main():
+    """Run coverage testing on a subset of Debusine's code."""
+    parser = argparse.ArgumentParser(
+        description="Run coverage testing on a subset of Debusine's code."
+    )
+    parser.add_argument(
+        "-f",
+        "--failfast",
+        action="store_true",
+        help="stop running the test suite after first failed test",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print computed todo list instead of running tests",
+    )
+    parser.add_argument(
+        "path",
+        type=Path,
+        nargs="+",
+        action="store",
+        help="code path to test for coverage",
+    )
+    args = parser.parse_args()
+
+    # Build the list of test/coverage targets
+    targets: list[Target] = [
+        Target.create(path, failfast=args.failfast) for path in args.path
+    ]
+
+    if args.dry_run:
+        for target in targets:
+            console.print(target)
+        return
+
+    # Run tests and collect coverage
+    run(COVERAGE + ["erase"])
+    for target in targets:
+        target.run()
+    run(COVERAGE + ["combine"])
 
     report_args = [
         "--precision=2",
         "--include",
         ",".join(t.include for t in targets),
     ]
-    run("python3", "-m", "coverage", "html", *report_args)
-    run(
-        "python3",
-        "-m",
-        "coverage",
-        "report",
-        "--skip-covered",
-        "--show-missing",
-        *report_args,
-    )
+    run(COVERAGE + ["html"] + report_args)
+    run(COVERAGE + ["report", "--skip-covered", "--show-missing"] + report_args)
 
 
 if __name__ == "__main__":
