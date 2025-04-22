@@ -36,7 +36,6 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views.base import Widget
-from debusine.web.web_utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
 
@@ -127,16 +126,6 @@ class ViewTestMixin(BaseDjangoTestCase):
         table = tree.xpath("//table[@id='workspace-list-table']")
         if not table:
             self.fail("page has no workspace list table")
-        return list(table[0].tbody.tr)
-
-    @ui_prototype
-    def collection_list_table_rows(
-        self, tree: lxml.etree._Element
-    ) -> list[lxml.objectify.ObjectifiedElement]:
-        """Find the collection list table in the page and return it."""
-        table = tree.xpath("//table[@id='collection-list-table']")
-        if not table:
-            self.fail("page has no collection list table")
         return list(table[0].tbody.tr)
 
     def assertSetsCurrentWorkspace(

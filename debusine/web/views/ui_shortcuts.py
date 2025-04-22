@@ -33,7 +33,6 @@ from debusine.db.models.artifacts import (
 )
 from debusine.web.icons import Icons
 from debusine.web.views.base import Widget
-from debusine.web.web_utils import ui_prototype
 
 
 @dataclass(kw_only=True)
@@ -142,7 +141,6 @@ def create_artifact_download(artifact: Artifact) -> UIShortcut:
     )
 
 
-@ui_prototype
 def create_collection_item(item: CollectionItem) -> UIShortcut:
     """Create a shortcut to view collection item details."""
     return UIShortcut(

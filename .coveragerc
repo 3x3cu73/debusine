@@ -41,9 +41,6 @@ exclude_lines =
     # Don't complain about typing protocols:
     class .*\bProtocol\):
 
-    # Don't compute code coverage for code marked as UI prototype
-    @ui_prototype
-
 ignore_errors = True
 
 [html]
