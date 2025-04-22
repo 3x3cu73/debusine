@@ -332,6 +332,7 @@ class CollectionSearchViewTests(CollectionViewsTestsBase):
         """Test collection search view."""
         response = self.client.get(self.trixie.get_absolute_url_search())
         tree = self.assertResponseHTML(response)
+
         table = self.assertHasElement(
             tree, "//table[@id='collection-item-list']"
         )
