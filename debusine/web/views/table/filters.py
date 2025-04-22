@@ -164,21 +164,32 @@ class FilterText(Filter):
         self,
         label: str,
         *,
-        field: str,
+        q_field: str | None = None,
         placeholder: str | None = None,
         icon: str | None = None,
         template_name: str | None = None,
     ) -> None:
-        """Store filter definition."""
+        """
+        Store filter definition.
+
+        :param q_field: field name to use for matching in Q expressions.
+                        Defaults to ``"{self.name}__contains"``
+        :param placeholder: Placeholder string to show in the text field
+        """
         super().__init__(label, icon=icon, template_name=template_name)
-        self.field = field
+        self._q_field = q_field
         self.placeholder = placeholder
+
+    @cached_property
+    def q_field(self) -> str:
+        """Return the field name used for matching in Q expressions."""
+        return self._q_field or f"{self.name}__contains"
 
     def filter_queryset(
         self, queryset: QuerySet[M, M], value: str
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
-        return queryset.filter(**{f"{self.field}__contains": value})
+        return queryset.filter(**{self.q_field: value})
 
 
 class SelectOption(NamedTuple):
@@ -237,12 +248,15 @@ class FilterSelectOne(Filter):
         *,
         icon: str | None = None,
         template_name: str | None = None,
-        field: str,
         options: Collection[SelectOption] = (),
     ) -> None:
-        """Store filter definition."""
+        """
+        Store filter definition.
+
+        :param options: Collection of ``SelectOption`` elements describing the
+                        options the user can choose from. Defaults to empty.
+        """
         super().__init__(label, icon=icon, template_name=template_name)
-        self.field = field
         self.options = options
 
     def filter_queryset(

@@ -78,9 +78,9 @@ class WorkerTable(Table[Worker]):
     last_seen = DateTimeColumn("Last seen", ordering="token__last_seen_at")
     status = StringColumn("Status")
 
-    filter_name = FilterText("Name", field="name")
-    filter_pool = FilterSelectOne("Worker pool", field="pool")
-    filter_status = FilterSelectOne("Status", field="status")
+    filter_name = FilterText("Name")
+    filter_pool = FilterSelectOne("Worker pool")
+    filter_status = FilterSelectOne("Status")
 
     template_name = "web/_worker-list.html"
     default_column = "name"

@@ -32,12 +32,10 @@ class FilterTextTests(TestCase):
 
     def test_metadata_default(self) -> None:
         """Test defaults for field metadata."""
-        f = FilterText(
-            "User",
-            field="username",
-        )
+        f = FilterText("User")
+        f.name = "username"
         self.assertEqual(f.label, "User")
-        self.assertEqual(f.field, "username")
+        self.assertEqual(f.q_field, "username__contains")
         self.assertEqual(f.template_name, "web/_table_filter_text.html")
         self.assertIsNone(f.icon)
         self.assertIsNone(f.placeholder)
@@ -46,7 +44,7 @@ class FilterTextTests(TestCase):
         """Test field metadata."""
         f = FilterText(
             "User",
-            field="username",
+            q_field="username__in",
             icon="icon",
             placeholder="placeholder",
             template_name="test.html",
@@ -54,15 +52,13 @@ class FilterTextTests(TestCase):
         self.assertEqual(f.label, "User")
         self.assertEqual(f.icon, "icon")
         self.assertEqual(f.template_name, "test.html")
-        self.assertEqual(f.field, "username")
+        self.assertEqual(f.q_field, "username__in")
         self.assertEqual(f.placeholder, "placeholder")
 
     def test_filter_queryset(self) -> None:
         """Test filter_queryset."""
-        f = FilterText(
-            "User",
-            field="username",
-        )
+        f = FilterText("User")
+        f.name = "username"
         for value, expected in (
             ("foo", ["foo", "foobar"]),
             ("bar", ["foobar", "bar"]),
@@ -85,10 +81,8 @@ class FilterSelectOneTests(TestCase):
         """Test defaults for field metadata."""
         f = FilterSelectOne(
             "User",
-            field="username",
         )
         self.assertEqual(f.label, "User")
-        self.assertEqual(f.field, "username")
         self.assertEqual(f.template_name, "web/_table_filter_select_one.html")
         self.assertEqual(f.options, ())
         self.assertIsNone(f.icon)
@@ -98,7 +92,6 @@ class FilterSelectOneTests(TestCase):
         option = SelectOption("test", "Test", Q(username="test"), "icon")
         f = FilterSelectOne(
             "User",
-            field="username",
             icon="icon",
             template_name="test.html",
             options=[option],
@@ -106,15 +99,11 @@ class FilterSelectOneTests(TestCase):
         self.assertEqual(f.label, "User")
         self.assertEqual(f.icon, "icon")
         self.assertEqual(f.template_name, "test.html")
-        self.assertEqual(f.field, "username")
         self.assertEqual(f.options, [option])
 
     def test_filter_queryset(self) -> None:
         """Test filter_queryset."""
-        f = FilterSelectOne(
-            "User",
-            field="username",
-        )
+        f = FilterSelectOne("User")
         with self.assertRaisesRegex(
             ImproperlyConfigured,
             r"FilterSelectOne should have bound_class"
@@ -137,8 +126,8 @@ class BoundFilterTests(TableTestCase):
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            filter_user1 = FilterText("Username", field="username")
-            filter_user2 = FilterSelectOne("User", field="username")
+            filter_user1 = FilterText("Username", q_field="username__contains")
+            filter_user2 = FilterSelectOne("User")
             default_column = "user"
 
         return _Table
@@ -249,11 +238,10 @@ class BoundFilterSelectOneTests(TableTestCase):
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            filter_user1 = FilterText("Username", field="username")
-            filter_user2 = FilterSelectOne("User", field="username")
+            filter_user1 = FilterText("Username", q_field="username")
+            filter_user2 = FilterSelectOne("User")
             filter_user3 = FilterSelectOne(
                 "User",
-                field="username",
                 options=[
                     SelectOption("bar", "Bar", Q(username="bar")),
                 ],
@@ -347,8 +335,8 @@ class FiltersTests(TableTestCase):
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            filter_user1 = FilterText("Username", field="username")
-            filter_user2 = FilterSelectOne("User", field="username")
+            filter_user1 = FilterText("Username", q_field="username__contains")
+            filter_user2 = FilterSelectOne("User")
             default_column = "user"
 
         return _Table

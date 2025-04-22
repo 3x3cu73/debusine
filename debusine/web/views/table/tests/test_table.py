@@ -167,28 +167,28 @@ class TableTests(TableTestCase):
 
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            filter_user = FilterText("User", field="username")
+            filter_username = FilterText("User")
             default_column = "user"
 
-        self.assertEqual(list(_Table.filter_definitions.keys()), ["user"])
+        self.assertEqual(list(_Table.filter_definitions.keys()), ["username"])
 
         table = self._table(table_class=_Table)
-        self.assertEqual(list(table.filters.options.keys()), ["user"])
-        flt = table.filters.options["user"]
-        self.assertEqual(flt.name, "user")
+        self.assertEqual(list(table.filters.options.keys()), ["username"])
+        flt = table.filters.options["username"]
+        self.assertEqual(flt.name, "username")
         self.assertEqual(flt.label, "User")
 
     def test_declarative_filter_prefix(self) -> None:
         """Declarative filter members must start with ``filter_``."""
         with self.assertRaisesRegex(
             ImproperlyConfigured,
-            r"f_user = FilterText\(…\): assigned name"
+            r"f_username = FilterText\(…\): assigned name"
             r" does not start with 'filter_'",
         ):
 
             class _Table(Table[User]):
                 user = Column("User", ordering="username")
-                f_user = FilterText("User", field="username")
+                f_username = FilterText("User")
                 default_column = "user"
 
     def test_mandate_queryset(self) -> None:
