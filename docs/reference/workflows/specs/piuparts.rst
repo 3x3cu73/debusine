@@ -16,6 +16,7 @@ source package on a set of architectures.
   * ``codename`` (string, required): the distribution codename on which to
     run tests
   * ``backend`` (string, optional): see :ref:`task-piuparts`
+  * ``environment`` (string, optional): the environment to run piuparts in
   * ``extra_repositories`` (optional): see :ref:`task-piuparts`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
@@ -43,7 +44,8 @@ with task data:
 * ``host_architecture``: the concrete architecture, or
   ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
   packages are being checked by this task
-* ``environment``: ``{vendor}/match:codename={codename}``
+* ``environment``: ``{environment}`` if specified, falling back to
+  ``{vendor}/match:codename={codename}``
 * ``base_tgz``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
 
