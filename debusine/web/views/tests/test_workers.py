@@ -268,17 +268,15 @@ class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
             actual.append(self.get_node_text_normalized(tr.td[1]))
         self.assertEqual(actual, expected)
 
-    def test_get_ordering_ascending(self) -> None:
-        """WorkersListView.get_ordering return correct ordering: "name"."""
-        response = self.client.get(
-            reverse("workers:list"), {"order": "name", "asc": "1"}
-        )
+    def test_order_ascending(self) -> None:
+        """Test ordering alphabetically."""
+        response = self.client.get(reverse("workers:list"), {"order": "name"})
         self.assertTableEntries(
             response, ["a-external", "b-celery", "c-signing"]
         )
 
-    def test_get_ordering_descending(self) -> None:
-        """WorkersListView.get_ordering return correct ordering: "-name"."""
+    def test_order_descending(self) -> None:
+        """Test ordering reverse-alphabetically."""
         response = self.client.get(
             reverse("workers:list"), {"order": "name.desc"}
         )

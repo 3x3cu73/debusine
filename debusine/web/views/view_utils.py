@@ -16,22 +16,6 @@ import pygments.formatters
 import pygments.lexers
 import yaml
 from django.utils.safestring import SafeString
-from django.views.generic.base import ContextMixin
-
-
-class PaginationMixin(ContextMixin):
-    """Add elided_page_range in "context" via get_context_data()."""
-
-    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        """Return super().get_context_data with elided_page_range."""
-        context = super().get_context_data(*args, **kwargs)
-
-        page_obj = context["page_obj"]
-        context["elided_page_range"] = page_obj.paginator.get_elided_page_range(
-            page_obj.number
-        )
-
-        return context
 
 
 class UIDumper(yaml.SafeDumper):

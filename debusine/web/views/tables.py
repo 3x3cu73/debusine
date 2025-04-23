@@ -159,6 +159,29 @@ class WorkRequestTable(Table[WorkRequest]):
     default_column = "-created_at"
 
 
+class WorkflowTable(Table[WorkRequest]):
+    """Table set up for workflow WorkRequests."""
+
+    id_ = NumberColumn("ID", ordering="pk", name="id")
+    workflow_template = StringColumn("Template", ordering="task_name")
+    status = StringColumn(
+        "Status", ordering=("status", "workflow_runtime_status")
+    )
+    result = StringColumn("Result", ordering="result")
+    started_at = DateTimeColumn("Started", ordering="started_at")
+    completed_at = DateTimeColumn("Completed", ordering="completed_at")
+    wr_count = Column("Count of work requests")
+    last_activity = DateTimeColumn(
+        "Last activity",
+        ordering="workflow_last_activity_at",
+        help_text="Latest activity recorded for workflow’s work request",
+    )
+    started_by = StringColumn("Started by", ordering="created_by__username")
+
+    template_name = "web/_workflow-list.html"
+    default_column = "id.desc"
+
+
 class CollectionItemTable(Table[CollectionItem]):
     """Table set up for CollectionItem."""
 
