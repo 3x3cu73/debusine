@@ -84,9 +84,9 @@ GPT_FRONT_SIZE_KIB=1024
 FAT_OFFSET_KIB=$GPT_FRONT_SIZE_KIB
 #  * Main ext4 root partition. Compute as remaining size.
 EXT4_OFFSET_KIB=$((FAT_OFFSET_KIB + FAT_SIZE_KIB))
-TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB - GPT_BACK_SIZE_KIB))
 #  * GPT backup table in the back. Oversize to align.
 GPT_BACK_SIZE_KIB=1024
+TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB + GPT_BACK_SIZE_KIB))
 
 test "$EXT4_SIZE_KIB" -lt "$((1024*64))" &&
 	die "implausibly small disk size $TOT_SIZE_KIB"
