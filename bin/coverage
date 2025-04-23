@@ -11,14 +11,17 @@
 
 """Run coverage testing on a subset of Debusine's code."""
 
+import abc
 import argparse
-import enum
+import importlib
 import os
+import re
 import shlex
 import subprocess
 import sys
+from collections import defaultdict
 from pathlib import Path
-from typing import NamedTuple, Self, assert_never
+from typing import NamedTuple, Self
 
 from rich.console import Console
 
@@ -32,11 +35,129 @@ class Fail(Exception):
     """There was an error in the script."""
 
 
-class Runner(enum.StrEnum):
-    """Identify a test runner."""
+class Options(NamedTuple):
+    """Test running options."""
 
-    DJANGO = "django"
-    UNITTEST = "unittest"
+    #: True to stop tests at the first failure
+    failfast: bool
+    #: Patterns used with -k
+    patterns: list[str]
+    #: Verbose output
+    verbose: bool
+    #: Use pg_virtualenv
+    pg_virtualenv: bool = False
+
+
+class Runner(abc.ABC):
+    """A way to run tests."""
+
+    #: True if this runner can run on multiple targets with the same command
+    MULTIPLE_TARGETS: bool = False
+
+    def __init__(self, options: Options, targets: list["Target"]) -> None:
+        """
+        Set up runner.
+
+        :param targets: list of targets to run
+        """
+        if not self.MULTIPLE_TARGETS and len(targets) > 1:
+            raise AssertionError(
+                "multiple targets given to runner that doesn't support them"
+            )
+        self.options = options
+        self.targets = targets
+
+    def get_wrappers_cmd(self) -> list[str]:
+        """Get generic wrappers to be prepended to command line."""
+        if self.options.pg_virtualenv:
+            return ["pg_virtualenv", "-i", "--no-sync"]
+        else:
+            return []
+
+    def get_coverage_cmd(self) -> list[str]:
+        """Get coverage testing command line."""
+        return COVERAGE + ["run", "--parallel-mode"]
+
+    @abc.abstractmethod
+    def get_runner_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+
+    def get_cmd(self) -> list[str]:
+        """Get the command to run all tests."""
+        cmd = []
+        cmd += self.get_wrappers_cmd()
+        cmd += self.get_coverage_cmd()
+        cmd += self.get_runner_cmd()
+        return cmd
+
+    def get_environment(self) -> dict[str, str] | None:
+        """Get extra environment vars to use for tests."""
+        return None
+
+    def run(self, dry_run: bool = False) -> None:
+        """Run tests for the current targets."""
+        cmd = self.get_cmd()
+        result = run(
+            cmd, check=False, env=self.get_environment(), dry_run=dry_run
+        )
+        if result is not None and result.returncode != 0:
+            raise Fail(
+                f"Tests failed for {' '.join(t.modname for t in self.targets)}"
+            )
+
+
+class Django(Runner):
+    """Run tests with Django's test runner."""
+
+    MULTIPLE_TARGETS = True
+
+    def get_runner_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+        cmd: list[str] = ["./manage.py", "test"]
+        if self.options.verbose:
+            cmd.append("-v2")
+        for pattern in self.options.patterns:
+            cmd += ["-k", pattern]
+        cmd += [target.modname for target in self.targets]
+        return cmd
+
+
+class DjangoParallel(Django):
+    """Run tests with Django's test runner, in parallel."""
+
+    def get_coverage_cmd(self) -> list[str]:
+        """Get coverage testing command line."""
+        cmd = super().get_coverage_cmd()
+        cmd.append("--concurrency=multiprocessing")
+        return cmd
+
+    def get_runner_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+        cmd = super().get_runner_cmd()
+        cmd.append("--parallel=auto")
+        return cmd
+
+
+class DjangoSigning(Django):
+    """Run tests with Django's test runner, with signing configuration."""
+
+    def get_environment(self) -> dict[str, str] | None:
+        """Get extra environment vars to use for tests."""
+        return {"DJANGO_SETTINGS_MODULE": "debusine.signing.settings"}
+
+
+class Unittest(Runner):
+    """Run tests using unittest's discover."""
+
+    def get_runner_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+        cmd: list[str] = ["-m", "unittest", "discover"]
+        if self.options.verbose:
+            cmd.append("--verbose")
+        for pattern in self.options.patterns:
+            cmd += ["-k", pattern]
+        cmd += [target.modname for target in self.targets]
+        return cmd
 
 
 class Target(NamedTuple):
@@ -49,45 +170,39 @@ class Target(NamedTuple):
     #: Include pattern
     include: str
     #: Test runner to use
-    runner: Runner
-    #: Whether tests can be run in parallel
-    parallel: bool
-    #: Extra env vars for tests
-    env: dict[str, str]
-    #: True to stop tests at the first failure
-    failfast: bool
-
-    def run(self) -> None:
-        """Run the test."""
-        match self.runner:
-            case Runner.DJANGO:
-                test_cmd = ["pg_virtualenv"] + COVERAGE + ["run"]
-                if self.parallel:
-                    test_cmd.append("--concurrency=multiprocessing")
-                test_cmd += ["./manage.py", "test"]
-                if self.parallel:
-                    test_cmd.append("--parallel=auto")
-                test_cmd.append(self.modname)
-                if self.failfast:
-                    test_cmd.append("--failfast")
-            case Runner.UNITTEST:
-                test_cmd = COVERAGE + [
-                    "run",
-                    "-m",
-                    "unittest",
-                    "discover",
-                    self.modname,
-                ]
-                if self.failfast:
-                    test_cmd.append("--failfast")
-            case _ as undefined:
-                assert_never(undefined)
-        result = run(test_cmd, check=False, env=self.env)
-        if result.returncode != 0:
-            raise Fail(f"Tests failed for {self.modname}")
+    runner: type[Runner]
 
     @classmethod
-    def create(cls, path: Path, failfast: bool = False) -> Self:
+    def get_runner(cls, modname: str) -> type[Runner]:
+        """Select the runner to use for the given module."""
+        if not (m := re.match(r"debusine\.(?P<app>\w+)(\.|$)", modname)):
+            return Unittest
+
+        django_parallel: type[Runner]
+        try:
+            importlib.import_module("tblib")
+            django_parallel = DjangoParallel
+        except ModuleNotFoundError:
+            django_parallel = Django
+
+        match m.group("app"):
+            case "signing":
+                return DjangoSigning
+            case "server" | "web":
+                return DjangoParallel
+            case "project" | "test" | "django":
+                # TODO: verify which of these can be run in parallel
+                return Django
+            case "db":
+                if modname.startswith("debusine.db.playground"):
+                    return django_parallel
+                else:
+                    return Django
+            case _:
+                return Unittest
+
+    @classmethod
+    def create(cls, path: Path) -> Self:
         """Infer a test target from a path."""
         path = path.absolute()
         relpath = path.relative_to(top_srcdir)
@@ -113,41 +228,21 @@ class Target(NamedTuple):
             )
             include = relpath.as_posix()
 
-        # debusine.signing tests need a different django setup
-        env: dict[str, str] = {}
-        if modname.startswith("debusine.signing"):
-            env["DJANGO_SETTINGS_MODULE"] = "debusine.signing.settings"
-
-        # Choose the test runner
-        runner = Runner.UNITTEST
-        for app in ("server", "web", "db", "signing"):
-            if modname == f"debusine.{app}" or modname.startswith(
-                f"debusine.{app}."
-            ):
-                runner = Runner.DJANGO
-
-        # Check if tests can be run in parallel
-        parallel = False
-        for mod in ("server", "web", "db.playground"):
-            if modname == f"debusine.{mod}" or modname.startswith(
-                f"debusine.{mod}."
-            ):
-                parallel = True
-
         return Target(
             relpath=relpath,
             modname=modname,
             include=include,
-            runner=runner,
-            parallel=parallel,
-            env=env,
-            failfast=failfast,
+            runner=cls.get_runner(modname),
         )
 
 
 def run(
-    args, *, check: bool = True, env: dict[str, str] | None = None
-) -> subprocess.CompletedProcess:
+    args,
+    *,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+    dry_run: bool = False,
+) -> subprocess.CompletedProcess | None:
     """Run a command."""
     kwargs: dict[str, str] = {}
     if env:
@@ -157,6 +252,8 @@ def run(
         for k, v in env.items():
             console.print("$", f"export {k}={v!r}", markup=False, style="green")
     console.print("$", shlex.join(args), markup=False, style="green")
+    if dry_run:
+        return None
     return subprocess.run(args, cwd=top_srcdir, check=check, **kwargs)
 
 
@@ -166,10 +263,27 @@ def main():
         description="Run coverage testing on a subset of Debusine's code."
     )
     parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Verbose output",
+    )
+    parser.add_argument(
         "-f",
         "--failfast",
         action="store_true",
         help="stop running the test suite after first failed test",
+    )
+    parser.add_argument(
+        "-k",
+        dest="patterns",
+        action="append",
+        type=str,
+        help=(
+            "Only run test methods and classes"
+            " that match the pattern or substring."
+            " Can be used multiple times. Same as unittest -k option."
+        ),
     )
     parser.add_argument(
         "--dry-run",
@@ -177,37 +291,73 @@ def main():
         help="print computed todo list instead of running tests",
     )
     parser.add_argument(
+        "--isolate-db",
+        action="store_true",
+        help="use pg_virtualenv to run tests in a separate database",
+    )
+    parser.add_argument(
         "path",
         type=Path,
-        nargs="+",
+        nargs="*",
         action="store",
         help="code path to test for coverage",
     )
     args = parser.parse_args()
 
+    options = Options(
+        failfast=args.failfast,
+        patterns=args.patterns or [],
+        verbose=args.verbose,
+        pg_virtualenv=args.isolate_db,
+    )
+
+    paths: list[Path]
+    if not args.path or any(p.samefile(Path("debusine")) for p in args.path):
+        paths = [
+            p
+            for p in Path("debusine").iterdir()
+            if p.is_dir() and not p.name.startswith("_")
+        ]
+    else:
+        paths = args.path
+
     # Build the list of test/coverage targets
-    targets: list[Target] = [
-        Target.create(path, failfast=args.failfast) for path in args.path
-    ]
+    targets_by_runner: dict[type[Runner], list[Target]] = defaultdict(list)
+    for path in paths:
+        target = Target.create(path)
+        targets_by_runner[target.runner].append(target)
 
     if args.dry_run:
-        for target in targets:
-            console.print(target)
-        return
+
+        def run_coverage(args: list[str]) -> None:
+            run(COVERAGE + args, dry_run=True)
+
+    else:
+
+        def run_coverage(args: list[str]) -> None:
+            run(COVERAGE + args)
 
     # Run tests and collect coverage
-    run(COVERAGE + ["erase"])
-    for target in targets:
-        target.run()
-    run(COVERAGE + ["combine"])
+    run_coverage(["erase"])
+    for runner_class, targets in targets_by_runner.items():
+        if runner_class.MULTIPLE_TARGETS:
+            runner = runner_class(options, targets)
+            runner.run(dry_run=args.dry_run)
+        else:
+            for target in targets:
+                runner = runner_class(options, [target])
+                runner.run(dry_run=args.dry_run)
+    run_coverage(["combine"])
 
     report_args = [
         "--precision=2",
         "--include",
-        ",".join(t.include for t in targets),
+        ",".join(
+            t.include for targets in targets_by_runner.values() for t in targets
+        ),
     ]
-    run(COVERAGE + ["html"] + report_args)
-    run(COVERAGE + ["report", "--skip-covered", "--show-missing"] + report_args)
+    run_coverage(["html"] + report_args)
+    run_coverage(["report", "--skip-covered", "--show-missing"] + report_args)
 
 
 if __name__ == "__main__":
