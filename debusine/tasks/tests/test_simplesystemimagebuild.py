@@ -29,6 +29,50 @@ from debusine.tasks.tests.helper_mixin import (
 )
 from debusine.test import TestCase
 
+OVERLAYS = [
+    (
+        "--customize-hook=upload "
+        "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays/"
+        "incus-agent/lib/systemd/system/incus-agent.service "
+        "/lib/systemd/system/incus-agent.service"
+    ),
+    '--customize-hook=chmod 644 "$1/lib/systemd/system/incus-agent.service"',
+    (
+        "--customize-hook=upload "
+        "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays/"
+        "incus-agent/lib/systemd/incus-agent-setup "
+        "/lib/systemd/incus-agent-setup"
+    ),
+    '--customize-hook=chmod 755 "$1/lib/systemd/incus-agent-setup"',
+    (
+        "--customize-hook=upload "
+        "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays/"
+        "incus-agent/lib/udev/rules.d/99-incus-agent.rules "
+        "/lib/udev/rules.d/99-incus-agent.rules"
+    ),
+    '--customize-hook=chmod 644 "$1/lib/udev/rules.d/99-incus-agent.rules"',
+    (
+        "--customize-hook=upload "
+        "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays/"
+        "systemd-boot/etc/kernel/postinst.d/zz-update-systemd-boot "
+        "/etc/kernel/postinst.d/zz-update-systemd-boot"
+    ),
+    (
+        "--customize-hook=chmod 755 "
+        '"$1/etc/kernel/postinst.d/zz-update-systemd-boot"'
+    ),
+    (
+        "--customize-hook=upload "
+        "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays/"
+        "systemd-boot/etc/kernel/postrm.d/zz-update-systemd-boot "
+        "/etc/kernel/postrm.d/zz-update-systemd-boot"
+    ),
+    (
+        "--customize-hook=chmod 755 "
+        '"$1/etc/kernel/postrm.d/zz-update-systemd-boot"'
+    ),
+]
+
 
 class SimpleSystemImageBuildTests(
     ExternalTaskHelperMixin[SimpleSystemImageBuild], TestCase
@@ -267,10 +311,9 @@ class SimpleSystemImageBuildTests(
             '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
             "--customize-hook=download /etc/os-release os-release",
             "--customize-hook=tar-out /var/lib/dpkg var_lib_dpkg.tar",
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/incus-agent/ /",
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/systemd-boot/ /",
+        ]
+        expected += OVERLAYS
+        expected += [
             "--include=hello",
             "None",
         ]
@@ -305,10 +348,9 @@ class SimpleSystemImageBuildTests(
             '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
             f"--customize-hook=download /etc/os-release {os_release_file}",
             f"--customize-hook=tar-out /var/lib/dpkg {var_lib_dpkg}.tar",
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/incus-agent/ /",
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/systemd-boot/ /",
+        ]
+        expected += OVERLAYS
+        expected += [
             '--include=hello',
             str(self.task._host_sources_file),
         ]

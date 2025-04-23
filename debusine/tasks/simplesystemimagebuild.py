@@ -151,14 +151,33 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
             ]
         )
 
-        cmd.append(
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/incus-agent/ /"
+        overlay_dir = (
+            "/usr/lib/python3/dist-packages/debusine/tasks/data/overlays"
         )
-        cmd.append(
-            "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
-            "debusine/tasks/data/overlays/systemd-boot/ /"
-        )
+        for overlay, path, mode in (
+            ("incus-agent", "lib/systemd/system/incus-agent.service", 0o644),
+            ("incus-agent", "lib/systemd/incus-agent-setup", 0o755),
+            ("incus-agent", "lib/udev/rules.d/99-incus-agent.rules", 0o644),
+            (
+                "systemd-boot",
+                "etc/kernel/postinst.d/zz-update-systemd-boot",
+                0o755,
+            ),
+            (
+                "systemd-boot",
+                "etc/kernel/postrm.d/zz-update-systemd-boot",
+                0o755,
+            ),
+        ):
+            cmd.extend(
+                [
+                    (
+                        f"--customize-hook=upload "
+                        f"{overlay_dir}/{overlay}/{path} /{path}"
+                    ),
+                    f'--customize-hook=chmod {mode:o} "$1/{path}"',
+                ]
+            )
 
         if variant := self.data.bootstrap_options.variant:
             cmd.append(f"--variant={variant}")
