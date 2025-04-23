@@ -21,3 +21,4 @@ Development blueprints
     roles-permissions-on-groups
     workflow-debdiff
     page-title-refactoring
+    generate-repository-indexes
