@@ -118,16 +118,6 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
                 cmd.append(f"--include={package}")
         # End deal with the keyrings
 
-        # Used by `upload_artifacts`
-        cmd.extend(
-            [
-                "--customize-hook=download /etc/os-release "
-                f"{shlex.quote(self._OS_RELEASE_FILE)}",
-                "--customize-hook=tar-out /var/lib/dpkg "
-                f"{shlex.quote(self._VAR_LIB_DPKG)}.tar",
-            ]
-        )
-
         # customization_script
         if script := self._customization_script:
             # special case autopkgtest script
@@ -146,6 +136,16 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
                         f'--customize-hook=rm "$1/{script_name}"',
                     ]
                 )
+
+        # Used by `upload_artifacts`
+        cmd.extend(
+            [
+                "--customize-hook=download /etc/os-release "
+                f"{shlex.quote(self._OS_RELEASE_FILE)}",
+                "--customize-hook=tar-out /var/lib/dpkg "
+                f"{shlex.quote(self._VAR_LIB_DPKG)}.tar",
+            ]
+        )
 
         cmd.append(
             "--customize-hook=copy-in /usr/lib/python3/dist-packages/"
