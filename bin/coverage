@@ -14,12 +14,16 @@
 import abc
 import argparse
 import importlib
+import importlib.util
 import os
 import re
 import shlex
 import subprocess
 import sys
+import types
 from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple, Self
 
@@ -35,6 +39,17 @@ class Fail(Exception):
     """There was an error in the script."""
 
 
+@contextmanager
+def local_sys_path() -> Generator[None, None, None]:
+    """Temporarily add top_srcdir to sys.path."""
+    old_sys_path = list(sys.path)
+    try:
+        sys.path = [top_srcdir.as_posix()] + sys.path
+        yield
+    finally:
+        sys.path = old_sys_path
+
+
 class Options(NamedTuple):
     """Test running options."""
 
@@ -46,6 +61,8 @@ class Options(NamedTuple):
     verbose: bool
     #: Use pg_virtualenv
     isolate_db: bool = False
+    #: Do not run commands, print them only
+    dry_run: bool = False
 
 
 class Runner(abc.ABC):
@@ -66,6 +83,7 @@ class Runner(abc.ABC):
             )
         self.options = options
         self.targets = targets
+        self.returncode: int | None = None
 
     def get_wrappers_cmd(self) -> list[str]:
         """Get generic wrappers to be prepended to command line."""
@@ -73,7 +91,7 @@ class Runner(abc.ABC):
 
     def get_coverage_cmd(self) -> list[str]:
         """Get coverage testing command line."""
-        return COVERAGE + ["run", "--parallel-mode"]
+        return COVERAGE + ["run"]
 
     @abc.abstractmethod
     def get_runner_cmd(self) -> list[str]:
@@ -91,15 +109,40 @@ class Runner(abc.ABC):
         """Get extra environment vars to use for tests."""
         return None
 
-    def run(self, dry_run: bool = False) -> None:
+    @property
+    def name(self) -> str:
+        """Get a string identifying this runner."""
+        return ' '.join(t.modname for t in self.targets)
+
+    def run(self) -> None:
         """Run tests for the current targets."""
+        kwargs: dict[str, str] = {}
         cmd = self.get_cmd()
-        result = run(
-            cmd, check=False, env=self.get_environment(), dry_run=dry_run
+        if env := self.get_environment():
+            run_env = dict(os.environ)
+            run_env.update(env)
+            kwargs["env"] = run_env
+            for k, v in env.items():
+                console.print(
+                    "$", f"export {k}={v!r}", markup=False, style="green"
+                )
+        console.print("$", shlex.join(cmd), markup=False, style="green")
+        if self.options.dry_run:
+            return
+
+        result = subprocess.run(
+            cmd,
+            cwd=top_srcdir,
+            **kwargs,
         )
-        if result is not None and result.returncode != 0:
-            raise Fail(
-                f"Tests failed for {' '.join(t.modname for t in self.targets)}"
+        self.stdout = result.stdout
+        self.stderr = result.stderr
+        self.returncode = result.returncode
+        if self.returncode != 0:
+            console.print(
+                f"Tests failed for {self.name}",
+                markup=False,
+                style="bright_red",
             )
 
 
@@ -112,7 +155,7 @@ class Django(Runner):
         """Get generic wrappers to be prepended to command line."""
         cmd = super().get_wrappers_cmd()
         if self.options.isolate_db:
-            cmd += ["pg_virtualenv", "-i", "--no-sync"]
+            cmd += ["pg_virtualenv"]
         return cmd
 
     def get_runner_cmd(self) -> list[str]:
@@ -128,6 +171,11 @@ class Django(Runner):
 
 class DjangoParallel(Django):
     """Run tests with Django's test runner, in parallel."""
+
+    # Avoid coalescing multiple packages in a single parallel test run: we know
+    # some packages can be parallel tested, but all of them may not be
+    # parallel-tested together (yet)
+    MULTIPLE_TARGETS = False
 
     def get_coverage_cmd(self) -> list[str]:
         """Get coverage testing command line."""
@@ -162,6 +210,97 @@ class Unittest(Runner):
             cmd += ["-k", pattern]
         cmd += [target.modname for target in self.targets]
         return cmd
+
+
+class Runners:
+    """Collection of runners and their targets."""
+
+    def __init__(self, options: Options) -> None:
+        """Initialize structures."""
+        self.options = options
+        self.multiple: dict[type[Runner], list[Target]] = defaultdict(list)
+        self.runners: list[Runner] = []
+        self.collecting: bool = False
+
+    def __enter__(self) -> Self:
+        """Start collecting targets."""
+        self.collecting = True
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,  # noqa: U100
+        exc_val: BaseException | None,  # noqa: U100
+        exc_tb: types.TracebackType | None,  # noqa: U100
+    ) -> None:
+        """Stop collecting targets."""
+        for runner_class, targets in self.multiple.items():
+            self.runners.append(runner_class(self.options, targets))
+        self.multiple.clear()
+        self.collecting = False
+
+    def add(self, target: "Target") -> None:
+        """Add a target."""
+        assert self.collecting
+        if target.runner.MULTIPLE_TARGETS:
+            self.multiple[target.runner].append(target)
+        else:
+            self.runners.append(target.runner(self.options, [target]))
+
+    @property
+    def targets(self) -> list["Target"]:
+        """Get a list of all targets."""
+        assert not self.collecting
+        return [target for runner in self.runners for target in runner.targets]
+
+    def run(self) -> None:
+        """Run all runners."""
+        assert not self.collecting
+        for runner in self.runners:
+            runner.run()
+
+
+class Coverage:
+    """Collect coverage data and generate reports."""
+
+    def __init__(self, targets: list["Target"], *, dry_run: bool = False):
+        """Store coverage options."""
+        self.targets = targets
+        self.dry_run = dry_run
+
+    def run(self, *args: str) -> None:
+        """Run a coverage command."""
+        cmd: list[str] = []
+        cmd += COVERAGE
+        cmd.extend(args)
+        console.print("$", shlex.join(cmd), markup=False, style="green")
+        if self.dry_run:
+            return
+        subprocess.run(cmd, cwd=top_srcdir, check=True)
+
+    def __enter__(self) -> Self:
+        """Start coverage collection."""
+        self.run("erase")
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,  # noqa: U100
+        exc_val: BaseException | None,
+        exc_tb: types.TracebackType | None,  # noqa: U100
+    ) -> None:
+        """Do coverage reporting."""
+        if exc_val is not None:
+            return
+        self.run("combine")
+
+        report_args = [
+            "--precision=2",
+            "--include",
+            ",".join(t.include for t in self.targets),
+        ]
+        self.run("html", *report_args)
+        self.run("report", "--skip-covered", "--show-missing", *report_args)
 
 
 class Target(NamedTuple):
@@ -206,59 +345,63 @@ class Target(NamedTuple):
                 return Unittest
 
     @classmethod
-    def create(cls, path: Path) -> Self:
-        """Infer a test target from a path."""
+    def create_dir(cls, path: Path) -> Self:
+        """Infer a test target from a directory."""
         path = path.absolute()
         relpath = path.relative_to(top_srcdir)
-        if path.is_dir():
-            # Test a whole package
-            modname = relpath.as_posix().replace("/", ".")
-            include = f"{relpath}/*"
-        else:
-            # Test a single module, inferring test location from debusine
-            # coding practices
-            name = relpath.name.removesuffix(".py")
-            testfile = path.parent / "tests" / f"test_{name}.py"
-            testfile_relpath = testfile.relative_to(top_srcdir)
-            if not testfile.exists():
-                raise Fail(
-                    f"{testfile_relpath} not found for"
-                    f" {path.relative_to(top_srcdir)}"
-                )
-            modname = (
-                testfile_relpath.as_posix()
-                .removesuffix(".py")
-                .replace("/", ".")
-            )
-            include = relpath.as_posix()
-
+        modname = relpath.as_posix().replace("/", ".")
         return Target(
             relpath=relpath,
             modname=modname,
-            include=include,
+            include=f"{relpath}/*",
             runner=cls.get_runner(modname),
         )
 
+    @classmethod
+    def create_file(cls, path: Path) -> Self:
+        """Infer a test target from a file."""
+        # Test a single module, inferring test location from debusine
+        # coding practices
+        path = path.absolute()
+        relpath = path.relative_to(top_srcdir)
+        name = relpath.name.removesuffix(".py")
+        testfile = path.parent / "tests" / f"test_{name}.py"
+        testfile_relpath = testfile.relative_to(top_srcdir)
+        if not testfile.exists():
+            raise Fail(
+                f"{testfile_relpath} not found for"
+                f" {path.relative_to(top_srcdir)}"
+            )
+        modname = (
+            testfile_relpath.as_posix().removesuffix(".py").replace("/", ".")
+        )
+        return Target(
+            relpath=relpath,
+            modname=modname,
+            include=relpath.as_posix(),
+            runner=cls.get_runner(modname),
+        )
 
-def run(
-    args,
-    *,
-    check: bool = True,
-    env: dict[str, str] | None = None,
-    dry_run: bool = False,
-) -> subprocess.CompletedProcess | None:
-    """Run a command."""
-    kwargs: dict[str, str] = {}
-    if env:
-        run_env = dict(os.environ)
-        run_env.update(env)
-        kwargs["env"] = run_env
-        for k, v in env.items():
-            console.print("$", f"export {k}={v!r}", markup=False, style="green")
-    console.print("$", shlex.join(args), markup=False, style="green")
-    if dry_run:
-        return None
-    return subprocess.run(args, cwd=top_srcdir, check=check, **kwargs)
+    @classmethod
+    def create(cls, path: Path) -> Self:
+        """Infer a test target from a path."""
+        if path.is_dir():
+            return cls.create_dir(path)
+        elif path.is_file():
+            return cls.create_file(path)
+        else:
+            with local_sys_path():
+                try:
+                    spec = importlib.util.find_spec(path.as_posix())
+                except ModuleNotFoundError:
+                    raise Fail(
+                        "running a test by name is not yet implemented:"
+                        " use -k instead"
+                    )
+            path = Path(spec.origin)
+            if path.name == "__init__.py":
+                path = path.parent
+            return cls.create(path)
 
 
 def main():
@@ -313,10 +456,13 @@ def main():
         patterns=args.patterns or [],
         verbose=args.verbose,
         isolate_db=args.isolate_db,
+        dry_run=args.dry_run,
     )
 
     paths: list[Path]
-    if not args.path or any(p.samefile(Path("debusine")) for p in args.path):
+    if not args.path or any(
+        p.exists() and p.samefile(Path("debusine")) for p in args.path
+    ):
         paths = [
             p
             for p in Path("debusine").iterdir()
@@ -326,42 +472,13 @@ def main():
         paths = args.path
 
     # Build the list of test/coverage targets
-    targets_by_runner: dict[type[Runner], list[Target]] = defaultdict(list)
-    for path in paths:
-        target = Target.create(path)
-        targets_by_runner[target.runner].append(target)
-
-    if args.dry_run:
-
-        def run_coverage(args: list[str]) -> None:
-            run(COVERAGE + args, dry_run=True)
-
-    else:
-
-        def run_coverage(args: list[str]) -> None:
-            run(COVERAGE + args)
+    with Runners(options) as runners:
+        for path in paths:
+            runners.add(Target.create(path))
 
     # Run tests and collect coverage
-    run_coverage(["erase"])
-    for runner_class, targets in targets_by_runner.items():
-        if runner_class.MULTIPLE_TARGETS:
-            runner = runner_class(options, targets)
-            runner.run(dry_run=args.dry_run)
-        else:
-            for target in targets:
-                runner = runner_class(options, [target])
-                runner.run(dry_run=args.dry_run)
-    run_coverage(["combine"])
-
-    report_args = [
-        "--precision=2",
-        "--include",
-        ",".join(
-            t.include for targets in targets_by_runner.values() for t in targets
-        ),
-    ]
-    run_coverage(["html"] + report_args)
-    run_coverage(["report", "--skip-covered", "--show-missing"] + report_args)
+    with Coverage(runners.targets, dry_run=args.dry_run):
+        runners.run()
 
 
 if __name__ == "__main__":
