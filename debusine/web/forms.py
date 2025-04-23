@@ -35,8 +35,6 @@ from django.forms import (
     MultipleChoiceField,
     Textarea,
 )
-from django.http import QueryDict
-from django.utils.safestring import mark_safe
 
 from debusine.db.context import context
 
@@ -493,20 +491,23 @@ class WorkflowFilterForm(Form):
             required=False,
         )
 
-        statuses = (
-            sorted(
-                [
-                    (value, label)
-                    for value, label in WorkRequest.Statuses.choices
-                    if value != WorkRequest.Statuses.RUNNING
-                ]
-            )
-            + [
-                (f"running__{value}", f"running__{label}")
-                for value, label in WorkRequest.RuntimeStatuses.choices
-            ]
-            + [("running__any", "running__Any")]
-        )
+        statuses: list[tuple[str, str | list[tuple[str, str]]]] = []
+        for status_value, status_label in WorkRequest.Statuses.choices:
+            if status_value == WorkRequest.Statuses.RUNNING:
+                running_options: list[tuple[str, str]] = []
+                for (
+                    runtime_value,
+                    runtime_label,
+                ) in WorkRequest.RuntimeStatuses.choices:
+                    running_options.append(
+                        (f"running__{runtime_value}", runtime_label)
+                    )
+
+                # Add "Any" for any Running status.
+                running_options.append(("running__any", "Any"))
+                statuses.append(("Running", running_options))
+            else:
+                statuses.append((status_value, status_label))
 
         self.fields["statuses"] = MultipleChoiceField(
             choices=statuses,
@@ -546,54 +547,6 @@ class WorkflowFilterForm(Form):
 
         self.fields["with_failed_work_requests"] = BooleanField(
             required=False,
-        )
-
-    def statuses_runtime_statuses(self) -> str:
-        """Render the statuses field as a <select> element."""
-        options_html = ""
-
-        statuses = cast(QueryDict, self.data).getlist("statuses")
-
-        for status_value, status_label in WorkRequest.Statuses.choices:
-            if status_value == WorkRequest.Statuses.RUNNING:
-                running_options = '<optgroup label="Running">'
-
-                for (
-                    runtime_value,
-                    runtime_label,
-                ) in WorkRequest.RuntimeStatuses.choices:
-                    value = f"running__{runtime_value}"
-                    running_options += f'<option value="{value}"'
-
-                    if value in statuses:
-                        running_options += ' selected'
-
-                    running_options += f'>{runtime_label}</option>\n'
-
-                # Add "Any" for any Running status.
-
-                running_options += '<option value="running__any"'
-
-                if "running__any" in statuses:
-                    running_options += ' selected'
-
-                running_options += '>Any</option>\n'
-
-                running_options += "</optgroup>\n"
-
-                options_html += running_options
-            else:
-                options_html += f'<option value="{status_value}"'
-                if str(status_value) in statuses:
-                    options_html += ' selected'
-                options_html += f'>{status_label}</option>\n'
-
-        return mark_safe(
-            f"""
-        <select name="statuses" id="id_statuses" multiple>\n
-            {options_html}
-        </select>
-        """
         )
 
 
