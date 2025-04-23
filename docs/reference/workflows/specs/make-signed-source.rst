@@ -36,16 +36,19 @@ The workflow computes dynamic metadata as:
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
 may result in :ref:`promises <bare-data-promise>`, and in that case the
 workflow adds corresponding dependencies.  Promises must include an
-``architecture`` field in their data.
+``architecture`` field in their data, and signing template promises must
+also include a ``binary_package_name`` field.
 
 The list of architectures to run on is the list of architectures that are
 present in both ``binary_artifacts`` and ``signing_template_artifacts``,
 intersected with ``architectures``.
 
-For each architecture, the workflow creates sub-workflows and tasks as
-follows, with substitutions based on its own task data.  Each one has a
-dependency on the previous one in sequence, using event reactions to store
-output in the workflow's internal collection for use by later tasks:
+For each architecture and for each artifact from
+``signing_template_artifacts`` matching that architecture, the workflow
+creates sub-workflows and tasks as follows, with substitutions based on its
+own task data.  Each one has a dependency on the previous one in sequence,
+using event reactions to store output in the workflow's internal collection
+for use by later tasks:
 
 * an :ref:`task-extract-for-signing`, with task data:
 
@@ -73,7 +76,7 @@ output in the workflow's internal collection for use by later tasks:
 
 * an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
 
-  * ``prefix``: ``signed-source|``
+  * ``prefix``: ``signed-source-{architecture}-{signing_template_name}|``
   * ``input.source_artifact``: the output of the previous task, from the
     workflow's internal collection
   * ``input.extra_binary_artifacts``: the subset of the lookup in this

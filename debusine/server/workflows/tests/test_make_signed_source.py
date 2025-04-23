@@ -134,7 +134,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             target_distribution="debian:bookworm",
                             architectures=sbuild_architectures,
                             signing_template_names={
-                                arch: [f"hello-{arch}-signed"]
+                                arch: [f"hello-{arch}-signed-template"]
                                 for arch in sbuild_architectures
                             },
                         ),
@@ -262,6 +262,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
         self.assertEqual(sbuild_workflows.count(), len(architectures))
 
         for arch in architectures:
+            template_name = f"hello-{arch}-signed-template"
             extract_for_signing = extract_for_signings.get(
                 task_data__input__template_artifact__startswith=(
                     f"internal@collections/name:signing-template-{arch}-"
@@ -277,7 +278,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         ],
                         "template_artifact": (
                             f"internal@collections/"
-                            f"name:signing-template-{arch}-hello-{arch}-signed"
+                            f"name:signing-template-{arch}-{template_name}"
                         ),
                     },
                 },
@@ -285,8 +286,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 extract_for_signing.workflow_data_json,
                 {
-                    "display_name": f"Extract for signing {arch}",
-                    "step": f"extract-for-signing-{arch}",
+                    "display_name": (
+                        f"Extract for signing ({template_name}/{arch})"
+                    ),
+                    "step": f"extract-for-signing-{arch}-{template_name}",
                 },
             )
             self.assertEqual(
@@ -339,7 +342,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
             )
             self.assertEqual(
                 sign.workflow_data_json,
-                {"display_name": f"Sign {arch}", "step": f"sign-{arch}"},
+                {
+                    "display_name": f"Sign ({template_name}/{arch})",
+                    "step": f"sign-{arch}-{template_name}",
+                },
             )
 
             self.assertEqual(
@@ -355,11 +361,13 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             },
                             "collection": "internal@collections",
                             "name_template": (
-                                "signed-{architecture}-{binary_package_name}"
+                                "signed-{architecture}-{template_name}-"
+                                "{binary_package_name}"
                             ),
                             "variables": {
                                 "$binary_package_name": "binary_package_name",
                                 "architecture": arch,
+                                "template_name": template_name,
                             },
                         }
                     ],
@@ -372,7 +380,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "collection": "internal@collections",
                     "child_type": LookupChildType.ARTIFACT,
                     "category": ArtifactCategory.SIGNING_OUTPUT,
-                    "name__startswith": "signed-",
+                    "name__startswith": f"signed-{arch}-{template_name}-",
                     "data__architecture": arch,
                 }
             )
@@ -390,15 +398,17 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "environment": "debian/match:codename=bookworm",
                     "template": (
                         f"internal@collections/"
-                        f"name:signing-template-{arch}-hello-{arch}-signed"
+                        f"name:signing-template-{arch}-{template_name}"
                     ),
                 },
             )
             self.assertEqual(
                 assemble_signed_source.workflow_data_json,
                 {
-                    "display_name": f"Assemble signed source {arch}",
-                    "step": f"assemble-signed-source-{arch}",
+                    "display_name": (
+                        f"Assemble signed source ({template_name}/{arch})"
+                    ),
+                    "step": f"assemble-signed-source-{arch}-{template_name}",
                 },
             )
             self.assertEqual(
@@ -413,7 +423,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                                 "category": "debian:source-package"
                             },
                             "collection": "internal@collections",
-                            "name_template": f"signed-source-{arch}",
+                            "name_template": (
+                                f"signed-source-{arch}-{template_name}"
+                            ),
                             "variables": None,
                         }
                     ],
@@ -423,7 +435,8 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
             sbuild_workflow = sbuild_workflows.get(
                 task_data__input__source_artifact=(
-                    f"internal@collections/name:signed-source-{arch}"
+                    f"internal@collections/"
+                    f"name:signed-source-{arch}-{template_name}"
                 )
             )
             self.assertEqual(
@@ -433,12 +446,13 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 sbuild_workflow.task_data,
                 {
-                    "prefix": "signed-source|",
+                    "prefix": f"signed-source-{arch}-{template_name}|",
                     "architectures": ["all", "amd64", "i386"],
                     "backend": "auto",
                     "input": {
                         "source_artifact": (
-                            f"internal@collections/name:signed-source-{arch}"
+                            f"internal@collections/"
+                            f"name:signed-source-{arch}-{template_name}"
                         ),
                         "extra_binary_artifacts": [
                             f"internal@collections/name:build-{arch}"
@@ -449,7 +463,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
             )
             self.assertEqual(
                 sbuild_workflow.workflow_data_json,
-                {"display_name": f"Sbuild {arch}", "step": f"sbuild-{arch}"},
+                {
+                    "display_name": f"Sbuild ({template_name}/{arch})",
+                    "step": f"sbuild-{arch}-{template_name}",
+                },
             )
             self.assertEqual(sbuild_workflow.event_reactions_json, {})
 
