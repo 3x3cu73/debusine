@@ -9,10 +9,15 @@
 
 """debusine list view paginators."""
 
+from django.db.models import Q
+
 from debusine.db.models import CollectionItem, WorkRequest, Worker, WorkerPool
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.views.table import (
+    Column,
     DateTimeColumn,
+    FilterSelectOne,
+    FilterText,
     NumberColumn,
     Ordering,
     StringColumn,
@@ -21,7 +26,7 @@ from debusine.web.views.table import (
 
 
 class GroupMembershipTable(Table[GroupMembership]):
-    """Table set up for Group."""
+    """Table set up for GroupMembership."""
 
     name = StringColumn(
         "Name",
@@ -39,6 +44,12 @@ class GroupMembershipTable(Table[GroupMembership]):
 
     template_name = "web/_group_membership-list.html"
     default_column = "role"
+
+
+class GroupMembershipAdminTable(GroupMembershipTable):
+    """GroupMembership table with an Actions column."""
+
+    actions = Column("Actions")
 
 
 class GroupAuditLogTable(Table[GroupAuditLog]):
@@ -67,8 +78,58 @@ class WorkerTable(Table[Worker]):
     last_seen = DateTimeColumn("Last seen", ordering="token__last_seen_at")
     status = StringColumn("Status")
 
+    filter_name = FilterText("Name")
+    filter_pool = FilterSelectOne("Worker pool")
+    filter_status = FilterSelectOne("Status")
+
     template_name = "web/_worker-list.html"
     default_column = "name"
+
+    def init(self) -> None:
+        """Add filter options based on database contents."""
+        super().init()
+
+        # Add options to worker pool filter
+        self.filters["pool"].add_option(
+            "_none", "Static workers", Q(worker_pool__isnull=True)
+        )
+        for pk, name in (
+            WorkerPool.objects.filter(worker__in=self.queryset)
+            .distinct()
+            .values_list("id", "name")
+        ):
+            self.filters["pool"].add_option(
+                name=str(pk), label=name, query=Q(worker_pool__id=pk)
+            )
+
+        # Add options to status filter
+        self.filters["status"].add_option(
+            "disabled",
+            "Disabled",
+            Q(token__isnull=True) | Q(token__enabled=False),
+        )
+        self.filters["status"].add_option(
+            "disconnected",
+            "Disconnected",
+            Q(token__enabled=True, connected_at__isnull=True),
+        )
+        self.filters["status"].add_option(
+            "running",
+            "Running",
+            Q(
+                token__enabled=True,
+                connected_at__isnull=False,
+                assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
+            ),
+        )
+        self.filters["status"].add_option(
+            "idle",
+            "Idle",
+            Q(token__enabled=True, connected_at__isnull=False)
+            & ~Q(
+                assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
+            ),
+        )
 
 
 class WorkerPoolTable(Table[WorkerPool]):
@@ -104,6 +165,7 @@ class CollectionItemTable(Table[CollectionItem]):
     category = StringColumn("Category", ordering="category")
     name = StringColumn("Name", ordering="name")
     created_at = DateTimeColumn("Created at", ordering="created_at")
+    details = Column("Details")
 
     template_name = "web/_collection_item-list.html"
     default_column = "category"

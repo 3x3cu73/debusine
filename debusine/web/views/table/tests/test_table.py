@@ -10,7 +10,6 @@
 """Tests for tabular representation of querysets."""
 
 import abc
-from typing import Any
 from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
@@ -19,8 +18,8 @@ from django.test import RequestFactory
 
 from debusine.db.models import User
 from debusine.test.django import TestCase
-from debusine.web.views.table import Ordering, Sort, Table
-from debusine.web.views.table.columns import BoundColumn, Column
+from debusine.web.views.table import Column, FilterText, Ordering, Sort, Table
+from debusine.web.views.table.columns import BoundColumn
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -37,12 +36,12 @@ class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
         prefix: str = "",
         default_column: str | None = None,
         table_class: type[Table[User]] | None = None,
-        **kwargs: str,
+        qstring: dict[str, str] | None = None,
     ) -> Table[User]:
         """Instantiate a table."""
         url = "/"
-        if kwargs:
-            url += "?" + urlencode(kwargs)
+        if qstring:
+            url += "?" + urlencode(qstring)
         request = RequestFactory().get(url)
         if queryset is None:
             queryset = User.objects.all()
@@ -55,9 +54,11 @@ class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
             default_column=default_column,
         )
 
-    def _column(self, name: str, **kwargs: Any) -> BoundColumn[User]:
+    def _column(
+        self, name: str, qstring: dict[str, str] | None = None
+    ) -> BoundColumn[User]:
         """Return a column from the test table."""
-        table = self._table(**kwargs)
+        table = self._table(qstring=qstring)
         col = table.columns[name]
         self.assertEqual(col.table, table)
         return col
@@ -160,6 +161,48 @@ class TableTests(TableTestCase):
         self.assertEqual(
             list(_Derived.column_definitions), ["name", "status", "email"]
         )
+
+    def test_declarative_filter(self) -> None:
+        """Test declarative table filters."""
+
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterText("User")
+            default_column = "user"
+
+        self.assertEqual(list(_Table.filter_definitions.keys()), ["username"])
+
+        table = self._table(table_class=_Table)
+        self.assertEqual(list(table.filters.options.keys()), ["username"])
+        flt = table.filters.options["username"]
+        self.assertEqual(flt.name, "username")
+        self.assertEqual(flt.label, "User")
+
+    def test_declarative_filter_prefix(self) -> None:
+        """Declarative filter members must start with ``filter_``."""
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"f_username = FilterText\(…\): assigned name"
+            r" does not start with 'filter_'",
+        ):
+
+            class _Table(Table[User]):
+                user = Column("User", ordering="username")
+                f_username = FilterText("User")
+                default_column = "user"
+
+    def test_mandate_queryset(self) -> None:
+        """Table needs a QuerySet for object_list."""
+        table_class = self.get_table_class()
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"Table cannot work with an object_list of class list,"
+            r" only with QuerySets",
+        ):
+            table_class(
+                request=RequestFactory().get("/"),
+                object_list=list(User.objects.all()),
+            )
 
     def test_resolve_order(self) -> None:
         """Test _resolve_order."""
@@ -271,7 +314,7 @@ class TableTests(TableTestCase):
 
     def test_select_column_invalid_name(self) -> None:
         """An invalid column in query string defaults to default ordering."""
-        t = self._table(order="does-not-exist")
+        t = self._table(qstring={"order": "does-not-exist"})
         col = t.columns["user"]
         assert col.ordering is not None
         self.assertEqual(t.current_column, col)
@@ -282,7 +325,7 @@ class TableTests(TableTestCase):
 
     def test_select_column_invalid_sort(self) -> None:
         """An invalid column in query string defaults to default ordering."""
-        t = self._table(order="user:foo")
+        t = self._table(qstring={"order": "user:foo"})
         col = t.columns["user"]
         assert col.ordering is not None
         self.assertEqual(t.current_column, col)
@@ -293,21 +336,21 @@ class TableTests(TableTestCase):
 
     def test_select_column(self) -> None:
         """The columns that are not selected have sort set to None."""
-        t = self._table(order="user")
+        t = self._table(qstring={"order": "user"})
         col = t.columns["user"]
         assert col.ordering is not None
         self.assertEqual(col.ordering.current, col.ordering.options["asc"])
 
     def test_select_column_not_current(self) -> None:
         """The columns that are not selected have sort set to None."""
-        t = self._table(order="user")
+        t = self._table(qstring={"order": "user"})
         col = t.columns["email"]
         assert col.ordering is not None
         self.assertIsNone(col.ordering.current)
 
     def test_order_by_no_ordering_column(self) -> None:
         """Selecting a non-orderable column falls back to default."""
-        t = self._table(order="test")
+        t = self._table(qstring={"order": "test"})
         col = t.columns["user"]
         assert col.ordering is not None
         self.assertEqual(t.current_column, col)

@@ -75,6 +75,41 @@ class PaginatorTests(TableTestCase):
             rendered = self.render_widget(p)
             self.assertEqual(rendered, "42")
 
+    def test_render_thead(self) -> None:
+        """Test rendering <thead> as a widget."""
+        with self.template_dir() as template_dir:
+            (template_dir / "test.html").write_text(
+                "{% load debusine %}{% widget paginator.thead %}"
+            )
+            table = self._table()
+            table.template_name = "test.html"
+            p = table.get_paginator(per_page=42)
+            tree = self.assertHTMLValid(self.render_widget(p))
+            thead = self.assertHasElement(tree, "body/thead")
+            # There are no filters, so there is only one row
+            self.assertEqual(len(thead.tr), 1)
+            self.assertEqual(
+                [
+                    self.get_node_text_normalized(th.div.div[0])
+                    for th in thead.tr.th
+                ],
+                ["User"],
+            )
+
+    def test_render_tfoot(self) -> None:
+        """Test rendering <tfoot> as a widget."""
+        with self.template_dir() as template_dir:
+            (template_dir / "test.html").write_text(
+                "{% load debusine %}{% widget paginator.tfoot %}"
+            )
+            table = self._table()
+            table.template_name = "test.html"
+            p = table.get_paginator(per_page=10)
+            tree = self.assertHTMLValid(self.render_widget(p))
+            tfoot = self.assertHasElement(tree, "body/tfoot")
+            tr = self.assertHasElement(tfoot, "tr")
+            self.assertEqual(tr.td.get("colspan"), "1")
+
     def test_render_without_template_name(self) -> None:
         """Test rendering as a widget."""
         table = self._table()

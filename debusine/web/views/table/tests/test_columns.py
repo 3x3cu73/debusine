@@ -133,7 +133,7 @@ class BoundColumnTests(TableTestCase):
 
     def test_render_current(self) -> None:
         """Render the current column."""
-        col = self._column("user", order="user")
+        col = self._column("user", qstring={"order": "user"})
         assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
         header = self.assertHasElement(tree, "body/div")[0]
@@ -152,7 +152,7 @@ class BoundColumnTests(TableTestCase):
 
     def test_render_inactive(self) -> None:
         """Render the current column."""
-        table = self._table(order="email")
+        table = self._table(qstring={"order": "email"})
         col = table.columns["user"]
         assert col.ordering is not None
         tree = self.assertHTMLValid(self.render_widget(col))
@@ -220,7 +220,7 @@ class BoundColumnTests(TableTestCase):
 
     def test_render_unsortable(self) -> None:
         """Render the current column."""
-        table = self._table(order="user")
+        table = self._table(qstring={"order": "user"})
         col = table.columns["extra"]
         self.assertIsNone(col.ordering)
         tree = self.assertHTMLValid(self.render_widget(col))
@@ -252,7 +252,7 @@ class BoundColumnTests(TableTestCase):
         """Test ordering queryset ascending."""
         user1 = self.playground.create_user("user1")
         user2 = self.playground.create_user("user2")
-        table = self._table(order="user")
+        table = self._table(qstring={"order": "user"})
         col = table.current_column
         q = col.order_queryset(User.objects.filter(username__startswith="user"))
         self.assertQuerySetEqual(q, [user1, user2])
@@ -261,7 +261,7 @@ class BoundColumnTests(TableTestCase):
         """Test ordering queryset descending."""
         user1 = self.playground.create_user("user1")
         user2 = self.playground.create_user("user2")
-        table = self._table(order="user.desc")
+        table = self._table(qstring={"order": "user.desc"})
         col = table.current_column
         q = col.order_queryset(User.objects.filter(username__startswith="user"))
         self.assertQuerySetEqual(q, [user2, user1])

@@ -304,7 +304,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_one_inactive(self) -> None:
         """A single ordering option, not active."""
-        col = self._column("one", order="two.first")
+        col = self._column("one", qstring={"order": "two.first"})
         self.assertIcon(
             col, None, "single", icon_for="single", title_for="single"
         )
@@ -323,7 +323,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_two_active_first(self) -> None:
         """Two ordering options, not active."""
-        col = self._column("two", order="two.first")
+        col = self._column("two", qstring={"order": "two.first"})
         self.assertIcon(
             col,
             "first",
@@ -334,7 +334,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_two_active_second(self) -> None:
         """Two ordering options, not active."""
-        col = self._column("two", order="two.second")
+        col = self._column("two", qstring={"order": "two.second"})
         self.assertIcon(
             col,
             "second",
@@ -350,7 +350,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_three_active_first(self) -> None:
         """Two ordering options, not active."""
-        col = self._column("three", order="three.first")
+        col = self._column("three", qstring={"order": "three.first"})
         self.assertIcon(
             col,
             "first",
@@ -361,7 +361,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_three_active_second(self) -> None:
         """Two ordering options, not active."""
-        col = self._column("three", order="three.second")
+        col = self._column("three", qstring={"order": "three.second"})
         self.assertIcon(
             col,
             "second",
@@ -372,7 +372,7 @@ class ShortcutIconTests(TableTestCase):
 
     def test_three_active_third(self) -> None:
         """Two ordering options, not active."""
-        col = self._column("three", order="three.third")
+        col = self._column("three", qstring={"order": "three.third"})
         self.assertIcon(
             col,
             "third",
@@ -399,13 +399,13 @@ class BoundOrderingTests(TableTestCase):
 
     def test_order_queryset_inactive(self) -> None:
         """Test order_queryset when not current."""
-        col = self._column("email", order="user")
+        col = self._column("email", qstring={"order": "user"})
         queryset = User.objects.all()
         self.assertEqual(col.order_queryset(queryset), queryset)
 
     def test_column(self) -> None:
         """Test Column defaulting to StringColumn."""
-        col = self._column("user", order="user")
+        col = self._column("user", qstring={"order": "user"})
         assert col.ordering is not None
         self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
@@ -428,7 +428,7 @@ class BoundOrderingTests(TableTestCase):
 
     def test_string_column(self) -> None:
         """Test StringColumn."""
-        col = self._column("email", order="email")
+        col = self._column("email", qstring={"order": "email"})
         assert col.ordering is not None
         self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
@@ -451,7 +451,7 @@ class BoundOrderingTests(TableTestCase):
 
     def test_number_column(self) -> None:
         """Test NumberColumn."""
-        col = self._column("age", order="age")
+        col = self._column("age", qstring={"order": "age"})
         assert col.ordering is not None
         self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
@@ -474,7 +474,7 @@ class BoundOrderingTests(TableTestCase):
 
     def test_datetime_column(self) -> None:
         """Test DateTimeColumn."""
-        col = self._column("last_seen", order="last_seen")
+        col = self._column("last_seen", qstring={"order": "last_seen"})
         assert col.ordering is not None
         self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
 
