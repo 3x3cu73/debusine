@@ -251,10 +251,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
         )
         self.assertEqual(signs.count(), len(architectures))
 
-        assemble_sign_sources = make_signed_source.children.filter(
+        assemble_signed_sources = make_signed_source.children.filter(
             task_name="assemblesignedsource"
         )
-        self.assertEqual(assemble_sign_sources.count(), len(architectures))
+        self.assertEqual(assemble_signed_sources.count(), len(architectures))
 
         sbuild_workflows = make_signed_source.children.filter(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
@@ -376,14 +376,14 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "data__architecture": arch,
                 }
             )
-            assemble_sign_source = assemble_sign_sources.get(
+            assemble_signed_source = assemble_signed_sources.get(
                 task_data__signed=signed.dict(exclude_unset=True)["__root__"]
             )
 
             self.assertEqual(
                 {
                     key: value
-                    for key, value in assemble_sign_source.task_data.items()
+                    for key, value in assemble_signed_source.task_data.items()
                     if key != "signed"
                 },
                 {
@@ -395,14 +395,14 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 },
             )
             self.assertEqual(
-                assemble_sign_source.workflow_data_json,
+                assemble_signed_source.workflow_data_json,
                 {
                     "display_name": f"Assemble signed source {arch}",
                     "step": f"assemble-signed-source-{arch}",
                 },
             )
             self.assertEqual(
-                assemble_sign_source.event_reactions_json,
+                assemble_signed_source.event_reactions_json,
                 {
                     "on_creation": [],
                     "on_failure": [],
@@ -496,10 +496,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     result.artifact
                     for result in lookup_multiple(
                         LookupMultiple.parse_obj(
-                            assemble_sign_source.task_data["signed"]
+                            assemble_signed_source.task_data["signed"]
                         ),
-                        assemble_sign_source.workspace,
-                        user=assemble_sign_source.created_by,
+                        assemble_signed_source.workspace,
+                        user=assemble_signed_source.created_by,
                         workflow_root=root,
                         expect_type=LookupChildType.ARTIFACT,
                     )
@@ -515,11 +515,11 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     type="dpkg",
                     dsc_fields={"Architecture": arch},
                 ),
-                workspace=assemble_sign_source.workspace,
-                work_request=assemble_sign_source,
+                workspace=assemble_signed_source.workspace,
+                work_request=assemble_signed_source,
             )
-            assemble_sign_source.refresh_from_db()
-            assemble_sign_source.mark_completed(WorkRequest.Results.SUCCESS)
+            assemble_signed_source.refresh_from_db()
+            assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
             self.assertEqual(
                 lookup_single(
                     sbuild_workflow.task_data["input"]["source_artifact"],
