@@ -259,8 +259,10 @@ class SimpleSystemImageBuildTests(
             "--",
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
-            '--customize-hook=cd "$1" && '
-            "find etc/apt/sources.list.d -type f -delete",
+            (
+                '--customize-hook=cd "$1" && '
+                "find etc/apt/sources.list.d -type f -delete"
+            ),
             "--customize-hook=upload None /etc/apt/sources.list.d/file.sources",
             '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
             "--customize-hook=download /etc/os-release os-release",

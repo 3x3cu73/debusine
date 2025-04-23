@@ -140,10 +140,14 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         # Used by `upload_artifacts`
         cmd.extend(
             [
-                "--customize-hook=download /etc/os-release "
-                f"{shlex.quote(self._OS_RELEASE_FILE)}",
-                "--customize-hook=tar-out /var/lib/dpkg "
-                f"{shlex.quote(self._VAR_LIB_DPKG)}.tar",
+                (
+                    "--customize-hook=download /etc/os-release "
+                    f"{shlex.quote(self._OS_RELEASE_FILE)}"
+                ),
+                (
+                    "--customize-hook=tar-out /var/lib/dpkg "
+                    f"{shlex.quote(self._VAR_LIB_DPKG)}.tar"
+                ),
             ]
         )
 
