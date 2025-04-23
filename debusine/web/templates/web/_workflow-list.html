@@ -37,8 +37,6 @@
       rel="stylesheet" />
 <script src="{% static "vendor/select2.js/select2.min.js" %}"></script>
 <script type="module">
-        $("#id_filter-statuses").select2({width: "90%"});
-        $("#id_filter-results").select2({width: "90%"});
-        $("#id_filter-workflow_templates").select2({width: "90%"});
-        $("#id_filter-started_by").select2({width: "90%"});
+    for (const field of ["statuses", "results", "workflow_templates", "started_by"])
+        $(`#id_filter-${field}`).select2({});
 </script>

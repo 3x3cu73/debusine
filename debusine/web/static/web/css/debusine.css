@@ -72,3 +72,8 @@ table {
     height: fit-content;
 }
 
+
+form.table-filter-form .select2
+{
+    flex-grow: 1;
+}

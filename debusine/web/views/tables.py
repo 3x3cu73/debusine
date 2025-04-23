@@ -235,7 +235,7 @@ class WorkflowTable(Table[WorkRequest]):
         q_field="workflow_data_json__workflow_template_name__in"
     )
     filter_started_by = FilterField(q_field="created_by__username__in")
-    filter_failed_work_requests = FilterFailedWorkRequests(
+    filter_with_failed_work_requests = FilterFailedWorkRequests(
         "With failed work requests"
     )
 
