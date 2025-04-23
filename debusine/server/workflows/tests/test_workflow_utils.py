@@ -26,7 +26,6 @@ from debusine.server.workflows import (
     SbuildWorkflow,
     workflow_utils,
 )
-from debusine.server.workflows.base import ArtifactHasNoArchitecture
 from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
@@ -145,7 +144,7 @@ class WorkflowUtilsTests(TestCase):
         ):
             workflow_utils.lookup_result_architecture(result)
 
-    def test_lookup_result_binary_packages_artifact(self) -> None:
+    def test_lookup_result_architecture_binary_packages_artifact(self) -> None:
         """lookup_result_architecture with a binary-packages artifact."""
         with context.disable_permission_checks():
             artifact = self.playground.create_minimal_binary_packages_artifact(
@@ -159,7 +158,9 @@ class WorkflowUtilsTests(TestCase):
             workflow_utils.lookup_result_architecture(result), "i386"
         )
 
-    def test_lookup_result_binary_packages_artifact_item(self) -> None:
+    def test_lookup_result_architecture_binary_packages_artifact_item(
+        self,
+    ) -> None:
         """lookup_result_architecture with a binary-packages artifact item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
@@ -184,7 +185,7 @@ class WorkflowUtilsTests(TestCase):
             workflow_utils.lookup_result_architecture(result), "i386"
         )
 
-    def test_lookup_result_debian_binary_package(self) -> None:
+    def test_lookup_result_architecture_debian_binary_package(self) -> None:
         """lookup_result_architecture return arch from a binary package."""
         with context.disable_permission_checks():
             artifact, _ = self.playground.create_artifact(
@@ -206,7 +207,9 @@ class WorkflowUtilsTests(TestCase):
             "amd64",
         )
 
-    def test_lookup_result_debian_binary_package_item(self) -> None:
+    def test_lookup_result_architecture_debian_binary_package_item(
+        self,
+    ) -> None:
         """lookup_result_architecture return arch from a binary package item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
@@ -238,7 +241,7 @@ class WorkflowUtilsTests(TestCase):
             "amd64",
         )
 
-    def test_lookup_result_debian_upload(self) -> None:
+    def test_lookup_result_architecture_debian_upload(self) -> None:
         """lookup_result_architecture return arch from an upload artifact."""
         with context.disable_permission_checks():
             artifact, _ = self.playground.create_artifact(
@@ -261,7 +264,7 @@ class WorkflowUtilsTests(TestCase):
             "amd64",
         )
 
-    def test_lookup_result_debian_upload_item(self) -> None:
+    def test_lookup_result_architecture_debian_upload_item(self) -> None:
         """lookup_result_architecture return arch from an upload item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
@@ -294,7 +297,7 @@ class WorkflowUtilsTests(TestCase):
             "amd64",
         )
 
-    def test_lookup_result_other_artifacts(self) -> None:
+    def test_lookup_result_architecture_other_artifacts(self) -> None:
         """lookup_result_architecture with source package artifact."""
         with context.disable_permission_checks():
             artifact, _ = self.playground.create_artifact(
@@ -311,12 +314,12 @@ class WorkflowUtilsTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ArtifactHasNoArchitecture,
+            workflow_utils.ArtifactHasNoArchitecture,
             re.escape(f"{DebianSourcePackage!r}"),
         ):
             workflow_utils.lookup_result_architecture(result)
 
-    def test_lookup_result_collection(self) -> None:
+    def test_lookup_result_architecture_collection(self) -> None:
         """lookup_result_architecture with a collection."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
@@ -359,12 +362,196 @@ class WorkflowUtilsTests(TestCase):
         ):
             workflow_utils.lookup_result_architecture(result)
 
-    def test_lookup_result_unexpected_result(self) -> None:
+    def test_lookup_result_architecture_unexpected_result(self) -> None:
         """lookup_result_architecture raise error: unexpected result."""
         result = LookupResult(result_type=CollectionItem.Types.BARE)
 
         with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
             workflow_utils.lookup_result_architecture(result)
+
+    def test_lookup_result_binary_package_name_promise_with_bpn(self) -> None:
+        """lookup_result_binary_package_name with a binary promise."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        promise = self.playground.create_bare_data_item(
+            collection,
+            "test",
+            category=BareDataCategory.PROMISE,
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+                "binary_package_name": "hello",
+            },
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.BARE, collection_item=promise
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_binary_package_name(result), "hello"
+        )
+
+    def test_lookup_result_binary_package_name_promise_no_bpn(self) -> None:
+        """lookup_result_binary_package_name rejects promise without BPN."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        promise = self.playground.create_bare_data_item(
+            collection,
+            "test",
+            category=BareDataCategory.PROMISE,
+            data=DebusinePromise(
+                promise_work_request_id=2,
+                promise_workflow_id=1,
+                promise_category=ArtifactCategory.TEST,
+            ),
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.BARE, collection_item=promise
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                f"Cannot determine binary package name for lookup result: "
+                f"{result}"
+            ),
+        ):
+            workflow_utils.lookup_result_binary_package_name(result)
+
+    def test_lookup_result_binary_package_name_debian_binary_package(
+        self,
+    ) -> None:
+        """lookup_result_binary_package_name return BPN from a binary."""
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data={
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1.0.0",
+                    "deb_fields": {"Package": "hello-bin"},
+                    "deb_control_files": [],
+                },
+            )
+
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_binary_package_name(result),
+            "hello-bin",
+        )
+
+    def test_lookup_result_binary_package_name_debian_binary_package_item(
+        self,
+    ) -> None:
+        """lookup_result_binary_package_name return BPN from a binary item."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data={
+                "srcpkg_name": "hello",
+                "srcpkg_version": "1.0.0",
+                "deb_fields": {"Package": "hello-bin"},
+                "deb_control_files": [],
+            },
+        )
+        item = CollectionItem.objects.create_from_artifact(
+            artifact,
+            parent_collection=collection,
+            name="hello",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT,
+            collection_item=item,
+            artifact=artifact,
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_binary_package_name(result),
+            "hello-bin",
+        )
+
+    def test_lookup_result_binary_package_name_other_artifacts(self) -> None:
+        """lookup_result_binary_package_name with source package artifact."""
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data={
+                    "name": "hello",
+                    "version": "1.0-1",
+                    "type": "dpkg",
+                    "dsc_fields": {"Package": "hello-bin"},
+                },
+            )
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        with self.assertRaisesRegex(
+            workflow_utils.ArtifactHasNoBinaryPackageName,
+            re.escape(f"{DebianSourcePackage!r}"),
+        ):
+            workflow_utils.lookup_result_binary_package_name(result)
+
+    def test_lookup_result_binary_package_name_collection(self) -> None:
+        """lookup_result_binary_package_name with a collection."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.COLLECTION, collection=collection
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                "Unexpected result: must have collection_item or artifact"
+            ),
+        ):
+            workflow_utils.lookup_result_binary_package_name(result)
+
+    def test_lookup_result_binary_package_name_collection_item_invalid(
+        self,
+    ) -> None:
+        """lookup_result_binary_package_name raise error: invalid BPN type."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        promise = self.playground.create_bare_data_item(
+            collection,
+            "test",
+            category=BareDataCategory.PROMISE,
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+                "binary_package_name": 000,
+            },
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.BARE, collection_item=promise
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Cannot determine binary package name for lookup result:",
+        ):
+            workflow_utils.lookup_result_binary_package_name(result)
+
+    def test_lookup_result_binary_package_name_unexpected_result(self) -> None:
+        """lookup_result_binary_package_name raise error: unexpected result."""
+        result = LookupResult(result_type=CollectionItem.Types.BARE)
+
+        with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
+            workflow_utils.lookup_result_binary_package_name(result)
 
     def test_locate_debian_source_package_with_srcpkg(self) -> None:
         """Test with a debian:source-package."""
