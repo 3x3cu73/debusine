@@ -45,7 +45,7 @@ class Options(NamedTuple):
     #: Verbose output
     verbose: bool
     #: Use pg_virtualenv
-    pg_virtualenv: bool = False
+    isolate_db: bool = False
 
 
 class Runner(abc.ABC):
@@ -69,10 +69,7 @@ class Runner(abc.ABC):
 
     def get_wrappers_cmd(self) -> list[str]:
         """Get generic wrappers to be prepended to command line."""
-        if self.options.pg_virtualenv:
-            return ["pg_virtualenv", "-i", "--no-sync"]
-        else:
-            return []
+        return []
 
     def get_coverage_cmd(self) -> list[str]:
         """Get coverage testing command line."""
@@ -110,6 +107,13 @@ class Django(Runner):
     """Run tests with Django's test runner."""
 
     MULTIPLE_TARGETS = True
+
+    def get_wrappers_cmd(self) -> list[str]:
+        """Get generic wrappers to be prepended to command line."""
+        cmd = super().get_wrappers_cmd()
+        if self.options.isolate_db:
+            cmd += ["pg_virtualenv", "-i", "--no-sync"]
+        return cmd
 
     def get_runner_cmd(self) -> list[str]:
         """Get the test runner command line."""
@@ -308,7 +312,7 @@ def main():
         failfast=args.failfast,
         patterns=args.patterns or [],
         verbose=args.verbose,
-        pg_virtualenv=args.isolate_db,
+        isolate_db=args.isolate_db,
     )
 
     paths: list[Path]
