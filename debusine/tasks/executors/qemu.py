@@ -63,9 +63,10 @@ class QemuExecutor(ExecutorInterface, backend_name="qemu"):
 
         Return a path to the image or name, as appropriate for the backend.
         """
-        if "python3" not in self.system_image.data["pkglist"]:
+        if "python3-minimal" not in self.system_image.data["pkglist"]:
             raise ImageImportError(
-                "Image doesn't contain an python3, required by qemu backend."
+                "Image doesn't contain a python3-minimal, required by qemu "
+                "backend."
             )
         self._local_path = self._image_cache.download_image(self.system_image)
         return self.image_name()
