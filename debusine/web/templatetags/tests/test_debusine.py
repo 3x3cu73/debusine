@@ -18,8 +18,14 @@ from django.test import RequestFactory
 from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
-from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import has_perm, sorted_
+
+# templatetags loading code will attempt to import tests, debusine.test
+# dependencies (such as lxml) may not be available at runtime
+try:
+    from debusine.test.django import TestCase
+except ImportError:
+    from unittest import TestCase  # type: ignore[assignment]
 
 
 class WithscopeTests(TestCase):
