@@ -945,6 +945,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[False],
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> SourceUploadArtifacts: ...
 
@@ -958,6 +959,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> BinaryUploadArtifacts: ...
 
@@ -971,6 +973,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> MixedUploadArtifacts: ...
 
@@ -984,6 +987,7 @@ class Playground(ArtifactPlayground):
         binary: bool = True,
         binaries: list[str] | None = None,
         workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
         created_by: User | None = None,
         create_files: bool = False,
     ) -> UploadArtifacts:
@@ -1030,6 +1034,7 @@ class Playground(ArtifactPlayground):
                     self.create_artifact_from_local(
                         local_artifact,
                         workspace=workspace,
+                        work_request=work_request,
                         created_by=created_by,
                         create_files=create_files,
                     )

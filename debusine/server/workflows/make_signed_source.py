@@ -322,9 +322,7 @@ class MakeSignedSourceWorkflow(
         wr.add_dependency(sign_wr)
 
         artifact_name = f"signed-source-{architecture}-{template_name}"
-        self.provides_artifact(
-            wr, ArtifactCategory.SOURCE_PACKAGE, artifact_name
-        )
+        self.provides_artifact(wr, ArtifactCategory.UPLOAD, artifact_name)
         return f"internal@collections/name:{artifact_name}"
 
     def _populate_sbuild_workflow(

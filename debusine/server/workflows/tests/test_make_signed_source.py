@@ -15,7 +15,6 @@ from django.test import override_settings
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    DebianSourcePackage,
     DebusineSigningInput,
     DebusineSigningOutput,
 )
@@ -419,9 +418,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "on_success": [
                         {
                             "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": "debian:source-package"
-                            },
+                            "artifact_filters": {"category": "debian:upload"},
                             "collection": "internal@collections",
                             "name_template": (
                                 f"signed-source-{arch}-{template_name}"
@@ -524,14 +521,11 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 [signing_output],
             )
 
-            source_package, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name=f"hello-{arch}-signed",
-                    version="1.0.0",
-                    type="dpkg",
-                    dsc_fields={"Architecture": arch},
-                ),
+            upload_artifacts = self.playground.create_upload_artifacts(
+                src_name=f"hello-{arch}-signed",
+                version="1.0.0",
+                source=True,
+                binary=False,
                 workspace=assemble_signed_source.workspace,
                 work_request=assemble_signed_source,
             )
@@ -545,7 +539,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     workflow_root=root,
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact,
-                source_package,
+                upload_artifacts.upload,
             )
 
             # The sbuild sub-workflow is now marked pending, and will be

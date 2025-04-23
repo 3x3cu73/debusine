@@ -87,6 +87,11 @@ for use by later tasks:
   * ``architectures``: if ``{architectures}`` is set, then
     ``{architectures}`` plus ``all``
 
+The workflow adds event reactions that cause the ``debian:upload`` artifacts
+in the output for each architecture and signing template name to be provided
+as ``signed-source-{architecture}-{signing_template_name}`` in the
+workflow's internal collection.
+
 .. todo::
 
     We may need to use different keys for different architectures.  For
