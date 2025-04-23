@@ -10,13 +10,7 @@
         </button>
         <ul class="dropdown-menu" id="filters-list-{{ f.filter_prefix }}">
             {% for f in filters.available %}
-                <li>
-                    <a class="dropdown-item"
-                       data-bs-toggle="collapse"
-                       href="#filters-form-{{ f.filter_prefix }}"
-                       aria-expanded="false"
-                       aria-controls="filters-form-{{ f.filter_prefix }}">{{ f.label }}</a>
-                </li>
+                <li>{% widget f.menu_entry %}</li>
             {% endfor %}
             <li>
                 <hr class="dropdown-divider">
@@ -31,27 +25,26 @@
              id="filters-current-{{ filters.filter_prefix }}"
              data-bs-parent="#filters-{{ filters.filter_prefix }}">
             {% for f in filters.active %}
-                <a class="btn btn-sm text-bg-secondary" href="?{{ f.qs_remove }}">
-                    {{ f.label }}: {{ f.format_value }}
-                    <i class="bi bi-x-circle"></i>
-                </a>
+                {% widget f.active_entry %}
             {% endfor %}
         </div>
         {% for f in filters.available %}
-            <div class="collapse align-self-center flex-grow-1"
-                 id="filters-form-{{ f.filter_prefix }}"
-                 data-bs-parent="#filters-{{ filters.filter_prefix }}">
-                <form class="d-flex" method="get">
-                    {% for k, v in f.base_filter_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-                    <div class="align-self-center ms-2 flex-grow-1">{% widget f %}</div>
-                    <button class="btn btn-sm btn-secondary align-self-center ms-2" type="submit">Add filter</button>
-                    <a class="btn btn-sm btn-secondary align-self-center ms-2"
-                       data-bs-toggle="collapse"
-                       href="#filters-current-{{ filters.filter_prefix }}"
-                       aria-expanded="false"
-                       aria-controls="filters-current-{{ filters.filter_prefix }}">Cancel</a>
-                </form>
-            </div>
+            {% if f.form %}
+                <div class="collapse align-self-center flex-grow-1"
+                     id="filters-form-{{ f.filter_prefix }}"
+                     data-bs-parent="#filters-{{ filters.filter_prefix }}">
+                    <form class="d-flex" method="get">
+                        {% for k, v in f.base_filter_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+                        <div class="align-self-center ms-2 flex-grow-1">{% widget f.form %}</div>
+                        <button class="btn btn-sm btn-secondary align-self-center ms-2" type="submit">Add filter</button>
+                        <a class="btn btn-sm btn-secondary align-self-center ms-2"
+                           data-bs-toggle="collapse"
+                           href="#filters-current-{{ filters.filter_prefix }}"
+                           aria-expanded="false"
+                           aria-controls="filters-current-{{ filters.filter_prefix }}">Cancel</a>
+                    </form>
+                </div>
+            {% endif %}
         {% endfor %}
     </div>
 </div>

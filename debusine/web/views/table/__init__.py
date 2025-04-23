@@ -19,6 +19,7 @@ from debusine.web.views.table.filters import (
     FilterField,
     FilterSelectOne,
     FilterText,
+    FilterToggle,
 )
 from debusine.web.views.table.ordering import (
     DateTimeOrdering,
@@ -39,6 +40,7 @@ __all__ = [
     "FilterField",
     "FilterSelectOne",
     "FilterText",
+    "FilterToggle",
     "NumberColumn",
     "NumberOrdering",
     "OrderBys",

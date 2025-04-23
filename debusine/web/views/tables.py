@@ -21,6 +21,7 @@ from debusine.web.views.table import (
     DateTimeColumn,
     FilterField,
     FilterSelectOne,
+    FilterToggle,
     NumberColumn,
     Ordering,
     StringColumn,
@@ -186,6 +187,29 @@ class FilterStatuses(FilterField):
         return queryset.filter(q_objects)
 
 
+class FilterFailedWorkRequests(FilterToggle):
+    """Keep only workflows with failed work requests."""
+
+    def __init__(self, label: str):
+        """Pass an empty Q, since we ignore it for filtering."""
+        super().__init__(label, q=Q())
+
+    def filter_queryset(
+        self, queryset: QuerySet[M, M], value: Any
+    ) -> QuerySet[M, M]:
+        """Filter the queryset."""
+        if not value:
+            return queryset
+        # This filter calls workflow_work_requests_failure
+        # for all the workflows. This might need to be changed
+        # (cached in the DB?)
+        work_requests_ids_relevant = []
+        for work_request in queryset:
+            if getattr(work_request, "workflow_work_requests_failure", 0) > 0:
+                work_requests_ids_relevant.append(work_request.pk)
+        return queryset.filter(id__in=work_requests_ids_relevant)
+
+
 class WorkflowTable(Table[WorkRequest]):
     """Table set up for workflow WorkRequests."""
 
@@ -211,6 +235,9 @@ class WorkflowTable(Table[WorkRequest]):
         q_field="workflow_data_json__workflow_template_name__in"
     )
     filter_started_by = FilterField(q_field="created_by__username__in")
+    filter_failed_work_requests = FilterFailedWorkRequests(
+        "With failed work requests"
+    )
 
     template_name = "web/_workflow-list.html"
     default_column = "id.desc"
