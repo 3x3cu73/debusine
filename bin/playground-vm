@@ -19,6 +19,7 @@ Setup:
    [tokens]
    hetzner_debusine_playground = <hetzner API token>
    hetzner_debusine_dev_dns = <hetzner DNS token>
+   debusine_playground_password = <password-for-accessing-the-playground>
 3. add your ssh key to the ssh keys in the Debusine Playground project on
    Hetzner
 4. if you need to use only ipv4 to connect to the server, also add:

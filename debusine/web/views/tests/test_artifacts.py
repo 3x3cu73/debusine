@@ -210,13 +210,18 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.assertEqual(sidebar[5].value, "never")
 
     def assertFile(
-        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        artifact: Artifact,
+        *,
+        suffix: str | None = None,
     ) -> None:
         """Ensure that the single file in the artifact is shown."""
         file = artifact.fileinartifact_set.select_related("file").get()
-        file_contents = self.assertHasElement(
-            tree, "//div[@id='file-contents']"
+        div_id = (
+            "file-contents" if suffix is None else f"file-contents-{suffix}"
         )
+        file_contents = self.assertHasElement(tree, f"//div[@id='{div_id}']")
 
         self.assertTextContentEqual(file_contents.div[0].div[0], file.path)
         gadgets = file_contents.div[0].div[1]
@@ -270,9 +275,32 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
         num_relations = len(relations) + len(targeted_by)
         tables = tree.xpath("//table[@id='relation-list']")
+
+        relation_button = self.assertHasElement(
+            tree, "//button[@id='nav-relations-tab']"
+        )
+
+        if num_relations == 1:
+            self.assertTextContentEqual(relation_button, "Relation (1)")
+        else:
+            self.assertTextContentEqual(
+                relation_button, f"Relations ({num_relations})"
+            )
+
+        button_classes = relation_button.get("class")
+        assert button_classes is not None
+
         if num_relations == 0:
+            self.assertIn("disabled", button_classes.split())
+
+            # No "relation-list" tables
             self.assertFalse(tables)
+
+            div = tree.xpath("//div[@id='nav-relations']")
+            self.assertTextContentEqual(div[0], "No relations")
             return
+
+        self.assertNotIn("disabled", button_classes.split())
 
         table = tables[0]
         self.assertEqual(len(table.tbody.tr), num_relations)
@@ -334,7 +362,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             "No artifact found matching the query",
         )
 
-    def test_get_success_html_list(self) -> None:
+    def test_get_success_html_files_list(self) -> None:
         """View shows a list of files."""
         with context.disable_permission_checks():
             work_request = self.playground.create_work_request(task_name="noop")
@@ -347,7 +375,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
 
-    def test_get_success_html_list_incomplete(self) -> None:
+    def test_get_success_html_files_list_incomplete(self) -> None:
         """View shows incomplete files in a list differently."""
         self.artifact.fileinartifact_set.filter(path="AUTHORS").update(
             complete=False
@@ -366,8 +394,17 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         response = self._get()
         tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
+        file_button = self.assertHasElement(
+            tree, "//button[@id='nav-files-tab']"
+        )
+        assert file_button is not None
+        self.assertTextContentEqual(file_button, "File")
+
+        file_classes = file_button.get("class")
+        assert file_classes is not None
+        self.assertNotIn("disabled", file_classes.split())
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
-        self.assertFile(tree, self.artifact)
+        self.assertFile(tree, self.artifact, suffix="files")
 
     def test_get_success_html_singlefile_incomplete(self) -> None:
         """View shows a single incomplete file in the artifact differently."""
@@ -377,7 +414,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
-        self.assertFile(tree, self.artifact)
+        self.assertFile(tree, self.artifact, suffix="files")
 
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
@@ -387,10 +424,14 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
-        no_files = self.assertHasElement(tree, "//p[@id='no-files']")
-        self.assertTextContentEqual(
-            no_files, "The artifact does not have any files."
+
+        files_button = self.assertHasElement(
+            tree, "//button[@id='nav-files-tab']"
         )
+        self.assertTextContentEqual(files_button, "Files")
+        files_classes = files_button.get("class")
+        assert files_classes is not None
+        self.assertIn("disabled", files_classes.split())
 
     def test_get_success_html_user_and_no_expiration(self) -> None:
         """Test HTML output with no user and expiration."""

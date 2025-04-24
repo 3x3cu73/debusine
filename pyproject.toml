@@ -76,6 +76,7 @@ server = [
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
+  "unidiff",                        # deb: python3-unidiff
 ]
 client = [
   "configobj >= 5.0.8",             # deb: python3-configobj (>= 5.0.8)
@@ -225,6 +226,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "requests_toolbelt.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "unidiff.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

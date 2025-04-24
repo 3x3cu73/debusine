@@ -127,12 +127,14 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
             self.line_count += val[0]
             yield val
 
-    def render_linenos(self) -> str:
+    def render_linenos(self, file_tag: str | None = None) -> str:
         """Render line numbers to go alongside rendered contents."""
         width = len(str(self.line_count))
+        suffix = f"-{file_tag}" if file_tag else ""
         return SafeString(
             "\n".join(
-                f"<a id='L{n}' href='#L{n}'>{str(n).rjust(width)}</a>"
+                f"<a id='L{n}{suffix}' href='#L{n}{suffix}'>"
+                f"{str(n).rjust(width)}</a>"
                 for n in range(1, self.line_count + 1)
             )
         )
@@ -144,19 +146,40 @@ class FileWidget(Widget):
     template_name: str
 
     def __init__(
-        self, file_in_artifact: FileInArtifact, file_ui: FileUI
+        self,
+        file_in_artifact: FileInArtifact,
+        *,
+        file_ui: FileUI,
+        file_tag: str | None = None,
     ) -> None:
-        """Initialize object with a file to display."""
+        """
+        Initialize object with a file to display.
+
+        @param file_tag: there might be pages with more
+          than one FileWidget (even referring to the same file). In order
+          to create unique anchors to the lines, it's possible to pass a
+          file_tag. The anchors will contain it, currently in the form of:
+          "#L{line_number}-{file_tag}"
+        """
         self.file_in_artifact = file_in_artifact
         self.file_ui = file_ui or FileUI.from_file_in_artifact(file_in_artifact)
+        self.file_tag = file_tag
 
     @classmethod
     def create(
-        cls, file_in_artifact: FileInArtifact, file_ui: FileUI | None = None
+        cls,
+        file_in_artifact: FileInArtifact,
+        *,
+        file_ui: FileUI | None = None,
+        file_tag: str | None = None,
     ) -> "FileWidget":
         """Create a file widget for the given file."""
         file_ui = file_ui or FileUI.from_file_in_artifact(file_in_artifact)
-        return file_ui.widget_class(file_in_artifact, file_ui)
+        return file_ui.widget_class(
+            file_in_artifact,
+            file_ui=file_ui,
+            file_tag=file_tag,
+        )
 
     @contextlib.contextmanager
     def _open_file(self) -> Generator["SupportsRead[bytes]"]:
@@ -192,6 +215,13 @@ class TextFileWidget(FileWidget):
         """Add context data for text files."""
         context = super().get_context_data()
 
+        if self.file_tag is None:
+            div_id = "file-contents"
+        else:
+            div_id = f"file-contents-{self.file_tag}"
+
+        context["file_contents_div_id"] = div_id
+
         if self.file_in_artifact.complete:
             # Generate CSS with:
             # python3 -m pygments -S github-dark -f html \
@@ -217,7 +247,9 @@ class TextFileWidget(FileWidget):
             with self._open_file() as stream:
                 formatted = pygments.highlight(stream.read(), lexer, formatter)
 
-            context["file_linenumbers"] = SafeString(formatter.render_linenos())
+            context["file_linenumbers"] = SafeString(
+                formatter.render_linenos(self.file_tag)
+            )
             context["file_content"] = SafeString(formatted)
 
         return context

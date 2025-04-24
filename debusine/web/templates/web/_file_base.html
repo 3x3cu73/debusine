@@ -1,5 +1,5 @@
 {% load debusine %}
-<div id="file-contents" class="card">
+<div id="{{ file_contents_div_id }}" class="card">
     <div class="card-header d-flex">
         <div class="me-auto">{{ file_in_artifact.path }}</div>
         {% if not file_in_artifact.complete %}

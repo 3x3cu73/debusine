@@ -247,7 +247,7 @@ class WorkRequestPlugin:
     When subclassing, the subclass:
     - Is automatically used by the /work-request/ID/ endpoints
     - Must define "template_name", "task_type", and "task_name"
-    - Must implement "get_context_data(work_request)"
+    - Must implement "get_context_data()"
     """
 
     model = WorkRequest
