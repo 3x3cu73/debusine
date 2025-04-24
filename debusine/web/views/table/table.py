@@ -14,8 +14,11 @@ from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
+from django.forms import Form
 from django.http import HttpRequest
 
+from debusine.utils import extract_generic_type_arguments
+from debusine.web.forms import ModelFormBase
 from debusine.web.views.table.columns import BoundColumn, Column
 from debusine.web.views.table.declarative import Attribute
 from debusine.web.views.table.filters import Filter, Filters
@@ -35,6 +38,9 @@ Attr = TypeVar("Attr", bound=Attribute)
 class Table(Generic[M]):
     """Definition of a tabular presentation of a QuerySet."""
 
+    #: Model class
+    model: type[M]
+
     #: Columns declaratively defined in subclass definitions,
     #: collected by __init_subclass__
     column_definitions: ClassVar[dict[str, Column]]
@@ -42,6 +48,9 @@ class Table(Generic[M]):
     #: Filters declaratively defined in subclass definitions,
     #: collected by __init_subclass__
     filter_definitions: ClassVar[dict[str, Filter]]
+
+    #: Form class for a form to use for filtering results
+    filter_form_class: type[Form] | type[ModelFormBase[M]] | None = None
 
     #: Default sorting for the table
     default_column: str
@@ -109,6 +118,8 @@ class Table(Generic[M]):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Collect column and filter definitions."""
         super().__init_subclass__(**kwargs)
+        [cls.model] = extract_generic_type_arguments(cls, Table)
+
         cls._collect_declarative(Column, "column_definitions")
         # Mypy disallow using type[T] where T is an abstract class.
         # However, here we are not instantiating, only using it for isinstance

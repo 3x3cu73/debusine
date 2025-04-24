@@ -93,6 +93,7 @@ class TableTests(TableTestCase):
         self.assertEqual(list(_Table.column_definitions.keys()), ["user"])
 
         table = self._table(table_class=_Table)
+        self.assertIs(table.model, User)
         self.assertEqual(list(table.columns.keys()), ["user"])
         col = table.columns["user"]
         assert col.ordering is not None

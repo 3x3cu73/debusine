@@ -16,9 +16,12 @@ from typing import Any, Generic, NamedTuple, TYPE_CHECKING, TypeVar
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, Q, QuerySet
+from django.forms import Form, modelform_factory
+from django.forms.boundfield import BoundField
 from django.http import QueryDict
 from django.template.context import Context
 
+from debusine.web.forms import ModelFormBase
 from debusine.web.views.base import Widget
 from debusine.web.views.table.declarative import Attribute
 
@@ -40,27 +43,9 @@ class BoundFilter(Widget, Generic[M]):
         """Build from filter and table filters definition."""
         self.filter = filter_
         self.filters = filters
-        self.filter_prefix = self.get_filter_prefix()
-        self.value: Any = (
-            self.filters.table.request.GET.get(self.filter_prefix) or ""
-        )
-        self.active: bool = self.value != ""
 
-        # Set up qs_remove
-        base_args = QueryDict(mutable=True)
-        base_arglist: list[tuple[str, str]] = []
-        for key, values in self.filters.table.request.GET.lists():
-            if key.startswith(self.filter_prefix):
-                continue
-            base_args.setlist(key, values)
-            for value in values:
-                base_arglist.append((key, value))
-        #: Query string to remove this filter
-        self.qs_remove = base_args.urlencode()
-        #: Form arguments for all aspects of this table except this filter
-        self.base_filter_args = base_arglist
-
-    def get_filter_prefix(self) -> str:
+    @cached_property
+    def filter_prefix(self) -> str:
         """Compute the filter prefix."""
         return f"{self.filters.filter_prefix}-{self.name}"
 
@@ -78,6 +63,37 @@ class BoundFilter(Widget, Generic[M]):
     def icon(self) -> str | None:
         """Return the filter icon, if defined."""
         return self.filter.icon
+
+    @cached_property
+    def value(self) -> Any:
+        """Return the current value for the filter."""
+        return self.filters.table.request.GET.get(self.filter_prefix) or ""
+
+    @cached_property
+    def active(self) -> bool:
+        """Check if the filter is active."""
+        return bool(self.value)
+
+    @cached_property
+    def qs_remove(self) -> str:
+        """Query string that can be used to remove this filter."""
+        base_args = QueryDict(mutable=True)
+        for key, values in self.filters.table.request.GET.lists():
+            if key.startswith(self.filter_prefix):
+                continue
+            base_args.setlist(key, values)
+        return base_args.urlencode()
+
+    @cached_property
+    def base_filter_args(self) -> list[tuple[str, str]]:
+        """Form arguments for all aspects of this table except this filter."""
+        base_arglist: list[tuple[str, str]] = []
+        for key, values in self.filters.table.request.GET.lists():
+            if key.startswith(self.filter_prefix):
+                continue
+            for value in values:
+                base_arglist.append((key, value))
+        return base_arglist
 
     def format_value(self) -> str:
         """Return a pretty printed value."""
@@ -269,8 +285,69 @@ class FilterSelectOne(Filter):
         )
 
 
+class BoundFilterField(BoundFilter[M]):
+    """Filter specialization using a Django Form field."""
+
+    @cached_property
+    def value(self) -> Any:
+        """Return the current value for the filter."""
+        return self.filters.form.cleaned_data.get(self.name)
+
+    @cached_property
+    def form_field(self) -> BoundField:
+        """Return the bound Django form field for this filter."""
+        try:
+            return self.filters.form[self.name]
+        except KeyError:
+            available = repr(sorted(self.filters.form.fields.keys()))
+            raise ImproperlyConfigured(
+                f"{self.name!r} not found"
+                f" in table filter form {self.filters.form.__class__.__name__}."
+                f" Available fields: {available}"
+            )
+
+    @cached_property
+    def filter_prefix(self) -> str:
+        """Compute the filter prefix."""
+        return self.form_field.html_name
+
+    @property
+    def label(self) -> str:
+        """Return the filter label."""
+        return self.filter.label or str(self.form_field.label)
+
+
+class FilterField(Filter):
+    """Table filter using a Django form field."""
+
+    bound_class = BoundFilterField
+    template_name = "web/_table_filter_form_field.html"
+
+    def __init__(
+        self,
+        label: str = "",
+        icon: str | None = None,
+        template_name: str | None = None,
+        q_field: str | None = None,
+    ) -> None:
+        """Store filter definition."""
+        super().__init__(label, icon=icon, template_name=template_name)
+        self._q_field = q_field
+
+    @cached_property
+    def q_field(self) -> str:
+        """Return the field name used for matching in Q expressions."""
+        return self._q_field or f"{self.name}__contains"
+
+    def filter_queryset(
+        self, queryset: QuerySet[M, M], value: str
+    ) -> QuerySet[M, M]:
+        """Filter a queryset."""
+        return queryset.filter(**{self.q_field: value})
+
+
 class Filters(Widget, Generic[M]):
-    """Filter definitions for a a table."""
+    """Filter definitions for a table."""
 
     template_name: str = "web/_table_filters.html"
 
@@ -319,6 +396,47 @@ class Filters(Widget, Generic[M]):
     def active(self) -> Collection[BoundFilter[M]]:
         """Return all active filters."""
         return [v for v in self.available if v.active]
+
+    @cached_property
+    def form(self) -> Form | ModelFormBase[M]:
+        """
+        Form to use for table filter input.
+
+        If none is specified, one is automatically inferred using django
+        modelforms.
+        """
+        form_class: type[Form] | type[ModelFormBase[M]]
+        if self.table.filter_form_class:
+            form_class = self.table.filter_form_class
+        else:
+
+            class Base(ModelFormBase[M]):
+                """ModelForm base that allows empty and existing values."""
+
+                def __init__(self, *args: Any, **kwargs: Any) -> None:
+                    """Override ModelForm defaults."""
+                    kwargs["empty_permitted"] = True
+                    kwargs["use_required_attribute"] = False
+                    super().__init__(*args, **kwargs)
+
+                def validate_unique(self) -> None:
+                    """Disable unique validation."""
+                    pass
+
+            # Infer the list of fields from the list of FilterField entries
+            field_names: list[str] = []
+            for name, flt in self.options.items():
+                if not isinstance(flt.filter, FilterField):
+                    continue
+                field_names.append(name)
+            form_class = modelform_factory(
+                self.table.model,
+                form=Base,
+                fields=field_names,
+            )
+        form = form_class(self.table.request.GET, prefix=self.filter_prefix)
+        form.is_valid()
+        return form
 
     def add(self, filter_: Filter) -> None:
         """Add a new filter."""
