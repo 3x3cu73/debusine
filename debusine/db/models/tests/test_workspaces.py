@@ -1539,13 +1539,12 @@ class WorkspaceDeleteTests(TestCase):
         self.assertQuerySetEqual(
             operation.workflow_templates, [self.scenario.template_sbuild]
         )
-        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.artifacts.count(), 17)
         self.assertEqual(operation.work_requests.count(), 12)
         self.assertEqual(operation.collection_items.count(), 7)
         self.assertEqual(operation.collections.count(), 6)
-        self.assertEqual(operation.file_in_artifacts.count(), 16)
-        self.assertEqual(operation.artifact_relations.count(), 12)
-        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.file_in_artifacts.count(), 18)
+        self.assertEqual(operation.artifact_relations.count(), 14)
         self.assertEqual(operation.asset_usages.count(), 1)
         self.assertEqual(operation.assets.count(), 1)
         self.assertEqual(operation.workspace_roles.count(), 1)

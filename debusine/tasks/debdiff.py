@@ -192,7 +192,8 @@ class DebDiff(
             ["apt-get", "update"], run_as_root=True, check=True
         )
         self.executor_instance.run(
-            ["apt-get", "--yes", "install", "devscripts"],
+            # diffstat needed for the flag --diffstat
+            ["apt-get", "--yes", "install", "devscripts", "diffstat"],
             run_as_root=True,
             check=True,
         )
