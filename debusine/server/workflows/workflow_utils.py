@@ -16,12 +16,14 @@ from typing import Any, TYPE_CHECKING
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
+    BareDataCategory,
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
     DebianUpload,
+    DebusinePromise,
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
@@ -73,6 +75,29 @@ def source_package(workflow: "Workflow[Any, Any]") -> Artifact:
 def source_package_data(workflow: "Workflow[Any, Any]") -> DebianSourcePackage:
     """Return source package artifact data for the workflow."""
     return SourcePackage.create_data(source_package(workflow).data)
+
+
+def lookup_result_artifact_category(result: LookupResult) -> str:
+    """
+    Get artifact category from result of looking up an artifact.
+
+    The result may be either an artifact or a promise.
+    """
+    if (
+        result.result_type == CollectionItem.Types.ARTIFACT
+        and result.artifact is not None
+    ):
+        return result.artifact.category
+    elif (
+        result.result_type == CollectionItem.Types.BARE
+        and result.collection_item is not None
+        and result.collection_item.category == BareDataCategory.PROMISE
+    ):
+        return DebusinePromise(**result.collection_item.data).promise_category
+    else:
+        raise ValueError(
+            f"Cannot determine artifact category for lookup result: {result}"
+        )
 
 
 class ArtifactHasNoArchitecture(Exception):

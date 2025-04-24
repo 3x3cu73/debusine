@@ -93,6 +93,89 @@ class WorkflowUtilsTests(TestCase):
         self.assertEqual(source_package_data.name, "hello")
         self.assertEqual(source_package_data.version, "1.0")
 
+    def test_lookup_result_artifact_category_artifact(self) -> None:
+        """lookup_result_artifact_category with an artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": "hello",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {"Architecture": "any"},
+            },
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_artifact_category(result),
+            ArtifactCategory.SOURCE_PACKAGE,
+        )
+
+    def test_lookup_result_artifact_category_promise(self) -> None:
+        """lookup_result_artifact_category with a promise."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        promise = self.playground.create_bare_data_item(
+            collection,
+            "test",
+            category=BareDataCategory.PROMISE,
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+            },
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.BARE, collection_item=promise
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_artifact_category(result),
+            ArtifactCategory.TEST,
+        )
+
+    def test_lookup_result_artifact_category_other_bare_item(self) -> None:
+        """lookup_result_artifact_category with a non-promise bare item."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        promise = self.playground.create_bare_data_item(
+            collection, "test", category=BareDataCategory.TEST
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.BARE, collection_item=promise
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                f"Cannot determine artifact category for lookup result: "
+                f"{result}"
+            ),
+        ):
+            workflow_utils.lookup_result_artifact_category(result)
+
+    def test_lookup_result_artifact_category_collection(self) -> None:
+        """lookup_result_artifact_category raises ValueError for collections."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        result = LookupResult(
+            result_type=CollectionItem.Types.COLLECTION, collection=collection
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                f"Cannot determine artifact category for lookup result: "
+                f"{result}"
+            ),
+        ):
+            workflow_utils.lookup_result_artifact_category(result)
+
     def test_lookup_result_architecture_promise_with_architecture(self) -> None:
         """lookup_result_architecture with a binary promise."""
         collection = self.playground.create_collection(
