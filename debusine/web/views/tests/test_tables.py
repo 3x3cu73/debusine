@@ -33,9 +33,9 @@ class WorkerTableTests(TestCase):
         """Test default arguments for custom Pagination object."""
         request = RequestFactory().get("/")
         table = WorkerTable(request, Worker.objects.all())
-        self.assertEqual(table.default_column, "name")
+        self.assertEqual(table.default_order, "name")
         self.assertEqual(
-            list(table.columns.keys()),
+            [c.name for c in table.columns],
             ["type", "name", "pool", "last_seen", "status"],
         )
         self.assertEqual(table.template_name, "web/_worker-list.html")
@@ -60,9 +60,9 @@ class WorkerPoolTableTests(TestCase):
         """Test default arguments for custom Pagination object."""
         request = RequestFactory().get("/")
         table = WorkerPoolTable(request, WorkerPool.objects.all())
-        self.assertEqual(table.default_column, "name")
+        self.assertEqual(table.default_order, "name")
         self.assertEqual(
-            list(table.columns.keys()),
+            [c.name for c in table.columns],
             ["name", "enabled", "instance_wide", "ephemeral", "workers"],
         )
 
@@ -74,9 +74,9 @@ class WorkRequestTableTests(TestCase):
         """Test default arguments for custom Pagination object."""
         request = RequestFactory().get("/")
         table = WorkRequestTable(request, WorkRequest.objects.all())
-        self.assertEqual(table.default_column, "-created_at")
+        self.assertEqual(table.default_order, "-created_at")
         self.assertEqual(
-            list(table.columns.keys()),
+            [c.name for c in table.columns],
             ["id", "created_at", "task_type", "task_name", "status", "result"],
         )
 
@@ -133,9 +133,9 @@ class WorkflowTableTests(TestCase):
     def test_defaults(self) -> None:
         """Test default arguments for custom Pagination object."""
         table = self._table()
-        self.assertEqual(table.default_column, "id.desc")
+        self.assertEqual(table.default_order, "id.desc")
         self.assertEqual(
-            list(table.columns.keys()),
+            [c.name for c in table.columns],
             [
                 "id",
                 "workflow_template",

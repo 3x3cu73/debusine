@@ -9,22 +9,15 @@
 
 """Tests for the table ordering functions."""
 
-from typing import cast
+from typing import Any, cast
+from unittest import mock
 
-import lxml
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
+from django.test import RequestFactory
 
 from debusine.db.models import User
 from debusine.test.django import TestCase
-from debusine.web.views.table import (
-    Column,
-    DateTimeColumn,
-    NumberColumn,
-    StringColumn,
-    Table,
-)
-from debusine.web.views.table.columns import BoundColumn
 from debusine.web.views.table.ordering import (
     DateTimeOrdering,
     NumberOrdering,
@@ -32,9 +25,12 @@ from debusine.web.views.table.ordering import (
     Ordering,
     Sort,
     StringOrdering,
+    TableOrdering,
+    TableOrderings,
+    compute_sort_icon_current_next,
     order_by_tuple,
+    render_sort_icon,
 )
-from debusine.web.views.table.tests.test_table import TableTestCase
 
 
 class OrderByTupleTests(TestCase):
@@ -225,272 +221,265 @@ class DateTimeOrderingTests(TestCase):
         self.assertEqual(o.options["desc"].icon, "sort-numeric-up-alt")
 
 
-class ShortcutIconTests(TableTestCase):
-    """Tests for :py:class:`ShortcutIcon`."""
+class SortIconTests(TestCase):
+    """Tests for sort icon rendering."""
 
-    def get_table_class(self) -> type[Table[User]]:
-        class _Table(Table[User]):
-            one = Column("One", ordering=Ordering(single=Sort("one", "One")))
-            two = Column(
-                "Two",
-                ordering=Ordering(
-                    first=Sort("first", "First"),
-                    second=Sort("second", "Second"),
-                ),
+    def orderings(
+        self, options: int, active: int | None = None
+    ) -> list[TableOrdering[User]]:
+        """Create ordering lists."""
+        table = mock.Mock()
+        table.prefix = ""
+        table.request = RequestFactory().get("/")
+        table_orderings: TableOrderings[User] = TableOrderings(table)
+
+        orderings: list[TableOrdering[User]] = []
+        for i in range(options):
+            orderings.append(
+                TableOrdering(
+                    table_orderings,
+                    Sort(f"foo{i}", f"Foo{i}", f"icon{i}"),
+                    "test",
+                    f"foo{i}",
+                    "Test",
+                    f"order=test.foo{i}",
+                )
             )
-            three = Column(
-                "Three",
-                ordering=Ordering(
-                    first=Sort("first", "First"),
-                    second=Sort("second", "Second"),
-                    third=Sort("third", "Third"),
-                ),
-            )
-            default_column = "one"
 
-        return _Table
+        if active is not None:
+            orderings[active].active = True
 
-    def assertIcon(
-        self,
-        col: BoundColumn[User],
-        current: str | None,
-        next_: str | None,
-        icon_for: str,
-        title_for: str | tuple[str, str],
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Check that the icon shows the current and next columns.
+        return orderings
 
-        :returns: the rendered body
-        """
-        assert col.ordering is not None
-        current_order = (
-            None if current is None else col.ordering.options[current]
-        )
-        next_order = None if next_ is None else col.ordering.options[next_]
-        self.assertEqual(col.ordering.current, current_order)
-        icon = col.ordering.get_sort_icon()
-        ctx = icon.get_context_data()
-        self.assertEqual(ctx["current"], current_order)
-        self.assertEqual(ctx.get("next"), next_order)
-        tree = self.assertHTMLValid(self.render_widget(icon))
-        el_icon = self.assertHasElement(tree, "//body/*[self::a or self::span]")
-        if next_order is not None:
-            self.assertEqual(el_icon.tag, "a")
-            self.assertEqual(el_icon.get("href"), "?" + next_order.query_string)
-        if current_order is not None:
-            self.assertEqual(el_icon.get("class"), "btn btn-sm active")
-        else:
-            self.assertEqual(el_icon.get("class"), "btn btn-sm")
+    def test_compute_sort_icon_current_next(self) -> None:
+        """Test current,next selection."""
+        for size, active, current, next_ in (
+            (0, None, None, None),
+            (1, None, None, 0),
+            (1, 0, 0, None),
+            (2, None, None, 0),
+            (2, 0, 0, 1),
+            (2, 1, 1, 0),
+            (3, None, None, 0),
+            (3, 0, 0, 1),
+            (3, 1, 1, 2),
+            (3, 2, 2, 0),
+        ):
+            with self.subTest(size=size, active=active):
+                orderings = self.orderings(size, active)
+                c, n = compute_sort_icon_current_next(orderings)
+                if current is None:
+                    self.assertIsNone(c)
+                else:
+                    self.assertIs(c, orderings[current])
+                if next_ is None:
+                    self.assertIsNone(n)
+                else:
+                    self.assertIs(n, orderings[next_])
+                if orderings:
+                    self.assertHTMLValid(render_sort_icon(orderings))
 
-        # Check icon glyph
-        i = self.assertHasElement(el_icon, "i")
+    def test_render_with_no_orderings(self) -> None:
+        """If there are no orderings, render returns None."""
+        self.assertEqual(render_sort_icon([]), "")
+
+    def test_render_with_current_only(self) -> None:
+        """If current is defined, the icon shows it."""
+        orderings = self.orderings(1, 0)
+        tree = self.assertHTMLValid(render_sort_icon(orderings))
+        i = self.assertHasElement(tree, "body/span/i")
+        self.assertEqual(i.get("class"), f"bi bi-{orderings[0].icon}")
+
+    def test_render_with_next_only(self) -> None:
+        """If next is defined, the icon is a link to it."""
+        orderings = self.orderings(1, None)
+        tree = self.assertHTMLValid(render_sort_icon(orderings))
+        a = self.assertHasElement(tree, "body/a")
+        self.assertEqual(a.get("href"), "?" + orderings[0].query_string)
+
+    def test_render_with_both(self) -> None:
+        """If next is defined, the icon is a link to it."""
+        orderings = self.orderings(2, 0)
+        tree = self.assertHTMLValid(render_sort_icon(orderings))
+        a = self.assertHasElement(tree, "body/a")
+        self.assertEqual(a.get("href"), "?" + orderings[1].query_string)
+        i = self.assertHasElement(a, "i")
+        self.assertEqual(i.get("class"), f"bi bi-{orderings[0].icon}")
         self.assertEqual(
-            i.get("class"), f"bi bi-{col.ordering.options[icon_for].icon}"
-        )
-
-        # Check icon title
-        if isinstance(title_for, tuple):
-            title = (
-                col.ordering.options[title_for[0]].label
-                + " → "
-                + col.ordering.options[title_for[1]].label
-            )
-        else:
-            title = col.ordering.options[title_for].label
-        self.assertEqual(i.get("title"), title)
-
-        return el_icon
-
-    def test_one_inactive(self) -> None:
-        """A single ordering option, not active."""
-        col = self._column("one", qstring={"order": "two.first"})
-        self.assertIcon(
-            col, None, "single", icon_for="single", title_for="single"
-        )
-
-    def test_one_active(self) -> None:
-        """A single ordering option, active."""
-        col = self._column("one")
-        self.assertIcon(
-            col, "single", None, icon_for="single", title_for="single"
-        )
-
-    def test_two_inactive(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("two")
-        self.assertIcon(col, None, "first", icon_for="first", title_for="first")
-
-    def test_two_active_first(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("two", qstring={"order": "two.first"})
-        self.assertIcon(
-            col,
-            "first",
-            "second",
-            icon_for="first",
-            title_for=("first", "second"),
-        )
-
-    def test_two_active_second(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("two", qstring={"order": "two.second"})
-        self.assertIcon(
-            col,
-            "second",
-            "first",
-            icon_for="second",
-            title_for=("second", "first"),
-        )
-
-    def test_three_inactive(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("three")
-        self.assertIcon(col, None, "first", icon_for="first", title_for="first")
-
-    def test_three_active_first(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("three", qstring={"order": "three.first"})
-        self.assertIcon(
-            col,
-            "first",
-            "second",
-            icon_for="first",
-            title_for=("first", "second"),
-        )
-
-    def test_three_active_second(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("three", qstring={"order": "three.second"})
-        self.assertIcon(
-            col,
-            "second",
-            "third",
-            icon_for="second",
-            title_for=("second", "third"),
-        )
-
-    def test_three_active_third(self) -> None:
-        """Two ordering options, not active."""
-        col = self._column("three", qstring={"order": "three.third"})
-        self.assertIcon(
-            col,
-            "third",
-            "first",
-            icon_for="third",
-            title_for=("third", "first"),
+            i.get("title"),
+            f"{orderings[0].sort.label} → {orderings[1].sort.label}",
         )
 
 
-class BoundOrderingTests(TableTestCase):
-    """Tests for :py:class:`BoundOrdering`."""
+class TableOrderingTests(TestCase):
+    """Tests for :py:class:`TableOrdering`."""
 
-    def get_table_class(self) -> type[Table[User]]:
-        class _Table(Table[User]):
-            user = Column("User", ordering="username")
-            email = StringColumn("Email", ordering="email")
-            last_seen = DateTimeColumn("Last Seen", ordering="last_seen")
-            age = NumberColumn("Age", ordering="age")
-            extra = Column("Extra")
+    def _orderings(self) -> TableOrderings[User]:
+        """Create a mock table."""
+        return mock.Mock()
 
-            default_column = "user"
+    def test_members(self) -> None:
+        sort = Sort("sname", "Sort Label", "sicon")
+        to: TableOrdering[User] = TableOrdering(
+            self._orderings(), sort, "what", "how", "What", "order=what.how"
+        )
+        self.assertEqual(to.sort, sort)
+        self.assertEqual(to.what, "what")
+        self.assertEqual(to.how, "how")
+        self.assertEqual(to.label_what, "What")
+        self.assertEqual(to.query_string, "order=what.how")
+        self.assertEqual(to.icon, "sicon")
+        self.assertFalse(to.active)
+        self.assertEqual(str(to), "what.how")
+        self.assertEqual(repr(to), """TableOrdering("what.how")""")
+        tm = self.assertHTMLValid(to.table_menu_item)
+        self.assertTextContentEqual(tm, "What: Sort Label")
+        cm = self.assertHTMLValid(to.column_menu_item)
+        self.assertTextContentEqual(cm, "Sort Label")
 
-        return _Table
 
-    def test_order_queryset_inactive(self) -> None:
-        """Test order_queryset when not current."""
-        col = self._column("email", qstring={"order": "user"})
-        queryset = User.objects.all()
-        self.assertEqual(col.order_queryset(queryset), queryset)
+class TableOrderingsTests(TestCase):
+    """Tests for :py:class:`TableOrderings`."""
 
-    def test_column(self) -> None:
-        """Test Column defaulting to StringColumn."""
-        col = self._column("user", qstring={"order": "user"})
-        assert col.ordering is not None
-        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+    def _orderings(
+        self,
+        prefix: str = "",
+        default_order: str | None = None,
+        order: str | None = None,
+    ) -> TableOrderings[User]:
+        """Create a mock table."""
+        table = mock.Mock()
+        table.prefix = prefix
+        if default_order is not None:
+            table.default_order = default_order
 
-        s = col.ordering.options["asc"]
-        self.assertEqual(s.label, "Alphabetical order")
-        self.assertEqual(s.icon, "sort-alpha-down")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "asc")
-        self.assertEqual(s.query_string, "order=user.asc")
-        self.assertTrue(s.active)
-        self.assertEqual(col.ordering.current, s)
+        data: dict[str, Any] = {}
+        if order is not None:
+            data[f"{prefix}order"] = order
+        table.request = RequestFactory().get("/", data=data)
+        return TableOrderings(table)
 
-        s = col.ordering.options["desc"]
-        self.assertEqual(s.label, "Reverse alphabetical order")
-        self.assertEqual(s.icon, "sort-alpha-up-alt")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "desc")
-        self.assertEqual(s.query_string, "order=user.desc")
-        self.assertFalse(s.active)
+    def test_init(self) -> None:
+        orderings = self._orderings()
+        self.assertEqual(orderings.field_name, "order")
+        self.assertEqual(orderings.options, [])
+        self.assertFalse(hasattr(orderings, "current"))
 
-    def test_string_column(self) -> None:
-        """Test StringColumn."""
-        col = self._column("email", qstring={"order": "email"})
-        assert col.ordering is not None
-        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+    def test_init_with_prefix(self) -> None:
+        orderings = self._orderings(prefix="table-")
+        self.assertEqual(orderings.field_name, "table-order")
+        self.assertEqual(orderings.options, [])
+        self.assertFalse(hasattr(orderings, "current"))
 
-        s = col.ordering.options["asc"]
-        self.assertEqual(s.label, "Alphabetical order")
-        self.assertEqual(s.icon, "sort-alpha-down")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "asc")
-        self.assertEqual(s.query_string, "order=email.asc")
-        self.assertTrue(s.active)
-        self.assertEqual(col.ordering.current, s)
+    def test_add(self) -> None:
+        orderings = self._orderings()
+        res = orderings.add("username", Ordering("username"))
+        self.assertEqual(len(res), 2)
 
-        s = col.ordering.options["desc"]
-        self.assertEqual(s.label, "Reverse alphabetical order")
-        self.assertEqual(s.icon, "sort-alpha-up-alt")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "desc")
-        self.assertEqual(s.query_string, "order=email.desc")
-        self.assertFalse(s.active)
+        to = res[0]
+        self.assertIs(to.orderings, orderings)
+        self.assertEqual(to.sort.label, "Alphabetical order")
+        self.assertEqual(to.what, "username")
+        self.assertEqual(to.how, "asc")
+        self.assertEqual(to.label_what, "Username")
+        self.assertEqual(to.query_string, "order=username.asc")
+        self.assertFalse(to.active)
 
-    def test_number_column(self) -> None:
-        """Test NumberColumn."""
-        col = self._column("age", qstring={"order": "age"})
-        assert col.ordering is not None
-        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+        to = res[1]
+        self.assertIs(to.orderings, orderings)
+        self.assertEqual(to.sort.label, "Reverse alphabetical order")
+        self.assertEqual(to.what, "username")
+        self.assertEqual(to.how, "desc")
+        self.assertEqual(to.label_what, "Username")
+        self.assertEqual(to.query_string, "order=username.desc")
+        self.assertFalse(to.active)
 
-        s = col.ordering.options["asc"]
-        self.assertEqual(s.label, "Lowest first")
-        self.assertEqual(s.icon, "sort-numeric-down")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "asc")
-        self.assertEqual(s.query_string, "order=age.asc")
-        self.assertTrue(s.active)
-        self.assertEqual(col.ordering.current, s)
+        self.assertEqual(orderings.options, res)
 
-        s = col.ordering.options["desc"]
-        self.assertEqual(s.label, "Highest first")
-        self.assertEqual(s.icon, "sort-numeric-up-alt")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "desc")
-        self.assertEqual(s.query_string, "order=age.desc")
-        self.assertFalse(s.active)
+    def test_parse_order(self) -> None:
+        orderings = self._orderings()
+        for order, exp_what, exp_how in (
+            ("user", "user", None),
+            ("-user", "user", "desc"),
+            ("user.asc", "user", "asc"),
+            ("user.desc", "user", "desc"),
+            ("user.foo", "user", "foo"),
+        ):
+            with self.subTest(order=order):
+                self.assertEqual(
+                    orderings._parse_order(order), (exp_what, exp_how)
+                )
 
-    def test_datetime_column(self) -> None:
-        """Test DateTimeColumn."""
-        col = self._column("last_seen", qstring={"order": "last_seen"})
-        assert col.ordering is not None
-        self.assertEqual(list(col.ordering.options.keys()), ["asc", "desc"])
+    def test_find(self) -> None:
+        orderings = self._orderings()
+        asc, desc = orderings.add("username", Ordering("username"))
+        for order, expected in (
+            ("username", asc),
+            ("-username", desc),
+            ("username.asc", asc),
+            ("username.desc", desc),
+            ("username.foo", None),
+            ("-username.asc", None),
+            ("foo", None),
+            ("foo.asc", None),
+        ):
+            self.assertIs(orderings._find(order), expected)
 
-        s = col.ordering.options["asc"]
-        self.assertEqual(s.label, "Oldest first")
-        self.assertEqual(s.icon, "sort-numeric-down")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "asc")
-        self.assertEqual(s.query_string, "order=last_seen.asc")
-        self.assertTrue(s.active)
-        self.assertEqual(col.ordering.current, s)
+    def test_finalize(self) -> None:
+        orderings = self._orderings(default_order="username")
+        asc, desc = orderings.add("username", Ordering("username"))
+        orderings.finalize()
+        self.assertIs(orderings.current, asc)
+        self.assertTrue(asc.active)
+        self.assertFalse(desc.active)
 
-        s = col.ordering.options["desc"]
-        self.assertEqual(s.label, "Newest first")
-        self.assertEqual(s.icon, "sort-numeric-up-alt")
-        self.assertEqual(s.ordering, col.ordering)
-        self.assertEqual(s.name, "desc")
-        self.assertEqual(s.query_string, "order=last_seen.desc")
-        self.assertFalse(s.active)
+    def test_finalize_wrong_default_ordering(self) -> None:
+        orderings = self._orderings(default_order="foo")
+        orderings.add("username", Ordering("username"))
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"default_order 'foo' does not match available ordering options",
+        ):
+            orderings.finalize()
+
+    def test_finalize_selected_column(self) -> None:
+        orderings = self._orderings(
+            default_order="username", order="username.desc"
+        )
+        asc, desc = orderings.add("username", Ordering("username"))
+        orderings.finalize()
+        self.assertIs(orderings.current, desc)
+        self.assertFalse(asc.active)
+        self.assertTrue(desc.active)
+
+    def test_finalize_empty(self) -> None:
+        """Test finalize when there are no orderings."""
+        orderings = self._orderings()
+        orderings.finalize()
+        self.assertEqual(orderings.options, [])
+        self.assertFalse(hasattr(orderings, "current"))
+
+    def test_order_queryset(self) -> None:
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+        user3 = self.playground.create_user("user3")
+
+        for order, expected in (
+            (None, [user1, user2, user3]),
+            ("username", [user1, user2, user3]),
+            ("-username", [user3, user2, user1]),
+            ("username.asc", [user1, user2, user3]),
+            ("username.desc", [user3, user2, user1]),
+        ):
+            with self.subTest(order=order):
+                orderings = self._orderings(
+                    default_order="username", order=order
+                )
+                orderings.add("username", Ordering("username"))
+                orderings.finalize()
+                self.assertQuerySetEqual(
+                    orderings.order_queryset(
+                        User.objects.filter(username__startswith="user")
+                    ),
+                    expected,
+                )

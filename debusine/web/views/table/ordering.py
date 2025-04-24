@@ -10,9 +10,11 @@
 """Table ordering definitions."""
 
 from collections.abc import Sequence
+from functools import cached_property
 from typing import (
     Any,
     Generic,
+    Optional,
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
@@ -23,13 +25,14 @@ from typing import (
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F, Model, QuerySet
 from django.db.models.expressions import OrderBy
-from django.template.context import Context
+from django.forms.utils import pretty_name
 from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
-from debusine.web.views.base import Widget
+from debusine.web.views.table.declarative import Attribute
 
 if TYPE_CHECKING:
-    from debusine.web.views.table.columns import BoundColumn
+    from debusine.web.views.table.table import Table
 
 M = TypeVar("M", bound=Model)
 
@@ -62,7 +65,7 @@ def order_by_tuple(arg: OrderBys) -> tuple[OrderBy, ...]:
 
 
 class Sort:
-    """A way to sort a column."""
+    """A way to sort table rows."""
 
     #: Django ORM order_by expression
     order_by: tuple[OrderBy, ...]
@@ -74,14 +77,25 @@ class Sort:
     def __init__(
         self, order_by: OrderBys, label: str, icon: str = "sort-alpha-down"
     ):
-        """Store sort information."""
+        """
+        Store sort information.
+
+        :param order_by: ORM ordering definition
+        :param label: label for this sort style
+        :param icon: icon for this sort style
+        """
         self.order_by = order_by_tuple(order_by)
         self.label = label
         self.icon = icon
 
 
-class Ordering:
-    """OrderBy expression for ascending and descending ordering."""
+class Ordering(Attribute):
+    """
+    Declarative definition of a bundle of ordering options.
+
+    This is a shortcut for declaratively defining one or more related ordering
+    variants.
+    """
 
     #: order_by expressions indexed by ordering name
     options: dict[str, Sort]
@@ -90,9 +104,17 @@ class Ordering:
         self,
         asc: Sort | OrderBys | None = None,
         desc: Sort | OrderBys | None = None,
+        label: str | None = None,
         **kwargs: Sort | OrderBys,
     ) -> None:
-        """Parse arguments into Sort instances."""
+        """
+        Parse arguments into Sort instances.
+
+        :param asc: ascending or default sort order
+        :param desc: descending/reverse of asc
+        :param label: ordering label (optional, inferred if needed)
+        """
+        self.label = label
         self.options = {}
         if asc is not None:
             self.options["asc"] = (
@@ -172,46 +194,136 @@ class DateTimeOrdering(Ordering):
         )
 
 
-class BoundSort(Widget, Generic[M]):
-    """Instantiated sorting action."""
+def compute_sort_icon_current_next(
+    orderings: list["TableOrdering[Any]"],
+) -> tuple[Optional["TableOrdering[Any]"], Optional["TableOrdering[Any]"]]:
+    """Select current and next orderings to use for sort icons."""
+    if not orderings:
+        return None, None
+    elif len(orderings) == 1:
+        return (
+            orderings[0] if orderings[0].active else None,
+            orderings[0] if not orderings[0].active else None,
+        )
+    else:
+        # Cycle between available sort options
+        for idx, ordering in enumerate(orderings):
+            if ordering.active:
+                return (
+                    ordering,
+                    orderings[(idx + 1) % len(orderings)],
+                )
+        else:
+            return (None, orderings[0])
+
+
+def render_sort_icon(orderings: list["TableOrdering[M]"]) -> SafeString:
+    """Render an icon showing current ordering."""
+    current, next_ = compute_sort_icon_current_next(orderings)
+    if current:
+        if next_:
+            return format_html(
+                "<a href='?{query_string}' class='btn btn-sm active'>"
+                "<i class='bi bi-{icon}'"
+                " title='{current_label} → {next_label}'>"
+                "</i></a>",
+                query_string=next_.query_string,
+                icon=current.icon,
+                current_label=current.sort.label,
+                next_label=next_.sort.label,
+            )
+        else:
+            return format_html(
+                "<span class='btn btn-sm active'>"
+                "<i class='bi bi-{icon}' title='{label}'></i>"
+                "</span>",
+                icon=current.icon,
+                label=current.sort.label,
+            )
+    elif next_:
+        return format_html(
+            "<a href='?{query_string}' class='btn btn-sm'>"
+            "<i class='bi bi-{icon}' title='{label}'></i></a>",
+            query_string=next_.query_string,
+            icon=next_.icon,
+            label=next_.sort.label,
+        )
+    else:
+        return SafeString()
+
+
+class TableOrdering(Generic[M]):
+    """
+    Instantiated ordering option for a table.
+
+    This is a way to order a table, defining what is being ordered and in what
+    way.
+    """
 
     def __init__(
         self,
+        orderings: "TableOrderings[M]",
         sort: Sort,
-        ordering: "BoundOrdering[M]",
-        name: str,
+        what: str,
+        how: str,
+        label_what: str,
         query_string: str,
     ) -> None:
-        """Ordering action bound to a table column."""
-        #: Sorting definition
+        """
+        Ordering action bound to a table column.
+
+        :param orderings: containing collection of table orderings
+        :param sort: definition of how rows are ordered
+        :param what: codename of what we are ordering
+        :param how: codename of how we are ordering
+        :param label_what: label describing what is being ordered
+        :param query_string: URL query string to activate this ordering
+        """
+        self.orderings = orderings
         self.sort = sort
-        #: Bound column to sort
-        self.ordering = ordering
-        #: Codename of this sort option
-        self.name: str = name
-        #: Django ORM order_by expression
-        # order_by: tuple[OrderBy, ...]
-        #: URL query string to activate this ordering
+        self.what: str = what
+        self.how: str = how
+        self.label_what: str = label_what
         self.query_string: str = query_string
         #: Whether this is the current ordering
+        #: (externally set at table instantiation)
         self.active: bool = False
 
-    @property
-    def label(self) -> str:
-        """Label describing the ordering."""
-        return self.sort.label
+    def __str__(self) -> str:
+        """Return a stringified name."""
+        return f"{self.what}.{self.how}"
+
+    def __repr__(self) -> str:
+        """Return a stringified name."""
+        return f"""TableOrdering("{self.what}.{self.how}")"""
 
     @property
     def icon(self) -> str:
         """Icon representing the ordering."""
         return self.sort.icon
 
-    def render(self, context: Context) -> str:  # noqa: U100
-        """Render the ordering as a menu entry."""
+    @cached_property
+    def table_menu_item(self) -> SafeString:
+        """Render the ordering as a table-wide menu entry."""
+        return format_html(
+            "<a class='dropdown-item{active}' href='?{query_string}'"
+            "{aria_current}><i class='bi bi-{icon}'></i> "
+            "{label_what}: {label}</a>",
+            label_what=self.label_what,
+            label=self.sort.label,
+            icon=self.icon,
+            query_string=self.query_string,
+            active=" active" if self.active else "",
+            aria_current="aria-current='true'" if self.active else "",
+        )
+
+    @cached_property
+    def column_menu_item(self) -> SafeString:
+        """Render the ordering as a column header menu entry."""
         return format_html(
             "<a class='dropdown-item{active}' href='?{query_string}'"
             "{aria_current}><i class='bi bi-{icon}'></i> {label}</a>",
-            label=self.label,
+            label=self.sort.label,
             icon=self.icon,
             query_string=self.query_string,
             active=" active" if self.active else "",
@@ -219,78 +331,83 @@ class BoundSort(Widget, Generic[M]):
         )
 
 
-class SortIcon(Widget, Generic[M]):
-    """Icon to show and change sorting for a column."""
+class TableOrderings(Generic[M]):
+    """All available table ordering options."""
 
-    def __init__(self, ordering: "BoundOrdering[M]") -> None:
-        """Build the sort icon."""
-        self.ordering = ordering
-        #: Current ordering
-        self.current: BoundSort[M] | None = self.ordering.current
-        #: Ordering activated by clicking on the icon
-        self.next: BoundSort[M] | None = None
-
-        if len(self.ordering.options) == 1:
-            # Activate the sort option if inactive
-            if self.ordering.current is None:
-                self.next = next(iter(self.ordering.options.values()))
-            else:
-                self.next = None
-        else:
-            # Cycle between available sort options
-            cycle = list(self.ordering.options.values())
-            if self.ordering.current is None:
-                self.next = cycle[0]
-            else:
-                current = cycle.index(self.ordering.current)
-                self.next = cycle[(current + 1) % len(cycle)]
-
-    def get_context_data(self) -> dict[str, Any]:
-        """Return context for rendering."""
-        return {"current": self.current, "next": self.next}
-
-    def render(self, context: Context) -> str:
-        """Render the column header."""
-        assert context.template is not None
-        template = context.template.engine.get_template(
-            "web/_table_column_sort_icon.html"
-        )
-        with context.update(self.get_context_data()):
-            return template.render(context)
-
-
-class BoundOrdering(Generic[M]):
-    """Instantiated column ordering."""
-
-    def __init__(self, ordering: Ordering, column: "BoundColumn[M]") -> None:
-        """Ordering bound to a column."""
-        self.ordering = ordering
-        self.column = column
-        #: Currently active sort option (if any)
-        self.current: BoundSort[M] | None = None
+    def __init__(self, table: "Table[M]") -> None:
+        """Orderings for a table."""
+        self.table = table
+        #: Query string field name used to choose the table ordering
+        self.field_name = self.table.prefix + "order"
         #: Available sort options
-        self.options: dict[str, BoundSort[M]] = {}
-        self.init()
+        self.options: list[TableOrdering[M]] = []
+        #: Active sort option
+        self.current: TableOrdering[M]
 
-    def init(self) -> None:
-        """Initialize sorting."""
-        query = self.column.table.request.GET.copy()
-        order_field = f"{self.column.table.prefix}order"
-        for name, sort in self.ordering.options.items():
-            query[order_field] = f"{self.column.name}.{name}"
-            self.options[name] = BoundSort(
+    def finalize(self) -> None:
+        """Finish setting up after the orderings definition is complete."""
+        if not self.options:
+            return
+        # Resolve the default ordering
+        default_ordering = self._find(self.table.default_order)
+        if default_ordering is None:
+            raise ImproperlyConfigured(
+                f"default_order {self.table.default_order!r}"
+                " does not match available ordering options"
+            )
+
+        # Resolve the requested ordering and pick the current one
+        requested = self.table.request.GET.get(self.field_name)
+        if requested is None:
+            self.current = default_ordering
+        else:
+            self.current = self._find(requested) or default_ordering
+        self.current.active = True
+
+    def add(self, what: str, ordering: Ordering) -> list[TableOrdering[M]]:
+        """Add an ordering definition."""
+        added: list[TableOrdering[M]] = []
+        query = self.table.request.GET.copy()
+        for idx, (how, sort) in enumerate(ordering.options.items()):
+            query[self.field_name] = f"{what}.{how}"
+            table_ordering = TableOrdering(
+                orderings=self,
                 sort=sort,
-                ordering=self,
-                name=name,
+                what=what,
+                how=how,
+                label_what=ordering.label or pretty_name(what),
                 query_string=query.urlencode(),
             )
+            added.append(table_ordering)
+
+        self.options += added
+        return added
+
+    def _find(self, value: str) -> TableOrdering[M] | None:
+        """
+        Find an ordering by what and how.
+
+        :param what: ``what`` argument to match
+        :param how: if None, returns the first entry for the given ``what``
+        """
+        what, how = self._parse_order(value)
+        for to in self.options:
+            if what != to.what:
+                continue
+            if how is None or how == to.how:
+                return to
+        return None
+
+    def _parse_order(self, value: str) -> tuple[str, str | None]:
+        """Resolve an order definition into a (what, how) tuple."""
+        if value.startswith("-"):
+            return value[1:], "desc"
+        elif "." not in value:
+            return value, None
+        else:
+            what, how = value.split(".", 1)
+            return what, how
 
     def order_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
         """Order a queryset."""
-        if self.current is None:
-            return queryset
         return queryset.order_by(*self.current.sort.order_by)
-
-    def get_sort_icon(self) -> SortIcon[M]:
-        """Return a sort icon for this column ordering."""
-        return SortIcon(self)

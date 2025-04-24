@@ -395,7 +395,7 @@ class BoundFilterTests(TableTestCase):
             user = Column("User", ordering="username")
             filter_user1 = FilterText("Username", q_field="username__contains")
             filter_user2 = FilterSelectOne("User")
-            default_column = "user"
+            default_order = "user"
 
         return _Table
 
@@ -431,7 +431,7 @@ class BoundFilterTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_user = FilterToggle("Foo", q=Q(username="foo"))
-            default_column = "user"
+            default_order = "user"
 
         table = self._table(table_class=_Table)
         f = table.filters["user"]
@@ -571,7 +571,7 @@ class BoundFilterSelectOneTests(TableTestCase):
                     SelectOption("bar", "Bar", Q(username="bar")),
                 ],
             )
-            default_column = "user"
+            default_order = "user"
 
             def init(self) -> None:
                 super().init()
@@ -648,7 +648,7 @@ class BoundFilterFieldTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_username = FilterField("Username")
-            default_column = "user"
+            default_order = "user"
 
         return _Table
 
@@ -692,7 +692,7 @@ class BoundFilterFieldTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_mischief = FilterField()
-            default_column = "user"
+            default_order = "user"
 
         table = self._table(table_class=_Table)
         f = table.filters["mischief"]
@@ -709,7 +709,7 @@ class BoundFilterFieldTests(TableTestCase):
             user = Column("User", ordering="username")
             filter_mischief = FilterField()
             filter_form_class = modelform_factory(User, fields="__all__")
-            default_column = "user"
+            default_order = "user"
 
         table = self._table(table_class=_Table)
         f = table.filters["mischief"]
@@ -749,7 +749,7 @@ class BoundFilterSelectFieldTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_user = FilterField("Username")
-            default_column = "user"
+            default_order = "user"
             filter_form_class = _Form
 
         return _Table
@@ -787,7 +787,7 @@ class FiltersTests(TableTestCase):
             user = Column("User", ordering="username")
             filter_user1 = FilterText("Username", q_field="username__contains")
             filter_user2 = FilterSelectOne("User")
-            default_column = "user"
+            default_order = "user"
 
         return _Table
 
@@ -833,7 +833,7 @@ class FiltersTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_username = FilterField()
-            default_column = "user"
+            default_order = "user"
 
         table = self._table(table_class=_Table)
         form = table.filters.form
@@ -849,7 +849,7 @@ class FiltersTests(TableTestCase):
             user = Column("User", ordering="username")
             filter_username = FilterField()
             filter_email = FilterText("Email")
-            default_column = "user"
+            default_order = "user"
 
         table = self._table(table_class=_Table)
         form = table.filters.form
@@ -864,7 +864,7 @@ class FiltersTests(TableTestCase):
 
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            default_column = "user"
+            default_order = "user"
             filter_form_class = form_class
 
         table = self._table(table_class=_Table)
@@ -893,7 +893,9 @@ class FiltersTests(TableTestCase):
         table = self._table()
         tree = self.assertHTMLValid(self.render_widget(table.filters))
         div = self.assertHasElement(tree, "body/div")
-        menu_ul = self.assertHasElement(div, "div[@class='dropdown']/ul")
+
+        # Filter menu
+        menu_ul = self.assertHasElement(div.div[0], "ul")
         self.assertEqual(
             [self.get_node_text_normalized(li) for li in menu_ul.li],
             ["Username", "User", "", "Reset filters"],

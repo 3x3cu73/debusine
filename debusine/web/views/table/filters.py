@@ -562,10 +562,6 @@ class Filters(Widget, Generic[M]):
         #: Filters configured for the table
         self.options: dict[str, BoundFilter[M]] = {}
 
-        #: Instantiate filters defined in the table
-        for filter_ in table.filter_definitions.values():
-            self.add(filter_)
-
         # Set up query string related members
         query = QueryDict(mutable=True)
         query_items: list[tuple[str, str]] = []

@@ -47,4 +47,18 @@
             {% endif %}
         {% endfor %}
     </div>
+    <div class="dropdown">
+        <button class="btn btn-light dropdown-toggle"
+                type="button"
+                data-bs-toggle="dropdown"
+                aria-expanded="false">
+            {{ filters.table.orderings.current.label_what }}: {{ filters.table.orderings.current.sort.label }}
+            <i class="bi bi-{{ filters.table.orderings.current.icon }}"
+               title="Add filter"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end"
+            id="order-list-{{ filters.table.prefix }}">
+            {% for o in filters.table.orderings.options %}<li>{{ o.table_menu_item }}</li>{% endfor %}
+        </ul>
+    </div>
 </div>

@@ -49,7 +49,7 @@ class GroupMembershipTable(Table[GroupMembership]):
     )
 
     template_name = "web/_group_membership-list.html"
-    default_column = "role"
+    default_order = "role"
 
 
 class GroupMembershipAdminTable(GroupMembershipTable):
@@ -72,7 +72,7 @@ class GroupAuditLogTable(Table[GroupAuditLog]):
     message = StringColumn("Message")
 
     template_name = "web/_group_audit_log-list.html"
-    default_column = "-date"
+    default_order = "-date"
 
 
 class WorkerTable(Table[Worker]):
@@ -89,7 +89,7 @@ class WorkerTable(Table[Worker]):
     filter_status = FilterSelectOne("Status")
 
     template_name = "web/_worker-list.html"
-    default_column = "name"
+    default_order = "name"
 
     def init(self) -> None:
         """Add filter options based on database contents."""
@@ -148,7 +148,7 @@ class WorkerPoolTable(Table[WorkerPool]):
     workers = StringColumn("Workers", ordering="workers")
 
     template_name = "web/_worker_pool-list.html"
-    default_column = "name"
+    default_order = "name"
 
 
 class WorkRequestTable(Table[WorkRequest]):
@@ -162,7 +162,7 @@ class WorkRequestTable(Table[WorkRequest]):
     result = StringColumn("Result", ordering="result")
 
     template_name = "web/_work_request-list.html"
-    default_column = "-created_at"
+    default_order = "-created_at"
 
 
 class FilterStatuses(FilterField):
@@ -240,7 +240,7 @@ class WorkflowTable(Table[WorkRequest]):
     )
 
     template_name = "web/_workflow-list.html"
-    default_column = "id.desc"
+    default_order = "id.desc"
     filter_form_class = WorkflowFilterForm
 
 
@@ -253,4 +253,4 @@ class CollectionItemTable(Table[CollectionItem]):
     details = Column("Details")
 
     template_name = "web/_collection_item-list.html"
-    default_column = "category"
+    default_order = "category"
