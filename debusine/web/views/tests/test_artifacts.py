@@ -297,7 +297,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.assertFalse(tables)
 
             div = tree.xpath("//div[@id='nav-relations']")
-            self.assertTextContentEqual(div[0], "No relations")
+            self.assertTextContentEqual(div[0], "No relations.")
             return
 
         self.assertNotIn("disabled", button_classes.split())
@@ -438,6 +438,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         files_classes = files_button.get("class")
         assert files_classes is not None
         self.assertIn("disabled", files_classes.split())
+
+        div = tree.xpath("//div[@id='nav-files']")
+        self.assertTextContentEqual(div[0], "No files.")
 
     def test_get_success_html_user_and_no_expiration(self) -> None:
         """Test HTML output with no user and expiration."""
