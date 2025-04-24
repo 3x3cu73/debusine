@@ -194,8 +194,11 @@ class ArtifactDetailView(
         )
 
         if len(self.file_list) == 1:
-            # If there is only one file: display it inline
+            # If there is only one file: display it inline. Otherwise the
+            # template will list the files
             ctx["file"] = FileWidget.create(self.file_list[0], file_tag="files")
+
+        ctx["file_count"] = len(self.file_list)
 
         if plugin_view is not None:
             # Add specific specialized_plugin information

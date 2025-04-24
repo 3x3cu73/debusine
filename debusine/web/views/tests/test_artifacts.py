@@ -375,6 +375,12 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
 
+        file_button = self.assertHasElement(
+            tree, "//button[@id='nav-files-tab']"
+        )
+        assert file_button is not None
+        self.assertTextContentEqual(file_button, "Files (2)")
+
     def test_get_success_html_files_list_incomplete(self) -> None:
         """View shows incomplete files in a list differently."""
         self.artifact.fileinartifact_set.filter(path="AUTHORS").update(
@@ -398,7 +404,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             tree, "//button[@id='nav-files-tab']"
         )
         assert file_button is not None
-        self.assertTextContentEqual(file_button, "File")
+        self.assertTextContentEqual(file_button, "File (1)")
 
         file_classes = file_button.get("class")
         assert file_classes is not None
@@ -428,7 +434,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         files_button = self.assertHasElement(
             tree, "//button[@id='nav-files-tab']"
         )
-        self.assertTextContentEqual(files_button, "Files")
+        self.assertTextContentEqual(files_button, "Files (0)")
         files_classes = files_button.get("class")
         assert files_classes is not None
         self.assertIn("disabled", files_classes.split())
