@@ -32,6 +32,9 @@ from debusine.artifacts.models import (
     BaseArtifactDataModel,
     CollectionCategory,
     DebianPackageBuildLog,
+    DebusineSigningInput,
+    DebusineSigningOutput,
+    SigningResult,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
@@ -1104,15 +1107,40 @@ class Playground(ArtifactPlayground):
         binary_package_name: str | None = "hello",
         trusted_certs: list[str] | None = None,
         workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
     ) -> Artifact:
         """Create a minimal `debusine:signing-input` artifact."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SIGNING_INPUT,
-            data={
-                "trusted_certs": trusted_certs,
-                "binary_package_name": binary_package_name,
-            },
+            data=DebusineSigningInput(
+                trusted_certs=trusted_certs,
+                binary_package_name=binary_package_name,
+            ),
             workspace=workspace,
+            work_request=work_request,
+        )
+        return artifact
+
+    def create_signing_output_artifact(
+        self,
+        purpose: KeyPurpose,
+        fingerprint: str,
+        results: list[SigningResult] | None = None,
+        binary_package_name: str | None = None,
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+    ) -> Artifact:
+        """Create a minimal `debusine:signing-output` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SIGNING_OUTPUT,
+            data=DebusineSigningOutput(
+                purpose=purpose,
+                fingerprint=fingerprint,
+                results=results or [],
+                binary_package_name=binary_package_name,
+            ),
+            workspace=workspace,
+            work_request=work_request,
         )
         return artifact
 
