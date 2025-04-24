@@ -14,4 +14,4 @@ Category ``debian:debdiff``
 
 * Relationships:
 
-  * ``relates-to``: two ``debian:source-package`` or ``debian:binary-package``
+  * ``relates-to``: two ``debian:source-package`` or ``debian:upload``
