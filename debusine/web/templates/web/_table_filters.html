@@ -36,8 +36,8 @@
                     <form class="d-flex table-filter-form" method="get">
                         {% for k, v in f.base_filter_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
                         <div class="align-self-center ms-2 flex-grow-1">{% widget f.form %}</div>
-                        <button class="btn btn-sm btn-secondary align-self-center ms-2" type="submit">Add filter</button>
-                        <a class="btn btn-sm btn-secondary align-self-center ms-2"
+                        <button class="btn btn-sm btn-primary align-self-center ms-2" type="submit">Add filter</button>
+                        <a class="btn btn-sm btn-secondary align-self-center ms-1"
                            data-bs-toggle="collapse"
                            href="#filters-current-{{ filters.filter_prefix }}"
                            aria-expanded="false"
