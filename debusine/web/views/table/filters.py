@@ -119,18 +119,6 @@ class FormEntryField(FormEntry):
 class ActiveEntry(FilterWidget):
     """Render the badge representing the active filter."""
 
-    def format_value(self) -> str:
-        """Return a pretty printed value."""
-        match value := self.filter.value:
-            case None:
-                return ""
-            case str():
-                return value
-            case Collection():
-                return ", ".join(value)
-            case _:
-                return str(value)
-
     def render(self, context: Context) -> str:  # noqa: U100
         """Render the filter as widget."""
         return format_html(
@@ -138,7 +126,7 @@ class ActiveEntry(FilterWidget):
             "{label}: {value} <i class='bi bi-x-circle'></i></a>",
             url=self.filter.qs_remove,
             label=self.filter.label,
-            value=self.format_value(),
+            value=self.filter.format_value(),
         )
 
 
@@ -196,6 +184,18 @@ class BoundFilter(Generic[M]):
     def active(self) -> bool:
         """Check if the filter is active."""
         return bool(self.value)
+
+    def format_value(self) -> str:
+        """Return a pretty printed value."""
+        match value := self.value:
+            case None:
+                return ""
+            case str():
+                return value
+            case Collection():
+                return ", ".join(value)
+            case _:
+                return str(value)
 
     def value_for_querystring(self, value: Any) -> list[str]:
         """
@@ -460,6 +460,31 @@ class BoundFilterField(BoundFilter[M]):
     def value(self) -> Any:
         """Return the current value for the filter."""
         return self.filters.form.cleaned_data.get(self.name)
+
+    def format_value(self) -> str:
+        """Return a pretty printed value."""
+        if self.value is None:
+            return ""
+
+        # If we are using a choice field, get its display value
+        if choices := getattr(self.form_field.field, "choices", None):
+            values: Collection[str] = (
+                [self.value] if isinstance(self.value, str) else self.value
+            )
+            labels: list[str] = []
+            for k, v in choices:
+                if isinstance(v, (list, tuple)):
+                    # This is an optgroup, so look inside the group for options
+                    for k2, v2 in v:
+                        if k2 in values:
+                            labels.append(v2)
+                else:
+                    if k in values:
+                        labels.append(v)
+            if labels:
+                return ", ".join(labels)
+
+        return super().format_value()
 
     @cached_property
     def form_field(self) -> BoundField:

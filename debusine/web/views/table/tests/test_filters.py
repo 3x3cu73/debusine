@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.core.exceptions import FieldError, ImproperlyConfigured
 from django.db.models import Q
-from django.forms import modelform_factory
+from django.forms import ChoiceField, Form, modelform_factory
 
 from debusine.db.models import User
 from debusine.test.django import TestCase
@@ -152,27 +152,17 @@ class FormEntrySelectOneTests(ViewTestMixin, TestCase):
 class ActiveEntryTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`ActiveEntry`."""
 
-    def _mock_filter(self, value: Any) -> BoundFilter[Any]:
+    def _mock_filter(self, value: str) -> BoundFilter[Any]:
         """Build a mock BoundFilter."""
         res = mock.Mock()
         res.qs_remove = ""
         res.label = "Label"
-        res.value = value
+        res.format_value = mock.Mock(return_value=value)
         return res
-
-    def test_format_value(self) -> None:
-        for value, expected in (
-            (42, "42"),
-            ("foo", "foo"),
-            (None, ""),
-            (["foo", "bar"], "foo, bar"),
-        ):
-            widget = ActiveEntry(self._mock_filter(value))
-            self.assertEqual(widget.format_value(), expected)
 
     def test_render(self) -> None:
         """Test :py:func:`render`."""
-        widget = ActiveEntry(self._mock_filter(42))
+        widget = ActiveEntry(self._mock_filter("42"))
         tree = self.assertHTMLValid(self.render_widget(widget))
         a = self.assertHasElement(tree, "body/a")
         self.assertEqual(a.get("href"), "?")
@@ -465,6 +455,19 @@ class BoundFilterTests(TableTestCase):
             f.base_filter_args, [("order", "user"), ("filter-user2", "bar")]
         )
 
+    def test_format_value(self) -> None:
+        table = self._table()
+        f = table.filters["user1"]
+        for value, expected in (
+            (42, "42"),
+            ("foo", "foo"),
+            (None, ""),
+            (["foo", "bar"], "foo, bar"),
+        ):
+            with self.subTest(value=value):
+                f.value = value
+                self.assertEqual(f.format_value(), expected)
+
     def test_value_for_querystring(self) -> None:
         table = self._table()
         f = table.filters["user1"]
@@ -667,6 +670,18 @@ class BoundFilterFieldTests(TableTestCase):
         assert f.form is not None
         self.assertIs(f.form.filter, f)
 
+    def test_format_value(self) -> None:
+        table = self._table()
+        f = table.filters["username"]
+        for value, expected in (
+            (None, ""),
+            ("foo", "foo"),
+            ("invalid", "invalid"),
+        ):
+            with self.subTest(value=value):
+                f.value = value
+                self.assertEqual(f.format_value(), expected)
+
     def test_invalid_field_name_with_auto_form(self) -> None:
         """Test object members."""
 
@@ -712,6 +727,44 @@ class BoundFilterFieldTests(TableTestCase):
             [u.username for u in f.filter_queryset(User.objects.all())],
             ["foo", "foobar"],
         )
+
+
+class BoundFilterSelectFieldTests(TableTestCase):
+    """Tests for :py:class:`BoundFilterField` using a select form field."""
+
+    def get_table_class(self) -> type[Table[User]]:
+        class _Form(Form):
+            user = ChoiceField(
+                choices=(
+                    ("foo", "Foo"),
+                    ("bar", "Bar"),
+                    ("Multi", [("test1", "Test1"), ("test2", "Test2")]),
+                )
+            )
+
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_user = FilterField("Username")
+            default_column = "user"
+            filter_form_class = _Form
+
+        return _Table
+
+    def test_format_value(self) -> None:
+        table = self._table()
+        f = table.filters["user"]
+        for value, expected in (
+            (None, ""),
+            ("foo", "Foo"),
+            ("bar", "Bar"),
+            ("test1", "Test1"),
+            ("test2", "Test2"),
+            (["foo", "test1"], "Foo, Test1"),
+            ("invalid", "invalid"),
+        ):
+            with self.subTest(value=value):
+                f.value = value
+                self.assertEqual(f.format_value(), expected)
 
 
 class FiltersTests(TableTestCase):
@@ -776,6 +829,22 @@ class FiltersTests(TableTestCase):
         class _Table(Table[User]):
             user = Column("User", ordering="username")
             filter_username = FilterField()
+            default_column = "user"
+
+        table = self._table(table_class=_Table)
+        form = table.filters.form
+        self.assertCountEqual(
+            form.fields.keys(),
+            ["username"],
+        )
+
+    def test_form_default_skip_nonform_fields(self) -> None:
+        """Skip non-form fields when autogenerating a filter form."""
+
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterField()
+            filter_email = FilterText("Email")
             default_column = "user"
 
         table = self._table(table_class=_Table)
