@@ -9,6 +9,9 @@
             <i class="bi bi-funnel" title="Add filter"></i>
         </button>
         <ul class="dropdown-menu" id="filters-list-{{ f.filter_prefix }}">
+            <li>
+                <h6 class="dropdown-header">Add filter on field…</h6>
+            </li>
             {% for f in filters.available %}
                 <li>{% widget f.menu_entry %}</li>
             {% endfor %}
