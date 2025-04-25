@@ -122,8 +122,17 @@ class ActiveEntry(FilterWidget):
     def render(self, context: Context) -> str:  # noqa: U100
         """Render the filter as widget."""
         return format_html(
-            "<a class='btn btn-sm text-bg-secondary' href='?{url}'>"
-            "{label}: {value} <i class='bi bi-x-circle'></i></a>",
+            "<span class='btn btn-sm text-bg-secondary'>"
+            "<a class='text-bg-secondary text-decoration-none'"
+            " data-bs-toggle='collapse' href='#filters-form-{name}'"
+            " aria-expanded='false'"
+            " aria-controls='filters-form-{name}'>"
+            "{label}: {value}</a>"
+            "<a href='?{url}' class='ms-1' title='remove filter'>"
+            "<i class='bi bi-x-circle text-bg-secondary'></i>"
+            "</a>"
+            "</span>",
+            name=self.filter.filter_prefix,
             url=self.filter.qs_remove,
             label=self.filter.label,
             value=self.filter.format_value(),

@@ -158,15 +158,19 @@ class ActiveEntryTests(ViewTestMixin, TestCase):
         res.qs_remove = ""
         res.label = "Label"
         res.format_value = mock.Mock(return_value=value)
+        res.filter_prefix = "filter_prefix"
         return res
 
     def test_render(self) -> None:
         """Test :py:func:`render`."""
         widget = ActiveEntry(self._mock_filter("42"))
         tree = self.assertHTMLValid(self.render_widget(widget))
-        a = self.assertHasElement(tree, "body/a")
-        self.assertEqual(a.get("href"), "?")
-        self.assertTextContentEqual(a, "Label: 42")
+        span = self.assertHasElement(tree, "body/span")
+        open_a = span.a[0]
+        self.assertEqual(open_a.get("href"), "#filters-form-filter_prefix")
+        self.assertTextContentEqual(open_a, "Label: 42")
+        remove_a = span.a[1]
+        self.assertEqual(remove_a.get("href"), "?")
 
 
 class ActiveEntryToggleTests(ViewTestMixin, TestCase):
