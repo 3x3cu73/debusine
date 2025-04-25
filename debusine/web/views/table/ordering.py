@@ -217,16 +217,26 @@ def compute_sort_icon_current_next(
             return (None, orderings[0])
 
 
-def render_sort_icon(orderings: list["TableOrdering[M]"]) -> SafeString:
+def render_sort_icon(
+    orderings: list["TableOrdering[M]"], for_table: bool = False
+) -> SafeString:
     """Render an icon showing current ordering."""
     current, next_ = compute_sort_icon_current_next(orderings)
+    class_ = "btn"
+    if for_table:
+        class_ += " btn-light"
+    else:
+        class_ += " btn-sm"
     if current:
+        if not for_table:
+            class_ += " active"
         if next_:
             return format_html(
-                "<a href='?{query_string}' class='btn btn-sm active'>"
+                "<a href='?{query_string}' class='{class_}'>"
                 "<i class='bi bi-{icon}'"
                 " title='{current_label} → {next_label}'>"
                 "</i></a>",
+                class_=SafeString(class_),
                 query_string=next_.query_string,
                 icon=current.icon,
                 current_label=current.sort.label,
@@ -234,16 +244,18 @@ def render_sort_icon(orderings: list["TableOrdering[M]"]) -> SafeString:
             )
         else:
             return format_html(
-                "<span class='btn btn-sm active'>"
+                "<span class='{class_}'>"
                 "<i class='bi bi-{icon}' title='{label}'></i>"
                 "</span>",
+                class_=SafeString(class_),
                 icon=current.icon,
                 label=current.sort.label,
             )
     elif next_:
         return format_html(
-            "<a href='?{query_string}' class='btn btn-sm'>"
+            "<a href='?{query_string}' class='{class_}'>"
             "<i class='bi bi-{icon}' title='{label}'></i></a>",
+            class_=SafeString(class_),
             query_string=next_.query_string,
             icon=next_.icon,
             label=next_.sort.label,
@@ -314,7 +326,9 @@ class TableOrdering(Generic[M]):
             icon=self.icon,
             query_string=self.query_string,
             active=" active" if self.active else "",
-            aria_current="aria-current='true'" if self.active else "",
+            aria_current=(
+                SafeString("aria-current='true'") if self.active else ""
+            ),
         )
 
     @cached_property
@@ -327,7 +341,9 @@ class TableOrdering(Generic[M]):
             icon=self.icon,
             query_string=self.query_string,
             active=" active" if self.active else "",
-            aria_current="aria-current='true'" if self.active else "",
+            aria_current=(
+                SafeString("aria-current='true'") if self.active else ""
+            ),
         )
 
 
@@ -407,6 +423,59 @@ class TableOrderings(Generic[M]):
         else:
             what, how = value.split(".", 1)
             return what, how
+
+    @cached_property
+    def what_menu_entries(self) -> list[SafeString]:
+        """Return a list of menu entries for a what menu."""
+        what_options: dict[str, TableOrdering[M]] = {}
+        for o in self.options:
+            if o.what in what_options:
+                continue
+            what_options[o.what] = o
+
+        items: list[SafeString] = []
+        for o in what_options.values():
+            active = self.current.what == o.what
+            items.append(
+                format_html(
+                    "<a class='dropdown-item{active}' href='?{query_string}'"
+                    "{aria_current}>{label}</a>",
+                    label=o.label_what,
+                    query_string=o.query_string,
+                    active=" active" if active else "",
+                    aria_current=(
+                        SafeString("aria-current='true'") if active else ""
+                    ),
+                )
+            )
+        return items
+
+    @cached_property
+    def how_menu_entries(self) -> list[SafeString]:
+        """Return a list of menu entries for a how menu for the current what."""
+        hows = [o for o in self.options if o.what == self.current.what]
+        items: list[SafeString] = []
+        for o in hows:
+            active = self.current == o
+            items.append(
+                format_html(
+                    "<a class='dropdown-item{active}' href='?{query_string}'"
+                    "{aria_current}>{label}</a>",
+                    label=o.sort.label,
+                    query_string=o.query_string,
+                    active=" active" if active else "",
+                    aria_current=(
+                        SafeString("aria-current='true'") if active else ""
+                    ),
+                )
+            )
+        return items
+
+    @cached_property
+    def how_sort_icon(self) -> SafeString:
+        """Return a sort icon for the current hows."""
+        hows = [o for o in self.options if o.what == self.current.what]
+        return render_sort_icon(hows, for_table=True)
 
     def order_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
         """Order a queryset."""
