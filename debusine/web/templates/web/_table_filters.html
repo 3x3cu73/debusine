@@ -30,7 +30,7 @@
         </div>
         {% for f in filters.available %}
             {% if f.form %}
-                <div class="collapse align-self-center flex-grow-1"
+                <div class="collapse collapse-horizontal align-self-center flex-grow-1"
                      id="filters-form-{{ f.filter_prefix }}"
                      data-bs-parent="#filters-{{ filters.filter_prefix }}">
                     <form class="d-flex table-filter-form" method="get">
