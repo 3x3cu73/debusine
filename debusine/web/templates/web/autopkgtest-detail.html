@@ -34,7 +34,7 @@
                 <ul>
                     {% for source in request_data.extra_repositories %}
                         <li>
-                            <code>{{ source }}</code>
+                            <pre><code>{{ source.as_deb822_source }}</code></pre>
                         </li>
                     {% endfor %}
                 </ul>
