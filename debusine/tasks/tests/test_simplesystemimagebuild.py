@@ -314,7 +314,7 @@ class SimpleSystemImageBuildTests(
         ]
         expected += OVERLAYS
         expected += [
-            "--include=hello",
+            "--include=hello,linux-image-generic",
             "None",
         ]
 
@@ -351,7 +351,7 @@ class SimpleSystemImageBuildTests(
         ]
         expected += OVERLAYS
         expected += [
-            '--include=hello',
+            '--include=hello,linux-image-generic',
             str(self.task._host_sources_file),
         ]
 
@@ -381,8 +381,7 @@ class SimpleSystemImageBuildTests(
         self.configure_task(override={"bootstrap_options": bootstrap_options})
         self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
-        for arg in cmdline:
-            self.assertFalse(arg.startswith("--include="))
+        self.assertIn("--include=linux-image-generic", cmdline)
 
     def test_cmdline_extra_packages(self) -> None:
         """_cmdline() include --include=extra_packages."""
@@ -396,7 +395,7 @@ class SimpleSystemImageBuildTests(
         self.configure_task(override={"bootstrap_options": bootstrap_options})
         self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
-        self.assertIn("--include=hello,bye", cmdline)
+        self.assertIn("--include=hello,bye,linux-image-generic", cmdline)
 
     def test_cmdline_kernel_package(self) -> None:
         """_cmdline() include --include=kernel_package."""

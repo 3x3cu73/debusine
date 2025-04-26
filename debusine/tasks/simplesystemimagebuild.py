@@ -184,11 +184,15 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
 
         extra_packages = self.data.bootstrap_options.extra_packages
 
-        if kernel := self.data.disk_image.kernel_package:
-            extra_packages.append(kernel)
+        kernel = self.data.disk_image.kernel_package
+        if kernel is None:
+            # Only introduced in bullseye
+            # We require the generic kernel for 9p support (#1027174)
+            kernel = "linux-image-generic"
+        extra_packages.append(kernel)
 
-        if extra_packages:
-            cmd.append("--include=" + ",".join(extra_packages))
+        assert extra_packages
+        cmd.append("--include=" + ",".join(extra_packages))
 
         cmd.append(str(self._host_sources_file))
 
