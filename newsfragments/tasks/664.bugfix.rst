@@ -1,0 +1,2 @@
+Fix a variety of bugs in :ref:`task-simplesystemimagebuild` image builds, that broke use with the ``incus-vm`` and ``qemu`` executors.
+Only require the ``python3-minimal`` package to be installed for the ``qemu`` executor.
