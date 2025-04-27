@@ -1540,7 +1540,7 @@ class WorkspaceDeleteTests(TestCase):
             operation.workflow_templates, [self.scenario.template_sbuild]
         )
         self.assertEqual(operation.artifacts.count(), 13)
-        self.assertEqual(operation.work_requests.count(), 11)
+        self.assertEqual(operation.work_requests.count(), 12)
         self.assertEqual(operation.collection_items.count(), 7)
         self.assertEqual(operation.collections.count(), 6)
         self.assertEqual(operation.file_in_artifacts.count(), 16)

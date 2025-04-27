@@ -267,15 +267,22 @@
             </footer>
         </div>
         <div id="beta-stamp">BETA</div>
-        <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
-        <script>
-            (function() {
+        {% block tail_js %}
+            <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
+            <script type="importmap">
+            {
+                "imports": {
+                    "debusine": "{% static "web/js/debusine.js" %}"
+                }
+            }
+            </script>
+            <script type="module">
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
                 let toast = new bootstrap.Toast(toastEl, {autohide:false});
                 toast.show()
             })
-            })()
-        </script>
+            </script>
+        {% endblock %}
     </body>
 </html>

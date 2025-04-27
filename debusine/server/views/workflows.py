@@ -156,7 +156,6 @@ class WorkflowView(BaseAPIView):
             workflow = WorkRequest.objects.create_workflow(
                 template=template,
                 data=serializer.validated_data.get("task_data", {}),
-                created_by=token.user,
             )
         except Exception as e:
             raise DebusineAPIException(

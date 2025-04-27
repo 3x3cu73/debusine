@@ -4,7 +4,7 @@
 Enable notifications for work requests
 ======================================
 
-Currently debusine only supports email notifications and can send
+Currently Debusine only supports email notifications and can send
 notifications when a work request completes. Getting this to work involves
 setting up a notification channel and configuring the work request to
 trigger notifications.
@@ -12,15 +12,15 @@ trigger notifications.
 Pre-requisites
 --------------
 
-The debusine server needs to be able to send emails. By default it uses
+The Debusine server needs to be able to send emails. By default it uses
 the local mail transport agent, so either it needs to be configured and
-working, or you can :ref:`configure debusine to use an external SMTP server
+working, or you can :ref:`configure Debusine to use an external SMTP server
 <smtp-configuration>`.
 
 Setting up an email-based notification channel
 ----------------------------------------------
 
-Notifications channels are created by the debusine administrator with
+Notifications channels are created by the Debusine administrator with
 the ``debusine-admin create_notification_channel`` command.
 
 To create a notification channel with the name ``admin-team`` and type
@@ -81,7 +81,7 @@ in the notification channel directly).
 
 The possible ``data`` fields for email notifications are:
 
-- ``from``: a default is provided by the debusine admin
-- ``to``: a default is provided by the debusine admin
-- ``subject``: a default is provided by the debusine admin
+- ``from``: a default is provided by the Debusine admin
+- ``to``: a default is provided by the Debusine admin
+- ``subject``: a default is provided by the Debusine admin
 - ``cc``: list of emails

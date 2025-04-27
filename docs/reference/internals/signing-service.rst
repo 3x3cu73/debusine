@@ -9,7 +9,7 @@ Backend overview
 There is a ``debusine.signing`` application, which is a separate Django
 application under the ``debusine`` project with its database models routed
 to a separate database, such that it can run on a separate system from the
-debusine server and workers.  It uses Django primarily for its database
+Debusine server and workers.  It uses Django primarily for its database
 facilities: there is initially no need for it to have its own server
 component, although it may eventually be useful to add one for things like
 reading audit logs.

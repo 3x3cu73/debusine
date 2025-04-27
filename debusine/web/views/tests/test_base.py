@@ -14,7 +14,7 @@ from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.template.response import TemplateResponse
 from django.test import RequestFactory
 from django.views.generic import TemplateView
@@ -75,6 +75,14 @@ class TestBaseUI(ViewTestMixin, TestCase):
             ),
         ):
             view.enforce(scope.can_display)
+
+    def test_set_current_workspace_wrong_name(self) -> None:
+        """Test setting the current workspace to an invalid name."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+        view = BaseUIView()
+        with self.assertRaises(Http404):
+            view.set_current_workspace("does-not-exist")
 
     def _call_init_view(self, method: str, add_method: bool) -> bool:
         """Check if init_view is called for the given method."""
@@ -177,7 +185,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
@@ -192,7 +200,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_user(self.scenario.user)
 
         response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertNavCommonElements(tree)
         self.assertNavHasUser(tree, self.scenario.user)
@@ -206,7 +214,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.scenario.set_current()
 
         response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertNavCommonElements(tree)
         self.assertNavHasCollections(tree, self.scenario.workspace)
@@ -224,7 +232,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         wt_baz = self.playground.create_workflow_template("baz", "noop")
 
         response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertNavCommonElements(tree)
         self.assertNavHasCollections(tree, self.scenario.workspace)
@@ -244,8 +252,8 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.playground.create_workspace(name="c")
 
         response = self.render_base()
+        tree = self.assertResponseHTML(response)
         self.assertEqual(response.context["other_workspaces"], [a, b])
-        tree = self.assertHTMLValid(response)
 
         self.assertNavCommonElements(tree)
         self.assertNavHasCollections(tree, self.scenario.workspace)
@@ -260,7 +268,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
             "debusine.web.views.base.version", return_value="0.1.0"
         ):
             response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
             tree.xpath("//footer/p")[-1],
@@ -275,7 +283,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
             "debusine.web.views.base.version", side_effect=PackageNotFoundError
         ):
             response = self.render_base()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
             tree.xpath("//footer/p")[-1],

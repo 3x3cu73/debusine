@@ -266,6 +266,9 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         )
         self.assertTrue(hasattr(work_request_running, "superseded"))
         self.assertIsNone(work_request_running.superseded.worker)
+        self.assertEqual(
+            work_request_running.superseded.workflow_data.retry_count, 1
+        )
         self.check_response_for_work_request(response, work_request_pending)
 
     def test_get_running_work_request_cannot_retry(self) -> None:

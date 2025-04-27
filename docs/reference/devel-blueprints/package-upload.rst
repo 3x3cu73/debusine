@@ -9,15 +9,15 @@ The :ref:`package_upload workflow <workflow-package-upload>` will typically
 be used as a sub-workflow of a smart "pipeline" workflow.  There are three
 main use cases:
 
-* Upload a source package to debusine, have it tested, and then have
-  debusine pass on that upload to an external upload queue.
+* Upload a source package to Debusine, have it tested, and then have
+  Debusine pass on that upload to an external upload queue.
 
   In this case, the ``package_upload`` workflow's task data should set
   ``source_artifact`` to the source package and leave ``binary_artifacts``
   empty.
 
-* Upload a source package to debusine, have it tested, and then have
-  debusine upload both the source and all built binaries to an external
+* Upload a source package to Debusine, have it tested, and then have
+  Debusine upload both the source and all built binaries to an external
   upload queue.  (For example, this is useful when uploading a package to
   Debian that will land in the NEW queue, since Debian currently requires
   binaries for NEW uploads.)
@@ -30,7 +30,7 @@ main use cases:
   internal@collections/name:build-amd64]``, and set ``merge_uploads`` to
   True.
 
-* debusine acts as a build daemon, building a source package for a number of
+* Debusine acts as a build daemon, building a source package for a number of
   architectures and uploading each of them as soon as the builds finish.
 
   In this case, the ``package_upload`` workflow's task data should leave

@@ -26,15 +26,15 @@ subject to change.
   * ``variant`` (optional): identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
-  * ``backend`` (optional): name of the debusine backend that this tarball
+  * ``backend`` (optional): name of the Debusine backend that this tarball
     or image is intended to be used by
 
 * Data: none
 
 * Valid items:
 
-  * ``debian:system-tarball`` artifacts
-  * ``debian:system-image`` artifacts
+  * ``debian:system-tarball`` artifacts (see :ref:`artifact-system-tarball`)
+  * ``debian:system-image`` artifacts (see :ref:`artifact-system-image`)
 
 * Per-item data:
 
@@ -47,7 +47,7 @@ subject to change.
   * ``variant``: an optional identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
-  * ``backend``: optional name of the debusine backend that this tarball or
+  * ``backend``: optional name of the Debusine backend that this tarball or
     image is intended to be used by
 
 * Lookup names:

@@ -35,7 +35,8 @@ class TestMakeDebusineClient(TestCase):
             )
         )
         profile = {
-            "debusine": {"scope": "debian", "workspace": "base"},
+            "debusine_scope": "debian",
+            "debusine_workspace": "base",
             "fqdn": "debusine.example.net",
         }
 
@@ -78,7 +79,8 @@ class TestMakeDebusineClient(TestCase):
             )
         )
         profile = {
-            "debusine": {"scope": "debian", "workspace": "base"},
+            "debusine_scope": "debian",
+            "debusine_workspace": "base",
             "fqdn": "debusine.example.net",
         }
 
@@ -108,7 +110,8 @@ class TestMakeDebusineClient(TestCase):
             )
         )
         profile = {
-            "debusine": {"scope": "debian", "workspace": "base"},
+            "debusine_scope": "debian",
+            "debusine_workspace": "base",
             "fqdn": "debusine.example.net",
         }
 

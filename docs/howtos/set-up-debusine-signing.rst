@@ -1,7 +1,7 @@
 .. _set-up-debusine-signing:
 
 ================================
-Set up a debusine signing worker
+Set up a Debusine signing worker
 ================================
 
 Introduction
@@ -44,8 +44,8 @@ Initial setup
 -------------
 
 Install the ``debusine-signing`` package.
-The :ref:`Initial setup using debusine server <initial-setup-debusine-server>`
-has the instructions how to add the debusine repository.
+The :ref:`Initial setup using Debusine server <initial-setup-debusine-server>`
+has the instructions how to add the Debusine repository.
 
      .. code-block:: console
 
@@ -93,7 +93,7 @@ the steps below to finalize the set-up.
   #. Following the restart, the token will appear in
      ``/etc/debusine/signing/token`` and in the log file
      ``/var/log/debusine/signing/signing.log``.
-     The debusine admin should :ref:`approve the tokens pending for approval
+     The Debusine admin should :ref:`approve the tokens pending for approval
      <enable-signing-worker>`.  Nothing needs to be done from the side of
      debusine-signing.
 

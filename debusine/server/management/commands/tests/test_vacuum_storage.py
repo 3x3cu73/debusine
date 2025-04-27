@@ -12,13 +12,14 @@
 import os
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Any, TypedDict
 from unittest import mock
 
 from botocore import stub
+from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
@@ -36,10 +37,13 @@ from debusine.db.models import (
     FileUpload,
 )
 from debusine.django.management.tests import call_command
-from debusine.project import settings
 from debusine.server.file_backend.s3 import S3FileBackend
 from debusine.server.management.commands.vacuum_storage import Command
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    BaseDjangoTestCase,
+    TestCase,
+    TransactionTestCase,
+)
 
 
 class _FilesAndDirectories(TypedDict):
@@ -50,16 +54,18 @@ class _FilesAndDirectories(TypedDict):
     directories: set[Path]
 
 
-class VacuumStorageCommandTests(TestCase):
-    """Tests for vacuum_storage command."""
+class VacuumStorageTestMixin(BaseDjangoTestCase):
+    """Shared setup and teardown for vacuum_storage tests."""
 
     playground_memory_file_store = False
+    two_days_ago = timezone.now() - timedelta(days=2)
 
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set common objects and settings."""
         # Using override_settings does not work (perhaps because it's a
         # lambda calculated setting)
+        super().setUp()
         self.debusine_store_directory = str(self.create_temporary_directory())
         self.original_debusine_store_directory = (
             settings.DEBUSINE_STORE_DIRECTORY
@@ -75,7 +81,7 @@ class VacuumStorageCommandTests(TestCase):
 
         # Use a new directory for the uploads
         self.debusine_upload_directory = str(self.create_temporary_directory())
-        self.original_upload_directory = settings.DEBUSINE_STORE_DIRECTORY
+        self.original_upload_directory = settings.DEBUSINE_UPLOAD_DIRECTORY
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.debusine_upload_directory
 
     def tearDown(self) -> None:
@@ -84,6 +90,109 @@ class VacuumStorageCommandTests(TestCase):
             self.original_debusine_store_directory
         )
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.original_upload_directory
+
+
+class VacuumStorageCommandTransactionTests(
+    VacuumStorageTestMixin, TransactionTestCase
+):
+    """Tests for vacuum_storage commands that require transactions."""
+
+    def create_incomplete_old_artifact(self) -> tuple[Artifact, FileUpload]:
+        """Return Artifact: incomplete and old, and its FileUpload."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["README-partial-upload", "README-no-upload"],
+            skip_add_files_in_store=True,
+            create_files=True,
+        )
+        artifact.created_at = self.two_days_ago
+        artifact.save()
+
+        # The file is not completed (skip_add_files_in_store=True
+        # in create_artifact)
+        file_in_artifact = artifact.fileinartifact_set.get(
+            path="README-partial-upload"
+        )
+        assert file_in_artifact is not None
+        self.assertFalse(file_in_artifact.complete)
+
+        # Create a partial upload.
+        # The last_activity_at field is the default "now",
+        # but it will be deleted because the Artifact was
+        # creating and still incomplete more than one day ago
+        file_path = "missing-file"
+        file_upload = FileUpload.objects.create(
+            file_in_artifact=file_in_artifact, path=file_path
+        )
+
+        # File in the temporary upload directory (can be deleted as part
+        # of FileUpload.delete() via its transaction.on_commit)
+        file_upload.absolute_file_path().touch()
+
+        return artifact, file_upload
+
+    def test_delete_old_incomplete_artifacts(self) -> None:
+        """Delete old and incomplete artifacts."""
+        artifact_1, file_upload_1 = self.create_incomplete_old_artifact()
+        file_upload_1_path = file_upload_1.absolute_file_path()
+
+        # artifact_2 will not be deleted: incomplete but recent
+        artifact_2, _ = self.playground.create_artifact(
+            paths=["README"], create_files=True
+        )
+        file_in_artifact_2 = artifact_2.fileinartifact_set.all().first()
+        assert file_in_artifact_2 is not None
+        file_in_artifact_2.complete = False
+        file_in_artifact_2.save()
+
+        # artifact_3 will not be deleted: old but complete
+        artifact_3, _ = self.playground.create_artifact(paths=["README"])
+        artifact_3.created_at = self.two_days_ago
+        artifact_3.save()
+
+        stdout, stderr, exitcode = call_command("vacuum_storage", verbosity=2)
+
+        # artifact_1 is deleted
+        self.assertQuerySetEqual(
+            Artifact.objects.all(), {artifact_2, artifact_3}, ordered=False
+        )
+
+        # There is no file (deleted as part of FileUpload.delete())
+        self.assertFalse(file_upload_1_path.exists())
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            "Checking incomplete artifacts\n"
+            f"Deleted incomplete artifact {artifact_1.id}\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+    def test_delete_old_incomplete_artifacts_dryrun(self) -> None:
+        """Do not delete old and incomplete artifact: dry-run."""
+        artifact, file_upload = self.create_incomplete_old_artifact()
+        file_upload_path = file_upload.absolute_file_path()
+
+        stdout, stderr, exitcode = call_command("vacuum_storage", "--dry-run")
+
+        # artifact is not deleted
+        self.assertQuerySetEqual(Artifact.objects.all(), {artifact})
+
+        # file_upload and file in disk are not deleted
+        self.assertQuerySetEqual(FileUpload.objects.all(), {file_upload})
+        self.assertTrue(file_upload_path.exists())
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+
+class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
+    """Tests for vacuum_storage command."""
 
     def create_s3_file_store(self, **kwargs: Any) -> FileStore:
         """Create an S3 `FileStore`."""
@@ -162,7 +271,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             f"Deleted {orphan_file}\n"
             "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -237,7 +346,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
             f"Deleted empty directory {empty_directory}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -339,7 +448,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{self.file_store.name} to {s3_file_store.name}\n"
                 for file in artifact.files.order_by("sha256")
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -406,7 +515,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{self.file_store.name} to {s3_file_store.name}\n"
                 for file in files
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -457,7 +566,7 @@ class VacuumStorageCommandTests(TestCase):
             stdout,
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -539,7 +648,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{self.file_store.name} to {s3_file_store.name}\n"
                 for file in (files[0], files[2])
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -595,7 +704,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
             f"{scope}: Populating {s3_file_store.name}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -665,7 +774,7 @@ class VacuumStorageCommandTests(TestCase):
             f"{scope}: Populating {s3_file_store.name}\n"
             f"{scope}: Copied {files[0].hash_digest.hex()} from "
             f"{self.file_store.name} to {s3_file_store.name}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -721,7 +830,7 @@ class VacuumStorageCommandTests(TestCase):
                     f"{s3_file_store.name} to {self.file_store.name}\n"
                 )
         expected_stdout += [
-            "Checking unfinished file uploads\n",
+            "Checking incomplete artifacts\n",
             "Checking orphan files in upload directory\n",
             "Checking missing files from stores\n",
             "Checking missing files from upload\n",
@@ -793,7 +902,7 @@ class VacuumStorageCommandTests(TestCase):
                     f"{s3_file_store.name} to {self.file_store.name}\n"
                 )
         expected_stdout += [
-            "Checking unfinished file uploads\n",
+            "Checking incomplete artifacts\n",
             "Checking orphan files in upload directory\n",
             "Checking missing files from stores\n",
             "Checking missing files from upload\n",
@@ -876,7 +985,7 @@ class VacuumStorageCommandTests(TestCase):
             stdout,
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -969,7 +1078,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{s3_file_store.name} to {self.file_store.name}\n"
                 for file in (files[0], files[2])
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1062,7 +1171,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{s3_file_store.name} to {memory_file_store.name}\n"
                 for file in files
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1121,7 +1230,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
             f"{scope}: Draining {s3_file_store.name}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1189,7 +1298,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
             f"{scope}: Draining {s3_file_store.name}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1253,7 +1362,7 @@ class VacuumStorageCommandTests(TestCase):
                     f"{s3_file_store.name} to {self.file_store.name}\n"
                 )
         expected_stdout += [
-            "Checking unfinished file uploads\n",
+            "Checking incomplete artifacts\n",
             "Checking orphan files in upload directory\n",
             "Checking missing files from stores\n",
             "Checking missing files from upload\n",
@@ -1327,7 +1436,7 @@ class VacuumStorageCommandTests(TestCase):
                     f"{s3_file_store.name} to {self.file_store.name}\n"
                 )
         expected_stdout += [
-            "Checking unfinished file uploads\n",
+            "Checking incomplete artifacts\n",
             "Checking orphan files in upload directory\n",
             "Checking missing files from stores\n",
             "Checking missing files from upload\n",
@@ -1423,7 +1532,7 @@ class VacuumStorageCommandTests(TestCase):
             stdout,
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1518,7 +1627,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{s3_file_store.name} to {self.file_store.name}\n"
                 for file in (files[0], files[2])
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1613,7 +1722,7 @@ class VacuumStorageCommandTests(TestCase):
                 f"{s3_file_store.name} to {memory_file_store.name}\n"
                 for file in files
             )
-            + "Checking unfinished file uploads\n"
+            + "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1675,7 +1784,7 @@ class VacuumStorageCommandTests(TestCase):
             "Checking empty directories\n"
             f"{scope}: Draining up to {s3_file_store.total_size - 20} bytes "
             f"from {s3_file_store.name}\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
@@ -1695,99 +1804,6 @@ class VacuumStorageCommandTests(TestCase):
 
         self.assertEqual(self.get_store_contents(self.file_store), set())
 
-    def test_delete_unfinished_uploads_no_delete_dry_run(self) -> None:
-        """Unfinished, old FileUpload is not deleted: dry run."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                paths=["README"], create_files=True
-            )
-            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
-
-            temporary_file = self.create_temporary_file(
-                directory=self.debusine_upload_directory
-            )
-
-            file_upload = FileUpload.objects.create(
-                file_in_artifact=file_in_artifact, path=temporary_file.name
-            )
-            file_upload.last_activity_at = timezone.now() - timedelta(days=2)
-            file_upload.save()
-
-        stdout, stderr, exitcode = call_command(
-            "vacuum_storage", "--dry-run", verbosity=2
-        )
-
-        self.assertEqual(
-            stdout,
-            "Checking orphan files from stores\n"
-            "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
-            f"Deleted unfinished upload {file_upload.id}\n"
-            "Checking orphan files in upload directory\n"
-            "Checking missing files from stores\n"
-            "Checking missing files from upload\n",
-        )
-        self.assertEqual(stderr, "")
-        self.assertEqual(exitcode, 0)
-
-        # Check that the FileUpload row was not deleted
-        self.assertQuerySetEqual(
-            FileUpload.objects.filter(id=file_upload.id), [file_upload]
-        )
-
-    def test_delete_unfinished_upload_deleted(self) -> None:
-        """Unfinished and old FileUpload and its file is deleted."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                paths=["README"], create_files=True
-            )
-            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
-            file_upload = FileUpload.objects.create(
-                file_in_artifact=file_in_artifact, path="some-file-path"
-            )
-            file_upload.last_activity_at = timezone.now() - timedelta(days=2)
-            file_upload.path = (
-                Path(self.debusine_upload_directory) / "the-file"
-            ).as_posix()
-            file_upload.save()
-
-        stdout, stderr, exitcode = call_command("vacuum_storage")
-
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exitcode, 0)
-
-        # Check that the FileUpload row was not deleted
-        self.assertQuerySetEqual(
-            FileUpload.objects.filter(id=file_upload.id), []
-        )
-
-        # The file also got deleted
-        self.assertFalse(Path(file_upload.path).exists())
-
-    def test_delete_unfinished_upload_not_deleted_recent_activity(self) -> None:
-        """Unfinished FileUpload is not deleted: recent activity."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                paths=["README"], create_files=True
-            )
-            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
-
-            upload_temporary_file = self.create_temporary_file(
-                directory=self.debusine_upload_directory
-            )
-            file_upload = FileUpload.objects.create(
-                file_in_artifact=file_in_artifact,
-                path=upload_temporary_file.name,
-            )
-
-        call_command("vacuum_storage")
-
-        # FileUpload did not get deleted: recent activity
-        self.assertQuerySetEqual(
-            FileUpload.objects.filter(id=file_upload.id), [file_upload]
-        )
-
     def test_delete_orphan_file_in_upload_directory_no_delete_dry_run(
         self,
     ) -> None:
@@ -1806,7 +1822,7 @@ class VacuumStorageCommandTests(TestCase):
             stdout,
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
-            "Checking unfinished file uploads\n"
+            "Checking incomplete artifacts\n"
             "Checking orphan files in upload directory\n"
             f"Deleted {orphan_file}\n"
             "Checking missing files from stores\n"
@@ -1973,7 +1989,7 @@ class VacuumStorageCommandTests(TestCase):
             files_and_directories["files"],
         )
 
-    @staticmethod
-    def _set_modified_time_two_days_ago(path: Path) -> None:
-        two_days_ago = (datetime.now() - timedelta(days=2)).timestamp()
+    @classmethod
+    def _set_modified_time_two_days_ago(cls, path: Path) -> None:
+        two_days_ago = cls.two_days_ago.timestamp()
         os.utime(path, (two_days_ago, two_days_ago))

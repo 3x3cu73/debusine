@@ -24,7 +24,7 @@ The ``task_data`` for this task may contain the following keys:
 
 .. todo::
 
-    Check whether it's feasible to implement this in debusine itself as a
+    Check whether it's feasible to implement this in Debusine itself as a
     server-side task.  If not, we'll need to make it a worker task and
     consider what environment it should run in.
 

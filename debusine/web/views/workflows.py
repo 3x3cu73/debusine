@@ -46,6 +46,10 @@ class WorkflowsListView(
         "last_activity": ["workflow_last_activity_at"],
     }
 
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"{context.require_workspace().name} workflows"
+
     def get_queryset(self) -> QuerySet[WorkRequest]:
         """Filter workflows by current workspace."""
         queryset = (

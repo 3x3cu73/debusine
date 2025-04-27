@@ -5,12 +5,12 @@ Add a new worker
 ================
 
 Adding a new worker is a two-step process: first you need to :ref:`setup
-the debusine worker <set-up-debusine-worker>` on some server, and then you
-need to enable the worker on the debusine server.
+the Debusine worker <set-up-debusine-worker>` on some server, and then you
+need to enable the worker on the Debusine server.
 
-Once configured, the worker automatically tries to connect to the debusine
+Once configured, the worker automatically tries to connect to the Debusine
 server, which initially denies him access because it is unknown. There are
-two ways to enable the worker on the debusine server:
+two ways to enable the worker on the Debusine server:
 
 Enable a new worker on the server based on the worker's name
 ------------------------------------------------------------

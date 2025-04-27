@@ -1,8 +1,7 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% load debusine %}
-{% block title %}{{ person }}{% endblock %}
 {% block content %}
-    <h1>{{ person.get_full_name }}</h1>
+    <h1>{{ title }}</h1>
     <p>This page lists your personal information.</p>
     <h3>Account</h3>
     <dl class="row" id="person-info">

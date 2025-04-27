@@ -17,6 +17,7 @@ from debusine.db.context import context
 from debusine.db.models import Scope, WorkRequest
 from debusine.tasks.models import TaskTypes
 from debusine.web.views.base import BaseUIView
+from debusine.web.views.tables import WorkRequestTable
 
 
 class HomepageView(BaseUIView, TemplateView):
@@ -33,11 +34,11 @@ class HomepageView(BaseUIView, TemplateView):
         ctx["debusine_homepage"] = True
 
         if self.request.user.is_authenticated:
-            ctx["work_request_list"] = (
-                WorkRequest.objects.filter(created_by=self.request.user)
-                .exclude(task_type=TaskTypes.INTERNAL)
-                .order_by("-created_at")[0:5]
-            )
-
+            ctx["work_requests"] = WorkRequestTable(
+                self.request,
+                WorkRequest.objects.filter(
+                    created_by=self.request.user
+                ).exclude(task_type=TaskTypes.INTERNAL),
+            ).get_paginator(per_page=7)
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
         return ctx

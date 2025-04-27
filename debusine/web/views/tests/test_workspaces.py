@@ -60,8 +60,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
     def test_detail(self) -> None:
         """Test workspace detail view."""
         response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         details = self.assertHasElement(
             tree, "//table[@id='workspace-details']"
         )
@@ -81,8 +80,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         """No expiration is shown on non-expiring workspaces."""
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         details = self.assertHasElement(
             tree, "//table[@id='workspace-details']"
         )
@@ -97,8 +95,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         details = self.assertHasElement(
             tree, "//table[@id='workspace-details']"
         )
@@ -121,8 +118,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             override_permission(Workspace, "can_create_work_requests", DenyAll),
         ):
             response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertHasElement(tree, "//a[@id='nav-create-artifact']")
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
@@ -136,8 +132,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             ),
         ):
             response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertHasElement(tree, "//a[@id='nav-create-work-request']")
 
@@ -168,14 +163,12 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
                 scope=scope,
             )
         response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
+        self.assertResponseHTML(response)
 
     def test_detail_workflowtemplate_list_empty(self) -> None:
         """Test showing a workspace with no workflow templates."""
         response = self.client.get(self.workspace_public.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
         self.assertTextContentEqual(
             div, "No workflow templates configured for this workspace."
@@ -214,13 +207,11 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         workflow_needs_input.save()
 
         response = self.client.get(self.workspace_public.get_absolute_url())
+        tree = self.assertResponseHTML(response)
 
         self.assertTrue(response.context["workflow_templates"].ordered)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
         div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
-
         workflow_templates = div.table
 
         self.assertEqual(
@@ -287,7 +278,7 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
 
         title_text = f"Configure workspace {ws.name}"
         response = self.client.get(ws.get_absolute_url_configure())
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//head//title")
         self.assertTextContentEqual(title, f"Debusine - {title_text}")
         h1 = self.assertHasElement(tree, "//body//h1")

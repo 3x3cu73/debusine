@@ -103,22 +103,6 @@ class PackageUploadWorkflowTests(TestCase):
         ):
             w.validate_input()
 
-    def test_validate_input_mergeuploads_set_vendor_codename_not_set(
-        self,
-    ) -> None:
-        """Raise WorkflowValidationError: vendor and codename required."""
-        w = self.create_package_upload_workflow(
-            extra_task_data={"merge_uploads": True, "binary_artifacts": [1]},
-            validate=False,
-        )
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            '"vendor" and "codename" are required '
-            'when "merge_uploads" is set',
-        ):
-            w.validate_input()
-
     @context.disable_permission_checks()
     def test_validate_input_source_package_vendor_codename_not_set(
         self,
@@ -127,10 +111,7 @@ class PackageUploadWorkflowTests(TestCase):
         source = self.create_source_package()
 
         w = self.create_package_upload_workflow(
-            extra_task_data={
-                "merge_uploads": True,
-                "source_artifact": source.id,
-            },
+            extra_task_data={"source_artifact": source.id},
             validate=False,
         )
 
@@ -172,10 +153,9 @@ class PackageUploadWorkflowTests(TestCase):
             task_name="package_upload",
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            data={**{"target": "sftp://upload.example.org/queue"}, **data},
-            created_by=self.playground.get_default_user(),
+        wr = self.playground.create_workflow(
+            template,
+            task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
         )
 
         wr.mark_running()
@@ -383,7 +363,6 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             merge_uploads.task_data,
             {
-                "environment": "debian/match:codename=bullseye",
                 "input": {
                     "uploads": [
                         "internal@collections/name:package-upload-source",

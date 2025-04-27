@@ -1,10 +1,10 @@
-{% extends "web/_base_rightbar.html" %}
+{% extends base_template %}
 {% load artifacts %}
 {% load debusine %}
 {% block content %}
     <h1 class="mb-4" title="{{ artifact.category }}">
         <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
-        Artifact {{ artifact_label }}
+        {{ title }}
     </h1>
     <div id="metadata" class="card">
         <div class="card-header">Metadata</div>

@@ -1,3 +1,4 @@
+.. _bare-data-package-build-log:
 .. _artifact-package-build-log:
 
 Category ``debian:package-build-log``

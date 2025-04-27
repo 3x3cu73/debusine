@@ -80,7 +80,7 @@ data that lintian can provide.
 .. note::
 
    Current lintian can generate "masked" tags (with `M:` prefix) when you
-   use ``--show-overrides``. For the purpose of debusine, we entirely
+   use ``--show-overrides``. For the purpose of Debusine, we entirely
    ignore those tags on the basis that it's lintian's decision to hide
    them (and not the maintainer's decision) and as such, they don't bring
    any useful information. Lintian is full of exceptions to not emit some

@@ -17,7 +17,7 @@ workers, often within some controlled execution environments.  They may
 execute untrusted code, such as building a source package uploaded by a
 user.
 
-Worker tasks can only interact with debusine through the public API. Each
+Worker tasks can only interact with Debusine through the public API. Each
 worker has a dedicated token that has the proper permissions to retrieve
 the required artifacts and to upload the generated artifacts.
 
@@ -36,9 +36,9 @@ will run. This can be used to ensure that the assigned worker:
 Execution environment
 ---------------------
 
-Debusine supports multiple different virtualisation backends to execute
+Debusine supports multiple different virtualization backends to execute
 ``Worker`` tasks, from lightweight containers (e.g. ``unshare``) to VMs
-(e.g. ``incus-vm``). Some tasks let you control the virtualisation
+(e.g. ``incus-vm``). Some tasks let you control the virtualization
 backend to use through the ``backend`` parameter (in ``task_data``).
 
 The currently supported backends are:
@@ -75,7 +75,7 @@ Internal tasks
 ==============
 
 ``Internal`` tasks are used to structure workflows and represent
-operations that are typically handled by the debusine scheduler
+operations that are typically handled by the Debusine scheduler
 itself. There are only two internal tasks currently:
 
 .. _synchronization-point:
@@ -146,9 +146,9 @@ the requested operation.
 Wait tasks
 ==========
 
-``Wait`` tasks represent steps in workflows where debusine needs to wait
+``Wait`` tasks represent steps in workflows where Debusine needs to wait
 until something else happens (user interaction or some other part of
-debusine). The task name determines what debusine is waiting for.
+Debusine). The task name determines what Debusine is waiting for.
 
 Completing such tasks can either involve an API call performed by some
 user, or some sort of regular job that monitors something and marks the

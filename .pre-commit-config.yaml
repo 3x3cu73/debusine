@@ -92,6 +92,8 @@ repos:
           - daphne
           - Django>=4.2,<5.3
           - django-celery-results
+          - django-cte
+          - django-pglocks
           - django-pgtrigger
           - djangorestframework
           - email_validator

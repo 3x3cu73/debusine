@@ -433,7 +433,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 sbuild_workflow.task_data,
                 {
-                    "prefix": "signed-source/",
+                    "prefix": "signed-source|",
                     "architectures": ["all", "amd64", "i386"],
                     "backend": "auto",
                     "input": {

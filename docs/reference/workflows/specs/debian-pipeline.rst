@@ -123,7 +123,7 @@ The workflow computes dynamic metadata as:
   :method: debusine.server.workflows.debian_pipeline::DebianPipelineWorkflow.build_dynamic_data
 
 The effective set of architectures is ``{architectures}`` (defaulting to all
-architectures supported by this debusine instance and the
+architectures supported by this Debusine instance and the
 ``{vendor}:{codename}`` suite, plus ``all``), intersecting
 ``{architectures_allowlist}`` if set, and subtracting
 ``{architectures_denylist}`` if set.
@@ -204,7 +204,7 @@ the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
 
     There should also be an option to add the results to a debian:suite
     collection rather than uploading it to an external queue.  However, this
-    isn't very useful until debusine has its own repository hosting, and
+    isn't very useful until Debusine has its own repository hosting, and
     once it does, we'll need to be able to apply consistency checks to
     uploads rather than just adding them to suites in an unconstrained way.
     This will probably involve a new workflow yet to be designed.

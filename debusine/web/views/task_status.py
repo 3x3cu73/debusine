@@ -21,6 +21,7 @@ class TaskStatusView(BaseUIView, TemplateView):
     """View to display task status."""
 
     template_name = "web/task_status.html"
+    title = "Task queue"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with arch_status."""

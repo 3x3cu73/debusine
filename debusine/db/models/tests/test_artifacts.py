@@ -458,7 +458,7 @@ class FileInArtifactTests(TestCase):
         self.assertEqual(
             file_in_artifact.get_absolute_url(),
             f"/debusine/System/artifact/{file_in_artifact.artifact.id}/file/"
-            f"{file_in_artifact.id}//usr/bin/test",
+            f"/usr/bin/test",
         )
 
     @context.disable_permission_checks()
@@ -468,7 +468,7 @@ class FileInArtifactTests(TestCase):
         self.assertEqual(
             file_in_artifact.get_absolute_url_raw(),
             f"/debusine/System/artifact/{file_in_artifact.artifact.id}/raw/"
-            f"{file_in_artifact.id}//usr/bin/test",
+            f"/usr/bin/test",
         )
 
 

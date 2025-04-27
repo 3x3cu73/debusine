@@ -10,12 +10,12 @@ executed by the firmware.  See `SecureBoot/Discussion
 <https://wiki.debian.org/SecureBoot/Discussion>`_ for an outline of the
 current implementation in Debian.
 
-To support this while keeping keys protected, debusine has a signing
+To support this while keeping keys protected, Debusine has a signing
 service, offering internal APIs for generating keys and signing data, and
 retaining an audit log of all signatures it performs.
 
-The signing service acts as a signing oracle, allowing debusine to sign
-things using any key it holds.  The debusine server has responsibility for
+The signing service acts as a signing oracle, allowing Debusine to sign
+things using any key it holds.  The Debusine server has responsibility for
 controlling the authority to sign using any given key.  The signing service
 prevents all other components from extracting the plaintext of private keys
 or from tampering with audit logs; for particularly high-value keys, it can
@@ -23,7 +23,7 @@ also make use of a hardware security module (HSM), so that even the signing
 service itself has no access to the plaintext of private keys.
 
 The signing service includes a :ref:`signing worker <explanation-workers>`
-which runs only signing tasks.  In order that the debusine server can
+which runs only signing tasks.  In order that the Debusine server can
 control authorization to use keys, signing tasks may only be created by
 certain :ref:`explanation-workflows`, or by using the ``debusine-admin
 create_work_request`` command on the server.
@@ -52,7 +52,7 @@ categories to mediate these tasks (:ref:`debusine:signing-input
 The signing service may be used for purposes other than UEFI Secure Boot.
 For example, the :ref:`task-debsign` allows signing a package upload using
 an OpenPGP key, which is used by the :ref:`package_upload workflow
-<workflow-package-upload>`.  This allows debusine to act as a build daemon.
+<workflow-package-upload>`.  This allows Debusine to act as a build daemon.
 
 Signing key management
 ======================
@@ -79,7 +79,7 @@ attached hardware security module.
 Signature methods
 =================
 
-debusine currently supports making UEFI Secure Boot and OpenPGP signatures.
+Debusine currently supports making UEFI Secure Boot and OpenPGP signatures.
 It is straightforward to add other signing methods if needed.
 
 :ref:`reference-signing-service` has some more details of how the signing

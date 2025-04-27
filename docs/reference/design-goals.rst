@@ -4,7 +4,7 @@
 Design goals
 ============
 
-A few things to keep in mind as you work on debusine's design.
+A few things to keep in mind as you work on Debusine's design.
 
 Cloud friendly
 ==============
@@ -32,7 +32,7 @@ Easy to extend
 ==============
 
 New workflows and new ideas will continue to pop up in the Debian
-community and it should be easy to extend debusine to implement and
+community and it should be easy to extend Debusine to implement and
 try out those new workflows.
 
 Permissions

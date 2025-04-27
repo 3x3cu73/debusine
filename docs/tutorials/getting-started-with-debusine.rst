@@ -1,35 +1,29 @@
 .. _tutorial-getting-started:
 
 =============================
-Getting started with debusine
+Getting started with Debusine
 =============================
 
-In this tutorial you will discover two of debusine's building blocks:
-:ref:`work requests <explanation-work-requests>` and :ref:`artifacts
-<explanation-artifacts>`. The former lets you schedule the execution of
-different kind of :ref:`tasks <explanation-tasks>` on remote workers,
-while the latter is a simple way to represent a set of files managed by
-debusine.
+In this tutorial you will discover two of Debusine's building blocks:
+:ref:`workflows <explanation-workflows>` and :ref:`artifacts
+<explanation-artifacts>`.  Workflows let you schedule the execution of
+different kind of :ref:`tasks <explanation-tasks>` on remote workers, while
+artifacts represent a set of files managed by Debusine.
 
-For the purpose of this tutorial, we will use debusine's command line
-interface to:
+For the purpose of this tutorial, we will use Debusine's command line
+interface to upload a source package, build it, and run various tests on it.
 
-* create a build environment
-* upload a source package
-* build binary packages out of the uploaded source package and in the build
-  chroot that got created
+Prerequisites
+-------------
 
-Pre-requisites
---------------
-
-You need to have access to a working debusine instance:
+You need to have access to a working Debusine instance:
 
 * If you are a Debian developer, you can use `debusine.debian.net
   <https://debusine.debian.net>`_. You can login there with your
   salsa.debian.org account, and it will automatically create
-  your debusine account.
+  your Debusine account.
 * Otherwise, please follow the instructions from
-  :ref:`tutorial-install-debusine`. Once completed, the debusine instance
+  :ref:`tutorial-install-debusine`. Once completed, the Debusine instance
   will be available under the ``debusine.internal`` hostname and this is
   the name that we will continue to use here.
 
@@ -49,208 +43,133 @@ the server.  With ``debusine-client`` version 0.10.0 or newer, you can run
 ``debusine setup`` and follow the prompts.  With older versions, see
 :ref:`create-api-token`.
 
-More information about the debusine command line interface is available
+More information about the Debusine command line interface is available
 in :ref:`debusine-cli`.
 
-Create a build environment
---------------------------
+Set up workflow templates
+-------------------------
 
-If you're using debusine.debian.net, you can skip this step, as suitable
-build environments have already been created for you.
+If you're using a managed instance such as debusine.debian.net, you can skip
+this step.  Otherwise, follow the instructions in
+:ref:`tutorial-set-up-workflow-templates` to prepare your Debusine instance for
+running workflows.
 
-Otherwise, start by creating a :ref:`debian:environments
-<collection-environments>` collection on your server:
+Check workspace configuration
+-----------------------------
 
-.. code-block:: console
+Debusine organizes most objects into :ref:`workspaces
+<explanation-workspaces>`, and you need to work within a workspace where you
+have at least the "contributor" role.
 
-    $ sudo -u debusine-server debusine-admin create_collection \
-        debian debian:environments </dev/null
-
-You'll also need to make yourself an owner of the default workspace in order
-to be allowed to create workflow templates in it.
-
-.. code-block:: console
-
-    $ sudo -u debusine-server debusine-admin group create debusine/Admins
-    $ sudo -u debusine-server debusine-admin workspace grant_role \
-        debusine/System owner Admins
-    $ sudo -u debusine-server debusine-admin group members debusine/Admins \
-        --add YOUR-USER-NAME
-
-Then create an :ref:`update_environments <workflow-update-environments>`
-workflow template and start it running:
-
-.. code-block:: console
-
-    $ debusine create-workflow-template \
-        update-debian-environments update_environments <<END
-    vendor: "debian"
-    targets:
-    - codenames: ["trixie"]
-      architectures: ["amd64"]
-      backends: ["unshare"]
-      mmdebstrap_template:
-        bootstrap_options:
-          variant: "minbase"
-        bootstrap_repositories:
-        - mirror: "http://deb.debian.org/debian"
-          components: ["main"]
-    - codenames: ["trixie"]
-      architectures: ["amd64"]
-      variants: ["sbuild"]
-      backends: ["unshare"]
-      mmdebstrap_template:
-        bootstrap_options:
-          variant: "buildd"
-        bootstrap_repositories:
-        - mirror: "http://deb.debian.org/debian"
-          components: ["main"]
-    END
-
-    $ debusine create-workflow update-debian-environments <<END
-    {}
-    END
-
-Once this workflow finishes (which will take a few minutes), you should have
-a ``debian:environments`` collection populated with some useful base
-tarballs for ``trixie/amd64`` that can be used with the ``unshare`` backend:
-a default variant containing only essential and required packages, and an
-``sbuild`` variant that also contains build-essential packages.  These can
-be :ref:`looked up by name <lookup-syntax>`.  If you wish, you can vary the
-``targets`` dictionary to build different environments, or automate this
-workflow to run regularly.
+If you're using your own instance, then the default workspace (``System``) is
+fine.  Otherwise, you will need to add appropriate ``--workspace`` options to
+the commands below.  For example, on debusine.debian.net, Debian developers may
+use ``--workspace developers`` (see https://wiki.debian.org/DebusineDebianNet
+for more details).
 
 Create an artifact by uploading a source package
 ------------------------------------------------
 
-The low level ``debusine create-artifact`` command can be used to create
-any arbitrary artifact but when it comes to Debian source packages (.dsc)
-or Debian uploads (.changes), debusine offers a more convenient
-interface with ``debusine import-debian-artifact [FILE|URL]``. You can
-refer to a local file or to a remote URL.
+The low-level ``debusine create-artifact`` command can be used to create any
+arbitrary artifact, but when it comes to Debian source packages (``.dsc``)
+or Debian uploads (``.changes``), Debusine offers a more convenient
+interface with ``debusine import-debian-artifact [FILE|URL]``. You can refer
+to a local file or to a remote URL.
 
-For instance, you can create and upload an artifact for the "hello" source
-package with:
-
-.. code-block:: console
-
-  $ debusine import-debian-artifact http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-3.dsc
-  [...]
-  message: New artifact created in http://debusine.internal/api in workspace System with id 536.
-  artifact_id: 536
-
-Artifacts can be provided as input to some debusine tasks.  We will shortly
-use this artifact to schedule a package build.
-
-Submit a work request to build binary packages
-----------------------------------------------
-
-Submitting a work request is asking the debusine server to schedule some
-specific task on one of its available workers. Debusine can execute
-many different :ref:`tasks <task-reference>`.
-
-Among the available tasks, the :ref:`sbuild <task-sbuild>` one can build
-binary packages out of a source package (provided through the parameter
-``source_artifact`` below the ``input`` key) and a build chroot (provided
-through the parameter ``environment``).
-
-Each task requires a certain number of key-value parameters that are fed to
-``debusine create-work-request TASKNAME`` as YAML data on the standard
-input. Try this, taking care to refer to the ID of the artifact that we
-created in the previous step (``536`` for the source package in this
-example):
+For instance, on your client, you can create and upload an artifact for the
+"hello" source package with:
 
 .. code-block:: console
 
-    $ debusine create-work-request sbuild << END
-    build_components:
-    - any
-    - all
-    host_architecture: amd64
-    input:
-      source_artifact: 536
-    environment: debian/match:codename=trixie:variant=sbuild
+    $ debusine import-debian-artifact http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-3.dsc
+    [...]
+    message: New artifact created in http://debusine.internal/api in workspace System with id 536.
+    artifact_id: 536
+
+Or, if you're using debusine.debian.net:
+
+.. code-block:: console
+
+    $ debusine import-debian-artifact --workspace developers \
+        http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-3.dsc
+
+Artifacts can be provided as input to many different Debusine workflows and
+tasks, using their artifact ID: take note of it.
+
+Create a workflow to build and test your package
+------------------------------------------------
+
+Creating a :ref:`workflow <explanation-workflows>` asks the Debusine server to
+do some work for you, possibly involving many smaller tasks.  Debusine can run
+many different :ref:`workflows <workflow-reference>` with many different
+underlying :ref:`tasks <task-reference>`.
+
+It is up to each workspace owner to define which workflows their workspace
+supports, using templates.  You can find out what workflow templates are
+currently available by looking at the workspace in the web interface (e.g.
+``http://debusine.internal/debusine/System/`` or
+https://debusine.debian.net/debian/developers/).
+
+Once you know what workflow template you want to use, you can start a
+workflow.  The ``debusine create-workflow`` command takes key-value
+parameters for each workflow as YAML data on standard input.  Try this on
+your client, taking care to refer to the ID of the artifact that we created
+in the previous step (``536`` for the source package in this example):
+
+.. code-block:: console
+
+    $ debusine create-workflow debian-qa-unshare <<END
+    source_artifact: 536
+    codename: trixie
+    END
+
+Or, if you're using debusine.debian.net:
+
+.. code-block:: console
+
+    $ debusine create-workflow --workspace developers upload-to-unstable <<END
+    source_artifact: 536
     END
 
 This outputs some YAML structured information:
 
 .. code-block:: yaml
 
-  result: success
-  message: Work request registered on http://debusine.internal/api with id 315.
-  work_request_id: 315
-
-At this point, the task has not been executed yet but it has been accepted
-and will be processed as soon as a worker becomes available. You can
-follow the status of the work request through the web interface
-(click on *Work requests* in the top menu) or with ``debusine
-show-work-request WORK_REQUEST_ID``.
-
-.. code-block:: console
-
-    $ debusine show-work-request 315
-    id: 315
-    created_at: 2024-01-24 17:02:31.855184+00:00
-    started_at: 2024-01-24 17:02:31.937001+00:00
-    completed_at: null
-    duration: null
-    status: running
-    result: ''
-    worker: 1
-    task_name: sbuild
-    task_data:
-    […]
-    artifacts: []
-    workspace: System
-
-In the above example, the task is currently running. Note that if the
-status is ``pending`` it indicates that no ``debusine-worker`` is
-currently available to run the task. Check that the ``debusine-worker`` is
-connected, has been approved and has ``mmdebstrap`` installed.
-
-Once it has completed (as indicated by ``status: completed``), you will
-see different values: the result field will be either ``success``,
-``failure`` (task ran but returned a failure) or ``error`` (something
-unexpected happened), and more information will be available in the
-``artifacts`` key in particular:
-
-.. code-block:: console
-
-    $ debusine show-work-request 315
-    id: 315
-    created_at: 2024-01-24 17:02:31.855184+00:00
-    started_at: 2024-01-24 17:02:31.937001+00:00
-    completed_at: 2024-01-24 17:05:48.457239+00:00
-    duration: 196
-    status: completed
     result: success
-    […]
-    artifacts:
-    - id: 537
-      workspace: System
-      category: debian:package-build-log
-    […]
-    - id: 538
-      workspace: System
-      category: debian:binary-package
-    […]
-    - id: 541
-      workspace: System
-      category: debusine:work-request-debug-logs
-    […]
+    message: Workflow created on http://debusine.internal/api with id 315.
+    workflow_id: 315
 
-The artifacts listed correspond to sets of files generated by the task, and
-each task will typically generate the same kind of files as output.  In the
-case of the ``sbuild`` task, you will get :ref:`debian:upload
-<artifact-upload>`, :ref:`debian:binary-packages <artifact-binary-packages>`
+At this point, the task has not been executed yet, but it has been accepted
+and will be processed as soon as workers become available. You can follow
+the status of the workflow through the web interface (click on *Workflows*
+in the top menu to find it).
+
+If the ``enable_upload`` parameter is true (as in the ``upload-to-unstable``
+workflow on debusine.debian.net), then you will need to provide a signature
+for the package if you're happy with its QA results.  Select the "Wait for
+signature" work request in your workflow, and run the ``debusine
+provide-signature`` command it shows you.  After that, Debusine will upload
+the package to Debian for you.
+
+You can explore the :ref:`available debian_pipeline parameters
+<workflow-debian-pipeline>` and try passing them to ``debusine
+create-workflow`` to run your workflow in different ways.
+
+Examine work requests and artifacts
+-----------------------------------
+
+You can explore the various work requests that are part of a workflow,
+either in the web interface or using ``debusine show-work-request``.  Work
+requests typically have some input artifacts and some output artifacts.  For
+example, an ``sbuild`` task will produce :ref:`debian:upload
+<artifact-upload>`, :ref:`debian:binary-package <artifact-binary-package>`,
 and :ref:`debian:package-build-log <artifact-package-build-log>` artifacts.
 You will also get a :ref:`debusine:work-request-debug-logs
 <artifact-work-request-debug-logs>` artifact containing various files
-generated by debusine to help troubleshoot issues with the task.
+generated by Debusine to help troubleshoot issues with the task.
 
 The generated artifacts can be browsed and downloaded from the web
-interface. But they can also be downloaded from the command line
-with the debusine client:
+interface, or using the Debusine client:
 
 .. code-block:: console
 
@@ -258,12 +177,11 @@ with the debusine client:
     Downloading artifact and uncompressing into /home/debian
     hello_2.10-3_amd64.deb
 
-On top of the contained files, the artifact category also defines the
-structure of the metadata that is associated to the artifact. You can
-inspect those metadata and the file listing on the web interface or on
-the command line with ``debusine show-artifact ARTIFACT_ID`` (here ``540``
-is the artifact ID of the ``debian:upload`` artifact created by the
-task):
+As well as the contained files, the artifact category also defines the
+structure of the metadata that is associated with the artifact.  You can
+inspect those metadata and the file listing on the web interface or on the
+command line with ``debusine show-artifact ARTIFACT_ID`` (here ``540`` is
+the artifact ID of a ``debian:upload`` artifact):
 
 .. code-block:: console
 

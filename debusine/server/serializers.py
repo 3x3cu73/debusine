@@ -96,7 +96,7 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
     def __init__(self, **kwargs: Any) -> None:
         """Construct the field."""
         kwargs.setdefault("default", self._get_default_workspace)
-        return super().__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def get_queryset(self) -> QuerySet[Workspace]:
         """Limit to the current scope."""
@@ -603,7 +603,7 @@ class LookupExpectTypeChoiceField(serializers.ChoiceField):
 
     def __init__(self, **kwargs: Any) -> None:
         """Initialize the field."""
-        return super().__init__(choices=LookupChildType)
+        super().__init__(choices=LookupChildType)
 
     def to_internal_value(self, data: Any) -> str:
         """Accept values of `CollectionItemTypes` for compatibility."""

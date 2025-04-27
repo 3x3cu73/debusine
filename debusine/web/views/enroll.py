@@ -37,11 +37,11 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
     model = ClientEnroll
 
     def get_object(
-        self, queryset: QuerySet[ClientEnroll] | None = None  # noqa: U100
+        self, queryset: QuerySet[ClientEnroll] | None = None
     ) -> ClientEnroll:
         """Return the ClientEnroll object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
+        assert queryset is None
+        queryset = self.get_queryset()
         return get_object_or_404(queryset, nonce=self.kwargs["nonce"])
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:

@@ -52,11 +52,15 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.work_requests import (
     CannotRetry,
     DeleteUnused,
     InternalTaskError,
+    MAX_AUTOMATIC_RETRIES,
+    WorkRequestRetryReason,
     compute_workflow_runtime_status,
+    workflow_flattened,
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
@@ -153,9 +157,7 @@ class WorkRequestManagerTests(TestCase):
             priority=10,
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.workflow_template, template)
@@ -185,20 +187,17 @@ class WorkRequestManagerTests(TestCase):
 
     def test_create_workflow_with_parent(self) -> None:
         """A sub-workflow does not have its own internal collection."""
-        user = self.playground.get_default_user()
         template = WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
             task_name="workrequestmanagerteststestworkflow",
         )
-        root = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        root = self.playground.create_workflow(template, task_data={})
         sub_template = WorkflowTemplate.objects.create(
             name="subtest", workspace=default_workspace(), task_name="noop"
         )
-        sub = WorkRequest.objects.create_workflow(
-            template=sub_template, created_by=user, data={}, parent=root
+        sub = self.playground.create_workflow(
+            sub_template, task_data={}, parent=root
         )
 
         self.assertEqual(sub.status, WorkRequest.Statuses.PENDING)
@@ -212,8 +211,6 @@ class WorkRequestManagerTests(TestCase):
 
     def test_create_workflow_with_parms(self) -> None:
         """Check that WorkflowTemplate parameters have precedence."""
-        user = self.playground.get_default_user()
-
         workflow_name = "workrequestmanagerteststestworkflow"
 
         template = WorkflowTemplate.objects.create(
@@ -223,23 +220,17 @@ class WorkRequestManagerTests(TestCase):
             task_data={"ivar": 2, "dvar": {"a": 1}},
         )
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
 
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=user,
-            data={"ivar": 3, "dvar": {"b": 2}},
+        wr = self.playground.create_workflow(
+            template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
         self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
 
         template.task_data = {"ivar": 1}
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=user,
-            data={"ivar": 3, "dvar": {"b": 2}},
+        wr = self.playground.create_workflow(
+            template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
         self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
 
@@ -257,16 +248,10 @@ class WorkRequestManagerTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError, "extra fields not permitted"
         ):
-            WorkRequest.objects.create_workflow(
-                template=template,
-                created_by=self.scenario.user,
-                data={"noise": 1},
-            )
+            self.playground.create_workflow(template, task_data={"noise": 1})
 
     def test_create_workflow_thorough_validation(self) -> None:
         """Check validation of parameters on workflow instantiation."""
-        user = self.playground.get_default_user()
-
         workflow_name = "workrequestmanagerteststestworkflow"
 
         template = WorkflowTemplate.objects.create(
@@ -277,10 +262,8 @@ class WorkRequestManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, "Sentinel found"):
-            WorkRequest.objects.create_workflow(
-                template=template,
-                created_by=user,
-                data={"dvar": {"sentinel": True}},
+            self.playground.create_workflow(
+                template, task_data={"dvar": {"sentinel": True}}
             )
 
     def test_create_synchronization_point(self) -> None:
@@ -693,8 +676,8 @@ class WorkRequestTests(TestCase):
             name="test",
             task_name="noop",
         )
-        cls.workflow = WorkRequest.objects.create_workflow(
-            template=cls.template, data={}, created_by=cls.scenario.user
+        cls.workflow = cls.playground.create_workflow(
+            cls.template, task_data={}
         )
 
     def assert_data_must_be_dictionary(
@@ -1217,7 +1200,7 @@ class WorkRequestTests(TestCase):
 
         # wr_failed gets retried
         self.assertTrue(wr_failed.verify_retry())
-        wr_new = wr_failed.retry()
+        wr_new = wr_failed.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
         self.assertGreater(wr_new.created_at, wr_failed.created_at)
@@ -1310,8 +1293,28 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr.superseded, wr_new)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
-    def test_retry_supersede_increments_retry_count(self) -> None:
-        """Retrying a task increments its retry count."""
+    def test_retry_supersede_worker_failed_checks_retry_count(self) -> None:
+        """Retrying a task (worker failed) checks its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        with self.assertRaisesRegex(
+            CannotRetry, "Maximum number of automatic retries exceeded"
+        ):
+            wr.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_worker_failed_increments_retry_count(self) -> None:
+        """Retrying a task (worker failure) increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
@@ -1322,9 +1325,50 @@ class WorkRequestTests(TestCase):
             workflow_data=WorkRequestWorkflowData(retry_count=1),
         )
 
-        wr_new = wr.retry()
+        wr_new = wr.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
 
         self.assertEqual(wr_new.workflow_data_json, {"retry_count": 2})
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_delay_increments_retry_count(self) -> None:
+        """Retrying a task (delay) increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        wr_new = wr.retry(reason=WorkRequestRetryReason.DELAY)
+
+        self.assertEqual(
+            wr_new.workflow_data_json,
+            {"retry_count": MAX_AUTOMATIC_RETRIES + 1},
+        )
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_manual_resets_retry_count(self) -> None:
+        """Retrying a task (manual) resets its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(
+                retry_count=MAX_AUTOMATIC_RETRIES
+            ),
+        )
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.workflow_data_json, {"retry_count": 0})
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_in_running_workflow(self) -> None:
@@ -1372,6 +1416,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_internal(self) -> None:
         """Internal work requests can be retried."""
@@ -1382,8 +1427,10 @@ class WorkRequestTests(TestCase):
         )
 
         self.assertTrue(wr_aborted.verify_retry())
-        wr_aborted.retry()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr_aborted.retry()
 
+        self.workflow.refresh_from_db()
         self.assertIsNotNone(self.workflow.workflow_runtime_status)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
@@ -1427,7 +1474,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
 
         # Retry it
-        wr = self.workflow.retry()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
         self.assertEqual(wr.pk, self.workflow.pk)
 
         self.workflow.refresh_from_db()
@@ -1450,6 +1497,7 @@ class WorkRequestTests(TestCase):
         wr_aborted_new = wr_aborted.superseded
         self.assertEqual(wr_aborted_new.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr_aborted_new.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_aborted_new.workflow_data.retry_count, 1)
 
         # Complete the one running task
         wr_aborted_new.mark_completed(WorkRequest.Results.SUCCESS)
@@ -1573,14 +1621,54 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
-    def test_retry_workflow_increments_retry_count(self) -> None:
-        """Retrying a workflow increments its retry count."""
+    def test_retry_workflow_worker_failed_checks_retry_count(self) -> None:
+        """Automatically retrying a workflow checks its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+
+        with self.assertRaisesRegex(
+            CannotRetry, "Maximum number of automatic retries exceeded"
+        ):
+            self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_worker_failed_increments_retry_count(self) -> None:
+        """Retrying a workflow (worker failed) increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.workflow_data = WorkRequestWorkflowData(retry_count=1)
         self.workflow.save()
-        wr = self.workflow.retry()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
         self.assertEqual(wr.pk, self.workflow.pk)
         self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_delay_increments_retry_count(self) -> None:
+        """Retrying a workflow (delay) increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+        wr = self.workflow.retry(reason=WorkRequestRetryReason.DELAY)
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(
+            wr.workflow_data_json, {"retry_count": MAX_AUTOMATIC_RETRIES + 1}
+        )
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_workflow_manual_resets_retry_count(self) -> None:
+        """Retrying a workflow (manual) resets its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            retry_count=MAX_AUTOMATIC_RETRIES
+        )
+        self.workflow.save()
+        wr = self.workflow.retry()
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(wr.workflow_data_json, {"retry_count": 0})
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_update_debusine_promise_work_request_id(self) -> None:
@@ -1592,10 +1680,7 @@ class WorkRequestTests(TestCase):
             workspace=default_workspace(),
             task_name="noop",
         )
-
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, created_by=user, data={}
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
 
         collection = workflow.internal_collection
         assert collection is not None
@@ -1702,11 +1787,8 @@ class WorkRequestTests(TestCase):
             task_name="noop",
             task_data={},
         )
-        child = WorkRequest.objects.create_workflow(
-            template=child_template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            parent=root,
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
         )
         wr = self.playground.create_work_request(parent=child)
 
@@ -1990,21 +2072,24 @@ class WorkRequestTests(TestCase):
         )
 
     def test_flattened(self) -> None:
-        """Test _workflow_flattened."""
+        """Test workflow_flattened."""
         child_1 = self.workflow.create_child(task_name="noop")
         child_2 = self.workflow.create_child(
             task_type=TaskTypes.WORKFLOW, task_name="noop"
         )
         child_3 = child_2.create_child(task_name="noop")
 
-        self.assertCountEqual(
-            self.workflow._workflow_flattened, [child_1, child_3]
+        self.assertQuerySetEqual(
+            workflow_flattened(self.workflow), [child_1, child_3], ordered=False
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
         """Test mark_aborted() propagates last_activity_at to workflow."""
-        wr = self.workflow.create_child("noop")
-        wr.mark_aborted()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.workflow.create_child("noop")
+
+            wr.mark_aborted()
 
         self.workflow.refresh_from_db()
 
@@ -2012,30 +2097,32 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        self.assertTrue(wr.mark_running())
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                assign_new_worker=True, parent=self.workflow, task_name="noop"
+            )
+
+            self.assertTrue(wr.mark_running())
 
         self.workflow.refresh_from_db()
 
         self.assertEqual(self.workflow.workflow_last_activity_at, wr.started_at)
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_propagates_last_activity_at(self) -> None:
         """Test mark_completed() propagates last_activity_at to workflow."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.mark_running()
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+
+            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
 
         self.workflow.refresh_from_db()
 
@@ -2043,16 +2130,18 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_updates_runtime_status(self) -> None:
         """Test mark_aborted() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
 
-        self.assertTrue(wr.mark_aborted())
+            self.assertTrue(wr.mark_aborted())
 
         self.workflow.refresh_from_db()
 
@@ -2061,17 +2150,18 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.ABORTED,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_updates_runtime_status(self) -> None:
         """Test mark_completed() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
 
-        wr.mark_running()
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
 
         self.workflow.refresh_from_db()
 
@@ -2080,18 +2170,20 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_pending_updates_runtime_status(self) -> None:
         """Test mark_pending() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            mark_running=True,
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.status = WorkRequest.Statuses.BLOCKED
-        wr.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                mark_running=True,
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+            wr.status = WorkRequest.Statuses.BLOCKED
+            wr.save()
 
-        wr.mark_pending()
+            wr.mark_pending()
 
         self.workflow.refresh_from_db()
 
@@ -2100,44 +2192,23 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.PENDING,
         )
 
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_updates_runtime_status(self) -> None:
         """Test mark_running() updates workflow's runtime status."""
-        wr = self.playground.create_work_request(
-            assign_new_worker=True,
-            parent=self.workflow,
-            task_name="noop",
-        )
-        wr.mark_running()
+        with self.captureOnCommitCallbacks(execute=True):
+            wr = self.playground.create_work_request(
+                assign_new_worker=True,
+                parent=self.workflow,
+                task_name="noop",
+            )
+
+            wr.mark_running()
 
         self.workflow.refresh_from_db()
 
         self.assertEqual(
             self.workflow.workflow_runtime_status,
             WorkRequest.RuntimeStatuses.RUNNING,
-        )
-
-    def test_workflow_update_runtime_status(self) -> None:
-        """Test workflow_update_runtime_status()."""
-        sub_workflow = self.playground.create_workflow(
-            parent=self.workflow,
-            task_name="noop",
-        )
-
-        self.assertIsNone(sub_workflow.workflow_runtime_status)
-        self.assertIsNone(self.workflow.workflow_runtime_status)
-
-        WorkRequest._workflow_update_runtime_status(sub_workflow)
-
-        sub_workflow.refresh_from_db()
-        self.workflow.refresh_from_db()
-
-        self.assertEqual(
-            sub_workflow.workflow_runtime_status,
-            WorkRequest.RuntimeStatuses.COMPLETED,
-        )
-        self.assertEqual(
-            self.workflow.workflow_runtime_status,
-            WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
     @preserve_task_registry()
@@ -2247,6 +2318,56 @@ class WorkRequestTests(TestCase):
             compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.BLOCKED,
         )
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_schedule_workflow_update(self) -> None:
+        """Test schedule_workflow_update()."""
+        sub_workflow = self.playground.create_workflow(
+            parent=self.workflow,
+            task_name="noop",
+        )
+
+        self.assertIsNone(sub_workflow.workflow_runtime_status)
+        self.assertIsNone(self.workflow.workflow_runtime_status)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            sub_workflow.schedule_workflow_update()
+            self.assertTrue(sub_workflow.workflows_need_update)
+
+        sub_workflow.refresh_from_db()
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            sub_workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+        self.assertFalse(sub_workflow.workflows_need_update)
+
+    def test_schedule_workflow_update_batches(self) -> None:
+        """schedule_workflow_update() runs the update once per savepoint."""
+        sub_workflow = self.playground.create_workflow(
+            parent=self.workflow,
+            task_name="noop",
+        )
+        wr = sub_workflow.create_child("noop")
+
+        with (
+            mock.patch(
+                "debusine.server.celery.update_workflows.delay"
+            ) as mock_delay,
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+        ):
+            wr.schedule_workflow_update()
+            wr.schedule_workflow_update()
+            sub_workflow.schedule_workflow_update()
+            self.workflow.schedule_workflow_update()
+
+        self.assertEqual(len(callbacks), 1)
+        mock_delay.assert_called_once()
 
     def test_workflow_display_name_parameters_template_name(self) -> None:
         """Test workflow_display_name_parameters returns template name."""
@@ -2407,11 +2528,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         Only when the work request is part of a workflow.
         """
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child(
             task_name="noop", task_type=TaskTypes.WORKFLOW
         )
@@ -2454,11 +2571,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         Only when the work request is part of a workflow.
         """
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child(
             task_name="noop", task_type=TaskTypes.WORKFLOW
         )
@@ -2491,11 +2604,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_already_aborted(self) -> None:
         """`maybe_finish_workflow` does nothing if it was already aborted."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         workflow.create_child("noop", status=WorkRequest.Statuses.COMPLETED)
         self.assertTrue(workflow.mark_aborted())
 
@@ -2507,11 +2616,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_has_children_in_progress(self) -> None:
         """`maybe_finish_workflow` does nothing if a child is in progress."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2526,11 +2631,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_all_succeeded(self) -> None:
         """All children succeeded: COMPLETED/SUCCESS."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2548,11 +2649,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_allow_failure(self) -> None:
         """Some children failed but are allowed to fail: COMPLETED/SUCCESS."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [
             workflow.create_child(
                 "noop",
@@ -2579,11 +2676,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_some_failed(self) -> None:
         """Some children failed: COMPLETED/FAILURE."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2602,11 +2695,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_some_aborted(self) -> None:
         """Some children were aborted: `maybe_finish_workflow` sets ABORTED."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -2624,11 +2713,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_maybe_finish_workflow_superseded_aborted(self) -> None:
         """Some aborted children were superseded: ignores them."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
         workflow.started_at = timezone.now()
         workflow.status = WorkRequest.Statuses.RUNNING
@@ -2800,11 +2885,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=self.playground.get_default_user(),
-            data={},
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         children = [workflow.create_child("noop") for _ in range(2)]
 
         children[0].add_dependency(children[1])
@@ -2816,11 +2897,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            created_by=self.playground.get_default_user(),
-            data={},
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         child = workflow.create_child("noop")
         outside = self.playground.create_work_request()
 
@@ -2937,11 +3014,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_in_pending_workflow(self) -> None:
         """Parent workflow that isn't running yet keeps rdep blocked."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child("noop")
         self.work_request.parent = workflow
         self.work_request.save()
@@ -2953,11 +3026,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_in_running_workflow(self) -> None:
         """Parent workflow in running status gets rdep pending."""
         template = self.playground.create_workflow_template("test", "noop")
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={},
-            created_by=self.playground.get_default_user(),
-        )
+        workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child("noop")
         self.work_request.parent = workflow
         self.work_request.save()
@@ -3493,7 +3562,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow = self.playground.create_workflow(
             status=WorkRequest.Statuses.RUNNING
         )
-        action = ActionRetryWithDelays(delays=["30m", "1h", "2d", "1w"])
+        action = ActionRetryWithDelays(
+            delays=["5m", "30m", "1h", "2h", "2d", "1w"]
+        )
         wr = workflow.create_child(
             "noop",
             status=WorkRequest.Statuses.PENDING,
@@ -3501,10 +3572,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
 
         for retry_count, delay in (
-            (1, timedelta(minutes=30)),
-            (2, timedelta(hours=1)),
-            (3, timedelta(days=2)),
-            (4, timedelta(weeks=1)),
+            (1, timedelta(minutes=5)),
+            (2, timedelta(minutes=30)),
+            (3, timedelta(hours=1)),
+            (4, timedelta(hours=2)),
+            (5, timedelta(days=2)),
+            (6, timedelta(weeks=1)),
         ):
             now = timezone.now()
 
@@ -3851,6 +3924,17 @@ class WorkflowTemplateTests(TestCase):
             {"task_data": ["example message"]},
         )
 
+    def test_predicate_deny_from_context(self) -> None:
+        """Test predicates propagating DENY from context_has_role."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        with mock.patch(
+            "debusine.db.models.workspaces.Workspace.context_has_role",
+            return_value=PartialCheckResult.DENY,
+        ):
+            self.assertFalse(template.can_run(self.scenario.user))
+
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
         template = self.playground.create_workflow_template(
@@ -3868,6 +3952,102 @@ class WorkflowTemplateTests(TestCase):
                 users=(AnonymousUser(), self.scenario.user),
                 denied=template,
             )
+
+    def test_can_run_public_workspace(self) -> None:
+        """Test can_run on public workspaces."""
+        self.scenario.workspace.public = True
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermission(
+            "can_run",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[template],
+        )
+
+    def test_can_run_current_owner(self) -> None:
+        """Test can_run on owned workspaces."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user, user1],
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_current_contributor(self) -> None:
+        """Test can_run on a workspace where the user is a contributor."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user, user1],
+        )
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_run(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_run(user1))
+
+    def test_can_run_by_roles(self) -> None:
+        """Test can_run behaviour with roles."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermissionWhenRole(
+            template.can_run,
+            self.scenario.user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_run_with_token(self) -> None:
+        """Test can_run with a worker token."""
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        # Anonymous cannot
+        self.assertPermission(
+            "can_run",
+            users=AnonymousUser(),
+            denied=[template],
+        )
+
+        # User can
+        self.assertPermission(
+            "can_run",
+            users=self.scenario.user,
+            allowed=[template],
+        )
+
+        # A worker token cannot in any case
+        self.assertPermission(
+            "can_run",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[template],
+            token=self.playground.create_worker_token(),
+        )
 
     def test_completed_workflows(self) -> None:
         """Test completed_workflows()."""

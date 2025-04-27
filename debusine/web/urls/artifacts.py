@@ -18,28 +18,28 @@ app_name = "artifacts"
 urlpatterns = [
     path("create/", views.CreateArtifactView.as_view(), name="create"),
     path(
-        "<int:artifact_id>/raw/<int:file_in_artifact_id>/<path:path>",
-        views.ArtifactDetailFileViewRaw.as_view(),
-        name="detail-file-raw",
+        "<int:artifact_id>/raw/<path:path>",
+        views.FileDetailViewRaw.as_view(),
+        name="file-raw",
     ),
     path(
-        "<int:artifact_id>/file/<int:file_in_artifact_id>/<path:path>",
-        views.ArtifactDetailFileView.as_view(),
-        name="detail-file",
-    ),
-    path(
-        "<int:artifact_id>/",
-        views.ArtifactDetailView.as_view(),
-        name="detail",
+        "<int:artifact_id>/file/<path:path>",
+        views.FileDetailView.as_view(),
+        name="file-detail",
     ),
     path(
         "<int:artifact_id>/download/<path:path>",
         views.DownloadPathView.as_view(),
-        name="download-path",
+        name="file-download",
     ),
     path(
         "<int:artifact_id>/download/",
         views.DownloadPathView.as_view(),
         name="download",
+    ),
+    path(
+        "<int:artifact_id>/",
+        views.ArtifactDetailView.as_view(),
+        name="detail",
     ),
 ]

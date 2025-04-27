@@ -38,9 +38,9 @@ computed from the supplied variables.
 * Valid items:
 
   * ``debian:package-build-log`` bare items, indicating builds that have not
-    yet completed
+    yet completed (see :ref:`bare-data-package-build-log`)
   * ``debian:package-build-log`` artifacts; when added, these replace bare
-    items with the same category and item name
+    items with the same category and item name (see :ref:`artifact-package-build-log`)
 
 * Per-item data:
 

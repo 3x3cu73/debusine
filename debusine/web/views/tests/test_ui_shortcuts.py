@@ -84,10 +84,7 @@ class TestUIShortcuts(TestCase):
         action = ui_shortcuts.create_artifact_download(self.source)
         self.assertEqual(action.label, "Download artifact")
         self.assertEqual(action.icon, "download")
-        self.assertEqual(
-            action.url,
-            self.source.get_absolute_url_download() + "?archive=tar.gz",
-        )
+        self.assertEqual(action.url, self.source.get_absolute_url_download())
 
     def test_ui_shortcuts_in_context_data(self) -> None:
         """Test that UI shortcuts are added to context."""

@@ -39,7 +39,7 @@ Pydantic):
   instances to create, in a provider-dependent format (see below)
 
 * ``instance_wide`` (boolean, defaults to True): if True, this pool may be
-  used by any scope on this debusine instance; if False, it may only be used
+  used by any scope on this Debusine instance; if False, it may only be used
   by a single scope (i.e. there is a unique constraint on
   ``Scope``/``WorkerPool`` relations where ``WorkerPool.instance_wide`` is
   False)
@@ -54,7 +54,7 @@ Pydantic):
     active instances in this pool
   * ``target_max_seconds_per_month`` (integer, optional): the maximum number
     of instance-seconds that should be used in this pool per month (this is
-    a target maximum rather than a hard maximum, as debusine does not
+    a target maximum rather than a hard maximum, as Debusine does not
     destroy instances that are running a task; it may be None if there is no
     need to impose such a limit)
   * ``max_idle_seconds`` (integer, defaults to 3600): destroy instances that
@@ -63,7 +63,7 @@ Pydantic):
 .. note::
 
     Public cloud providers typically have billing cycles corresponding to
-    calendar months, which are not all the same length.  debusine keeps
+    calendar months, which are not all the same length.  Debusine keeps
     track of instance run-times for each month in the Gregorian calendar in
     an attempt to approximate this.  It will not always produce an exactly
     accurate prediction of run-time for the purpose of provider charges,
@@ -76,7 +76,7 @@ Pydantic):
 
 .. note::
 
-    To avoid wasting resources, debusine does not destroy instances that are
+    To avoid wasting resources, Debusine does not destroy instances that are
     actively running a task; this may cause it to overrun
     ``target_max_seconds_per_month``.  As a result, to keep resource usage
     under control even if some tasks take a very long time, administrators
@@ -101,7 +101,7 @@ limits.
   * ``target_max_seconds_per_month`` (integer, optional): the maximum number
     of instance-seconds that should be used by work requests in this scope
     per month (this is a target maximum rather than a hard maximum, as
-    debusine does not destroy instances that are running a task; it may be
+    Debusine does not destroy instances that are running a task; it may be
     None if there is no need to impose such a limit; note that idle worker
     time is not accounted to any scope)
   * ``target_latency_seconds`` (integer, optional): a target for the number

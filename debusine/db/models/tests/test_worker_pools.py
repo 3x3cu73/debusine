@@ -309,6 +309,9 @@ class WorkerPoolTests(TestCase):
         )
         self.assertTrue(hasattr(work_request_running, "superseded"))
         self.assertIsNone(work_request_running.superseded.worker)
+        self.assertEqual(
+            work_request_running.superseded.workflow_data.retry_count, 1
+        )
 
         # The pending work request was left alone.
         work_request_pending.refresh_from_db()

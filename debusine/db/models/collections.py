@@ -201,9 +201,20 @@ class Collection(models.Model):
         return CollectionManagerInterface.get_manager_for(self)
 
     def get_absolute_url(self) -> str:
-        """Return the canonical URL to display the item."""
+        """Return the canonical URL to display the collection."""
         return reverse(
             "workspaces:collections:detail",
+            kwargs={
+                "wname": self.workspace.name,
+                "ccat": self.category,
+                "cname": self.name,
+            },
+        )
+
+    def get_absolute_url_search(self) -> str:
+        """Return the canonical URL to search inside the collection."""
+        return reverse(
+            "workspaces:collections:search",
             kwargs={
                 "wname": self.workspace.name,
                 "ccat": self.category,

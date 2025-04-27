@@ -44,7 +44,7 @@ def get_debusine_client_config(fqdn: str) -> MutableMapping[str, str]:
 def make_debusine_client(profile: dict[str, Any]) -> Debusine:
     """Make a suitable debusine client."""
     fqdn = profile["fqdn"]
-    scope = profile["debusine"]["scope"]
+    scope = profile["debusine_scope"]
 
     config = get_debusine_client_config(fqdn)
     return Debusine(

@@ -1,38 +1,20 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% load debusine %}
-{% block title %}List of tokens{% endblock %}
 {% block content %}
-    <h1>List of tokens</h1>
+    <h1>{{ title }}</h1>
     <p>
         Here you can generate and maintain the API tokens that are needed to
         <a href="https://freexian-team.pages.debian.net/debusine/howtos/set-up-debusine-client.html">set up debusine-client</a>
         to access this instance of Debusine.
     </p>
     <p>
+        You can generate a token manually, or you can run <tt>debusine setup</tt> to automatically register your client. You can remove tokens here to revoke access that you previously granted.
+    </p>
+    <p>
         Here is an example <tt>~/.config/debusine/client/config.ini</tt> file you can use:
     </p>
-    <pre id="example-config" style="padding-left: 2em;">
-[General]
-default-server = {{DEBUSINE_FQDN}}
-
-[server:{{DEBUSINE_FQDN}}]
-api-url = https://{{DEBUSINE_FQDN}}/api
-scope = {% if only_one_scope %}{{scopes.0}}{% else %}one-of-the-scopes-listed-below{% endif %}
-token = generated-token-goes-here
-    </pre>
-    {% if not only_one_scope %}
-        <h2>Scopes</h2>
-        <ul id="scope-list">
-            {% for scope in scopes %}
-                <li>
-                    {% withscope scope %}
-                        <a href="{% url 'scopes:detail' %}">{{ scope }}</a>
-                    {% endwithscope %}
-                </li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    <h2>Tokens</h2>
+    {% include "web/user_token-config_snippet.html" %}
+    <h2>Your existing tokens</h2>
     {% if token_list %}
         <table class="table table-sm">
             <thead>

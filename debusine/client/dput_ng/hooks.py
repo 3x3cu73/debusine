@@ -31,13 +31,13 @@ def choose_workflow(changes: Changes, profile: dict[str, Any]) -> str:
 
     :raises NoWorkflowError: if we do not know what workflow to create.
     """
-    if isinstance((workflow_name := profile["debusine"].get("workflow")), str):
+    if isinstance((workflow_name := profile.get("debusine_workflow")), str):
         return workflow_name
     distribution = changes["Distribution"]
     try:
-        workflow_template_name = profile["debusine"][
-            "workflows_by_distribution"
-        ][distribution]
+        workflow_template_name = profile["debusine_workflows_by_distribution"][
+            distribution
+        ]
         assert isinstance(workflow_template_name, str)
         return workflow_template_name
     except KeyError:
@@ -61,17 +61,17 @@ def create_workflow(
     interface: AbstractInterface,  # noqa: U100
 ) -> None:
     """Create a workflow based on an upload to debusine."""
-    scope = profile["debusine"]["scope"]
-    workspace = profile["debusine"]["workspace"]
+    scope = profile["debusine_scope"]
+    workspace = profile["debusine_workspace"]
     try:
         workflow_template_name = choose_workflow(changes, profile)
     except NoWorkflowError:
         # Give up; this should already have been checked by a pre-upload hook.
         return
-    task_data = profile["debusine"].get("workflow_data", {})
+    task_data = profile.get("debusine_workflow_data", {})
     for key in task_data:
         if task_data[key] == "@UPLOAD@":
-            task_data[key] = profile["debusine"]["artifact_ids"]["changes"]
+            task_data[key] = profile["debusine_artifact_ids"]["changes"]
     debusine = make_debusine_client(profile)
     workflow = CreateWorkflowRequest(
         template_name=workflow_template_name,

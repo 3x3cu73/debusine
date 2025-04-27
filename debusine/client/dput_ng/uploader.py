@@ -26,8 +26,8 @@ class DebusineUploader(AbstractUploader):  # type: ignore[misc]
 
     def initialize(self, **kwargs: Any) -> None:
         """See :py:meth:`AbstractUploader.initialize`."""
-        self.scope = self._config["debusine"]["scope"]
-        self.workspace = self._config["debusine"]["workspace"]
+        self.scope = self._config["debusine_scope"]
+        self.workspace = self._config["debusine_workspace"]
         self.debusine = make_debusine_client(self._config)
         self.paths: list[Path] = []
 
@@ -80,4 +80,4 @@ class DebusineUploader(AbstractUploader):  # type: ignore[misc]
             # Save artifact IDs in the in-memory copy of the profile, for
             # use by hooks.
             artifact_ids = {"changes": primary_artifact.id}
-            self._config["debusine"]["artifact_ids"] = artifact_ids
+            self._config["debusine_artifact_ids"] = artifact_ids

@@ -48,6 +48,7 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views import ui_shortcuts
+from debusine.web.views.artifacts import ArtifactDetailView, FileView
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
 
@@ -217,15 +218,22 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             tree, "//div[@id='file-contents']"
         )
 
+        self.assertTextContentEqual(file_contents.div[0].div[0], file.path)
+        gadgets = file_contents.div[0].div[1]
+
         if file.complete:
-            self.assertTextContentEqual(file_contents.div[0], file.path)
+            self.assertEqual(gadgets.get("class"), "btn-group btn-group-sm")
+            self.assertEqual(
+                gadgets.a[0].get("href"), file.get_absolute_url_raw()
+            )
+            self.assertEqual(
+                gadgets.a[1].get("href"), file.get_absolute_url_download()
+            )
             card_body_class = file_contents.div[1].get("class")
             assert card_body_class is not None
             self.assertIn("card-body", card_body_class.split())
         else:
-            self.assertTextContentEqual(
-                file_contents.div[0], f"{file.path} (incomplete)"
-            )
+            self.assertTextContentEqual(gadgets, "incomplete")
             self.assertEqual(len(file_contents.div), 1)
 
     def assertFileList(
@@ -310,6 +318,12 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             "get_context_data",
         )
 
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = ArtifactDetailView()
+        view.object = self.artifact
+        self.assertEqual(view.get_title(), "Artifact debusine:test")
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -327,10 +341,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-
-        tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
@@ -341,9 +353,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             complete=False
         )
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
@@ -353,9 +364,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         with context.disable_permission_checks():
             self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFile(tree, self.artifact)
 
@@ -364,9 +374,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         self.artifact.fileinartifact_set.update(complete=False)
         response = self._get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertArtifactSidebarMatches(response, self.artifact)
-        tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFile(tree, self.artifact)
 
@@ -375,7 +384,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         with context.disable_permission_checks():
             artifact, _ = self.playground.create_artifact([])
         response = self._get(artifact.id)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
         no_files = self.assertHasElement(tree, "//p[@id='no-files']")
@@ -401,7 +410,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.artifact, other_artifact
             )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_fwd_relations_incomplete(self) -> None:
@@ -411,7 +420,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
         self.playground.create_artifact_relation(self.artifact, other_artifact)
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_rev_relations(self) -> None:
@@ -427,7 +436,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 relation_type=ArtifactRelation.Relations.EXTENDS,
             )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_get_success_html_rev_relations_incomplete(self) -> None:
@@ -442,7 +451,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
         response = self._get()
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
 
     def test_ui_shortcuts_source(self) -> None:
@@ -545,8 +554,42 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
 
-class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
-    """Test ArtifactDetailFileView."""
+class FileViewTests(TestCase):
+    """Test :py:class:`FileView`."""
+
+    contents: ClassVar[dict[str, bytes]]
+    artifact: ClassVar[Artifact]
+    file: ClassVar[FileInArtifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the common test fixture."""
+        super().setUpTestData()
+        cls.contents = {
+            "file.md": b"Line 1\nLine 2\n",
+        }
+        cls.artifact, _ = cls.playground.create_artifact(
+            paths=cls.contents,
+            create_files=True,
+        )
+        cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+
+    def test_get_title(self) -> None:
+        """Test get_title method."""
+        view = FileView()
+        view.object = self.file
+        self.assertEqual(view.get_title(), self.file.path)
+
+    def test_get_title_incomplete(self) -> None:
+        """Test get_title method with an incomplete file."""
+        self.file.complete = False
+        view = FileView()
+        view.object = self.file
+        self.assertEqual(view.get_title(), self.file.path + " (incomplete)")
+
+
+class FileDetailViewTests(ViewTestMixin, PermissionTests):
+    """Test FileDetailView."""
 
     user: ClassVar[User]
     token: ClassVar[Token]
@@ -555,7 +598,6 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     file: ClassVar[FileInArtifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
@@ -593,16 +635,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
 
     def test_permissions(self) -> None:
         """Test basic permission enforcement."""
-        url = reverse(
-            "workspaces:artifacts:detail-file",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "file_in_artifact_id": self.file.id,
-                "path": self.file.path,
-            },
-        )
-
+        url = self.file.get_absolute_url()
         self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
         self.assertEnforcesPermission(
             self.artifact.can_display,
@@ -615,11 +648,10 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file",
+                "workspaces:artifacts:file-detail",
                 kwargs={
                     "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
-                    "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
                 },
             ),
@@ -628,41 +660,17 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
-            "No file in artifact found matching the query",
-        )
-
-    def test_invalid_file_in_artifact_id(self) -> None:
-        """Test viewing a file_in_artifact ID that does not exist."""
-        file_in_artifact_id = (
-            FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
-        )
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file",
-                kwargs={
-                    "wname": self.artifact.workspace.name,
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": file_in_artifact_id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No file in artifact found matching the query",
+            "No FileInArtifact matches the given query.",
         )
 
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file",
+                "workspaces:artifacts:file-detail",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
                 },
             ),
@@ -671,13 +679,13 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
-            "No file in artifact found matching the query",
+            "No FileInArtifact matches the given query.",
         )
 
     def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -687,7 +695,6 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
-        tree = self.assertHTMLValid(response)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
 
@@ -696,7 +703,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.file.complete = False
         self.file.save()
         response = self.permission_tests_get(include_token=True)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -706,15 +713,14 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
-        tree = self.assertHTMLValid(response)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(
             title, f"Debusine - {self.file.path} (incomplete)"
         )
 
 
-class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
-    """Test ArtifactDetailFileRawView."""
+class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
+    """Test FileDetailRawView."""
 
     playground_memory_file_store = False
 
@@ -771,59 +777,14 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "get",
         )
 
-    def test_invalid_artifact_id(self) -> None:
-        """Test viewing an artifact ID that does not exist."""
-        artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file-raw",
-                kwargs={
-                    "wname": self.playground.get_default_workspace().name,
-                    "artifact_id": artifact_id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No FileInArtifact matches the given query.",
-        )
-
-    def test_invalid_file_in_artifact_id(self) -> None:
-        """Test viewing a file_in_artifact ID that does not exist."""
-        file_in_artifact_id = (
-            FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
-        )
-        response = self.client.get(
-            reverse(
-                "workspaces:artifacts:detail-file-raw",
-                kwargs={
-                    "wname": self.artifact.workspace.name,
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": file_in_artifact_id,
-                    "path": self.file.path,
-                },
-            ),
-            headers={"token": self.token.key},
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(
-            response.context["exception"],
-            "No FileInArtifact matches the given query.",
-        )
-
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "workspaces:artifacts:detail-file-raw",
+                "workspaces:artifacts:file-raw",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
                 },
             ),
@@ -904,7 +865,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
             reverse(
-                "workspaces:artifacts:download-path",
+                "workspaces:artifacts:file-download",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
@@ -934,7 +895,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
 
         return self.client.get(
             reverse(
-                "workspaces:artifacts:download-path",
+                "workspaces:artifacts:file-download",
                 kwargs={
                     "wname": self.artifact.workspace.name,
                     "artifact_id": artifact_id,
@@ -958,7 +919,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         }
         viewname = "workspaces:artifacts:download"
         if subdirectory is not None:
-            viewname = "workspaces:artifacts:download-path"
+            viewname = "workspaces:artifacts:file-download"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -1029,7 +990,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     def test_permissions(self) -> None:
         """Test basic permission enforcement."""
         url = reverse(
-            "workspaces:artifacts:download-path",
+            "workspaces:artifacts:file-download",
             kwargs={
                 "wname": self.artifact.workspace.name,
                 "artifact_id": self.artifact.id,
@@ -1051,7 +1012,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "workspaces:artifacts:download-path",
+            "workspaces:artifacts:file-download",
             kwargs={"wname": "test", "artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
@@ -1285,7 +1246,7 @@ class DownloadPathViewAuthTests(TestCase):
         }
 
         if subpath:
-            viewname = "workspaces:artifacts:download-path"
+            viewname = "workspaces:artifacts:file-download"
             reverse_kwargs["path"] = "README"
         else:
             viewname = "workspaces:artifacts:download"

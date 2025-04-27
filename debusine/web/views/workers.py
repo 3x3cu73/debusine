@@ -9,58 +9,72 @@
 
 """Views related to workers."""
 
-from typing import Any
+from typing import Any, cast
 
-from debusine.db.models import Worker
+from django.db.models import QuerySet
+from django.shortcuts import get_object_or_404
+
+from debusine.db.context import context
+from debusine.db.models import WorkRequest, Worker
+from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
-from debusine.web.views.base import BaseUIView, ListViewBase
-from debusine.web.views.view_utils import PaginationMixin
+from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
+from debusine.web.views.table import TableMixin
+from debusine.web.views.tables import WorkRequestTable, WorkerTable
 
 
-class WorkersListView(BaseUIView, PaginationMixin, ListViewBase[Worker]):
+class WorkersListView(BaseUIView, TableMixin[Worker], ListViewBase[Worker]):
     """List workers."""
 
     model = Worker
     template_name = "web/worker-list.html"
-    context_object_name = "worker_list"
-    ordering = "name"
+    title = "List of workers"
+    table_class = WorkerTable
     paginate_by = 50
 
-    # Maps URL query parameter names to model field names for sorting
-    ORDERING_FIELDS = {
-        "name": ["name"],
-        "worker_type": ["worker_type"],
-        "registered_at": ["registered_at"],
-        "last_seen_at": ["token__last_seen_at"],
-        "enabled": ["token__enabled"],
-    }
-
-    def get_ordering(self) -> list[str]:
-        """Return fields used for sorting."""
-        order = self.request.GET.get("order", "")
-        if order_fields := self.ORDERING_FIELDS.get(order):
-            if self.request.GET.get("asc", "0") == "0":
-                return [f"-{field}" for field in order_fields]
-            else:
-                return order_fields
-
-        return ["name"]
-
-    def get_ordering_query_parameter(self) -> str:
-        """Return sorting's GET parameter. Default is "name"."""
-        if (param := self.request.GET.get("order", "")) in self.ORDERING_FIELDS:
-            return param
-
-        return "name"
+    def get_queryset(self) -> WorkerQuerySet[Any]:
+        """Use the custom QuerySet."""
+        queryset = super().get_queryset()
+        queryset = cast(
+            WorkerQuerySet[Any], queryset.select_related("worker_pool")
+        )
+        return queryset.active()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
-        context = super().get_context_data(**kwargs)
+        ctx = super().get_context_data(**kwargs)
+        ctx["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
+        return ctx
 
-        context["order"] = self.get_ordering_query_parameter()
 
-        context["asc"] = self.request.GET.get("asc", "0")
+class WorkerDetailView(BaseUIView, DetailViewBase[Worker]):
+    """Show details about a worker."""
 
-        context["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
+    model = Worker
+    template_name = "web/worker-detail.html"
+    context_object_name = "worker"
 
-        return context
+    def get_object(
+        self, queryset: QuerySet[Worker, Worker] | None = None
+    ) -> Worker:
+        """Return the Worker object to show."""
+        assert queryset is None
+        queryset = self.get_queryset()
+        return get_object_or_404(queryset, name=self.kwargs["name"])
+
+    def get_title(self) -> str:
+        """Get the title for the page."""
+        return f"Worker {self.object.name}"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add to context data."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["show_metadata"] = self.request.user.is_authenticated
+        ctx["work_requests"] = WorkRequestTable(
+            self.request,
+            cast(
+                QuerySet[WorkRequest],
+                self.object.assigned_work_requests.can_display(context.user),
+            ),
+        ).get_paginator(per_page=10)
+        return ctx

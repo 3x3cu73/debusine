@@ -11,7 +11,7 @@
 
 import copy
 import hashlib
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar, cast
 
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
@@ -27,6 +27,7 @@ from django.db.models import (
 )
 from django.db.models.expressions import Case, When
 from django.db.models.functions import Extract, Greatest, Now
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -40,15 +41,23 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
+A = TypeVar("A")
 
-class WorkerManager(models.Manager["Worker"]):
-    """Manager for Worker model."""
 
-    def connected(self) -> QuerySet["Worker"]:
+class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
+    """Custom QuerySet for Worker."""
+
+    def connected(self) -> "WorkerQuerySet[Any]":
         """Return connected workers."""
         return self.filter(connected_at__isnull=False).order_by('connected_at')
 
-    def waiting_for_work_request(self) -> QuerySet["Worker"]:
+    def active(self) -> "WorkerQuerySet[Any]":
+        """Exclude inactive workers from worker pools."""
+        return self.exclude(
+            worker_pool__isnull=False, instance_created_at__isnull=True
+        )
+
+    def waiting_for_work_request(self) -> "WorkerQuerySet[Any]":
         """
         Return workers that can be assigned a new work request.
 
@@ -80,7 +89,7 @@ class WorkerManager(models.Manager["Worker"]):
 
         return workers
 
-    def with_idle_time(self) -> QuerySet["Worker"]:
+    def with_idle_time(self) -> "WorkerQuerySet[Any]":
         """
         Annotate workers with `idle_time`.
 
@@ -107,6 +116,27 @@ class WorkerManager(models.Manager["Worker"]):
                 ),
             )
         )
+
+    def get_worker_by_token_key_or_none(
+        self, token_key: str
+    ) -> Optional["Worker"]:
+        """Return a Worker identified by its associated secret token."""
+        try:
+            token_hash = hashlib.sha256(token_key.encode()).hexdigest()
+            return cast("Worker", self.get(token__hash=token_hash))
+        except Worker.DoesNotExist:
+            return None
+
+    def get_worker_or_none(self, worker_name: str) -> Optional["Worker"]:
+        """Return the worker with worker_name or None."""
+        try:
+            return cast("Worker", self.get(name=worker_name))
+        except Worker.DoesNotExist:
+            return None
+
+
+class WorkerManager(models.Manager["Worker"]):
+    """Manager for Worker model."""
 
     @staticmethod
     def _generate_unique_name(name: str, counter: int) -> str:
@@ -183,23 +213,6 @@ class WorkerManager(models.Manager["Worker"]):
                 registered_at=timezone.now(),
             )
 
-    def get_worker_by_token_key_or_none(
-        self, token_key: str
-    ) -> Optional["Worker"]:
-        """Return a Worker identified by its associated secret token."""
-        try:
-            token_hash = hashlib.sha256(token_key.encode()).hexdigest()
-            return self.get(token__hash=token_hash)
-        except Worker.DoesNotExist:
-            return None
-
-    def get_worker_or_none(self, worker_name: str) -> Optional["Worker"]:
-        """Return the worker with worker_name or None."""
-        try:
-            return self.get(name=worker_name)
-        except Worker.DoesNotExist:
-            return None
-
 
 class Worker(models.Model):
     """Database model of a worker."""
@@ -227,9 +240,14 @@ class Worker(models.Model):
         on_delete=models.SET_NULL,
         related_name="activating_worker",
     )
+    # Set by debusine-admin edit_worker_metadata.
+    # Note: contents will be displayed to users in the web UI
     static_metadata = JSONField(default=dict, blank=True)
+    # Information about features supported by workers.
+    # Note: contents will be displayed to users in the web UI
     dynamic_metadata = JSONField(default=dict, blank=True)
-
+    # Information needed to track cloud workers.
+    # Note: contents will be displayed to users in the web UI
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
     worker_type = models.CharField(
@@ -249,6 +267,8 @@ class Worker(models.Model):
         WorkerPool, blank=True, null=True, on_delete=models.PROTECT
     )
     worker_pool_data = JSONField(null=True, blank=True)
+
+    objects = WorkerManager.from_queryset(WorkerQuerySet)()
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -318,4 +338,6 @@ class Worker(models.Model):
         """Return the id and name of the Worker."""
         return f"Id: {self.id} Name: {self.name}"
 
-    objects = WorkerManager()
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this worker."""
+        return reverse("workers:detail", kwargs={"name": self.name})

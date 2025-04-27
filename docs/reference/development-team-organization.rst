@@ -25,7 +25,7 @@ Each team member can have multiple roles.
 Project management
 ------------------
 
-Work is planned in GitLab issues on the debusine repo.
+Work is planned in GitLab issues on the Debusine repo.
 
 The features of each milestone that are the focus of funding are tagged `"STF"
 <https://salsa.debian.org/freexian-team/debusine/-/issues?label_name[]=STF>`_,

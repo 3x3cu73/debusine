@@ -6,6 +6,195 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.11.0:
+
+0.11.0 (2025-04-15)
+-------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Delete artifacts that were created more than a day ago and are still
+  incomplete. (`#667
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Don't create a workflow if its input validation fails. (`#432
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/432>`__)
+- Only retry work requests up to three times in a row due to worker failures.
+  (`#477 <https://salsa.debian.org/freexian-team/debusine/-/issues/477>`__)
+- Rename ``debusine-server-artifacts-cleanup.{service,timer}`` to
+  ``debusine-server-delete-expired.{service,timer}``, to better reflect the
+  function of those units. (`#636
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/636>`__)
+- :ref:`APTMirror <task-apt-mirror>`: Ensure that only one mirroring task for a
+  given collection runs at once. (`#694
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/694>`__)
+- Don't set the Celery worker's concurrency to 1 in the database when starting
+  the scheduler or provisioner service. (`#751
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/751>`__)
+- Record errors from server tasks in ``WorkRequest.output_data``. (`#785
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/785>`__)
+- Optimize computing the runtime status of large workflows.
+  Batch expensive workflow updates and defer them to a Celery task. (`#786
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/786>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Update :ref:`configure-gitlab-sso` to account for a renamed module.
+
+
+Web UI
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Remove FileInArtifact IDs from file links.
+
+``<scope>/<workspace>/artifact/<artifact_id>/raw/<file_in_artifact_id>/<path>``
+  becomes ``…/<artifact_id>/raw/<path>``.
+
+``<scope>/<workspace>/artifact/<artifact_id>/file/<file_in_artifact_id>/<path>``
+  becomes ``…/<artifact_id>/file/<path>``. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+
+
+Features
+^^^^^^^^
+
+- Better usability for the token generation UI: copy token to clipboard, show a
+  config snippet with the token. (`#421
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/421>`__)
+- Downloading an artifact without the archive= query parameter autodetects the
+  file type.
+
+  This means that a download will by default produce a tarball only if the
+  artifact contains more than one file. One can explicitly add
+  ``?archive=tar.gz`` to force always returning a tarball. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+- Add view raw and download buttons to all file display widgets. (`#621
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+- Add an indication to ``/-/status/workers/`` showing each worker's pool.
+  Exclude inactive pool workers from ``/-/status/workers/``.
+  Add worker details page. (`#733
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Work requests now show validation/configuration errors. (`#651
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+
+
+Client
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Move Debusine-specific entries in ``dput-ng`` profiles from keys in a nested
+  ``debusine`` object to top-level ``debusine_*`` keys, to make them easier to
+  override in local profiles.
+
+
+Features
+^^^^^^^^
+
+- Add ``bullseye-security``, ``bookworm``, and ``bookworm-security`` entries to
+  the ``dput-ng`` profile for ``debusine.debian.net``.
+- Show more useful information for 404 responses.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix file uploads if ``api-url`` is configured with a trailing slash. (`#793
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/793>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- Restrict starting workflows to workspace contributors. (`#625
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/625>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Record errors from ``Workflow.ensure_dynamic_data``. (`#589
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/589>`__)
+- Record orchestrator errors in ``WorkRequest.output_data``.
+  :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`: Validate ``suite_collection``
+  parameter. (`#651
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+- Use ``|`` instead of ``/`` as a collection item prefix separator in
+  workflows, since ``/`` is used to separate lookup string segments.
+  :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`: Fix orchestration failure for
+  source package versions containing a colon.
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`MergeUploads <task-merge-uploads>`: Reimplement ``mergechanges`` in
+  Python, for efficiency and to avoid problems with buggy versions of ``mawk``
+  in some old Debian releases. (`#512
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/512>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`ExtractForSigning <task-extract-for-signing>`: Tolerate overlap between
+  template and binary artifacts. (`#763
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
+
+
+Signing
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Document how to find generated signing keys. (`#771
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/771>`__)
+
+
+General
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Rework :ref:`tutorial-getting-started` to create a workflow. (`#764
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/764>`__)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#743 <https://salsa.debian.org/freexian-team/debusine/-/issues/743>`__
+
+
 .. _release-0.10.0:
 
 0.10.0 (2025-04-02)
@@ -19,7 +208,7 @@ Incompatible Changes
 
 - :ref:`CreateExperimentWorkspace <task-create-experiment-workspace>`: Redefine
   ``expiration_delay`` as a number of days rather than a duration.
-- Use debusine permissions for managing workflow templates.  If you previously
+- Use Debusine permissions for managing workflow templates.  If you previously
   granted yourself the ``add_workflowtemplate`` permission, see the
   :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
   owner access to a workspace.
@@ -341,7 +530,7 @@ Features
   If run on the server, it should be able to automatically configure itself.
   It provides three graphs.
   The workrequest queue length is graphed by type and by worker architecture.
-  The third graph showes the number of registered, connected and busy workers.
+  The third graph shows the number of registered, connected and busy workers.
 
 
 Bug Fixes
@@ -541,7 +730,7 @@ Incompatible Changes
   Existing work requests and workflows are migrated to refer to signing keys by
   fingerprint.
   Existing ``debusine:signing-key`` artifacts are migrated to assets.
-  We recommend that debusine admins audit their database for any remaining
+  We recommend that Debusine admins audit their database for any remaining
   artifacts with category ``debusine:signing-key``, and remove them after
   confirming that they have been migrated to assets. This will require removing
   any related artifact relations first. Audit query: ``SELECT * FROM
@@ -1293,7 +1482,7 @@ Documentation
 Quality
 ~~~~~~~
 
-* Support building debusine itself with ``nocheck`` and ``nodoc`` build
+* Support building Debusine itself with ``nocheck`` and ``nodoc`` build
   profiles.
 * Add `pre-commit <https://pre-commit.com/>`__ configuration.
 * Fix various :py:exc:`ResourceWarning`\ s.
@@ -1304,7 +1493,7 @@ Quality
   <https://www.debian.org/doc/manuals/dbconfig-common/>`__ for database
   configuration, avoiding services restarting indefinitely after initial
   installation.
-* Ensure that debusine starts after and stops before a PostgreSQL service
+* Ensure that Debusine starts after and stops before a PostgreSQL service
   running on the same machine.
 * Make task-killing tests more reliable.
 
@@ -1445,7 +1634,7 @@ Worker
 Documentation
 ~~~~~~~~~~~~~
 
-* Fix several errors in the "Getting started with debusine" tutorial.
+* Fix several errors in the "Getting started with Debusine" tutorial.
 * Adjust "The debusine command" reference to refer to self-documenting
   ``--help`` output.
 
@@ -1559,9 +1748,9 @@ Documentation
 
 * Move unimplemented features to a new "Development blueprints" section.
 * Add design practices.
-* Rework "Where to start" section in "Contribute to debusine".
+* Rework "Where to start" section in "Contribute to Debusine".
 * Clarify parameters to ``piuparts`` task.
-* Clarify the role of Incus when installing a debusine instance.
+* Clarify the role of Incus when installing a Debusine instance.
 * Add design for tasks that update collections.
 * Document work request scheduling and associated worker metadata.
 * Add design for workflows.
@@ -1573,9 +1762,9 @@ Documentation
 * Add how-to for setting up APT mirroring.
 * Add example script to automate Incus configuration for workers.
 * Document packages required for Incus VMs.
-* Add example script to populate a debusine instance with example data.
+* Add example script to populate a Debusine instance with example data.
 * Document environment requirements for executor backends.
-* Update "Getting started with debusine" tutorial to use workflows and
+* Update "Getting started with Debusine" tutorial to use workflows and
   collections.
 * Add more documentation of worker behaviour.
 
@@ -1583,7 +1772,7 @@ Quality
 ~~~~~~~
 
 * Validate the summary in ``debian:lintian`` artifacts.
-* Drop compatibility with Debian bullseye; debusine now requires Python >=
+* Drop compatibility with Debian bullseye; Debusine now requires Python >=
   3.11.
 * Enforce pydantic models for ``WorkRequest.workflow_data`` and
   ``WorkRequest.event_reactions``.
@@ -1747,9 +1936,9 @@ Documentation
 * Clarify copyright notice, contributor status and list of contributors.
 * Enable the Sphinx copybutton plugin.
 * Add some documentation for the Python client API.
-* Improve the "Getting started with debusine" tutorial.
+* Improve the "Getting started with Debusine" tutorial.
 * Add documentation for ``debusine-admin`` commands.
-* Add "Install your first debusine instance" tutorial.
+* Add "Install your first Debusine instance" tutorial.
 * Add initial design for collections.
 * Refine design for workflows.
 

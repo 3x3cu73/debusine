@@ -8,8 +8,14 @@
 # contained in the LICENSE file.
 
 """qa workflow."""
+
+from debusine.client.models import LookupChildType
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import Workflow, workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
+from debusine.server.workflows.base import (
+    WorkflowValidationError,
+    orchestrate_workflow,
+)
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     LintianWorkflowData,
@@ -33,6 +39,20 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     """QA workflow."""
 
     TASK_NAME = "qa"
+
+    def validate_input(self) -> None:
+        """Thorough validation of input data."""
+        if self.data.reverse_dependencies_autopkgtest_suite is not None:
+            try:
+                lookup_single(
+                    self.data.reverse_dependencies_autopkgtest_suite,
+                    self.workspace,
+                    user=self.work_request.created_by,
+                    workflow_root=self.work_request.get_workflow_root(),
+                    expect_type=LookupChildType.COLLECTION,
+                ).collection
+            except LookupError as e:
+                raise WorkflowValidationError(str(e)) from e
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100

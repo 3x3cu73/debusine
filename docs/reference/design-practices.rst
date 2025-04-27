@@ -6,7 +6,7 @@ Design practices
 
 Before starting to code a new feature, it is important to see how
 it can be implemented and whether it will require structural changes
-to debusine. We group all those activities under the generic "design"
+to Debusine. We group all those activities under the generic "design"
 term.
 
 .. _design-with-issues:

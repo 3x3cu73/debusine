@@ -28,7 +28,7 @@ values from the per-item data described below.
 
 * Valid items:
 
-  * ``debian:lintian`` artifacts
+  * ``debian:lintian`` artifacts (see :ref:`artifact-lintian`)
 
 * Per-item data:
 

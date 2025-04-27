@@ -16,7 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.db.models.work_requests import CannotRetry
+from debusine.db.models.work_requests import CannotRetry, WorkRequestRetryReason
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -79,6 +79,9 @@ class GetNextWorkRequestView(BaseAPIView):
         """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+        # This can't be None at this point, since IsWorkerAuthenticated
+        # passed.
+        assert worker is not None
 
         # This view is normally only called when a worker is idle, but if
         # the worker was restarted then the server may still think it has a
@@ -87,7 +90,7 @@ class GetNextWorkRequestView(BaseAPIView):
         for running in WorkRequest.objects.running(worker=worker):
             running.mark_aborted()
             try:
-                running.retry()
+                running.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
             except CannotRetry as e:
                 logger.debug(  # noqa: G200
                     "Cannot retry previously-running work request: %s", e

@@ -1,9 +1,8 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% load static %}
 {% load workflows %}
-{% block title %}List of {{ workspace.name }} workflows{% endblock %}
 {% block content %}
-    <h1>{{ workspace.name }} workflows</h1>
+    <h1>{{ title }}</h1>
     <p>
         This page lets you monitor <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workflows">workflows</a> started in the {{ workspace }} workspace.
     </p>

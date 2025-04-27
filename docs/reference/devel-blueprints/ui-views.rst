@@ -63,7 +63,7 @@ They can currently be defined at a page-wide scope using the
 ``add_object_ui_shortcuts`` method.
 
 The ``debusine.web.views.ui_shortcuts`` module defines various factory methods
-to instantiate commonly used UI shortucts.
+to instantiate commonly used UI shortcuts.
 
 .. _`Bootstrap button groups`: https://getbootstrap.com/docs/5.0/components/button-group/
 

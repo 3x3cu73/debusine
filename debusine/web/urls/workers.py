@@ -21,4 +21,9 @@ urlpatterns = [
         views.WorkersListView.as_view(),
         name="list",
     ),
+    path(
+        "<str:name>/",
+        views.WorkerDetailView.as_view(),
+        name="detail",
+    ),
 ]

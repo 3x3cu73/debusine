@@ -58,10 +58,10 @@ workflow's internal collection for use by later tasks:
   upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * for each upload (or for the single merged upload, if merging):
 
-  * if ``key`` is provided: a :ref:`task-debsign` to have debusine sign the
+  * if ``key`` is provided: a :ref:`task-debsign` to have Debusine sign the
     upload with the given key
   * if ``key`` is not provided and ``require_signature`` is True: an
     :ref:`task-external-debsign` to wait until a user provides a signature,
-    which debusine will then include with the upload
+    which Debusine will then include with the upload
   * a :ref:`task-package-upload`, to upload the result to the given upload
     queue

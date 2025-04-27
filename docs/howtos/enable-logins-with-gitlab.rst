@@ -20,7 +20,7 @@ In your local settings:
 
 .. code-block:: python3
 
-    from debusine.project.utils import read_secret_key
+    from debusine.project.project_utils import read_secret_key
     from debusine.server.signon import providers
 
     SIGNON_PROVIDERS = [
@@ -62,7 +62,7 @@ Create the application in GitLab
       (note that https is required, and this cannot be deployed over plain http)
    4. Copy the Application ID and the Secret to your Debusine local settings
 
-Restart debusine
+Restart Debusine
 ~~~~~~~~~~~~~~~~
 
 When everything is set up, restart ``debusine-server``::

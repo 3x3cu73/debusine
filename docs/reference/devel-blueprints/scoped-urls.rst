@@ -3,7 +3,7 @@ Transitioning to scoped URLs
 ============================
 
 As part of implementing :ref:`permission checks <permission-management-blueprint>`,
-debusine is moving towards scoped URLs, and it requires a transition plan.
+Debusine is moving towards scoped URLs, and it requires a transition plan.
 
 
 Fallback scope introduced in migrations
@@ -12,7 +12,7 @@ Fallback scope introduced in migrations
 The database migration that introduces scopes for workspaces needs a fallback
 scope to assign existing workspaces, and it was decided to use ``debusine``.
 
-Existing instances of debusine that will undergo database migration will
+Existing instances of Debusine that will undergo database migration will
 therefore find everything under the ``debusine`` scope. This is unlikely to be
 what users need, so there needs to be a way to rename a scope after the
 migration.
@@ -37,7 +37,7 @@ need to be removed, as it will become a cause of ambiguity.
 Transitioning web URLs
 ======================
 
-Most debusine URLs are going to require a scope. For example,
+Most Debusine URLs are going to require a scope. For example,
 ``https://debusine.debian.net/workspace/`` will become
 ``https://debusine.debian.net/debian/workspace/``
 
