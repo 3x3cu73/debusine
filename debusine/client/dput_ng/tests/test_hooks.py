@@ -26,6 +26,7 @@ from debusine.client.dput_ng.tests.test_utils import (
     load_local_profile,
     mock_client_config,
 )
+from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 from debusine.test import TestCase
 from debusine.test.test_utils import create_work_request_response
@@ -178,3 +179,36 @@ class TestCreateWorkflow(TestCase):
                 task_data={"source_artifact": 42, "enable_piuparts": False},
             )
         )
+
+    def test_workflow_create_error(self) -> None:
+        """
+        Exceptions from ``workflow_create`` are wrapped in a HookException.
+
+        This is handled cleanly by the ``dput`` command line.
+        """
+        changes = Changes(string="Distribution: unstable\n")
+        profile = load_local_profile("debusine.debian.net")
+        profile["debusine_workspace"] = "base"
+        profile["debusine_artifact_ids"] = {"changes": 42}
+        error = DebusineError(
+            {
+                "title": "Something went wrong",
+                "detail": "Something went badly wrong",
+            }
+        )
+
+        with (
+            mock_client_config(
+                "https://debusine.example.net/api", "some-token"
+            ),
+            mock.patch(
+                "debusine.client.debusine.Debusine.workflow_create",
+                side_effect=error,
+            ),
+            self.assertRaises(HookException) as raised,
+        ):
+            create_workflow(changes, profile, FakeInterface())
+
+        self.assertIsInstance(raised.exception, HookException)
+        self.assertEqual(str(raised.exception), str(error))
+        self.assertEqual(raised.exception.__cause__, error)
