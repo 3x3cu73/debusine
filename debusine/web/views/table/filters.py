@@ -20,6 +20,8 @@ from django.forms import Form, modelform_factory
 from django.forms.boundfield import BoundField
 from django.http import QueryDict
 from django.template.context import Context
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
 from debusine.web.forms import ModelFormBase
 from debusine.web.views.base import Widget
@@ -32,7 +34,125 @@ if TYPE_CHECKING:
 M = TypeVar("M", bound=Model)
 
 
-class BoundFilter(Widget, Generic[M]):
+class FilterWidget(Widget):
+    """Base class for menu entry widgets."""
+
+    def __init__(self, filter_: "BoundFilter[Any]") -> None:
+        """Store a reference to the bound filter."""
+        self.filter = filter_
+
+
+class MenuEntry(FilterWidget):
+    """Standard menu entry, activating the filter form."""
+
+    def render(self, context: Context) -> str:  # noqa: U100
+        """Render the filter as widget."""
+        return format_html(
+            "<a class='dropdown-item'"
+            "data-bs-toggle='collapse'"
+            "href='#filters-form-{name}'"
+            "aria-expanded='false'"
+            "aria-controls='filters-form-{name}'>"
+            "{label}</a>",
+            name=self.filter.filter_prefix,
+            label=self.filter.label,
+        )
+
+
+class MenuEntryToggle(FilterWidget):
+    """Menu entry that toggles the filter value."""
+
+    def render(self, context: Context) -> str:  # noqa: U100
+        """Render the filter as widget."""
+        if self.filter.value:
+            url = self.filter.qs_remove
+        else:
+            url = self.filter.qs_with_value(True)
+        return format_html(
+            "<a class='dropdown-item{active}'"
+            "href='?{url}' {aria_current}>"
+            "{label}</a>",
+            url=url,
+            label=self.filter.label,
+            active=" active" if self.filter.value else "",
+            aria_current=(
+                SafeString(" aria-current='true'") if self.filter.value else ""
+            ),
+        )
+
+
+class FormEntry(FilterWidget):
+    """Render the input form for a filter."""
+
+    template_name: str
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Get context for widget rendering."""
+        return {"filter": self.filter}
+
+    def render(self, context: Context) -> str:
+        """Render the filter as widget."""
+        assert context.template is not None
+        template = context.template.engine.get_template(self.template_name)
+        with context.update(self.get_context_data()):
+            return template.render(context)
+
+
+class FormEntryText(FormEntry):
+    """Render the input field for a FilterText."""
+
+    template_name = "web/_table_filter_text.html"
+
+
+class FormEntrySelectOne(FormEntry):
+    """Render the input field for a FilterSelectOne."""
+
+    template_name = "web/_table_filter_select_one.html"
+
+
+class FormEntryField(FormEntry):
+    """Render the input field for a FilterField."""
+
+    template_name = "web/_table_filter_form_field.html"
+
+
+class ActiveEntry(FilterWidget):
+    """Render the badge representing the active filter."""
+
+    def render(self, context: Context) -> str:  # noqa: U100
+        """Render the filter as widget."""
+        return format_html(
+            "<span class='btn btn-sm text-bg-secondary'>"
+            "<a class='text-bg-secondary text-decoration-none'"
+            " data-bs-toggle='collapse' href='#filters-form-{name}'"
+            " aria-expanded='false'"
+            " aria-controls='filters-form-{name}'>"
+            "{label}: {value}</a>"
+            "<a href='?{url}' class='ms-1' title='remove filter'>"
+            "<i class='bi bi-x-circle text-bg-secondary'></i>"
+            "</a>"
+            "</span>",
+            name=self.filter.filter_prefix,
+            url=self.filter.qs_remove,
+            label=self.filter.label,
+            value=self.filter.format_value(),
+        )
+
+
+class ActiveEntryToggle(FilterWidget):
+    """Render the badge representing an active toggle filter."""
+
+    def render(self, context: Context) -> str:  # noqa: U100
+        """Render the filter as widget."""
+        return format_html(
+            "<a class='btn btn-sm text-bg-secondary' href='?{url}'>"
+            "{label} <i class='bi bi-x-circle'></i></a>",
+            url=self.filter.qs_remove,
+            label=self.filter.label,
+        )
+
+
+class BoundFilter(Generic[M]):
     """A Filter bound to a table."""
 
     def __init__(
@@ -74,6 +194,47 @@ class BoundFilter(Widget, Generic[M]):
         """Check if the filter is active."""
         return bool(self.value)
 
+    def format_value(self) -> str:
+        """Return a pretty printed value."""
+        match value := self.value:
+            case None:
+                return ""
+            case str():
+                return value
+            case Collection():
+                return ", ".join(value)
+            case _:
+                return str(value)
+
+    def value_for_querystring(self, value: Any) -> list[str]:
+        """
+        Convert the current value to a list of strings for use in a querystring.
+
+        Return an empty list if the given value means the filter is disabled.
+        """
+        match value:
+            case True:
+                return ["1"]
+            case None | False:
+                return []
+            case str():
+                return [value]
+            case Collection():
+                return [str(v) for v in value]
+            case _:
+                return [str(value)]
+
+    def qs_with_value(self, value: Any) -> str:
+        """Get a query string setting the field value to a given value."""
+        base_args = QueryDict(mutable=True)
+        for key, values in self.filters.table.request.GET.lists():
+            if key.startswith(self.filter_prefix):
+                continue
+            base_args.setlist(key, values)
+        if v := self.value_for_querystring(value):
+            base_args.setlist(self.filter_prefix, v)
+        return base_args.urlencode()
+
     @cached_property
     def qs_remove(self) -> str:
         """Query string that can be used to remove this filter."""
@@ -95,18 +256,6 @@ class BoundFilter(Widget, Generic[M]):
                 base_arglist.append((key, value))
         return base_arglist
 
-    def format_value(self) -> str:
-        """Return a pretty printed value."""
-        match self.value:
-            case None:
-                return ""
-            case str():
-                return self.value
-            case Collection():
-                return ", ".join(self.value)
-            case _:
-                return str(self.value)
-
     def add_option(
         self,
         name: str,  # noqa: U100
@@ -123,21 +272,22 @@ class BoundFilter(Widget, Generic[M]):
         """Filter the queryset."""
         return self.filter.filter_queryset(queryset, self.value)
 
-    def get_context_data(self) -> dict[str, Any]:
-        """Get context for widget rendering."""
-        ctx = {
-            "filter": self,
-        }
-        return ctx
+    @cached_property
+    def active_entry(self) -> FilterWidget:
+        """Return the label to use to show the active filter."""
+        return self.filter.active_entry(self)
 
-    def render(self, context: Context) -> str:
-        """Render the filter as widget."""
-        assert context.template is not None
-        template = context.template.engine.get_template(
-            self.filter.template_name
-        )
-        with context.update(self.get_context_data()):
-            return template.render(context)
+    @cached_property
+    def menu_entry(self) -> FilterWidget:
+        """Return the widget to render our entry in the filter menu."""
+        return self.filter.menu_entry(self)
+
+    @cached_property
+    def form(self) -> FilterWidget | None:
+        """Return the widget to render the filter input form, if available."""
+        if not self.filter.form_entry:
+            return None
+        return self.filter.form_entry(self)
 
 
 class Filter(Attribute, abc.ABC):
@@ -145,8 +295,10 @@ class Filter(Attribute, abc.ABC):
 
     label: str
     icon: str | None
-    template_name: str
     bound_class: type[BoundFilter[Any]] = BoundFilter[Any]
+    menu_entry: type[FilterWidget] = MenuEntry
+    form_entry: type[FilterWidget] | None = None
+    active_entry: type[FilterWidget] = ActiveEntry
 
     def __init__(
         self,
@@ -154,18 +306,15 @@ class Filter(Attribute, abc.ABC):
         *,
         name: str | None = None,
         icon: str | None = None,
-        template_name: str | None = None,
     ) -> None:
         """Store filter definition."""
         super().__init__(name=name)
         self.label = label
         self.icon = icon
-        if template_name is not None:
-            self.template_name = template_name
 
     @abc.abstractmethod
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter the queryset using the given filter value."""
 
@@ -173,7 +322,7 @@ class Filter(Attribute, abc.ABC):
 class FilterText(Filter):
     """A filter with a text field."""
 
-    template_name = "web/_table_filter_text.html"
+    form_entry = FormEntryText
     placeholder: str | None
 
     def __init__(
@@ -183,7 +332,6 @@ class FilterText(Filter):
         q_field: str | None = None,
         placeholder: str | None = None,
         icon: str | None = None,
-        template_name: str | None = None,
     ) -> None:
         """
         Store filter definition.
@@ -192,7 +340,7 @@ class FilterText(Filter):
                         Defaults to ``"{self.name}__contains"``
         :param placeholder: Placeholder string to show in the text field
         """
-        super().__init__(label, icon=icon, template_name=template_name)
+        super().__init__(label, icon=icon)
         self._q_field = q_field
         self.placeholder = placeholder
 
@@ -202,10 +350,40 @@ class FilterText(Filter):
         return self._q_field or f"{self.name}__contains"
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         return queryset.filter(**{self.q_field: value})
+
+
+class FilterToggle(Filter):
+    """A filter that can be toggled on or off."""
+
+    menu_entry: type[FilterWidget] = MenuEntryToggle
+    active_entry: type[FilterWidget] = ActiveEntryToggle
+
+    def __init__(
+        self,
+        label: str,
+        *,
+        q: Q,
+        icon: str | None = None,
+    ) -> None:
+        """
+        Store filter definition.
+
+        :param q: Q expression to use for filtering
+        """
+        super().__init__(label, icon=icon)
+        self.q = q
+
+    def filter_queryset(
+        self, queryset: QuerySet[M, M], value: Any
+    ) -> QuerySet[M, M]:
+        """Filter a queryset."""
+        if not value:
+            return queryset
+        return queryset.filter(self.q)
 
 
 class SelectOption(NamedTuple):
@@ -253,7 +431,7 @@ class FilterSelectOne(Filter):
     """Filter selecting one item among a finite set."""
 
     bound_class = BoundFilterSelectOne
-    template_name = "web/_table_filter_select_one.html"
+    form_entry = FormEntrySelectOne
 
     #: Options to select from
     options: Collection[SelectOption]
@@ -263,7 +441,6 @@ class FilterSelectOne(Filter):
         label: str,
         *,
         icon: str | None = None,
-        template_name: str | None = None,
         options: Collection[SelectOption] = (),
     ) -> None:
         """
@@ -272,11 +449,11 @@ class FilterSelectOne(Filter):
         :param options: Collection of ``SelectOption`` elements describing the
                         options the user can choose from. Defaults to empty.
         """
-        super().__init__(label, icon=icon, template_name=template_name)
+        super().__init__(label, icon=icon)
         self.options = options
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str  # noqa: U100
+        self, queryset: QuerySet[M, M], value: Any  # noqa: U100
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         raise ImproperlyConfigured(
@@ -292,6 +469,31 @@ class BoundFilterField(BoundFilter[M]):
     def value(self) -> Any:
         """Return the current value for the filter."""
         return self.filters.form.cleaned_data.get(self.name)
+
+    def format_value(self) -> str:
+        """Return a pretty printed value."""
+        if self.value is None:
+            return ""
+
+        # If we are using a choice field, get its display value
+        if choices := getattr(self.form_field.field, "choices", None):
+            values: Collection[str] = (
+                [self.value] if isinstance(self.value, str) else self.value
+            )
+            labels: list[str] = []
+            for k, v in choices:
+                if isinstance(v, (list, tuple)):
+                    # This is an optgroup, so look inside the group for options
+                    for k2, v2 in v:
+                        if k2 in values:
+                            labels.append(v2)
+                else:
+                    if k in values:
+                        labels.append(v)
+            if labels:
+                return ", ".join(labels)
+
+        return super().format_value()
 
     @cached_property
     def form_field(self) -> BoundField:
@@ -321,17 +523,16 @@ class FilterField(Filter):
     """Table filter using a Django form field."""
 
     bound_class = BoundFilterField
-    template_name = "web/_table_filter_form_field.html"
+    form_entry = FormEntryField
 
     def __init__(
         self,
         label: str = "",
         icon: str | None = None,
-        template_name: str | None = None,
         q_field: str | None = None,
     ) -> None:
         """Store filter definition."""
-        super().__init__(label, icon=icon, template_name=template_name)
+        super().__init__(label, icon=icon)
         self._q_field = q_field
 
     @cached_property
@@ -340,7 +541,7 @@ class FilterField(Filter):
         return self._q_field or f"{self.name}__contains"
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: str
+        self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         return queryset.filter(**{self.q_field: value})

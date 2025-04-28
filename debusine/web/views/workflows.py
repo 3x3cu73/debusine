@@ -8,15 +8,14 @@
 # contained in the LICENSE file.
 
 """debusine workflows views."""
-from typing import Any, cast
+from typing import cast
 
-from django.db.models import Q, QuerySet
+from django.db.models import QuerySet
 
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.tasks.models import TaskTypes
-from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.base import ListViewBase, WorkspaceView
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import WorkflowTable
@@ -33,8 +32,6 @@ class WorkflowsListView(
     context_object_name = "workflow_list"
     paginate_by = 50
 
-    form: WorkflowFilterForm
-
     def get_title(self) -> str:
         """Return the page title."""
         return f"{context.require_workspace().name} workflows"
@@ -46,57 +43,7 @@ class WorkflowsListView(
             .in_current_workspace()
             .can_display(context.user)
         )
-
         queryset = queryset.filter(
             task_type=TaskTypes.WORKFLOW, parent__isnull=True
         )
-
-        # Apply filters from the form if present
-        self.form = WorkflowFilterForm(self.request.GET)
-
-        if self.form.is_valid():
-            if task_names := self.form.cleaned_data.get("workflow_templates"):
-                queryset = queryset.filter(
-                    workflow_data_json__workflow_template_name__in=task_names
-                )
-
-            if statuses := self.form.cleaned_data.get("statuses"):
-                q_objects = Q()
-
-                for status in statuses:
-                    if status == "running__any":
-                        q_objects |= Q(status=WorkRequest.Statuses.RUNNING)
-                    elif status.startswith("running__"):
-                        q_objects |= Q(
-                            workflow_runtime_status=status[len("running__") :]
-                        )
-                    else:
-                        q_objects |= Q(status=status)
-
-                queryset = queryset.filter(q_objects)
-
-            if results := self.form.cleaned_data.get("results"):
-                queryset = queryset.filter(result__in=results)
-
-            if started_by := self.form.cleaned_data.get("started_by"):
-                queryset = queryset.filter(created_by__username__in=started_by)
-
-            if self.form.cleaned_data.get("with_failed_work_requests"):
-                # This filter calls workflow_work_requests_failure
-                # for all the workflows. This might need to be changed
-                # (cached in the DB?)
-                work_requests_ids_relevant = []
-
-                for work_request in queryset:
-                    if work_request.workflow_work_requests_failure > 0:
-                        work_requests_ids_relevant.append(work_request.id)
-
-                queryset = queryset.filter(id__in=work_requests_ids_relevant)
-
         return queryset
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Add the form to the context."""
-        context = super().get_context_data(**kwargs)
-        context["filter_form"] = self.form
-        return context
