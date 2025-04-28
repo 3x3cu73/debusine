@@ -339,7 +339,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 ArtifactCategory.BINARY_PACKAGE,
                 f"{self.data.prefix}signing-template-{architecture}-"
                 f"{binary_package_name}",
-                data={"architecture": architecture},
+                data={
+                    "architecture": architecture,
+                    "binary_package_name": binary_package_name,
+                },
                 artifact_filters={
                     "data__deb_fields__Package": binary_package_name
                 },

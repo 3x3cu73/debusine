@@ -79,10 +79,6 @@ class WorkflowRunError(Exception):
         self.code = code
 
 
-class ArtifactHasNoArchitecture(Exception):
-    """Raised if it's not possible to determine the artifact's architecture."""
-
-
 class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.

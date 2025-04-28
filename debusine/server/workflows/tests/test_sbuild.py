@@ -727,7 +727,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
                 "collection": "internal@collections",
                 "name_template": "signing-template-amd64-hello-unsigned",
-                "variables": {"architecture": "amd64"},
+                "variables": {
+                    "architecture": "amd64",
+                    "binary_package_name": "hello-unsigned",
+                },
             },
             child.event_reactions_json["on_success"],
         )

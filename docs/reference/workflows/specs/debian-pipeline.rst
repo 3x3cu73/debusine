@@ -105,10 +105,11 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     source with the upload
   * ``upload_include_binaries`` (boolean, defaults to True): include
     binaries with the upload
-  * ``upload_merge_uploads`` (boolean, defaults to True): if True, merge
-    the uploads and create a single PackageUpload task to upload them all
-    together; if False, create a separate PackageUpload task for each
-    upload
+  * ``upload_merge_uploads`` (boolean, defaults to True): if True, merge the
+    uploads for each source package and its binaries that are being
+    uploaded, and create one PackageUpload task per source package to upload
+    them all together; if False, create a separate PackageUpload task for
+    each source and binary upload
   * ``upload_since_version`` (string, optional): if ``source_artifact`` is a
     ``debian:source-package``, include changelog information from all
     versions strictly later than this version in the ``.changes`` file; the
@@ -179,12 +180,22 @@ based on its own task data:
   * ``sbuild_backend``: ``{sbuild_backend}``
 
 * if ``enable_upload`` is set, a :ref:`package_upload sub-workflow
-  <workflow-package-upload>` configured to require a signature from the
-  developer, with task data:
+  <workflow-package-upload>` for each source package being uploaded (at
+  least the top-level ``source_artifact``, but also each assembled signed
+  source package from the :ref:`make_signed_source sub-workflow
+  <workflow-make-signed-source>` if one exists), configured to require a
+  signature from the developer, with task data:
 
-  * ``source_artifact``: ``{source_artifact}`` (left unset if ``upload_include_source`` is False)
-  * ``binary_artifacts``: ``internal@collections/name:build-{architecture}``,
-    for each available architecture
+  * ``source_artifact``: the source artifact to upload (or unset if this
+    upload is for the top-level source artifact and
+    ``upload_include_source`` is False)
+  * ``binary_artifacts``:
+    ``internal@collections/name:{prefix}build-{architecture}``, for each
+    available architecture (or empty if ``upload_include_binaries`` is
+    False), where ``prefix`` is empty if this upload is for the top-level
+    source artifact or
+    ``signed-source-{architecture}-{binary_package_name}|`` if this upload
+    is for an assembled signed source package
   * ``merge_uploads``: ``{upload_merge_uploads}``
   * ``since_version``: ``{upload_since_version}``
   * ``target_distribution``: ``{upload_target_distribution}``
