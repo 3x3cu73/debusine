@@ -19,10 +19,10 @@ from django.http import HttpRequest
 
 from debusine.utils import extract_generic_type_arguments
 from debusine.web.forms import ModelFormBase
-from debusine.web.views.table.columns import BoundColumn, Column
+from debusine.web.views.table.columns import BoundColumn, Column, Columns
 from debusine.web.views.table.declarative import Attribute
 from debusine.web.views.table.filters import Filter, Filters
-from debusine.web.views.table.ordering import BoundSort
+from debusine.web.views.table.ordering import Ordering, TableOrderings
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -45,6 +45,10 @@ class Table(Generic[M]):
     #: collected by __init_subclass__
     column_definitions: ClassVar[dict[str, Column]]
 
+    #: Orderings declaratively defined in subclass definitions,
+    #: collected by __init_subclass__
+    ordering_definitions: ClassVar[dict[str, Ordering]]
+
     #: Filters declaratively defined in subclass definitions,
     #: collected by __init_subclass__
     filter_definitions: ClassVar[dict[str, Filter]]
@@ -53,7 +57,7 @@ class Table(Generic[M]):
     filter_form_class: type[Form] | type[ModelFormBase[M]] | None = None
 
     #: Default sorting for the table
-    default_column: str
+    default_order: str
 
     #: Template name to use to render the table as a widget
     template_name: str | None = None
@@ -130,6 +134,11 @@ class Table(Generic[M]):
             "filter_definitions",
             prefix="filter_",
         )
+        cls._collect_declarative(
+            Ordering,
+            "ordering_definitions",
+            prefix="ordering_",
+        )
 
     def __init__(
         self,
@@ -137,7 +146,7 @@ class Table(Generic[M]):
         object_list: "_SupportsPagination[M]",
         *,
         prefix: str = "",
-        default_column: str | None = None,
+        default_order: str | None = None,
     ) -> None:
         """
         Build the table definition.
@@ -147,7 +156,7 @@ class Table(Generic[M]):
         :param prefix: the query string prefix for paginator arguments (set
                        this if you paginate multiple object lists in the same
                        page)
-        :param default_column: name of the default column to use for sorting.
+        :param default_order: name of the default column to use for sorting.
                                Prefix with '-' to make it descending. Use
                                ``colname.sortname`` to specify the sort option
                                by name.
@@ -167,18 +176,21 @@ class Table(Generic[M]):
         #: Query string argument prefix
         self.prefix = f"{prefix}-" if prefix else ""
 
+        # Override definition default with user-provided column name
+        if default_order is not None:
+            self.default_order = default_order
+
         #: Column definitions
-        self.columns: dict[str, BoundColumn[M]] = {}
+        self.columns: Columns[M] = Columns(self)
 
         #: Filters
         self.filters: Filters[M] = Filters(self)
 
+        #: Orderings
+        self.orderings: TableOrderings[M] = TableOrderings(self)
+
         # Allow subclasses to programmatically add to the table definition
         self.init()
-
-        # Override definition default with user-provided column name
-        if default_column is not None:
-            self.default_column = default_column
 
         self._post_init()
 
@@ -191,58 +203,43 @@ class Table(Generic[M]):
         """
         # Instantiate declaratively defined columns
         for name, column in self.column_definitions.items():
-            self.columns[name] = BoundColumn(column, self)
+            self.add_column(name, column)
+
+        # Instantiate declaratively defined orderings
+        for name, ordering in self.ordering_definitions.items():
+            self.add_ordering(name, ordering)
+
+        # Instantiate declaratively defined filters
+        for filter_ in self.filter_definitions.values():
+            self.add_filter(filter_)
+
+    def add_column(self, name: str, column: Column) -> None:
+        """Add a column to the table."""
+        bc = self.columns.add(name, column)
+        if column.ordering:
+            column.ordering.name = name
+            added = self.orderings.add(column.name, column.ordering)
+            bc.orderings += added
+
+    def add_ordering(self, name: str, ordering: Ordering) -> None:
+        """Add an ordering to the table."""
+        self.orderings.add(name, ordering)
+
+    def add_filter(self, filter_: Filter) -> None:
+        """Add a filter to the table."""
+        self.filters.add(filter_)
 
     def _post_init(self) -> None:
         """Finish setting up after the table definition is complete."""
-        if getattr(self, "default_column", None) is None:
+        if (
+            self.orderings.options
+            and getattr(self, "default_order", None) is None
+        ):
             raise ImproperlyConfigured(
-                "default_column not set in class or constructor arguments,"
-                " and not set in init()"
+                "table is sortable,"
+                " but default_order not set in class or constructor arguments"
             )
-
-        if order := self.request.GET.get(f"{self.prefix}order"):
-            col, sort = self._resolve_order(order)
-            if col is not None and sort is not None:
-                assert col.ordering is not None
-                sort.active = True
-                col.ordering.current = sort
-                self.current_column = col
-                return
-
-        col, sort = self._resolve_order(self.default_column)
-        if col is not None and sort is not None:
-            assert col.ordering is not None
-            sort.active = True
-            col.ordering.current = sort
-            self.current_column = col
-            return
-
-        raise ImproperlyConfigured(
-            f"default_column {self.default_column!r}"
-            " does not match available columns and sort types"
-        )
-
-    def _resolve_order(
-        self, order: str
-    ) -> tuple[BoundColumn[M], BoundSort[M]] | tuple[None, None]:
-        """Resolve an order string from query string or default_column."""
-        if order.startswith("-"):
-            if col := self.columns.get(order[1:]):
-                if col.ordering and (sort := col.ordering.options.get("desc")):
-                    return col, sort
-        elif "." not in order:
-            if col := self.columns.get(order):
-                if col.ordering:
-                    return col, next(iter(col.ordering.options.values()))
-        else:
-            colname, sortname = order.split(".", 1)
-            if col := self.columns.get(colname):
-                if col.ordering and (
-                    sort := col.ordering.options.get(sortname)
-                ):
-                    return col, sort
-        return None, None
+        self.orderings.finalize()
 
     def get_paginator(
         self,
@@ -265,4 +262,7 @@ class Table(Generic[M]):
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
         queryset = self.filters.filter_queryset(self.queryset)
-        return self.current_column.order_queryset(queryset)
+        if self.orderings.options:
+            return self.orderings.order_queryset(queryset)
+        else:
+            return queryset

@@ -31,7 +31,7 @@ class PageNavigationTests(TableTestCase):
     def get_table_class(self) -> type[Table[User]]:
         class _Table(Table[User]):
             user = Column("User", ordering="username")
-            default_column = "user"
+            default_order = "user"
 
         return _Table
 

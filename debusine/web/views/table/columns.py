@@ -9,20 +9,24 @@
 
 """Table column definition and rendering."""
 
+from collections.abc import Iterator
+from functools import cached_property
 from typing import Any, Generic, TYPE_CHECKING, TypeVar
 
-from django.db.models import Model, QuerySet
+from django.db.models import Model
 from django.template.context import Context
+from django.utils.safestring import SafeString
 
 from debusine.web.views.base import Widget
 from debusine.web.views.table.declarative import Attribute
 from debusine.web.views.table.ordering import (
-    BoundOrdering,
     DateTimeOrdering,
     NumberOrdering,
     OrderBys,
     Ordering,
     StringOrdering,
+    TableOrdering,
+    render_sort_icon,
 )
 
 if TYPE_CHECKING:
@@ -93,9 +97,7 @@ class BoundColumn(Widget, Generic[M]):
         self.column = column
         self.table = table
         #: Available sort options
-        self.ordering: BoundOrdering[M] | None = None
-        if column.ordering:
-            self.ordering = BoundOrdering(column.ordering, self)
+        self.orderings: list[TableOrdering[M]] = []
 
     def __str__(self) -> str:
         """Return the column name."""
@@ -115,18 +117,14 @@ class BoundColumn(Widget, Generic[M]):
         """Return the column title."""
         return self.column.title
 
-    def order_queryset(self, queryset: QuerySet[M, M]) -> QuerySet[M, M]:
-        """Order a queryset."""
-        if self.ordering is None:
-            return queryset
-        return self.ordering.order_queryset(queryset)
+    @cached_property
+    def sort_icon(self) -> SafeString:
+        """Return the sort icon for the table header."""
+        return render_sort_icon(self.orderings)
 
     def get_context_data(self) -> dict[str, Any]:
         """Return context for rendering."""
-        ctx: dict[str, Any] = {"column": self}
-        if self.ordering:
-            ctx["sort_icon"] = self.ordering.get_sort_icon()
-        return ctx
+        return {"column": self}
 
     def render(self, context: Context) -> str:
         """Render the column header."""
@@ -136,3 +134,26 @@ class BoundColumn(Widget, Generic[M]):
         )
         with context.update(self.get_context_data()):
             return template.render(context)
+
+
+class Columns(Generic[M]):
+    """All columns for a table."""
+
+    def __init__(self, table: "Table[M]"):
+        """Columns for a table."""
+        self.table = table
+        self.columns: dict[str, BoundColumn[M]] = {}
+
+    def add(self, name: str, column: Column) -> BoundColumn[M]:
+        """Add a column definition."""
+        bc: BoundColumn[M] = BoundColumn(column, self.table)
+        self.columns[name] = bc
+        return bc
+
+    def __getitem__(self, name: str) -> BoundColumn[M]:
+        """Get a filter by name."""
+        return self.columns[name]
+
+    def __iter__(self) -> Iterator[BoundColumn[M]]:
+        """Iterate all columns."""
+        return iter(self.columns.values())
