@@ -9,10 +9,14 @@
 
 """Tests for debusine.tests.base.TestCase."""
 
+import contextlib
+import io
 import logging
 import os
+import re
 from configparser import ConfigParser
 from datetime import datetime, timezone
+from unittest import mock
 
 import lxml
 import requests
@@ -233,20 +237,79 @@ class TestCaseTests(TestCase):
                 logging.warning('Unrelated message')
                 raise SystemExit(3)
 
+    def test_dump_html(self) -> None:
+        """Test dumping HTML to stdout."""
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.dump_html("<test>")
+        self.assertEqual(stdout.getvalue().splitlines(), ["001 <test>"])
+
+    def test_dump_html_with_title(self) -> None:
+        """Test dumping HTML to stdout, with title."""
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.dump_html("<test>", title="title")
+        self.assertEqual(
+            stdout.getvalue().splitlines(), ["", "    title", "", "001 <test>"]
+        )
+
+    def test_dump_element(self) -> None:
+        """Test dumping an element to stdout."""
+        content = b"<!DOCTYPE html><html></html>"
+        tree = self.assertHTMLValid(content)
+
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.dump_element(tree, title="title")
+            stdout.getvalue().splitlines(), ["", "    title", "", "001 <html/>"]
+
+    def test_dump_element_with_title(self) -> None:
+        """Test dumping HTML to stdout, with title."""
+        content = b"<!DOCTYPE html><html></html>"
+        tree = self.assertHTMLValid(content)
+
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.dump_element(tree)
+        self.assertEqual(stdout.getvalue().splitlines(), ["001 <html/>"])
+
     def test_invalid_html(self) -> None:
         """Test warnings on invalid HTML."""
-        content = b"<!DOCTYPE html><html><does-not-exist></html>"
-        with self.assertRaisesRegex(
-            AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
-        ):
-            self.assertHTMLValid(content)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            content = b"<!DOCTYPE html><html><does-not-exist></html>"
+            with self.assertRaisesRegex(
+                AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+            ):
+                self.assertHTMLValid(content)
 
-        content = b"<!DOCTYPE html><html"
-        with self.assertRaisesRegex(
-            AssertionError,
-            r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
-        ):
-            self.assertHTMLValid(content)
+            content = b"<!DOCTYPE html><html"
+            with self.assertRaisesRegex(
+                AssertionError,
+                r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
+            ):
+                self.assertHTMLValid(content)
+
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_invalid_html_dump_on_error(self) -> None:
+        """Test warnings on invalid HTML with dump_on_error."""
+        content = b"<!DOCTYPE html><html>\n<does-not-exist>\n</html>"
+
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            with self.assertRaisesRegex(
+                AssertionError, r"2:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+            ):
+                self.assertHTMLValid(content, dump_on_error=True)
+
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(lines[1], "    HTML parser errors")
+        self.assertEqual(lines[3], "001 <!DOCTYPE html><html>")
+        self.assertEqual(lines[4], "002 <does-not-exist>")
+        self.assertEqual(
+            lines[5], "  → HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+        )
 
     def test_assert_has_element(self) -> None:
         """Test that assertHasElement works as expected."""
@@ -261,6 +324,72 @@ class TestCaseTests(TestCase):
             AssertionError, "'//b' matched 2 elements instead of one"
         ):
             self.assertHasElement(tree, "//b")
+
+    def test_assert_has_element_dump_on_error(self) -> None:
+        """Test assertHasElement with dump_on_error."""
+        tree = lxml.objectify.fromstring("<p><b>this</b> is a <b>test</b></p>")
+
+        for xpath, message in (
+            ("//i", "'//i' not found in tree"),
+            ("//b", "'//b' matched 2 elements instead of one"),
+        ):
+            with self.subTest(xpath=xpath):
+                with mock.patch(
+                    "debusine.test.base.TestCase.dump_element"
+                ) as dump:
+                    with self.assertRaisesRegex(
+                        AssertionError, re.escape(message)
+                    ):
+                        self.assertHasElement(tree, xpath, dump_on_error=True)
+                dump.assert_called_with(tree, title=message)
+
+    def test_assertElementHasClass(self) -> None:
+        """Test assertElementHasClass."""
+        for html, message in (
+            ("<a></a>", "Element does not have a class attribute"),
+            ("<a class=''></a>", "'foo' not found in []"),
+            ("<a class='bar'></a>", "'foo' not found in ['bar']"),
+            ("<a class='foo'></a>", None),
+            ("<a class='foo bar'></a>", None),
+            ("<a class='bar foo'></a>", None),
+        ):
+            with self.subTest(html=html):
+                tree = self.assertHTMLValid(html)
+                el = self.assertHasElement(tree, "body/a")
+                if message is None:
+                    self.assertElementHasClass(el, "foo")
+                else:
+                    with self.assertRaisesRegex(
+                        AssertionError, re.escape(message)
+                    ):
+                        self.assertElementHasClass(el, "foo")
+
+    def test_assertElementHasNoClass(self) -> None:
+        """Test assertElementHasClass."""
+        for html, message in (
+            ("<a></a>", None),
+            ("<a class=''></a>", None),
+            ("<a class='bar'></a>", None),
+            ("<a class='foo'></a>", "'foo' unexpectedly found in ['foo']"),
+            (
+                "<a class='bar foo'></a>",
+                "'foo' unexpectedly found in ['bar', 'foo']",
+            ),
+            (
+                "<a class='bar foo bar'></a>",
+                "'foo' unexpectedly found in ['bar', 'foo', 'bar']",
+            ),
+        ):
+            with self.subTest(html=html):
+                tree = self.assertHTMLValid(html)
+                el = self.assertHasElement(tree, "body/a")
+                if message is None:
+                    self.assertElementHasNoClass(el, "foo")
+                else:
+                    with self.assertRaisesRegex(
+                        AssertionError, re.escape(message)
+                    ):
+                        self.assertElementHasNoClass(el, "foo")
 
     def test_assertDatetimeContentEqual(self) -> None:
         """Test :py:meth:`assertDatetimeContentEqual`."""

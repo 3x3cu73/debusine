@@ -18,6 +18,7 @@ import shutil
 import tempfile
 import textwrap
 import unittest
+from collections import defaultdict
 from collections.abc import Generator
 from configparser import ConfigParser
 from datetime import datetime, timezone
@@ -444,8 +445,77 @@ class TestCase(unittest.TestCase):
             errors.append(f"{error.line}:{error.type_name}:{error.message}")
         return errors
 
+    def dump_html(
+        self,
+        content: str,
+        *,
+        title: str | None = None,
+        parser: lxml.etree.HTMLParser | None = None,
+    ) -> None:
+        """
+        Dump HTML on standard output.
+
+        :param content: HTML string to dump
+        :param title: optional title text to write before the dump
+        :param parser: optional parser instance that parsed the HTML, to use to
+                       annotate code with parser errors
+        """
+        from rich.console import Console
+        from rich.syntax import Syntax
+
+        console = Console()
+        if title is not None:
+            console.print("")
+            console.print(
+                f"    {title}",
+                markup=False,
+                highlight=False,
+                style="bold bright_red",
+            )
+            console.print("")
+
+        errors_by_line: dict[int, list[str]] | None = None
+        if parser:
+            errors_by_line = defaultdict(list)
+            for e in parser.error_log:
+                errors_by_line[e.line].append(f"{e.type_name}:{e.message}")
+        else:
+            errors_by_line = {}
+
+        syntax = Syntax(content, "html", line_numbers=True)
+        text = syntax.highlight(content)
+        for lineno, line in enumerate(text.split(), start=1):
+            console.print(
+                f"{lineno:03d}", end=" ", style="bright_black", highlight=False
+            )
+            console.print(line)
+            if line_errors := errors_by_line.get(lineno):
+                for error in line_errors:
+                    console.print(
+                        f"  → {error}",
+                        style="red",
+                        markup=False,
+                        highlight=False,
+                    )
+
+    def dump_element(
+        self,
+        element: lxml.objectify.ObjectifiedElement,
+        *,
+        title: str | None = None,
+    ) -> None:
+        """
+        Dump a LXML element on standard output.
+
+        :param element: element to dump
+        :param title: optional title text to write before the dump
+        """
+        self.dump_html(lxml.etree.tostring(element).decode(), title=title)
+
     def assertHTMLValid(
-        self, content: str | bytes
+        self,
+        content: str | bytes,
+        dump_on_error: bool = False,
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Parse the response contents as HTML and checks contents.
@@ -469,6 +539,13 @@ class TestCase(unittest.TestCase):
         with io.BytesIO(content) as fd:
             tree = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
+
+        # Dump source with errors if requested
+        if errors and dump_on_error:
+            self.dump_html(
+                content.decode(), parser=parser, title="HTML parser errors"
+            )
+
         self.assertEqual(errors, [])
 
         # Assert that no "debusine-widget-error" is displayed. It appears
@@ -480,7 +557,10 @@ class TestCase(unittest.TestCase):
         return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
 
     def assertHasElement(
-        self, tree: lxml.objectify.ObjectifiedElement, xpath: str
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        xpath: str,
+        dump_on_error: bool = False,
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Ensure that the tree has strictly one matching element.
@@ -491,11 +571,34 @@ class TestCase(unittest.TestCase):
         """
         el = tree.xpath(xpath)
         if not el:
-            self.fail(f"{xpath!r} not found in tree")
+            message = f"{xpath!r} not found in tree"
+            if dump_on_error:
+                self.dump_element(tree, title=message)
+            self.fail(message)
         if len(el) > 1:
-            self.fail(f"{xpath!r} matched {len(el)} elements instead of one")
+            message = f"{xpath!r} matched {len(el)} elements instead of one"
+            if dump_on_error:
+                self.dump_element(tree, title=message)
+            self.fail(message)
         assert isinstance(el[0], lxml.objectify.ObjectifiedElement)
         return el[0]
+
+    def assertElementHasClass(
+        self, element: lxml.objectify.ObjectifiedElement, name: str
+    ) -> None:
+        """Ensure the element has the given class in the DOM."""
+        dom_class = element.get("class")
+        if dom_class is None:
+            self.fail("Element does not have a class attribute")
+        self.assertIn(name, dom_class.split())
+
+    def assertElementHasNoClass(
+        self, element: lxml.objectify.ObjectifiedElement, name: str
+    ) -> None:
+        """Ensure the element does not have the given class in the DOM."""
+        if (dom_class := element.get("class")) is None:
+            return
+        self.assertNotIn(name, dom_class.split())
 
     def get_node_text_normalized(
         self, node: lxml.objectify.ObjectifiedElement
