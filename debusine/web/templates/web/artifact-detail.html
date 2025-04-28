@@ -72,7 +72,7 @@
                     role="tab"
                     aria-controls="nav-metadata"
                     aria-selected="false">Metadata</button>
-            <button class="nav-link {% if not file and not file_list %}disabled{% endif %}"
+            <button class="nav-link {% if file_count == 0 %}disabled{% endif %}"
                     id="nav-files-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#nav-files"
@@ -80,10 +80,10 @@
                     role="tab"
                     aria-controls="nav-files"
                     aria-selected="false">
-                {% if file %}
-                    File
+                {% if file_count == 1 %}
+                    File (1)
                 {% else %}
-                    Files
+                    Files ({{ file_count }})
                 {% endif %}
             </button>
             <button class="nav-link {% if relation_count == 0 %}disabled{% endif %} "
@@ -124,9 +124,9 @@
              role="tabpanel"
              aria-labelledby="nav-files-tab"
              tabindex="0">
-            {% if file %}
+            {% if file_count == 1 %}
                 {% widget file %}
-            {% elif file_list %}
+            {% elif file_count > 1 %}
                 <table id="file-list" class="table table-sm">
                     <thead>
                         <tr>
@@ -158,6 +158,8 @@
                         {% endfor %}
                     </tbody>
                 </table>
+            {% else %}
+                No files.
             {% endif %}
         </div>
         <div class="tab-pane fade"
@@ -198,7 +200,7 @@
                     </tbody>
                 </table>
             {% else %}
-                <p>No relations</p>
+                <p>No relations.</p>
             {% endif %}
         </div>
     </div>
