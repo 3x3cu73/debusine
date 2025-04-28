@@ -84,9 +84,9 @@ GPT_FRONT_SIZE_KIB=1024
 FAT_OFFSET_KIB=$GPT_FRONT_SIZE_KIB
 #  * Main ext4 root partition. Compute as remaining size.
 EXT4_OFFSET_KIB=$((FAT_OFFSET_KIB + FAT_SIZE_KIB))
-TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB - GPT_BACK_SIZE_KIB))
 #  * GPT backup table in the back. Oversize to align.
 GPT_BACK_SIZE_KIB=1024
+TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB + GPT_BACK_SIZE_KIB))
 
 test "$EXT4_SIZE_KIB" -lt "$((1024*64))" &&
 	die "implausibly small disk size $TOT_SIZE_KIB"
@@ -208,7 +208,7 @@ set -- "$@" \
 	"--customize-hook=download '/usr/lib/systemd/boot/efi/linux$EFIARCH.efi.stub' '$WORKDIR/stub'" \
 	'--customize-hook=mount --bind "$1" "$1/mnt"' \
 	'--customize-hook=mount --bind "$1/mnt/mnt" "$1/mnt/dev"' \
-	'--customize-hook=rm "$1/usr/sbin/policy-rc.d"' \
+	'--customize-hook=rm -f "$1/usr/sbin/policy-rc.d"' \
 	'--customize-hook=/sbin/mkfs.ext4 -d "$1/mnt" -L '"'$ROOTLABEL' -E '$EXT4_OPTIONS' '$IMAGE' '${EXT4_SIZE_KIB}K'" \
 	'--customize-hook=umount --lazy "$1/mnt"'
 
