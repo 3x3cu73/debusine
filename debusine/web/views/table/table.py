@@ -176,6 +176,10 @@ class Table(Generic[M]):
         #: Query string argument prefix
         self.prefix = f"{prefix}-" if prefix else ""
 
+        #: ID for the table in the DOM
+        #: It also serves as a base for DOM IDs for all table elements
+        self.dom_id = f"table-{self.prefix}"
+
         # Override definition default with user-provided column name
         if default_order is not None:
             self.default_order = default_order

@@ -73,6 +73,11 @@ table {
 }
 
 
+div.table-filter-form-container
+{
+    width: 30rem;
+}
+
 form.table-filter-form .select2
 {
     flex-grow: 1;
