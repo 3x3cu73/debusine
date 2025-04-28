@@ -583,6 +583,23 @@ class TestCase(unittest.TestCase):
         assert isinstance(el[0], lxml.objectify.ObjectifiedElement)
         return el[0]
 
+    def assertElementHasClass(
+        self, element: lxml.objectify.ObjectifiedElement, name: str
+    ) -> None:
+        """Ensure the element has the given class in the DOM."""
+        dom_class = element.get("class")
+        if dom_class is None:
+            self.fail("Element does not have a class attribute")
+        self.assertIn(name, dom_class.split())
+
+    def assertElementHasNoClass(
+        self, element: lxml.objectify.ObjectifiedElement, name: str
+    ) -> None:
+        """Ensure the element does not have the given class in the DOM."""
+        if (dom_class := element.get("class")) is None:
+            return
+        self.assertNotIn(name, dom_class.split())
+
     def get_node_text_normalized(
         self, node: lxml.objectify.ObjectifiedElement
     ) -> str:

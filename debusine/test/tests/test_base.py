@@ -343,6 +343,54 @@ class TestCaseTests(TestCase):
                         self.assertHasElement(tree, xpath, dump_on_error=True)
                 dump.assert_called_with(tree, title=message)
 
+    def test_assertElementHasClass(self) -> None:
+        """Test assertElementHasClass."""
+        for html, message in (
+            ("<a></a>", "Element does not have a class attribute"),
+            ("<a class=''></a>", "'foo' not found in []"),
+            ("<a class='bar'></a>", "'foo' not found in ['bar']"),
+            ("<a class='foo'></a>", None),
+            ("<a class='foo bar'></a>", None),
+            ("<a class='bar foo'></a>", None),
+        ):
+            with self.subTest(html=html):
+                tree = self.assertHTMLValid(html)
+                el = self.assertHasElement(tree, "body/a")
+                if message is None:
+                    self.assertElementHasClass(el, "foo")
+                else:
+                    with self.assertRaisesRegex(
+                        AssertionError, re.escape(message)
+                    ):
+                        self.assertElementHasClass(el, "foo")
+
+    def test_assertElementHasNoClass(self) -> None:
+        """Test assertElementHasClass."""
+        for html, message in (
+            ("<a></a>", None),
+            ("<a class=''></a>", None),
+            ("<a class='bar'></a>", None),
+            ("<a class='foo'></a>", "'foo' unexpectedly found in ['foo']"),
+            (
+                "<a class='bar foo'></a>",
+                "'foo' unexpectedly found in ['bar', 'foo']",
+            ),
+            (
+                "<a class='bar foo bar'></a>",
+                "'foo' unexpectedly found in ['bar', 'foo', 'bar']",
+            ),
+        ):
+            with self.subTest(html=html):
+                tree = self.assertHTMLValid(html)
+                el = self.assertHasElement(tree, "body/a")
+                if message is None:
+                    self.assertElementHasNoClass(el, "foo")
+                else:
+                    with self.assertRaisesRegex(
+                        AssertionError, re.escape(message)
+                    ):
+                        self.assertElementHasNoClass(el, "foo")
+
     def test_assertDatetimeContentEqual(self) -> None:
         """Test :py:meth:`assertDatetimeContentEqual`."""
         tree = self.assertHTMLValid(
