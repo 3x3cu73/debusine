@@ -3,26 +3,24 @@
     {# Filtering and ordering container #}
     <div class="d-flex flex-grow-1 border">
         {# Filtering container #}
-        <div class="dropdown">
-            {# Filters menu #}
-            <button class="btn btn-light dropdown-toggle"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#{{ filters.dom_id }}-menu"
-                    aria-expanded="false">
-                <i class="bi bi-funnel" title="Add filter"></i>
-            </button>
-        </div>
+        {# Filters menu #}
+        <button class="btn btn-light dropdown-toggle debusine-dropdown-remote"
+                type="button"
+                data-bs-target="#{{ filters.dom_id }}-menu"
+                aria-expanded="false">
+            <i class="bi bi-funnel" title="Add filter"></i>
+        </button>
         <div class="d-flex flex-grow-1 align-items-center p-1 border-start">
             {# Active filters #}
             {% for f in filters.active %}
                 {% widget f.main_entry %}
             {% endfor %}
-            <div class="flex-grow-1 dropdown text-secondary"
-                 data-bs-toggle="collapse"
-                 data-bs-target="#{{ filters.dom_id }}-menu">
-                Filter results...
-                <ul class="dropdown-menu" id="{{ filters.dom_id }}-menu">
+            <div class="dropdown">
+                {# Dropdown anchor for filters menu #}
+                <div id="{{ filters.dom_id }}-menu"
+                     data-bs-toggle='dropdown'
+                     aria-expanded='false'></div>
+                <ul class="dropdown-menu">
                     <li>
                         <h6 class="dropdown-header">Add filter on field…</h6>
                     </li>
@@ -30,11 +28,13 @@
                         <li>{% widget f.menu_entry %}</li>
                     {% endfor %}
                 </ul>
-                {% for f in filters.inactive %}
-                    {# Hidden filter form dropdowns #}
-                    {% widget f.main_entry %}
-                {% endfor %}
             </div>
+            {% for f in filters.inactive %}
+                {# Hidden filter form dropdowns #}
+                {% widget f.main_entry %}
+            {% endfor %}
+            <div class="flex-grow-1 dropdown text-secondary debusine-dropdown-remote"
+                 data-bs-target="#{{ filters.dom_id }}-menu">Filter results...</div>
             {% if filters.active %}
                 <a class="text-decoration-none text-secondary"
                    href="?{{ filters.qs_clear_filters }}"
@@ -70,3 +70,7 @@
         </div>
     </div>
 </div>
+<script type="module">
+    import { setup_dropdown_remotes } from "debusine";
+    setup_dropdown_remotes();
+</script>

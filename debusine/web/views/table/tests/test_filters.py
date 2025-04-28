@@ -98,76 +98,8 @@ class MenuEntryToggleTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(a, "Label")
 
 
-class MainEntryFormTests(ViewTestMixin, TestCase):
+class MainEntryFormTests(TableTestCase, ViewTestMixin):
     """Base class for main entry tests for entries with forms."""
-
-    def mock_filter(self, value: Any = None) -> BoundFilter[Any]:
-        """Build a mock BoundFilter."""
-        res = mock.Mock()
-        res.filter_prefix = "fieldname"
-        res.label = "Label"
-        res.dom_id = "dom_id"
-        res.value = value
-        res.active = bool(value)
-        res.value_formatted = "Formatted Value" if value else None
-        res.qs_remove = "order=test"
-        return res
-
-    def assertDropdown(
-        self, dropdown: lxml.objectify.ObjectifiedElement, f: BoundFilter[Any]
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Check the general layout of the dropdown form.
-
-        :returns: the form element
-        """
-        btn_add = self.assertHasElement(dropdown, "button[@type='submit']")
-        self.assertEqual(btn_add.get("form"), f"{f.dom_id}-form")
-        self.assertTextContentEqual(btn_add, "Add filter")
-        btn_cancel = self.assertHasElement(
-            dropdown, "button[@data-bs-toggle='collapse']"
-        )
-        self.assertTextContentEqual(btn_cancel, "Cancel")
-
-        return dropdown.form[0]
-
-    def assertActive(
-        self, tree: lxml.objectify.ObjectifiedElement, f: BoundFilter[Any]
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Check that the widget is representing an active field.
-
-        :returns: the form element
-        """
-        main = self.assertHasElement(tree, "body/div")
-        self.assertEqual(len(main.div), 2)
-        active = main.div[0]
-        self.assertEqual(
-            active.get("aria-label"), f"Controls for active filter {f.label}"
-        )
-
-        el_open = self.assertHasElement(active, "button")
-        self.assertEqual(
-            el_open.get("data-bs-target"), f"#{f.dom_id}-form-dropdown"
-        )
-        self.assertTextContentEqual(el_open, f"{f.label}: {f.value_formatted}")
-
-        el_close = self.assertHasElement(active, "a")
-        self.assertEqual(el_close.get("href"), "?order=test")
-
-        return self.assertDropdown(main.div[1], f)
-
-
-class MainEntryFieldTests(MainEntryFormTests, TableTestCase):
-    """Tests for :py:class:`MainEntryField`."""
-
-    def get_table_class(self) -> type[Table[User]]:
-        class _Table(Table[User]):
-            user = Column("User", ordering="username")
-            filter_username = FilterField("Username")
-            default_order = "user"
-
-        return _Table
 
     def mock_filter(self, value: Any = None) -> BoundFilterField[Any]:
         """Build a mock BoundFilter."""
@@ -178,12 +110,84 @@ class MainEntryFieldTests(MainEntryFormTests, TableTestCase):
         table = self._table(qstring=qstring)
         return cast(BoundFilterField[Any], table.filters["username"])
 
+    def assertDropdownOpener(
+        self, opener: lxml.objectify.ObjectifiedElement, f: BoundFilter[Any]
+    ) -> None:
+        """Check the attributes of the dropdown opener."""
+        self.assertEqual(opener.get("id"), f"{f.dom_id}-form-dropdown")
+        self.assertEqual(opener.get("data-bs-toggle"), "dropdown")
+        self.assertEqual(opener.get("data-bs-auto-close"), "outside")
+
+    def assertDropdown(
+        self, dropdown: lxml.objectify.ObjectifiedElement, f: BoundFilter[Any]
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Check the general layout of the dropdown form.
+
+        :returns: the form element
+        """
+        btn_add = dropdown.button[0]
+        self.assertEqual(btn_add.get("type"), "submit")
+        self.assertEqual(btn_add.get("form"), f"{f.dom_id}-form")
+        self.assertTextContentEqual(btn_add, "Add filter")
+
+        btn_cancel = dropdown.button[1]
+        self.assertElementHasClass(btn_cancel, "debusine-dropdown-remote")
+        self.assertEqual(
+            btn_cancel.get("data-bs-target"),
+            f"#{f.filters.dom_id}-form-dropdown",
+        )
+        self.assertTextContentEqual(btn_cancel, "Cancel")
+
+        form = dropdown.form[0]
+        self.assertEqual(form.get("id"), f"{f.dom_id}-form")
+        self.assertEqual(form.get("method"), "get")
+        return form
+
+    def assertActive(
+        self, tree: lxml.objectify.ObjectifiedElement, f: BoundFilter[Any]
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Check that the widget is representing an active field.
+
+        :returns: the form element
+        """
+        main = self.assertHasElement(tree, "body/div")
+        buttongroup = self.assertHasElement(main, "div")
+        self.assertEqual(
+            buttongroup.get("aria-label"),
+            f"Controls for active filter {f.label}",
+        )
+
+        opener = self.assertHasElement(buttongroup, "button")
+        self.assertDropdownOpener(opener, f)
+        self.assertTextContentEqual(opener, f"{f.label}: {f.value_formatted}")
+
+        remover = self.assertHasElement(buttongroup, "a")
+        self.assertEqual(remover.get("href"), "?order=test")
+        self.assertEqual(remover.get("title"), "Remove filter")
+
+        dropdown = self.assertHasElement(buttongroup, "div")
+        return self.assertDropdown(dropdown, f)
+
+
+class MainEntryFieldTests(MainEntryFormTests):
+    """Tests for :py:class:`MainEntryField`."""
+
+    def get_table_class(self) -> type[Table[User]]:
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterField("Username")
+            default_order = "user"
+
+        return _Table
+
     def assertForm(
         self, f: BoundFilterField[Any], form: lxml.objectify.ObjectifiedElement
     ) -> None:
         """Check the form contents."""
         label = self.assertHasElement(form, "label")
-        self.assertTextContentEqual(label, "Username")
+        self.assertTextContentEqual(label, f.label)
         inp = self.assertHasElement(form, "input")
         self.assertEqual(inp.get("id"), f.form_field.id_for_label)
         self.assertEqual(inp.get("name"), f.filter_prefix)
@@ -203,22 +207,32 @@ class MainEntryFieldTests(MainEntryFormTests, TableTestCase):
         widget = MainEntryField(f)
         tree = self.assertHTMLValid(self.render_widget(widget))
         main = self.assertHasElement(tree, "body/div")
-        self.assertEqual(len(main.div), 1)
-        form = self.assertDropdown(main.div[0], f)
+        self.assertDropdownOpener(main.div[0], f)
+        form = self.assertDropdown(main.div[1], f)
         self.assertForm(f, form)
 
 
 class MainEntryTextTests(MainEntryFormTests):
     """Tests for :py:class:`MainEntryText`."""
 
+    def get_table_class(self) -> type[Table[User]]:
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterText("Username")
+            default_order = "user"
+
+        return _Table
+
     def assertForm(
         self, f: BoundFilter[Any], form: lxml.objectify.ObjectifiedElement
     ) -> None:
         """Check the form contents."""
         label = self.assertHasElement(form, "label")
-        self.assertTextContentEqual(label, "Label")
+        self.assertTextContentEqual(label, f.label)
         inp = self.assertHasElement(form, "input")
-        self.assertEqual(inp.get("id"), f"dom_id-formfield-{f.filter_prefix}")
+        self.assertEqual(
+            inp.get("id"), f"{f.dom_id}-formfield-{f.filter_prefix}"
+        )
         self.assertEqual(inp.get("name"), f.filter_prefix)
         self.assertEqual(
             inp.get("value"), f.value if f.value is not None else ""
@@ -238,22 +252,27 @@ class MainEntryTextTests(MainEntryFormTests):
         widget = MainEntryText(f)
         tree = self.assertHTMLValid(self.render_widget(widget))
         main = self.assertHasElement(tree, "body/div")
-        self.assertEqual(len(main.div), 1)
-        form = self.assertDropdown(main.div[0], f)
+        self.assertDropdownOpener(main.div[0], f)
+        form = self.assertDropdown(main.div[1], f)
         self.assertForm(f, form)
 
 
 class MainEntrySelectOneTests(MainEntryFormTests):
     """Tests for :py:class:`MainEntrySelectOne`."""
 
-    def mock_filter(self, value: Any = None) -> BoundFilterSelectOne[Any]:
-        """Build a mock BoundFilter."""
-        res = cast(BoundFilterSelectOne[Any], super().mock_filter(value))
-        res.options = {
-            "foo": SelectOption("foo", "Foo", Q(username="foo")),
-            "bar": SelectOption("bar", "Bar", Q(username="bar")),
-        }
-        return res
+    def get_table_class(self) -> type[Table[User]]:
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterSelectOne(
+                "Username",
+                options=(
+                    SelectOption("foo", "Foo", Q(username="foo")),
+                    SelectOption("bar", "Bar", Q(username="bar")),
+                ),
+            )
+            default_order = "user"
+
+        return _Table
 
     def assertForm(
         self,
@@ -263,15 +282,13 @@ class MainEntrySelectOneTests(MainEntryFormTests):
     ) -> None:
         """Check the form contents."""
         label = self.assertHasElement(form, "label")
-        self.assertTextContentEqual(label, "Label")
-
+        self.assertTextContentEqual(label, f.label)
         select = self.assertHasElement(form, "select")
         self.assertEqual(
-            select.get("id"), f"dom_id-formfield-{f.filter_prefix}"
+            select.get("id"), f"{f.dom_id}-formfield-{f.filter_prefix}"
         )
         self.assertEqual(select.get("name"), f.filter_prefix)
 
-        self.assertEqual(select.get("name"), "fieldname")
         self.assertEqual(select.option[0].get("value"), "foo")
         self.assertEqual(bool(select.option[0].get("selected")), active == 0)
         self.assertTextContentEqual(select.option[0], "Foo")
@@ -293,76 +310,32 @@ class MainEntrySelectOneTests(MainEntryFormTests):
         widget = MainEntrySelectOne(f)
         tree = self.assertHTMLValid(self.render_widget(widget))
         main = self.assertHasElement(tree, "body/div")
-        self.assertEqual(len(main.div), 1)
-        form = self.assertDropdown(main.div[0], f)
+        self.assertDropdownOpener(main.div[0], f)
+        form = self.assertDropdown(main.div[1], f)
         self.assertForm(f, form)
-
-
-#     def mock_filter(self, value: Any = None) -> BoundFilterSelectOne[Any]:
-#         """Build a mock BoundFilter."""
-#         res = cast(BoundFilterSelectOne[Any], super().mock_filter(value))
-#         res.options = {
-#             "foo": SelectOption("foo", "Foo", Q(username="foo")),
-#             "bar": SelectOption("bar", "Bar", Q(username="bar")),
-#         }
-#         return res
-#
-#     def assertForm(
-#         self,
-#         f: BoundFilter[Any],
-#         form: lxml.objectify.ObjectifiedElement,
-#         active: int | None = None,
-#     ) -> None:
-#         """Check the form contents."""
-#         label = self.assertHasElement(form, "label")
-#         self.assertTextContentEqual(label, "Label")
-#
-#         select = self.assertHasElement(form, "select")
-#         self.assertEqual(
-#             select.get("id"), f"dom_id-formfield-{f.filter_prefix}"
-#         )
-#         self.assertEqual(select.get("name"), f.filter_prefix)
-#
-#         self.assertEqual(select.get("name"), "fieldname")
-#         self.assertEqual(select.option[0].get("value"), "foo")
-#         self.assertEqual(bool(select.option[0].get("selected")), active == 0)
-#         self.assertTextContentEqual(select.option[0], "Foo")
-#         self.assertEqual(select.option[1].get("value"), "bar")
-#         self.assertEqual(bool(select.option[1].get("selected")), active == 1)
-#         self.assertTextContentEqual(select.option[1], "Bar")
-#
-#     def test_render_active(self) -> None:
-#         """Test :py:func:`render` with an active field."""
-#         f = self.mock_filter("foo")
-#         widget = MainEntrySelectOne(f)
-#         tree = self.assertHTMLValid(self.render_widget(widget))
-#         form = self.assertActive(tree)
-#         self.assertForm(f, form, active=0)
-#
-#     def test_render_inactive(self) -> None:
-#         """Test :py:func:`render` with an active field."""
-#         f = self.mock_filter()
-#         widget = MainEntrySelectOne(f)
-#         tree = self.assertHTMLValid(self.render_widget(widget))
-#         main = self.assertHasElement(tree, "body/div")
-#         self.assertEqual(len(main.div), 1)
-#         form = self.assertDropdown(main.div[0])
-#         self.assertForm(f, form)
 
 
 class MainEntryToggleTests(MainEntryFormTests):
     """Tests for :py:class:`MainEntryToggle`."""
 
+    def get_table_class(self) -> type[Table[User]]:
+        class _Table(Table[User]):
+            user = Column("User", ordering="username")
+            filter_username = FilterToggle("Username", q=Q(username="foo"))
+            default_order = "user"
+
+        return _Table
+
     def test_render_active(self) -> None:
         """Test :py:func:`render` with an active field."""
-        f = self.mock_filter("foo")
+        f = self.mock_filter(True)
         widget = MainEntryToggle(f)
         tree = self.assertHTMLValid(self.render_widget(widget))
         div = self.assertHasElement(tree, "body/div")
         self.assertEqual(
-            div.get("aria-label"), "Controls for active filter Label"
+            div.get("aria-label"), "Controls for active filter Username"
         )
-        self.assertTextContentEqual(div.span, "Label")
+        self.assertTextContentEqual(div.span, "Username")
 
         el_close = self.assertHasElement(div, "a")
         self.assertEqual(el_close.get("href"), "?order=test")
@@ -372,30 +345,6 @@ class MainEntryToggleTests(MainEntryFormTests):
         f = self.mock_filter()
         widget = MainEntryToggle(f)
         self.assertEqual(self.render_widget(widget).strip(), "")
-
-
-# class ActiveEntryTests(TestCase):
-#     """Tests for :py:class:`ActiveEntry`."""
-#
-#     def mock_filter(self, value: str) -> BoundFilter[Any]:
-#         """Build a mock BoundFilter."""
-#         res = mock.Mock()
-#         res.qs_remove = ""
-#         res.label = "Label"
-#         res.value_formatted = value
-#         res.filter_prefix = "filter_prefix"
-#         return res
-#
-#     def test_render(self) -> None:
-#         """Test :py:func:`render`."""
-#         widget = ActiveEntry(self.mock_filter("42"))
-#         tree = self.assertHTMLValid(self.render_widget(widget))
-#         span = self.assertHasElement(tree, "body/span")
-#         open_a = span.a[0]
-#         self.assertEqual(open_a.get("href"), "#filters-form-filter_prefix")
-#         self.assertTextContentEqual(open_a, "Label: 42")
-#         remove_a = span.a[1]
-#         self.assertEqual(remove_a.get("href"), "?")
 
 
 class FilterTextTests(TestCase):
@@ -1081,8 +1030,13 @@ class FiltersTests(TableTestCase):
         div = self.assertHasElement(tree, "body/div")
 
         # Filter menu
-        menu_ul = self.assertHasElement(div, "//ul[@id='table-filters-menu']")
+        filters_opener = self.assertHasElement(
+            div, "//div[@id='table-filters-menu']"
+        )
+        parent = filters_opener.getparent()
+        assert parent is not None
+        filters_menu = parent.ul[0]
         self.assertEqual(
-            [self.get_node_text_normalized(li) for li in menu_ul.li],
+            [self.get_node_text_normalized(li) for li in filters_menu.li],
             ["Add filter on field…", "Username", "User"],
         )

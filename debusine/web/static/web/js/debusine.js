@@ -52,3 +52,33 @@ export function toast_notify({message, close_button=true, delay=2000})
     });
     bs_toast.show();
 }
+
+function _toggle_remote_dropdown(source)
+{
+    let target = document.querySelector(source.dataset.bsTarget);
+    // Look for a parent dropdown we may want to close
+    let containing_dropdown = source.closest(".dropdown-menu")
+    if (containing_dropdown)
+    {
+        let parent_dropdown_element = containing_dropdown.parentElement.querySelector("*[data-bs-toggle='dropdown']");
+        if (parent_dropdown_element)
+        {
+            let parent_dropdown = bootstrap.Dropdown.getInstance(parent_dropdown_element);
+            parent_dropdown.hide();
+        }
+    }
+    let dropdown = bootstrap.Dropdown.getOrCreateInstance(target);
+    dropdown.toggle();
+}
+
+export function setup_dropdown_remotes()
+{
+    for (let element of document.querySelectorAll('.debusine-dropdown-remote'))
+    {
+        const target = document.querySelector(element.dataset.bsTarget);
+        element.addEventListener("click", evt => {
+            evt.stopPropagation();
+            _toggle_remote_dropdown(evt.currentTarget);
+        });
+    }
+}

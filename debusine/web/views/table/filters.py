@@ -48,8 +48,8 @@ class MenuEntry(FilterWidget):
     def render(self, context: Context) -> str:  # noqa: U100
         """Render the filter as widget."""
         return format_html(
-            "<a class='dropdown-item' aria-expanded='false'"
-            " data-bs-toggle='collapse'"
+            "<a class='dropdown-item debusine-dropdown-remote'"
+            " aria-expanded='false'"
             " data-bs-target='#{dom_id}-form-dropdown'>"
             "{label}</a>",
             dom_id=self.filter.dom_id,
@@ -80,13 +80,13 @@ class MenuEntryToggle(FilterWidget):
 
 
 class MainEntry(FilterWidget):
-    """Render the input form for a filter."""
+    """Render the element and optional dropdown form for a filter."""
 
     template_name: str
 
     def get_context_data(self) -> dict[str, Any]:
         """Get context for widget rendering."""
-        return {"filter": self.filter}
+        return {"filter": self.filter, "table": self.filter.filters.table}
 
     def render(self, context: Context) -> str:
         """Render the filter as widget."""
@@ -96,22 +96,35 @@ class MainEntry(FilterWidget):
             return template.render(context)
 
 
-class MainEntryText(MainEntry):
+class MainEntryForm(MainEntry):
+    """Render input forms."""
+
+    template_name = "web/_table_filter_form.html"
+    form_template_name: str
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Get context for widget rendering."""
+        ctx = super().get_context_data()
+        ctx["form_template_name"] = self.form_template_name
+        return ctx
+
+
+class MainEntryText(MainEntryForm):
     """Render the input field for a FilterText."""
 
-    template_name = "web/_table_filter_text.html"
+    form_template_name = "web/_table_filter_text.html"
 
 
-class MainEntrySelectOne(MainEntry):
+class MainEntrySelectOne(MainEntryForm):
     """Render the input field for a FilterSelectOne."""
 
-    template_name = "web/_table_filter_select_one.html"
+    form_template_name = "web/_table_filter_select_one.html"
 
 
-class MainEntryField(MainEntry):
+class MainEntryField(MainEntryForm):
     """Render the input field for a FilterField."""
 
-    template_name = "web/_table_filter_field.html"
+    form_template_name = "web/_table_filter_field.html"
 
 
 class MainEntryToggle(MainEntry):

@@ -3,32 +3,25 @@
         <div class="btn-group btn-group-sm me-1"
              role="group"
              aria-label="Controls for active filter {{ filter.label }}">
-            <button class='btn btn-sm text-bg-secondary'
-                    data-bs-toggle='collapse'
-                    data-bs-target="#{{ filter.dom_id }}-form-dropdown"
+            <button id="{{ filter.dom_id }}-form-dropdown"
+                    class='btn btn-sm text-bg-secondary'
+                    data-bs-toggle='dropdown'
+                    data-bs-reference='parent'
+                    data-bs-auto-close="outside"
                     aria-expanded='false'>{{ filter.label }}: {{ filter.value_formatted }}</button>
+            {% include form_template_name %}
             <a href='?{{ filter.qs_remove }}'
                class='btn btn-sm text-bg-secondary'
-               title='remove filter'>
+               title='Remove filter'>
                 <i class='bi bi-x-circle text-bg-secondary'></i>
             </a>
         </div>
+    {% else %}
+        <div id="{{ filter.dom_id }}-form-dropdown"
+             data-bs-toggle='dropdown'
+             data-bs-auto-close="outside"
+             aria-expanded='false'></div>
+        {# Empty dropdown anchor #}
+        {% include form_template_name %}
     {% endif %}
-    <div class="dropdown-menu table-filter-form-container"
-         id="{{ filter.dom_id }}-form-dropdown">
-        <form id="{{ filter.dom_id }}-form"
-              class="px-2 py-3 table-filter-form d-flex align-items-center w-100"
-              method="get">
-            {% for k, v in f.base_filter_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-            {% block form %}{% endblock %}
-        </form>
-        <div class="dropdown-divider"></div>
-        <button class="btn btn-sm btn-primary ms-2"
-                form="{{ filter.dom_id }}-form"
-                type="submit">Add filter</button>
-        <button class="btn btn-sm btn-secondary ms-1"
-                data-bs-toggle="collapse"
-                data-bs-target="#{{ filter.dom_id }}-form-dropdown"
-                aria-controls="{{ table.filters.dom_id }}-form-dropdown">Cancel</button>
-    </div>
 </div>
