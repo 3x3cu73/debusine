@@ -127,6 +127,16 @@ class DebDiff(
             subject=subject,
         )
 
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        if self.dynamic_data is None:
+            return []
+
+        input_ids = self.dynamic_data.input_source_artifacts_ids or []
+        binary_ids = self.dynamic_data.input_binary_artifacts_ids or []
+
+        return list(chain(input_ids, *binary_ids))
+
     def _cmdline(self) -> list[str]:
         """
         Build the debdiff command line.
