@@ -413,12 +413,148 @@ class DebusineClientConfigTests(TestCase):
     """Tests for :py:class:`DebusineClientConfig`."""
 
     def make_config(
-        self, path: Path = Path("/dev/null"), selected: str = "debian"
+        self,
+        path_or_contents: Path | str = Path("/dev/null"),
+        selected: str | None = "debian",
     ) -> DebusineClientConfig:
         """Create a DebusineClientConfig object for testing."""
+        if isinstance(path_or_contents, str):
+            path = self.create_temporary_file()
+            path.write_text(textwrap.dedent(path_or_contents))
+        else:
+            path = path_or_contents
         config = DebusineClientConfig(path)
-        config.select(selected, "test")
+        if selected is not None:
+            config.select(selected, "test")
         return config
+
+    def test_default_server_unset(self) -> None:
+        """Test default_server when not configured."""
+        config = DebusineClientConfig(Path("/dev/null"))
+        self.assertIsNone(config.default_server)
+
+    def test_default_server_set_existing(self) -> None:
+        """Test default_server when set to an existing server."""
+        config = self.make_config(
+            """
+            [General]
+            default-server = debian
+            [server:debian]
+            """,
+        )
+        self.assertEqual(config.default_server, "debian")
+
+    def test_default_server_set_not_existing(self) -> None:
+        """Test default_server when set to a non-existing server."""
+        config = self.make_config(
+            """
+            [General]
+            default-server = test
+            """,
+            selected=None,
+        )
+        self.assertEqual(config.default_server, "test")
+
+    def test_set_default(self) -> None:
+        config = self.make_config(
+            """
+            [General]
+            default-server = debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        self.assertEqual(config.default_server, "debian")
+        self.assertEqual(config.server.name, "localhost")
+        config.set_default()
+        self.assertEqual(config.default_server, "localhost")
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+                [General]
+                default-server = localhost
+                [server:debian]
+                [server:localhost]
+                api-url = http://localhost:8000/api/
+                scope = debusine
+                """
+            ),
+        )
+
+    def test_save_default_never_set(self) -> None:
+        """Test saving when default server has never been set."""
+        config = self.make_config("[server:debian]")
+        config.save()
+        self.assertEqual(config.path.read_text(), "[server:debian]\n")
+
+    def test_save_default_initially_unset(self) -> None:
+        """Test saving when default server is initially unset."""
+        config = self.make_config("[server:debian]")
+        config.set_default()
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+        [server:debian]
+        [General]
+        default-server = debian
+        """
+            ).lstrip(),
+        )
+
+    def test_save_default_changed(self) -> None:
+        """Test saving when default server is initially unset."""
+        config = self.make_config(
+            """
+            [General]
+            default-server=debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        config.set_default()
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+        [General]
+        default-server = localhost
+        [server:debian]
+        [server:localhost]
+        api-url = http://localhost:8000/api/
+        scope = debusine
+        """
+            ),
+        )
+
+    def test_save_default_unchanged(self) -> None:
+        """Test saving when default server is unchanged."""
+        config = self.make_config(
+            """
+            [General]
+            default-server=debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+                [General]
+                default-server = debian
+                [server:debian]
+                [server:localhost]
+                api-url = http://localhost:8000/api/
+                scope = debusine
+                """,
+            ),
+        )
 
     def test_save(self) -> None:
         """Test saving the configuration."""

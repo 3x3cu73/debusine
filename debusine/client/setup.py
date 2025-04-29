@@ -292,6 +292,11 @@ class DebusineClientConfig:
         # Currently selected server
         self.current_server: ServerInfo | None = None
 
+        # Name of the server set as default
+        self.default_server: str | None = None
+        if section := self.config.get("General"):
+            self.default_server = section.get("default-server")
+
     def select(self, name: str, desc: str) -> None:
         """
         Select the server to edit.
@@ -338,6 +343,10 @@ class DebusineClientConfig:
         self.current_server = edited
         self.edited[edited.name] = edited
 
+    def set_default(self) -> None:
+        """Set the current server as default server."""
+        self.default_server = self.server.name
+
     def fetch_token(self, console: Console) -> bool:
         """Fetch a token and set it in the current configuration."""
         try:
@@ -371,7 +380,12 @@ class DebusineClientConfig:
                 else:
                     section["token"] = current.api_token
 
-        # TODO: set current server
+        if self.default_server is not None:
+            if section := self.config.get("General"):
+                if section.get("default-server") != self.default_server:
+                    section["default-server"] = self.default_server
+            else:
+                self.config["General"] = {"default-server": self.default_server}
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.config.write()
