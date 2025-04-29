@@ -163,6 +163,8 @@ class Django(Runner):
         cmd: list[str] = ["./manage.py", "test"]
         if self.options.verbose:
             cmd.append("-v2")
+        if self.options.failfast:
+            cmd.append("--failfast")
         for pattern in self.options.patterns:
             cmd += ["-k", pattern]
         cmd += [target.modname for target in self.targets]
@@ -206,6 +208,8 @@ class Unittest(Runner):
         cmd: list[str] = ["-m", "unittest", "discover"]
         if self.options.verbose:
             cmd.append("--verbose")
+        if self.options.failfast:
+            cmd.append("--failfast")
         for pattern in self.options.patterns:
             cmd += ["-k", pattern]
         cmd += [target.modname for target in self.targets]
