@@ -179,6 +179,13 @@ class Cli:
             "work_request_id", type=int, help="Work request id to retry"
         )
 
+        abort_work_request = subparsers.add_parser(
+            "abort-work-request", help="Abort a work request"
+        )
+        abort_work_request.add_argument(
+            "work_request_id", type=int, help="Work request id to abort"
+        )
+
         provide_signature = subparsers.add_parser(
             "provide-signature",
             help="Provide a work request with an external signature",
@@ -506,6 +513,11 @@ class Cli:
                     debusine,
                     self.args.work_request_id,
                 )
+            case "abort-work-request":
+                self._abort_work_request(
+                    debusine,
+                    self.args.work_request_id,
+                )
             case "provide-signature":
                 self._provide_signature(
                     debusine, self.args.work_request_id, self.args.extra_args
@@ -705,6 +717,15 @@ class Cli:
         """Retry an aborted/failed work request."""
         with self._api_call_or_fail():
             debusine.work_request_retry(work_request_id)
+
+    def _abort_work_request(
+        self,
+        debusine: Debusine,
+        work_request_id: int,
+    ) -> None:
+        """Abort a work request."""
+        with self._api_call_or_fail():
+            debusine.work_request_abort(work_request_id)
 
     def _provide_signature_debsign(
         self,

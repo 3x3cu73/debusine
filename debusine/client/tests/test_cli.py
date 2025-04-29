@@ -2070,6 +2070,23 @@ class CliRetryWorkRequestTests(BaseCliTests):
         )
 
 
+class CliAbortWorkRequestTests(BaseCliTests):
+    """Tests for CLI abort-work-request subcommand."""
+
+    def test_abort(self) -> None:
+        """abort-work-request calls the abort method."""
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(["abort-work-request", "1"])
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        debusine.return_value.work_request_abort.assert_called_once_with(
+            1,
+        )
+
+
 class CliWorkRequestListTests(BaseCliTests):
     """Tests for CLI list-work-requests method."""
 

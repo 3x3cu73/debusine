@@ -160,6 +160,17 @@ class Debusine:
             expected_class=WorkRequestResponse,
         )
 
+    def work_request_abort(
+        self,
+        work_request_id: int,
+    ) -> WorkRequestResponse:
+        """Abort a work request."""
+        return self._debusine_http_client.post(
+            path=f"/work-request/{work_request_id}/abort/",
+            data={},
+            expected_class=WorkRequestResponse,
+        )
+
     @staticmethod
     def work_request_completed_path(work_request_id: int) -> str:
         """Return path to update the completed result for work_request_id."""
