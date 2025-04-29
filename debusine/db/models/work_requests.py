@@ -113,6 +113,10 @@ class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
 
 
+class CannotAbort(Exception):
+    """Exception raised if a work request cannot be aborted."""
+
+
 class CannotUnblock(Exception):
     """Exception raised if a work request cannot be unblocked."""
 
@@ -370,6 +374,25 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
         # TODO: this encodes the status quo, and for now acts as a placeholder
         # for a later implementation of a more accurate check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter(workers=AllowWorkers.NEVER)
+    def can_abort(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be aborted."""
+        assert user is not None  # enforced by decorator
+        # Anonymous users are not allowed.
+        if not user.is_authenticated:
+            return self.none()
+
+        # The user who created a work request can abort it, as can owners of
+        # the containing workspace/scope.
+        return self.filter(
+            Q(created_by=user)
+            | Q(
+                workspace__in=Workspace.objects.with_role(
+                    user, Workspace.Roles.OWNER
+                )
+            )
+        ).distinct()
 
     @permission_filter(workers=AllowWorkers.NEVER)
     def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
@@ -690,6 +713,13 @@ class WorkRequest(models.Model):
     # See also #656
     workflow_last_activity_at = models.DateTimeField(blank=True, null=True)
     created_by = models.ForeignKey("User", on_delete=models.PROTECT)
+    aborted_by = models.ForeignKey(
+        "User",
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="aborted_work_requests",
+    )
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,
@@ -906,6 +936,33 @@ class WorkRequest(models.Model):
         return self.workspace.can_display(user)
 
     @permission_check(
+        "{user} cannot abort {resource}", workers=AllowWorkers.NEVER
+    )
+    def can_abort(self, user: PermissionUser) -> bool:
+        """Check if the work request can be aborted."""
+        assert user is not None  # enforced by decorator
+        # Anonymous users are not allowed.
+        if not user.is_authenticated:
+            return False
+
+        # The user who created a work request can abort it.
+        if self.created_by == user:
+            return True
+
+        # Owners of a workspace/scope can abort work requests in it.
+        # Shortcut to avoid hitting the database for common cases.
+        match self.workspace.context_has_role(user, Workspace.Roles.OWNER):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return WorkRequest.objects.can_abort(user).filter(pk=self.pk).exists()
+
+    @permission_check(
         "{user} cannot unblock {resource}", workers=AllowWorkers.NEVER
     )
     def can_unblock(self, user: PermissionUser) -> bool:
@@ -1072,8 +1129,8 @@ class WorkRequest(models.Model):
         """
         Check if a work request can be retried.
 
-        :raises ValueError: raised with an explanation of why it cannot be
-                            retried
+        :raises CannotRetry: raised with an explanation of why it cannot be
+                             retried
         """
         if self.task_type not in {
             TaskTypes.WORKFLOW,
@@ -1251,6 +1308,67 @@ class WorkRequest(models.Model):
             return self._retry_workflow(reason=reason)
         else:
             return self._retry_supersede(reason=reason)
+
+    def _verify_abort(self) -> None:
+        """
+        Check if this work request can be aborted.
+
+        :raises CannotAbort: if the work request cannot be aborted.
+        """
+        if hasattr(self, "superseded"):
+            raise CannotAbort("Cannot abort old superseded tasks")
+
+        if self.status not in {
+            WorkRequest.Statuses.PENDING,
+            WorkRequest.Statuses.BLOCKED,
+            WorkRequest.Statuses.RUNNING,
+        }:
+            raise CannotAbort(
+                "Only pending, blocked, or running tasks can be aborted"
+            )
+
+    def verify_abort(self) -> bool:
+        """Check if this work request can be aborted."""
+        if not self.can_abort(context.user):
+            return False
+        try:
+            self._verify_abort()
+        except CannotAbort:
+            return False
+        return True
+
+    def abort(self) -> None:
+        """
+        Abort a work request.
+
+        If the work request is a workflow, then recursively abort its child
+        work requests too.
+        """
+        enforce(self.can_abort)
+        user = context.require_user()
+        # Enforcing `can_abort` ensures that the user can't be anonymous by
+        # this point.
+        assert user.is_authenticated
+        self._verify_abort()
+
+        for work_request in WorkRequest.objects.filter(
+            id__in=workflow_flattened(self, include_workflows=True)
+            .filter(
+                superseded__isnull=True,
+                status__in={
+                    WorkRequest.Statuses.PENDING,
+                    WorkRequest.Statuses.BLOCKED,
+                    WorkRequest.Statuses.RUNNING,
+                },
+            )
+            .values_list("id", flat=True)
+        ).select_for_update():
+            work_request.mark_aborted(user=user)
+            # TODO: If the work request was assigned to a worker, we should
+            # tell the worker so that it can abandon execution
+            # (https://salsa.debian.org/freexian-team/debusine/-/issues/824).
+            work_request.worker = None
+            work_request.save()
 
     def clean(self) -> None:
         """
@@ -1958,12 +2076,13 @@ class WorkRequest(models.Model):
             and self.status == self.Statuses.RUNNING
         )
 
-    def mark_aborted(self) -> bool:
+    def mark_aborted(self, *, user: "User | None" = None) -> bool:
         """
         Worker has aborted the task after request from UI.
 
         Task will typically be in CREATED or RUNNING status.
         """
+        self.aborted_by = user
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
         self.save()
@@ -2317,26 +2436,31 @@ class NotificationChannel(models.Model):
         return self.name
 
 
-def workflow_flattened(workflow: WorkRequest) -> QuerySet[WorkRequest]:
+def workflow_flattened(
+    work_request: WorkRequest, *, include_workflows: bool = False
+) -> QuerySet[WorkRequest]:
     """
     Return queryset of all the work requests that are part of the workflow.
 
-    Does not include work requests of type workflow.
+    :param work_request: The work request to start from.  If it is a
+      workflow, recursively include its children.
+    :param include_workflows: If True, include work requests of type
+      workflow; otherwise, exclude them (i.e. only include leaf work
+      requests).
     """
-    assert workflow.task_type == TaskTypes.WORKFLOW
-
     work_request_queryset = CTEQuerySet(
-        type(workflow), using=WorkRequest.objects._db
+        type(work_request), using=WorkRequest.objects._db
     )
 
     def workflow_flattened_cte(cte: With) -> QuerySet[WorkRequest]:
         recursive = (
-            # .id is evasive action for problems encountered when `workflow`
-            # is from a model retrieved as part of a migration.
-            work_request_queryset.filter(parent=workflow.id)
+            # .id is evasive action for problems encountered when
+            # `work_request` is from a model retrieved as part of a
+            # migration.
+            work_request_queryset.filter(id=work_request.id)
             .values(rec_parent=F("parent"), rec_child=F("id"))
             .union(
-                cte.join(type(workflow), parent=cte.col.rec_child).values(
+                cte.join(type(work_request), parent=cte.col.rec_child).values(
                     rec_parent=F("parent"), rec_child=F("id")
                 )
             )
@@ -2345,11 +2469,11 @@ def workflow_flattened(workflow: WorkRequest) -> QuerySet[WorkRequest]:
         return recursive
 
     cte = With.recursive(workflow_flattened_cte)
-    flattened = (
-        cte.join(work_request_queryset, id=cte.col.rec_child)
-        .with_cte(cte)
-        .exclude(task_type=TaskTypes.WORKFLOW)
+    flattened = cte.join(work_request_queryset, id=cte.col.rec_child).with_cte(
+        cte
     )
+    if not include_workflows:
+        flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)
     assert isinstance(flattened, QuerySet)
     return flattened
 
