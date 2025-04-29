@@ -924,6 +924,26 @@ class WorkRequestManagerTests(TestCase):
             },
         )
 
+    def test_workflows(self) -> None:
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        workflow = self.playground.create_workflow(template, task_data={})
+        self.playground.create_work_request()
+        self.assertQuerySetEqual(WorkRequest.objects.workflows(), [workflow])
+
+    def test_needs_input(self) -> None:
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        workflow1 = self.playground.create_workflow(template, task_data={})
+        workflow1.workflow_runtime_status = (
+            WorkRequest.RuntimeStatuses.NEEDS_INPUT
+        )
+        workflow1.save()
+        self.playground.create_workflow(template, task_data={})
+        self.assertQuerySetEqual(WorkRequest.objects.needs_input(), [workflow1])
+
 
 class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""

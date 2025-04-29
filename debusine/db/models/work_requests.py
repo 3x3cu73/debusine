@@ -573,6 +573,16 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
             )
         )
 
+    def workflows(self) -> "WorkRequestQuerySet[A]":
+        """Keep only workflows."""
+        return self.filter(task_type=TaskTypes.WORKFLOW)
+
+    def needs_input(self) -> "WorkRequestQuerySet[A]":
+        """Keep only work requests in NEEDS_INPUT state."""
+        return self.filter(
+            workflow_runtime_status=WorkRequest.RuntimeStatuses.NEEDS_INPUT
+        )
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
