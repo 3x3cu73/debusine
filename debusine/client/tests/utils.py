@@ -28,3 +28,7 @@ class TestConsole(Console):
         """Empty self.output."""
         self.output.truncate(0)
         self.output.seek(0)
+
+    def output_lines(self) -> list[str]:
+        """Return output lines."""
+        return self.output.getvalue().splitlines()
