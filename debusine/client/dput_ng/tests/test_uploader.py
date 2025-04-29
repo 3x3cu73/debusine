@@ -14,6 +14,7 @@ from unittest import mock
 
 import debian.deb822 as deb822
 from dput import upload
+from dput.exceptions import UploadException
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.artifacts.playground import ArtifactPlayground
@@ -22,6 +23,7 @@ from debusine.client.dput_ng.tests.test_utils import (
     mock_client_config,
     use_local_dput_ng_config,
 )
+from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType
 from debusine.test import TestCase
 from debusine.test.test_utils import create_artifact_response
@@ -158,3 +160,44 @@ class TestDebusineUploader(TestCase):
                 "INFO:dput:Uploading outer_1_source.changes",
             ],
         )
+
+    def test_upload_artifact_error(self) -> None:
+        """
+        Exceptions from ``upload_artifact`` are wrapped in an UploadException.
+
+        This is handled cleanly by the ``dput`` command line.
+        """
+        upload_path = self.create_temporary_directory()
+        changes_path = ArtifactPlayground.create_upload(
+            upload_path,
+            source=True,
+            src_name="hello",
+            version="1.0-1",
+            binary=False,
+        ).files["hello_1.0-1_source.changes"]
+        error = DebusineError(
+            {
+                "title": "Something went wrong",
+                "detail": "Something went badly wrong",
+            }
+        )
+
+        with (
+            use_local_dput_ng_config(include_core=True),
+            ignore_dput_ng_warnings(),
+            mock.patch("dput.hook.run_hook"),
+            mock_client_config(
+                "https://debusine.example.net/api", "some-token"
+            ),
+            mock.patch(
+                "debusine.client.debusine.Debusine.upload_artifact",
+                side_effect=error,
+            ),
+            self.assertLogs(logger="dput", level=logging.INFO),
+            self.assertRaises(UploadException) as raised,
+        ):
+            upload(str(changes_path), "debusine.debian.net", no_upload_log=True)
+
+        self.assertIsInstance(raised.exception, UploadException)
+        self.assertEqual(str(raised.exception), str(error))
+        self.assertEqual(raised.exception.__cause__, error)

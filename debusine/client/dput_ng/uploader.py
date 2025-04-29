@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import quote, urljoin
 
 from dput.core import logger
+from dput.exceptions import UploadException
 from dput.uploader import AbstractUploader
 
 from debusine.client.client_utils import prepare_changes_for_upload
@@ -51,21 +52,26 @@ class DebusineUploader(AbstractUploader):  # type: ignore[misc]
             # TODO: We should check that the files expected by these
             # artifacts match the set of files referenced by self.paths.
             artifacts = prepare_changes_for_upload(path)
-            uploaded = [
-                self.debusine.upload_artifact(
-                    artifact, workspace=self.workspace
-                )
-                for artifact in artifacts
-            ]
-            primary_artifact = uploaded[0]
-            for related_artifact in uploaded[1:]:
-                for relation_type in (
-                    RelationType.EXTENDS,
-                    RelationType.RELATES_TO,
-                ):
-                    self.debusine.relation_create(
-                        primary_artifact.id, related_artifact.id, relation_type
+            try:
+                uploaded = [
+                    self.debusine.upload_artifact(
+                        artifact, workspace=self.workspace
                     )
+                    for artifact in artifacts
+                ]
+                primary_artifact = uploaded[0]
+                for related_artifact in uploaded[1:]:
+                    for relation_type in (
+                        RelationType.EXTENDS,
+                        RelationType.RELATES_TO,
+                    ):
+                        self.debusine.relation_create(
+                            primary_artifact.id,
+                            related_artifact.id,
+                            relation_type,
+                        )
+            except Exception as e:
+                raise UploadException(str(e)) from e
             logger.info(
                 "Created artifact: %s",
                 # TODO: Ideally we wouldn't have to hardcode the URL
