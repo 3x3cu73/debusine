@@ -112,6 +112,11 @@ class WorkRequestTestCase(TestCase):
                 'artifacts': artifact_ids,
                 'workspace': work_request.workspace.name,
                 'created_by': work_request.created_by.id,
+                'aborted_by': (
+                    None
+                    if work_request.aborted_by is None
+                    else work_request.aborted_by.id
+                ),
             },
         )
 
@@ -198,6 +203,11 @@ class WorkRequestTestCase(TestCase):
                         ),
                         'workspace': work_request.workspace.name,
                         'created_by': work_request.created_by.id,
+                        'aborted_by': (
+                            None
+                            if work_request.aborted_by is None
+                            else work_request.aborted_by.id
+                        ),
                     }
                     for work_request in work_requests
                 ],
@@ -1355,6 +1365,162 @@ class WorkRequestRetryViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.work_request.refresh_from_db()
         self.assertTrue(hasattr(self.work_request, "superseded"))
+
+
+class WorkRequestAbortViewTests(WorkRequestTestCase):
+    """Tests for WorkRequestAbortView class."""
+
+    scenario = scenarios.DefaultContextAPI()
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_work_request(
+            task_name="noop", workspace=cls.scenario.workspace
+        )
+
+    def post(
+        self,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
+    ) -> TestResponseType:
+        """Post work_request to the endpoint api:work-request-abort."""
+        headers = {"Token": (token or self.scenario.user_token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
+        return self.client.post(
+            reverse(
+                "api:work-request-abort",
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data={},
+            headers=headers,
+            content_type="application/json",
+        )
+
+    def test_check_permissions_post_token_must_be_enabled(self) -> None:
+        """An enabled token is needed to abort a WorkRequest."""
+        self.scenario.user_token.disable()
+        self.scenario.user_token.save()
+        response = self.post(token=self.scenario.user_token)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_check_permissions_post_token_must_have_user_associated(
+        self,
+    ) -> None:
+        """The token must have a user for aborting a WorkRequest."""
+        self.scenario.user_token.user = None
+        self.scenario.user_token.save()
+        response = self.post(token=self.scenario.user_token)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_work_request_not_found(self) -> None:
+        """Return HTTP 404 if the WorkRequest id does not exist."""
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+        response = self.post(work_request_id=max_id + 1)
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_cannot_abort(self) -> None:
+        """Target work request cannot be aborted."""
+        self.work_request.mark_aborted()
+        response = self.post()
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertResponseProblem(
+            response,
+            "Cannot abort work request",
+            detail_pattern=(
+                "Only pending, blocked, or running tasks can be aborted"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @override_permission(WorkRequest, "can_abort", AllowAll)
+    def test_post_success(self) -> None:
+        """Client POST aborts the WorkRequest."""
+        self.assertTrue(self.work_request.verify_abort())
+        response = self.post()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.aborted_by, self.scenario.user)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_honours_scope(self) -> None:
+        """Aborting a work request looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        work_request = self.playground.create_work_request(
+            workspace=workspace, task_name="noop"
+        )
+
+        response = self.post(work_request_id=work_request.id, scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post(
+            work_request_id=work_request.id,
+            scope=work_request.workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.aborted_by, self.scenario.user)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """Aborting in a private workspace 404s without `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """Aborting in a private workspace succeeds with `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.aborted_by, self.scenario.user)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
 
 
 class WorkRequestUnblockViewTests(WorkRequestTestCase):

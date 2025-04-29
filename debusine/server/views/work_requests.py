@@ -35,6 +35,7 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import (
+    CannotAbort,
     CannotRetry,
     CannotUnblock,
     WorkRequestQuerySet,
@@ -307,6 +308,47 @@ class WorkRequestRetryView(GenericAPIViewBase[WorkRequest], BaseAPIView):
         return Response(
             WorkRequestSerializer(new_work_request).data,
             status=status.HTTP_200_OK,
+        )
+
+
+class WorkRequestAbortView(GenericAPIViewBase[WorkRequest], BaseAPIView):
+    """View used to abort a work request."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+    filter_backends = [CanDisplayFilterBackend]
+    lookup_url_kwarg = "work_request_id"
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkRequest.objects.in_current_scope()
+
+    def get_object(self) -> WorkRequest:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
+
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Abort a work request."""
+        work_request = self.get_object()
+
+        try:
+            work_request.abort()
+        except CannotAbort as e:
+            raise DebusineAPIException(
+                title="Cannot abort work request",
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
+
+        logger.info(
+            "%s aborted work request %s", request.auth.user, work_request
+        )
+
+        work_request.refresh_from_db()
+        return Response(
+            WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
 
 

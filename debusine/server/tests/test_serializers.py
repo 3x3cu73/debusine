@@ -94,6 +94,7 @@ class WorkRequestSerializerTests(TestCase):
         self.assertCountEqual(
             self.work_request_serializer.data.keys(),
             {
+                'aborted_by',
                 'artifacts',
                 'completed_at',
                 'created_at',
