@@ -498,7 +498,12 @@ class TestCaseTests(TestCase):
             " with empty context\n"
             "* can_display is False for playground on debusine/private"
             " with scope set in context\n"
-            "* can_display is True for playground on debusine/System\n"
+            "* can_display is True for playground on debusine/System"
+            " with empty context\n"
+            "* can_display is True for playground on debusine/System"
+            " with scope set in context\n"
+            "* can_display is True for playground on debusine/System"
+            " with scope and workspace set in context\n"
             "* can_display for playground selects debusine/System"
             " instead of debusine/private\n",
         )

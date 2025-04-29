@@ -445,10 +445,6 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         filter predicate is tested, allowed must list all objects in the
         database that test true for the permission.
         """
-        context.reset()
-        if token is not None and hasattr(token, "worker"):
-            context.set_worker_token(token)
-
         if not isinstance(users, Collection):
             users = (users,)
         if not isinstance(allowed, Collection):
@@ -468,8 +464,13 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 )
 
             for obj in denied:
-                if getattr(obj, name)(user):
-                    errors.append(f"{name} is True for {user} on {obj}")
+                errors += self._test_check_predicate(
+                    user, obj, name, False, token=token
+                )
+
+            context.reset()
+            if token is not None and hasattr(token, "worker"):
+                context.set_worker_token(token)
 
             # Pick the model class from the first element of allow or
             # denied
