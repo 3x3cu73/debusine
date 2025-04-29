@@ -510,6 +510,32 @@ class WorkspaceManagerTests(TestCase):
             },
         )
 
+    def test_annotate_with_workflow_stats(self) -> None:
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        # 3 running
+        for i in range(3):
+            workflow = self.playground.create_workflow(template, task_data={})
+            workflow.mark_running()
+
+        # 2 needs_input
+        for i in range(2):
+            workflow = self.playground.create_workflow(template, task_data={})
+            workflow.workflow_runtime_status = (
+                WorkRequest.RuntimeStatuses.NEEDS_INPUT
+            )
+            workflow.save()
+
+        # 1 completed
+        workflow = self.playground.create_workflow(template, task_data={})
+        workflow.mark_completed(WorkRequest.Results.SUCCESS)
+
+        ws = Workspace.objects.annotate_with_workflow_stats().get()
+        self.assertEqual(ws.running, 3)
+        self.assertEqual(ws.needs_input, 2)
+        self.assertEqual(ws.completed, 1)
+
 
 class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
