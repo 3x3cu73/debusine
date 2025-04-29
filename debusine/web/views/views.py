@@ -14,10 +14,24 @@ from typing import Any
 from django.views.generic import TemplateView
 
 from debusine.db.context import context
-from debusine.db.models import Scope, WorkRequest
+from debusine.db.models import WorkRequest, Workspace
 from debusine.tasks.models import TaskTypes
 from debusine.web.views.base import BaseUIView
+from debusine.web.views.table import NumberColumn, StringColumn, Table
 from debusine.web.views.tables import WorkRequestTable
+
+
+class ScopeWorkspaceTable(Table[Workspace]):
+    """Table showing scopes and workspaces."""
+
+    scope = StringColumn("Scope")
+    workspace = StringColumn("Workspace")
+    # role = StringColumn("Role")
+    running = NumberColumn("Running")
+    input_needed = NumberColumn("Input needed")
+    completed = NumberColumn("Completed")
+
+    template_name = "web/_scope_workspace-list.html"
 
 
 class HomepageView(BaseUIView, TemplateView):
@@ -40,5 +54,12 @@ class HomepageView(BaseUIView, TemplateView):
                     created_by=self.request.user
                 ).exclude(task_type=TaskTypes.INTERNAL),
             ).get_paginator(per_page=7)
-        ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
+            ctx["workspaces"] = ScopeWorkspaceTable(
+                self.request,
+                Workspace.objects.can_display(context.user)
+                .select_related("scope")
+                .order_by("scope", "name")
+                .annotate_with_workflow_stats(),
+                prefix="workspaces",
+            ).get_paginator(per_page=10)
         return ctx
