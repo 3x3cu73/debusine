@@ -524,14 +524,15 @@ There is a ``bin/playground-vm`` script that will deploy the branch from a
 merge request to a newly created VM, explicitly intended to be used to publish
 a draft UI prototype for evaluation by other developers.
 
-The script runs ``examples/playground/populate`` during provisioning, so,
-to discuss a UI prototype, you can:
+The script runs ``bin/playground-populate`` during provisioning, which
+builds the ``UIPlayground`` scenario. To discuss a UI prototype, you can:
 
 1. Code the prototype views and templates; at this stage your branch doesn't
    need to pass CI or have full code coverage.
-2. Make sure ``examples/playground/populate`` populates the database with
-   enough information to show the features you are coding. Feel free to extend
-   it otherwise.
+2. Make sure :py:meth:`UIPlayground.build()
+   <debusine.db.playground.scenarios.UIPlayground.build>` populates the
+   database with enough information to show the features you are coding.
+   Feel free to extend it otherwise.
 3. Push your branch to a merge request. You can push without running the CI by
    using ``git push -o ci.skip``
 4. Use ``bin/playground-vm`` to deploy the merge request to a publicly
