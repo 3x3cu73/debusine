@@ -603,6 +603,7 @@ def setup_server(
     console: Console | None = None,
 ) -> None:
     """Create or edit a server entry."""
+    console = console or Console()
     config = DebusineClientConfig(Path(config_file_path))
 
     if server is None:
@@ -626,6 +627,14 @@ def setup_server(
 
     if scope is not None:
         config.set_scope(scope)
+
+    # Set server as default if no default was set
+    if config.default_server is None:
+        config.set_default()
+        console.print(
+            ":star: Default server was not set,"
+            f" setting it to [bold]{config.default_server}[/]"
+        )
 
     server_config_editor = ServerConfigEditor(config, console=console)
     server_config_editor.cmdloop()

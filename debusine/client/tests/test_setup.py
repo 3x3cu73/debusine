@@ -1297,6 +1297,7 @@ class SetupServerTests(TestCase):
         server = editor.config.server
         self.assertEqual(server.name, "name")
         self.assertEqual(server.scope, "debusine")
+        self.assertEqual(editor.config.default_server, "name")
 
     def test_scope_provided(self) -> None:
         """Invoke with scope set."""
@@ -1339,6 +1340,8 @@ class SetupServerTests(TestCase):
         config_path.write_text(
             textwrap.dedent(
                 """
+                [General]
+                default-server=localhost
                 [server:localhost]
                 scope = debusine
                 api-url = http://localhost:8000/api/
@@ -1381,6 +1384,7 @@ class SetupServerTests(TestCase):
         server = editor.config.server
         self.assertEqual(server.name, "debian")
         self.assertEqual(server.scope, "debian")
+        self.assertEqual(editor.config.default_server, "localhost")
 
     def test_existing_config_override_scope(self) -> None:
         """Invoke with an existing configuration, setting a scope."""
