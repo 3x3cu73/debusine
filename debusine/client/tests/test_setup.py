@@ -33,7 +33,7 @@ from debusine.client.setup import (
     TokenFetchFailed,
     setup_server,
 )
-from debusine.client.tests.utils import TestConsole
+from debusine.client.tests.utils import MockTable, TestConsole
 from debusine.test import TestCase
 
 FEEDBACK_CONFIG_SAVED = "👍 Configuration saved"
@@ -845,6 +845,32 @@ class ServerSelectorTests(TestCase):
                     selector.onecmd("new")
                 self.assertEqual(selector.selected, stored)
 
+    def test_table(self) -> None:
+        """Test table display."""
+        console = TestConsole()
+        selector = ServerSelector(
+            list(KNOWN_SERVERS.values()),
+            console=console,
+            default="localhost",
+        )
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            selector.menu()
+
+        table = console.tables[0]
+        self.assertEqual(
+            [c.args for c in table.rows],
+            [
+                ("1", "debian", "", "debusine.debian.net"),
+                ("2", "freexian", "", "Freexian (E)LTS"),
+                (
+                    "3",
+                    "localhost",
+                    "yes",
+                    "debusine-admin runserver for development",
+                ),
+            ],
+        )
+
     def test_menu_prompt(self) -> None:
         """Test menu prompt."""
         for entries, expected in (
@@ -914,16 +940,46 @@ class ServerConfigEditorTests(TestCase):
         cfg = self._config()
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
-        editor.menu()
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            editor.menu()
+        table = console.tables[0]
+        self.assertEqual(
+            table.columns[0].args[0],
+            "Configuration for debian"
+            " [yellow not bold](default is [i]None[/])[/]",
+        )
+        self.assertEqual(
+            [c.args for c in table.rows],
+            [
+                ("\\[server:[bold]debian[bold]]", ""),
+                ("scope = [bold]debian[bold]", "([bold]sc[/]ope)"),
+                (
+                    "api-url = [bold]https://debusine.debian.net/api/[bold]",
+                    "([bold]u[/]rl)",
+                ),
+                ("token = [italic]acquired on save[/]", "([bold]t[/]oken)"),
+            ],
+        )
+
         output = console.output.getvalue()
         self.assertEqual(
-            output.splitlines()[-1], "Commands: url, token, scope, save, quit:"
+            output.splitlines()[-1],
+            "Commands: url, token, scope, make default, save, quit:",
         )
-        self.assertIn("Configuration for debian", output)
-        self.assertIn("[server:debian]", output)
-        self.assertIn("scope = debian", output)
-        self.assertIn("token = acquired on save", output)
-        self.assertIn("api-url = https://debusine.debian.net/api/", output)
+
+    def test_menu_default_server(self) -> None:
+        """Test menu showing the default server."""
+        cfg = self._config()
+        cfg.set_default()
+        console = TestConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            editor.menu()
+        table = console.tables[0]
+        self.assertEqual(
+            table.columns[0].args[0],
+            "Configuration for debian" " [green not bold](default server)[/]",
+        )
 
     def test_menu_with_token(self) -> None:
         """Test formatting the menu when the token is set."""
@@ -996,6 +1052,15 @@ class ServerConfigEditorTests(TestCase):
         input_line.assert_called_with(
             "Enter (or clear) API token", initial=None
         )
+
+    def test_set_default(self) -> None:
+        """Set the current server as default."""
+        cfg = self._config()
+        self.assertIsNone(cfg.default_server)
+        console = TestConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        editor.onecmd("default")
+        self.assertEqual(cfg.default_server, "debian")
 
     def test_clear_token(self) -> None:
         """Clear the token."""

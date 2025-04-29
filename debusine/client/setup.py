@@ -414,12 +414,18 @@ class ServerConfigEditor(DataEntry):
     def menu(self) -> None:
         """Print a menu for the user."""
         server = self.config.server
+        is_default = self.config.server.name == self.config.default_server
+        title = f"Configuration for {server.name}"
+        if is_default:
+            title += " [green not bold](default server)[/]"
+        else:
+            title += (
+                " [yellow not bold]"
+                f"(default is [i]{self.config.default_server}[/])"
+                "[/]"
+            )
         table = Table(box=rich.box.SIMPLE)
-        table.add_column(
-            f"Configuration for {server.name}",
-            justify="left",
-            no_wrap=True,
-        )
+        table.add_column(title, justify="left", no_wrap=True)
         table.add_column("", justify="left", no_wrap=True)
 
         table.add_row(fr"\[server:[bold]{server.name}[bold]]", "")
@@ -440,9 +446,13 @@ class ServerConfigEditor(DataEntry):
             self.lint_message(msg)
         self.console.print()
         self.console.print(
-            "Commands: [bold]u[/]rl, [bold]t[/]oken,"
-            " [bold]sc[/]ope, [bold]s[/]ave, [bold]q[/]uit:"
+            "Commands: [bold]u[/]rl, [bold]t[/]oken, [bold]sc[/]ope, "
+            "make [bold]d[/]efault, [bold]s[/]ave, [bold]q[/]uit:"
         )
+
+    def do_default(self, arg: str) -> None:  # noqa: U100
+        """Set as default server."""
+        self.config.set_default()
 
     def do_scope(self, arg: str) -> None:  # noqa: U100
         """Change the scope."""
@@ -503,11 +513,15 @@ class ServerSelector(DataEntry):
     selected: ServerInfo | None
 
     def __init__(
-        self, entries: list[ServerInfo], console: Console | None = None
+        self,
+        entries: list[ServerInfo],
+        console: Console | None = None,
+        default: str | None = None,
     ) -> None:
         """Initialize the Server selector."""
         super().__init__(console=console)
         self.entries = entries
+        self.default_name = default
         self.selected = None
 
     def menu(self) -> None:
@@ -515,10 +529,16 @@ class ServerSelector(DataEntry):
         table = Table(title="Configured servers", box=rich.box.SIMPLE)
         table.add_column("#", justify="right", no_wrap=True)
         table.add_column("Name", justify="left", no_wrap=True)
+        table.add_column("Current", justify="left", no_wrap=True)
         table.add_column("Description", justify="left", no_wrap=True)
 
         for idx, info in enumerate(self.entries, start=1):
-            table.add_row(str(idx), info.name, info.desc)
+            table.add_row(
+                str(idx),
+                info.name,
+                "yes" if info.name == self.default_name else "",
+                info.desc,
+            )
 
         self.console.print(table)
 
@@ -593,7 +613,9 @@ def setup_server(
             if info.name in config.servers.keys():
                 continue
             servers.append(info)
-        server_selector = ServerSelector(servers, console=console)
+        server_selector = ServerSelector(
+            servers, console=console, default=config.default_server
+        )
         server_selector.cmdloop()
         if server_selector.selected is None:
             # Abort if no server was selected
