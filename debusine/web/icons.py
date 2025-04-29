@@ -53,3 +53,4 @@ class Icons(enum.StrEnum):
     FILE_VIEW = "file-earmark"
     FILE_VIEW_RAW = "file-earmark-code"
     WORK_REQUEST_RETRY = "arrow-repeat"
+    WORK_REQUEST_ABORT = "x"

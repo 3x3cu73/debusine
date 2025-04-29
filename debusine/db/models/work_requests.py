@@ -904,6 +904,13 @@ class WorkRequest(models.Model):
             kwargs={"wname": self.workspace.name, "pk": self.pk},
         )
 
+    def get_absolute_url_abort(self) -> str:
+        """Return an absolute URL to abort this work request."""
+        return reverse(
+            "workspaces:work_requests:abort",
+            kwargs={"wname": self.workspace.name, "pk": self.pk},
+        )
+
     def get_absolute_url_unblock(self) -> str:
         """Return an absolute URL to unblock this work request."""
         return reverse(

@@ -23,6 +23,7 @@ from rest_framework import status
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
 from debusine.db.models.work_requests import (
+    CannotAbort,
     CannotRetry,
     CannotUnblock,
     InternalTaskError,
@@ -108,8 +109,15 @@ class WorkRequestDetailView(
     def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         actions = super().get_main_ui_shortcuts()
-        if self.request.user.is_authenticated and self.object.verify_retry():
-            actions.append(ui_shortcuts.create_work_request_retry(self.object))
+        if self.request.user.is_authenticated:
+            if self.object.verify_retry():
+                actions.append(
+                    ui_shortcuts.create_work_request_retry(self.object)
+                )
+            if self.object.verify_abort():
+                actions.append(
+                    ui_shortcuts.create_work_request_abort(self.object)
+                )
         return actions
 
     def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
@@ -443,6 +451,29 @@ class WorkRequestRetryView(
         work_request = self.get_object()
         self.enforce(work_request.can_retry)
         return self.retry(work_request)
+
+
+class WorkRequestAbortView(
+    WorkRequestObjectMixin, SingleObjectMixinBase[WorkRequest], View
+):
+    """Form view for aborting a work request."""
+
+    model = WorkRequest
+
+    def abort(self, work_request: WorkRequest) -> HttpResponse:
+        """Abort the work request."""
+        try:
+            work_request.abort()
+        except CannotAbort as e:
+            messages.error(self.request, f"Cannot abort: {e}")
+
+        return redirect(work_request.get_absolute_url())
+
+    def post(self, *args: Any, **kwargs: Any) -> HttpResponse:
+        """Handle POST requests."""
+        work_request = self.get_object()
+        self.enforce(work_request.can_abort)
+        return self.abort(work_request)
 
 
 class WorkRequestUnblockView(
