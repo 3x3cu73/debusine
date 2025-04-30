@@ -41,7 +41,6 @@ dependencies = [
   "requests >= 2.28.1",             # deb: python3-requests (>= 2.28.1)
   "requests-file",                  # deb: python3-requests-file
   "requests-toolbelt",              # deb: python3-requests-toolbelt
-  "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
   "rich",                           # deb: python3-rich
   "tenacity >= 8.2.1",              # deb: python3-tenacity (>= 8.2.1)
                                     # Packages not in pypi
@@ -97,6 +96,7 @@ tests = [
   "lxml >= 4.9.23",                 # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
   "pyftpdlib",                      # deb: python3-pyftpdlib
+  "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
                                     # Packages not in pypi
                                     # deb: dpkg-dev
                                     # deb: dput-ng
