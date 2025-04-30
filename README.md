@@ -46,7 +46,7 @@ or on the `#debusine` IRC channel on the OFTC network (irc.debian.org
 server for example).
 
 Raphaël Hertzog (buxy on IRC) initiated the project and oversees its
-development. Debusine is a free software project, but its development
+development. Debusine is a free software project, and its development
 has been supported by [various
 entities](https://freexian-team.pages.debian.net/debusine/reference/sponsors.html).
 

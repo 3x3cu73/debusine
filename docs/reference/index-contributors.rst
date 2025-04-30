@@ -9,6 +9,7 @@ Reference for Debusine contributors
 
    design-goals
    Team organization <development-team-organization>
+   project-management-practices
    design-practices
    coding-practices
    release-note-practices
