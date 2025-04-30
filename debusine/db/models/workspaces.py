@@ -342,8 +342,8 @@ def default_workspace() -> "Workspace":
 class WorkspaceRoles(permissions.Roles):
     """Available roles for a Workspace."""
 
-    OWNER = "owner", "Owner"
-    CONTRIBUTOR = "contributor", "Contributor"
+    OWNER = "owner"
+    CONTRIBUTOR = "contributor"
 
 
 class Workspace(models.Model):

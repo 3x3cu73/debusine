@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for model permissions."""
+import re
 from typing import Any, ClassVar
 
 from django.contrib.auth.models import AnonymousUser
@@ -109,7 +110,10 @@ class PermissionsTests(TestCase):
         """Test passing an invalid role enum."""
         with self.assertRaisesRegex(
             TypeError,
-            r"WorkspaceRoles.OWNER cannot be converted to <enum 'ScopeRoles'>",
+            re.escape(
+                f"{Workspace.Roles.OWNER!r} cannot be converted to"
+                " <enum 'ScopeRoles'>"
+            ),
         ):
             resolve_role(Scope.Roles, Workspace.Roles.OWNER)
 

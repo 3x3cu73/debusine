@@ -452,8 +452,8 @@ class GroupManager(models.Manager["Group"]):
 class GroupRoles(permissions.Roles):
     """Available roles for a Scope."""
 
-    ADMIN = "admin", "Admin"
-    MEMBER = "member", "Member"
+    ADMIN = "admin"
+    MEMBER = "member"
 
 
 class Group(models.Model):
