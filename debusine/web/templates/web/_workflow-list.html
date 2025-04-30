@@ -2,7 +2,7 @@
 {% load static %}
 {% load workflows %}
 <div class="d-flex flex-column" id="workflow-list-table">
-    {% widget table.filters %}
+    <div class="border-bottom">{% widget table.filters %}</div>
     <div class="flex-grow-1" id="workflow-list-table-rows">
         {% for workflow in paginator.page_obj %}
             <div class="p-2 border-bottom">
