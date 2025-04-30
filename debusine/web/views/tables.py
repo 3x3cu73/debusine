@@ -13,7 +13,14 @@ from typing import Any, TypeVar
 
 from django.db.models import Model, Q, QuerySet
 
-from debusine.db.models import CollectionItem, WorkRequest, Worker, WorkerPool
+from debusine.db.models import (
+    CollectionItem,
+    User,
+    WorkRequest,
+    Worker,
+    WorkerPool,
+    WorkflowTemplate,
+)
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.table import (
@@ -231,10 +238,8 @@ class WorkflowTable(Table[WorkRequest]):
 
     filter_statuses = FilterStatuses()
     filter_results = FilterField(q_field="result__in")
-    filter_workflow_templates = FilterField(
-        q_field="workflow_data_json__workflow_template_name__in"
-    )
-    filter_started_by = FilterField(q_field="created_by__username__in")
+    filter_workflow_templates = FilterSelectOne("Workflow template")
+    filter_started_by = FilterSelectOne("Started by")
     filter_with_failed_work_requests = FilterFailedWorkRequests(
         "With failed work requests"
     )
@@ -242,6 +247,23 @@ class WorkflowTable(Table[WorkRequest]):
     template_name = "web/_workflow-list.html"
     default_order = "id.desc"
     filter_form_class = WorkflowFilterForm
+
+    def init(self) -> None:
+        """Add filter options based on database contents."""
+        super().init()
+        for wt in WorkflowTemplate.objects.filter(
+            pk__in=self.queryset.values("workflow_template")
+        ).distinct():
+            self.filters["workflow_templates"].add_option(
+                wt.name, wt.name, query=Q(workflow_template=wt)
+            )
+
+        for user in User.objects.filter(
+            pk__in=self.queryset.values("created_by")
+        ).distinct():
+            self.filters["started_by"].add_option(
+                user.username, user.get_full_name(), query=Q(created_by=user)
+            )
 
 
 class CollectionItemTable(Table[CollectionItem]):

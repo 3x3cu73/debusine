@@ -36,8 +36,6 @@ from django.forms import (
     Textarea,
 )
 
-from debusine.db.context import context
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -57,7 +55,6 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
-    WorkflowTemplate,
     Workspace,
 )
 from debusine.tasks import BaseTask
@@ -478,19 +475,6 @@ class WorkflowFilterForm(Form):
         """Initialize form."""
         super().__init__(*args, **kwargs)
 
-        workflow_templates_choices = [
-            (template_name, template_name)
-            for template_name in WorkflowTemplate.objects.in_current_workspace()
-            .can_display(context.user)
-            .order_by("name")
-            .values_list("name", flat=True)
-        ]
-
-        self.fields["workflow_templates"] = MultipleChoiceField(
-            choices=workflow_templates_choices,
-            required=False,
-        )
-
         statuses: list[tuple[str, str | list[tuple[str, str]]]] = []
         for status_value, status_label in WorkRequest.Statuses.choices:
             if status_value == WorkRequest.Statuses.RUNNING:
@@ -528,20 +512,6 @@ class WorkflowFilterForm(Form):
             choices=sorted(
                 choice for choice in WorkRequest.Results.choices if choice[0]
             ),
-            required=False,
-        )
-
-        usernames = [
-            (username, username)
-            for username in WorkRequest.objects.in_current_workspace()
-            .filter(task_type=TaskTypes.WORKFLOW, parent__isnull=True)
-            .order_by("created_by__username")
-            .distinct("created_by__username")
-            .values_list("created_by__username", flat=True)
-        ]
-
-        self.fields["started_by"] = MultipleChoiceField(
-            choices=usernames,
             required=False,
         )
 
