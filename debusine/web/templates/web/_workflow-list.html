@@ -1,7 +1,7 @@
 {% load debusine %}
 {% load static %}
 {% load workflows %}
-<div class="d-flex flex-column" id="workflow-list-table">
+<div class="d-flex flex-column" id="{{ table.prefix }}workflow-list-table">
     <div class="border-bottom">{% widget table.filters %}</div>
     {% if paginator %}
         <div class="flex-grow-1" id="workflow-list-table-rows">
