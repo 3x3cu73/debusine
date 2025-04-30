@@ -2,6 +2,7 @@ Tests: unit-tests-tasks
 Depends:
  python3-debusine,
  python3-lxml,
+ python3-responses,
 Restrictions: allow-stderr
 
 Tests: unit-tests-client
@@ -9,12 +10,14 @@ Depends:
  debusine-client,
  dput-ng,
  python3-lxml,
+ python3-responses,
 Restrictions: allow-stderr
 
 Tests: unit-tests-worker
 Depends:
  debusine-worker,
  python3-lxml,
+ python3-responses,
 Restrictions: allow-stderr
 
 Tests: unit-tests-server
@@ -25,6 +28,7 @@ Depends:
  python3-lxml,
  python3-paramiko,
  python3-pyftpdlib,
+ python3-responses,
  redis-server,
 Restrictions: allow-stderr, needs-root
 
@@ -36,6 +40,7 @@ Depends:
  postgresql,
  python3-cryptography,
  python3-lxml,
+ python3-responses,
 Restrictions: allow-stderr, needs-root
 
 Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff
@@ -51,6 +56,7 @@ Depends:
  nginx,
  postgresql,
  python3-lxml,
+ python3-responses,
  redis-server,
  sbuild,
  ssl-cert,
@@ -78,6 +84,7 @@ Depends:
  parted,
  postgresql,
  python3-lxml,
+ python3-responses,
  qemu-utils,
  redis-server,
  ssl-cert,
@@ -100,6 +107,7 @@ Depends:
  nginx,
  postgresql,
  python3-lxml,
+ python3-responses,
  redis-server,
  sbsigntool [amd64 arm64 armhf i386 riscv64],
  ssl-cert,
