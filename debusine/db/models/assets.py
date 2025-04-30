@@ -109,13 +109,13 @@ class AssetUsageManager(models.Manager["AssetUsage"]):
 class AssetRoles(Roles):
     """Available roles for an Asset."""
 
-    OWNER = "owner", "Owner"
+    OWNER = "owner"
 
 
 class AssetUsageRoles(Roles):
     """Available roles for an AssetUsage."""
 
-    SIGNER = "signer", "Signer"
+    SIGNER = "signer"
 
 
 class Asset(models.Model):

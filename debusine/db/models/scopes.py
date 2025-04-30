@@ -123,7 +123,7 @@ class ScopeManager(models.Manager["Scope"]):
 class ScopeRoles(permissions.Roles):
     """Available roles for a Scope."""
 
-    OWNER = "owner", "Owner"
+    OWNER = "owner"
 
 
 class Scope(models.Model):

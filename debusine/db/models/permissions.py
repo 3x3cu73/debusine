@@ -20,13 +20,15 @@ from typing import (
     TypeAlias,
     TypeVar,
     Union,
+    cast,
     overload,
     runtime_checkable,
 )
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
-from django.db.models import Model, Q, QuerySet, TextChoices
+from django.db.models import Model, Q, QuerySet
+from django.utils.functional import classproperty
 
 from debusine.db.context import ContextConsistencyError, context
 
@@ -34,8 +36,27 @@ if TYPE_CHECKING:
     from debusine.db.models import Scope, User, Workspace
 
 
-class Roles(TextChoices):
+class Roles(enum.StrEnum):
     """TextChoices used as roles."""
+
+    label: str
+
+    def __new__(cls, value: str, label: str | None = None) -> "Roles":
+        """Add extra fields to enumerated values."""
+        # See https://rednafi.com/python/add_attributes_to_enum_members/
+        obj = str.__new__(cls, value)
+        obj._value_ = value
+        obj.label = label or value.capitalize()
+        return obj
+
+    @classproperty
+    def choices(cls) -> list[tuple[str, str]]:
+        """Return labeled choices for use by Django fields."""
+        res: list[tuple[str, str]] = []
+        for entry in cls:
+            role = cast("Roles", entry)
+            res.append((role.value, role.label))
+        return res
 
 
 class PartialCheckResult(enum.StrEnum):

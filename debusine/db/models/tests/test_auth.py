@@ -10,6 +10,7 @@
 """Unit tests for auth-related models."""
 
 import contextlib
+import re
 from collections.abc import Generator
 from datetime import timedelta
 from typing import ClassVar
@@ -529,7 +530,7 @@ class GroupTests(TestCase):
         self.group.add_user(self.scenario.user, Group.Roles.ADMIN)
         self.assertRole(self.group, self.scenario.user, Group.Roles.ADMIN)
         with self.assertRaisesRegex(
-            AssertionError, "'admin' != GroupRoles.MEMBER"
+            AssertionError, re.escape(f"'admin' != {Group.Roles.MEMBER!r}")
         ):
             self.assertRole(self.group, self.scenario.user, Group.Roles.MEMBER)
         with self.assertRaisesRegex(
@@ -643,7 +644,10 @@ class GroupTests(TestCase):
         """Try assigning a role using the wrong enum."""
         with self.assertRaisesRegex(
             TypeError,
-            r"ScopeRoles.OWNER cannot be converted to <enum 'WorkspaceRoles'>",
+            re.escape(
+                f"{Scope.Roles.OWNER!r} cannot be converted to"
+                " <enum 'WorkspaceRoles'>"
+            ),
         ):
             self.group.assign_role(self.scenario.workspace, Scope.Roles.OWNER)
 
