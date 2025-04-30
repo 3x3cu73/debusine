@@ -53,6 +53,7 @@ class MenuEntryTests(ViewTestMixin, TestCase):
         res.filter_prefix = "fieldname"
         res.label = "Label"
         res.dom_id = "dom_id"
+        res.dom_id_form_dropdown = "dom_id1"
         return res
 
     def test_render(self) -> None:
@@ -60,7 +61,7 @@ class MenuEntryTests(ViewTestMixin, TestCase):
         widget = MenuEntry(self.mock_filter())
         tree = self.assertHTMLValid(self.render_widget(widget))
         a = self.assertHasElement(tree, "body/a")
-        self.assertEqual(a.get("data-bs-target"), "#dom_id-form-dropdown")
+        self.assertEqual(a.get("data-bs-target"), "#dom_id1")
         self.assertTextContentEqual(a, "Label")
 
 
@@ -132,11 +133,7 @@ class MainEntryFormTests(TableTestCase, ViewTestMixin):
         self.assertTextContentEqual(btn_add, "Add filter")
 
         btn_cancel = dropdown.button[1]
-        self.assertElementHasClass(btn_cancel, "debusine-dropdown-remote")
-        self.assertEqual(
-            btn_cancel.get("data-bs-target"),
-            f"#{f.filters.dom_id}-form-dropdown",
-        )
+        self.assertElementHasClass(btn_cancel, "debusine-dropdown-close")
         self.assertTextContentEqual(btn_cancel, "Cancel")
 
         form = dropdown.form[0]

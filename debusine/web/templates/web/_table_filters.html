@@ -17,7 +17,7 @@
             {% endfor %}
             <div class="dropdown">
                 {# Dropdown anchor for filters menu #}
-                <div id="{{ filters.dom_id }}-menu"
+                <div id="{{ filters.dom_id_filters_menu }}"
                      data-bs-toggle='dropdown'
                      aria-expanded='false'></div>
                 <ul class="dropdown-menu">
@@ -34,7 +34,7 @@
                 {% widget f.main_entry %}
             {% endfor %}
             <div class="flex-grow-1 dropdown text-secondary debusine-dropdown-remote"
-                 data-bs-target="#{{ filters.dom_id }}-menu">Filter results...</div>
+                 data-bs-target="#{{ filters.dom_id_filters_menu }}">Filter results...</div>
             {% if filters.active %}
                 <a class="text-decoration-none text-secondary"
                    href="?{{ filters.qs_clear_filters }}"
@@ -71,6 +71,7 @@
     </div>
 </div>
 <script type="module">
-    import { setup_dropdown_remotes } from "debusine";
-    setup_dropdown_remotes();
+    import { DebusineRemoteDropdown, DebusineCloseDropdown } from "debusine";
+    DebusineRemoteDropdown.setup_all();
+    DebusineCloseDropdown.setup_all();
 </script>

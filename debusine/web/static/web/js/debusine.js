@@ -1,3 +1,6 @@
+// We cannot import from bootstrap, only the whole script (see Debian bug #1104445)
+import "bootstrap";
+
 /**
  * Generate a self-closed notification using Bootstrap toasts
  *
@@ -53,32 +56,123 @@ export function toast_notify({message, close_button=true, delay=2000})
     bs_toast.show();
 }
 
-function _toggle_remote_dropdown(source)
+/// Base class for Debusine DOM widgets
+export class DebusineWidget
 {
-    let target = document.querySelector(source.dataset.bsTarget);
-    // Look for a parent dropdown we may want to close
-    let containing_dropdown = source.closest(".dropdown-menu")
-    if (containing_dropdown)
+    constructor(element)
     {
-        let parent_dropdown_element = containing_dropdown.parentElement.querySelector("*[data-bs-toggle='dropdown']");
-        if (parent_dropdown_element)
-        {
-            let parent_dropdown = bootstrap.Dropdown.getInstance(parent_dropdown_element);
-            parent_dropdown.hide();
-        }
+        this.element = element;
     }
-    let dropdown = bootstrap.Dropdown.getOrCreateInstance(target);
-    dropdown.toggle();
+
+    /// Set up the widget on the given DOM element
+    static setup(element)
+    {
+        // Make sure element.debusine exists
+        const debusine_data = element.debusine;
+        if (debusine_data === undefined)
+            element.debusine = {};
+
+        // Stop if the element is already setup as this widget
+        const data_key = this.name;
+        if (element.debusine[data_key])
+            return;
+
+        let widget;
+        try {
+            widget = new this(element);
+        } catch (e) {
+            console.error("%s: widget constructor failed on %o: %o", this.name, element, e);
+            return;
+        }
+
+        element.debusine[data_key] = widget;
+    }
+
+    /// Set up DebusineRemoteDropdown on all elements matching the given selector
+    static setup_all(selector)
+    {
+        if (!selector)
+            selector = this.default_selector;
+        if (!selector)
+            console.error("setup_all called for default selector but class %s does not define default_selector", this.name);
+        for (const element of document.querySelectorAll(selector))
+            this.setup(element);
+    }
 }
 
-export function setup_dropdown_remotes()
+/// Remotely toggle a Bootstrap dropdown menu
+export class DebusineRemoteDropdown extends DebusineWidget
 {
-    for (let element of document.querySelectorAll('.debusine-dropdown-remote'))
+    static default_selector = ".debusine-dropdown-remote";
+
+    constructor(element)
     {
-        const target = document.querySelector(element.dataset.bsTarget);
-        element.addEventListener("click", evt => {
+        super(element);
+        const target_name = this.element.dataset.bsTarget;
+        if (!target_name)
+            throw new Error(`DebusineRemoteDropdown element found without data-bs-target attribute`);
+        this.target = document.querySelector(target_name);
+        if (!this.target)
+            throw new Error(`${element.dataset.bsTarget} not found as DebusineRemoteDropdown target`);
+
+        // Look for a parent dropdown we may want to close
+        this.parent_dropdown = null;
+        const containing_dropdown = this.element.closest(".dropdown-menu")
+        if (containing_dropdown)
+            this.parent_dropdown = containing_dropdown.parentElement.querySelector("*[data-bs-toggle='dropdown']");
+
+        // Install the click handler on the remote control element
+        this.element.addEventListener("click", evt => {
             evt.stopPropagation();
-            _toggle_remote_dropdown(evt.currentTarget);
+            this.activate(evt);
         });
+    }
+
+    /// Activate the remote
+    activate(evt)
+    {
+        // If we are inside another dropdown, close it
+        if (this.parent_dropdown)
+        {
+            const parent_dropdown = bootstrap.Dropdown.getInstance(this.parent_dropdown);
+            parent_dropdown.hide();
+        }
+
+        // Dropdown that we control
+        const dropdown = bootstrap.Dropdown.getOrCreateInstance(this.target);
+        dropdown.toggle();
+    }
+}
+
+/// Close a containing dropdown menu
+export class DebusineCloseDropdown extends DebusineWidget
+{
+    static default_selector = ".debusine-dropdown-close";
+
+    constructor(element)
+    {
+        super(element);
+
+        // Look for a parent dropdown we may want to close
+        this.target = null;
+        const containing_dropdown = this.element.closest(".dropdown-menu")
+        if (containing_dropdown)
+            this.target = containing_dropdown.parentElement.querySelector("*[data-bs-toggle='dropdown']");
+
+        if (!this.target)
+            throw new Error("DebusineCloseDropdown element is not inside a dropdown menu");
+
+        // Install the click handler on the remote control element
+        this.element.addEventListener("click", evt => {
+            evt.stopPropagation();
+            this.activate(evt);
+        });
+    }
+
+    /// Activate the remote
+    activate(evt)
+    {
+        const dropdown = bootstrap.Dropdown.getOrCreateInstance(this.target);
+        dropdown.hide();
     }
 }

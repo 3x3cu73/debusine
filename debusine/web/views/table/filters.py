@@ -50,9 +50,9 @@ class MenuEntry(FilterWidget):
         return format_html(
             "<a class='dropdown-item debusine-dropdown-remote'"
             " aria-expanded='false'"
-            " data-bs-target='#{dom_id}-form-dropdown'>"
+            " data-bs-target='#{dom_id_form_dropdown}'>"
             "{label}</a>",
-            dom_id=self.filter.dom_id,
+            dom_id_form_dropdown=self.filter.dom_id_form_dropdown,
             label=self.filter.label,
         )
 
@@ -137,6 +137,7 @@ class BoundFilter(Generic[M]):
     """A Filter bound to a table."""
 
     dom_id: str
+    dom_id_form_dropdown: str
 
     def __init__(
         self,
@@ -148,6 +149,7 @@ class BoundFilter(Generic[M]):
         self.filters = filters
         #: ID for this element in the DOM
         self.dom_id = self.filters.table.dom_id + f"filter-{self.name}"
+        self.dom_id_form_dropdown = self.dom_id + "-form-dropdown"
 
     @cached_property
     def filter_prefix(self) -> str:
@@ -543,6 +545,9 @@ class Filters(Widget, Generic[M]):
 
         #: ID for this element in the DOM
         self.dom_id = self.table.dom_id + "filters"
+
+        #: ID for the filters menu in the DOM
+        self.dom_id_filters_menu = self.dom_id + "-menu"
 
         #: Filters configured for the table
         self.options: dict[str, BoundFilter[M]] = {}

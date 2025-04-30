@@ -3,7 +3,7 @@
         <div class="btn-group btn-group-sm me-1"
              role="group"
              aria-label="Controls for active filter {{ filter.label }}">
-            <button id="{{ filter.dom_id }}-form-dropdown"
+            <button id="{{ filter.dom_id_form_dropdown }}"
                     class='btn btn-sm text-bg-secondary'
                     data-bs-toggle='dropdown'
                     data-bs-reference='parent'
@@ -17,7 +17,7 @@
             </a>
         </div>
     {% else %}
-        <div id="{{ filter.dom_id }}-form-dropdown"
+        <div id="{{ filter.dom_id_form_dropdown }}"
              data-bs-toggle='dropdown'
              data-bs-auto-close="outside"
              aria-expanded='false'></div>
