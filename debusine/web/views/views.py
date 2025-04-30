@@ -19,7 +19,7 @@ from debusine.db.models import WorkRequest, Workspace
 from debusine.tasks.models import TaskTypes
 from debusine.web.views.base import BaseUIView
 from debusine.web.views.table import NumberColumn, StringColumn, Table
-from debusine.web.views.tables import WorkRequestTable
+from debusine.web.views.tables import WorkRequestTable, WorkflowTable
 
 
 class ScopeWorkspaceTable(Table[Workspace]):
@@ -70,6 +70,26 @@ class HomepageView(BaseUIView, TemplateView):
                     created_by=self.request.user
                 ).exclude(task_type=TaskTypes.INTERNAL),
             ).get_paginator(per_page=7)
+
+            ctx["workflows_current"] = WorkflowTable(
+                self.request,
+                (
+                    WorkRequest.objects.can_display(context.user)
+                    .filter(created_by=context.user)
+                    .workflows()
+                    .running()
+                ),
+                prefix="current",
+            ).get_paginator(per_page=10)
+
+            ctx["workflows_completed"] = WorkflowTable(
+                self.request,
+                WorkRequest.objects.can_display(context.user)
+                .filter(created_by=context.user)
+                .workflows()
+                .completed(),
+                prefix="completed",
+            ).get_paginator(per_page=10)
 
         ctx["workspaces"] = ScopeWorkspaceTable(
             self.request,
