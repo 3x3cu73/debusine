@@ -412,6 +412,22 @@ class GroupQuerySet(QuerySet["Group", A], Generic[A]):
         )
         return self.filter(constraints).distinct()
 
+    def unused_ephemeral(self) -> "GroupQuerySet[Any]":
+        """List ephemeral groups with no roles assigned."""
+        constraints = Q()
+        # Introspect reverse foreign keys to detect which resources have a
+        # *Roles table
+        for field in Group._meta.get_fields():
+            if (
+                field.auto_created
+                and not field.concrete
+                and field.name.endswith("_roles")
+            ):
+                # If this resource is currently assigning roles, then the group
+                # is still in use
+                constraints &= Q(**{f"{field.name}__isnull": True})
+        return self.filter(ephemeral=True).filter(constraints)
+
 
 class GroupManager(models.Manager["Group"]):
     """Manager for Group model."""
@@ -431,22 +447,6 @@ class GroupManager(models.Manager["Group"]):
         # Sets the user as an admin of the newly created group
         group.add_user(owner, Group.Roles.ADMIN)
         return group
-
-    def unused_ephemeral(self) -> QuerySet["Group"]:
-        """List ephemeral groups with no roles assigned."""
-        constraints = Q()
-        # Introspect reverse foreign keys to detect which resources have a
-        # *Roles table
-        for field in Group._meta.get_fields():
-            if (
-                field.auto_created
-                and not field.concrete
-                and field.name.endswith("_roles")
-            ):
-                # If this resource is currently assigning roles, then the group
-                # is still in use
-                constraints &= Q(**{f"{field.name}__isnull": True})
-        return Group.objects.filter(ephemeral=True).filter(constraints)
 
 
 class GroupRoles(permissions.Roles):

@@ -390,6 +390,89 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
             )
         ).distinct()
 
+    def pending(
+        self, exclude_assigned: bool = False, worker: Optional["Worker"] = None
+    ) -> "WorkRequestQuerySet[Any]":
+        """
+        Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
+
+        QuerySet is ordered by descending effective priority, then by
+        created_at.
+
+        Filter out the assigned pending ones if exclude_assigned=True,
+        and include only the WorkRequest for worker.
+
+        PENDING is the default status of a task on creation.
+        """
+        if exclude_assigned and worker is not None:
+            raise ValueError("Cannot exclude_assigned and filter by worker")
+
+        qs = self.filter(status=WorkRequest.Statuses.PENDING)
+
+        if exclude_assigned:
+            qs = qs.exclude(worker__isnull=False)
+
+        if worker is not None:
+            qs = qs.filter(worker=worker)
+
+        qs = qs.order_by(
+            (F("priority_base") + F("priority_adjustment")).desc(), "created_at"
+        )
+
+        return qs
+
+    def running(
+        self, worker: Optional["Worker"] = None
+    ) -> "WorkRequestQuerySet[Any]":
+        """Return a QuerySet of tasks in running status."""
+        qs = self.filter(status=WorkRequest.Statuses.RUNNING)
+
+        if worker is not None:
+            qs = qs.filter(worker=worker)
+
+        return qs
+
+    def completed(self) -> "WorkRequestQuerySet[Any]":
+        """Return a QuerySet of tasks in completed status."""
+        return self.filter(status=WorkRequest.Statuses.COMPLETED)
+
+    def aborted(self) -> "WorkRequestQuerySet[Any]":
+        """Return a QuerySet of tasks in aborted status."""
+        return self.filter(status=WorkRequest.Statuses.ABORTED)
+
+    def aborted_or_failed(self) -> "WorkRequestQuerySet[Any]":
+        """Return a QuerySet of tasks that aborted or failed."""
+        return self.filter(
+            Q(status=WorkRequest.Statuses.ABORTED)
+            | Q(
+                status=WorkRequest.Statuses.COMPLETED,
+                result=WorkRequest.Results.FAILURE,
+            )
+        )
+
+    def expired(self, at: datetime) -> "WorkRequestQuerySet[Any]":
+        """
+        Return queryset with work requests that have expired.
+
+        :param at: datetime to check if the work requests are expired.
+        :return: work requests which expire before the given datetime.
+        """
+        return (
+            self.annotate(
+                effective_expiration_delay=Coalesce(
+                    "expiration_delay",
+                    "workspace__default_expiration_delay",
+                )
+            )
+            .exclude(effective_expiration_delay=timedelta(0))
+            .filter(
+                # https://github.com/typeddjango/django-stubs/issues/1548
+                created_at__lte=(
+                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                )
+            )
+        )
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
@@ -520,90 +603,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workflow_data_json=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
-        )
-
-    def pending(
-        self, exclude_assigned: bool = False, worker: Optional["Worker"] = None
-    ) -> QuerySet["WorkRequest"]:
-        """
-        Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
-
-        QuerySet is ordered by descending effective priority, then by
-        created_at.
-
-        Filter out the assigned pending ones if exclude_assigned=True,
-        and include only the WorkRequest for worker.
-
-        PENDING is the default status of a task on creation.
-        """
-        if exclude_assigned and worker is not None:
-            raise ValueError("Cannot exclude_assigned and filter by worker")
-
-        qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.PENDING)
-
-        if exclude_assigned:
-            qs = qs.exclude(worker__isnull=False)
-
-        if worker is not None:
-            qs = qs.filter(worker=worker)
-
-        qs = qs.order_by(
-            (F("priority_base") + F("priority_adjustment")).desc(), "created_at"
-        )
-
-        return qs
-
-    def running(
-        self, worker: Optional["Worker"] = None
-    ) -> QuerySet["WorkRequest"]:
-        """Return a QuerySet of tasks in running status."""
-        qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.RUNNING)
-
-        if worker is not None:
-            qs = qs.filter(worker=worker)
-
-        return qs
-
-    def completed(self) -> QuerySet["WorkRequest"]:
-        """Return a QuerySet of tasks in completed status."""
-        return WorkRequest.objects.filter(status=WorkRequest.Statuses.COMPLETED)
-
-    def aborted(self) -> QuerySet["WorkRequest"]:
-        """Return a QuerySet of tasks in aborted status."""
-        return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
-
-    def aborted_or_failed(self) -> QuerySet["WorkRequest"]:
-        """Return a QuerySet of tasks that aborted or failed."""
-        return WorkRequest.objects.filter(
-            Q(status=WorkRequest.Statuses.ABORTED)
-            | Q(
-                status=WorkRequest.Statuses.COMPLETED,
-                result=WorkRequest.Results.FAILURE,
-            )
-        )
-
-    def expired(self, at: datetime) -> QuerySet["WorkRequest"]:
-        """
-        Return queryset with work requests that have expired.
-
-        :param at: datetime to check if the work requests are expired.
-        :return: work requests which expire before the given datetime.
-        """
-        return (
-            self.get_queryset()
-            .annotate(
-                effective_expiration_delay=Coalesce(
-                    "expiration_delay",
-                    "workspace__default_expiration_delay",
-                )
-            )
-            .exclude(effective_expiration_delay=timedelta(0))
-            .filter(
-                # https://github.com/typeddjango/django-stubs/issues/1548
-                created_at__lte=(
-                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
-                )
-            )
         )
 
 
