@@ -54,6 +54,9 @@ architecture, with task data:
 * ``host_architecture``: the concrete architecture
 * ``environment``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
+* ``extra_repositories`` copied from the workflow task, and extended
+  with overlay repositories (e.g. ``experimental``) if ``codename`` is a
+  known overlay.
 * ``include_tests``, ``exclude_tests``, ``debug_level``,
   ``extra_environment``, ``needs_internet``, ``fail_on``, ``timeout``:
   copied from workflow task data parameters of the same names

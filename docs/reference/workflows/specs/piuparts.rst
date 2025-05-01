@@ -48,6 +48,9 @@ with task data:
   ``{vendor}/match:codename={codename}``
 * ``base_tgz``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
+* ``extra_repositories`` copied from the workflow task, and extended
+  with overlay repositories (e.g. ``experimental``) if ``codename`` is a
+  known overlay.
 
 Any of the lookups in ``input.binary_artifacts`` may result in
 :ref:`promises <bare-data-promise>`, and in that case the workflow adds

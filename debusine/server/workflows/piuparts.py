@@ -91,6 +91,16 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
                 else architecture
             )
 
+            extra_repositories = workflow_utils.configure_for_overlay_suite(
+                self,
+                extra_repositories=self.data.extra_repositories,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                environment=environment,
+                backend=self.data.backend,
+                architecture=host_architecture,
+            )
+
             # Create work-request (idempotent)
             wr = self.work_request_ensure_child(
                 task_name="piuparts",
@@ -102,7 +112,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
                     ),
                     host_architecture=host_architecture,
                     base_tgz=base_tgz,
-                    extra_repositories=self.data.extra_repositories,
+                    extra_repositories=extra_repositories,
                 ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Piuparts {architecture}",
