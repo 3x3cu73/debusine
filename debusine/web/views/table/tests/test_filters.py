@@ -295,7 +295,7 @@ class FilterToggleTests(TestCase):
         """Test filter_queryset with an inactive field."""
         f = FilterToggle("User", q=Q(username__contains="foo"))
         f.name = "username"
-        self.assertEqual(
+        self.assertCountEqual(
             [u.username for u in f.filter_queryset(User.objects.all(), None)],
             ["_system", "foo", "foobar", "bar"],
         )
