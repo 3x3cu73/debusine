@@ -47,7 +47,7 @@ class ServerInfoTests(TestCase):
         """Test from_config."""
         workdir = self.create_temporary_directory()
         path = workdir / "debusine.ini"
-        desc = f"Configured in {path}"
+        desc = f"Configured in {path.name}"
         for name, cfg, info in (
             (
                 "example",
@@ -964,7 +964,7 @@ class ServerConfigEditorTests(TestCase):
         output = console.output.getvalue()
         self.assertEqual(
             output.splitlines()[-1],
-            "Commands: url, token, scope, make default, save, quit:",
+            "Commands: url, token, scope, (make) default, save, quit:",
         )
 
     def test_menu_default_server(self) -> None:

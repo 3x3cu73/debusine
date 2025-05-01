@@ -88,7 +88,7 @@ class ServerInfo(NamedTuple):
         inferred = cls.from_string(name, desc="temporary serverinfo")
         return cls(
             name=name,
-            desc=f"Configured in {section.main.filename}",
+            desc=f"Configured in {os.path.basename(section.main.filename)}",
             api_url=section.get("api-url", inferred.api_url),
             scope=section.get("scope", inferred.scope),
             api_token=section.get("token", None),
@@ -447,7 +447,7 @@ class ServerConfigEditor(DataEntry):
         self.console.print()
         self.console.print(
             "Commands: [bold]u[/]rl, [bold]t[/]oken, [bold]sc[/]ope, "
-            "make [bold]d[/]efault, [bold]s[/]ave, [bold]q[/]uit:"
+            "(make) [bold]d[/]efault, [bold]s[/]ave, [bold]q[/]uit:"
         )
 
     def do_default(self, arg: str) -> None:  # noqa: U100
