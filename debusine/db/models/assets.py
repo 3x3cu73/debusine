@@ -9,6 +9,7 @@
 
 """Data models for assets."""
 
+import enum
 from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar
 
 from django.core.exceptions import ValidationError
@@ -23,9 +24,9 @@ from debusine.assets import (
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
+from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     PermissionUser,
-    Roles,
     enforce,
     permission_check,
     permission_filter,
@@ -106,16 +107,22 @@ class AssetUsageManager(models.Manager["AssetUsage"]):
         return AssetUsageRole
 
 
-class AssetRoles(Roles):
+class AssetRoles(permissions.Roles, permissions.RoleBase, enum.ReprEnum):
     """Available roles for an Asset."""
 
     OWNER = "owner"
 
 
-class AssetUsageRoles(Roles):
+AssetRoles.setup()
+
+
+class AssetUsageRoles(permissions.Roles, permissions.RoleBase, enum.ReprEnum):
     """Available roles for an AssetUsage."""
 
     SIGNER = "signer"
+
+
+AssetUsageRoles.setup()
 
 
 class Asset(models.Model):

@@ -19,6 +19,7 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
 from django.utils import timezone
 
@@ -37,6 +38,8 @@ from debusine.db.models.auth import (
     ClientEnroll,
     GroupAuditLog,
     GroupMembership,
+    GroupRoleBase,
+    GroupRoles,
     system_user,
 )
 from debusine.db.playground import scenarios
@@ -316,6 +319,52 @@ class IdentityTests(TestCase):
         """Stringification should show the unique key."""
         ident = Identity(issuer="salsa", subject="test@debian.org")
         self.assertEqual(str(ident), "salsa:test@debian.org")
+
+
+class GroupRolesTests(TestCase):
+    """Tests for the GroupRoles class."""
+
+    scenario = scenarios.DefaultContext()
+
+    def test_init(self) -> None:
+        r = GroupRoleBase("test")
+        r._setup()
+        self.assertEqual(r.implied_by_scope_roles, frozenset())
+        self.assertEqual(r.implied_by_group_roles, frozenset([r]))
+
+    def test_init_invalid_implication(self) -> None:
+        r = GroupRoleBase("test", implied_by=[Workspace.Roles.OWNER])
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"Group roles do not support implications"
+            r" by <enum 'WorkspaceRoles'>",
+        ):
+            r._setup()
+
+    def test_choices(self) -> None:
+        self.assertEqual(
+            GroupRoles.choices,
+            [("admin", "Admin"), ("member", "Member")],
+        )
+
+    def test_implications(self) -> None:
+        self.assertEqual(
+            Group.Roles.ADMIN.implied_by_scope_roles,
+            frozenset([Scope.Roles.OWNER]),
+        )
+        self.assertEqual(
+            Group.Roles.ADMIN.implied_by_group_roles,
+            frozenset([Group.Roles.ADMIN]),
+        )
+
+        self.assertEqual(
+            Group.Roles.MEMBER.implied_by_scope_roles,
+            frozenset([Scope.Roles.OWNER]),
+        )
+        self.assertEqual(
+            Group.Roles.MEMBER.implied_by_group_roles,
+            frozenset([Group.Roles.ADMIN, Group.Roles.MEMBER]),
+        )
 
 
 class GroupManagerTests(TestCase):

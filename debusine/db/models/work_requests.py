@@ -70,9 +70,8 @@ from debusine.db.models.permissions import (
     permission_check,
     permission_filter,
 )
-from debusine.db.models.scopes import Scope
 from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
-from debusine.db.models.workspaces import WORKSPACE_ROLES, Workspace
+from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -167,11 +166,8 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
         if context.worker_token or not user.is_authenticated:
             return self.none()
         return self.filter(
-            WORKSPACE_ROLES(
-                user,
-                scope=[Scope.Roles.OWNER],
-                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
-                member="workspace",
+            workspace__in=Workspace.objects.with_role(
+                user, Workspace.Roles.CONTRIBUTOR
             )
         ).distinct()
 
@@ -254,9 +250,7 @@ class WorkflowTemplate(models.Model):
             return False
         # Shortcut to avoid hitting the database for common cases
         match self.workspace.context_has_role(
-            user,
-            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
-            scope_roles=Scope.Roles.OWNER,
+            user, Workspace.Roles.CONTRIBUTOR
         ):
             case PartialCheckResult.ALLOW:
                 return True
@@ -317,11 +311,11 @@ class _WorkRequestStatuses(models.TextChoices):
 class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     """Custom QuerySet for WorkRequest."""
 
-    def in_current_scope(self) -> "WorkRequestQuerySet[A]":
+    def in_current_scope(self) -> Self:
         """Filter to work requests in the current scope."""
         return self.filter(workspace__scope=context.require_scope())
 
-    def in_current_workspace(self) -> "WorkRequestQuerySet[A]":
+    def in_current_workspace(self) -> Self:
         """Filter to work requests in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
@@ -382,11 +376,8 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
 
         # Delegate to workspace/scope ownership
         return self.filter(
-            WORKSPACE_ROLES(
-                user,
-                scope=[Scope.Roles.OWNER],
-                workspace=[Workspace.Roles.OWNER],
-                member="workspace",
+            workspace__in=Workspace.objects.with_role(
+                user, Workspace.Roles.OWNER
             )
         ).distinct()
 
@@ -913,11 +904,7 @@ class WorkRequest(models.Model):
         if context.worker_token or not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        match self.workspace.context_has_role(
-            user,
-            Workspace.Roles.OWNER,
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.workspace.context_has_role(user, Workspace.Roles.OWNER):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:

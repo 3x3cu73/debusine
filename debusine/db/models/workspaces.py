@@ -9,12 +9,14 @@
 
 """Data models for db workspaces."""
 
+import enum
 import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
+    Self,
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
@@ -26,7 +28,7 @@ from typing import (
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 from django.db.models import F, Max, Q, QuerySet, UniqueConstraint, Value
 from django.db.models.functions import Greatest
@@ -38,7 +40,7 @@ from debusine.db.models.files import File
 from debusine.db.models.permissions import (
     PartialCheckResult,
     PermissionUser,
-    ROLES,
+    Role,
     enforce,
     permission_check,
     permission_filter,
@@ -73,38 +75,6 @@ RESERVED_WORKSPACE_NAMES = frozenset(
 workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
 
 
-def WORKSPACE_ROLES(
-    user: "User",
-    *,
-    scope: Sequence[ScopeRoles] = (),
-    workspace: Sequence["WorkspaceRoles"] = (),
-    member: str | None = None,
-) -> Q:
-    """
-    Filter workspaces by role.
-
-    It selects elements for which user has at least one of the given scope or
-    workspace roles.
-
-    Note that this does not enforce uniqueness, and it can select a workspace
-    twice if it's both directly owned and part of an owned scope.
-    """
-    result = Q()
-    if member:
-        if scope:
-            result |= ROLES(user, *scope, member=f"{member}__scope")
-        if workspace:
-            result |= ROLES(user, *workspace, member=member)
-    else:
-        if scope:
-            result |= ROLES(user, *scope, member="scope")
-        if workspace:
-            result |= ROLES(user, *workspace)
-    if not result:
-        raise ValueError("at least one of scope or workspace needs to be set")
-    return result
-
-
 def is_valid_workspace_name(value: str) -> bool:
     """Check if value is a valid workspace name."""
     if value in RESERVED_WORKSPACE_NAMES:
@@ -120,6 +90,60 @@ def validate_workspace_name(value: str) -> None:
         )
 
 
+class WorkspaceRoleBase(permissions.RoleBase):
+    """Workspace role implementation."""
+
+    implied_by_scope_roles: frozenset["ScopeRoles"]
+    implied_by_workspace_roles: frozenset["WorkspaceRoles"]
+
+    def _setup(self) -> None:
+        """Set up implications for a newly constructed role."""
+        implied_by_scope_roles: set[ScopeRoles] = set()
+        implied_by_workspace_roles: set[WorkspaceRoles] = {
+            cast(WorkspaceRoles, self)
+        }
+        for i in self.implied_by:
+            match i:
+                case ScopeRoles():
+                    implied_by_scope_roles |= i.implied_by_scope_roles
+                case Role():
+                    # Resolve a role passed during class definition into its
+                    # enum instance
+                    wr = self.__class__(i.value)
+                    implied_by_scope_roles |= wr.implied_by_scope_roles
+                    implied_by_workspace_roles |= wr.implied_by_workspace_roles
+                case _:
+                    raise ImproperlyConfigured(
+                        "Workspace roles do not support"
+                        f" implications by {type(i)}"
+                    )
+        self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
+        self.implied_by_workspace_roles = frozenset(implied_by_workspace_roles)
+
+    def q(self, user: "User") -> Q:
+        """Return a Q expression to select workspaces with this role."""
+        q = Q(
+            roles__group__users=user,
+            roles__role__in=self.implied_by_workspace_roles,
+        )
+        if self.implied_by_scope_roles:
+            q |= Q(
+                scope__roles__group__users=user,
+                scope__roles__role__in=self.implied_by_scope_roles,
+            )
+        return q
+
+
+class WorkspaceRoles(permissions.Roles, WorkspaceRoleBase, enum.ReprEnum):
+    """Available roles for a Scope."""
+
+    OWNER = Role("owner", implied_by=[ScopeRoles.OWNER])
+    CONTRIBUTOR = Role("contributor", implied_by=[OWNER])
+
+
+WorkspaceRoles.setup()
+
+
 class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     """Custom QuerySet for Workspace."""
 
@@ -130,14 +154,18 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             + Greatest("created_at", Max("workrequest__completed_at"))
         )
 
-    def in_current_scope(self) -> "WorkspaceQuerySet[A]":
+    def with_role(self, user: "User", role: WorkspaceRoles) -> Self:
+        """Keep only resources where the user has the given role."""
+        return self.filter(role.q(user))
+
+    def in_current_scope(self) -> Self:
         """Filter to workspaces in the current scope."""
         if context.scope is None:
             raise ContextConsistencyError("scope is not set")
         return self.filter(scope=context.scope)
 
     @permission_filter
-    def can_display(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> Self:
         """Keep only Workspaces that can be displayed."""
         assert user is not None  # Enforced by decorator
         # Workers can currently access all workspaces
@@ -148,15 +176,11 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         # This is the same check done in Workspace.set_current, and if changed
         # they need to be kept in sync
         if user.is_authenticated:
-            constraints |= WORKSPACE_ROLES(
-                user,
-                scope=[Scope.Roles.OWNER],
-                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
-            )
+            constraints |= Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
     @permission_filter
-    def can_configure(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
+    def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Workspaces that can be configured."""
         assert user is not None  # Enforced by decorator
         # Workers cannot change workspace configuration
@@ -164,17 +188,10 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             return self.none()
         if not user.is_authenticated:
             return self.none()
-        constraints = WORKSPACE_ROLES(
-            user,
-            scope=[Scope.Roles.OWNER],
-            workspace=[Workspace.Roles.OWNER],
-        )
-        return self.filter(constraints).distinct()
+        return self.filter(Workspace.Roles.OWNER.q(user)).distinct()
 
     @permission_filter
-    def can_create_artifacts(
-        self, user: PermissionUser
-    ) -> "WorkspaceQuerySet[A]":
+    def can_create_artifacts(self, user: PermissionUser) -> Self:
         """Keep only Workspaces where the user can create artifacts."""
         assert user is not None  # Enforced by decorator
         # Workers can currently work on all workspaces
@@ -185,50 +202,26 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             return self.none()
         # TODO: this allows writing to public workspaces. It reflects the
         # status quo, and it may now be what we want in the long term
-        constraints = Q(public=True) | WORKSPACE_ROLES(
-            user,
-            scope=[Scope.Roles.OWNER],
-            workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
-        )
+        constraints = Q(public=True) | Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
     @permission_filter
-    def can_create_work_requests(
-        self, user: PermissionUser
-    ) -> "WorkspaceQuerySet[A]":
+    def can_create_work_requests(self, user: PermissionUser) -> Self:
         """Workspaces where the user can create work requests."""
         assert user is not None  # Enforced by decorator
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
             return self.none()
-        return self.filter(
-            WORKSPACE_ROLES(
-                user,
-                scope=[Scope.Roles.OWNER],
-                # TODO: At some point we may disallow users with only
-                # contributor permissions from creating work requests
-                # directly rather than via workflows, but that depends on
-                # some other things, such as exactly how we implement custom
-                # workflows and making it easy for users to create their own
-                # workspaces.
-                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
-            )
-        ).distinct()
+        return self.filter(Workspace.Roles.CONTRIBUTOR.q(user)).distinct()
 
     @permission_filter
-    def can_create_experiment_workspace(
-        self, user: PermissionUser
-    ) -> "WorkspaceQuerySet[A]":
+    def can_create_experiment_workspace(self, user: PermissionUser) -> Self:
         """Workspaces from which the user can create an experiment workspace."""
         assert user is not None  # Enforced by decorator
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
             return self.none()
-        constraints = Q(public=True) | WORKSPACE_ROLES(
-            user,
-            scope=[Scope.Roles.OWNER],
-            workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
-        )
+        constraints = Q(public=True) | Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
 
@@ -339,13 +332,6 @@ def default_workspace() -> "Workspace":
     )
 
 
-class WorkspaceRoles(permissions.Roles):
-    """Available roles for a Workspace."""
-
-    OWNER = "owner"
-    CONTRIBUTOR = "contributor"
-
-
 class Workspace(models.Model):
     """Workspace model."""
 
@@ -454,12 +440,16 @@ class Workspace(models.Model):
 
         # Check workspace visibility. This is the same as the can_display
         # predicate, and if changed they need to be kept in sync
+        expected = Workspace.Roles.CONTRIBUTOR
         if (
             self.public
             or context.worker_token
-            or Scope.Roles.OWNER in context.scope_roles
-            or Workspace.Roles.OWNER in workspace_roles
-            or Workspace.Roles.CONTRIBUTOR in workspace_roles
+            or not expected.implied_by_scope_roles.isdisjoint(
+                context.scope_roles
+            )
+            or not expected.implied_by_workspace_roles.isdisjoint(
+                workspace_roles
+            )
         ):
             context._workspace.set(self)
             context._workspace_roles.set(workspace_roles)
@@ -482,11 +472,7 @@ class Workspace(models.Model):
         if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        match self.context_has_role(
-            user,
-            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.context_has_role(user, Workspace.Roles.CONTRIBUTOR):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:
@@ -507,11 +493,7 @@ class Workspace(models.Model):
         if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        match self.context_has_role(
-            user,
-            Workspace.Roles.OWNER,
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.context_has_role(user, Workspace.Roles.OWNER):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:
@@ -538,11 +520,7 @@ class Workspace(models.Model):
             # TODO: this allows writing to public workspaces. It reflects the
             # status quo, and it may now be what we want in the long term
             return True
-        match self.context_has_role(
-            user,
-            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.context_has_role(user, Workspace.Roles.CONTRIBUTOR):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:
@@ -560,16 +538,18 @@ class Workspace(models.Model):
     @permission_check("{user} cannot create work requests in {resource}")
     def can_create_work_requests(self, user: PermissionUser) -> bool:
         """Check if the user can create work requests."""
+        # TODO: At some point we may disallow users with only
+        # contributor permissions from creating work requests
+        # directly rather than via workflows, but that depends on
+        # some other things, such as exactly how we implement custom
+        # workflows and making it easy for users to create their own
+        # workspaces.
         assert user is not None  # enforced by decorator
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        match self.context_has_role(
-            user,
-            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.context_has_role(user, Workspace.Roles.CONTRIBUTOR):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:
@@ -599,11 +579,7 @@ class Workspace(models.Model):
         # Shortcut to avoid hitting the database for common cases
         if self.public:
             return True
-        match self.context_has_role(
-            user,
-            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
-            scope_roles=Scope.Roles.OWNER,
-        ):
+        match self.context_has_role(user, Workspace.Roles.CONTRIBUTOR):
             case PartialCheckResult.ALLOW:
                 return True
             case PartialCheckResult.DENY:
@@ -619,45 +595,37 @@ class Workspace(models.Model):
         )
 
     def context_has_role(
-        self,
-        user: "User",
-        roles: WorkspaceRoles | Sequence[WorkspaceRoles] = (),
-        *,
-        scope_roles: ScopeRoles | Sequence[ScopeRoles] = (),
+        self, user: "User", role: WorkspaceRoles
     ) -> PartialCheckResult:
         """
-        Check user roles in the current context.
+        Check the context to see if the user has a role on this Workspace.
 
         :returns:
           * ALLOW if the context has enough information to determine that the
-            user has at least one of the given roles
+            user has the given role
           * DENY if the context has enough information to determine that the
-            user does not have any of the given roles
+            user does not have the given role
           * PASS if the context does not have enough information to decide
         """
-        if not roles and not scope_roles:
-            raise ValueError(
-                "context_has_role needs at least one workspace or scope role"
-            )
-
-        if not roles:
-            return self.scope.context_has_role(user, scope_roles)
-
         if (
-            scope_roles
-            and self.scope.context_has_role(user, scope_roles)
-            == PartialCheckResult.ALLOW
+            context.user != user
+            or context.scope != self.scope
+            or context.workspace != self
+        ):
+            return PartialCheckResult.PASS
+
+        # Allowed as implied by scope roles the user has
+        if not role.implied_by_scope_roles.isdisjoint(context.scope_roles):
+            return PartialCheckResult.ALLOW
+
+        # Allowed as implied by workspace roles the user has
+        if not role.implied_by_workspace_roles.isdisjoint(
+            context.workspace_roles
         ):
             return PartialCheckResult.ALLOW
 
-        if context.user != user or context.workspace != self:
-            return PartialCheckResult.PASS
-
-        if isinstance(roles, WorkspaceRoles):
-            roles = (roles,)
-        for role in roles:
-            if role in context.workspace_roles:
-                return PartialCheckResult.ALLOW
+        # The context has enough information to know that the user does not
+        # have the given role on this workspace
         return PartialCheckResult.DENY
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing

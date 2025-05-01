@@ -10,6 +10,7 @@
 """Data models for db users and authentication."""
 
 import abc
+import enum
 import hashlib
 import re
 import secrets
@@ -33,7 +34,7 @@ from typing import (
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
@@ -50,6 +51,7 @@ from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     PartialCheckResult,
     PermissionUser,
+    Role,
     get_resource_scope,
     permission_check,
     permission_filter,
@@ -449,11 +451,43 @@ class GroupManager(models.Manager["Group"]):
         return group
 
 
-class GroupRoles(permissions.Roles):
+class GroupRoleBase(permissions.RoleBase):
+    """Group role implementation."""
+
+    implied_by_scope_roles: frozenset["Scope.Roles"]
+    implied_by_group_roles: frozenset["GroupRoles"]
+
+    def _setup(self) -> None:
+        """Set up implications for a newly constructed role."""
+        implied_by_scope_roles: set[Scope.Roles] = set()
+        implied_by_group_roles: set[GroupRoles] = {cast(GroupRoles, self)}
+        for i in self.implied_by:
+            match i:
+                case Scope.Roles():
+                    implied_by_scope_roles |= i.implied_by_scope_roles
+                case Role():
+                    # Resolve a role passed during class definition into its
+                    # enum instance
+                    gr = self.__class__(i.value)
+                    implied_by_scope_roles |= gr.implied_by_scope_roles
+                    implied_by_group_roles |= gr.implied_by_group_roles
+                case _:
+                    raise ImproperlyConfigured(
+                        "Group roles do not support"
+                        f" implications by {type(i)}"
+                    )
+        self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
+        self.implied_by_group_roles = frozenset(implied_by_group_roles)
+
+
+class GroupRoles(permissions.Roles, GroupRoleBase, enum.ReprEnum):
     """Available roles for a Scope."""
 
-    ADMIN = "admin"
-    MEMBER = "member"
+    ADMIN = Role("admin", implied_by=[Scope.Roles.OWNER])
+    MEMBER = Role("member", implied_by=[ADMIN])
+
+
+GroupRoles.setup()
 
 
 class Group(models.Model):
@@ -553,9 +587,7 @@ class Group(models.Model):
                 assert_never(unreachable)
         return Group.objects.can_manage(user).filter(pk=self.pk).exists()
 
-    def assign_role(
-        self, resource: models.Model, role: permissions.Roles | str
-    ) -> models.Model:
+    def assign_role(self, resource: models.Model, role: str) -> models.Model:
         """Assign a role on a resource."""
         if get_resource_scope(resource) != self.scope:
             raise ValueError(
@@ -563,7 +595,7 @@ class Group(models.Model):
                 f" is not in scope {self.scope}"
             )
 
-        role = resolve_role(getattr(resource, "Roles"), role)
+        role = resolve_role(resource, role)
 
         roles_model_cls: models.Model = getattr(
             resource.__class__, "objects"

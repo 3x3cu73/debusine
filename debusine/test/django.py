@@ -573,19 +573,19 @@ class PlaygroundTestCase(BaseDjangoTestCase):
     def _build_permission_when_role_testlist(
         self,
         predicate: Callable[[PermissionUser], bool],
-        roles: Roles | str | Collection[Roles | str] = (),
+        roles: str | Collection[str] = (),
         *,
-        scope_roles: Roles | str | Collection[Roles | str] = (),
-        workspace_roles: Roles | str | Collection[Roles | str] = (),
-    ) -> list[tuple[Model, Roles]]:
+        scope_roles: str | Collection[str] = (),
+        workspace_roles: str | Collection[str] = (),
+    ) -> list[tuple[Model, str]]:
         """Build a TODO list for testing the predicate with the given roles."""
         assert isinstance(predicate, PermissionCheckPredicate)
         resource = predicate.__self__
-        roles = resolve_roles_list(getattr(resource, "Roles", None), roles)
-        scope_roles = resolve_roles_list(Scope.Roles, scope_roles)
-        workspace_roles = resolve_roles_list(Workspace.Roles, workspace_roles)
+        roles = resolve_roles_list(resource, roles)
+        scope_roles = resolve_roles_list(Scope, scope_roles)
+        workspace_roles = resolve_roles_list(Workspace, workspace_roles)
 
-        tests: list[tuple[Model, Roles]] = []
+        tests: list[tuple[Model, str]] = []
         if scope_roles:
             scope = get_resource_scope(resource)
             assert scope is not None
@@ -602,10 +602,10 @@ class PlaygroundTestCase(BaseDjangoTestCase):
         self,
         predicate: Callable[[PermissionUser], bool],
         user: User,
-        roles: Roles | str | Collection[Roles | str] = (),
+        roles: str | Collection[str] = (),
         *,
-        scope_roles: Roles | str | Collection[Roles | str] = (),
-        workspace_roles: Roles | str | Collection[Roles | str] = (),
+        scope_roles: str | Collection[str] = (),
+        workspace_roles: str | Collection[str] = (),
     ) -> None:
         """
         Check that assigning roles does not make the predicate come true.
@@ -671,9 +671,9 @@ class PlaygroundTestCase(BaseDjangoTestCase):
         self,
         predicate: Callable[[PermissionUser], bool],
         user: User,
-        roles: Roles | str | Collection[Roles | str] = (),
-        scope_roles: Roles | str | Collection[Roles | str] = (),
-        workspace_roles: Roles | str | Collection[Roles | str] = (),
+        roles: str | Collection[str] = (),
+        scope_roles: str | Collection[str] = (),
+        workspace_roles: str | Collection[str] = (),
     ) -> None:
         """
         Check that assigning roles makes the predicate come true.
