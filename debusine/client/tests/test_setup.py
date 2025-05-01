@@ -13,6 +13,7 @@ import errno
 import json
 import tempfile
 import textwrap
+from pathlib import Path
 from unittest import mock
 
 import responses
@@ -24,14 +25,15 @@ from debusine.client.models import (
     EnrollPayload,
 )
 from debusine.client.setup import (
+    DebusineClientConfig,
     KNOWN_SERVERS,
-    ServerConfig,
     ServerConfigEditor,
     ServerInfo,
     ServerSelector,
+    TokenFetchFailed,
     setup_server,
 )
-from debusine.client.tests.utils import TestConsole
+from debusine.client.tests.utils import MockTable, TestConsole
 from debusine.test import TestCase
 
 FEEDBACK_CONFIG_SAVED = "👍 Configuration saved"
@@ -45,7 +47,7 @@ class ServerInfoTests(TestCase):
         """Test from_config."""
         workdir = self.create_temporary_directory()
         path = workdir / "debusine.ini"
-        desc = f"Configured in {path}"
+        desc = f"Configured in {path.name}"
         for name, cfg, info in (
             (
                 "example",
@@ -166,9 +168,393 @@ class ServerInfoTests(TestCase):
                     ),
                 )
 
+    def test_lint_api_url(self) -> None:
+        """Test linting of API URLs."""
+        for api_url, messages in (
+            (
+                "https://localhost/api/",
+                [
+                    "Server url is an [bold]https[/] url,"
+                    " should it be [bold]http[/]?"
+                ],
+            ),
+            (
+                "http://example.org/api/",
+                [
+                    "Server url is an [bold]http[/] url,"
+                    " should it be [bold]https[/]?"
+                ],
+            ),
+            ("https://example.org/api", []),
+            (
+                "https://example.org/other/",
+                ["API URL does not end in /api or /api/"],
+            ),
+            (
+                "http://example.org/",
+                [
+                    "Server url is an [bold]http[/] url,"
+                    " should it be [bold]https[/]?",
+                    "API URL does not end in /api or /api/",
+                ],
+            ),
+        ):
+            with self.subTest(api_url=api_url):
+                info = ServerInfo(
+                    name="test", desc="test", api_url=api_url, scope="test"
+                )
+                self.assertEqual(info.lint(), messages)
 
-class ServerConfigTests(TestCase):
-    """Tests for :py:class:`ServerConfig`."""
+    def _fetch_token(
+        self,
+        nonce: str = "12345678",
+        challenge: str = "correct horse battery staple",
+    ) -> tuple[str | None, list[str], TokenFetchFailed | None]:
+        exception: TokenFetchFailed | None
+        server = KNOWN_SERVERS["debian"]
+        console = TestConsole()
+        with (
+            mock.patch(
+                "debusine.client.setup.secrets.token_urlsafe",
+                return_value=nonce,
+            ),
+            mock.patch(
+                "debusine.client.setup.xkcd_password.generate_xkcdpassword",
+                return_value=challenge,
+            ),
+            mock.patch(
+                "debusine.client.setup.platform.node",
+                return_value="hostname",
+            ),
+        ):
+            try:
+                result = server.fetch_token(console)
+            except TokenFetchFailed as e:
+                exception = e
+                result = None
+            else:
+                exception = None
+
+        # A proper payload was sent
+        self.assertEqual(len(responses.calls), 1)
+        call = responses.calls[0]
+        assert call.request.body is not None
+        self.assertEqual(
+            call.request.headers["Content-Type"], "application/json"
+        )
+        self.assertEqual(
+            json.loads(call.request.body),
+            EnrollPayload(
+                nonce=nonce,
+                challenge=challenge,
+                hostname="hostname",
+                scope=server.scope,
+            ).dict(),
+        )
+
+        output_lines = console.output.getvalue().splitlines()
+
+        confirm_url = f"https://debusine.debian.net/-/enroll/confirm/{nonce}"
+        self.assertEqual(
+            output_lines[0],
+            f"👉 Please visit {confirm_url} to confirm registration",
+        )
+
+        self.assertEqual(
+            output_lines[1],
+            f'👉 Make sure the page mentions the passphrase: "{challenge}"',
+        )
+
+        return result, output_lines[2:], exception
+
+    @responses.activate
+    def test_fetch_token_confirm(self) -> None:
+        """Test getting a token from the server."""
+        nonce = "12345678"
+        challenge = "correct horse battery staple"
+        token = "a" * 32
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            json=EnrollConfirmPayload(
+                outcome=EnrollOutcome.CONFIRM, token=token
+            ).dict(),
+        )
+
+        # Fetch the token
+        result, feedback, exception = self._fetch_token(nonce, challenge)
+        self.assertEqual(result, token)
+        self.assertIsNone(exception)
+
+        # URL and challenge were printed in console
+        self.assertEqual(
+            feedback, ["✅ Confirmation confirmed, token acquired"]
+        )
+
+    @responses.activate
+    def test_fetch_token_cancel(self) -> None:
+        """Test getting a token from the server."""
+        nonce = "12345678"
+        challenge = "correct horse battery staple"
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            json=EnrollConfirmPayload(outcome=EnrollOutcome.CANCEL).dict(),
+        )
+
+        # Fetch the token
+        result, feedback, exception = self._fetch_token(nonce, challenge)
+        self.assertIsNone(result)
+        self.assertIsNone(exception)
+
+        # URL and challenge were printed in console
+        self.assertEqual(feedback, ["❗ Confirmation cancelled"])
+
+    @responses.activate
+    def test_fetch_token_server_not_found(self) -> None:
+        """Test fetch_token encountering a network error."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            body=OSError(errno.ESRCH),
+        )
+
+        # Fetch the token
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(str(exception), "request to server failed: 3")
+        self.assertEqual(feedback, [])
+
+    @responses.activate
+    def test_fetch_token_server_problemresponse(self) -> None:
+        """Test fetch_token getting a ProblemResponse."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            status=404,
+            json={"title": "fake server error"},
+        )
+
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(
+            str(exception),
+            "The server returned status code 404: fake server error",
+        )
+        self.assertEqual(feedback, [])
+
+    @responses.activate
+    def test_fetch_token_non_problemresponse_json(self) -> None:
+        """Test a JSON server error but not a ProblemResponse."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            status=500,
+            json={"mischief": True},
+        )
+
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(
+            str(exception),
+            """The server returned status code 500: {"mischief": true}""",
+        )
+        self.assertEqual(feedback, [])
+
+    @responses.activate
+    def test_fetch_token_server_error(self) -> None:
+        """Test fetch_token getting a server error."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            status=500,
+            body="fake internal server error",
+        )
+
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(
+            str(exception),
+            "The server returned status code 500: fake internal server error",
+        )
+        self.assertEqual(feedback, [])
+
+    @responses.activate
+    def test_fetch_token_server_badjson(self) -> None:
+        """Test fetch_token getting invalid json."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            body="{",
+            content_type="application/json",
+        )
+
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(str(exception), "Invalid JSON in response")
+        self.assertEqual(feedback, [])
+
+    @responses.activate
+    def test_fetch_token_server_badpayload(self) -> None:
+        """Test fetch_token getting a bad payload."""
+        responses.add(
+            responses.POST,
+            "https://debusine.debian.net/api/enroll/",
+            json={"mischief": True},
+        )
+
+        result, feedback, exception = self._fetch_token()
+        self.assertIsNone(result)
+        self.assertEqual(str(exception), "Invalid response payload")
+        self.assertEqual(feedback, [])
+
+
+class DebusineClientConfigTests(TestCase):
+    """Tests for :py:class:`DebusineClientConfig`."""
+
+    def make_config(
+        self,
+        path_or_contents: Path | str = Path("/dev/null"),
+        selected: str | None = "debian",
+    ) -> DebusineClientConfig:
+        """Create a DebusineClientConfig object for testing."""
+        if isinstance(path_or_contents, str):
+            path = self.create_temporary_file()
+            path.write_text(textwrap.dedent(path_or_contents))
+        else:
+            path = path_or_contents
+        config = DebusineClientConfig(path)
+        if selected is not None:
+            config.select(selected, "test")
+        return config
+
+    def test_default_server_unset(self) -> None:
+        """Test default_server when not configured."""
+        config = DebusineClientConfig(Path("/dev/null"))
+        self.assertIsNone(config.default_server)
+
+    def test_default_server_set_existing(self) -> None:
+        """Test default_server when set to an existing server."""
+        config = self.make_config(
+            """
+            [General]
+            default-server = debian
+            [server:debian]
+            """,
+        )
+        self.assertEqual(config.default_server, "debian")
+
+    def test_default_server_set_not_existing(self) -> None:
+        """Test default_server when set to a non-existing server."""
+        config = self.make_config(
+            """
+            [General]
+            default-server = test
+            """,
+            selected=None,
+        )
+        self.assertEqual(config.default_server, "test")
+
+    def test_set_default(self) -> None:
+        config = self.make_config(
+            """
+            [General]
+            default-server = debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        self.assertEqual(config.default_server, "debian")
+        self.assertEqual(config.server.name, "localhost")
+        config.set_default()
+        self.assertEqual(config.default_server, "localhost")
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+                [General]
+                default-server = localhost
+                [server:debian]
+                [server:localhost]
+                api-url = http://localhost:8000/api/
+                scope = debusine
+                """
+            ),
+        )
+
+    def test_save_default_never_set(self) -> None:
+        """Test saving when default server has never been set."""
+        config = self.make_config("[server:debian]")
+        config.save()
+        self.assertEqual(config.path.read_text(), "[server:debian]\n")
+
+    def test_save_default_initially_unset(self) -> None:
+        """Test saving when default server is initially unset."""
+        config = self.make_config("[server:debian]")
+        config.set_default()
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+        [server:debian]
+        [General]
+        default-server = debian
+        """
+            ).lstrip(),
+        )
+
+    def test_save_default_changed(self) -> None:
+        """Test saving when default server is initially unset."""
+        config = self.make_config(
+            """
+            [General]
+            default-server=debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        config.set_default()
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+        [General]
+        default-server = localhost
+        [server:debian]
+        [server:localhost]
+        api-url = http://localhost:8000/api/
+        scope = debusine
+        """
+            ),
+        )
+
+    def test_save_default_unchanged(self) -> None:
+        """Test saving when default server is unchanged."""
+        config = self.make_config(
+            """
+            [General]
+            default-server=debian
+            [server:debian]
+            """,
+            selected="localhost",
+        )
+        config.save()
+        self.assertEqual(
+            config.path.read_text(),
+            textwrap.dedent(
+                """
+                [General]
+                default-server = debian
+                [server:debian]
+                [server:localhost]
+                api-url = http://localhost:8000/api/
+                scope = debusine
+                """,
+            ),
+        )
 
     def test_save(self) -> None:
         """Test saving the configuration."""
@@ -291,12 +677,10 @@ class ServerConfigTests(TestCase):
             ):
                 cfg_file.write(initial)
                 cfg_file.flush()
-                cfg = ServerConfig(
-                    ConfigObj(cfg_file.name),
-                    ServerInfo.from_string(server, desc="desc"),
-                )
+                cfg = DebusineClientConfig(Path(cfg_file.name))
+                cfg.select(server, "desc")
                 for k, v in changed.items():
-                    setattr(cfg, k, v)
+                    getattr(cfg, f"set_{k}")(v)
                 cfg.save()
                 cfg_file.seek(0)
                 self.assertEqual(cfg_file.read(), expected)
@@ -308,263 +692,99 @@ class ServerConfigTests(TestCase):
         configfile = configdir / "config.ini"
         self.assertFalse(configdir.exists())
         self.assertFalse(configfile.exists())
-        cfg = ServerConfig(
-            ConfigObj(configfile.as_posix()), KNOWN_SERVERS["localhost"]
-        )
+        cfg = self.make_config(configfile, "localhost")
         cfg.save()
         self.assertTrue(configdir.is_dir())
         self.assertTrue(configfile.is_file())
 
-    def test_lint_api_url(self) -> None:
-        """Test linting of API URLs."""
-        for config, messages in (
-            (
-                "api-url = https://localhost/api/",
-                [
-                    "Server url is an [bold]https[/] url,"
-                    " should it be [bold]http[/]?"
-                ],
-            ),
-            (
-                "api-url = http://example.org/api/",
-                [
-                    "Server url is an [bold]http[/] url,"
-                    " should it be [bold]https[/]?"
-                ],
-            ),
-            ("api-url = https://example.org/api", []),
-            (
-                "api-url = https://example.org/other/",
-                ["API URL does not end in /api or /api/"],
-            ),
-            (
-                "api-url = http://example.org/",
-                [
-                    "Server url is an [bold]http[/] url,"
-                    " should it be [bold]https[/]?",
-                    "API URL does not end in /api or /api/",
-                ],
-            ),
-        ):
-            with self.subTest(config=config):
-                cfg = ServerConfig(
-                    ConfigObj(
-                        ["[server:name]"] + textwrap.dedent(config).splitlines()
-                    ),
-                    ServerInfo.from_string("name", "test"),
-                )
-                self.assertEqual(cfg.lint(), messages)
-
-    def _fetch_token(
-        self,
-        cfg: ServerConfig,
-        nonce: str = "12345678",
-        challenge: str = "correct horse battery staple",
-    ) -> tuple[bool, list[str]]:
+    def test_fetch_token(self) -> None:
+        token = "aaaaaa"
         console = TestConsole()
-        with (
-            mock.patch(
-                "debusine.client.setup.secrets.token_urlsafe",
-                return_value=nonce,
-            ),
-            mock.patch(
-                "debusine.client.setup.xkcd_password.generate_xkcdpassword",
-                return_value=challenge,
-            ),
-            mock.patch(
-                "debusine.client.setup.platform.node",
-                return_value="hostname",
-            ),
+        cfg = self.make_config()
+        with mock.patch(
+            "debusine.client.setup.ServerInfo.fetch_token", return_value=token
         ):
-            result = cfg.fetch_token(console)
+            self.assertTrue(cfg.fetch_token(console))
+        self.assertEqual(cfg.server.api_token, token)
+        self.assertEqual(console.output_lines(), [])
 
-        # A proper payload was sent
-        self.assertEqual(len(responses.calls), 1)
-        call = responses.calls[0]
-        assert call.request.body is not None
+    def test_fetch_cancelled(self) -> None:
+        console = TestConsole()
+        cfg = self.make_config()
+        cfg.set_api_token("aaaaaa")
+        with mock.patch(
+            "debusine.client.setup.ServerInfo.fetch_token", return_value=None
+        ):
+            self.assertTrue(cfg.fetch_token(console))
+        self.assertIsNone(cfg.server.api_token)
+        self.assertEqual(console.output_lines(), [])
+
+    def test_fetch_token_error(self) -> None:
+        token = "aaaaaa"
+        console = TestConsole()
+        cfg = self.make_config()
+        cfg.set_api_token(token)
+        with mock.patch(
+            "debusine.client.setup.ServerInfo.fetch_token",
+            side_effect=TokenFetchFailed("message"),
+        ):
+            self.assertFalse(cfg.fetch_token(console))
+        self.assertEqual(console.output_lines(), ["❗ message"])
+        self.assertEqual(cfg.server.api_token, token)
+
+    def test_switch(self) -> None:
+        """Test switching current server."""
+        cfg = self.make_config(selected="debian")
+        cfg.set_scope("testdebian")
+
+        cfg.select("localhost", "test")
+        self.assertEqual(cfg.server.name, "localhost")
+        self.assertEqual(cfg.server.scope, "debusine")
+
+        cfg.select("debian", "test")
+        self.assertEqual(cfg.server.name, "debian")
+        self.assertEqual(cfg.server.scope, "testdebian")
+
+    def test_save_multiple(self) -> None:
+        """Test saving multiple edited servers."""
+        with tempfile.NamedTemporaryFile("w+t") as cfg_file:
+            path = Path(cfg_file.name)
+            path.write_text(
+                textwrap.dedent(
+                    """
+            [server:test]
+            api-url=https://test.example.org
+            """
+                ).lstrip()
+            )
+
+            cfg = self.make_config(path, selected="debian")
+            cfg.set_scope("testdebian")
+            cfg.select("test", "test")
+            cfg.set_scope("testtest")
+            cfg.save()
+
+            saved = path.read_text()
+
         self.assertEqual(
-            call.request.headers["Content-Type"], "application/json"
-        )
-        self.assertEqual(
-            json.loads(call.request.body),
-            EnrollPayload(
-                nonce=nonce,
-                challenge=challenge,
-                hostname="hostname",
-                scope=cfg.scope,
-            ).dict(),
-        )
-
-        output_lines = console.output.getvalue().splitlines()
-
-        confirm_url = f"https://debusine.debian.net/-/enroll/confirm/{nonce}"
-        self.assertEqual(
-            output_lines[0],
-            f"👉 Please visit {confirm_url} to confirm registration",
-        )
-
-        self.assertEqual(
-            output_lines[1],
-            f'👉 Make sure the page mentions the passphrase: "{challenge}"',
-        )
-
-        return result, output_lines[2:]
-
-    @responses.activate
-    def test_fetch_token_confirm(self) -> None:
-        """Test getting a token from the server."""
-        nonce = "12345678"
-        challenge = "correct horse battery staple"
-        token = "a" * 32
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            json=EnrollConfirmPayload(
-                outcome=EnrollOutcome.CONFIRM, token=token
-            ).dict(),
-        )
-
-        # Fetch the token
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg, nonce, challenge)
-        self.assertTrue(result)
-
-        # Token was fetched and recorded
-        self.assertEqual(cfg.api_token, token)
-
-        # URL and challenge were printed in console
-        self.assertEqual(
-            feedback, ["✅ Confirmation confirmed, token acquired"]
-        )
-
-    @responses.activate
-    def test_fetch_token_cancel(self) -> None:
-        """Test getting a token from the server."""
-        nonce = "12345678"
-        challenge = "correct horse battery staple"
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            json=EnrollConfirmPayload(outcome=EnrollOutcome.CANCEL).dict(),
-        )
-
-        # Fetch the token
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg, nonce, challenge)
-        self.assertTrue(result)
-
-        # Token was fetched and recorded
-        self.assertIsNone(cfg.api_token)
-
-        # URL and challenge were printed in console
-        self.assertEqual(feedback, ["❗ Confirmation cancelled"])
-
-    @responses.activate
-    def test_fetch_token_server_not_found(self) -> None:
-        """Test fetch_token encountering a network error."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            body=OSError(errno.ESRCH),
-        )
-
-        # Fetch the token
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(feedback, ["❗ request to server failed: 3"])
-
-    @responses.activate
-    def test_fetch_token_server_problemresponse(self) -> None:
-        """Test fetch_token getting a ProblemResponse."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            status=404,
-            json={"title": "fake server error"},
-        )
-
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(
-            feedback,
+            saved.splitlines(),
             [
-                "❗ The server returned status code 404",
-                "❗ fake server error",
+                "[server:test]",
+                "api-url = https://test.example.org",
+                "scope = testtest",
+                "[server:debian]",
+                "api-url = https://debusine.debian.net/api/",
+                "scope = testdebian",
             ],
         )
 
-    @responses.activate
-    def test_fetch_token_non_problemresponse_json(self) -> None:
-        """Test a JSON server error but not a ProblemResponse."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            status=500,
-            json={"mischief": True},
-        )
-
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(
-            feedback,
-            [
-                "❗ The server returned status code 500",
-                '❗ {"mischief": true}',
-            ],
-        )
-
-    @responses.activate
-    def test_fetch_token_server_error(self) -> None:
-        """Test fetch_token getting a server error."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            status=500,
-            body="fake internal server error",
-        )
-
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(
-            feedback,
-            [
-                "❗ The server returned status code 500",
-                "❗ fake internal server error",
-            ],
-        )
-
-    @responses.activate
-    def test_fetch_token_server_badjson(self) -> None:
-        """Test fetch_token getting invalid json."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            body="{",
-            content_type="application/json",
-        )
-
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(feedback, ["❗ Invalid JSON in response"])
-
-    @responses.activate
-    def test_fetch_token_server_badpayload(self) -> None:
-        """Test fetch_token getting a bad payload."""
-        responses.add(
-            responses.POST,
-            "https://debusine.debian.net/api/enroll/",
-            json={"mischief": True},
-        )
-
-        cfg = ServerConfig(ConfigObj(), KNOWN_SERVERS["debian"])
-        result, feedback = self._fetch_token(cfg)
-        self.assertFalse(result)
-        self.assertEqual(feedback, ["❗ Invalid response payload"])
+    def test_server_not_selected(self) -> None:
+        """Accessing the current server when not selected raises an error."""
+        config = DebusineClientConfig(Path("/dev/null"))
+        with self.assertRaisesRegex(
+            RuntimeError, "current server has not been selected"
+        ):
+            config.server
 
 
 class ServerSelectorTests(TestCase):
@@ -625,6 +845,32 @@ class ServerSelectorTests(TestCase):
                     selector.onecmd("new")
                 self.assertEqual(selector.selected, stored)
 
+    def test_table(self) -> None:
+        """Test table display."""
+        console = TestConsole()
+        selector = ServerSelector(
+            list(KNOWN_SERVERS.values()),
+            console=console,
+            default="localhost",
+        )
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            selector.menu()
+
+        table = console.tables[0]
+        self.assertEqual(
+            [c.args for c in table.rows],
+            [
+                ("1", "debian", "", "debusine.debian.net"),
+                ("2", "freexian", "", "Freexian (E)LTS"),
+                (
+                    "3",
+                    "localhost",
+                    "yes",
+                    "debusine-admin runserver for development",
+                ),
+            ],
+        )
+
     def test_menu_prompt(self) -> None:
         """Test menu prompt."""
         for entries, expected in (
@@ -684,51 +930,82 @@ class ServerSelectorTests(TestCase):
 class ServerConfigEditorTests(TestCase):
     """Tests for :py:class:`ServerConfigEditor`."""
 
-    def _config(self) -> ServerConfig:
-        return ServerConfig(config=ConfigObj(), server=KNOWN_SERVERS["debian"])
+    def _config(self) -> DebusineClientConfig:
+        res = DebusineClientConfig(Path("/dev/null"))
+        res.select("debian", "tests")
+        return res
 
     def test_menu(self) -> None:
         """Test formatting the menu."""
         cfg = self._config()
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
-        editor.menu()
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            editor.menu()
+        table = console.tables[0]
+        self.assertEqual(
+            table.columns[0].args[0],
+            "Configuration for debian"
+            " [yellow not bold](default is [i]None[/])[/]",
+        )
+        self.assertEqual(
+            [c.args for c in table.rows],
+            [
+                ("\\[server:[bold]debian[bold]]", ""),
+                ("scope = [bold]debian[bold]", "([bold]sc[/]ope)"),
+                (
+                    "api-url = [bold]https://debusine.debian.net/api/[bold]",
+                    "([bold]u[/]rl)",
+                ),
+                ("token = [italic]acquired on save[/]", "([bold]t[/]oken)"),
+            ],
+        )
+
         output = console.output.getvalue()
         self.assertEqual(
-            output.splitlines()[-1], "Commands: url, token, scope, save, quit:"
+            output.splitlines()[-1],
+            "Commands: url, token, scope, (make) default, save, quit:",
         )
-        self.assertIn("Configuration for debian", output)
-        self.assertIn("[server:debian]", output)
-        self.assertIn("scope = debian", output)
-        self.assertIn("token = acquired on save", output)
-        self.assertIn("api-url = https://debusine.debian.net/api/", output)
+
+    def test_menu_default_server(self) -> None:
+        """Test menu showing the default server."""
+        cfg = self._config()
+        cfg.set_default()
+        console = TestConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        with mock.patch("debusine.client.setup.Table", new=MockTable):
+            editor.menu()
+        table = console.tables[0]
+        self.assertEqual(
+            table.columns[0].args[0],
+            "Configuration for debian" " [green not bold](default server)[/]",
+        )
 
     def test_menu_with_token(self) -> None:
         """Test formatting the menu when the token is set."""
         cfg = self._config()
-        cfg.api_token = "12345678"
+        cfg.set_api_token("12345678")
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         editor.menu()
-        output = console.output.getvalue()
-        self.assertIn("token = present", output)
+        self.assertIn("token = present", console.output.getvalue())
 
     def test_menu_linter(self) -> None:
         """Ensure linter messages appear in the menu."""
         cfg = self._config()
-        cfg.api_url = "http://debusine.debian.net/api/"
+        cfg.set_api_url("http://debusine.debian.net/api/")
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         editor.menu()
-        output = console.output.getvalue()
         self.assertIn(
-            "👉 Server url is an http url, should it be https?", output
+            "👉 Server url is an http url, should it be https?",
+            console.output_lines(),
         )
 
     def test_edit_scope(self) -> None:
         """Edit the scope."""
         cfg = self._config()
-        self.assertEqual(cfg.scope, "debian")
+        self.assertEqual(cfg.server.scope, "debian")
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
@@ -736,7 +1013,7 @@ class ServerConfigEditorTests(TestCase):
             return_value="debusine",
         ) as input_line:
             editor.onecmd("scope")
-        self.assertEqual(cfg.scope, "debusine")
+        self.assertEqual(cfg.server.scope, "debusine")
         input_line.assert_called_with(
             "Enter scope", initial="debian", required=True
         )
@@ -746,7 +1023,7 @@ class ServerConfigEditorTests(TestCase):
         old_url = "https://debusine.debian.net/api/"
         new_url = "https://debusine.debian.org/api/"
         cfg = self._config()
-        self.assertEqual(cfg.api_url, old_url)
+        self.assertEqual(cfg.server.api_url, old_url)
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
@@ -754,7 +1031,7 @@ class ServerConfigEditorTests(TestCase):
             return_value=new_url,
         ) as input_line:
             editor.onecmd("url")
-        self.assertEqual(cfg.api_url, new_url)
+        self.assertEqual(cfg.server.api_url, new_url)
         input_line.assert_called_with(
             "Enter API URL", initial=old_url, required=True
         )
@@ -763,7 +1040,7 @@ class ServerConfigEditorTests(TestCase):
         """Edit the token."""
         new_token = "12345678"
         cfg = self._config()
-        self.assertIsNone(cfg.api_token)
+        self.assertIsNone(cfg.server.api_token)
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
@@ -771,16 +1048,25 @@ class ServerConfigEditorTests(TestCase):
             return_value=new_token,
         ) as input_line:
             editor.onecmd("token")
-        self.assertEqual(cfg.api_token, new_token)
+        self.assertEqual(cfg.server.api_token, new_token)
         input_line.assert_called_with(
             "Enter (or clear) API token", initial=None
         )
+
+    def test_set_default(self) -> None:
+        """Set the current server as default."""
+        cfg = self._config()
+        self.assertIsNone(cfg.default_server)
+        console = TestConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        editor.onecmd("default")
+        self.assertEqual(cfg.default_server, "debian")
 
     def test_clear_token(self) -> None:
         """Clear the token."""
         old_token = "12345678"
         cfg = self._config()
-        cfg.api_token = old_token
+        cfg.set_api_token(old_token)
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
@@ -788,7 +1074,7 @@ class ServerConfigEditorTests(TestCase):
             return_value="",
         ) as input_line:
             editor.onecmd("token")
-        self.assertIsNone(cfg.api_token)
+        self.assertIsNone(cfg.server.api_token)
         input_line.assert_called_with(
             "Enter (or clear) API token", initial=old_token
         )
@@ -807,10 +1093,12 @@ class ServerConfigEditorTests(TestCase):
     def test_save_with_token(self) -> None:
         """Test the save command with a token already present."""
         cfg = self._config()
-        cfg.api_token = "12345678"
+        cfg.set_api_token("12345678")
         console = TestConsole()
         editor = ServerConfigEditor(cfg, console=console)
-        with mock.patch("debusine.client.setup.ServerConfig.save") as save:
+        with mock.patch(
+            "debusine.client.setup.DebusineClientConfig.save"
+        ) as save:
             self.assertTrue(editor.onecmd("save"))
         save.assert_called()
         self.assertEqual(
@@ -822,7 +1110,7 @@ class ServerConfigEditorTests(TestCase):
         cfg = self._config()
 
         def _mock_fetch_token(console: TestConsole) -> bool:  # noqa: U100
-            cfg.api_token = "12345678"
+            cfg.set_api_token("12345678")
             return True
 
         console = TestConsole()
@@ -836,7 +1124,7 @@ class ServerConfigEditorTests(TestCase):
             self.assertTrue(editor.onecmd("save"))
         fetch_token.assert_called_with(console)
         save.assert_called()
-        self.assertEqual(cfg.api_token, "12345678")
+        self.assertEqual(cfg.server.api_token, "12345678")
         self.assertEqual(
             console.output.getvalue().splitlines(), [FEEDBACK_CONFIG_SAVED]
         )
@@ -846,7 +1134,7 @@ class ServerConfigEditorTests(TestCase):
         cfg = self._config()
 
         def _mock_fetch_token(console: TestConsole) -> bool:  # noqa: U100
-            cfg.api_token = None
+            cfg.set_api_token(None)
             return True
 
         console = TestConsole()
@@ -860,7 +1148,7 @@ class ServerConfigEditorTests(TestCase):
             self.assertTrue(editor.onecmd("save"))
         fetch_token.assert_called_with(console)
         save.assert_called()
-        self.assertIsNone(cfg.api_token)
+        self.assertIsNone(cfg.server.api_token)
         self.assertEqual(
             console.output.getvalue().splitlines(), [FEEDBACK_CONFIG_SAVED]
         )
@@ -878,7 +1166,7 @@ class ServerConfigEditorTests(TestCase):
                     case 0:
                         return False
                     case _:
-                        cfg.api_token = "12345678"
+                        cfg.set_api_token("12345678")
                         return True
             finally:
                 call_count += 1
@@ -898,7 +1186,7 @@ class ServerConfigEditorTests(TestCase):
         fetch_token.assert_called_with(console)
         ask.assert_called_with("Fetch failed: retry?", console=console)
         save.assert_called()
-        self.assertEqual(cfg.api_token, "12345678")
+        self.assertEqual(cfg.server.api_token, "12345678")
         self.assertEqual(
             console.output.getvalue().splitlines(), [FEEDBACK_CONFIG_SAVED]
         )
@@ -921,7 +1209,7 @@ class ServerConfigEditorTests(TestCase):
         fetch_token.assert_called_with(console)
         ask.assert_called_with("Fetch failed: retry?", console=console)
         save.assert_called()
-        self.assertIsNone(cfg.api_token)
+        self.assertIsNone(cfg.server.api_token)
         self.assertEqual(
             console.output.getvalue().splitlines(), [FEEDBACK_CONFIG_SAVED]
         )
@@ -958,8 +1246,9 @@ class SetupServerTests(TestCase):
         self.assertEqual(selector.entries, list(KNOWN_SERVERS.values()))
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server.name, "name")
-        self.assertEqual(editor.config.scope, "debusine")
+        server = editor.config.server
+        self.assertEqual(server.name, "name")
+        self.assertEqual(server.scope, "debusine")
 
     def test_no_server_selected(self) -> None:
         """Invoke with no arguments."""
@@ -1005,8 +1294,10 @@ class SetupServerTests(TestCase):
         selector_cmdloop.assert_not_called()
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server.name, "name")
-        self.assertEqual(editor.config.scope, "debusine")
+        server = editor.config.server
+        self.assertEqual(server.name, "name")
+        self.assertEqual(server.scope, "debusine")
+        self.assertEqual(editor.config.default_server, "name")
 
     def test_scope_provided(self) -> None:
         """Invoke with scope set."""
@@ -1038,8 +1329,9 @@ class SetupServerTests(TestCase):
         self.assertEqual(selector.entries, list(KNOWN_SERVERS.values()))
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server.name, "name")
-        self.assertEqual(editor.config.scope, "scope")
+        server = editor.config.server
+        self.assertEqual(server.name, "name")
+        self.assertEqual(server.scope, "scope")
 
     def test_existing_config(self) -> None:
         """Invoke with an existing configuration."""
@@ -1048,6 +1340,8 @@ class SetupServerTests(TestCase):
         config_path.write_text(
             textwrap.dedent(
                 """
+                [General]
+                default-server=localhost
                 [server:localhost]
                 scope = debusine
                 api-url = http://localhost:8000/api/
@@ -1087,8 +1381,10 @@ class SetupServerTests(TestCase):
         )
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server.name, "debian")
-        self.assertEqual(editor.config.scope, "debian")
+        server = editor.config.server
+        self.assertEqual(server.name, "debian")
+        self.assertEqual(server.scope, "debian")
+        self.assertEqual(editor.config.default_server, "localhost")
 
     def test_existing_config_override_scope(self) -> None:
         """Invoke with an existing configuration, setting a scope."""
@@ -1120,5 +1416,6 @@ class SetupServerTests(TestCase):
 
         editor_cmdloop.assert_called()
         editor = editor_cmdloop.call_args.args[0]
-        self.assertEqual(editor.config.server.name, "localhost")
-        self.assertEqual(editor.config.scope, "debian")
+        server = editor.config.server
+        self.assertEqual(server.name, "localhost")
+        self.assertEqual(server.scope, "debian")
