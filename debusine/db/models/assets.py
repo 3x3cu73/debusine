@@ -26,6 +26,7 @@ from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PermissionUser,
     enforce,
     permission_check,
@@ -56,7 +57,7 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
         """Filter to assets in the current scope."""
         return self.filter(workspace__scope=context.require_scope())
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.PASS)
     def can_display(self, user: PermissionUser) -> "AssetQuerySet[A]":
         """Keep only Assets that can be displayed."""
         # Delegate to workspace can_display check
@@ -64,7 +65,7 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
             workspace__in=Workspace.objects.can_display(user)
         ).exclude(category=AssetCategory.CLOUD_PROVIDER_ACCOUNT)
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_manage_permissions(
         self, user: PermissionUser
     ) -> "AssetQuerySet[A]":
@@ -190,7 +191,9 @@ class Asset(models.Model):
                     f"No slug defined for category '{self.category}'"
                 )
 
-    @permission_check("{user} cannot edit asset {resource}")
+    @permission_check(
+        "{user} cannot edit asset {resource}", workers=AllowWorkers.NEVER
+    )
     def can_edit(self, user: PermissionUser) -> bool:
         """Can user edit this asset."""
         if user is None or not user.is_authenticated:
