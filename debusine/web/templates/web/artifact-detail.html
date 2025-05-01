@@ -64,15 +64,7 @@
                         aria-controls="nav-{{ specialized_tab.slug }}"
                         aria-selected="false">{{ specialized_tab.label }}</button>
             {% endif %}
-            <button class="nav-link {% if not specialized_tab %}active{% endif %}"
-                    id="nav-metadata-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#nav-metadata"
-                    type="button"
-                    role="tab"
-                    aria-controls="nav-metadata"
-                    aria-selected="false">Metadata</button>
-            <button class="nav-link {% if file_count == 0 %}disabled{% endif %}"
+            <button class="nav-link {% if not specialized_tab %}active{% endif %} {% if file_count == 0 %}disabled{% endif %}"
                     id="nav-files-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#nav-files"
@@ -86,6 +78,14 @@
                     Files ({{ file_count }})
                 {% endif %}
             </button>
+            <button class="nav-link"
+                    id="nav-metadata-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#nav-metadata"
+                    type="button"
+                    role="tab"
+                    aria-controls="nav-metadata"
+                    aria-selected="false">Metadata</button>
             <button class="nav-link {% if relation_count == 0 %}disabled{% endif %} "
                     id="nav-relations-tab"
                     data-bs-toggle="tab"
@@ -111,15 +111,6 @@
                  tabindex="0">{% include specialized_tab.template %}</div>
         {% endif %}
         <div class="tab-pane fade {% if not specialized_tab %}show active{% endif %}"
-             id="nav-metadata"
-             role="tabpanel"
-             aria-labelledby="nav-metadata-tab"
-             tabindex="0">
-            <div id="metadata" class="card">
-                <div class="card-body text-white bg-dark">{{ artifact_data }}</div>
-            </div>
-        </div>
-        <div class="tab-pane fade"
              id="nav-files"
              role="tabpanel"
              aria-labelledby="nav-files-tab"
@@ -161,6 +152,15 @@
             {% else %}
                 No files.
             {% endif %}
+        </div>
+        <div class="tab-pane fade"
+             id="nav-metadata"
+             role="tabpanel"
+             aria-labelledby="nav-metadata-tab"
+             tabindex="0">
+            <div id="metadata" class="card">
+                <div class="card-body text-white bg-dark">{{ artifact_data }}</div>
+            </div>
         </div>
         <div class="tab-pane fade"
              id="nav-relations"
