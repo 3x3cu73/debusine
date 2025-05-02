@@ -332,7 +332,7 @@ class Debusine:
         # harmlessly; this just helps with type-checking.
         assert self.token is not None
 
-        file_uploader = FileUploader(self.token)
+        file_uploader = FileUploader(self.token, logger=self._logger)
 
         for artifact_path, local_path in upload_files.items():
             if not local_path.is_absolute():
