@@ -110,7 +110,7 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "auto",
+                "backend": "unshare",
                 "input": {
                     "binary_artifacts": [
                         f"{binaries_all.id}@artifacts",
@@ -140,7 +140,7 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "auto",
+                "backend": "unshare",
                 "input": {
                     "binary_artifacts": [
                         f"{binaries_all.id}@artifacts",
@@ -198,7 +198,7 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "auto",
+                "backend": "unshare",
                 "input": {
                     "binary_artifacts": [
                         f"{binaries_all.id}@artifacts",

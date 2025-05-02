@@ -11,6 +11,7 @@
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
@@ -18,6 +19,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
+    BackendType,
     BaseDynamicTaskData,
     PiupartsData,
     PiupartsDataInput,
@@ -36,6 +38,12 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
 
     # Workflow name (used by create-workflow-template)
     TASK_NAME = "piuparts"
+
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Instantiate a Workflow with its database instance."""
+        super().__init__(work_request)
+        if self.data.backend == BackendType.AUTO:
+            self.data.backend = BackendType.UNSHARE
 
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""
