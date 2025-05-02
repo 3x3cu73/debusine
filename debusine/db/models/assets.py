@@ -32,7 +32,6 @@ from debusine.db.models.permissions import (
     permission_check,
     permission_filter,
 )
-from debusine.db.models.scopes import ScopeRoles
 from debusine.db.models.workspaces import Workspace
 from debusine.tasks.models import WorkerType
 from debusine.utils.typing_utils import copy_signature_from
@@ -221,7 +220,12 @@ class Asset(models.Model):
         if self.category == AssetCategory.CLOUD_PROVIDER_ACCOUNT:
             # Not currently creatable through the API
             return False
-        return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
+        return any(
+            r.implies(Workspace.Roles.OWNER)
+            for r in Workspace.Roles.from_iterable(
+                self.workspace.scope.get_roles(user)
+            )
+        )
 
     def has_permission(
         self,

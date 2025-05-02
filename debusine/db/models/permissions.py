@@ -11,7 +11,8 @@
 
 import enum
 import functools
-from collections.abc import Callable, Collection
+import itertools
+from collections.abc import Callable, Collection, Iterable
 from typing import (
     Any,
     NamedTuple,
@@ -38,6 +39,16 @@ if TYPE_CHECKING:
     from debusine.db.models import Scope, User, Workspace
 
 ImpliedByCollection: TypeAlias = Collection[Any]
+
+R = TypeVar("R", bound="RoleBase", contravariant=True)
+
+
+@runtime_checkable
+class WithImplies(Protocol[R]):
+    """Define an object with an implies operator."""
+
+    def implies(self, other: R) -> bool:
+        """Implies operator."""
 
 
 class Role(NamedTuple):
@@ -91,6 +102,20 @@ class RoleBase(str):
     def _setup(self) -> None:
         """Set up the role after the enum is fully built."""
         pass
+
+    @classmethod
+    def from_iterable(cls, roles: Iterable[str]) -> frozenset[Self]:
+        """Resolve a sequence of strings to a minimal set of ScopeRoles."""
+        assert issubclass(cls, WithImplies)
+        all_roles = frozenset(cls(str_role) for str_role in roles)
+        if len(all_roles) == 1:
+            return all_roles
+
+        implied_roles = set()
+        for a, b in itertools.permutations(all_roles, 2):
+            if a != b and a.implies(b):
+                implied_roles.add(b)
+        return frozenset(all_roles - implied_roles)
 
 
 # Mixin for role enums

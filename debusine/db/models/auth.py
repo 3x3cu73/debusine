@@ -477,6 +477,10 @@ class GroupRoleBase(permissions.RoleBase):
         self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
         self.implied_by_group_roles = frozenset(implied_by_group_roles)
 
+    def implies(self, role: "GroupRoles") -> bool:
+        """Check if this role implies the given one."""
+        return self in role.implied_by_group_roles
+
 
 class GroupRoles(permissions.Roles, GroupRoleBase, enum.ReprEnum):
     """Available roles for a Scope."""

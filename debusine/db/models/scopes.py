@@ -18,7 +18,6 @@ from typing import (
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
-    Union,
     assert_never,
     cast,
 )
@@ -40,7 +39,6 @@ from debusine.db.models.permissions import (
 )
 
 if TYPE_CHECKING:
-    from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
@@ -108,6 +106,10 @@ class ScopeRoleBase(permissions.RoleBase):
             roles__group__users=user,
             roles__role__in=self.implied_by_scope_roles,
         )
+
+    def implies(self, role: "ScopeRoles") -> bool:
+        """Check if this role implies the given one."""
+        return self in role.implied_by_scope_roles
 
 
 class ScopeRoles(permissions.Roles, ScopeRoleBase, enum.ReprEnum):
@@ -240,26 +242,32 @@ class Scope(models.Model):
         """
         if context.user != user or context.scope != self:
             return PartialCheckResult.PASS
-        if role.implied_by_scope_roles.isdisjoint(context.scope_roles):
-            return PartialCheckResult.DENY
-        else:
+
+        # This is a shortcut to make it easier to test code coverage
+        if role != ScopeRoles.OWNER:
+            raise NotImplementedError(
+                "Please update this code to handle multiple scope roles"
+            )
+        if role in context.scope_roles:
             return PartialCheckResult.ALLOW
+        # This is what to do instead if we add new scope roles
+        # for context_role in context.scope_roles:
+        #     if context_role.implies(role):
+        #         return PartialCheckResult.ALLOW
+
+        return PartialCheckResult.DENY
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
-    def get_roles(
-        self, user: Union["User", "AnonymousUser"]
-    ) -> QuerySet["ScopeRole", "ScopeRoles"]:
+    def get_roles(self, user: PermissionUser) -> QuerySet["ScopeRole", str]:
         """Get the roles of the user on this scope."""
-        if not user.is_authenticated:
-            result = ScopeRole.objects.none().values_list("role", flat=True)
+        if not user or not user.is_authenticated:
+            return ScopeRole.objects.none().values_list("role", flat=True)
         else:
-            result = (
+            return (
                 ScopeRole.objects.filter(resource=self, group__users=user)
                 .values_list("role", flat=True)
                 .distinct()
             )
-        # QuerySet sees a CharField, but we know it's a ScopeRoles enum
-        return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
     def upload_file_stores(
         self,
