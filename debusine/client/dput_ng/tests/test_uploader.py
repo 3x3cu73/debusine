@@ -42,6 +42,13 @@ class TestDebusineUploader(TestCase):
             version="1.0-1",
             binary=False,
         ).files["hello_1.0-1_source.changes"]
+        base_path = changes_path.parent
+        names = [
+            "hello_1.0-1.dsc",
+            "hello_1.0-1.debian.tar.xz",
+            "hello_1.0.orig.tar.gz",
+            "hello_1.0-1_source.changes",
+        ]
 
         with (
             use_local_dput_ng_config(include_core=True),
@@ -51,12 +58,18 @@ class TestDebusineUploader(TestCase):
                 "https://debusine.example.net/api", "some-token"
             ),
             mock.patch(
-                "debusine.client.debusine.Debusine.upload_artifact",
+                "debusine.client.debusine.Debusine.artifact_create",
                 side_effect=[
-                    create_artifact_response(id=artifact_id)
-                    for artifact_id in (1, 2)
+                    create_artifact_response(
+                        id=artifact_id, files_to_upload=files_to_upload
+                    )
+                    for artifact_id, files_to_upload in ((1, names), (2, []))
                 ],
-            ) as mock_upload_artifact,
+            ) as mock_artifact_create,
+            mock.patch(
+                "debusine.client.file_uploader.FileUploader._upload_file",
+                return_value=True,
+            ) as mock_upload_file,
             mock.patch(
                 "debusine.client.debusine.Debusine.relation_create"
             ) as mock_relation_create,
@@ -79,13 +92,28 @@ class TestDebusineUploader(TestCase):
         self.assertEqual(
             [
                 (args[0][0].category, args[1])
-                for args in mock_upload_artifact.call_args_list
+                for args in mock_artifact_create.call_args_list
             ],
             [
-                (ArtifactCategory.UPLOAD, {"workspace": "developers"}),
-                (ArtifactCategory.SOURCE_PACKAGE, {"workspace": "developers"}),
+                (
+                    ArtifactCategory.UPLOAD,
+                    {
+                        "workspace": "developers",
+                        "work_request": None,
+                        "expire_at": None,
+                    },
+                ),
+                (
+                    ArtifactCategory.SOURCE_PACKAGE,
+                    {
+                        "workspace": "developers",
+                        "work_request": None,
+                        "expire_at": None,
+                    },
+                ),
             ],
         )
+        self.assertEqual(mock_upload_file.call_count, 4)
         mock_relation_create.assert_has_calls(
             [
                 mock.call(1, 2, RelationType.EXTENDS),
@@ -99,10 +127,14 @@ class TestDebusineUploader(TestCase):
                 "debusine.debian.net "
                 "(host: debusine.debian.net; directory: /)",
                 "INFO:dput:Not writing upload log upon request",
-                "INFO:dput:Uploading hello_1.0-1.dsc",
-                "INFO:dput:Uploading hello_1.0-1.debian.tar.xz",
-                "INFO:dput:Uploading hello_1.0.orig.tar.gz",
-                "INFO:dput:Uploading hello_1.0-1_source.changes",
+            ]
+            + [f"INFO:dput:Uploading {name}" for name in names]
+            + [
+                f"INFO:dput:Uploading {base_path}/{name} to "
+                f"https://debusine.example.net/api/1.0/artifact/1/files/{name}/"
+                for name in names
+            ]
+            + [
                 "INFO:dput:Created artifact: "
                 "https://debusine.example.net/debian/developers/artifact/1/",
             ],

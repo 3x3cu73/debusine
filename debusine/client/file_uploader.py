@@ -9,6 +9,7 @@
 
 """File uploader."""
 
+import logging
 import mmap
 import os
 import time
@@ -82,9 +83,10 @@ class FileUploader:
     # client_max_body_size as well
     _MAX_CHUNK_SIZE_BYTES = 50 * 1024 * 1024
 
-    def __init__(self, token: str) -> None:
+    def __init__(self, token: str, *, logger: logging.Logger) -> None:
         """Initialize object."""
         self._headers = {"Token": token}
+        self._logger = logger
 
     def _upload_chunk(
         self, url: str, content_range: str, file: "SupportsRead[bytes]"
@@ -174,6 +176,8 @@ class FileUploader:
 
     def upload(self, file_path: Path, url: str) -> None:
         """Upload the file used in this instance (see __init__())."""
+        self._logger.info("Uploading %s to %s", file_path, url)
+
         upload_attempt = 1
         success = False
 
