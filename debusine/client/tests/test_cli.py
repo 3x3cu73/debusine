@@ -94,6 +94,14 @@ class BaseCliTests(TestCase):
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
+        # Cli._build_debusine_object and Cli._setup_http_logging reconfigure
+        # the logging system.  Reset it.
+        for name, logger in logging.Logger.manager.loggerDict.items():
+            if not isinstance(logger, logging.PlaceHolder):
+                for handler in list(logger.handlers):
+                    logger.removeHandler(handler)
+                logger.propagate = True
+
     def create_cli(self, argv: list[str], create_config: bool = True) -> Cli:
         """
         Return a Cli object using argv, self.stdout and self.stderr.
