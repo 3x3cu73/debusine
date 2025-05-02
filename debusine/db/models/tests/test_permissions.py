@@ -19,7 +19,6 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Group, Scope, Token, User, Workspace, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
-    ROLES,
     enforce,
     format_permission_check_error,
     get_resource_scope,
@@ -97,14 +96,14 @@ class PermissionsTests(TestCase):
             (Workspace.Roles.OWNER, Workspace.Roles.OWNER),
         ):
             with self.subTest(val=val):
-                self.assertEqual(resolve_role(Workspace.Roles, val), result)
+                self.assertEqual(resolve_role(Workspace, val), result)
 
     def test_resolve_role_invalid_type(self) -> None:
         """Test passing an invalid role type."""
         with self.assertRaisesRegex(
-            TypeError, r"42 cannot be converted to <enum 'ScopeRoles'>"
+            ValueError, r"42 is not a valid ScopeRoles"
         ):
-            resolve_role(Scope.Roles, 42)  # type: ignore[arg-type]
+            resolve_role(Scope, 42)  # type: ignore[arg-type]
 
     def test_resolve_role_invalid_enum(self) -> None:
         """Test passing an invalid role enum."""
@@ -115,14 +114,14 @@ class PermissionsTests(TestCase):
                 " <enum 'ScopeRoles'>"
             ),
         ):
-            resolve_role(Scope.Roles, Workspace.Roles.OWNER)
+            resolve_role(Scope, Workspace.Roles.OWNER)
 
     def test_resolve_role_invalid_name(self) -> None:
         """Test passing an invalid role name."""
         with self.assertRaisesRegex(
             ValueError, r"'does_not_exist' is not a valid ScopeRoles"
         ):
-            resolve_role(Scope.Roles, "does_not_exist")
+            resolve_role(Scope, "does_not_exist")
 
     def test_resolve_roles_list(self) -> None:
         """Test resolve_roles_list function."""
@@ -136,41 +135,7 @@ class PermissionsTests(TestCase):
             ),
         ):
             with self.subTest(roles_cls=roles_cls, arg=arg):
-                self.assertEqual(
-                    resolve_roles_list(roles_cls.Roles, arg), expected
-                )
-
-    def test_resolve_roles_list_None(self) -> None:
-        """resolve_roles_list returns the empty list if roles_class is None."""
-        self.assertEqual(resolve_roles_list(None, "owner"), [])
-
-    def test_ROLES(self) -> None:
-        """Test the ROLES Q object."""
-        self.assertQuerySetEqual(
-            Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)), []
-        )
-        self.playground.add_user(self.group, self.user)
-        self.assertQuerySetEqual(
-            Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)),
-            [self.scope],
-        )
-
-    def test_ROLES_member(self) -> None:
-        """Test the ROLES Q object with member argument."""
-        workspace = self.playground.get_default_workspace()
-        self.assertQuerySetEqual(
-            Workspace.objects.filter(
-                ROLES(self.user, Scope.Roles.OWNER, member="scope")
-            ),
-            [],
-        )
-        self.playground.add_user(self.group, self.user)
-        self.assertQuerySetEqual(
-            Workspace.objects.filter(
-                ROLES(self.user, Scope.Roles.OWNER, member="scope")
-            ),
-            [workspace],
-        )
+                self.assertEqual(resolve_roles_list(roles_cls, arg), expected)
 
     def test_permission_error_template(self) -> None:
         """Test accessing the permission error template."""

@@ -76,11 +76,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.permissions import (
-    Roles,
-    get_resource_scope,
-    resolve_role,
-)
+from debusine.db.models.permissions import get_resource_scope, resolve_role
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -268,7 +264,7 @@ class Playground(ArtifactPlayground):
     def create_group_role(
         self,
         resource: Model,
-        role: Roles | str,
+        role: str,
         users: list[User] | None = None,
         name: str | None = None,
     ) -> Group:
@@ -278,7 +274,7 @@ class Playground(ArtifactPlayground):
         if users is None:
             users = []
 
-        role = resolve_role(getattr(resource, "Roles"), role)
+        role = resolve_role(resource, role)
         group_scope = get_resource_scope(resource)
         group = self.create_group(name, users, scope=group_scope)
         roles_model = getattr(resource.__class__, "objects").get_roles_model()
