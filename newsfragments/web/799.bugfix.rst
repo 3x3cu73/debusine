@@ -1,0 +1,1 @@
+Search collection page: fix "str failed to render" error in table headers.

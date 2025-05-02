@@ -1,0 +1,1 @@
+Change the default tab in the artifact view to "Files".

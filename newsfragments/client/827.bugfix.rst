@@ -1,0 +1,1 @@
+Wrap Debusine errors so that they're shown cleanly by ``dput-ng``.
