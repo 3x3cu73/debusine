@@ -22,20 +22,31 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
+    DebianSystemTarball,
     DebianUpload,
     DebusinePromise,
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, ArtifactRelation, CollectionItem
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    CollectionItem,
+    TaskDatabase,
+)
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
     lookup_single,
     reconstruct_lookup,
 )
-from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.tasks import BaseTask, TaskConfigError, get_environment
+from debusine.tasks.models import (
+    BackendType,
+    ExtraRepository,
+    LookupMultiple,
+    LookupSingle,
+)
 
 if TYPE_CHECKING:
     from debusine.server.workflows import Workflow
@@ -390,3 +401,45 @@ def get_available_architectures(
     architectures.add("all")
 
     return architectures
+
+
+def configure_for_overlay_suite(
+    workflow: "Workflow[Any, Any]",
+    *,
+    extra_repositories: list[ExtraRepository] | None,
+    vendor: str,
+    codename: str,
+    environment: LookupSingle,
+    backend: BackendType,
+    architecture: str,
+) -> list[ExtraRepository] | None:
+    """Return any needed extra repository to use an overlay suite."""
+    match (vendor, codename):
+        case ("debian", "experimental"):
+            components = ["main", "contrib"]  # TODO: There must be a better way
+        case _:
+            return extra_repositories
+
+    assert components
+
+    if extra_repositories is None:
+        extra_repositories = []
+
+    task_database = TaskDatabase(workflow.work_request)
+    environment_artifact = get_environment(
+        task_database,
+        environment,
+        architecture,
+        backend,
+        default_category=CollectionCategory.ENVIRONMENTS,
+    )
+    assert isinstance(environment_artifact.data, DebianSystemTarball)
+    mirror = environment_artifact.data.mirror
+
+    return extra_repositories + [
+        ExtraRepository(
+            url=mirror,
+            suite=codename,
+            components=components,
+        )
+    ]

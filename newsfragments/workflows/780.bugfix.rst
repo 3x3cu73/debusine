@@ -1,0 +1,1 @@
+In :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts <workflow-piuparts>` and :ref:`sbuild <workflow-sbuild>` workflows, extend children's ``extra_repositories`` with overlay repositories (e.g. ``experimental``) if ``codename`` is a known overlay.

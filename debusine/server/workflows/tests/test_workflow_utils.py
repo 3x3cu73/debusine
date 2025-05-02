@@ -10,6 +10,11 @@
 """Unit tests for the workflow_utils functions."""
 import re
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -31,7 +36,12 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import LookupMultiple, SbuildInput
+from debusine.tasks.models import (
+    BackendType,
+    ExtraRepository,
+    LookupMultiple,
+    SbuildInput,
+)
 from debusine.test.django import TestCase
 
 
@@ -864,3 +874,63 @@ class WorkflowUtilsTests(TestCase):
             ),
             ["firefox", "hello", "linux-base", "python3"],
         )
+
+    def test_configure_for_overlay_suite_experimental(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = NoopWorkflow(work_request)
+        self.playground.create_debian_environment(
+            codename="sid", mirror="http://ftp.uk.debian.org/debian"
+        )
+        extra_repositories: list[ExtraRepository] | None
+        for extra_repositories in (None, []):
+            with self.subTest(extra_repositories=extra_repositories):
+                result = workflow_utils.configure_for_overlay_suite(
+                    workflow,
+                    extra_repositories=extra_repositories,
+                    vendor="debian",
+                    codename="experimental",
+                    environment="debian/match:codename=sid",
+                    backend=BackendType.UNSHARE,
+                    architecture="amd64",
+                )
+                self.assertEqual(
+                    result,
+                    [
+                        ExtraRepository(
+                            url=pydantic.parse_obj_as(
+                                pydantic.AnyUrl,
+                                "http://ftp.uk.debian.org/debian",
+                            ),
+                            suite="experimental",
+                            components=["main", "contrib"],
+                        ),
+                    ],
+                )
+
+    def test_configure_for_overlay_suite_no_overlay(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = NoopWorkflow(work_request)
+        extra_repositories = [
+            ExtraRepository(
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "http://deb.debian.org/debian"
+                ),
+                suite="foo-backports",
+                components=["main"],
+            ),
+        ]
+        for codename in ("sid", "trixie", "bookworm-security"):
+            with self.subTest(codename=codename):
+                self.playground.create_debian_environment(codename=codename)
+                self.assertEqual(
+                    workflow_utils.configure_for_overlay_suite(
+                        workflow,
+                        extra_repositories=extra_repositories,
+                        vendor="debian",
+                        codename=codename,
+                        environment=f"debian/match:codename={codename}",
+                        backend=BackendType.UNSHARE,
+                        architecture="amd64",
+                    ),
+                    extra_repositories,
+                )
