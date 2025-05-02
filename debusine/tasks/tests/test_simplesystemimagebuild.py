@@ -590,6 +590,81 @@ class SimpleSystemImageBuildTests(
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
+    def test_upload_no_components_specified(self) -> None:
+        """Test upload_artifacts() when there's no component."""
+        directory = self.create_temporary_directory()
+
+        self.write_os_release(directory / self.task._OS_RELEASE_FILE)
+
+        mirror = "http://deb.debian.org/debian"
+        self.configure_task(
+            override={
+                "bootstrap_repositories": [
+                    {"mirror": mirror, "suite": "unstable"}
+                ]
+            }
+        )
+        components = ["main", "contrib"]
+        with patch(
+            "debusine.tasks.systembootstrap.SystemBootstrap."
+            "_list_components_for_suite",
+            return_value=components,
+            autospec=True,
+        ):
+            self.task.configure_for_execution(directory)
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        system_image = Path()
+
+        def mock_tar(cmd: list[str]) -> int:
+            # var_lib_dpkg.tar
+            if cmd[-2] == "-xf":
+                return 0
+            nonlocal system_image
+            system_image = Path(cmd[-2])
+            system_image.write_bytes(b"Generated image")
+            return 0
+
+        with patch('subprocess.check_call', mock_tar):
+            self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        bootstrap_options = cast(
+            dict[str, Any], self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
+
+        expected_system_artifact = DebianSystemImageArtifact.create(
+            system_image,
+            data={
+                "variant": None,
+                "architecture": bootstrap_options["architecture"],
+                "vendor": "debian",
+                "codename": "sid",
+                "components": components,
+                "pkglist": {},
+                "with_dev": True,
+                "with_init": True,
+                "mirror": mirror,
+                "image_format": "raw",
+                "filesystem": "ext4",
+                "size": 2e9,
+                "boot_mechanism": "efi",
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
     def test_upload_artifacts_do_nothing(self) -> None:
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()

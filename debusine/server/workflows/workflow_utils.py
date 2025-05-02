@@ -421,11 +421,9 @@ def configure_for_overlay_suite(
     """Return any needed extra repository to use an overlay suite."""
     match (vendor, codename):
         case ("debian", "experimental"):
-            components = ["main", "contrib"]  # TODO: There must be a better way
+            pass
         case _:
             return extra_repositories
-
-    assert components
 
     if extra_repositories is None:
         extra_repositories = []
@@ -440,6 +438,7 @@ def configure_for_overlay_suite(
     )
     assert isinstance(environment_artifact.data, DebianSystemTarball)
     mirror = environment_artifact.data.mirror
+    components = environment_artifact.data.components
 
     return extra_repositories + [
         ExtraRepository(
