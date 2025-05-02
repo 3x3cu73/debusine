@@ -36,7 +36,7 @@ from debusine.test.django import (
 )
 
 
-@permission_filter
+@permission_filter()
 def perm_filter(
     queryset: models.QuerySet[User],
     user: PermissionUser,

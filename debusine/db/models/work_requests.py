@@ -64,6 +64,7 @@ from debusine.client.models import (
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PartialCheckResult,
     PermissionUser,
     enforce,
@@ -150,7 +151,7 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
         """Filter to work requests in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_display(
         self, user: PermissionUser
     ) -> "WorkflowTemplateQuerySet[A]":
@@ -158,12 +159,12 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be started."""
         assert user is not None  # Enforced by decorator
-        # Workers and anonymous users are not allowed
-        if context.worker_token or not user.is_authenticated:
+        # Anonymous users are not allowed
+        if not user.is_authenticated:
             return self.none()
         return self.filter(
             workspace__in=Workspace.objects.with_role(
@@ -235,18 +236,22 @@ class WorkflowTemplate(models.Model):
         ) as exc:
             raise ValidationError({"task_data": str(exc)})
 
-    @permission_check("{user} cannot display {resource}")
+    @permission_check(
+        "{user} cannot display {resource}", workers=AllowWorkers.ALWAYS
+    )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be displayed."""
         # Delegate to workspace can_display check
         return self.workspace.can_display(user)
 
-    @permission_check("{user} cannot run {resource}")
+    @permission_check(
+        "{user} cannot run {resource}", workers=AllowWorkers.NEVER
+    )
     def can_run(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be run."""
         assert user is not None  # enforced by decorator
-        # Workers and anonymous users are not allowed
-        if context.worker_token or not user.is_authenticated:
+        # anonymous users are not allowed
+        if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
         match self.workspace.context_has_role(
@@ -352,13 +357,13 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
             )
         )
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be retried."""
         # Delegate to workspace can_display check
@@ -366,12 +371,12 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
         # for a later implementation of a more accurate check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be unblocked."""
         assert user is not None  # enforced by decorator
-        # Workers and anonymous users are not allowed
-        if context.worker_token or not user.is_authenticated:
+        # Anonymous users are not allowed
+        if not user.is_authenticated:
             return self.none()
 
         # Delegate to workspace/scope ownership
@@ -882,13 +887,17 @@ class WorkRequest(models.Model):
             self.process_event_reactions("on_creation")
         super().save(*args, **kwargs)
 
-    @permission_check("{user} cannot display {resource}")
+    @permission_check(
+        "{user} cannot display {resource}", workers=AllowWorkers.ALWAYS
+    )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the work request can be displayed."""
         # Delegate to workspace can_display check
         return self.workspace.can_display(user)
 
-    @permission_check("{user} cannot retry {resource}")
+    @permission_check(
+        "{user} cannot retry {resource}", workers=AllowWorkers.ALWAYS
+    )
     def can_retry(self, user: PermissionUser) -> bool:
         """Check if the work request can be retried."""
         # Delegate to workspace can_display check
@@ -896,12 +905,14 @@ class WorkRequest(models.Model):
         # for a later implementation of a more accurate check
         return self.workspace.can_display(user)
 
-    @permission_check("{user} cannot unblock {resource}")
+    @permission_check(
+        "{user} cannot unblock {resource}", workers=AllowWorkers.NEVER
+    )
     def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
         assert user is not None  # enforced by decorator
-        # Workers and anonymous users are not allowed
-        if context.worker_token or not user.is_authenticated:
+        # Anonymous users are not allowed
+        if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
         match self.workspace.context_has_role(user, Workspace.Roles.OWNER):

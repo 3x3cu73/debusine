@@ -32,6 +32,7 @@ from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PartialCheckResult,
     PermissionUser,
     permission_check,
@@ -125,13 +126,13 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         """Keep only resources where the user has the given role."""
         return self.filter(role.q(user))
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
         """Keep only Scopes that can be displayed."""
         assert user is not None  # Enforced by decorator
         return self
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_create_workspace(self, user: PermissionUser) -> Self:
         """Keep only Scopes where the user can create workspaces."""
         assert user is not None  # Enforced by decorator
@@ -191,13 +192,19 @@ class Scope(models.Model):
         """Return basic information of Scope."""
         return self.name
 
-    @permission_check("{user} cannot display scope {resource}")
+    @permission_check(
+        "{user} cannot display scope {resource}",
+        workers=AllowWorkers.ALWAYS,
+    )
     def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator
         return True
 
-    @permission_check("{user} cannot create workspaces in {resource}")
+    @permission_check(
+        "{user} cannot create workspaces in {resource}",
+        workers=AllowWorkers.NEVER,
+    )
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create workspaces in this scope."""
         assert user is not None  # enforced by decorator

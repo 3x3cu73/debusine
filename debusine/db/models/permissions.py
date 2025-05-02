@@ -22,6 +22,7 @@ from typing import (
     TypeAlias,
     TypeVar,
     Union,
+    assert_never,
     cast,
     runtime_checkable,
 )
@@ -175,11 +176,22 @@ def resolve_roles_list(
     return [resolve_role(resource, r) for r in roles]
 
 
+class AllowWorkers(enum.StrEnum):
+    """Strategies for handling workers in permission predicates."""
+
+    #: Predicate is always true for workers
+    ALWAYS = "always"
+    #: Predicate is always false for workers
+    NEVER = "never"
+    #: Predicate ignores the worker token
+    PASS = "pass"
+
+
 P: TypeAlias = Callable[[M, PermissionUser], bool]
 
 
 def permission_check(
-    msg: str,
+    msg: str, workers: AllowWorkers = AllowWorkers.PASS
 ) -> Callable[[P[M]], P[M]]:
     """
     Implement common elements of permission checking predicates.
@@ -203,6 +215,18 @@ def permission_check(
                 else:
                     user = AnonymousUser()
 
+            # TODO: see #523
+            if context.worker_token:
+                match workers:
+                    case AllowWorkers.ALWAYS:
+                        return True
+                    case AllowWorkers.NEVER:
+                        return False
+                    case AllowWorkers.PASS:
+                        pass
+                    case _ as unreachable:
+                        assert_never(unreachable)
+
             return f(self, user)
 
         setattr(wrapper, "error_template", msg)
@@ -211,9 +235,12 @@ def permission_check(
     return wrap
 
 
+PF: TypeAlias = Callable[[QS, PermissionUser], QS]
+
+
 def permission_filter(
-    f: Callable[[QS, PermissionUser], QS],
-) -> Callable[[QS, PermissionUser], QS]:
+    workers: AllowWorkers = AllowWorkers.PASS,
+) -> Callable[[PF[QS]], PF[QS]]:
     """
     Implement common elements of permission filtering predicates.
 
@@ -222,22 +249,37 @@ def permission_filter(
     provides some defence in depth against omitted checks.
     """
 
-    @functools.wraps(f)
-    def wrapper(self: QS, user: PermissionUser) -> QS:
-        if context.permission_checks_disabled:
-            return self
+    def wrap(f: PF[QS]) -> PF[QS]:
+        @functools.wraps(f)
+        def wrapper(self: QS, user: PermissionUser) -> QS:
+            if context.permission_checks_disabled:
+                return self
 
-        # User has not been set in the context: context.user is passed, but it
-        # contains None
-        if user is None:
-            if context.worker_token is None:
-                raise ContextConsistencyError("user was not set in context")
-            else:
-                user = AnonymousUser()
+            # User has not been set in the context: context.user is passed, but
+            # it contains None
+            if user is None:
+                if context.worker_token is None:
+                    raise ContextConsistencyError("user was not set in context")
+                else:
+                    user = AnonymousUser()
 
-        return f(self, user)
+            # TODO: see #523
+            if context.worker_token:
+                match workers:
+                    case AllowWorkers.ALWAYS:
+                        return self
+                    case AllowWorkers.NEVER:
+                        return self.none()
+                    case AllowWorkers.PASS:
+                        pass
+                    case _ as unreachable:
+                        assert_never(unreachable)
 
-    return wrapper
+            return f(self, user)
+
+        return wrapper
+
+    return wrap
 
 
 def format_permission_check_error(
