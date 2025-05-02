@@ -357,6 +357,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 filename=filename,
                 vendor="debian",
                 codename=codename,
+                components=["main"],
                 mirror=fake_url,
                 variant=None,
                 pkglist={},

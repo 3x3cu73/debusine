@@ -583,6 +583,7 @@ class DebianSystemTarball(ArtifactData):
     vendor: str
     codename: str
     mirror: pydantic.AnyUrl
+    components: list[str]
     variant: str | None
     pkglist: dict[str, str]
     architecture: str

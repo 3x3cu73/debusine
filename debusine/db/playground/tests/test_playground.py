@@ -679,6 +679,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 "architecture": "amd64",
                 "codename": "bookworm",
+                "components": ["main"],
                 'filename': 'test',
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
@@ -726,6 +727,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 "architecture": "amd64",
                 "codename": "bookworm",
+                "components": ["main"],
                 'filename': 'test',
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
@@ -781,6 +783,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 "architecture": "amd64",
                 "codename": "bookworm",
+                "components": ["main"],
                 'filename': 'test',
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
