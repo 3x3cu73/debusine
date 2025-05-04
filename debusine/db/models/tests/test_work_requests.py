@@ -2528,18 +2528,20 @@ class WorkRequestTests(TestCase):
 
     def test_can_retry(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
+        user = self.scenario.user
         wr = self.playground.create_work_request()
-        predicate = wr.can_retry
-        self.assertPermissionPredicate(predicate, AnonymousUser(), False)
-        self.assertPermissionPredicate(predicate, self.scenario.user, True)
-        with self.scenario.assign_role(
-            self.scenario.workspace, Workspace.Roles.CONTRIBUTOR
+        for u, roles, expected in (
+            (AnonymousUser(), [], False),
+            (user, [], False),
+            (user, [Workspace.Roles.VIEWER], False),
+            (user, [Workspace.Roles.CONTRIBUTOR], True),
+            (user, [Workspace.Roles.OWNER], True),
         ):
-            self.assertPermissionPredicate(predicate, self.scenario.user, True)
-        with self.scenario.assign_role(
-            self.scenario.workspace, Workspace.Roles.OWNER
-        ):
-            self.assertPermissionPredicate(predicate, self.scenario.user, True)
+            with (
+                self.subTest(user=u, roles=roles),
+                self.scenario.assign_role(self.scenario.workspace, *roles),
+            ):
+                self.assertPermissionPredicate(wr.can_retry, u, expected)
 
     def test_can_abort(self) -> None:
         """Test the can_abort predicate."""

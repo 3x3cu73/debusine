@@ -235,10 +235,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     @permission_filter(workers=Allow.ALWAYS)
     def can_create_artifacts(self, user: PermissionUser) -> Self:
         """Keep only Workspaces where the user can create artifacts."""
-        assert user is not None  # Enforced by decorator
-        # TODO: this allows writing to public workspaces. It reflects the
-        # status quo, and it may now be what we want in the long term
-        return self.with_role(user, Workspace.Roles.VIEWER)
+        return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_filter()
     def can_create_work_requests(self, user: PermissionUser) -> Self:
@@ -248,7 +245,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     @permission_filter()
     def can_create_experiment_workspace(self, user: PermissionUser) -> Self:
         """Workspaces from which the user can create an experiment workspace."""
-        return self.with_role(user, Workspace.Roles.VIEWER)
+        return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     def get_for_context(self, name: str) -> "Workspace":
         """
@@ -521,9 +518,7 @@ class Workspace(models.Model):
     )
     def can_create_artifacts(self, user: PermissionUser) -> bool:
         """Check if the user can create artifacts."""
-        # TODO: this allows writing to public workspaces. It reflects the
-        # status quo, and it may not be what we want in the long term
-        return self.has_role(user, Workspace.Roles.VIEWER)
+        return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_check(
         "{user} cannot create work requests in {resource}",
@@ -543,7 +538,7 @@ class Workspace(models.Model):
     )
     def can_create_experiment_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create an experiment workspace from this."""
-        return self.has_role(user, Workspace.Roles.VIEWER)
+        return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     def has_role(self, user: PermissionUser, role: WorkspaceRoles) -> bool:
         """Check if the user has the given role on this Workspace."""

@@ -1469,7 +1469,7 @@ class WorkspaceTests(TestCase):
         self.assertRolePredicate(
             self.scenario.workspace,
             "can_create_artifacts",
-            Workspace.Roles.VIEWER,
+            Workspace.Roles.CONTRIBUTOR,
             workers=Allow.ALWAYS,
         )
 
@@ -1500,7 +1500,7 @@ class WorkspaceTests(TestCase):
         self.assertRolePredicate(
             self.scenario.workspace,
             "can_create_experiment_workspace",
-            Workspace.Roles.VIEWER,
+            Workspace.Roles.CONTRIBUTOR,
             workers=Allow.NEVER,
         )
 
