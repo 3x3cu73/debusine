@@ -4112,23 +4112,51 @@ class WorkflowTemplateTests(TestCase):
         ):
             self.assertFalse(template.can_run(self.scenario.user))
 
-    def test_can_display_delegate_to_workspace(self) -> None:
-        """Test the can_display predicate delegating to containing workspace."""
-        template = self.playground.create_workflow_template(
-            name="test", task_name="noop"
-        )
-        with override_permission(Workspace, "can_display", AllowAll):
-            self.assertPermission(
-                "can_display",
-                users=(AnonymousUser(), self.scenario.user),
-                allowed=template,
-            )
-        with override_permission(Workspace, "can_display", DenyAll):
-            self.assertPermission(
-                "can_display",
-                users=(AnonymousUser(), self.scenario.user),
-                denied=template,
-            )
+    def test_can_display_public_workspace(self) -> None:
+        """Test the can_retry predicate delegating to containing workspace."""
+        user = self.scenario.user
+        wr = self.playground.create_work_request()
+        for u, roles, expected in (
+            (AnonymousUser(), [], True),
+            (user, [], True),
+            (user, [Workspace.Roles.VIEWER], True),
+            (user, [Workspace.Roles.CONTRIBUTOR], True),
+            (user, [Workspace.Roles.OWNER], True),
+        ):
+            with (
+                self.subTest(user=u, roles=roles),
+                self.playground.assign_role(self.scenario.workspace, u, *roles),
+            ):
+                self.assertEqual(wr.can_display(u), expected)
+                expected_qs = [wr] if expected else []
+                self.assertQuerySetEqual(
+                    WorkRequest.objects.filter(pk=wr.pk).can_display(u),
+                    expected_qs,
+                )
+
+    def test_can_display_private_workspace(self) -> None:
+        """Test the can_retry predicate delegating to containing workspace."""
+        user = self.scenario.user
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        wr = self.playground.create_work_request()
+        for u, roles, expected in (
+            (AnonymousUser(), [], False),
+            (user, [], False),
+            (user, [Workspace.Roles.VIEWER], True),
+            (user, [Workspace.Roles.CONTRIBUTOR], True),
+            (user, [Workspace.Roles.OWNER], True),
+        ):
+            with (
+                self.subTest(user=u, roles=roles),
+                self.playground.assign_role(self.scenario.workspace, u, *roles),
+            ):
+                self.assertEqual(wr.can_display(u), expected)
+                expected_qs = [wr] if expected else []
+                self.assertQuerySetEqual(
+                    WorkRequest.objects.filter(pk=wr.pk).can_display(u),
+                    expected_qs,
+                )
 
     def test_can_run_public_workspace(self) -> None:
         """Test can_run on public workspaces."""

@@ -262,7 +262,9 @@ class TestAppContext(TestContextBase, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
         self.scenario.workspace.set_current()
-        self.assertEqual(context.workspace_roles, frozenset())
+        self.assertEqual(
+            context.workspace_roles, frozenset((Workspace.Roles.VIEWER,))
+        )
 
     def test_workspace_roles(self) -> None:
         """Test workspace_roles accessor."""

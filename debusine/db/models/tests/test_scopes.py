@@ -525,7 +525,7 @@ class ScopeTests(TestCase):
             self.scenario.scope,
             "can_create_workspace",
             Scope.Roles.OWNER,
-            Allow.NEVER,
+            workers=Allow.NEVER,
         )
 
 

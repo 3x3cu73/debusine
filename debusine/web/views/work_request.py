@@ -333,8 +333,9 @@ class WorkRequestListView(
                 continue
 
             if task.host_architecture() == architecture:
-                queryset = queryset | WorkRequest.objects.filter(
-                    id=work_request.id
+                queryset = (
+                    queryset
+                    | WorkRequest.objects.filter(id=work_request.id).distinct()
                 )
 
         return queryset

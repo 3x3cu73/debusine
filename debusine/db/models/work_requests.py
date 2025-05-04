@@ -159,8 +159,11 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
         self, user: PermissionUser
     ) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be displayed."""
-        # Delegate to workspace can_display check
-        return self.filter(workspace__in=Workspace.objects.can_display(user))
+        return self.filter(
+            workspace__in=Workspace.objects.with_role(
+                user, Workspace.Roles.VIEWER
+            )
+        ).distinct()
 
     @permission_filter(workers=Allow.NEVER)
     def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
@@ -242,8 +245,7 @@ class WorkflowTemplate(models.Model):
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be displayed."""
-        # Delegate to workspace can_display check
-        return self.workspace.can_display(user)
+        return self.workspace.has_role(user, Workspace.Roles.VIEWER)
 
     @permission_check("{user} cannot run {resource}", workers=Allow.NEVER)
     def can_run(self, user: PermissionUser) -> bool:
@@ -342,7 +344,11 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be displayed."""
         # Delegate to workspace can_display check
-        return self.filter(workspace__in=Workspace.objects.can_display(user))
+        return self.filter(
+            workspace__in=Workspace.objects.with_role(
+                user, Workspace.Roles.VIEWER
+            )
+        ).distinct()
 
     @permission_filter(workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
@@ -898,8 +904,7 @@ class WorkRequest(models.Model):
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the work request can be displayed."""
-        # Delegate to workspace can_display check
-        return self.workspace.can_display(user)
+        return self.workspace.has_role(user, Workspace.Roles.VIEWER)
 
     @permission_check("{user} cannot retry {resource}", workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> bool:

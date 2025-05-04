@@ -79,7 +79,11 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.permissions import get_resource_scope, resolve_role
+from debusine.db.models.permissions import (
+    PermissionUser,
+    get_resource_scope,
+    resolve_role,
+)
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -287,14 +291,19 @@ class Playground(ArtifactPlayground):
 
     @contextlib.contextmanager
     def assign_role(
-        self, resource: Model, user: User, *roles: str
+        self, resource: Model, user: PermissionUser, *roles: str
     ) -> Generator[None, None, None]:
         """Temporarily assign one or more roles to the user on the resource."""
         groups: list[Group] = []
-        for role in roles:
-            name = f"test_assign_role_{role}_{time.monotonic_ns()}"
-            group = self.create_group_role(resource, role, [user], name=name)
-            groups.append(group)
+
+        if roles:
+            assert user and user.is_authenticated
+            for role in roles:
+                name = f"test_assign_role_{role}_{time.monotonic_ns()}"
+                group = self.create_group_role(
+                    resource, role, [user], name=name
+                )
+                groups.append(group)
 
         try:
             yield
