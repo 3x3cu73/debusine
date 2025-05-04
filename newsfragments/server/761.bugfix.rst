@@ -1,1 +1,0 @@
-Set ``Vary: Cookie, Token`` on all HTTP responses.

@@ -6,6 +6,156 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.11.1:
+
+0.11.1 (2025-05-04)
+-------------------
+
+Server
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Set ``Vary: Cookie, Token`` on all HTTP responses. (`#761
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/761>`__)
+- Return multiple lookup results in a predictable order, to make it easier for
+  workflows to be idempotent. (`#796
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/796>`__)
+- Fix regression in ``update_workflows`` Celery task.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add a :ref:`debdiff <artifact-debdiff>` artifact view. (`#714
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/714>`__)
+- Added list and detail views for WorkerPool. (`#733
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
+- Add number of files in the "Files" tab of the artifact view.
+- Redesigned table sorting and header rendering.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Redesigned table filtering. (`#475
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/475>`__)
+- Search collection page: fix "str failed to render" error in table headers.
+  (`#799 <https://salsa.debian.org/freexian-team/debusine/-/issues/799>`__)
+- :ref:`Autopkgtest <task-autopkgtest>`: Render extra repositories as deb822
+  sources. (`#828
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/828>`__)
+- Change the default tab in the artifact view to "Files". (`#848
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/848>`__)
+- :ref:`Autopkgtest <task-autopkgtest>`: Fix the "Distribution" field.
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#420 <https://salsa.debian.org/freexian-team/debusine/-/issues/420>`__,
+  `#814 <https://salsa.debian.org/freexian-team/debusine/-/issues/814>`__
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- ``debusine setup``: Manage the default server setting. (`#780
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/780>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Wrap Debusine errors so that they're shown cleanly by ``dput-ng``. (`#827
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/827>`__)
+- Improve logging while uploading individual files to artifacts. (`#839
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/839>`__)
+- Fix handling of responses without ``Content-Type``.
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- Allow overriding the ``environment`` in the :ref:`piuparts workflow
+  <workflow-piuparts>`.
+  Allow overriding the ``piuparts_environment`` in the :ref:`qa <workflow-qa>`
+  and :ref:`debian-pipeline <workflow-debian-pipeline>` workflows. (`#638
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/638>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- In :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
+  <workflow-piuparts>` and :ref:`sbuild <workflow-sbuild>` workflows, extend
+  children's ``extra_repositories`` with overlay repositories (e.g.
+  ``experimental``) if ``codename`` is a known overlay. (`#780
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/780>`__)
+- :ref:`make_signed_source <workflow-make-signed-source>`: Disambiguate
+  handling of multiple signing templates for a single architecture.
+
+  :ref:`make_signed_source <workflow-make-signed-source>`: Provide
+  :ref:`debian:upload <artifact-upload>` artifacts as ``signed-source-*``
+  outputs, not :ref:`debian:source-package <artifact-source-package>`.
+
+  :ref:`debian_pipeline <workflow-debian-pipeline>`: Upload signed source
+  packages and their binaries if necessary. (`#796
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/796>`__)
+
+
+Tasks
+~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix a variety of bugs in :ref:`task-simplesystemimagebuild` image builds,
+  that broke use with the ``incus-vm`` and ``qemu`` executors.
+  Only require the ``python3-minimal`` package to be installed for the ``qemu``
+  executor. (`#664
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/664>`__)
+- :ref:`DebDiff <task-debdiff>`: Install ``diffstat`` package, to make the
+  ``--diffstat`` flag work. (`#748
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/748>`__)
+- :ref:`DebDiff <task-debdiff>`: Create ``relates-to`` relations to binary
+  artifacts.
+
+
+Worker
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Incus LXC instances now wait for ``systemd-networkd`` to declare the network
+  online, before running autopkgtests. (`#812
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/812>`__)
+
+
+General
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Add new project management practices page. (`#784
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/784>`__)
+- Update playground setup advice. (`#797
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/797>`__)
+- Update the introduction with more recent content.
+
+
 .. _release-0.11.0:
 
 0.11.0 (2025-04-15)
