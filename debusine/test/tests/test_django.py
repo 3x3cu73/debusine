@@ -10,21 +10,32 @@
 """Tests for debusine.tests.django."""
 
 import json
+import re
+from collections.abc import Callable
 from datetime import timedelta
-from typing import ClassVar
+from typing import Any, ClassVar, Never, Self
 from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
+from django.db.models import QuerySet
 from django.http.response import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
 from debusine.db.context import context
-from debusine.db.models import ArtifactRelation, Scope, User, Workspace
+from debusine.db.models import (
+    ArtifactRelation,
+    Scope,
+    User,
+    Workspace,
+    permissions,
+)
+from debusine.db.models.permissions import AllowWorkers, PermissionUser
+from debusine.db.models.workspaces import WorkspaceQuerySet
 from debusine.server.views import ProblemResponse
 from debusine.test.django import (
     AllowAll,
@@ -690,3 +701,197 @@ class TestChannelsHelpersMixinTests(
             "^Expected nothing. Received: '{'type': 'work_request.assigned'}'$",
         ):
             await self.assert_channel_nothing_received(channel)
+
+
+class AssertRolePredicateTests(TestCase):
+    """Tests for assertRolePredicate."""
+
+    def assertFails(
+        self, pattern: str, resource_cls: type[Any] = Workspace
+    ) -> None:
+        """Call the test and expect it to fail with matching error."""
+        with self.assertRaisesRegex(self.failureException, re.escape(pattern)):
+            self.assertRolePredicate(
+                resource_cls(),
+                "can_configure",
+                Workspace.Roles.OWNER,
+                AllowWorkers.NEVER,
+            )
+
+    def test_no_perm_check(self) -> None:
+        self.assertFails(
+            "object has no @permission_check can_configure", resource_cls=object
+        )
+
+    def test_perm_check_undecorated(self) -> None:
+        def f(_: PermissionUser) -> Never:
+            raise NotImplementedError()
+
+        with mock.patch("debusine.db.models.Workspace.can_configure", f):
+            self.assertFails(
+                "Workspace.can_configure is not marked as @permission_check"
+            )
+
+    def test_perm_check_wrong_result(self) -> None:
+        def _pred(result: bool) -> Callable[[Workspace, PermissionUser], bool]:
+            @permissions.permission_check("fail", workers=AllowWorkers.NEVER)
+            def _predicate(self: Workspace, user: PermissionUser) -> bool:
+                self.has_role(user, Workspace.Roles.OWNER)
+                return result
+
+            return _predicate
+
+        with mock.patch(
+            "debusine.db.models.Workspace.can_configure", _pred(True)
+        ):
+            self.assertFails("True is not false")
+        with mock.patch(
+            "debusine.db.models.Workspace.can_configure", _pred(False)
+        ):
+            self.assertFails("False is not true")
+
+    def test_perm_check_wrong_role(self) -> None:
+        def _pred(
+            *roles: Workspace.Roles,
+        ) -> Callable[[Workspace, PermissionUser], bool]:
+            results = list(roles)
+
+            @permissions.permission_check("fail", workers=AllowWorkers.NEVER)
+            def _predicate(self: Workspace, user: PermissionUser) -> bool:
+                return self.has_role(user, results.pop(0))
+
+            return _predicate
+
+        with mock.patch(
+            "debusine.db.models.Workspace.can_configure",
+            _pred(Workspace.Roles.CONTRIBUTOR),
+        ):
+            self.assertFails("expected call not found")
+
+        with mock.patch(
+            "debusine.db.models.Workspace.can_configure",
+            _pred(Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+        ):
+            self.assertFails("expected call not found")
+
+    def test_no_manager_filter(self) -> None:
+        with mock.patch("debusine.db.models.Workspace.objects", object()):
+            self.assertFails(
+                "Workspace.objects has no @permission_filter can_configure"
+            )
+
+    def test_manager_filter_undecorated(self) -> None:
+        def f(_: PermissionUser) -> Never:
+            raise NotImplementedError()
+
+        with mock.patch.object(Workspace.objects, "can_configure", f):
+            self.assertFails(
+                "Workspace.objects.can_configure"
+                " is not marked as @permission_filter"
+            )
+
+    def test_manager_filter_wrong_result(self) -> None:
+        @permissions.permission_filter(workers=AllowWorkers.NEVER)
+        def _predicate(
+            self: WorkspaceQuerySet[Any], user: PermissionUser
+        ) -> WorkspaceQuerySet[Any]:
+            self.with_role(user, Workspace.Roles.OWNER)
+            return None  # type: ignore[return-value]
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceQuerySet.can_configure",
+            _predicate,
+        ):
+            self.assertFails("None is not <object")
+
+    def test_manager_filter_wrong_role(self) -> None:
+        @permissions.permission_filter(workers=AllowWorkers.NEVER)
+        def _predicate(
+            self: WorkspaceQuerySet[Any], user: PermissionUser
+        ) -> WorkspaceQuerySet[Any]:
+            return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceQuerySet.can_configure",
+            _predicate,
+        ):
+            self.assertFails("expected call not found")
+
+    def test_no_queryset_filter(self) -> None:
+        class TestQuerySet(QuerySet[Workspace]):
+            def with_role(
+                self,
+                user: PermissionUser,  # noqa: U100
+                role: Workspace.Roles,  # noqa: U100
+            ) -> Self:
+                raise NotImplementedError()
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceManager.all",
+            return_value=TestQuerySet(Workspace),
+        ):
+            self.assertFails(
+                "QuerySet[Workspace] has no @permission_filter can_configure"
+            )
+
+    def test_queryset_filter_undecorated(self) -> None:
+        class TestQuerySet(QuerySet[Workspace]):
+            def with_role(
+                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+            ) -> Self:
+                raise NotImplementedError()
+
+            def can_configure(self, _: PermissionUser) -> Self:
+                raise NotImplementedError()
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceManager.all",
+            return_value=TestQuerySet(Workspace),
+        ):
+            self.assertFails(
+                "QuerySet[Workspace].can_configure"
+                " is not marked as @permission_filter"
+            )
+
+    def test_queryset_filter_wrong_result(self) -> None:
+        class TestQuerySet(QuerySet[Workspace]):
+            def with_role(
+                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+            ) -> Self:
+                raise NotImplementedError()
+
+            @permissions.permission_filter(workers=AllowWorkers.NEVER)
+            def can_configure(self, user: PermissionUser) -> Self:
+                self.with_role(user, Workspace.Roles.OWNER)
+                return None  # type: ignore[return-value]
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceManager.all",
+            return_value=TestQuerySet(Workspace),
+        ):
+            self.assertFails("None is not <object")
+
+    def test_queryset_filter_wrong_role(self) -> None:
+        class TestQuerySet(QuerySet[Workspace]):
+            def with_role(
+                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+            ) -> Self:
+                raise NotImplementedError()
+
+            @permissions.permission_filter(workers=AllowWorkers.NEVER)
+            def can_configure(self, user: PermissionUser) -> Self:
+                return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
+
+        with mock.patch(
+            "debusine.db.models.workspaces.WorkspaceManager.all",
+            return_value=TestQuerySet(Workspace),
+        ):
+            self.assertFails("expected call not found")
+
+    def test_predicate(self) -> None:
+        self.assertRolePredicate(
+            Workspace(),
+            "can_configure",
+            Workspace.Roles.OWNER,
+            AllowWorkers.NEVER,
+        )

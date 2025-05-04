@@ -47,6 +47,7 @@ from rest_framework import status
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Token, User, WorkRequest, Workspace
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PermissionCheckPredicate,
     PermissionUser,
     Roles,
@@ -371,6 +372,85 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 data,
                 '"validation_errors" is in the response',
             )
+
+    def assertRolePredicate(
+        self, obj: Model, name: str, role: str, workers: AllowWorkers
+    ) -> None:
+        """
+        Test a predicate only checks if the user has a role.
+
+        :param obj: an instance of the model. The actual value does not matter,
+                    as testing is done via mocking.
+        :param name: predicate name
+        :role role: role that the predicate should check
+        """
+        model = obj.__class__
+        model_name = model.__name__
+        user = object()
+
+        # Checks that model.name and model.objects.name exist
+        perm_check = getattr(obj, name, None)
+        if perm_check is None:
+            self.fail(f"{model_name} has no @permission_check {name}")
+        if not hasattr(perm_check, "workers"):
+            self.fail(f"{model_name}.{name} is not marked as @permission_check")
+
+        # Test the check predicate
+        with mock.patch.object(
+            obj, "has_role", autospec=True, return_value=False
+        ) as has_role:
+            self.assertFalse(perm_check(user))
+        has_role.assert_called_with(user, role)
+
+        with mock.patch.object(
+            obj, "has_role", autospec=True, return_value=True
+        ) as has_role:
+            self.assertTrue(perm_check(user))
+        has_role.assert_called_with(user, role)
+
+        # Test the filter predicate on manager
+        manager = getattr(model, "objects")
+        manager_name = f"{model_name}.objects"
+        perm_filter_manager = getattr(manager, name, None)
+        if perm_filter_manager is None:
+            self.fail(f"{manager_name} has no @permission_filter {name}")
+        if not hasattr(perm_filter_manager, "workers"):
+            self.fail(
+                f"{manager_name}.{name} is not marked as @permission_filter"
+            )
+
+        queryset_class = manager.get_queryset().__class__
+
+        RESULT = object()
+        with mock.patch.object(
+            queryset_class, "with_role", return_value=RESULT
+        ) as with_role:
+            self.assertIs(perm_filter_manager(user), RESULT)
+        with_role.assert_called_with(user, role)
+
+        # Test the filter predicate on QuerySet
+        queryset = getattr(model, "objects").all()
+        queryset_name = f"QuerySet[{model_name}]"
+
+        perm_filter_queryset = getattr(queryset, name, None)
+        if perm_filter_queryset is None:
+            self.fail(f"{queryset_name} has no @permission_filter {name}")
+        if not hasattr(perm_filter_queryset, "workers"):
+            self.fail(
+                f"{queryset_name}.{name} is not marked as @permission_filter"
+            )
+
+        RESULT = object()
+        with mock.patch.object(
+            queryset, "with_role", return_value=RESULT
+        ) as with_role:
+            self.assertIs(perm_filter_queryset(user), RESULT)
+        with_role.assert_called_with(user, role)
+
+        # Check that the workers= arguments match
+        self.assertEqual(perm_check.workers, workers)
+        self.assertEqual(perm_filter_manager.workers, workers)
+        self.assertEqual(perm_filter_queryset.workers, workers)
 
     @context.local()
     def _test_check_predicate(

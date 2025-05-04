@@ -65,7 +65,6 @@ from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.models.permissions import (
     AllowWorkers,
-    PartialCheckResult,
     PermissionUser,
     enforce,
     permission_check,
@@ -166,10 +165,6 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
     @permission_filter(workers=AllowWorkers.NEVER)
     def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be started."""
-        assert user is not None  # Enforced by decorator
-        # Anonymous users are not allowed
-        if not user.is_authenticated:
-            return self.none()
         return self.filter(
             workspace__in=Workspace.objects.with_role(
                 user, Workspace.Roles.CONTRIBUTOR
@@ -253,25 +248,7 @@ class WorkflowTemplate(models.Model):
     )
     def can_run(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be run."""
-        assert user is not None  # enforced by decorator
-        # anonymous users are not allowed
-        if not user.is_authenticated:
-            return False
-        # Shortcut to avoid hitting the database for common cases
-        match self.workspace.context_has_role(
-            user, Workspace.Roles.CONTRIBUTOR
-        ):
-            case PartialCheckResult.ALLOW:
-                return True
-            case PartialCheckResult.DENY:
-                return False
-            case PartialCheckResult.PASS:
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
-        return (
-            WorkflowTemplate.objects.can_run(user).filter(pk=self.pk).exists()
-        )
+        return self.workspace.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     def completed_workflows(self) -> int:
         """Count completed workflows for this template in context.workspace."""
@@ -397,12 +374,6 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     @permission_filter(workers=AllowWorkers.NEVER)
     def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be unblocked."""
-        assert user is not None  # enforced by decorator
-        # Anonymous users are not allowed
-        if not user.is_authenticated:
-            return self.none()
-
-        # Delegate to workspace/scope ownership
         return self.filter(
             workspace__in=Workspace.objects.with_role(
                 user, Workspace.Roles.OWNER
@@ -974,21 +945,7 @@ class WorkRequest(models.Model):
     )
     def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
-        assert user is not None  # enforced by decorator
-        # Anonymous users are not allowed
-        if not user.is_authenticated:
-            return False
-        # Shortcut to avoid hitting the database for common cases
-        match self.workspace.context_has_role(user, Workspace.Roles.OWNER):
-            case PartialCheckResult.ALLOW:
-                return True
-            case PartialCheckResult.DENY:
-                return False
-            case PartialCheckResult.PASS:
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
-        return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
+        return self.workspace.has_role(user, Workspace.Roles.OWNER)
 
     def set_current(self) -> None:
         """Set the execution context to this scope/user/workspace."""

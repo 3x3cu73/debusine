@@ -27,7 +27,6 @@ from typing import (
     TypeAlias,
     TypeVar,
     Union,
-    assert_never,
     cast,
 )
 
@@ -50,7 +49,6 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     AllowWorkers,
-    PartialCheckResult,
     PermissionUser,
     Role,
     get_resource_scope,
@@ -581,13 +579,14 @@ class Group(models.Model):
         if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        match self.scope.context_has_role(user, Scope.Roles.OWNER):
-            case PartialCheckResult.ALLOW:
-                return True
-            case PartialCheckResult.DENY | PartialCheckResult.PASS:
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
+        if (
+            context.user == user
+            and context.scope == self.scope
+            and not context.scope_roles.isdisjoint(
+                GroupRoles.ADMIN.implied_by_scope_roles
+            )
+        ):
+            return True
         return Group.objects.can_manage(user).filter(pk=self.pk).exists()
 
     def assign_role(self, resource: models.Model, role: str) -> models.Model:

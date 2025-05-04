@@ -52,7 +52,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -4088,8 +4087,8 @@ class WorkflowTemplateTests(TestCase):
         self.scenario.workspace.save()
         template = self.playground.create_workflow_template("test", "noop")
         with mock.patch(
-            "debusine.db.models.workspaces.Workspace.context_has_role",
-            return_value=PartialCheckResult.DENY,
+            "debusine.db.models.workspaces.Workspace.has_role",
+            return_value=False,
         ):
             self.assertFalse(template.can_run(self.scenario.user))
 

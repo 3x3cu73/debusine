@@ -9,7 +9,6 @@
 
 """Unit tests for the scopes models."""
 from typing import ClassVar
-from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -17,8 +16,8 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 
 from debusine.db.context import context
-from debusine.db.models import FileInStore, FileStore, Group, Scope
-from debusine.db.models.permissions import PartialCheckResult
+from debusine.db.models import FileInStore, FileStore, Group, Scope, User
+from debusine.db.models.permissions import AllowWorkers
 from debusine.db.models.scopes import (
     ScopeRole,
     ScopeRoleBase,
@@ -74,9 +73,26 @@ class ScopeRolesTests(RolesTestCase[ScopeRoles]):
 class ScopeManagerTests(TestCase):
     """Tests for the ScopeManager class."""
 
+    scenario = scenarios.DefaultScopeUser()
+
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
         self.assertIs(Scope.objects.get_roles_model(), ScopeRole)
+
+    def test_with_role(self) -> None:
+        self.scenario.scope_owners.users.add(self.scenario.user)
+        other = self.playground.create_user("other")
+
+        for user, expected in (
+            (None, []),
+            (AnonymousUser(), []),
+            (other, []),
+            (self.scenario.user, [self.scenario.scope]),
+        ):
+            with self.subTest(user=user):
+                self.assertQuerySetEqual(
+                    Scope.objects.with_role(user, Scope.Roles.OWNER), expected
+                )
 
 
 @override_settings(LANGUAGE_CODE="en-us")
@@ -85,17 +101,33 @@ class ScopeTests(TestCase):
 
     scenario = scenarios.DefaultScopeUser()
 
-    def assertAllow(self, value: PartialCheckResult) -> None:
-        """Check that the value is ALLOW."""
-        self.assertEqual(value, PartialCheckResult.ALLOW)
+    def assertHasRole(
+        self,
+        *,
+        user: User | None = None,
+        scope: Scope | None = None,
+        hits_database: bool = False,
+    ) -> None:
+        """Ensure the user has OWNER role on the scope."""
+        scope = scope or self.scenario.scope
+        user = user or self.scenario.user
+        expected_queries = 1 if hits_database else 0
+        with self.assertNumQueries(expected_queries):
+            self.assertTrue(scope.has_role(user, Scope.Roles.OWNER))
 
-    def assertDeny(self, value: PartialCheckResult) -> None:
-        """Check that the value is DENY."""
-        self.assertEqual(value, PartialCheckResult.DENY)
-
-    def assertPass(self, value: PartialCheckResult) -> None:
-        """Check that the value is PASS."""
-        self.assertEqual(value, PartialCheckResult.PASS)
+    def assertHasNoRole(
+        self,
+        *,
+        user: User | None = None,
+        scope: Scope | None = None,
+        hits_database: bool = False,
+    ) -> None:
+        """Ensure the user does not have OWNER role on the scope."""
+        scope = scope or self.scenario.scope
+        user = user or self.scenario.user
+        expected_queries = 1 if hits_database else 0
+        with self.assertNumQueries(expected_queries):
+            self.assertFalse(scope.has_role(user, Scope.Roles.OWNER))
 
     def test_create(self) -> None:
         """Test basic behavior."""
@@ -211,46 +243,49 @@ class ScopeTests(TestCase):
         self.playground.add_user(group2, user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
-    def test_context_has_role_no_context(self) -> None:
-        """Test context_has_role with no context set."""
-        self.assertPass(
-            self.scenario.scope.context_has_role(
-                self.scenario.user, Scope.Roles.OWNER
-            )
-        )
+    def test_has_role_anonymous_user(self) -> None:
+        """Text has_role with anonymous users."""
+        for user in (None, AnonymousUser()):
+            with self.subTest(user=user), self.assertNumQueries(0):
+                self.assertFalse(
+                    self.scenario.scope.has_role(user, Scope.Roles.OWNER)
+                )
 
-    def test_context_has_role_wrong_user(self) -> None:
-        """Test context_has_role with a different user than in context."""
+    def test_has_role_no_context(self) -> None:
+        """Test has_role with no context set."""
+        self.assertHasNoRole(hits_database=True)
+        self.scenario.scope_owners.users.add(self.scenario.user)
+        self.assertHasRole(hits_database=True)
+
+    def test_has_role_user_not_in_context(self) -> None:
+        """Test has_role with a different user than in context."""
         self.scenario.set_current()
         user = self.playground.create_user("test")
-        self.assertPass(
-            self.scenario.scope.context_has_role(user, Scope.Roles.OWNER)
-        )
+        self.assertHasNoRole(user=user, hits_database=True)
+        self.scenario.scope_owners.users.add(user)
+        self.assertHasRole(user=user, hits_database=True)
 
-    def test_context_has_role_wrong_scope(self) -> None:
-        """Test context_has_role with a different scope than in context."""
+    def test_has_role_scope_not_in_context(self) -> None:
+        """Test has_role with a different scope than in context."""
         self.scenario.set_current()
         scope = self.playground.get_or_create_scope("test")
-        self.assertPass(
-            scope.context_has_role(self.scenario.user, Scope.Roles.OWNER)
-        )
-
-    def test_context_has_role(self) -> None:
-        """Test context_has_role."""
-        scope = self.scenario.scope
-        user = self.scenario.user
-
-        with context.local():
-            self.scenario.set_current()
-            self.assertDeny(scope.context_has_role(user, Scope.Roles.OWNER))
-
+        self.assertHasNoRole(scope=scope, hits_database=True)
         self.playground.create_group_role(
             scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
+        self.assertHasRole(scope=scope, hits_database=True)
+
+    def test_has_role_from_context(self) -> None:
+        """Test has_role with information from context."""
+        with context.local():
+            self.scenario.set_current()
+            self.assertHasNoRole(hits_database=False)
+
+        self.scenario.scope_owners.users.add(self.scenario.user)
 
         with context.local():
             self.scenario.set_current()
-            self.assertAllow(scope.context_has_role(user, Scope.Roles.OWNER))
+            self.assertHasRole(hits_database=False)
 
     def test_upload_file_stores(self) -> None:
         """`upload_file_stores` returns stores in the correct order."""
@@ -485,48 +520,13 @@ class ScopeTests(TestCase):
                     ordered=False,
                 )
 
-    def test_can_create_workspace_not_owner(self) -> None:
-        """Test can_create_workspace with user not owner."""
-        self.assertPermission(
+    def test_can_create_workspace(self) -> None:
+        self.assertRolePredicate(
+            self.scenario.scope,
             "can_create_workspace",
-            [AnonymousUser(), self.scenario.user],
-            denied=self.scenario.scope,
+            Scope.Roles.OWNER,
+            AllowWorkers.NEVER,
         )
-
-    def test_predicate_deny_from_context(self) -> None:
-        """Test predicates propagating DENY from context_has_role."""
-        with mock.patch(
-            "debusine.db.models.scopes.Scope.context_has_role",
-            return_value=PartialCheckResult.DENY,
-        ):
-            self.assertFalse(
-                self.scenario.scope.can_create_workspace(self.scenario.user)
-            )
-
-    def test_can_create_workspace_owner(self) -> None:
-        """Test can_create_workspace with user owner of the scope."""
-        scope = self.scenario.scope
-        user = self.scenario.user
-        self.playground.create_group_role(
-            scope, Scope.Roles.OWNER, users=[user]
-        )
-        with self.assertNumQueries(1):
-            self.assertTrue(scope.can_create_workspace(user))
-        self.assertQuerySetEqual(
-            Scope.objects.can_create_workspace(user), [scope]
-        )
-
-    def test_can_create_workspace_owner_in_context(self) -> None:
-        """Test can_create_workspace with current user owner of the scope."""
-        scope = self.scenario.scope
-        user = self.scenario.user
-        self.playground.create_group_role(
-            scope, Scope.Roles.OWNER, users=[user]
-        )
-        self.scenario.set_current()
-        # Testing the current user can shortcut checking the current roles
-        with self.assertNumQueries(0):
-            self.assertTrue(scope.can_create_workspace(user))
 
 
 class ScopeRoleTests(TestCase):

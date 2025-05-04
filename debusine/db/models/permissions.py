@@ -30,7 +30,7 @@ from typing import (
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
-from django.db.models import Model, Q, QuerySet
+from django.db.models import Model, QuerySet
 from django.utils.functional import classproperty
 
 from debusine.db.context import ContextConsistencyError, context
@@ -56,7 +56,7 @@ class Role(NamedTuple):
 
     value: str
     label: str | None = None
-    implied_by: Collection[Union["Roles", "Role", Q]] = ()
+    implied_by: ImpliedByCollection = ()
 
 
 class RoleBase(str):
@@ -141,19 +141,6 @@ class Roles:
             role = cast("RoleBase", entry)
             res.append((str(role), role.label))
         return res
-
-
-class PartialCheckResult(enum.StrEnum):
-    """
-    Result value enum for a partial check predicate.
-
-    This is used by composable check methods, which can either report not
-    having enough information to decide, or take an allow/deny decision.
-    """
-
-    ALLOW = "allow"
-    DENY = "deny"
-    PASS = "pass"
 
 
 #: Type alias for the user variable used by permission predicates
@@ -255,6 +242,7 @@ def permission_check(
             return f(self, user)
 
         setattr(wrapper, "error_template", msg)
+        setattr(wrapper, "workers", workers)
         return wrapper
 
     return wrap
@@ -302,6 +290,7 @@ def permission_filter(
 
             return f(self, user)
 
+        setattr(wrapper, "workers", workers)
         return wrapper
 
     return wrap
