@@ -112,6 +112,9 @@ Bug Fixes
   :ref:`debian_pipeline <workflow-debian-pipeline>`: Upload signed source
   packages and their binaries if necessary. (`#796
   <https://salsa.debian.org/freexian-team/debusine/-/issues/796>`__)
+- :ref:`sbuild <workflow-sbuild>`: Improve workflow orchestration error when
+  no environments were found.  (`#830
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/830>`__)
 
 
 Tasks
@@ -120,6 +123,9 @@ Tasks
 Bug Fixes
 ^^^^^^^^^
 
+- :ref:`lintian <task-lintian>`: Use ``lintian --print-version`` to extract
+  the version. (`#609
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/609>`__)
 - Fix a variety of bugs in :ref:`task-simplesystemimagebuild` image builds,
   that broke use with the ``incus-vm`` and ``qemu`` executors.
   Only require the ``python3-minimal`` package to be installed for the ``qemu``
