@@ -998,6 +998,18 @@ class WorkflowUtilsTests(TestCase):
             {"amd64", "i386", "all"},
         )
 
+    def test_get_available_architectures_no_environment(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = NoopWorkflow(work_request)
+        self.playground.create_debian_environments_collection()
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Unable to find any environments for debian:bookworm",
+        ):
+            workflow_utils.get_available_architectures(
+                workflow, vendor="debian", codename="bookworm"
+            )
+
     def test_configure_for_overlay_suite_experimental(self) -> None:
         work_request = self.playground.create_workflow()
         workflow = NoopWorkflow(work_request)

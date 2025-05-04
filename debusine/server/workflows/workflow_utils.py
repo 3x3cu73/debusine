@@ -398,6 +398,11 @@ def get_available_architectures(
     ):
         architectures.add(result.artifact.data.get("architecture"))
 
+    if not architectures:
+        raise TaskConfigError(
+            f"Unable to find any environments for {vendor}:{codename}"
+        )
+
     architectures.add("all")
 
     return architectures
