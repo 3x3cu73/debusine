@@ -245,7 +245,7 @@ line-length=80
 skip-string-normalization = true
 
 [tool.codespell]
-skip = '.git,*.pdf,*.svg,*.min.js,coverage,_build'
+skip = '.git,*.pdf,*.svg,*.min.js,.coverage,_build'
 # assertIn: https://github.com/codespell-project/codespell/issues/3430
 ignore-words-list = 'assertIn,buildd,bu,filetests'
 

@@ -21,6 +21,6 @@
 
 /docs/_build/
 
-/coverage/
+/.coverage/
 /venv/
 /ve/

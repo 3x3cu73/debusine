@@ -7,7 +7,7 @@ omit =
     debusine/project/wsgi.py
     debusine/signing/settings/*
     */debusine/*/migrations/*_debusine_test_temporary_migration.py
-data_file = coverage/data
+data_file = .coverage/data
 parallel = True
 
 [report]
@@ -44,4 +44,4 @@ exclude_lines =
 ignore_errors = True
 
 [html]
-directory = coverage/html
+directory = .coverage/html

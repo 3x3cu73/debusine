@@ -94,8 +94,8 @@ migrations:
   artifacts:
     expose_as: 'test coverage report'
     paths:
-      - coverage/html/index.html
-      - coverage
+      - .coverage/html/index.html
+      - .coverage
     when: always
     expire_in: 2 weeks
 
@@ -224,7 +224,7 @@ pages:
     # Move documentation in the public space
     - mv docs/_build/html/ public/
     # Move coverage report in the public space
-    - mv coverage/html public/coverage
+    - mv .coverage/html public/coverage
     # Copy the repository created by aptly
     - (mkdir public/repository && cd aptly && cp -rfv . ../public/repository)
   artifacts:
