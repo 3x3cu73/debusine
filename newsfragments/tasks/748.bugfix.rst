@@ -1,1 +1,0 @@
-:ref:`DebDiff <task-debdiff>`: Install ``diffstat`` package, to make the ``--diffstat`` flag work.

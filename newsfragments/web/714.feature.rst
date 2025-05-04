@@ -1,1 +1,0 @@
-Add a :ref:`debdiff <artifact-debdiff>` artifact view.

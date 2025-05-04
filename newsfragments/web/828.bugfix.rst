@@ -1,1 +1,0 @@
-:ref:`Autopkgtest <task-autopkgtest>`: Render extra repositories as deb822 sources.

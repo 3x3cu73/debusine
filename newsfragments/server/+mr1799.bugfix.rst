@@ -1,1 +1,0 @@
-Fix regression in ``update_workflows`` Celery task.

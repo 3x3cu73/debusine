@@ -1,1 +1,0 @@
-Added list and detail views for WorkerPool.

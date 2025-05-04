@@ -1,1 +1,0 @@
-Incus LXC instances now wait for ``systemd-networkd`` to declare the network online, before running autopkgtests.

@@ -1,1 +1,0 @@
-``debusine setup``: Manage the default server setting.
