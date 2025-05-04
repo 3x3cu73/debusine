@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebusinePromise,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import ArtifactRelation, CollectionItem
 from debusine.server.collections.lookup import LookupResult
@@ -646,6 +647,102 @@ class WorkflowUtilsTests(TestCase):
         with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
             workflow_utils.lookup_result_binary_package_name(result)
 
+    def test_filter_artifact_lookup_by_arch(self) -> None:
+        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        assert wf.work_request.internal_collection
+        for architecture in ("amd64", "i386"):
+            wf.work_request.internal_collection.manager.add_bare_data(
+                name=f"hello-{architecture}",
+                category=BareDataCategory.PROMISE,
+                workflow=wf.work_request,
+                data={
+                    "promise_category": ArtifactCategory.BINARY_PACKAGE,
+                    "promise_work_request_id": 42,
+                    "promise_workflow_id": wf.work_request.id,
+                    "architecture": architecture,
+                    "binary_package_name": "hello",
+                },
+                user=self.playground.get_default_user(),
+            )
+        for architecture in ("armel", "armhf"):
+            wf.work_request.internal_collection.manager.add_artifact(
+                self.playground.create_minimal_binary_package_artifact(
+                    architecture=architecture
+                ),
+                name=f"hello-{architecture}",
+                variables={
+                    "architecture": architecture,
+                    "binary_package_name": "hello",
+                },
+                workflow=wf.work_request,
+                user=self.playground.get_default_user(),
+            )
+        self.assertEqual(
+            workflow_utils.filter_artifact_lookup_by_arch(
+                wf,
+                LookupMultiple.parse_obj(
+                    [
+                        {
+                            "collection": "internal@collections",
+                            "data__binary_package_name": "hello",
+                            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        }
+                    ]
+                ),
+                ("amd64", "armel", "ppc64el"),
+            ),
+            LookupMultiple.parse_obj(
+                [
+                    "internal@collections/name:hello-amd64",
+                    "internal@collections/name:hello-armel",
+                ]
+            ),
+        )
+
+    def test_get_architectures(self) -> None:
+        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        assert wf.work_request.internal_collection
+        wf.work_request.internal_collection.manager.add_bare_data(
+            name="hello-amd64",
+            category=BareDataCategory.PROMISE,
+            workflow=wf.work_request,
+            data={
+                "promise_category": ArtifactCategory.BINARY_PACKAGE,
+                "promise_work_request_id": 42,
+                "promise_workflow_id": wf.work_request.id,
+                "architecture": "amd64",
+                "binary_package_name": "hello",
+            },
+            user=self.playground.get_default_user(),
+        )
+        wf.work_request.internal_collection.manager.add_artifact(
+            self.playground.create_minimal_binary_package_artifact(
+                architecture="i386"
+            ),
+            name="hello-i386",
+            variables={
+                "architecture": "i386",
+                "binary_package_name": "hello",
+            },
+            workflow=wf.work_request,
+            user=self.playground.get_default_user(),
+        )
+        self.assertEqual(
+            workflow_utils.get_architectures(
+                wf,
+                LookupMultiple.parse_obj(
+                    [
+                        {
+                            "collection": "internal@collections",
+                            "data__binary_package_name": "hello",
+                            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        }
+                    ]
+                ),
+            ),
+            {"amd64", "i386"},
+        )
+
     def test_locate_debian_source_package_with_srcpkg(self) -> None:
         """Test with a debian:source-package."""
         source_artifact = self.playground.create_source_artifact()
@@ -854,6 +951,16 @@ class WorkflowUtilsTests(TestCase):
             LookupResult(
                 result_type=CollectionItem.Types.BARE,
                 collection_item=CollectionItem(
+                    # This isn't valid, without a source_package_name, but it
+                    # gives coverage another path
+                    data={
+                        "promise_category": ArtifactCategory.BINARY_PACKAGE,
+                    }
+                ),
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.BARE,
+                collection_item=CollectionItem(
                     data={
                         "promise_category": ArtifactCategory.BINARY_PACKAGE,
                         "source_package_name": "python3",
@@ -874,6 +981,34 @@ class WorkflowUtilsTests(TestCase):
             ),
             ["firefox", "hello", "linux-base", "python3"],
         )
+
+    def test_get_available_architectures(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = NoopWorkflow(work_request)
+        self.playground.create_debian_environment(
+            codename="bookworm", architecture="amd64"
+        )
+        self.playground.create_debian_environment(
+            codename="bookworm", architecture="i386"
+        )
+        self.assertEqual(
+            workflow_utils.get_available_architectures(
+                workflow, vendor="debian", codename="bookworm"
+            ),
+            {"amd64", "i386", "all"},
+        )
+
+    def test_get_available_architectures_no_environment(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = NoopWorkflow(work_request)
+        self.playground.create_debian_environments_collection()
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Unable to find any environments for debian:bookworm",
+        ):
+            workflow_utils.get_available_architectures(
+                workflow, vendor="debian", codename="bookworm"
+            )
 
     def test_configure_for_overlay_suite_experimental(self) -> None:
         work_request = self.playground.create_workflow()
