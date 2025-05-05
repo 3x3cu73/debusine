@@ -2106,35 +2106,55 @@ class WorkRequestTests(TestCase):
         task = Noop({})
         self.assertEqual(wr.get_label(task), "noop")
 
-    def test_can_display_delegate_to_workspace(self) -> None:
+    def test_can_display_public(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
-        with override_permission(Workspace, "can_display", AllowAll):
-            self.assertPermission(
-                "can_display",
-                users=(AnonymousUser(), self.scenario.user),
-                allowed=self.workflow,
-            )
-        with override_permission(Workspace, "can_display", DenyAll):
-            self.assertPermission(
-                "can_display",
-                users=(AnonymousUser(), self.scenario.user),
-                denied=self.workflow,
-            )
+        wr = self.playground.create_work_request()
+        predicate = wr.can_display
+        self.assertPermissionPredicate(predicate, AnonymousUser(), True)
+        self.assertPermissionPredicate(predicate, self.scenario.user, True)
+        with self.scenario.assign_role(
+            self.scenario.workspace, Workspace.Roles.CONTRIBUTOR
+        ):
+            self.assertPermissionPredicate(predicate, self.scenario.user, True)
+        with self.scenario.assign_role(
+            self.scenario.workspace, Workspace.Roles.OWNER
+        ):
+            self.assertPermissionPredicate(predicate, self.scenario.user, True)
 
-    def test_can_retry_delegate_to_workspace(self) -> None:
+    def test_can_display_private(self) -> None:
+        """Test the can_display predicate delegating to containing workspace."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        wr = self.playground.create_work_request()
+        predicate = wr.can_display
+        self.assertPermissionPredicate(predicate, AnonymousUser(), False)
+        for roles, expected in (
+            ([], False),
+            ([Workspace.Roles.CONTRIBUTOR], True),
+            ([Workspace.Roles.OWNER], True),
+        ):
+            with (
+                self.subTest(roles=roles),
+                self.scenario.assign_role(self.scenario.workspace, *roles),
+            ):
+                self.assertPermissionPredicate(
+                    predicate, self.scenario.user, expected
+                )
+
+    def test_can_retry(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
-        with override_permission(Workspace, "can_display", AllowAll):
-            self.assertPermission(
-                "can_retry",
-                users=(AnonymousUser(), self.scenario.user),
-                allowed=self.workflow,
-            )
-        with override_permission(Workspace, "can_display", DenyAll):
-            self.assertPermission(
-                "can_retry",
-                users=(AnonymousUser(), self.scenario.user),
-                denied=self.workflow,
-            )
+        wr = self.playground.create_work_request()
+        predicate = wr.can_retry
+        self.assertPermissionPredicate(predicate, AnonymousUser(), False)
+        self.assertPermissionPredicate(predicate, self.scenario.user, True)
+        with self.scenario.assign_role(
+            self.scenario.workspace, Workspace.Roles.CONTRIBUTOR
+        ):
+            self.assertPermissionPredicate(predicate, self.scenario.user, True)
+        with self.scenario.assign_role(
+            self.scenario.workspace, Workspace.Roles.OWNER
+        ):
+            self.assertPermissionPredicate(predicate, self.scenario.user, True)
 
     def test_can_abort(self) -> None:
         """Test the can_abort predicate."""

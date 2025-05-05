@@ -188,14 +188,19 @@ def resolve_roles_list(
     return [resolve_role(resource, r) for r in roles]
 
 
-class AllowWorkers(enum.StrEnum):
-    """Strategies for handling workers in permission predicates."""
+class Allow(enum.StrEnum):
+    """
+    Handling strategies for permission predicates.
 
-    #: Predicate is always true for workers
+    This is used to specify how to handle workers and anonymous users.
+    """
+
+    #: The tested condition makes the predicate always succeed
     ALWAYS = "always"
-    #: Predicate is always false for workers
+    #: The tested condition makes the predicate always fail
     NEVER = "never"
-    #: Predicate ignores the worker token
+    #: The tested condition is ignored and the decision is delegated to the
+    #: body of the predicate
     PASS = "pass"
 
 
@@ -203,13 +208,22 @@ P: TypeAlias = Callable[[M, PermissionUser], bool]
 
 
 def permission_check(
-    msg: str, workers: AllowWorkers = AllowWorkers.PASS
+    msg: str,
+    *,
+    workers: Allow = Allow.PASS,
+    anonymous: Allow = Allow.NEVER,
 ) -> Callable[[P[M]], P[M]]:
     """
     Implement common elements of permission checking predicates.
 
+    :param workers: what to do if a worker token is passed
+    :param anonymous: what to do if an anonymous user is passed
+
+    Note that a worker token currently implies that the user is anonymous. This
+    may change with #523.
+
     Predicates should normally also check permissions on any containing
-    resources, relying on query caching as needed for performance.  This
+    resources, relying on query caching as needed for performance. This
     provides some defence in depth against omitted checks.
     """
 
@@ -219,30 +233,41 @@ def permission_check(
             if context.permission_checks_disabled:
                 return True
 
-            # User has not been set in the context: context.user is passed, but
-            # it contains None
-            if user is None:
-                if context.worker_token is None:
-                    raise ContextConsistencyError("user was not set in context")
-                else:
-                    user = AnonymousUser()
-
             # TODO: see #523
             if context.worker_token:
+                user = AnonymousUser()
+
                 match workers:
-                    case AllowWorkers.ALWAYS:
+                    case Allow.ALWAYS:
                         return True
-                    case AllowWorkers.NEVER:
+                    case Allow.NEVER:
                         return False
-                    case AllowWorkers.PASS:
+                    case Allow.PASS:
                         pass
                     case _ as unreachable:
                         assert_never(unreachable)
+            else:
+                # User has not been set in the context: context.user is passed,
+                # but it contains None
+                if user is None:
+                    raise ContextConsistencyError("user was not set in context")
+
+                if not user.is_authenticated:
+                    match anonymous:
+                        case Allow.ALWAYS:
+                            return True
+                        case Allow.NEVER:
+                            return False
+                        case Allow.PASS:
+                            pass
+                        case _ as unreachable:
+                            assert_never(unreachable)
 
             return f(self, user)
 
         setattr(wrapper, "error_template", msg)
         setattr(wrapper, "workers", workers)
+        setattr(wrapper, "anonymous", anonymous)
         return wrapper
 
     return wrap
@@ -252,10 +277,16 @@ PF: TypeAlias = Callable[[QS, PermissionUser], QS]
 
 
 def permission_filter(
-    workers: AllowWorkers = AllowWorkers.PASS,
+    *, workers: Allow = Allow.PASS, anonymous: Allow = Allow.NEVER
 ) -> Callable[[PF[QS]], PF[QS]]:
     """
     Implement common elements of permission filtering predicates.
+
+    :param workers: what to do if a worker token is passed
+    :param anonymous: what to do if an anonymous user is passed
+
+    Note that a worker token currently implies that the user is anonymous. This
+    may change with #523.
 
     Predicates should normally also check permissions on any containing
     resources, relying on query caching as needed for performance.  This
@@ -268,29 +299,39 @@ def permission_filter(
             if context.permission_checks_disabled:
                 return self
 
-            # User has not been set in the context: context.user is passed, but
-            # it contains None
-            if user is None:
-                if context.worker_token is None:
-                    raise ContextConsistencyError("user was not set in context")
-                else:
-                    user = AnonymousUser()
-
             # TODO: see #523
             if context.worker_token:
+                user = AnonymousUser()
                 match workers:
-                    case AllowWorkers.ALWAYS:
+                    case Allow.ALWAYS:
                         return self
-                    case AllowWorkers.NEVER:
+                    case Allow.NEVER:
                         return self.none()
-                    case AllowWorkers.PASS:
+                    case Allow.PASS:
                         pass
                     case _ as unreachable:
                         assert_never(unreachable)
+            else:
+                # User has not been set in the context: context.user is passed,
+                # but it contains None
+                if user is None:
+                    raise ContextConsistencyError("user was not set in context")
+
+                if not user.is_authenticated:
+                    match anonymous:
+                        case Allow.ALWAYS:
+                            return self
+                        case Allow.NEVER:
+                            return self.none()
+                        case Allow.PASS:
+                            pass
+                        case _ as unreachable:
+                            assert_never(unreachable)
 
             return f(self, user)
 
         setattr(wrapper, "workers", workers)
+        setattr(wrapper, "anonymous", anonymous)
         return wrapper
 
     return wrap

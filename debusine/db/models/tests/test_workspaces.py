@@ -37,7 +37,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
-from debusine.db.models.permissions import AllowWorkers
+from debusine.db.models.permissions import Allow
 from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.workspaces import (
     DeleteWorkspaces,
@@ -130,6 +130,13 @@ class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
         self.assertQuerySetEqual(
             Workspace.objects.filter(r.q(user)), [self.scenario.workspace]
         )
+
+    def test_q_non_authenticated(self) -> None:
+        """Test generating Q objects with anonymous users."""
+        for role in WorkspaceRoles:
+            self.assertQuerySetEqual(
+                Workspace.objects.filter(role.q(AnonymousUser())), []
+            )
 
     def test_values(self) -> None:
         self.assertEqual(Workspace.Roles.OWNER.label, "Owner")
@@ -276,6 +283,45 @@ class WorkspaceManagerTests(TestCase):
             ContextConsistencyError, "scope is not set"
         ):
             Workspace.objects.in_current_scope()
+
+    def test_with_role_anonymous(self) -> None:
+        for user, roles, role, expected in (
+            (AnonymousUser(), [], Workspace.Roles.CONTRIBUTOR, False),
+            (self.scenario.user, [], Workspace.Roles.CONTRIBUTOR, False),
+            (
+                self.scenario.user,
+                [Workspace.Roles.CONTRIBUTOR],
+                Workspace.Roles.CONTRIBUTOR,
+                True,
+            ),
+            (
+                self.scenario.user,
+                [Workspace.Roles.CONTRIBUTOR],
+                Workspace.Roles.OWNER,
+                False,
+            ),
+            (
+                self.scenario.user,
+                [Workspace.Roles.CONTRIBUTOR, Workspace.Roles.OWNER],
+                Workspace.Roles.CONTRIBUTOR,
+                True,
+            ),
+            (
+                self.scenario.user,
+                [Workspace.Roles.CONTRIBUTOR, Workspace.Roles.OWNER],
+                Workspace.Roles.OWNER,
+                True,
+            ),
+        ):
+            with (
+                self.subTest(user=user, roles=roles, role=role),
+                self.scenario.assign_role(self.scenario.workspace, *roles),
+            ):
+                results = list(Workspace.objects.with_role(user, role))
+                if expected:
+                    self.assertIn(self.scenario.workspace, results)
+                else:
+                    self.assertNotIn(self.scenario.workspace, results)
 
 
 class WorkspaceTests(TestCase):
@@ -879,7 +925,7 @@ class WorkspaceTests(TestCase):
         )
 
         self.playground.add_user(group2, user)
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.a.get_roles(user), [Workspace.Roles.OWNER]
         )
 
@@ -1113,7 +1159,7 @@ class WorkspaceTests(TestCase):
             self.scenario.workspace,
             "can_create_work_requests",
             Workspace.Roles.CONTRIBUTOR,
-            AllowWorkers.NEVER,
+            Allow.NEVER,
         )
 
     def test_create_checks(self) -> None:
@@ -1224,7 +1270,7 @@ class WorkspaceTests(TestCase):
             self.scenario.workspace,
             "can_create_work_requests",
             Workspace.Roles.CONTRIBUTOR,
-            AllowWorkers.NEVER,
+            Allow.NEVER,
         )
 
     def test_can_create_experiment_workspace_public(self) -> None:

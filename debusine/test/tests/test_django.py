@@ -34,7 +34,7 @@ from debusine.db.models import (
     Workspace,
     permissions,
 )
-from debusine.db.models.permissions import AllowWorkers, PermissionUser
+from debusine.db.models.permissions import Allow, PermissionUser
 from debusine.db.models.workspaces import WorkspaceQuerySet
 from debusine.server.views import ProblemResponse
 from debusine.test.django import (
@@ -715,7 +715,7 @@ class AssertRolePredicateTests(TestCase):
                 resource_cls(),
                 "can_configure",
                 Workspace.Roles.OWNER,
-                AllowWorkers.NEVER,
+                Allow.NEVER,
             )
 
     def test_no_perm_check(self) -> None:
@@ -734,7 +734,7 @@ class AssertRolePredicateTests(TestCase):
 
     def test_perm_check_wrong_result(self) -> None:
         def _pred(result: bool) -> Callable[[Workspace, PermissionUser], bool]:
-            @permissions.permission_check("fail", workers=AllowWorkers.NEVER)
+            @permissions.permission_check("fail", workers=Allow.NEVER)
             def _predicate(self: Workspace, user: PermissionUser) -> bool:
                 self.has_role(user, Workspace.Roles.OWNER)
                 return result
@@ -756,7 +756,7 @@ class AssertRolePredicateTests(TestCase):
         ) -> Callable[[Workspace, PermissionUser], bool]:
             results = list(roles)
 
-            @permissions.permission_check("fail", workers=AllowWorkers.NEVER)
+            @permissions.permission_check("fail", workers=Allow.NEVER)
             def _predicate(self: Workspace, user: PermissionUser) -> bool:
                 return self.has_role(user, results.pop(0))
 
@@ -791,7 +791,7 @@ class AssertRolePredicateTests(TestCase):
             )
 
     def test_manager_filter_wrong_result(self) -> None:
-        @permissions.permission_filter(workers=AllowWorkers.NEVER)
+        @permissions.permission_filter(workers=Allow.NEVER)
         def _predicate(
             self: WorkspaceQuerySet[Any], user: PermissionUser
         ) -> WorkspaceQuerySet[Any]:
@@ -805,7 +805,7 @@ class AssertRolePredicateTests(TestCase):
             self.assertFails("None is not <object")
 
     def test_manager_filter_wrong_role(self) -> None:
-        @permissions.permission_filter(workers=AllowWorkers.NEVER)
+        @permissions.permission_filter(workers=Allow.NEVER)
         def _predicate(
             self: WorkspaceQuerySet[Any], user: PermissionUser
         ) -> WorkspaceQuerySet[Any]:
@@ -860,7 +860,7 @@ class AssertRolePredicateTests(TestCase):
             ) -> Self:
                 raise NotImplementedError()
 
-            @permissions.permission_filter(workers=AllowWorkers.NEVER)
+            @permissions.permission_filter(workers=Allow.NEVER)
             def can_configure(self, user: PermissionUser) -> Self:
                 self.with_role(user, Workspace.Roles.OWNER)
                 return None  # type: ignore[return-value]
@@ -878,7 +878,7 @@ class AssertRolePredicateTests(TestCase):
             ) -> Self:
                 raise NotImplementedError()
 
-            @permissions.permission_filter(workers=AllowWorkers.NEVER)
+            @permissions.permission_filter(workers=Allow.NEVER)
             def can_configure(self, user: PermissionUser) -> Self:
                 return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
@@ -893,5 +893,5 @@ class AssertRolePredicateTests(TestCase):
             Workspace(),
             "can_configure",
             Workspace.Roles.OWNER,
-            AllowWorkers.NEVER,
+            Allow.NEVER,
         )

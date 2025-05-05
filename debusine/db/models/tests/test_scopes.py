@@ -17,7 +17,7 @@ from django.test import override_settings
 
 from debusine.db.context import context
 from debusine.db.models import FileInStore, FileStore, Group, Scope, User
-from debusine.db.models.permissions import AllowWorkers
+from debusine.db.models.permissions import Allow
 from debusine.db.models.scopes import (
     ScopeRole,
     ScopeRoleBase,
@@ -525,7 +525,7 @@ class ScopeTests(TestCase):
             self.scenario.scope,
             "can_create_workspace",
             Scope.Roles.OWNER,
-            AllowWorkers.NEVER,
+            Allow.NEVER,
         )
 
 

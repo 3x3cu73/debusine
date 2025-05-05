@@ -37,7 +37,7 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.files import File
 from debusine.db.models.permissions import (
-    AllowWorkers,
+    Allow,
     PermissionUser,
     Role,
     enforce,
@@ -119,8 +119,11 @@ class WorkspaceRoleBase(permissions.RoleBase):
         self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
         self.implied_by_workspace_roles = frozenset(implied_by_workspace_roles)
 
-    def q(self, user: "User") -> Q:
+    def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select workspaces with this role."""
+        if not user or not user.is_authenticated:
+            return Q(pk__in=[])
+
         q = Q(
             roles__group__users=user,
             roles__role__in=self.implied_by_workspace_roles,
@@ -169,7 +172,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             raise ContextConsistencyError("scope is not set")
         return self.filter(scope=context.scope)
 
-    @permission_filter(workers=AllowWorkers.ALWAYS)
+    @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> Self:
         """Keep only Workspaces that can be displayed."""
         assert user is not None  # Enforced by decorator
@@ -180,33 +183,29 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             constraints |= Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
-    @permission_filter(workers=AllowWorkers.NEVER)
+    @permission_filter(workers=Allow.NEVER)
     def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Workspaces that can be configured."""
         return self.with_role(user, Workspace.Roles.OWNER)
 
-    @permission_filter(workers=AllowWorkers.ALWAYS)
+    @permission_filter(workers=Allow.ALWAYS)
     def can_create_artifacts(self, user: PermissionUser) -> Self:
         """Keep only Workspaces where the user can create artifacts."""
         assert user is not None  # Enforced by decorator
-        if not user.is_authenticated:
-            return self.none()
         # TODO: this allows writing to public workspaces. It reflects the
         # status quo, and it may now be what we want in the long term
         constraints = Q(public=True) | Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
-    @permission_filter(workers=AllowWorkers.NEVER)
+    @permission_filter(workers=Allow.NEVER)
     def can_create_work_requests(self, user: PermissionUser) -> Self:
         """Workspaces where the user can create work requests."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
-    @permission_filter(workers=AllowWorkers.NEVER)
+    @permission_filter(workers=Allow.NEVER)
     def can_create_experiment_workspace(self, user: PermissionUser) -> Self:
         """Workspaces from which the user can create an experiment workspace."""
         assert user is not None  # Enforced by decorator
-        if not user.is_authenticated:
-            return self.none()
         constraints = Q(public=True) | Workspace.Roles.CONTRIBUTOR.q(user)
         return self.filter(constraints).distinct()
 
@@ -446,7 +445,8 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot display workspace {resource}",
-        workers=AllowWorkers.ALWAYS,
+        workers=Allow.ALWAYS,
+        anonymous=Allow.PASS,
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the workspace can be displayed."""
@@ -456,7 +456,7 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot configure workspace {resource}",
-        workers=AllowWorkers.NEVER,
+        workers=Allow.NEVER,
     )
     def can_configure(self, user: PermissionUser) -> bool:
         """Check if the workspace can be configured."""
@@ -464,19 +464,19 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot create artifacts in {resource}",
-        workers=AllowWorkers.ALWAYS,
+        workers=Allow.ALWAYS,
     )
     def can_create_artifacts(self, user: PermissionUser) -> bool:
         """Check if the user can create artifacts."""
         if self.has_role(user, Workspace.Roles.CONTRIBUTOR):
             return True
         # TODO: this allows writing to public workspaces. It reflects the
-        # status quo, and it may now be what we want in the long term
-        return bool(user and user.is_authenticated and self.public)
+        # status quo, and it may not be what we want in the long term
+        return self.public
 
     @permission_check(
         "{user} cannot create work requests in {resource}",
-        workers=AllowWorkers.NEVER,
+        workers=Allow.NEVER,
     )
     def can_create_work_requests(self, user: PermissionUser) -> bool:
         """Check if the user can create work requests."""
@@ -490,13 +490,13 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot create an experiment workspace from {resource}",
-        workers=AllowWorkers.NEVER,
+        workers=Allow.NEVER,
     )
     def can_create_experiment_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create an experiment workspace from this."""
         if self.has_role(user, Workspace.Roles.CONTRIBUTOR):
             return True
-        return bool(user and user.is_authenticated and self.public)
+        return self.public
 
     def has_role(self, user: PermissionUser, role: WorkspaceRoles) -> bool:
         """Check if the user has the given role on this Workspace."""

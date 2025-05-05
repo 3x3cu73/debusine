@@ -47,7 +47,7 @@ from rest_framework import status
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Token, User, WorkRequest, Workspace
 from debusine.db.models.permissions import (
-    AllowWorkers,
+    Allow,
     PermissionCheckPredicate,
     PermissionUser,
     Roles,
@@ -374,7 +374,12 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             )
 
     def assertRolePredicate(
-        self, obj: Model, name: str, role: str, workers: AllowWorkers
+        self,
+        obj: Model,
+        name: str,
+        role: str,
+        workers: Allow = Allow.NEVER,
+        anonymous: Allow = Allow.NEVER,
     ) -> None:
         """
         Test a predicate only checks if the user has a role.
@@ -386,13 +391,15 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         """
         model = obj.__class__
         model_name = model.__name__
-        user = object()
+        user = User()
 
         # Checks that model.name and model.objects.name exist
         perm_check = getattr(obj, name, None)
         if perm_check is None:
             self.fail(f"{model_name} has no @permission_check {name}")
-        if not hasattr(perm_check, "workers"):
+        if not hasattr(perm_check, "workers") or not hasattr(
+            perm_check, "anonymous"
+        ):
             self.fail(f"{model_name}.{name} is not marked as @permission_check")
 
         # Test the check predicate
@@ -414,7 +421,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         perm_filter_manager = getattr(manager, name, None)
         if perm_filter_manager is None:
             self.fail(f"{manager_name} has no @permission_filter {name}")
-        if not hasattr(perm_filter_manager, "workers"):
+        if not hasattr(perm_filter_manager, "workers") or not hasattr(
+            perm_filter_manager, "anonymous"
+        ):
             self.fail(
                 f"{manager_name}.{name} is not marked as @permission_filter"
             )
@@ -435,7 +444,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         perm_filter_queryset = getattr(queryset, name, None)
         if perm_filter_queryset is None:
             self.fail(f"{queryset_name} has no @permission_filter {name}")
-        if not hasattr(perm_filter_queryset, "workers"):
+        if not hasattr(perm_filter_queryset, "workers") or not hasattr(
+            perm_filter_queryset, "anonymous"
+        ):
             self.fail(
                 f"{queryset_name}.{name} is not marked as @permission_filter"
             )
@@ -451,6 +462,34 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         self.assertEqual(perm_check.workers, workers)
         self.assertEqual(perm_filter_manager.workers, workers)
         self.assertEqual(perm_filter_queryset.workers, workers)
+        self.assertEqual(perm_check.anonymous, anonymous)
+        self.assertEqual(perm_filter_manager.anonymous, anonymous)
+        self.assertEqual(perm_filter_queryset.anonymous, anonymous)
+
+    def assertPermissionPredicate(
+        self,
+        pred: Callable[[PermissionUser], bool],
+        user: PermissionUser,
+        expected_pass: bool,
+    ) -> None:
+        """
+        Check the result of a permission predicate.
+
+        :param pred: the permission predicate, as the check method on a
+                     resource object
+        :param user: the user to check
+        :param expected_pass: True if the predicate is expected to pass
+        """
+        resource: Model = pred.__self__  # type: ignore[attr-defined]
+        self.assertEqual(pred(user), expected_pass)
+        filtered = getattr(
+            resource.__class__.objects,  # type: ignore[attr-defined]
+            pred.__name__,
+        )(user)
+        if expected_pass:
+            self.assertIn(resource, list(filtered))
+        else:
+            self.assertNotIn(resource, list(filtered))
 
     @context.local()
     def _test_check_predicate(

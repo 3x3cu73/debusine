@@ -9,8 +9,11 @@
 
 """Infrastructure to create test scenarios in the database."""
 
+import contextlib
 import tempfile
 import textwrap
+import time
+from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -281,6 +284,23 @@ class Playground(ArtifactPlayground):
         roles_model.objects.filter(group=group).delete()
         group.assign_role(resource, role)
         return group
+
+    @contextlib.contextmanager
+    def assign_role(
+        self, resource: Model, user: User, *roles: str
+    ) -> Generator[None, None, None]:
+        """Temporarily assign one or more roles to the user on the resource."""
+        groups: list[Group] = []
+        for role in roles:
+            name = f"test_assign_role_{role}_{time.monotonic_ns()}"
+            group = self.create_group_role(resource, role, [user], name=name)
+            groups.append(group)
+
+        try:
+            yield
+        finally:
+            for group in groups:
+                group.delete()
 
     @context.disable_permission_checks()
     def add_user(
