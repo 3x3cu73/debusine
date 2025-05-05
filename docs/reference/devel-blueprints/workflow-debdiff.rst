@@ -25,9 +25,10 @@ in the ``original`` collection with a compatible architecture.
     detect removed binaries.
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): the artifacts
-    of category ``debian:upload`` to use as the `new` versions in the
-    comparisons; each will be compared to the corresponding `original`
-    package (with a compatible architecture) found in ``original`` collection.
+    of category ``debian:upload`` or ``debian:binary-package`` to use
+    as the `new` versions in the comparisons; each will be compared to the
+    corresponding `original` package (with a compatible architecture)
+    found in ``original`` collection.
 
   * ``original`` (:ref:`lookup-single`, required): collection of category
     ``debian:suite`` where to lookup the original packages
