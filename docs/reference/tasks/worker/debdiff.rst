@@ -3,7 +3,8 @@
 DebDiff task
 ------------
 
-A task to compute the differences between two source or binary Debian packages using the ``debdiff`` utility.
+A task to compute the differences between two source or binary Debian packages
+using the ``debdiff`` utility.
 
 The ``task_data`` associated to this task can contain the following keys:
 
@@ -12,9 +13,11 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``source_artifacts`` (optional): a list with two elements (original, new).
     Each element is a :ref:`lookup-single` pointing to an artifact of
     category ``debian:source-package``.
-  * ``binary_artifacts:`` (optional): a list with two elements (original, new).
+  * ``binary_artifacts`` (optional): a list with two elements (original, new).
     Each element is a :ref:`lookup-multiple` pointing to artifacts of
-    category ``debian:upload``.
+    category ``debian:upload`` or ``debian:binary-package``. If the lookup
+    returns multiple artifacts, they must be of category
+    ``debian:binary-package``.
 
 The task computes dynamic metadata as:
 
