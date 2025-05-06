@@ -183,7 +183,7 @@ set -- \
 	"--customize-hook=echo '$HOSTNAME' >"'"$1/etc/hostname"' \
 	"--customize-hook=printf '$ETC_HOSTS_TEMPLATE' '$HOSTNAME' >"'"$1/etc/hosts"' \
 	"--include=libnss-resolve" \
-	"--customize-hook=/usr/share/debvm/customize-resolved.sh" \
+	"--customize-hook=/usr/share/debusine-worker/customize-resolved.sh" \
 	"--customize-hook=/usr/share/debvm/customize-networkd.sh" \
 	"$@"
 
