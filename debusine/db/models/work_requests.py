@@ -165,7 +165,7 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
             )
         ).distinct()
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be started."""
         return self.filter(
@@ -247,7 +247,7 @@ class WorkflowTemplate(models.Model):
         """Check if the workflow template can be displayed."""
         return self.workspace.has_role(user, Workspace.Roles.VIEWER)
 
-    @permission_check("{user} cannot run {resource}", workers=Allow.NEVER)
+    @permission_check("{user} cannot run {resource}")
     def can_run(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be run."""
         return self.workspace.has_role(user, Workspace.Roles.CONTRIBUTOR)
@@ -358,7 +358,7 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
         # for a later implementation of a more accurate check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_abort(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be aborted."""
         assert user is not None  # enforced by decorator
@@ -373,7 +373,7 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
             )
         ).distinct()
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be unblocked."""
         return self.filter(
@@ -914,7 +914,7 @@ class WorkRequest(models.Model):
         # for a later implementation of a more accurate check
         return self.workspace.can_display(user)
 
-    @permission_check("{user} cannot abort {resource}", workers=Allow.NEVER)
+    @permission_check("{user} cannot abort {resource}")
     def can_abort(self, user: PermissionUser) -> bool:
         """Check if the work request can be aborted."""
         assert user is not None  # enforced by decorator
@@ -923,7 +923,7 @@ class WorkRequest(models.Model):
             return True
         return self.workspace.has_role(user, Workspace.Roles.OWNER)
 
-    @permission_check("{user} cannot unblock {resource}", workers=Allow.NEVER)
+    @permission_check("{user} cannot unblock {resource}")
     def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
         return self.workspace.has_role(user, Workspace.Roles.OWNER)

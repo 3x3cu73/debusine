@@ -230,7 +230,7 @@ class UserQuerySet(QuerySet["User", A], Generic[A]):
         assert user is not None  # Enforced by decorator
         return self
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that the given user can manage."""
         assert user is not None  # Enforced by decorator
@@ -297,9 +297,7 @@ class User(AbstractUser):
         # spammers trying to enumerate users and their personal information.
         return True
 
-    @permission_check(
-        "{user} cannot manage user {resource}", workers=Allow.NEVER
-    )
+    @permission_check("{user} cannot manage user {resource}")
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the user can manage this user."""
         assert user is not None  # enforced by decorator
@@ -370,18 +368,18 @@ def validate_group_name(value: str) -> None:
 class GroupQuerySet(QuerySet["Group", A], Generic[A]):
     """Custom QuerySet for Group."""
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_display(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be displayed."""
         assert user is not None  # Enforced by decorator
         return self.all()
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_display_audit_log(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups whose audit log can be displayed."""
         return self.can_display(user)
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be managed."""
         assert user is not None  # Enforced by decorator
@@ -536,21 +534,18 @@ class Group(models.Model):
                 kwargs={"group": self.name},
             )
 
-    @permission_check("{user} cannot display {resource}", workers=Allow.NEVER)
+    @permission_check("{user} cannot display {resource}")
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the group can be displayed."""
         assert user is not None  # enforced by decorator
         return True
 
-    @permission_check(
-        "{user} cannot display the audit log of {resource}",
-        workers=Allow.NEVER,
-    )
+    @permission_check("{user} cannot display the audit log of {resource}")
     def can_display_audit_log(self, user: PermissionUser) -> bool:
         """Check if the group audit log can be displayed."""
         return self.can_display(user)
 
-    @permission_check("{user} cannot manage {resource}", workers=Allow.NEVER)
+    @permission_check("{user} cannot manage {resource}")
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the group can be managed."""
         assert user is not None  # enforced by decorator

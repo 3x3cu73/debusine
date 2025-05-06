@@ -210,7 +210,7 @@ P: TypeAlias = Callable[[M, PermissionUser], bool]
 def permission_check(
     msg: str,
     *,
-    workers: Allow = Allow.PASS,
+    workers: Allow = Allow.NEVER,
     anonymous: Allow = Allow.NEVER,
 ) -> Callable[[P[M]], P[M]]:
     """
@@ -277,7 +277,7 @@ PF: TypeAlias = Callable[[QS, PermissionUser], QS]
 
 
 def permission_filter(
-    *, workers: Allow = Allow.PASS, anonymous: Allow = Allow.NEVER
+    *, workers: Allow = Allow.NEVER, anonymous: Allow = Allow.NEVER
 ) -> Callable[[PF[QS]], PF[QS]]:
     """
     Implement common elements of permission filtering predicates.

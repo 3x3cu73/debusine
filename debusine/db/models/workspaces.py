@@ -190,7 +190,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         # they need to be kept in sync
         return self.with_role(user, Workspace.Roles.VIEWER)
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Workspaces that can be configured."""
         return self.with_role(user, Workspace.Roles.OWNER)
@@ -203,12 +203,12 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         # status quo, and it may now be what we want in the long term
         return self.with_role(user, Workspace.Roles.VIEWER)
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_create_work_requests(self, user: PermissionUser) -> Self:
         """Workspaces where the user can create work requests."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_create_experiment_workspace(self, user: PermissionUser) -> Self:
         """Workspaces from which the user can create an experiment workspace."""
         return self.with_role(user, Workspace.Roles.VIEWER)
@@ -465,7 +465,6 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot configure workspace {resource}",
-        workers=Allow.NEVER,
     )
     def can_configure(self, user: PermissionUser) -> bool:
         """Check if the workspace can be configured."""
@@ -483,7 +482,6 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot create work requests in {resource}",
-        workers=Allow.NEVER,
     )
     def can_create_work_requests(self, user: PermissionUser) -> bool:
         """Check if the user can create work requests."""
@@ -497,7 +495,6 @@ class Workspace(models.Model):
 
     @permission_check(
         "{user} cannot create an experiment workspace from {resource}",
-        workers=Allow.NEVER,
     )
     def can_create_experiment_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create an experiment workspace from this."""
