@@ -256,7 +256,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             codename=codename,
             environment=environment,
             backend=self.data.backend,
-            architecture=architecture,
+            architecture=host_architecture,
         )
 
         task_data = SbuildData(
