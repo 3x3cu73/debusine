@@ -11,16 +11,7 @@
 
 import enum
 import re
-from typing import (
-    Any,
-    Generic,
-    Self,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-    assert_never,
-    cast,
-)
+from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
 
 import pgtrigger
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -31,8 +22,7 @@ from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
-    AllowWorkers,
-    PartialCheckResult,
+    Allow,
     PermissionUser,
     permission_check,
     permission_filter,
@@ -124,22 +114,21 @@ ScopeRoles.setup()
 class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
     """Custom QuerySet for Scope."""
 
-    def with_role(self, user: "User", role: ScopeRoles) -> Self:
+    def with_role(self, user: PermissionUser, role: ScopeRoles) -> Self:
         """Keep only resources where the user has the given role."""
+        if not user or not user.is_authenticated:
+            return self.none()
         return self.filter(role.q(user))
 
-    @permission_filter(workers=AllowWorkers.ALWAYS)
+    @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.ALWAYS)
     def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
         """Keep only Scopes that can be displayed."""
         assert user is not None  # Enforced by decorator
         return self
 
-    @permission_filter(workers=AllowWorkers.NEVER)
+    @permission_filter(workers=Allow.NEVER)
     def can_create_workspace(self, user: PermissionUser) -> Self:
         """Keep only Scopes where the user can create workspaces."""
-        assert user is not None  # Enforced by decorator
-        if not user.is_authenticated:
-            return self.none()
         return self.with_role(user, Scope.Roles.OWNER)
 
 
@@ -196,66 +185,28 @@ class Scope(models.Model):
 
     @permission_check(
         "{user} cannot display scope {resource}",
-        workers=AllowWorkers.ALWAYS,
+        workers=Allow.ALWAYS,
+        anonymous=Allow.ALWAYS,
     )
     def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
         """Check if the scope can be displayed."""
-        assert user is not None  # enforced by decorator
         return True
 
     @permission_check(
         "{user} cannot create workspaces in {resource}",
-        workers=AllowWorkers.NEVER,
+        workers=Allow.NEVER,
     )
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create workspaces in this scope."""
-        assert user is not None  # enforced by decorator
-        # Token is not taken into account here
-        if not user.is_authenticated:
+        return self.has_role(user, Scope.Roles.OWNER)
+
+    def has_role(self, user: PermissionUser, role: ScopeRoles) -> bool:
+        """Check if the user has the given role on this Scope."""
+        if not user or not user.is_authenticated:
             return False
-        # Shortcut to avoid hitting the database for common cases
-        match self.context_has_role(user, Scope.Roles.OWNER):
-            case PartialCheckResult.ALLOW:
-                return True
-            case PartialCheckResult.DENY:
-                return False
-            case PartialCheckResult.PASS:
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
-        return (
-            Scope.objects.can_create_workspace(user).filter(pk=self.pk).exists()
-        )
-
-    def context_has_role(
-        self, user: "User", role: ScopeRoles
-    ) -> PartialCheckResult:
-        """
-        Check the context to see if the user has a role on this Scope.
-
-        :returns:
-          * ALLOW if the context has enough information to determine that the
-            user has at least one of the given roles
-          * DENY if the context has enough information to determine that the
-            user does not have any of the given roles
-          * PASS if the context does not have enough information to decide
-        """
-        if context.user != user or context.scope != self:
-            return PartialCheckResult.PASS
-
-        # This is a shortcut to make it easier to test code coverage
-        if role != ScopeRoles.OWNER:
-            raise NotImplementedError(
-                "Please update this code to handle multiple scope roles"
-            )
-        if role in context.scope_roles:
-            return PartialCheckResult.ALLOW
-        # This is what to do instead if we add new scope roles
-        # for context_role in context.scope_roles:
-        #     if context_role.implies(role):
-        #         return PartialCheckResult.ALLOW
-
-        return PartialCheckResult.DENY
+        if context.user == user and context.scope == self:
+            return any(r.implies(role) for r in context.scope_roles)
+        return Scope.objects.with_role(user, role).filter(pk=self.pk).exists()
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(self, user: PermissionUser) -> QuerySet["ScopeRole", str]:

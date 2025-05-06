@@ -7,9 +7,14 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Inheritable test scenarios."""
+
+import contextlib
 import textwrap
+from collections.abc import Generator
 from functools import cached_property
 from typing import TYPE_CHECKING
+
+from django.db.models import Model
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -109,6 +114,14 @@ class DefaultScopeUser(Scenario):
     def scope_owners(self) -> Group:
         """Return the group of scope owners."""
         return self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
+
+    @contextlib.contextmanager
+    def assign_role(
+        self, resource: Model, *roles: str
+    ) -> Generator[None, None, None]:
+        """Temporarily assign roles to the scenario user on the resource."""
+        with self.playground.assign_role(resource, self.user, *roles):
+            yield
 
 
 class DefaultScopeUserAPI(DefaultScopeUser):
