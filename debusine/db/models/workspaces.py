@@ -213,6 +213,38 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         """Workspaces from which the user can create an experiment workspace."""
         return self.with_role(user, Workspace.Roles.VIEWER)
 
+    def get_for_context(self, name: str) -> "Workspace":
+        """
+        Query a workspace for setting into the current context.
+
+        This defaults to context.scope as the scope, and prefetches roles for
+        the current user
+        """
+        # Note: user permissions are checked by Workspace.set_current
+        scope = context.require_scope()
+
+        # Do not annotate with user roles if using a worker token
+        if context.worker_token:
+            return cast("Workspace", self.get(scope=scope, name=name))
+
+        user = context.require_user()
+        queryset = self.select_related("scope")
+        if user.is_authenticated:
+            queryset = cast(
+                "WorkspaceQuerySet[A]",
+                queryset.annotate(
+                    user_roles=ArrayAgg(
+                        "roles__role",
+                        filter=Q(roles__group__users=user),
+                        distinct=True,
+                        default=Value([]),
+                    )
+                ),
+            )
+        workspace = queryset.get(scope=scope, name=name)
+        assert isinstance(workspace, Workspace)
+        return workspace
+
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
@@ -224,30 +256,6 @@ class WorkspaceManager(models.Manager["Workspace"]):
     def get_queryset(self) -> WorkspaceQuerySet[Any]:
         """Use the custom QuerySet."""
         return WorkspaceQuerySet(self.model, using=self._db)
-
-    def get_for_context(self, name: str) -> "Workspace":
-        """
-        Query a workspace for setting into the current context.
-
-        This defaults to context.scope as the scope, and prefetches roles for
-        the current user
-        """
-        # Note: user permissions are checked by Workspace.set_current
-        scope = context.require_scope()
-        user = context.require_user()
-        queryset = self.get_queryset().select_related("scope")
-        if user.is_authenticated:
-            queryset = queryset.annotate(
-                user_roles=ArrayAgg(
-                    "roles__role",
-                    filter=Q(roles__group__users=user),
-                    distinct=True,
-                    default=Value([]),
-                )
-            )
-        workspace = queryset.get(scope=scope, name=name)
-        assert isinstance(workspace, Workspace)
-        return workspace
 
 
 class DeleteWorkspaces:

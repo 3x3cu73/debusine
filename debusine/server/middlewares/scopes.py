@@ -142,6 +142,9 @@ class AuthorizationMiddleware:
                     return django.http.HttpResponseForbidden(
                         "a token cannot be both a user and a worker token"
                     )
+                # Leave the user unset when using a worker token.
+                # TODO: see #523
+                return self.get_response(request)
             elif user := token.user:
                 # If it's a user token, we may set it in context
                 if request.user.is_authenticated:
