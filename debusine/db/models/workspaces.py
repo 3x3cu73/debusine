@@ -134,6 +134,10 @@ class WorkspaceRoleBase(permissions.RoleBase):
             )
         return q
 
+    def implies(self, role: "WorkspaceRoles") -> bool:
+        """Check if this role implies the given one."""
+        return self in role.implied_by_workspace_roles
+
 
 class WorkspaceRoles(permissions.Roles, WorkspaceRoleBase, enum.ReprEnum):
     """Available roles for a Scope."""
@@ -424,9 +428,11 @@ class Workspace(models.Model):
             workspace_roles = frozenset()
         elif (user_roles := getattr(self, "user_roles", None)) is not None:
             # Use cached version if available
-            workspace_roles = frozenset(user_roles)
+            workspace_roles = Workspace.Roles.from_iterable(user_roles)
         else:
-            workspace_roles = frozenset(self.get_roles(user))
+            workspace_roles = Workspace.Roles.from_iterable(
+                self.get_roles(user)
+            )
 
         # Check workspace visibility. This is the same as the can_display
         # predicate, and if changed they need to be kept in sync
@@ -437,9 +443,7 @@ class Workspace(models.Model):
             or not expected.implied_by_scope_roles.isdisjoint(
                 context.scope_roles
             )
-            or not expected.implied_by_workspace_roles.isdisjoint(
-                workspace_roles
-            )
+            or any(a.implies(expected) for a in workspace_roles)
         ):
             context._workspace.set(self)
             context._workspace_roles.set(workspace_roles)
@@ -603,6 +607,7 @@ class Workspace(models.Model):
         ):
             return PartialCheckResult.PASS
 
+        # TODO: use implies
         # Allowed as implied by scope roles the user has
         if not role.implied_by_scope_roles.isdisjoint(context.scope_roles):
             return PartialCheckResult.ALLOW
@@ -620,17 +625,16 @@ class Workspace(models.Model):
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(
         self, user: Union["User", "AnonymousUser"]
-    ) -> QuerySet["WorkspaceRole", "WorkspaceRoles"]:
+    ) -> QuerySet["WorkspaceRole", str]:
         """Get the roles of the user on this workspace."""
         if not user.is_authenticated:
-            result = WorkspaceRole.objects.none().values_list("role", flat=True)
+            return WorkspaceRole.objects.none().values_list("role", flat=True)
         else:
-            result = (
+            return (
                 self.roles.filter(group__users=user)
                 .values_list("role", flat=True)
                 .distinct()
             )
-        return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
 
     @property
     def expire_at(self) -> datetime | None:

@@ -25,14 +25,36 @@ from debusine.db.models.scopes import (
     ScopeRoles,
     is_valid_scope_name,
 )
+from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 
 
-class ScopeRolesTests(TestCase):
+class ScopeRolesTests(RolesTestCase[ScopeRoles]):
     """Tests for the ScopeRoles class."""
 
-    def test_implications(self) -> None:
+    roles_class = ScopeRoles
+
+    def test_invariants(self) -> None:
+        self.assertRolesInvariants()
+
+    def test_from_iterable(self) -> None:
+        for value, expected in (
+            ([], []),
+            (["owner"], [Scope.Roles.OWNER]),
+            ([Scope.Roles.OWNER], [Scope.Roles.OWNER]),
+            (["owner", "owner", Scope.Roles.OWNER], [Scope.Roles.OWNER]),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    Scope.Roles.from_iterable(value),
+                    frozenset(expected),
+                )
+
+    def test_choices(self) -> None:
+        self.assertChoices()
+
+    def test_values(self) -> None:
         self.assertEqual(ScopeRoles.OWNER.label, "Owner")
         self.assertEqual(
             ScopeRoles.OWNER.implied_by_scope_roles,
@@ -47,9 +69,6 @@ class ScopeRolesTests(TestCase):
             r" by <enum 'ScopeRoles'>",
         ):
             r._setup()
-
-    def test_choices(self) -> None:
-        self.assertEqual(ScopeRoles.choices, [("owner", "Owner")])
 
 
 class ScopeManagerTests(TestCase):
@@ -174,7 +193,7 @@ class ScopeTests(TestCase):
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
     def test_get_roles_multiple_groups(self) -> None:
-        """Test Scope.get_roles."""
+        """Test Scope.get_roles with the user in multiple groups."""
         scope = Scope.objects.create(name="Scope")
         group1 = self.playground.create_group_role(
             scope, ScopeRole.Roles.OWNER, name="Group1"

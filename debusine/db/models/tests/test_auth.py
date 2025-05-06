@@ -42,6 +42,7 @@ from debusine.db.models.auth import (
     GroupRoles,
     system_user,
 )
+from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -321,10 +322,17 @@ class IdentityTests(TestCase):
         self.assertEqual(str(ident), "salsa:test@debian.org")
 
 
-class GroupRolesTests(TestCase):
+class GroupRolesTests(RolesTestCase[GroupRoles]):
     """Tests for the GroupRoles class."""
 
     scenario = scenarios.DefaultContext()
+    roles_class = GroupRoles
+
+    def test_invariants(self) -> None:
+        self.assertRolesInvariants()
+
+    def test_choices(self) -> None:
+        self.assertChoices()
 
     def test_init(self) -> None:
         r = GroupRoleBase("test")
@@ -341,13 +349,8 @@ class GroupRolesTests(TestCase):
         ):
             r._setup()
 
-    def test_choices(self) -> None:
-        self.assertEqual(
-            GroupRoles.choices,
-            [("admin", "Admin"), ("member", "Member")],
-        )
-
-    def test_implications(self) -> None:
+    def test_values(self) -> None:
+        self.assertEqual(Group.Roles.ADMIN.label, "Admin")
         self.assertEqual(
             Group.Roles.ADMIN.implied_by_scope_roles,
             frozenset([Scope.Roles.OWNER]),
@@ -357,6 +360,7 @@ class GroupRolesTests(TestCase):
             frozenset([Group.Roles.ADMIN]),
         )
 
+        self.assertEqual(Group.Roles.MEMBER.label, "Member")
         self.assertEqual(
             Group.Roles.MEMBER.implied_by_scope_roles,
             frozenset([Scope.Roles.OWNER]),

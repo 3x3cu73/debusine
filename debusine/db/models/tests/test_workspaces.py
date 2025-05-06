@@ -38,6 +38,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import User
 from debusine.db.models.permissions import PartialCheckResult
+from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.workspaces import (
     DeleteWorkspaces,
     WorkspaceChain,
@@ -55,10 +56,43 @@ from debusine.test.django import (
 )
 
 
-class WorkspaceRolesTests(TestCase):
+class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
     """Tests for the WorkspaceRoles class."""
 
     scenario = scenarios.DefaultContext()
+    roles_class = WorkspaceRoles
+
+    def test_invariants(self) -> None:
+        self.assertRolesInvariants()
+
+    def test_from_iterable(self) -> None:
+        for value, expected in (
+            ([], []),
+            (["owner"], [Workspace.Roles.OWNER]),
+            (["contributor"], [Workspace.Roles.CONTRIBUTOR]),
+            (
+                ["contributor", Workspace.Roles.CONTRIBUTOR],
+                [Workspace.Roles.CONTRIBUTOR],
+            ),
+            (["contributor", Workspace.Roles.OWNER], [Workspace.Roles.OWNER]),
+            (
+                [
+                    "owner",
+                    "owner",
+                    Workspace.Roles.OWNER,
+                    Workspace.Roles.CONTRIBUTOR,
+                ],
+                [Workspace.Roles.OWNER],
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    Workspace.Roles.from_iterable(value),
+                    frozenset(expected),
+                )
+
+    def test_choices(self) -> None:
+        self.assertChoices()
 
     def test_init(self) -> None:
         r = WorkspaceRoleBase("test")
@@ -97,13 +131,7 @@ class WorkspaceRolesTests(TestCase):
             Workspace.objects.filter(r.q(user)), [self.scenario.workspace]
         )
 
-    def test_choices(self) -> None:
-        self.assertEqual(
-            WorkspaceRoles.choices,
-            [("owner", "Owner"), ("contributor", "Contributor")],
-        )
-
-    def test_implications(self) -> None:
+    def test_values(self) -> None:
         self.assertEqual(Workspace.Roles.OWNER.label, "Owner")
         self.assertEqual(
             Workspace.Roles.OWNER.implied_by_scope_roles,
@@ -930,6 +958,34 @@ class WorkspaceTests(TestCase):
                 with self.assertNumQueries(0):
                     workspace.set_current()
                 self.assertEqual(context.workspace_roles, frozenset((role,)))
+
+    def test_set_current_precached_multiple_roles(self) -> None:
+        """Test set_current with multiple precached roles."""
+        for roles, expected in (
+            ([], []),
+            ([Workspace.Roles.OWNER], [Workspace.Roles.OWNER]),
+            ([Workspace.Roles.CONTRIBUTOR], [Workspace.Roles.CONTRIBUTOR]),
+            (
+                [Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
+                [Workspace.Roles.OWNER],
+            ),
+        ):
+            with self.subTest(roles=roles), context.local():
+                Group.objects.all().delete()
+                for role in roles:
+                    self.playground.create_group_role(
+                        self.scenario.workspace,
+                        role,
+                        users=[self.scenario.user],
+                    )
+                context.set_scope(self.scenario.scope)
+                context.set_user(self.scenario.user)
+                workspace = Workspace.objects.get_for_context(
+                    name=self.scenario.workspace.name
+                )
+                self.assertCountEqual(getattr(workspace, "user_roles"), roles)
+                workspace.set_current()
+                self.assertEqual(context.workspace_roles, frozenset(expected))
 
     def test_predicate_deny_from_context(self) -> None:
         """Test predicates propagating DENY from context_has_role."""
