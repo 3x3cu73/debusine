@@ -1,0 +1,1 @@
+Add an API endpoint to abort a work request or a workflow.

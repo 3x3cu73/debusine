@@ -314,6 +314,40 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ],
         )
 
+    def test_get_work_request_no_abort_if_logged_out(self) -> None:
+        """No abort link if the user is logged out."""
+        self.work_request.status = WorkRequest.Statuses.PENDING
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
+
+    def test_get_work_request_no_abort_if_completed(self) -> None:
+        """No abort link if the work request is completed."""
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.client.force_login(self.playground.get_default_user())
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
+
+    def test_get_work_request_verify_abort(self) -> None:
+        """Show the abort link if a work request can be aborted."""
+        self.work_request.status = WorkRequest.Statuses.PENDING
+        self.work_request.save()
+
+        self.client.force_login(self.playground.get_default_user())
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_ui_shortcuts"],
+            [
+                ui_shortcuts.create_work_request_abort(self.work_request),
+            ],
+        )
+
     def test_get_work_request_superseded(self) -> None:
         """Check that superseding/superseded links show up."""
         with context.disable_permission_checks():
@@ -773,9 +807,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(
             requires_signature.div[1],
             f'<div class="card-body">'
-            f"Run <code>debusine provide-signature {work_request.id}</code> "
-            f"to sign this request."
-            f"</div>",
+            f'Run <code>debusine provide-signature {work_request.id}</code> '
+            f'to sign this request. '
+            f'If you do not want to sign it, you can '
+            f'<a href="{work_request.get_absolute_url_abort()}">abort</a> it '
+            f'instead.'
+            f'</div>',
         )
 
     def test_external_debsign_wrong_user(self) -> None:
@@ -1317,6 +1354,90 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
         new_wr = self.work_request.superseded
 
         self.assertRedirects(response, new_wr.get_absolute_url())
+
+
+class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
+    """Tests for WorkRequestAbortView."""
+
+    scenario = scenarios.DefaultContext()
+
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_work_request(
+            task_name="noop", task_data=NoopData()
+        )
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.work_request.get_absolute_url_abort(),
+            method="post",
+        )
+
+        self.assertEnforcesPermission(
+            self.work_request.can_abort,
+            self.work_request.get_absolute_url_abort(),
+            "abort",
+            method="post",
+        )
+
+    def test_no_get(self) -> None:
+        """Test that GET requests are rejected."""
+        response = self.client.get(self.work_request.get_absolute_url_abort())
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+    def test_abort_invalid(self) -> None:
+        """Try aborting a work request that cannot be aborted."""
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_abort", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_abort()
+            )
+        self.assertRedirects(response, self.work_request.get_absolute_url())
+        messages = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(
+            messages[0].message,
+            "Cannot abort: Only pending, blocked, or running tasks can be "
+            "aborted",
+        )
+
+    def test_abort_does_not_exist(self) -> None:
+        """Try aborting a nonexistent work request."""
+        url = self.work_request.get_absolute_url_abort()
+        self.work_request.delete()
+
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_abort", AllowAll):
+            response = self.client.post(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "No work request found matching the query",
+        )
+
+    def test_abort(self) -> None:
+        """Try aborting a work request that can be aborted."""
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_abort", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_abort()
+            )
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.aborted_by, self.scenario.user)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        self.assertRedirects(response, self.work_request.get_absolute_url())
 
 
 class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):

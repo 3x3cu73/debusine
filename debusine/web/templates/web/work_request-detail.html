@@ -63,6 +63,7 @@
             <div class="card-header">Waiting for signature</div>
             <div class="card-body">
                 Run <code>debusine provide-signature {{ work_request.id }}</code> to sign this request.
+                If you do not want to sign it, you can <a href="{{ work_request.get_absolute_url_abort }}">abort</a> it instead.
             </div>
         </div>
     {% endif %}

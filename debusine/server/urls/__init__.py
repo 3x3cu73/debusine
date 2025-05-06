@@ -22,6 +22,7 @@ from debusine.server.views.enroll import EnrollView
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
+    WorkRequestAbortView,
     WorkRequestExternalDebsignView,
     WorkRequestRetryView,
     WorkRequestUnblockView,
@@ -73,6 +74,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/retry/',
         WorkRequestRetryView.as_view(),
         name='work-requests-retry',
+    ),
+    path(
+        '1.0/work-request/<int:work_request_id>/abort/',
+        WorkRequestAbortView.as_view(),
+        name='work-request-abort',
     ),
     path(
         '1.0/work-request/<int:work_request_id>/unblock/',

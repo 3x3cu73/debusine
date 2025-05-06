@@ -627,9 +627,8 @@ class ArtifactRelationTests(TestCase):
     def setUp(self) -> None:
         """Initialize test object."""
         self.artifact_1, _ = self.playground.create_artifact()
-        self.artifact_2 = Artifact.objects.create(
-            workspace=self.artifact_1.workspace,
-            category=self.artifact_1.category,
+        self.artifact_2, _ = self.playground.create_artifact(
+            workspace=self.playground.create_workspace(name="other-workspace")
         )
 
     def test_type_not_valid_raise_validation_error(self) -> None:
@@ -666,7 +665,10 @@ class ArtifactRelationTests(TestCase):
             )
         for allowed_artifact in (self.artifact_1, self.artifact_2):
             with override_permission(
-                Workspace, "can_display", ListFilter, include=[allowed_artifact]
+                Workspace,
+                "can_display",
+                ListFilter,
+                include=[allowed_artifact.workspace],
             ):
                 self.assertPermission(
                     "can_display",

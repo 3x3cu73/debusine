@@ -18,7 +18,7 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.test import override_settings
 from django.urls import reverse
@@ -54,6 +54,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.work_requests import (
+    CannotAbort,
     CannotRetry,
     DeleteUnused,
     InternalTaskError,
@@ -1736,6 +1737,111 @@ class WorkRequestTests(TestCase):
             wr_aborted.id,
         )
 
+    @override_permission(WorkRequest, "can_abort", DenyAll)
+    def test_verify_abort_no_permission(self) -> None:
+        """Aborting a work request without permission fails."""
+        wr = self.workflow.create_child("noop")
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        self.assertFalse(wr.verify_abort())
+        with self.assertRaisesRegex(
+            PermissionDenied, fr"{self.scenario.user} cannot abort {wr}"
+        ):
+            wr.abort()
+
+    @override_permission(WorkRequest, "can_abort", AllowAll)
+    def test_verify_abort_superseded(self) -> None:
+        """Superseded work requests cannot be aborted."""
+        wr = self.workflow.create_child("noop")
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        self.assertTrue(wr.verify_abort())
+
+        wr1 = self.workflow.create_child("noop")
+        wr1.supersedes = wr
+        self.assertFalse(wr.verify_abort())
+        with self.assertRaisesRegex(
+            CannotAbort, r"^Cannot abort old superseded tasks$"
+        ):
+            wr.abort()
+
+    @override_permission(WorkRequest, "can_abort", AllowAll)
+    def test_verify_abort_pending_blocked_running(self) -> None:
+        """Only pending/blocked/running work requests can be aborted."""
+        wr = self.workflow.create_child("noop")
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+        msg = r"^Only pending, blocked, or running tasks can be aborted$"
+
+        wr.status = WorkRequest.Statuses.COMPLETED
+        wr.result = WorkRequest.Results.SUCCESS
+        wr.save()
+        self.assertFalse(wr.verify_abort())
+        with self.assertRaisesRegex(CannotAbort, msg):
+            wr.abort()
+
+        wr.status = WorkRequest.Statuses.ABORTED
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        self.assertFalse(wr.verify_abort())
+        with self.assertRaisesRegex(CannotAbort, msg):
+            wr.abort()
+
+    @override_permission(WorkRequest, "can_abort", AllowAll)
+    def test_abort_non_workflow(self) -> None:
+        """A non-workflow work request can be aborted."""
+        wr = self.workflow.create_child("noop")
+        worker = self.playground.create_worker()
+        wr.assign_worker(worker)
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        self.assertTrue(wr.verify_abort())
+        wr.abort()
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.aborted_by, self.scenario.user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.ABORTED)
+        self.assertIsNone(wr.worker)
+
+    @override_permission(WorkRequest, "can_abort", AllowAll)
+    def test_abort_workflow(self) -> None:
+        """Aborting a workflow aborts all its child work requests as well."""
+        child1 = self.workflow.create_child(
+            "noop", task_type=TaskTypes.WORKFLOW
+        )
+        grandchild1 = child1.create_child("noop")
+        grandchild2 = child1.create_child("noop")
+        grandchild3 = child1.create_child(
+            "noop", status=WorkRequest.Statuses.COMPLETED
+        )
+        child2 = self.workflow.create_child("noop")
+        worker = self.playground.create_worker()
+        grandchild1.assign_worker(worker)
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        self.assertTrue(self.workflow.verify_abort())
+        self.workflow.abort()
+
+        for work_request in (
+            self.workflow,
+            child1,
+            grandchild1,
+            grandchild2,
+            child2,
+        ):
+            work_request.refresh_from_db()
+            self.assertEqual(work_request.aborted_by, self.scenario.user)
+            self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
+            self.assertIsNone(work_request.worker)
+
+        grandchild3.refresh_from_db()
+        self.assertIsNone(grandchild3.aborted_by)
+        self.assertEqual(grandchild3.status, WorkRequest.Statuses.COMPLETED)
+
     def test_is_workflow_task_type_workflow(self) -> None:
         """A WORKFLOW work request is a workflow."""
         self.assertTrue(self.workflow.is_workflow)
@@ -2031,6 +2137,52 @@ class WorkRequestTests(TestCase):
                 denied=self.workflow,
             )
 
+    def test_can_abort(self) -> None:
+        """Test the can_abort predicate."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
+        )
+
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
+        )
+
+        # Anonymous and unrelated users are not allowed.
+        self.assertPermission(
+            "can_abort",
+            users=(AnonymousUser(), self.playground.create_user("unrelated")),
+            denied=self.workflow,
+        )
+        # Workers are not allowed.
+        self.assertPermission(
+            "can_abort",
+            users=None,
+            token=self.playground.create_worker_token(),
+            denied=self.workflow,
+        )
+        # Work request creator has access.
+        self.assertPermission(
+            "can_abort",
+            users=self.workflow.created_by,
+            allowed=[self.workflow],
+        )
+        # Scope owner has access.
+        self.assertPermission(
+            "can_abort",
+            users=scope_owner,
+            allowed=[self.workflow],
+        )
+        # Workspace owner has access.
+        self.assertPermission(
+            "can_abort",
+            users=workspace_owner,
+            allowed=[self.workflow],
+        )
+
     def test_can_unblock(self) -> None:
         """Test the can_unblock predicate."""
         scope_owner = self.playground.create_user("scope_owner")
@@ -2082,6 +2234,12 @@ class WorkRequestTests(TestCase):
         self.assertQuerySetEqual(
             workflow_flattened(self.workflow), [child_1, child_3], ordered=False
         )
+        self.assertQuerySetEqual(
+            workflow_flattened(self.workflow, include_workflows=True),
+            [self.workflow, child_1, child_2, child_3],
+            ordered=False,
+        )
+        self.assertQuerySetEqual(workflow_flattened(child_1), [child_1])
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:

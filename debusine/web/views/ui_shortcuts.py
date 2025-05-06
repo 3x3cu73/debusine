@@ -94,6 +94,15 @@ def create_work_request_retry(work_request: WorkRequest) -> "UIShortcut":
     )
 
 
+def create_work_request_abort(work_request: WorkRequest) -> "UIShortcut":
+    """Create a shortcut to abort a work request."""
+    return UIShortcutPOST(
+        label="Abort work request",
+        icon=Icons.WORK_REQUEST_ABORT,
+        url=work_request.get_absolute_url_abort(),
+    )
+
+
 def create_artifact_view(artifact: Artifact) -> UIShortcut:
     """Create a shortcut to view an artifact."""
     category = ArtifactCategory(artifact.category)

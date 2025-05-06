@@ -164,12 +164,30 @@ class DebusineTests(TestCase):
 
         responses.add(
             responses.POST,
-            f"{self.debusine.api_url}/work-request/{work_request_id}" "/retry/",
+            f"{self.debusine.api_url}/work-request/{work_request_id}/retry/",
             json=model_to_json_serializable_dict(work_request_response),
         )
 
         self.assertEqual(
             self.debusine.work_request_retry(work_request_id),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests("token")
+
+    @responses.activate
+    def test_work_request_abort(self) -> None:
+        """Debusine.work_request_abort triggers an abort."""
+        work_request_id = 10
+        work_request_response = create_work_request_response(id=work_request_id)
+
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/work-request/{work_request_id}/abort/",
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_abort(work_request_id),
             work_request_response,
         )
         self.assert_token_key_included_in_all_requests("token")
