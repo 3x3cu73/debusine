@@ -715,7 +715,7 @@ class AssertRolePredicateTests(TestCase):
                 resource_cls(),
                 "can_configure",
                 Workspace.Roles.OWNER,
-                Allow.NEVER,
+                workers=Allow.NEVER,
             )
 
     def test_no_perm_check(self) -> None:
@@ -893,5 +893,5 @@ class AssertRolePredicateTests(TestCase):
             Workspace(),
             "can_configure",
             Workspace.Roles.OWNER,
-            Allow.NEVER,
+            workers=Allow.NEVER,
         )

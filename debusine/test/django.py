@@ -378,6 +378,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         obj: Model,
         name: str,
         role: str,
+        *,
         workers: Allow = Allow.NEVER,
         anonymous: Allow = Allow.NEVER,
     ) -> None:
