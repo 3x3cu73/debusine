@@ -890,7 +890,7 @@ class GroupTests(TestCase):
 
         self.assertPermission(
             "can_display",
-            users=(None, AnonymousUser(), self.scenario.user),
+            users=[None],
             denied=[self.group, self.other_group],
             token=self.playground.create_worker_token(),
         )
@@ -930,7 +930,7 @@ class GroupTests(TestCase):
 
         self.assertPermission(
             "can_display_audit_log",
-            users=(None, AnonymousUser(), self.scenario.user),
+            users=[None],
             denied=[self.group, self.other_group],
             token=self.playground.create_worker_token(),
         )
@@ -972,7 +972,7 @@ class GroupTests(TestCase):
 
         self.assertPermission(
             "can_manage",
-            users=(None, AnonymousUser(), self.scenario.user),
+            users=[None],
             denied=[self.group, self.other_group],
             token=self.playground.create_worker_token(),
         )

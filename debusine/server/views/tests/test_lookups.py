@@ -220,24 +220,11 @@ class LookupSingleViewTests(TestCase):
 
         response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
-        # FIXME: this was previously failing, but self.post_lookup does pass a
-        #        valid worker token, and since #523 is none done yet, I
-        #        understand it's really supposed to succeed?
-
-        # self.assertResponseProblem(
-        #     response,
-        #     "No matches",
-        #     detail_pattern=f"{lookup!r} does not exist or is hidden",
-        #     status_code=status.HTTP_404_NOT_FOUND,
-        # )
-        self.assertEqual(
-            response.json(),
-            {
-                "result_type": LookupResultType.ARTIFACT,
-                "collection_item": None,
-                "artifact": artifact.id,
-                "collection": None,
-            },
+        self.assertResponseProblem(
+            response,
+            "No matches",
+            detail_pattern=f"{lookup!r} does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
 
     def test_wrong_type(self) -> None:

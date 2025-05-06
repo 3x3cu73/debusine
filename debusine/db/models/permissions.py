@@ -234,9 +234,7 @@ def permission_check(
                 return True
 
             # TODO: see #523
-            if context.worker_token:
-                user = AnonymousUser()
-
+            if context.worker_token and user is None:
                 match workers:
                     case Allow.ALWAYS:
                         return True
@@ -300,8 +298,7 @@ def permission_filter(
                 return self
 
             # TODO: see #523
-            if context.worker_token:
-                user = AnonymousUser()
+            if context.worker_token and user is None:
                 match workers:
                     case Allow.ALWAYS:
                         return self

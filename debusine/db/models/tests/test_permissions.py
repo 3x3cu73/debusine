@@ -50,42 +50,50 @@ class PredicateWrapper(Protocol):
 class PredicateTester:
     """Encapsulate tests for check and filter predicates."""
 
-    def __init__(self, user: PermissionUser, tester: PredicateWrapper) -> None:
+    def __init__(
+        self,
+        test_case: TestCase,
+        user: PermissionUser,
+        tester: PredicateWrapper,
+    ) -> None:
         """Test calling tester with user."""
+        self.test_case = test_case
         self.user = user
         self.tester = tester
 
+    def __repr__(self) -> str:
+        """Representation for debugging, shown by subTest."""
+        return f"{self.user=!r}, {self.tester=!r}"
+
     def assert_forced_false(self) -> None:
         """The predicate failed without calling its body."""
-        assert not self.tester.test()
-        assert not self.tester.called
+        self.test_case.assertFalse(self.tester.test())
+        self.test_case.assertFalse(self.tester.called)
 
     def assert_forced_true(self) -> None:
         """The predicate succeeded without calling its body."""
-        assert self.tester.test()
-        assert not self.tester.called
+        self.test_case.assertTrue(self.tester.test())
+        self.test_case.assertFalse(self.tester.called)
 
     def assert_called(self) -> None:
         """The predicate body has been called with the user passed to it."""
-        assert not self.tester.test()
-        assert self.tester.called
-        assert self.tester.last_user == self.user
-
-    def assert_called_with_user(self, user: PermissionUser) -> None:
-        """The predicate body has been called with the given user."""
-        assert not self.tester.test()
-        assert self.tester.called
-        assert self.tester.last_user == user
+        self.test_case.assertFalse(self.tester.test())
+        self.test_case.assertTrue(self.tester.called)
+        self.test_case.assertEqual(self.tester.last_user, self.user)
 
     def assert_passes_with_checks_disabled(self) -> None:
         """The predicate always succeeds with permission checks disabled."""
         with context.disable_permission_checks():
-            assert self.tester.test()
-            assert not self.tester.called
+            self.test_case.assertTrue(self.tester.test())
+            self.test_case.assertFalse(self.tester.called)
 
 
 def mock_pred_check(
-    *, user: PermissionUser, workers: Allow, anonymous: Allow
+    test_case: TestCase,
+    *,
+    user: PermissionUser,
+    workers: Allow,
+    anonymous: Allow,
 ) -> PredicateTester:
     """Create a tester for check predicates."""
 
@@ -101,7 +109,7 @@ def mock_pred_check(
             self.called = False
 
         def __repr__(self) -> str:
-            return "permission_check({workers=!r}, {anonymous=!r}, {user=})"
+            return f"permission_check({workers=!r}, {anonymous=!r}, {user=})"
 
         @permission_check(
             "{user} cannot pred {resource}",
@@ -117,11 +125,15 @@ def mock_pred_check(
             self.called = False
             return self._predicate(user)
 
-    return PredicateTester(user, CheckContainer())
+    return PredicateTester(test_case, user, CheckContainer())
 
 
 def mock_pred_filter(
-    *, user: PermissionUser, workers: Allow, anonymous: Allow
+    test_case: TestCase,
+    *,
+    user: PermissionUser,
+    workers: Allow,
+    anonymous: Allow,
 ) -> PredicateTester:
     """Create a tester for filter predicates."""
 
@@ -135,7 +147,7 @@ def mock_pred_filter(
             self.called = False
 
         def __repr__(self) -> str:
-            return "permission_filter({workers=!r}, {anonymous=!r}, {user=})"
+            return f"permission_filter({workers=!r}, {anonymous=!r}, {user=})"
 
         @permission_filter(workers=workers, anonymous=anonymous)
         def _predicate(self, user: PermissionUser) -> Self:
@@ -147,7 +159,7 @@ def mock_pred_filter(
             self.called = False
             return self._predicate(user).count() > 0
 
-    return PredicateTester(user, FilterContainer(User))
+    return PredicateTester(test_case, user, FilterContainer(User))
 
 
 class PermissionsTests(TestCase):
@@ -224,7 +236,10 @@ class PermissionsTests(TestCase):
     def test_permission_error_template(self) -> None:
         """Test accessing the permission error template."""
         res = mock_pred_check(
-            user=AnonymousUser(), workers=Allow.ALWAYS, anonymous=Allow.ALWAYS
+            self,
+            user=AnonymousUser(),
+            workers=Allow.ALWAYS,
+            anonymous=Allow.ALWAYS,
         )
         resource = res.tester
         resource_class = resource.__class__
@@ -267,8 +282,8 @@ class PermissionsTests(TestCase):
         for w in workers:
             for a in anonymous:
                 for u in users:
-                    yield mock_pred_check(workers=w, anonymous=a, user=u)
-                    yield mock_pred_filter(workers=w, anonymous=a, user=u)
+                    yield mock_pred_check(self, workers=w, anonymous=a, user=u)
+                    yield mock_pred_filter(self, workers=w, anonymous=a, user=u)
 
     def test_predicates_user_unset_no_worker(self) -> None:
         """Test predicates with neither user nor worker in context."""
@@ -286,6 +301,58 @@ class PermissionsTests(TestCase):
                 self.assertFalse(tester.tester.called)
                 tester.assert_passes_with_checks_disabled()
 
+    def test_predicates_user_anonymous_always_worker_set(self) -> None:
+        """Test predicates with anonymous, allowed always, and worker set."""
+        context.set_worker_token(self.worker_token)
+
+        for tester in self.predicate_testers(
+            workers=[Allow.ALWAYS, Allow.PASS, Allow.NEVER],
+            anonymous=[Allow.ALWAYS],
+            users=[AnonymousUser()],
+        ):
+            with self.subTest(tester=tester):
+                tester.assert_forced_true()
+                tester.assert_passes_with_checks_disabled()
+
+    def test_predicates_user_anonymous_pass_worker_set(self) -> None:
+        """Test predicates with anonymous, allowed pass, and worker set."""
+        context.set_worker_token(self.worker_token)
+
+        for tester in self.predicate_testers(
+            workers=[Allow.ALWAYS, Allow.PASS, Allow.NEVER],
+            anonymous=[Allow.PASS],
+            users=[AnonymousUser()],
+        ):
+            with self.subTest(tester=tester):
+                tester.assert_called()
+                tester.assert_passes_with_checks_disabled()
+
+    def test_predicates_user_anonymous_never_worker_set(self) -> None:
+        """Test predicates with both user and worker set."""
+        context.set_worker_token(self.worker_token)
+
+        for tester in self.predicate_testers(
+            workers=[Allow.ALWAYS, Allow.PASS, Allow.NEVER],
+            anonymous=[Allow.NEVER],
+            users=[AnonymousUser()],
+        ):
+            with self.subTest(tester=tester):
+                tester.assert_forced_false()
+                tester.assert_passes_with_checks_disabled()
+
+    def test_predicates_user_and_worker_set(self) -> None:
+        """Test predicates with both user and worker set."""
+        context.set_worker_token(self.worker_token)
+
+        for tester in self.predicate_testers(
+            workers=[Allow.ALWAYS, Allow.PASS, Allow.NEVER],
+            anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
+            users=[self.user],
+        ):
+            with self.subTest(tester=tester):
+                tester.assert_called()
+                tester.assert_passes_with_checks_disabled()
+
     def test_predicates_user_unset_worker_always(self) -> None:
         """Test predicates with worker, workers=ALWAYS."""
         context.set_worker_token(self.worker_token)
@@ -293,7 +360,7 @@ class PermissionsTests(TestCase):
         for tester in self.predicate_testers(
             workers=[Allow.ALWAYS],
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
-            users=(None, AnonymousUser(), self.user),
+            users=[None],
         ):
             with self.subTest(tester=tester):
                 tester.assert_forced_true()
@@ -306,10 +373,10 @@ class PermissionsTests(TestCase):
         for tester in self.predicate_testers(
             workers=[Allow.PASS],
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
-            users=(None, AnonymousUser(), self.user),
+            users=[None],
         ):
             with self.subTest(tester=tester):
-                tester.assert_called_with_user(AnonymousUser())
+                tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 
     def test_predicates_user_unset_worker_never(self) -> None:
@@ -319,7 +386,7 @@ class PermissionsTests(TestCase):
         for tester in self.predicate_testers(
             workers=[Allow.NEVER],
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
-            users=(None, AnonymousUser(), self.user),
+            users=[None],
         ):
             with self.subTest(tester=tester):
                 tester.assert_forced_false()
