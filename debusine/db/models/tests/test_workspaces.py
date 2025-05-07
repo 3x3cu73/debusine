@@ -37,7 +37,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
-from debusine.db.models.permissions import Allow
+from debusine.db.models.permissions import Allow, PermissionUser
 from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.workspaces import (
     DeleteWorkspaces,
@@ -207,6 +207,23 @@ class WorkspaceManagerTests(TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
+
+    def assertRoleAnnotations(
+        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
+    ) -> None:
+        """
+        Ensure the roles computed by the database match the expected set.
+
+        :param expected: a dict in the form ``{pk: {role: bool}}``
+        """
+        by_pk: dict[int, dict[str, bool]] = {}
+        for workspace in Workspace.objects.with_role_annotations(user):
+            has_roles: dict[str, bool] = {}
+            for role in Workspace.Roles:
+                has_roles[role] = getattr(workspace, f"is_{role}")
+            by_pk[workspace.pk] = has_roles
+
+        self.assertEqual(by_pk, expected)
 
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
@@ -428,6 +445,64 @@ class WorkspaceManagerTests(TestCase):
                     self.assertIn(self.scenario.workspace, results)
                 else:
                     self.assertNotIn(self.scenario.workspace, results)
+
+    def test_with_role_annotations_anonymous(self) -> None:
+        public = self.scenario.workspace
+        private = self.playground.create_workspace(name="private")
+        self.assertRoleAnnotations(
+            AnonymousUser(),
+            {
+                public.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: True,
+                },
+                private.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: False,
+                },
+            },
+        )
+
+    def test_with_role_annotations(self) -> None:
+        public = self.scenario.workspace
+        private = self.playground.create_workspace(name="private")
+        contributed = self.playground.create_workspace(name="contributed")
+        self.playground.create_group_role(
+            contributed, Workspace.Roles.CONTRIBUTOR, users=[self.scenario.user]
+        )
+
+        owned = self.playground.create_workspace(name="owned")
+        self.playground.create_group_role(
+            owned, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+
+        self.assertRoleAnnotations(
+            self.scenario.user,
+            {
+                public.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: True,
+                },
+                private.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: False,
+                },
+                contributed.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: True,
+                    Workspace.Roles.VIEWER: True,
+                },
+                owned.pk: {
+                    Workspace.Roles.OWNER: True,
+                    Workspace.Roles.CONTRIBUTOR: True,
+                    Workspace.Roles.VIEWER: True,
+                },
+            },
+        )
 
 
 class WorkspaceTests(TestCase):

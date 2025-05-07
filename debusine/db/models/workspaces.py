@@ -29,7 +29,16 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
-from django.db.models import F, Max, Q, QuerySet, UniqueConstraint, Value
+from django.db.models import (
+    Exists,
+    F,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+    UniqueConstraint,
+    Value,
+)
 from django.db.models.functions import Greatest
 from django.urls import reverse
 
@@ -172,6 +181,26 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             expiration_time=F("expiration_delay")
             + Greatest("created_at", Max("workrequest__completed_at"))
         )
+
+    def with_role_annotations(self, user: PermissionUser) -> Self:
+        """
+        Annotate the queryset with a bool for each role, with its presence.
+
+        The returned annotations are in the form ``"is_{role}"`` and are True
+        if the user has the given role on the annotated resource.
+        """
+        queryset = self
+        for role in WorkspaceRoles:
+            queryset = queryset.annotate(
+                **{
+                    f"is_{role}": Exists(
+                        Workspace.objects.filter(pk=OuterRef("pk")).with_role(
+                            user, role
+                        )
+                    )
+                }
+            )
+        return queryset
 
     def with_role(self, user: PermissionUser, role: WorkspaceRoles) -> Self:
         """Keep only resources where the user has the given role."""
