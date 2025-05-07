@@ -14,6 +14,7 @@ Development blueprints
     build-instructions
     scoped-urls
     debian-pipeline
+    regression-tracking
     url-redesign
     url-user-redesign
     dynamic-compute

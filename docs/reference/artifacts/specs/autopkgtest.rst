@@ -33,6 +33,4 @@ Category ``debian:autopkgtest``
 
 * Relationships:
 
-  * ``relates-to``: the artifacts used as input that are part of the source
-    package being tested. They can be of types ``debian:source-package``,
-    ``debian:upload``, ``debian:binary-packages`` or ``debian:upload``
+  * None currently (see `#806 <https://salsa.debian.org/freexian-team/debusine/-/issues/806>`_).
