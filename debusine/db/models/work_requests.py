@@ -9,6 +9,7 @@
 
 """Data models for db work requests."""
 
+import enum
 import logging
 import re
 from collections import defaultdict
@@ -31,7 +32,11 @@ from typing import (
     cast,
 )
 
-from django.core.exceptions import FieldError, ValidationError
+from django.core.exceptions import (
+    FieldError,
+    ImproperlyConfigured,
+    ValidationError,
+)
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models, transaction
 from django.db.models import (
@@ -62,10 +67,11 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
-from debusine.db.models import Collection, CollectionItem
+from debusine.db.models import Collection, CollectionItem, Scope, permissions
 from debusine.db.models.permissions import (
     Allow,
     PermissionUser,
+    Role,
     enforce,
     permission_check,
     permission_filter,
@@ -141,6 +147,95 @@ class WorkRequestRetryReason(Enum):
 
     #: A user requested a retry.  Reset the (automatic) retry count.
     MANUAL = auto()
+
+
+class WorkRequestRoleBase(permissions.RoleBase):
+    """WorkRequest role implementation."""
+
+    implied_by_scope_roles: frozenset[Scope.Roles]
+    implied_by_workspace_roles: frozenset[Workspace.Roles]
+    implied_by_public: bool
+    implied_by_creator: bool
+
+    def _setup(self) -> None:
+        """Set up implications for a newly constructed role."""
+        implied_by_scope_roles: set[Scope.Roles] = set()
+        implied_by_workspace_roles: set[Workspace.Roles] = set()
+        implied_by_public: bool = False
+        implied_by_creator: bool = False
+        for i in self.implied_by:
+            match i:
+                case Workspace.Roles():
+                    implied_by_scope_roles |= i.implied_by_scope_roles
+                    implied_by_workspace_roles |= i.implied_by_workspace_roles
+                    implied_by_public = implied_by_public or i.implied_by_public
+                case Role():
+                    # Resolve a role passed during class definition into its
+                    # enum instance
+                    wr = self.__class__(i.value)
+                    implied_by_scope_roles |= wr.implied_by_scope_roles
+                    implied_by_workspace_roles |= wr.implied_by_workspace_roles
+                    implied_by_public = (
+                        implied_by_public or wr.implied_by_public
+                    )
+                    implied_by_creator = (
+                        implied_by_public or wr.implied_by_creator
+                    )
+                case "creator":
+                    implied_by_creator = True
+                case _:
+                    raise ImproperlyConfigured(
+                        "WorkRequest roles do not support"
+                        f" implications by {i!r}"
+                    )
+        self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
+        self.implied_by_workspace_roles = frozenset(implied_by_workspace_roles)
+        self.implied_by_public = implied_by_public
+        self.implied_by_creator = implied_by_creator
+
+    def q(self, user: PermissionUser) -> Q:
+        """Return a Q expression to select work requests with this role."""
+        assert user is not None
+        if not user.is_authenticated:
+            if self.implied_by_public:
+                return Q(workspace__public=True)
+            else:
+                return Q(pk__in=())
+
+        q = Q(
+            workspace__roles__group__users=user,
+            workspace__roles__role__in=self.implied_by_workspace_roles,
+        ) | Q(
+            workspace__scope__roles__group__users=user,
+            workspace__scope__roles__role__in=self.implied_by_scope_roles,
+        )
+        if self.implied_by_public:
+            q |= Q(workspace__public=True)
+        if self.implied_by_creator:
+            q |= Q(created_by=user)
+
+        return q
+
+    def implies(self, role: "WorkRequestRoles") -> bool:
+        """Check if this role implies the given one."""
+        return (
+            self.implied_by_scope_roles <= role.implied_by_scope_roles
+            and self.implied_by_workspace_roles
+            <= role.implied_by_workspace_roles
+            and self.implied_by_public <= role.implied_by_public
+            and self.implied_by_creator <= role.implied_by_creator
+        )
+
+
+class WorkRequestRoles(permissions.Roles, WorkRequestRoleBase, enum.ReprEnum):
+    """Available roles for a Scope."""
+
+    OWNER = Role("owner", implied_by=[Workspace.Roles.OWNER])
+    CREATOR = Role("creator", implied_by=[OWNER, "creator"])
+    VIEWER = Role("viewer", implied_by=[OWNER, Workspace.Roles.VIEWER])
+
+
+WorkRequestRoles.setup()
 
 
 class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
@@ -307,6 +402,10 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
         """Filter to work requests in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
+    def with_role(self, user: PermissionUser, role: WorkRequestRoles) -> Self:
+        """Keep only resources where the user has the given role."""
+        return self.filter(role.q(user)).distinct()
+
     def can_be_unblocked(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Filter to work requests that can be unblocked at all."""
         return cast(
@@ -343,44 +442,24 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be displayed."""
-        # Delegate to workspace can_display check
-        return self.filter(
-            workspace__in=Workspace.objects.with_role(
-                user, Workspace.Roles.VIEWER
-            )
-        ).distinct()
+        return self.with_role(user, WorkRequestRoles.VIEWER)
 
     @permission_filter(workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be retried."""
-        # Delegate to workspace can_display check
         # TODO: this encodes the status quo, and for now acts as a placeholder
         # for a later implementation of a more accurate check
-        return self.filter(workspace__in=Workspace.objects.can_display(user))
+        return self.with_role(user, WorkRequestRoles.VIEWER)
 
     @permission_filter()
     def can_abort(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be aborted."""
-        assert user is not None  # enforced by decorator
-        # The user who created a work request can abort it, as can owners of
-        # the containing workspace/scope.
-        return self.filter(
-            Q(created_by=user)
-            | Q(
-                workspace__in=Workspace.objects.with_role(
-                    user, Workspace.Roles.OWNER
-                )
-            )
-        ).distinct()
+        return self.with_role(user, WorkRequestRoles.CREATOR)
 
     @permission_filter()
     def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be unblocked."""
-        return self.filter(
-            workspace__in=Workspace.objects.with_role(
-                user, Workspace.Roles.OWNER
-            )
-        ).distinct()
+        return self.with_role(user, WorkRequestRoles.OWNER)
 
     def pending(
         self, exclude_assigned: bool = False, worker: Optional["Worker"] = None
@@ -657,6 +736,7 @@ class WorkRequest(models.Model):
     """
 
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
+    Roles: TypeAlias = WorkRequestRoles
 
     Statuses: TypeAlias = _WorkRequestStatuses
     RuntimeStatuses: TypeAlias = _RuntimeStatuses
@@ -897,6 +977,38 @@ class WorkRequest(models.Model):
             self.process_event_reactions("on_creation")
         super().save(*args, **kwargs)
 
+    def has_role(self, user: PermissionUser, role: WorkRequestRoles) -> bool:
+        """Check if the user has the given role on this Workspace."""
+        # Honor implied_by_public immediately as it's independent from the user
+        if role.implied_by_public and self.workspace.public:
+            return True
+
+        if not user or not user.is_authenticated:
+            return False
+
+        if role.implied_by_creator and user == self.created_by:
+            return True
+
+        if context.user == user and context.workspace == self.workspace:
+            # Allowed as implied by scope roles the user has
+            if not context.scope_roles.isdisjoint(role.implied_by_scope_roles):
+                return True
+
+            # Allowed as implied by workspace roles the user has
+            if not context.workspace_roles.isdisjoint(
+                role.implied_by_workspace_roles
+            ):
+                return True
+
+            # The context has enough information to know that the user does not
+            # have the given role on this workspace
+            return False
+        return (
+            WorkRequest.objects.with_role(user, role)
+            .filter(pk=self.pk)
+            .exists()
+        )
+
     @permission_check(
         "{user} cannot display {resource}",
         workers=Allow.ALWAYS,
@@ -904,7 +1016,7 @@ class WorkRequest(models.Model):
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the work request can be displayed."""
-        return self.workspace.has_role(user, Workspace.Roles.VIEWER)
+        return self.has_role(user, WorkRequest.Roles.VIEWER)
 
     @permission_check("{user} cannot retry {resource}", workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> bool:
@@ -912,21 +1024,17 @@ class WorkRequest(models.Model):
         # Delegate to workspace can_display check
         # TODO: this encodes the status quo, and for now acts as a placeholder
         # for a later implementation of a more accurate check
-        return self.workspace.can_display(user)
+        return self.has_role(user, WorkRequestRoles.VIEWER)
 
     @permission_check("{user} cannot abort {resource}")
     def can_abort(self, user: PermissionUser) -> bool:
         """Check if the work request can be aborted."""
-        assert user is not None  # enforced by decorator
-        # The user who created a work request can abort it.
-        if self.created_by == user:
-            return True
-        return self.workspace.has_role(user, Workspace.Roles.OWNER)
+        return self.has_role(user, WorkRequestRoles.CREATOR)
 
     @permission_check("{user} cannot unblock {resource}")
     def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
-        return self.workspace.has_role(user, Workspace.Roles.OWNER)
+        return self.has_role(user, WorkRequestRoles.OWNER)
 
     def set_current(self) -> None:
         """Set the execution context to this scope/user/workspace."""

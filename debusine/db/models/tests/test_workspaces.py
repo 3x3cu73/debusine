@@ -1251,7 +1251,6 @@ class WorkspaceTests(TestCase):
     def test_can_display_public(self) -> None:
         """Test the can_display predicate on public workspaces."""
         user = self.scenario.user
-        wr = self.playground.create_work_request()
         for u, roles, expected in (
             (AnonymousUser(), [], True),
             (user, [], True),
@@ -1263,14 +1262,15 @@ class WorkspaceTests(TestCase):
                 self.subTest(user=u, roles=roles),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
-                self.assertPermissionPredicate(wr.can_display, u, expected)
+                self.assertPermissionPredicate(
+                    self.scenario.workspace.can_display, u, expected
+                )
 
     def test_can_display_private(self) -> None:
         """Test the can_display predicate on private workspaces."""
         user = self.scenario.user
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
-        wr = self.playground.create_work_request()
         for u, roles, expected in (
             (AnonymousUser(), [], False),
             (user, [], False),
@@ -1282,7 +1282,9 @@ class WorkspaceTests(TestCase):
                 self.subTest(user=u, roles=roles),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
-                self.assertPermissionPredicate(wr.can_display, u, expected)
+                self.assertPermissionPredicate(
+                    self.scenario.workspace.can_display, u, expected
+                )
 
     def test_can_configure(self) -> None:
         """Test the can_configure predicate on public workspaces."""
