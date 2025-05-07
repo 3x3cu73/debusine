@@ -24,10 +24,10 @@ from pathlib import Path
 from typing import Any
 
 import debusine.utils
-from debusine.artifacts import BinaryPackages
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackages,
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
@@ -108,7 +108,7 @@ class Piuparts(
                 ),
             )
             assert isinstance(
-                binary_artifact.data, (BinaryPackages, DebianUpload)
+                binary_artifact.data, (DebianBinaryPackages, DebianUpload)
             )
             package_names.append(get_source_package_name(binary_artifact.data))
 
