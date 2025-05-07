@@ -161,8 +161,9 @@ class WorkRequestView(
                 title=f"Non-existing channels: {sorted(non_existing_channels)}"
             )
 
+        task_name = data['task_name']
         task_type = self._validate_task_name(
-            data['task_name'], request.auth.user.is_superuser
+            task_name, request.auth.user.is_superuser
         )
 
         # Return an error if compute_dynamic_data() raise an exception
@@ -176,11 +177,20 @@ class WorkRequestView(
         try:
             w.get_task().compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
+            if isinstance(exc, AssertionError):
+                logger.exception(
+                    (
+                        "Assertion failed computing dynamic data for task %s "
+                        "with data %s"
+                    ),
+                    task_name,
+                    w.task_data,
+                )
             raise DebusineAPIException(
                 title=(
                     "Cannot create work request: error computing dynamic data"
                 ),
-                detail=f"Task data: {w.task_data} Error: {exc}",
+                detail=f"Task data: {w.task_data} Error: {exc!r}",
             )
 
         w.refresh_from_db()
