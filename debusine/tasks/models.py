@@ -555,6 +555,11 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     backend: BackendType = BackendType.AUTO
     environment: LookupSingle | None = None
 
+    # Not all executor-based tasks strictly require this, but it can
+    # nevertheless be useful to constrain a task to run on an architecture
+    # for which we know that a suitable environment exists.
+    host_architecture: str | None = None
+
 
 class BaseTaskDataWithExtraRepositories(BaseTaskData):
     """Base task data with fields used to configure extra_repositories."""
@@ -661,6 +666,8 @@ class AutopkgtestData(
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
     host_architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
@@ -820,6 +827,8 @@ class DebDiffData(BaseTaskDataWithExecutor):
     input: DebDiffInput
     # Passed to debdiff
     extra_flags: list[DebDiffFlags] = pydantic.Field(default_factory=list)
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
     host_architecture: str
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
@@ -1032,6 +1041,8 @@ class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Piuparts task."""
 
     input: PiupartsDataInput
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
     host_architecture: str
     base_tgz: LookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
@@ -1084,6 +1095,8 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
     host_architecture: str
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],

@@ -339,6 +339,7 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             lintian.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],

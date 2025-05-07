@@ -62,6 +62,11 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
                 source_artifact=source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
                 output=self.data.output,
+                host_architecture=(
+                    self.data.arch_all_host_architecture
+                    if arch == "all"
+                    else arch
+                ),
                 environment=environment,
                 backend=self.data.backend,
                 architecture=arch,
@@ -77,6 +82,7 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         output: LintianOutput,
+        host_architecture: str,
         environment: str,
         backend: BackendType,
         include_tags: list[str],
@@ -94,6 +100,7 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
                     binary_artifacts=binary_artifacts,
                 ),
                 output=output,
+                host_architecture=host_architecture,
                 environment=environment,
                 backend=backend,
                 include_tags=include_tags,
