@@ -29,9 +29,18 @@ from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import OutputData, OutputDataError, TaskTypes
 
 logger = logging.getLogger(__name__)
+
+
+class AssignToWorkerError(Exception):
+    """Assigning a work request to a worker failed."""
+
+    def __init__(self, message: str, code: str) -> None:
+        """Construct the exception."""
+        self.message = message
+        self.code = code
 
 
 def _possible_to_schedule_for_worker(worker: Worker) -> bool:
@@ -67,19 +76,14 @@ def _assign_work_request_to_worker(
     :param worker: the worker that needs a new work request to be
       assigned.
     :return: The assigned work request, or None if it could not be assigned.
+    :raises AssignToWorkerError: if the work request is broken.
     """
     try:
         task = work_request.get_task(worker=worker)
     except TaskConfigError as exc:
-        logger.warning(  # noqa: G200
-            "WorkRequest %s failed to configure, aborting it. "
-            "Task data: %s Error: %s",
-            work_request.id,
-            work_request.task_data,
-            exc,
-        )
-        work_request.mark_completed(WorkRequest.Results.ERROR)
-        return None
+        raise AssignToWorkerError(
+            f"Failed to configure: {exc}", "configure-failed"
+        ) from exc
 
     if not task.can_run_on(worker.metadata()):
         return None
@@ -104,15 +108,9 @@ def _assign_work_request_to_worker(
         try:
             work_request.assign_worker(worker)
         except Exception as exc:
-            logger.warning(  # noqa: G200
-                "WorkRequest %s failed to pre-process task data, aborting it. "
-                "Task data: %s Error: %s",
-                work_request.id,
-                work_request.task_data,
-                exc,
-            )
-            work_request.mark_completed(WorkRequest.Results.ERROR)
-            return None
+            raise AssignToWorkerError(
+                f"Failed to compute dynamic data: {exc}", "dynamic-data-failed"
+            ) from exc
 
     if task.TASK_TYPE is TaskTypes.SERVER:
         # Use a slightly more informative task ID than the default.
@@ -158,11 +156,27 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
-        assigned_work_request = _assign_work_request_to_worker(
-            work_request, worker
-        )
-        if assigned_work_request is not None:
-            return assigned_work_request
+        try:
+            assigned_work_request = _assign_work_request_to_worker(
+                work_request, worker
+            )
+        except AssignToWorkerError as exc:
+            logger.error(
+                "Error assigning work request %s/%s (%s): %s",
+                work_request.task_type,
+                work_request.task_name,
+                work_request.id,
+                exc.message,
+            )
+            work_request.mark_completed(
+                WorkRequest.Results.ERROR,
+                output_data=OutputData(
+                    errors=[OutputDataError(message=exc.message, code=exc.code)]
+                ),
+            )
+        else:
+            if assigned_work_request is not None:
+                return assigned_work_request
 
     return None
 

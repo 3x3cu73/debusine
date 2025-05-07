@@ -1,0 +1,1 @@
+Record errors from assigning work requests to workers in ``WorkRequest.output_data``.

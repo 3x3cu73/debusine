@@ -11,7 +11,6 @@
 
 import inspect
 import logging
-import re
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any, TYPE_CHECKING
@@ -54,6 +53,8 @@ from debusine.tasks.models import (
     LintianData,
     LintianInput,
     LookupSingle,
+    OutputData,
+    OutputDataError,
     TaskTypes,
     WorkerType,
 )
@@ -450,14 +451,31 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
+        expected_message = (
+            "Failed to configure: 3 validation errors for SbuildData"
+        )
         self.assertIn(
-            f"WorkRequest {work_request.id} failed to configure, aborting it. "
-            f"Task data: {work_request.task_data} Error: 3 validation errors",
+            f"ERROR:debusine.server.scheduler:"
+            f"Error assigning work request "
+            f"{work_request.task_type}/{work_request.task_name} "
+            f"({work_request.id}): {expected_message}",
             "\n".join(log.output),
         )
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
+        assert work_request.output_data is not None
+        self.assertIsInstance(work_request.output_data, OutputData)
+        assert work_request.output_data.errors is not None
+        self.assertEqual(len(work_request.output_data.errors), 1)
+        self.assertTrue(
+            work_request.output_data.errors[0].message.startswith(
+                expected_message
+            )
+        )
+        self.assertEqual(
+            work_request.output_data.errors[0].code, "configure-failed"
+        )
 
     def test_with_failing_compute_dynamic_data(self) -> None:
         """schedule_for_worker() handles failure to compute dynamic data."""
@@ -473,21 +491,33 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
-        lines = re.split(r"(?= [A-Z])", log.output[0])
+        expected_message = (
+            f"Failed to compute dynamic data: "
+            f"('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})"
+        )
         self.assertEqual(
-            lines,
+            log.output,
             [
-                "WARNING:debusine.server.scheduler:"
-                f"WorkRequest {work_request.id}"
-                " failed to pre-process task data, aborting it.",
-                f" Task data: {work_request.task_data}",
-                f" Error: ('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})",
+                f"ERROR:debusine.server.scheduler:"
+                f"Error assigning work request "
+                f"{work_request.task_type}/{work_request.task_name} "
+                f"({work_request.id}): {expected_message}"
             ],
         )
 
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            work_request.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="dynamic-data-failed"
+                    )
+                ]
+            ),
+        )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_computes_dynamic_data_with_worker_host_architecture(self) -> None:
