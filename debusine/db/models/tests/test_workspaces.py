@@ -223,6 +223,12 @@ class WorkspaceManagerTests(TestCase):
                 has_roles[role] = getattr(workspace, f"is_{role}")
             by_pk[workspace.pk] = has_roles
 
+            roles_for: str = getattr(workspace, "roles_for")
+            if user is None or not user.is_authenticated:
+                self.assertEqual(roles_for, "")
+            else:
+                self.assertEqual(roles_for, str(user.pk))
+
         self.assertEqual(by_pk, expected)
 
     def test_get_roles_model(self) -> None:

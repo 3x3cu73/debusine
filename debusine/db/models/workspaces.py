@@ -188,6 +188,10 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
 
         The returned annotations are in the form ``"is_{role}"`` and are True
         if the user has the given role on the annotated resource.
+
+        A further ``roles_for`` annotation marks the stringified public key of
+        the user used to compute annotations, or the empty string if the
+        annotations are for the anonymous user.
         """
         queryset = self.annotate(
             roles_for=Value(
