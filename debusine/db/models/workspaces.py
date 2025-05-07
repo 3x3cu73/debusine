@@ -470,7 +470,7 @@ class Workspace(models.Model):
                 # Use cached version if available
                 _workspace_roles.update(user_roles)
             else:
-                _workspace_roles.update(self.get_roles(user))
+                _workspace_roles.update(self.get_group_roles(user))
 
             workspace_roles = Workspace.Roles.from_iterable(_workspace_roles)
 
@@ -563,7 +563,7 @@ class Workspace(models.Model):
         )
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
-    def get_roles(
+    def get_group_roles(
         self, user: Union["User", "AnonymousUser"]
     ) -> QuerySet["WorkspaceRole", str]:
         """Get the roles of the user on this workspace."""

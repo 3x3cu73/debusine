@@ -1071,22 +1071,24 @@ class WorkspaceTests(TestCase):
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=user)
         self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
-    def test_get_roles_not_authenticated(self) -> None:
-        """Test Workspace.get_roles when not authenticated."""
+    def test_get_group_roles_not_authenticated(self) -> None:
+        """Test Workspace.get_group_roles when not authenticated."""
         user = AnonymousUser()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
-    def test_get_roles(self) -> None:
-        """Test Workspace.get_roles."""
+    def test_get_group_roles(self) -> None:
+        """Test Workspace.get_group_roles."""
         group = self.playground.create_group_role(self.a, Workspace.Roles.OWNER)
         user = self.playground.get_default_user()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
         self.playground.add_user(group, user)
-        self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+        self.assertEqual(
+            list(self.a.get_group_roles(user)), [Workspace.Roles.OWNER]
+        )
 
-    def test_get_roles_multiple_groups(self) -> None:
-        """Test Workspace.get_roles with the user in multiple groups."""
+    def test_get_group_roles_multiple_groups(self) -> None:
+        """Test Workspace.get_group_roles with the user in multiple groups."""
         group1 = self.playground.create_group_role(
             self.a, Workspace.Roles.OWNER, name="Group1"
         )
@@ -1098,21 +1100,21 @@ class WorkspaceTests(TestCase):
         )
 
         user = self.playground.get_default_user()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
         self.playground.add_user(group1, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user), [Workspace.Roles.OWNER]
+            self.a.get_group_roles(user), [Workspace.Roles.OWNER]
         )
 
         self.playground.add_user(group2, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user), [Workspace.Roles.OWNER]
+            self.a.get_group_roles(user), [Workspace.Roles.OWNER]
         )
 
         self.playground.add_user(group3, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user),
+            self.a.get_group_roles(user),
             [Workspace.Roles.CONTRIBUTOR, Workspace.Roles.OWNER],
             ordered=False,
         )

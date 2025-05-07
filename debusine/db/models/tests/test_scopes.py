@@ -207,25 +207,27 @@ class ScopeTests(TestCase):
             {'name': ["'_foo' is not a valid scope name"]},
         )
 
-    def test_get_roles_not_authenticated(self) -> None:
-        """Test Scope.get_roles when not authenticated."""
+    def test_get_group_roles_not_authenticated(self) -> None:
+        """Test Scope.get_group_roles when not authenticated."""
         scope = Scope.objects.create(name="Scope")
         user = AnonymousUser()
-        self.assertQuerySetEqual(scope.get_roles(user), [])
+        self.assertQuerySetEqual(scope.get_group_roles(user), [])
 
-    def test_get_roles(self) -> None:
-        """Test Scope.get_roles."""
+    def test_get_group_roles(self) -> None:
+        """Test Scope.get_group_roles."""
         scope = Scope.objects.create(name="Scope")
         group = self.playground.create_group_role(scope, ScopeRole.Roles.OWNER)
 
         user = self.scenario.user
-        self.assertQuerySetEqual(scope.get_roles(user), [])
+        self.assertQuerySetEqual(scope.get_group_roles(user), [])
 
         self.playground.add_user(group, user)
-        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
+        self.assertEqual(
+            list(scope.get_group_roles(user)), [ScopeRole.Roles.OWNER]
+        )
 
-    def test_get_roles_multiple_groups(self) -> None:
-        """Test Scope.get_roles with the user in multiple groups."""
+    def test_get_group_roles_multiple_groups(self) -> None:
+        """Test Scope.get_group_roles with the user in multiple groups."""
         scope = Scope.objects.create(name="Scope")
         group1 = self.playground.create_group_role(
             scope, ScopeRole.Roles.OWNER, name="Group1"
@@ -235,13 +237,17 @@ class ScopeTests(TestCase):
         )
 
         user = self.scenario.user
-        self.assertQuerySetEqual(scope.get_roles(user), [])
+        self.assertQuerySetEqual(scope.get_group_roles(user), [])
 
         self.playground.add_user(group1, user)
-        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
+        self.assertEqual(
+            list(scope.get_group_roles(user)), [ScopeRole.Roles.OWNER]
+        )
 
         self.playground.add_user(group2, user)
-        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
+        self.assertEqual(
+            list(scope.get_group_roles(user)), [ScopeRole.Roles.OWNER]
+        )
 
     def test_has_role_anonymous_user(self) -> None:
         """Text has_role with anonymous users."""
