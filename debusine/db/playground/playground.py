@@ -1317,6 +1317,7 @@ class Playground(ArtifactPlayground):
         workspace: Workspace | None = None,
         vendor: str = "Debian",
         mirror: str = "https://deb.debian.org",
+        components: list[str] | None = None,
         pkglist: list[str] | None = None,
         with_init: bool = True,
         with_dev: bool = True,
@@ -1354,6 +1355,8 @@ class Playground(ArtifactPlayground):
                 return lookup_result.collection_item
             except KeyError:
                 pass
+        if components is None:
+            components = ["main"]
         if environment is None:
             # Lookup failed: create it
             data = {
@@ -1362,6 +1365,7 @@ class Playground(ArtifactPlayground):
                 "mirror": mirror,
                 "pkglist": pkglist or [],
                 "codename": codename,
+                "components": components,
                 "architecture": architecture,
                 "variant": variant,
                 "with_init": with_init,

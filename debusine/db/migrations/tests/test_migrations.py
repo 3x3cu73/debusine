@@ -2662,3 +2662,92 @@ class MigrationTests(TestCase):
         # user is still a member
         old_group.refresh_from_db()
         self.assertQuerySetEqual(old_group.users.all(), [old_user])
+
+    def test_artifact_system_components(self) -> None:
+        """Test adding components to debian:system-tarball artifacts."""
+        migrate_from = [("db", "0144_add_workspace_role_viewer")]
+        migrate_to = [("db", "0145_system_image_components")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldArtifact = old_apps.get_model("db", "Artifact")
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+        wr_unrelated = OldWorkRequest.objects.create(
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            task_name="noop",
+            workspace=workspace,
+            task_data={},
+        )
+        wr_without_components = OldWorkRequest.objects.create(
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            task_name="mmdebstrap",
+            workspace=workspace,
+            task_data={
+                "bootstrap_repositories": [
+                    {
+                        "mirror": "http://deb.debian.org/debian",
+                        "suite": "unstable",
+                    },
+                ],
+            },
+        )
+        wr_with_components = OldWorkRequest.objects.create(
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            task_name="mmdebstrap",
+            workspace=workspace,
+            task_data={
+                "bootstrap_repositories": [
+                    {
+                        "mirror": "http://deb.debian.org/debian",
+                        "suite": "unstable",
+                        "components": ["main", "contrib"],
+                    },
+                ],
+            },
+        )
+
+        for data, created_by_work_request in (
+            ({"components": ["foo"]}, None),
+            ({}, None),
+            ({}, wr_unrelated),
+            ({}, wr_without_components),
+            ({}, wr_with_components),
+        ):
+            OldArtifact.objects.create(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=data,
+                created_by_work_request=created_by_work_request,
+                workspace=workspace,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewArtifact = new_apps.get_model("db", "Artifact")
+
+        self.assertQuerySetEqual(
+            NewArtifact.objects.order_by("id").values_list(
+                "data__components", flat=True
+            ),
+            [
+                ["foo"],  # already specified
+                [],
+                [],
+                [],
+                ["main", "contrib"],  # looked up from components
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertFalse(
+            OldArtifact.objects.filter(data__components__isnull=False).exists()
+        )

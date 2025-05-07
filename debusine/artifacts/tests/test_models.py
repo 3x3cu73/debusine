@@ -472,6 +472,7 @@ class DebianSystemTarballTest(TestCase):
             filename="bookworm.tar.gz",
             vendor="debian",
             codename="bookworm",
+            components=["main"],
             mirror=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://deb.debian.org"
             ),
@@ -493,6 +494,7 @@ class DebianSystemImageTest(TestCase):
             filename="bookworm.qcow2",
             vendor="debian",
             codename="bookworm",
+            components=["main"],
             mirror=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://deb.debian.org"
             ),

@@ -253,6 +253,14 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         if main_bootstrap_repository.suite in ("unstable", "sid"):
             codename = "sid"
 
+        components: list[str]
+        if self.data.bootstrap_repositories[0].components:
+            components = self.data.bootstrap_repositories[0].components
+        elif self._chroot_sources_file:
+            components = self._get_source_components(self._chroot_sources_file)
+        else:
+            raise AssertionError("self._chroot_sources_file not set")
+
         os.mkdir(execute_dir / self._VAR_LIB_DPKG)
         subprocess.check_call(
             [
@@ -272,6 +280,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
                 "architecture": bootstrap_options.architecture,
                 "vendor": vendor,
                 "codename": codename,
+                "components": components,
                 "pkglist": pkglist,
                 # with_dev: with the current setup (in mmdebstrap),
                 # the devices in /dev are always created

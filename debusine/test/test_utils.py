@@ -172,6 +172,7 @@ def create_system_tarball_data(
         filename="system.tar.xz",
         vendor="debian",
         codename=codename,
+        components=["main"],
         mirror=pydantic.parse_obj_as(
             pydantic.AnyUrl, "https://deb.debian.org/debian"
         ),

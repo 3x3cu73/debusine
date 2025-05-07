@@ -307,6 +307,14 @@ class SystemBootstrap(
         return "bootstrap a system tarball"
 
     @staticmethod
+    def _get_source_components(apt_sources: Path) -> list[str]:
+        """Return the components for the first APT source in apt_sources."""
+        for source in Deb822.iter_paragraphs(apt_sources.read_text()):
+            components = cast(str, source.get("Components", ""))
+            return components.split()
+        return []
+
+    @staticmethod
     def _get_value_os_release(os_release: Path, key: str) -> str:
         """Parse file with the format /etc/os-release, return value for key."""
         # In https://www.freedesktop.org/software/systemd/man/latest/os-release.html  # noqa: E501

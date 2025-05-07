@@ -1014,7 +1014,9 @@ class WorkflowUtilsTests(TestCase):
         work_request = self.playground.create_workflow()
         workflow = NoopWorkflow(work_request)
         self.playground.create_debian_environment(
-            codename="sid", mirror="http://ftp.uk.debian.org/debian"
+            codename="sid",
+            mirror="http://ftp.uk.debian.org/debian",
+            components=["main", "contrib"],
         )
         extra_repositories: list[ExtraRepository] | None
         for extra_repositories in (None, []):
