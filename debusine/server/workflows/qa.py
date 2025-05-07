@@ -131,6 +131,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=self.data.codename,
                 backend=self.data.lintian_backend,
                 architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
                 fail_on_severity=self.data.lintian_fail_on_severity,
             )
 
@@ -230,6 +231,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         codename: str,
         backend: BackendType,
         architectures: list[str],
+        arch_all_host_architecture: str,
         fail_on_severity: LintianFailOnSeverity,
     ) -> None:
         """Create work request for lintian workflow."""
@@ -243,6 +245,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
+                arch_all_host_architecture=arch_all_host_architecture,
                 fail_on_severity=fail_on_severity,
             ),
             workflow_data=WorkRequestWorkflowData(

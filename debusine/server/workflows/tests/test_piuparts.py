@@ -112,10 +112,12 @@ class PiupartsWorkflowTests(TestCase):
             {
                 "backend": "unshare",
                 "input": {
-                    "binary_artifacts": [
-                        f"{binaries_all.id}@artifacts",
-                        f"{binaries_amd64.id}@artifacts",
-                    ]
+                    "binary_artifacts": sorted(
+                        [
+                            f"{binaries_all.id}@artifacts",
+                            f"{binaries_amd64.id}@artifacts",
+                        ]
+                    )
                 },
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
@@ -142,10 +144,12 @@ class PiupartsWorkflowTests(TestCase):
             {
                 "backend": "unshare",
                 "input": {
-                    "binary_artifacts": [
-                        f"{binaries_all.id}@artifacts",
-                        f"{binaries_i386.id}@artifacts",
-                    ]
+                    "binary_artifacts": sorted(
+                        [
+                            f"{binaries_all.id}@artifacts",
+                            f"{binaries_i386.id}@artifacts",
+                        ]
+                    )
                 },
                 "host_architecture": "i386",
                 "base_tgz": "debian/match:codename=bookworm",

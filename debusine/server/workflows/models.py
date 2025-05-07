@@ -284,6 +284,7 @@ class LintianWorkflowData(BaseWorkflowData):
     backend: BackendType = BackendType.UNSHARE
 
     architectures: list[str] | None = None
+    arch_all_host_architecture: str = "amd64"
     output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
 
     include_tags: list[str] = pydantic.Field(default_factory=list)
