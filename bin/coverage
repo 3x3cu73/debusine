@@ -63,6 +63,8 @@ class Options(NamedTuple):
     isolate_db: bool = False
     #: Do not run commands, print them only
     dry_run: bool = False
+    #: Run tests in parallel if possible
+    parallel: bool = True
 
 
 class Runner(abc.ABC):
@@ -320,7 +322,7 @@ class Target(NamedTuple):
     runner: type[Runner]
 
     @classmethod
-    def get_runner(cls, modname: str) -> type[Runner]:
+    def get_runner(cls, options: Options, modname: str) -> type[Runner]:
         """Select the runner to use for the given module."""
         if not (m := re.match(r"debusine\.(?P<app>\w+)(\.|$)", modname)):
             return Unittest
@@ -336,7 +338,10 @@ class Target(NamedTuple):
             case "signing":
                 return DjangoSigning
             case "server" | "web":
-                return DjangoParallel
+                if options.parallel:
+                    return DjangoParallel
+                else:
+                    return Django
             case "project" | "test" | "django":
                 # TODO: verify which of these can be run in parallel
                 return Django
@@ -349,7 +354,7 @@ class Target(NamedTuple):
                 return Unittest
 
     @classmethod
-    def create_dir(cls, path: Path) -> Self:
+    def create_dir(cls, options: Options, path: Path) -> Self:
         """Infer a test target from a directory."""
         path = path.absolute()
         relpath = path.relative_to(top_srcdir)
@@ -358,11 +363,11 @@ class Target(NamedTuple):
             relpath=relpath,
             modname=modname,
             include=f"{relpath}/*",
-            runner=cls.get_runner(modname),
+            runner=cls.get_runner(options, modname),
         )
 
     @classmethod
-    def create_file(cls, path: Path) -> Self:
+    def create_file(cls, options: Options, path: Path) -> Self:
         """Infer a test target from a file."""
         # Test a single module, inferring test location from debusine
         # coding practices
@@ -383,16 +388,16 @@ class Target(NamedTuple):
             relpath=relpath,
             modname=modname,
             include=relpath.as_posix(),
-            runner=cls.get_runner(modname),
+            runner=cls.get_runner(options, modname),
         )
 
     @classmethod
-    def create(cls, path: Path) -> Self:
+    def create(cls, options: Options, path: Path) -> Self:
         """Infer a test target from a path."""
         if path.is_dir():
-            return cls.create_dir(path)
+            return cls.create_dir(options, path)
         elif path.is_file():
-            return cls.create_file(path)
+            return cls.create_file(options, path)
         else:
             with local_sys_path():
                 try:
@@ -405,7 +410,7 @@ class Target(NamedTuple):
             path = Path(spec.origin)
             if path.name == "__init__.py":
                 path = path.parent
-            return cls.create(path)
+            return cls.create(options, path)
 
 
 def main():
@@ -447,6 +452,13 @@ def main():
         help="use pg_virtualenv to run tests in a separate database",
     )
     parser.add_argument(
+        "--parallel",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="enable/disable running tests in parallel. Default: enabled",
+    )
+
+    parser.add_argument(
         "path",
         type=Path,
         nargs="*",
@@ -461,6 +473,7 @@ def main():
         verbose=args.verbose,
         isolate_db=args.isolate_db,
         dry_run=args.dry_run,
+        parallel=args.parallel,
     )
 
     paths: list[Path]
@@ -478,7 +491,7 @@ def main():
     # Build the list of test/coverage targets
     with Runners(options) as runners:
         for path in paths:
-            runners.add(Target.create(path))
+            runners.add(Target.create(options, path))
 
     # Run tests and collect coverage
     with Coverage(runners.targets, dry_run=args.dry_run):
