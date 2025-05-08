@@ -21,7 +21,11 @@ import shutil
 import tarfile
 from io import BytesIO
 from pathlib import Path
+from subprocess import CalledProcessError
 from typing import Any
+
+from debian.deb822 import Packages
+from debian.debian_support import Version
 
 import debusine.utils
 from debusine.artifacts.models import (
@@ -36,9 +40,10 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
+    TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.models import PiupartsData, PiupartsDynamicData
+from debusine.tasks.models import BackendType, PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
@@ -182,6 +187,8 @@ class Piuparts(
             check=True,
         )
 
+        self._check_piuparts_version()
+
         # mmdebstrap to use mmtarfilter
         self.run_executor_command(
             ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
@@ -196,6 +203,45 @@ class Piuparts(
         self._prepare_scripts(self._scripts_dir)
 
         return True
+
+    def _check_piuparts_version(self) -> None:
+        """Check that the environment contains a supported piuparts version."""
+        # We are root, older piuparts will work
+        if self.backend in (BackendType.INCUS_VM, BackendType.QEMU):
+            return
+
+        # We are inside a container, and can't create device nodes (#638)
+        min_version = Version("1.5")
+
+        cmd = ["apt-cache", "show", "piuparts"]
+        assert self.executor_instance
+        try:
+            p = self.executor_instance.run(
+                cmd,
+                check=True,
+                run_as_root=True,
+                text=True,
+            )
+        except CalledProcessError as e:
+            with self.open_debug_log_file("install.log", mode="a") as log:
+                log.write(
+                    f"Failed to determine available piuparts version.\n"
+                    f"command: {shlex.join(cmd)}\n"
+                    f"exitcode: {e.returncode}\n"
+                    f"stdout: {e.stdout}\n"
+                    f"stderr: {e.stderr}\n"
+                )
+                raise
+        for package in Packages.iter_paragraphs(p.stdout):
+            if package.source_version < min_version:
+                raise TaskConfigError(
+                    f"The environment contains a version of piuparts "
+                    f"({package.source_version}) that is too old. "
+                    f"Container-based backends require piuparts >= "
+                    f"{min_version}. We recommend a >= trixie environment "
+                    f"with an older base_tgz."
+                )
+            break
 
     def _prepare_base_tgz(self, download_directory: Path) -> None:
         """
