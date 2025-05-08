@@ -64,7 +64,7 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
             workspace__in=Workspace.objects.can_display(user)
         ).exclude(category=AssetCategory.CLOUD_PROVIDER_ACCOUNT)
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_manage_permissions(
         self, user: PermissionUser
     ) -> "AssetQuerySet[A]":
@@ -190,9 +190,7 @@ class Asset(models.Model):
                     f"No slug defined for category '{self.category}'"
                 )
 
-    @permission_check(
-        "{user} cannot edit asset {resource}", workers=Allow.NEVER
-    )
+    @permission_check("{user} cannot edit asset {resource}")
     def can_edit(self, user: PermissionUser) -> bool:
         """Can user edit this asset."""
         assert user is not None and user.is_authenticated
@@ -202,8 +200,7 @@ class Asset(models.Model):
 
     @permission_check(
         "{user} cannot create assets in {resource.workspace.scope}",
-        # Anonymous is checked by the function as it allows some, but not all,
-        # combinations of worker tokens, which leave the user as anonymous
+        workers=Allow.PASS,
         anonymous=Allow.PASS,
     )
     def can_create(self, user: PermissionUser) -> bool:

@@ -126,7 +126,7 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         assert user is not None  # Enforced by decorator
         return self
 
-    @permission_filter(workers=Allow.NEVER)
+    @permission_filter()
     def can_create_workspace(self, user: PermissionUser) -> Self:
         """Keep only Scopes where the user can create workspaces."""
         return self.with_role(user, Scope.Roles.OWNER)
@@ -194,7 +194,6 @@ class Scope(models.Model):
 
     @permission_check(
         "{user} cannot create workspaces in {resource}",
-        workers=Allow.NEVER,
     )
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create workspaces in this scope."""
