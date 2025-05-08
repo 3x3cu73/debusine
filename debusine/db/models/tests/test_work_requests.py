@@ -18,7 +18,11 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import (
+    ImproperlyConfigured,
+    PermissionDenied,
+    ValidationError,
+)
 from django.db import transaction
 from django.test import override_settings
 from django.urls import reverse
@@ -52,6 +56,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -59,6 +64,8 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     MAX_AUTOMATIC_RETRIES,
     WorkRequestRetryReason,
+    WorkRequestRoleBase,
+    WorkRequestRoles,
     compute_workflow_runtime_status,
     workflow_flattened,
 )
@@ -111,6 +118,132 @@ from debusine.test.test_utils import (
     create_system_tarball_data,
     preserve_task_registry,
 )
+
+
+class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
+    """Tests for the WorkRequestRoles class."""
+
+    scenario = scenarios.DefaultContext()
+    roles_class = WorkRequestRoles
+
+    def test_invariants(self) -> None:
+        self.assertRolesInvariants()
+
+    def test_from_iterable(self) -> None:
+        for value, expected in (
+            ([], []),
+            (["owner"], [WorkRequest.Roles.OWNER]),
+            (["creator"], [WorkRequest.Roles.CREATOR]),
+            (["viewer"], [WorkRequest.Roles.VIEWER]),
+            (
+                ["owner", WorkRequest.Roles.CREATOR],
+                [WorkRequest.Roles.OWNER],
+            ),
+            (
+                ["viewer", "creator"],
+                [WorkRequest.Roles.VIEWER, WorkRequest.Roles.CREATOR],
+            ),
+            (["viewer", "owner"], [WorkRequest.Roles.OWNER]),
+            (["creator", "owner"], [WorkRequest.Roles.OWNER]),
+            (
+                [
+                    "owner",
+                    "owner",
+                    WorkRequest.Roles.OWNER,
+                    WorkRequest.Roles.VIEWER,
+                    WorkRequest.Roles.CREATOR,
+                ],
+                [WorkRequest.Roles.OWNER],
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    WorkRequest.Roles.from_iterable(value),
+                    frozenset(expected),
+                )
+
+    def test_choices(self) -> None:
+        self.assertChoices()
+
+    def test_init(self) -> None:
+        r = WorkRequestRoleBase("test")
+        r._setup()
+        self.assertEqual(r.implied_by_scope_roles, frozenset())
+        self.assertEqual(r.implied_by_workspace_roles, frozenset([]))
+        self.assertEqual(r.implied_by_public, False)
+        self.assertEqual(r.implied_by_creator, False)
+
+    def test_init_invalid_implication(self) -> None:
+        r = WorkRequestRoleBase("test", implied_by=[None])
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"WorkRequest roles do not support implications" r" by None",
+        ):
+            r._setup()
+
+    def test_q_non_authenticated(self) -> None:
+        """Test generating Q objects with anonymous users."""
+        wr = self.playground.create_work_request()
+        for role, expected in (
+            (WorkRequestRoles.OWNER, False),
+            (WorkRequestRoles.CREATOR, False),
+            (WorkRequestRoles.VIEWER, True),
+        ):
+            with self.subTest(role=role):
+                expected_qs = [wr] if expected else []
+                self.assertQuerySetEqual(
+                    WorkRequest.objects.filter(pk=wr.pk).filter(
+                        role.q(AnonymousUser())
+                    ),
+                    expected_qs,
+                )
+
+    def test_values(self) -> None:
+        role = WorkRequest.Roles.OWNER
+        self.assertEqual(role.label, "Owner")
+        self.assertEqual(
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles, frozenset([Workspace.Roles.OWNER])
+        )
+        self.assertFalse(role.implied_by_public)
+        self.assertFalse(role.implied_by_creator)
+        self.assertTrue(role.implies(WorkRequest.Roles.CREATOR))
+        self.assertTrue(role.implies(WorkRequest.Roles.VIEWER))
+
+        role = WorkRequest.Roles.CREATOR
+        self.assertEqual(role.label, "Creator")
+        self.assertEqual(
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles,
+            frozenset([Workspace.Roles.OWNER]),
+        )
+        self.assertFalse(role.implied_by_public)
+        self.assertTrue(role.implied_by_creator)
+        self.assertFalse(role.implies(WorkRequest.Roles.VIEWER))
+
+        role = WorkRequest.Roles.VIEWER
+        self.assertEqual(role.label, "Viewer")
+        self.assertEqual(
+            Workspace.Roles.VIEWER.implied_by_scope_roles,
+            frozenset([Scope.Roles.OWNER]),
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles,
+            frozenset(
+                [
+                    Workspace.Roles.OWNER,
+                    Workspace.Roles.CONTRIBUTOR,
+                    Workspace.Roles.VIEWER,
+                ]
+            ),
+        )
+        self.assertTrue(role.implied_by_public)
+        self.assertFalse(role.implied_by_creator)
+        self.assertFalse(role.implies(WorkRequest.Roles.CREATOR))
 
 
 class TestWorkflowData(BaseWorkflowData):
@@ -2123,20 +2256,29 @@ class WorkRequestTests(TestCase):
 
     def test_can_display_private(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
+        other = self.playground.create_user("other")
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         wr = self.playground.create_work_request()
         predicate = wr.can_display
         self.assertPermissionPredicate(predicate, AnonymousUser(), False)
-        for roles, expected in (
-            ([], False),
-            ([Workspace.Roles.CONTRIBUTOR], True),
-            ([Workspace.Roles.OWNER], True),
+        for creator, roles, expected in (
+            (True, [], False),
+            (True, [Workspace.Roles.CONTRIBUTOR], True),
+            (True, [Workspace.Roles.OWNER], True),
+            (False, [], False),
+            (False, [Workspace.Roles.CONTRIBUTOR], True),
+            (False, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(roles=roles),
+                self.subTest(creator=creator, roles=roles),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
+                if creator:
+                    wr.created_by = self.scenario.user
+                else:
+                    wr.created_by = other
+                wr.save()
                 self.assertPermissionPredicate(
                     predicate, self.scenario.user, expected
                 )
@@ -4136,21 +4278,33 @@ class WorkflowTemplateTests(TestCase):
 
     def test_can_display_private_workspace(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
+        other = self.playground.create_user("other")
         user = self.scenario.user
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         wr = self.playground.create_work_request()
-        for u, roles, expected in (
-            (AnonymousUser(), [], False),
-            (user, [], False),
-            (user, [Workspace.Roles.VIEWER], True),
-            (user, [Workspace.Roles.CONTRIBUTOR], True),
-            (user, [Workspace.Roles.OWNER], True),
+        for u, creator, roles, expected in (
+            (AnonymousUser(), False, [], False),
+            (user, False, [], False),
+            (user, False, [Workspace.Roles.VIEWER], True),
+            (user, False, [Workspace.Roles.CONTRIBUTOR], True),
+            (user, False, [Workspace.Roles.OWNER], True),
+            (user, True, [], False),
+            (user, True, [Workspace.Roles.VIEWER], True),
+            (user, True, [Workspace.Roles.CONTRIBUTOR], True),
+            (user, True, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=u, creator=creator, roles=roles),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
+                if u.is_authenticated:
+                    if creator:
+                        wr.created_by = u
+                    else:
+                        wr.created_by = other
+                    wr.save()
+
                 self.assertEqual(wr.can_display(u), expected)
                 expected_qs = [wr] if expected else []
                 self.assertQuerySetEqual(
