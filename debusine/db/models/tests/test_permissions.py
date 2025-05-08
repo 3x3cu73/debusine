@@ -97,11 +97,8 @@ def mock_pred_check(
 ) -> PredicateTester:
     """Create a tester for check predicates."""
 
-    class CheckContainer(models.Model):
+    class CheckContainer:
         """Mock resource used to test the permission_check decorator."""
-
-        class Meta:
-            managed = False
 
         def __init__(self) -> None:
             """Make space to store a trace of checks."""
@@ -111,7 +108,10 @@ def mock_pred_check(
         def __repr__(self) -> str:
             return f"permission_check({workers=!r}, {anonymous=!r}, {user=})"
 
-        @permission_check(
+        # permission_check wants a Model, but it's easier to have a mock class
+        # that is not a model to avoid having to deal with Django's model
+        # registry. Override the check instead
+        @permission_check(  # type: ignore[type-var]
             "{user} cannot pred {resource}",
             workers=workers,
             anonymous=anonymous,
