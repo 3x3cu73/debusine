@@ -38,20 +38,22 @@ except ImportError:
 import requests
 import responses
 
-from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts import LocalArtifact, Upload, WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianUpload,
     EmptyArtifactData,
 )
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
-from debusine.client.debusine import Debusine
+from debusine.client.debusine import Debusine, serialize_local_artifact
 from debusine.client.models import (
     ArtifactResponse,
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
     CreateWorkflowRequest,
+    FileRequest,
     FileResponse,
     FilesResponseType,
     LookupChildType,
@@ -79,6 +81,124 @@ from debusine.test.test_utils import (
     create_work_request_response,
     create_workflow_template_response,
 )
+
+
+class SerializeLocalArtifactTests(TestCase):
+    """Tests for ``serialize_local_artifact``."""
+
+    def setUp(self) -> None:
+        """Set up test."""  # noqa: D202
+
+        # Register a custom artifact category, taking care that it doesn't
+        # pollute other tests.
+        class TestArtifact(LocalArtifact[EmptyArtifactData]):
+            """Custom artifact for testing."""
+
+            _category = ArtifactCategory.TEST
+
+        def unregister_test_artifact() -> None:
+            del LocalArtifact._local_artifacts_category_to_class[
+                ArtifactCategory.TEST
+            ]
+
+        self.addCleanup(unregister_test_artifact)
+
+        self.category = TestArtifact._category
+        self.data = EmptyArtifactData()
+        self.files: dict[str, Path] = {}
+
+        self.local_artifact = TestArtifact(
+            category=self.category,
+            files=self.files,
+            data=self.data,
+        )
+
+    def test_structure(self) -> None:
+        """``serialize_local_artifact`` returns the expected dictionary."""
+        workspace = "workspace"
+        self.assertEqual(
+            serialize_local_artifact(self.local_artifact, workspace=workspace),
+            {
+                "category": self.category,
+                "data": self.data,
+                "expire_at": None,
+                "files": self.files,
+                "workspace": workspace,
+                "work_request": None,
+            },
+        )
+
+    def test_no_workspace(self) -> None:
+        """``serialize_local_artifact`` returns dictionary without workspace."""
+        self.assertNotIn(
+            "workspace",
+            serialize_local_artifact(self.local_artifact, workspace=None),
+        )
+
+    def test_validate_model_on_serialization(self) -> None:
+        """``serialize_local_artifact`` raises ValueError: invalid artifact."""
+        file = self.create_temporary_file(suffix=".changes")
+        artifact = Upload(
+            files={file.name: file},
+            category=Upload._category,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "amd64",
+                    "Files": [
+                        {"name": "hello_1.0_amd64.deb"},
+                    ],
+                },
+            ),
+        )
+
+        # Remove the only file. The "artifact" object will not validate
+        artifact.files.popitem()
+
+        with self.assertRaisesRegex(ValueError, "^Model validation failed:"):
+            serialize_local_artifact(artifact, workspace="System")
+
+    def test_with_work_request(self) -> None:
+        """``serialize_local_artifact`` includes ``work_request``."""
+        workspace = "workspace"
+        work_request = 5
+
+        serialized = serialize_local_artifact(
+            self.local_artifact, workspace=workspace, work_request=work_request
+        )
+
+        self.assertEqual(serialized["work_request"], work_request)
+
+    def test_remote_files(self) -> None:
+        """``serialize_local_artifact`` handles remote files."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+        tar_file = self.create_temporary_file(suffix=".tar.xz")
+        self.local_artifact.add_local_file(changes_file)
+        self.local_artifact.add_remote_file(
+            tar_file.name, FileRequest.create_from(tar_file)
+        )
+
+        serialized = serialize_local_artifact(
+            self.local_artifact, workspace=None
+        )
+
+        self.assertEqual(
+            serialized["files"],
+            {
+                file.name: FileRequest.create_from(file)
+                for file in (changes_file, tar_file)
+            },
+        )
+
+    def test_with_expire_at(self) -> None:
+        """``serialize_local_artifact`` includes ``expire_at``."""
+        expire_at = datetime.datetime.now() + datetime.timedelta(days=1)
+
+        serialized = serialize_local_artifact(
+            self.local_artifact, workspace="workspace", expire_at=expire_at
+        )
+
+        self.assertEqual(serialized["expire_at"], expire_at.isoformat())
 
 
 class DebusineTests(TestCase):
@@ -591,7 +711,8 @@ class DebusineTests(TestCase):
         assert responses.calls[0].request.body is not None
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
-            artifact_to_post.serialize_for_create_artifact(
+            serialize_local_artifact(
+                artifact_to_post,
                 workspace=workspace,
                 work_request=work_request,
                 expire_at=expire_at,

@@ -36,18 +36,21 @@ import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactData, CollectionCategory
 from debusine.assets import AssetCategory, BaseAssetDataModel
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
+    ArtifactCreateRequest,
     ArtifactResponse,
     AssetCreateRequest,
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
     CreateWorkflowRequest,
+    FileRequest,
+    FilesRequestType,
     LookupChildType,
     LookupMultipleRequest,
     LookupMultipleResponse,
@@ -79,6 +82,45 @@ class _MessageProcessor(Protocol):
     def __call__(
         self, *, msg_content: dict[str, Any]
     ) -> Coroutine[Any, Any, None] | None: ...
+
+
+def serialize_local_artifact(
+    artifact: LocalArtifact[Any],
+    *,
+    workspace: str | None,
+    work_request: int | None = None,
+    expire_at: datetime.datetime | None = None,
+) -> dict[str, Any]:
+    """Return dictionary to be used by the API to create an artifact."""
+    files: FilesRequestType = FilesRequestType({})
+    for artifact_path, local_path in artifact.files.items():
+        files[artifact_path] = FileRequest.create_from(local_path)
+    for artifact_path, file_request in artifact.remote_files.items():
+        files[artifact_path] = file_request
+
+    artifact.validate_model()
+
+    serialized = model_to_json_serializable_dict(
+        ArtifactCreateRequest(
+            workspace=workspace,
+            category=artifact.category,
+            files=files,
+            data=(
+                artifact.data.dict()
+                if isinstance(artifact.data, ArtifactData)
+                else artifact.data
+            ),
+            work_request=work_request,
+            expire_at=expire_at,
+        )
+    )
+
+    # If the workspace was not specified: do not send it to the API.
+    # The server will assign it.
+    if serialized["workspace"] is None:
+        del serialized["workspace"]
+
+    return serialized
 
 
 class Debusine:
@@ -308,7 +350,8 @@ class Debusine:
         return self._debusine_http_client.post(
             "/artifact/",
             ArtifactResponse,
-            data=artifact.serialize_for_create_artifact(
+            data=serialize_local_artifact(
+                artifact=artifact,
                 workspace=workspace,
                 work_request=work_request,
                 expire_at=expire_at,

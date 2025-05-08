@@ -11,7 +11,6 @@
 
 import json
 import re
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
@@ -46,6 +45,7 @@ from debusine.artifacts.local_artifact import (
     deb822dict_to_dict,
 )
 from debusine.assets import KeyPurpose
+from debusine.client.debusine import serialize_local_artifact
 from debusine.client.models import FileRequest, StrMaxLength255
 from debusine.test import TestCase
 
@@ -250,85 +250,6 @@ class LocalArtifactTests(TestCase):
         ):
             self.local_artifact.add_remote_file(file.name, file_request)
 
-    def test_serialize_for_create(self) -> None:
-        """serialize_for_create_artifact return the expected dictionary."""
-        workspace = "workspace"
-        self.assertEqual(
-            self.local_artifact.serialize_for_create_artifact(
-                workspace=workspace
-            ),
-            {
-                "category": self.category,
-                "data": self.data,
-                "expire_at": None,
-                "files": self.files,
-                "workspace": workspace,
-                "work_request": None,
-            },
-        )
-
-    def test_serialize_for_create_no_workspace(self) -> None:
-        """serialize_for_create_artifact return dictionary without workspace."""
-        self.assertNotIn(
-            "workspace",
-            self.local_artifact.serialize_for_create_artifact(workspace=None),
-        )
-
-    def test_validate_model_on_serialization(self) -> None:
-        """serialize_for_create_artifact raise ValueError: invalid artifact."""
-        file = self.create_temporary_file(suffix=".changes")
-        artifact = Upload(
-            files={file.name: file},
-            category=Upload._category,
-            data=data_models.DebianUpload(
-                type="dpkg",
-                changes_fields={
-                    "Architecture": "amd64",
-                    "Files": [
-                        {"name": "hello_1.0_amd64.deb"},
-                    ],
-                },
-            ),
-        )
-
-        # Remove the only file. The "artifact" object will not validate
-        artifact.files.popitem()
-
-        with self.assertRaisesRegex(ValueError, "^Model validation failed:"):
-            artifact.serialize_for_create_artifact(workspace="System")
-
-    def test_serialize_for_create_with_work_request(self) -> None:
-        """serialize_for_create_artifact include the work_request."""
-        workspace = "workspace"
-        work_request = 5
-
-        serialized = self.local_artifact.serialize_for_create_artifact(
-            workspace=workspace, work_request=work_request
-        )
-
-        self.assertEqual(serialized["work_request"], work_request)
-
-    def test_serialize_for_create_remote_files(self) -> None:
-        """serialize_for_create_artifact() handles remote files."""
-        changes_file = self.create_temporary_file(suffix=".changes")
-        tar_file = self.create_temporary_file(suffix=".tar.xz")
-        self.local_artifact.add_local_file(changes_file)
-        self.local_artifact.add_remote_file(
-            tar_file.name, FileRequest.create_from(tar_file)
-        )
-
-        serialized = self.local_artifact.serialize_for_create_artifact(
-            workspace=None
-        )
-
-        self.assertEqual(
-            serialized["files"],
-            {
-                file.name: FileRequest.create_from(file)
-                for file in (changes_file, tar_file)
-            },
-        )
-
     def test_validate_category(self) -> None:
         """Creating a new artifact validates its category."""
         self.assertRaisesRegex(
@@ -355,16 +276,6 @@ class LocalArtifactTests(TestCase):
             ValueError, f"Expected number of files: {expected} Actual: 0"
         ):
             LocalArtifact._validate_files_length(files, expected)
-
-    def test_serialize_for_create_with_expire_at(self) -> None:
-        """serialize_for_create_artifact include the expire_at."""
-        expire_at = datetime.now() + timedelta(days=1)
-
-        serialized = self.local_artifact.serialize_for_create_artifact(
-            workspace="workspac", expire_at=expire_at
-        )
-
-        self.assertEqual(serialized["expire_at"], expire_at.isoformat())
 
 
 class PackageBuildLogTests(TestCase):
@@ -452,7 +363,7 @@ class PackageBuildLogTests(TestCase):
 
         # No exception is raised
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some-workspace")
+            serialize_local_artifact(artifact, workspace="some-workspace")
         )
 
 
@@ -561,7 +472,7 @@ class UploadTests(TestCase):
         artifact = Upload.create(changes_file=changes)
 
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
     def test_files_no_contain_changes_raise_value_error(self) -> None:
@@ -741,11 +652,11 @@ class BinaryPackageTests(TestCase):
         self.write_deb_file(file)
         artifact = BinaryPackage.create(file=file)
 
-        # This is to verity that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
 
@@ -834,11 +745,11 @@ class BinaryPackagesTests(TestCase):
             files=[file],
         )
 
-        # This is to verify that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
 
@@ -868,11 +779,11 @@ class WorkRequestDebugLogsTests(TestCase):
         log_file_2 = self.create_temporary_file()
         artifact = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
-        # This is to verify that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
 
@@ -966,11 +877,11 @@ class SourcePackageTests(TestCase):
             files.append(dir_ / file["name"])
         package = SourcePackage.create(name=name, version=version, files=files)
 
-        # This is to verify that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            package.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(package, workspace="some workspace")
         )
 
 
@@ -1100,11 +1011,11 @@ class LintianTests(TestCase):
             lintian_output=output, analysis=analysis, summary=self.summary
         )
 
-        # This is to verify that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
 
@@ -1173,11 +1084,11 @@ class AutopkgtestArtifactTests(TestCase):
             directory, data_models.DebianAutopkgtest(**self.data_contents)
         )
 
-        # This is to verify that serialize_for_create_artifact() is
-        # not returning some object that might raise an exception on
-        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        # This is to verify that serialize_local_artifact() is not returning
+        # some object that might raise an exception on json.dumps, e.g. if
+        # it returned (as a value of the dictionary) a set().
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some workspace")
+            serialize_local_artifact(artifact, workspace="some workspace")
         )
 
 
@@ -1301,7 +1212,7 @@ class BlhcArtifactTests(TestCase):
 
         # No exception is raised
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some-workspace")
+            serialize_local_artifact(artifact, workspace="some-workspace")
         )
 
 
@@ -1359,7 +1270,7 @@ class DebDiffArtifactTests(TestCase):
 
         # No exception is raised
         json.dumps(
-            artifact.serialize_for_create_artifact(workspace="some-workspace")
+            serialize_local_artifact(artifact, workspace="some-workspace")
         )
 
 

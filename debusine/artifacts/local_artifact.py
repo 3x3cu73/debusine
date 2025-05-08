@@ -16,7 +16,6 @@ import abc
 import json
 import re
 from collections.abc import Iterable, Sequence
-from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
 from typing import Any, ClassVar, Generic, Self, TypeVar, cast, overload
@@ -32,12 +31,7 @@ import debusine.artifacts.models as data_models
 from debusine import utils
 from debusine.artifacts.artifact_utils import files_in_meta_file_match_files
 from debusine.assets import KeyPurpose
-from debusine.client.models import (
-    ArtifactCreateRequest,
-    FileRequest,
-    FilesRequestType,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import FileRequest
 from debusine.utils import extract_generic_type_arguments
 
 AD = TypeVar("AD", bound=data_models.ArtifactData)
@@ -215,44 +209,6 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
 
         if error is not None:
             raise ValueError(f"Model validation failed: {error}")
-
-    def serialize_for_create_artifact(
-        self,
-        *,
-        workspace: str | None,
-        work_request: int | None = None,
-        expire_at: datetime | None = None,
-    ) -> dict[str, Any]:
-        """Return dictionary to be used by the API to create an artifact."""
-        files: FilesRequestType = FilesRequestType({})
-        for artifact_path, local_path in self.files.items():
-            files[artifact_path] = FileRequest.create_from(local_path)
-        for artifact_path, file_request in self.remote_files.items():
-            files[artifact_path] = file_request
-
-        self.validate_model()
-
-        serialized = model_to_json_serializable_dict(
-            ArtifactCreateRequest(
-                workspace=workspace,
-                category=self.category,
-                files=files,
-                data=(
-                    self.data.dict()
-                    if isinstance(self.data, data_models.ArtifactData)
-                    else self.data
-                ),
-                work_request=work_request,
-                expire_at=expire_at,
-            )
-        )
-
-        # If the workspace was not specified: do not send it to the API.
-        # The server will assign it.
-        if serialized["workspace"] is None:
-            del serialized["workspace"]
-
-        return serialized
 
     @classmethod
     def _validate_files_length(
