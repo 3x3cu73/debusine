@@ -108,6 +108,7 @@ class WorkerTable(Table[Worker]):
         )
         for pk, name in (
             WorkerPool.objects.filter(worker__in=self.queryset)
+            .order_by("name")
             .distinct()
             .values_list("id", "name")
         ):
@@ -251,16 +252,22 @@ class WorkflowTable(Table[WorkRequest]):
     def init(self) -> None:
         """Add filter options based on database contents."""
         super().init()
-        for wt in WorkflowTemplate.objects.filter(
-            pk__in=self.queryset.values("workflow_template")
-        ).distinct():
+        for wt in (
+            WorkflowTemplate.objects.filter(
+                pk__in=self.queryset.values("workflow_template")
+            )
+            .order_by("name")
+            .distinct()
+        ):
             self.filters["workflow_templates"].add_option(
                 wt.name, wt.name, query=Q(workflow_template=wt)
             )
 
-        for user in User.objects.filter(
-            pk__in=self.queryset.values("created_by")
-        ).distinct():
+        for user in (
+            User.objects.filter(pk__in=self.queryset.values("created_by"))
+            .order_by("first_name", "last_name")
+            .distinct()
+        ):
             self.filters["started_by"].add_option(
                 user.username, user.get_full_name(), query=Q(created_by=user)
             )
