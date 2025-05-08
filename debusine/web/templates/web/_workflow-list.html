@@ -30,7 +30,12 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <a href="{{ workflow.get_absolute_url }}">#{{ workflow.id }}</a>
-                        Started at {{ workflow.started_at|date:"Y-m-d H:i" }} by <a href="{{ workflow.created_by.get_absolute_url }}">{{ workflow.created_by }}</a>
+                        Started at {{ workflow.started_at|date:"Y-m-d H:i" }}
+                        {% if workflow.created_by|has_perm:"can_display" %}
+                            by <a href="{{ workflow.created_by.get_absolute_url }}">{{ workflow.created_by }}</a>
+                        {% else %}
+                            by {{ workflow.created_by }}
+                        {% endif %}
                     </div>
                     <div>
                         {% if workflow.completed_at %}Completed at {{ workflow.completed_at|date:"Y-m-d H:i" }},{% endif %}
