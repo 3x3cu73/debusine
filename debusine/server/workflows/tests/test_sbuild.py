@@ -856,7 +856,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
-        source_artifact = self.playground.create_source_artifact()
+        source_artifact = self.playground.create_source_artifact(
+            architectures={"all"}
+        )
         self.playground.create_debian_environment(codename="experimental")
         wr = self.playground.create_workflow(
             task_name="sbuild",
@@ -865,7 +867,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     source_artifact=source_artifact.id,
                 ),
                 target_distribution="debian:experimental",
-                architectures=["amd64"],
+                arch_all_host_architecture="amd64",
+                architectures=["all"],
             ),
         )
         SbuildWorkflow(wr).populate()
