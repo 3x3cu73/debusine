@@ -4249,7 +4249,7 @@ class WorkflowTemplateTests(TestCase):
         # A worker token cannot in any case
         self.assertPermission(
             "can_run",
-            users=(None, AnonymousUser(), self.scenario.user),
+            users=[None],
             denied=[template],
             token=self.playground.create_worker_token(),
         )

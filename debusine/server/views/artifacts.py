@@ -372,7 +372,7 @@ class UploadFileView(BaseAPIView):
         try:
             artifact = (
                 Artifact.objects.in_current_scope()
-                .can_display(context.require_user())
+                .can_display(context.user)
                 .get(id=artifact_id)
             )
         except Artifact.DoesNotExist:
@@ -518,7 +518,7 @@ class ArtifactRelationsView(
                 )
             try:
                 Artifact.objects.in_current_scope().can_display(
-                    context.require_user()
+                    context.user
                 ).get(id=required_artifact_id)
             except Artifact.DoesNotExist:
                 raise DebusineAPIException(

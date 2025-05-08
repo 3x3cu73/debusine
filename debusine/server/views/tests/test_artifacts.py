@@ -1831,25 +1831,35 @@ class ArtifactRelationsViewTests(TestCase):
 
     def test_get_return_404_artifact_not_found(self) -> None:
         """Get relations for a non-existing artifact: return 404."""
-        artifact_id = 0
-        response = self.get_relations(artifact_id=artifact_id)
+        worker_token = self.playground.create_worker_token()
+        for token in (None, self.scenario.user_token, worker_token):
+            with self.subTest(token=token):
+                artifact_id = 0
+                response = self.get_relations(
+                    artifact_id=artifact_id, token=token
+                )
 
-        self.assertResponseProblem(
-            response,
-            f"Artifact {artifact_id} not found",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+                self.assertResponseProblem(
+                    response,
+                    f"Artifact {artifact_id} not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
     def test_get_return_404_target_artifact_not_found(self) -> None:
         """Get target relations for a non-existing artifact: return 404."""
-        artifact_id = 0
-        response = self.get_relations(target_artifact_id=artifact_id)
+        worker_token = self.playground.create_worker_token()
+        for token in (None, self.scenario.user_token, worker_token):
+            with self.subTest(token=token):
+                artifact_id = 0
+                response = self.get_relations(
+                    target_artifact_id=artifact_id, token=token
+                )
 
-        self.assertResponseProblem(
-            response,
-            f"Artifact {artifact_id} not found",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+                self.assertResponseProblem(
+                    response,
+                    f"Artifact {artifact_id} not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
     def test_get_return_400_mandatory_parameters_missing(self) -> None:
         """Get relations: fails because missing mandatory parameters."""
@@ -1887,43 +1897,52 @@ class ArtifactRelationsViewTests(TestCase):
                 type=ArtifactRelation.Relations.RELATES_TO,
             )
 
-        response = self.get_relations(
-            target_artifact_id=self.artifact_target.id
-        )
+        worker_token = self.playground.create_worker_token()
+        for token in (None, self.scenario.user_token, worker_token):
+            with self.subTest(token=token):
+                response = self.get_relations(
+                    target_artifact_id=self.artifact_target.id, token=token
+                )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(
-            len(response.json()), self.artifact_target.targeted_by.count()
-        )
+                assert isinstance(response, JSONResponseProtocol)
+                self.assertEqual(
+                    len(response.json()),
+                    self.artifact_target.targeted_by.count(),
+                )
 
-        for artifact_relation in response.json():
-            ArtifactRelation.objects.get(
-                artifact_id=artifact_relation["artifact"],
-                target_id=artifact_relation["target"],
-                type=artifact_relation["type"],
-            )
+                for artifact_relation in response.json():
+                    ArtifactRelation.objects.get(
+                        artifact_id=artifact_relation["artifact"],
+                        target_id=artifact_relation["target"],
+                        type=artifact_relation["type"],
+                    )
 
     def test_get_200_artifact_relations(self) -> None:
         """Get return artifact relations."""
         self.create_relations()
 
-        response = self.get_relations(artifact_id=self.artifact.id)
+        worker_token = self.playground.create_worker_token()
+        for token in (None, self.scenario.user_token, worker_token):
+            with self.subTest(token=token):
+                response = self.get_relations(
+                    artifact_id=self.artifact.id, token=token
+                )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(
-            len(response.json()), ArtifactRelation.objects.all().count()
-        )
+                assert isinstance(response, JSONResponseProtocol)
+                self.assertEqual(
+                    len(response.json()), ArtifactRelation.objects.all().count()
+                )
 
-        for artifact_relation in response.json():
-            ArtifactRelation.objects.get(
-                artifact_id=self.artifact.id,
-                target_id=artifact_relation["target"],
-                type=artifact_relation["type"],
-            )
+                for artifact_relation in response.json():
+                    ArtifactRelation.objects.get(
+                        artifact_id=self.artifact.id,
+                        target_id=artifact_relation["target"],
+                        type=artifact_relation["type"],
+                    )
 
     def test_get_honours_scope(self) -> None:
         """Getting relations looks up the artifact in the current scope."""
