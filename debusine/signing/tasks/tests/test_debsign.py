@@ -451,6 +451,9 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                                 / "cmd-output.log"
                             )
                         },
+                        content_types={
+                            "cmd-output.log": "text/plain; charset=utf-8"
+                        },
                     ),
                     workspace="System",
                     work_request=1,
@@ -535,6 +538,11 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     "execution.log": (
                         Path(debug_log_files_directory.name) / "execution.log"
                     ),
+                },
+                content_types={
+                    "stages.log": "text/plain; charset=utf-8",
+                    "cmd-output.log": "text/plain; charset=utf-8",
+                    "execution.log": "text/plain; charset=utf-8",
                 },
             ),
             workspace="System",

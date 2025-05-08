@@ -54,8 +54,109 @@ class FileUITests(TestCase):
         with override_settings(DEBUG=True):
             template.render({"widget": widget})
 
-    def test_from_file_in_artifact(self) -> None:
-        """Test from_file_in_artifact."""
+    def test_from_file_in_artifact_explicit_content_type(self) -> None:
+        """Test from_file_in_artifact with explicit content-types."""
+
+        class SubTest(NamedTuple):
+            """Define a subtest."""
+
+            filename: str
+            db_content_type: str
+            widget_class: type[FileWidget]
+            rendered_content_type: str
+            size: int = 1024
+
+        sub_tests = [
+            SubTest(
+                "build.changes",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "file.log",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "file.txt",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "hello.build",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "hello.buildinfo",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "file.sources",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "readme.md",
+                "text/markdown; charset=utf-8",
+                files.TextFileWidget,
+                "text/markdown; charset=utf-8",
+            ),
+            SubTest(
+                "log",
+                "text/plain; charset=utf-8",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "file.js", "text/javascript", files.TextFileWidget, "text/plain"
+            ),
+            SubTest(
+                "a.out",
+                "application/octet-stream",
+                files.BinaryFileWidget,
+                "application/octet-stream",
+            ),
+            SubTest(
+                "big.bin",
+                "application/octet-stream",
+                files.TooBigFileWidget,
+                "application/octet-stream",
+                2**32,
+            ),
+            SubTest(
+                "image.png",
+                "application/png",
+                files.BinaryFileWidget,
+                "application/octet-stream",
+            ),
+        ]
+
+        for sub_test in sub_tests:
+            with self.subTest(sub_test.filename):
+                with context.disable_permission_checks():
+                    artifact, _ = self.playground.create_artifact(
+                        paths={sub_test.filename: b"test"}, create_files=True
+                    )
+                file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+                file_in_artifact.content_type = sub_test.db_content_type
+                file_in_artifact.file.size = sub_test.size
+                fileui = FileUI.from_file_in_artifact(file_in_artifact)
+                self.assertEqual(
+                    fileui.content_type, sub_test.rendered_content_type
+                )
+                self.assertEqual(fileui.widget_class, sub_test.widget_class)
+                self.assertRenders(fileui, file_in_artifact)
+
+    def test_from_file_in_artifact_guess_from_file_name(self) -> None:
+        """Test from_file_in_artifact, guessing based on the file name."""
 
         class SubTest(NamedTuple):
             """Define a subtest."""

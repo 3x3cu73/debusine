@@ -53,6 +53,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     # Keys are paths in the artifact. Values are FileRequests for files that do
     # not exist locally but can be expected to already exist on the server.
     remote_files: dict[str, FileRequest] = pydantic.Field(default_factory=dict)
+    # Keys are paths in the artifact. Values are MIME types, suitable for
+    # Content-Type headers.
+    content_types: dict[str, str] = pydantic.Field(default_factory=dict)
     #: Artifact data
     data: AD
     # TODO: it would be great to not have to redefine data in subclasses, but
@@ -138,6 +141,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         *,
         artifact_base_dir: Path | None = None,
         override_name: str | None = None,
+        content_type: str | None = None,
     ) -> None:
         """
         Add a local file in the artifact.
@@ -153,6 +157,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
            artifact_base_dir=/tmp/artifact
            Path of this file in the artifact: dir1/file1
         :param override_name: if not None: use it instead of file.name
+        :param content_type: if not None: record this as the
+          ``Content-Type`` to be used when serving the file, rather than
+          guessing
         :raises ValueError: artifact_base_dir is not absolute or is not
           a directory; file does not exist; the path in the artifact already
           had a file.
@@ -186,6 +193,8 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
 
         self._check_existing_file(path_in_artifact, file_absolute)
         self.files[path_in_artifact] = file_absolute
+        if content_type is not None:
+            self.content_types[path_in_artifact] = content_type
 
     def add_remote_file(
         self, path_in_artifact: str, file_request: FileRequest
@@ -267,7 +276,9 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
         artifact = cls(category=cls._category)
 
         for file in files:
-            artifact.add_local_file(file)
+            artifact.add_local_file(
+                file, content_type="text/plain; charset=utf-8"
+            )
 
         return artifact
 
@@ -306,7 +317,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
             ),
         )
 
-        artifact.add_local_file(file)
+        artifact.add_local_file(file, content_type="text/plain; charset=utf-8")
 
         return artifact
 
@@ -392,7 +403,9 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
 
         artifact = cls.construct(category=cls._category, data=data)
 
-        artifact.add_local_file(changes_file)
+        artifact.add_local_file(
+            changes_file, content_type="text/plain; charset=utf-8"
+        )
 
         # Add any files referenced by .changes (excluding the exclude_files)
         base_directory = changes_file.parent
@@ -824,7 +837,14 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
         )
         artifact = cls(category=cls._category, data=data)
         for file in files:
-            artifact.add_local_file(file, artifact_base_dir=base_dir)
+            artifact.add_local_file(
+                file,
+                artifact_base_dir=base_dir,
+                # The content-type here doesn't matter, but we don't want to
+                # involve libmagic in a potentially-sensitive signing
+                # workflow.
+                content_type="application/octet-stream",
+            )
         return artifact
 
     @pydantic.validator("files")
@@ -862,7 +882,14 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
         )
         artifact = cls(category=cls._category, data=data)
         for file in files:
-            artifact.add_local_file(file, artifact_base_dir=base_dir)
+            artifact.add_local_file(
+                file,
+                artifact_base_dir=base_dir,
+                # The content-type here doesn't matter, but we don't want to
+                # involve libmagic in a potentially-sensitive signing
+                # workflow.
+                content_type="application/octet-stream",
+            )
         return artifact
 
 

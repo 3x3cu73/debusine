@@ -139,9 +139,13 @@ class FileRequest(StrictBaseModel):
     size: int = pydantic.Field(ge=0)
     checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
+    #: A media type, suitable for an HTTP ``Content-Type`` header.
+    content_type: str | None = None
 
     @staticmethod
-    def create_from(path: Path) -> "FileRequest":
+    def create_from(
+        path: Path, *, content_type: str | None = None
+    ) -> "FileRequest":
         """Return a FileRequest for the file path."""
         return FileRequest(
             size=path.stat().st_size,
@@ -151,6 +155,7 @@ class FileRequest(StrictBaseModel):
                 )
             },
             type="file",
+            content_type=content_type,
         )
 
 
@@ -161,6 +166,7 @@ class FileResponse(StrictBaseModel):
     checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
     url: pydantic.AnyUrl
+    content_type: str | None = None
 
 
 FilesRequestType = NewType("FilesRequestType", dict[str, FileRequest])

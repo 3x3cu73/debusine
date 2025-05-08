@@ -46,6 +46,7 @@ Build-Depends:
  python3-jsonpath-rw <!nodoc>,
  python3-jwcrypto <!nocheck>,
  python3-lxml <!nocheck>,
+ python3-magic <!nocheck> <!nodoc>,
  python3-nacl <!nocheck>,
  python3-packaging <!nocheck>,
  python3-paramiko <!nocheck>,

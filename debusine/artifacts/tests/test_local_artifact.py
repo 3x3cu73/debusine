@@ -312,10 +312,14 @@ class PackageBuildLogTests(TestCase):
             source=source, version=version, filename="log.build"
         )
         expected_files = {self.build_filename: self.build_file}
+        expected_content_types = {
+            self.build_filename: "text/plain; charset=utf-8"
+        }
 
         expected = PackageBuildLog(
             category=PackageBuildLog._category,
             files=expected_files,
+            content_types=expected_content_types,
             data=expected_data,
         )
         self.assertEqual(artifact, expected)
@@ -402,11 +406,13 @@ class UploadTests(TestCase):
             dsc.name: dsc,
             deb.name: deb,
         }
+        content_types = {changes_filename: "text/plain; charset=utf-8"}
         data = data_models.DebianUpload(changes_fields=changes, type="dpkg")
 
         expected = Upload(
             category=Upload._category,
             files=files,
+            content_types=content_types,
             data=data,
         )
 
@@ -453,6 +459,7 @@ class UploadTests(TestCase):
             category=Upload._category,
             files={changes_file.name: changes_file, dsc.name: dsc},
             remote_files={deb.name: FileRequest.create_from(deb)},
+            content_types={changes_file.name: "text/plain; charset=utf-8"},
             data=data_models.DebianUpload(changes_fields=changes, type="dpkg"),
         )
         deb.unlink()
@@ -765,11 +772,15 @@ class WorkRequestDebugLogsTests(TestCase):
         expected = WorkRequestDebugLogs(
             category=WorkRequestDebugLogs._category,
             data=data_models.EmptyArtifactData(),
+            files={
+                log_file_1.name: log_file_1,
+                log_file_2.name: log_file_2,
+            },
+            content_types={
+                log_file_1.name: "text/plain; charset=utf-8",
+                log_file_2.name: "text/plain; charset=utf-8",
+            },
         )
-        expected.files = {
-            log_file_1.name: log_file_1,
-            log_file_2.name: log_file_2,
-        }
 
         self.assertEqual(artifact, expected)
 
@@ -1403,6 +1414,10 @@ class SigningInputArtifactTests(TestCase):
             artifact.data, {"trusted_certs": None, "binary_package_name": None}
         )
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
+        self.assertEqual(
+            artifact.content_types,
+            {"package/dir/file": "application/octet-stream"},
+        )
 
     def test_create_trusted_certs(self) -> None:
         """Create a SigningInputArtifact with trusted_certs."""
@@ -1430,6 +1445,13 @@ class SigningInputArtifactTests(TestCase):
                 "package/another-dir/another-file": unsigned_2,
             },
         )
+        self.assertEqual(
+            artifact.content_types,
+            {
+                "package/dir/file": "application/octet-stream",
+                "package/another-dir/another-file": "application/octet-stream",
+            },
+        )
 
     def test_create_binary_package_name(self) -> None:
         """Create a valid SigningInputArtifact with a binary package name."""
@@ -1448,6 +1470,10 @@ class SigningInputArtifactTests(TestCase):
             {"trusted_certs": None, "binary_package_name": "hello"},
         )
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
+        self.assertEqual(
+            artifact.content_types,
+            {"package/dir/file": "application/octet-stream"},
+        )
 
     def test_create_no_files(self) -> None:
         """A SigningInputArtifact must have at least one file."""
@@ -1491,6 +1517,10 @@ class SigningOutputArtifactTests(TestCase):
             },
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
+        self.assertEqual(
+            artifact.content_types,
+            {"package/dir/file.sig": "application/octet-stream"},
+        )
 
     def test_create_binary_package_name(self) -> None:
         """Create a valid SigningOutputArtifact with a binary package name."""
@@ -1522,6 +1552,10 @@ class SigningOutputArtifactTests(TestCase):
             },
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
+        self.assertEqual(
+            artifact.content_types,
+            {"package/dir/file.sig": "application/octet-stream"},
+        )
 
 
 class RepositoryIndexTests(TestCase):

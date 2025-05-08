@@ -108,7 +108,11 @@ class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
         )
 
         file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, file=fileobj, path=path, complete=False
+            artifact=artifact,
+            file=fileobj,
+            path=path,
+            complete=False,
+            content_type=file_deserialized.get("content_type"),
         )
 
         if created or artifact.workspace.file_needs_upload(fileobj):

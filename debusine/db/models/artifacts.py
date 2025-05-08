@@ -208,7 +208,11 @@ class ArtifactManager(models.Manager["Artifact"]):
             file_backend = workspace.scope.upload_file_backend(file)
             file_backend.add_file(local_path, fileobj=file)
             FileInArtifact.objects.create(
-                artifact=artifact, path=artifact_path, file=file, complete=True
+                artifact=artifact,
+                path=artifact_path,
+                file=file,
+                complete=True,
+                content_type=local_artifact.content_types.get(artifact_path),
             )
 
         return artifact
@@ -368,6 +372,7 @@ class FileInArtifact(models.Model):
     # added.  (debusine.debian.net only had a single workspace at the time
     # of this migration, so that's not a problem there.)
     complete = models.BooleanField(default=False)
+    content_type = models.CharField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         constraints = [

@@ -502,6 +502,16 @@ class ArtifactSerializerResponseTests(TestCase):
         files = {}
 
         for file_name, file_content in self.files.items():
+            if file_name == "README.txt":
+                content_type = "text/plain; charset=utf-8"
+                file_in_artifact = self.artifact.fileinartifact_set.get(
+                    path=file_name
+                )
+                file_in_artifact.content_type = content_type
+                file_in_artifact.save()
+            else:
+                content_type = None
+
             checksums = {
                 File.current_hash_algorithm: _calculate_hash_from_data(
                     file_content
@@ -520,6 +530,7 @@ class ArtifactSerializerResponseTests(TestCase):
                 "checksums": checksums,
                 "type": "file",
                 "url": f"http://{host}{path}",
+                "content_type": content_type,
             }
 
         self.assertEqual(

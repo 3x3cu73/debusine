@@ -889,6 +889,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     SigningOutputArtifact(
                         category=SigningOutputArtifact._category,
                         files={"image.sig": uploaded_paths[0]},
+                        content_types={"image.sig": "application/octet-stream"},
                         data=DebusineSigningOutput(
                             purpose=KeyPurpose.UEFI,
                             fingerprint=key.fingerprint,
@@ -906,6 +907,9 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     SigningOutputArtifact(
                         category=SigningOutputArtifact._category,
                         files={"image2.sig": uploaded_paths[1]},
+                        content_types={
+                            "image2.sig": "application/octet-stream"
+                        },
                         data=DebusineSigningOutput(
                             purpose=KeyPurpose.UEFI,
                             fingerprint=key.fingerprint,
@@ -928,6 +932,9 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                                 Path(debug_log_files_directory.name)
                                 / "cmd-output.log"
                             )
+                        },
+                        content_types={
+                            "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
                     workspace="System",
@@ -1055,6 +1062,9 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     SigningOutputArtifact(
                         category=SigningOutputArtifact._category,
                         files={"foo.changes.sig": uploaded_paths[0]},
+                        content_types={
+                            "foo.changes.sig": "application/octet-stream"
+                        },
                         data=DebusineSigningOutput(
                             purpose=KeyPurpose.OPENPGP,
                             fingerprint=key.fingerprint,
@@ -1078,6 +1088,9 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                                 Path(debug_log_files_directory.name)
                                 / "cmd-output.log"
                             )
+                        },
+                        content_types={
+                            "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
                     workspace="System",

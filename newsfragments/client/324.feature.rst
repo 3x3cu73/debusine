@@ -1,0 +1,1 @@
+Guess content-type of files when uploading them to the server.

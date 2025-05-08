@@ -26,11 +26,12 @@ import subprocess
 import tempfile
 import urllib
 from collections.abc import Coroutine, Iterable
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
 
 import aiohttp
+import magic
 import requests
 import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
@@ -94,7 +95,35 @@ def serialize_local_artifact(
     """Return dictionary to be used by the API to create an artifact."""
     files: FilesRequestType = FilesRequestType({})
     for artifact_path, local_path in artifact.files.items():
-        files[artifact_path] = FileRequest.create_from(local_path)
+        content_type = artifact.content_types.get(artifact_path)
+        if content_type is None:
+            match PurePath(artifact_path).suffix:
+                case ".buildinfo" | ".dsc" | ".changes":
+                    # Policy requires these to be UTF-8.
+                    content_type = "text/plain; charset=utf-8"
+                case ".md":
+                    # libmagic guesses this as text/plain.
+                    content_type = "text/markdown; charset=utf-8"
+                case _:
+                    # Try to automatically detect a suitable Content-Type.
+                    # Note that for the moment we deliberately don't look at
+                    # the content of compressed files, since as a general
+                    # rule we don't want browsers to automatically
+                    # uncompress them.
+                    #
+                    # We run Content-Type detection on the client so that
+                    # the server doesn't need to run possibly
+                    # security-sensitive parsing/guessing code, but we also
+                    # don't want to give the client entirely free rein since
+                    # some Content-Types could be used to attack browsers.
+                    # The server therefore squashes Content-Types that it
+                    # doesn't know to be safe; see debusine.web.views.files.
+                    content_type = magic.Magic(
+                        mime=True, mime_encoding=True
+                    ).from_file(local_path)
+        files[artifact_path] = FileRequest.create_from(
+            local_path, content_type=content_type
+        )
     for artifact_path, file_request in artifact.remote_files.items():
         files[artifact_path] = file_request
 

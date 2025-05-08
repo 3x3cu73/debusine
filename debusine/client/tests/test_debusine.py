@@ -105,12 +105,9 @@ class SerializeLocalArtifactTests(TestCase):
 
         self.category = TestArtifact._category
         self.data = EmptyArtifactData()
-        self.files: dict[str, Path] = {}
 
         self.local_artifact = TestArtifact(
-            category=self.category,
-            files=self.files,
-            data=self.data,
+            category=self.category, data=self.data
         )
 
     def test_structure(self) -> None:
@@ -122,9 +119,65 @@ class SerializeLocalArtifactTests(TestCase):
                 "category": self.category,
                 "data": self.data,
                 "expire_at": None,
-                "files": self.files,
+                "files": {},
                 "workspace": workspace,
                 "work_request": None,
+            },
+        )
+
+    def test_guesses_content_type(self) -> None:
+        """``serialize_local_artifact`` can guess Content-Type."""
+        expected_files: list[tuple[Path, str]] = []
+        for suffix, content_type in (
+            (".buildinfo", "text/plain; charset=utf-8"),
+            (".dsc", "text/plain; charset=utf-8"),
+            (".changes", "text/plain; charset=utf-8"),
+            (".md", "text/markdown; charset=utf-8"),
+        ):
+            file = self.create_temporary_file(suffix=suffix)
+            self.local_artifact.add_local_file(file)
+            expected_files.append((file, content_type))
+        for contents, content_type in (
+            (b"text\n", "text/plain; charset=us-ascii"),
+            (
+                Path(__file__).read_bytes(),
+                "text/x-script.python; charset=utf-8",
+            ),
+            (b"\0\1\2\3\4\5\6\7", "application/octet-stream; charset=binary"),
+        ):
+            file = self.create_temporary_file(contents=contents)
+            self.local_artifact.add_local_file(file)
+            expected_files.append((file, content_type))
+
+        serialized = serialize_local_artifact(
+            self.local_artifact, workspace=None
+        )
+
+        self.assertEqual(
+            serialized["files"],
+            {
+                file.name: FileRequest.create_from(
+                    file, content_type=content_type
+                )
+                for file, content_type in expected_files
+            },
+        )
+
+    def test_set_content_type(self) -> None:
+        """``serialize_local_artifact`` accepts an explicit Content-Type."""
+        file = self.create_temporary_file()
+        self.local_artifact.add_local_file(file, content_type="text/x-foo")
+
+        serialized = serialize_local_artifact(
+            self.local_artifact, workspace=None
+        )
+
+        self.assertEqual(
+            serialized["files"],
+            {
+                file.name: FileRequest.create_from(
+                    file, content_type="text/x-foo"
+                )
             },
         )
 
@@ -185,8 +238,13 @@ class SerializeLocalArtifactTests(TestCase):
         self.assertEqual(
             serialized["files"],
             {
-                file.name: FileRequest.create_from(file)
-                for file in (changes_file, tar_file)
+                file.name: FileRequest.create_from(
+                    file, content_type=content_type
+                )
+                for file, content_type in (
+                    (changes_file, "text/plain; charset=utf-8"),
+                    (tar_file, None),
+                )
             },
         )
 
