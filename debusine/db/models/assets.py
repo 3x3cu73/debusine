@@ -222,7 +222,7 @@ class Asset(models.Model):
         return any(
             r.implies(Workspace.Roles.OWNER)
             for r in Workspace.Roles.from_iterable(
-                self.workspace.scope.get_roles(user)
+                self.workspace.scope.get_group_roles(user)
             )
         )
 

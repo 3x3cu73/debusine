@@ -544,8 +544,7 @@ class Playground(ArtifactPlayground):
             "workspace": workspace,
         }
         if "created_by" not in kwargs:
-            token = self.create_user_token()
-            defaults["created_by"] = token.user
+            defaults["created_by"] = self.get_default_user()
         if expired:
             defaults.update(
                 created_at=timezone.now() - timedelta(days=365),

@@ -56,6 +56,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.work_requests import (
     CannotAbort,
@@ -275,6 +276,30 @@ class WorkRequestManagerTests(TestCase):
     """Tests for WorkRequestManager."""
 
     scenario = scenarios.DefaultContext()
+
+    def assertRoleAnnotations(
+        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
+    ) -> None:
+        """
+        Ensure the roles computed by the database match the expected set.
+
+        :param expected: a dict in the form ``{pk: {role: bool}}``
+        """
+        by_pk: dict[int, dict[str, bool]] = {}
+        for work_request in WorkRequest.objects.with_role_annotations(user):
+            has_roles: dict[str, bool] = {}
+            for role in WorkRequest.Roles:
+                has_roles[role] = getattr(work_request, f"is_{role}")
+            by_pk[work_request.pk] = has_roles
+
+            roles_for: str = getattr(work_request, "roles_for")
+            if user is None or not user.is_authenticated:
+                self.assertEqual(roles_for, "")
+            else:
+                self.assertEqual(roles_for, str(user.pk))
+
+        self.maxDiff = None
+        self.assertEqual(by_pk, expected)
 
     def test_create_workflow(self) -> None:
         """Workflows are created correctly."""
@@ -792,6 +817,113 @@ class WorkRequestManagerTests(TestCase):
             ContextConsistencyError, "workspace is not set"
         ):
             WorkRequest.objects.in_current_workspace()
+
+    def test_with_role_annotations_anonymous(self) -> None:
+        ws_public = self.scenario.workspace
+        ws_private = self.playground.create_workspace(name="private")
+        public = self.playground.create_work_request(workspace=ws_public)
+        private = self.playground.create_work_request(workspace=ws_private)
+
+        self.assertRoleAnnotations(
+            AnonymousUser(),
+            {
+                public.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                private.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.VIEWER: False,
+                },
+            },
+        )
+
+    def test_with_role_annotations(self) -> None:
+        other = self.playground.create_user("other")
+
+        ws_public = self.scenario.workspace
+        ws_private = self.playground.create_workspace(name="private")
+        ws_contributed = self.playground.create_workspace(name="contributed")
+        self.playground.create_group_role(
+            ws_contributed,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+        ws_owned = self.playground.create_workspace(name="owned")
+        self.playground.create_group_role(
+            ws_owned, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+
+        created_public = self.playground.create_work_request(
+            workspace=ws_public
+        )
+        other_public = self.playground.create_work_request(
+            workspace=ws_public, created_by=other
+        )
+        created_private = self.playground.create_work_request(
+            workspace=ws_private
+        )
+        other_private = self.playground.create_work_request(
+            workspace=ws_private, created_by=other
+        )
+        created_contributed = self.playground.create_work_request(
+            workspace=ws_contributed
+        )
+        other_contributed = self.playground.create_work_request(
+            workspace=ws_contributed, created_by=other
+        )
+        created_owned = self.playground.create_work_request(workspace=ws_owned)
+        other_owned = self.playground.create_work_request(
+            workspace=ws_owned, created_by=other
+        )
+
+        self.assertRoleAnnotations(
+            self.scenario.user,
+            {
+                created_public.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                other_public.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                created_private.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.VIEWER: False,
+                },
+                other_private.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.VIEWER: False,
+                },
+                created_contributed.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                other_contributed.pk: {
+                    WorkRequest.Roles.OWNER: False,
+                    WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                created_owned.pk: {
+                    WorkRequest.Roles.OWNER: True,
+                    WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+                other_owned.pk: {
+                    WorkRequest.Roles.OWNER: True,
+                    WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.VIEWER: True,
+                },
+            },
+        )
 
 
 class WorkRequestTests(TestCase):
@@ -2238,6 +2370,118 @@ class WorkRequestTests(TestCase):
         )
         task = Noop({})
         self.assertEqual(wr.get_label(task), "noop")
+
+    def test_get_roles(self) -> None:
+        other = self.playground.create_user("other")
+
+        workspaces: dict[str, Workspace] = {
+            "public": self.scenario.workspace,
+            "private": self.playground.create_workspace(name="private"),
+            "contributed": self.playground.create_workspace(name="contributed"),
+            "owned": self.playground.create_workspace(name="owned"),
+        }
+        self.playground.create_group_role(
+            workspaces["contributed"],
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+        self.playground.create_group_role(
+            workspaces["owned"],
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
+        )
+
+        work_requests: dict[str, WorkRequest] = {}
+        for ws_name, ws in workspaces.items():
+            work_requests[f"created_{ws_name}"] = (
+                self.playground.create_work_request(
+                    workspace=ws, created_by=self.scenario.user
+                )
+            )
+            work_requests[f"other_{ws_name}"] = (
+                self.playground.create_work_request(
+                    workspace=ws, created_by=other
+                )
+            )
+
+        expected: dict[str, list[WorkRequestRoles]] = {
+            "created_public": [
+                WorkRequest.Roles.CREATOR,
+                WorkRequest.Roles.VIEWER,
+            ],
+            "other_public": [WorkRequest.Roles.VIEWER],
+            "created_private": [WorkRequest.Roles.CREATOR],
+            "other_private": [],
+            "created_contributed": [
+                WorkRequest.Roles.CREATOR,
+                WorkRequest.Roles.VIEWER,
+            ],
+            "other_contributed": [WorkRequest.Roles.VIEWER],
+            "created_owned": [WorkRequest.Roles.OWNER],
+            "other_owned": [WorkRequest.Roles.OWNER],
+        }
+
+        base_queryset = WorkRequest.objects.filter(
+            pk__in=[ws.pk for ws in work_requests.values()]
+        ).select_related("workspace", "created_by")
+        names_by_pk = {wr.pk: name for name, wr in work_requests.items()}
+        for name, queryset, num_queries in (
+            (
+                "plain",
+                base_queryset,
+                {
+                    "created_public": 1,
+                    "other_public": 2,
+                    "created_private": 2,
+                    "other_private": 3,
+                    "created_contributed": 2,
+                    "other_contributed": 3,
+                    "created_owned": 2,
+                    "other_owned": 3,
+                },
+            ),
+            (
+                "annotated",
+                base_queryset.with_role_annotations(self.scenario.user),
+                {
+                    "created_public": 0,
+                    "other_public": 0,
+                    "created_private": 0,
+                    "other_private": 0,
+                    "created_contributed": 0,
+                    "other_contributed": 0,
+                    "created_owned": 0,
+                    "other_owned": 0,
+                },
+            ),
+            (
+                "annotated_anonymous",
+                base_queryset.with_role_annotations(AnonymousUser()),
+                {
+                    "created_public": 1,
+                    "other_public": 2,
+                    "created_private": 2,
+                    "other_private": 3,
+                    "created_contributed": 2,
+                    "other_contributed": 3,
+                    "created_owned": 2,
+                    "other_owned": 3,
+                },
+            ),
+        ):
+            with self.subTest(queryset=name):
+                actual: dict[str, frozenset[WorkRequestRoles]] = {}
+                for wr in queryset:
+                    wr_name = names_by_pk[wr.pk]
+                    with (
+                        self.subTest(work_request=wr_name),
+                        self.assertNumQueries(num_queries[wr_name]),
+                    ):
+                        actual[wr_name] = wr.get_roles(self.scenario.user)
+
+                self.assertEqual(
+                    actual, {k: frozenset(v) for k, v in expected.items()}
+                )
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""

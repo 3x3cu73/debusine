@@ -29,7 +29,16 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
-from django.db.models import F, Max, Q, QuerySet, UniqueConstraint, Value
+from django.db.models import (
+    Exists,
+    F,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+    UniqueConstraint,
+    Value,
+)
 from django.db.models.functions import Greatest
 from django.urls import reverse
 
@@ -172,6 +181,34 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             expiration_time=F("expiration_delay")
             + Greatest("created_at", Max("workrequest__completed_at"))
         )
+
+    def with_role_annotations(self, user: PermissionUser) -> Self:
+        """
+        Annotate the queryset with a bool for each role, with its presence.
+
+        The returned annotations are in the form ``"is_{role}"`` and are True
+        if the user has the given role on the annotated resource.
+
+        A further ``roles_for`` annotation marks the stringified public key of
+        the user used to compute annotations, or the empty string if the
+        annotations are for the anonymous user.
+        """
+        queryset = self.annotate(
+            roles_for=Value(
+                str(user.pk) if user and user.is_authenticated else ""
+            )
+        )
+        for role in WorkspaceRoles:
+            queryset = queryset.annotate(
+                **{
+                    f"is_{role}": Exists(
+                        Workspace.objects.filter(pk=OuterRef("pk")).with_role(
+                            user, role
+                        )
+                    )
+                }
+            )
+        return queryset
 
     def with_role(self, user: PermissionUser, role: WorkspaceRoles) -> Self:
         """Keep only resources where the user has the given role."""
@@ -441,7 +478,7 @@ class Workspace(models.Model):
                 # Use cached version if available
                 _workspace_roles.update(user_roles)
             else:
-                _workspace_roles.update(self.get_roles(user))
+                _workspace_roles.update(self.get_group_roles(user))
 
             workspace_roles = Workspace.Roles.from_iterable(_workspace_roles)
 
@@ -534,11 +571,11 @@ class Workspace(models.Model):
         )
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
-    def get_roles(
-        self, user: Union["User", "AnonymousUser"]
+    def get_group_roles(
+        self, user: PermissionUser
     ) -> QuerySet["WorkspaceRole", str]:
         """Get the roles of the user on this workspace."""
-        if not user.is_authenticated:
+        if not user or not user.is_authenticated:
             return WorkspaceRole.objects.none().values_list("role", flat=True)
         else:
             return (
@@ -546,6 +583,37 @@ class Workspace(models.Model):
                 .values_list("role", flat=True)
                 .distinct()
             )
+
+    def get_roles(self, user: PermissionUser) -> frozenset[WorkspaceRoles]:
+        """
+        Get the effective roles of the user on this workspace.
+
+        If you invoke this method on each result of a whole queryset, you
+        should annotate the queryset using ``with_role_annotations`` to greatly
+        reduce the number of queries.
+        """
+        roles: list[WorkspaceRoles] = []
+        if ((roles_for := getattr(self, "roles_for", None)) is not None) and (
+            (
+                roles_for
+                and user
+                and user.is_authenticated
+                and int(roles_for) == user.pk
+            )
+            # with_role_annotations uses the empty string to indicate that the
+            # annotations are computed for the anonymous user
+            or (roles_for == "" and (not user or not user.is_authenticated))
+        ):
+            # Use roles from annotations
+            for role in WorkspaceRoles:
+                if getattr(self, f"is_{role}", False):
+                    roles.append(role)
+        else:
+            # Fall back on querying each role
+            for role in WorkspaceRoles:
+                if self.has_role(user, role):
+                    roles.append(role)
+        return WorkspaceRoles.from_iterable(roles)
 
     @property
     def expire_at(self) -> datetime | None:

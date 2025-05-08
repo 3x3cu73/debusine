@@ -208,7 +208,9 @@ class Scope(models.Model):
         return Scope.objects.with_role(user, role).filter(pk=self.pk).exists()
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
-    def get_roles(self, user: PermissionUser) -> QuerySet["ScopeRole", str]:
+    def get_group_roles(
+        self, user: PermissionUser
+    ) -> QuerySet["ScopeRole", str]:
         """Get the roles of the user on this scope."""
         if not user or not user.is_authenticated:
             return ScopeRole.objects.none().values_list("role", flat=True)

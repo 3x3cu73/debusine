@@ -195,7 +195,7 @@ class Context:
 
         self._user.set(new_user)
         self._scope_roles.set(
-            ScopeRoles.from_iterable(scope.get_roles(new_user))
+            ScopeRoles.from_iterable(scope.get_group_roles(new_user))
         )
 
     @property

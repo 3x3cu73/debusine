@@ -51,6 +51,7 @@ from django.db.models import (
     Q,
     QuerySet,
     UniqueConstraint,
+    Value,
 )
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
@@ -401,6 +402,34 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     def in_current_workspace(self) -> Self:
         """Filter to work requests in the current workspace."""
         return self.filter(workspace=context.require_workspace())
+
+    def with_role_annotations(self, user: PermissionUser) -> Self:
+        """
+        Annotate the queryset with a bool for each role, with its presence.
+
+        The returned annotations are in the form ``"is_{role}"`` and are True
+        if the user has the given role on the annotated resource.
+
+        A further ``roles_for`` annotation marks the stringified public key of
+        the user used to compute annotations, or the empty string if the
+        annotations are for the anonymous user.
+        """
+        queryset = self.annotate(
+            roles_for=Value(
+                str(user.pk) if user and user.is_authenticated else ""
+            )
+        )
+        for role in WorkRequestRoles:
+            queryset = queryset.annotate(
+                **{
+                    f"is_{role}": Exists(
+                        WorkRequest.objects.filter(pk=OuterRef("pk")).with_role(
+                            user, role
+                        )
+                    )
+                }
+            )
+        return queryset
 
     def with_role(self, user: PermissionUser, role: WorkRequestRoles) -> Self:
         """Keep only resources where the user has the given role."""
@@ -1008,6 +1037,35 @@ class WorkRequest(models.Model):
             .filter(pk=self.pk)
             .exists()
         )
+
+    def get_roles(self, user: PermissionUser) -> frozenset[WorkRequestRoles]:
+        """
+        Get the effective roles of the user on this workspace.
+
+        If you invoke this method on a whole queryset, you greatly reduce the
+        number of queries by annotating the queryset using
+        ``with_role_annotations``.
+        """
+        roles: list[WorkRequestRoles] = []
+        if ((roles_for := getattr(self, "roles_for", None)) is not None) and (
+            (
+                roles_for
+                and user
+                and user.is_authenticated
+                and int(roles_for) == user.pk
+            )
+            or (not roles_for and (not user or not user.is_authenticated))
+        ):
+            # Use roles from annotations
+            for role in WorkRequestRoles:
+                if getattr(self, f"is_{role}", False):
+                    roles.append(role)
+        else:
+            # Fallback on querying each role
+            for role in WorkRequestRoles:
+                if self.has_role(user, role):
+                    roles.append(role)
+        return WorkRequestRoles.from_iterable(roles)
 
     @permission_check(
         "{user} cannot display {resource}",

@@ -37,7 +37,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
-from debusine.db.models.permissions import Allow
+from debusine.db.models.permissions import Allow, PermissionUser
 from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.workspaces import (
     DeleteWorkspaces,
@@ -207,6 +207,29 @@ class WorkspaceManagerTests(TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
+
+    def assertRoleAnnotations(
+        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
+    ) -> None:
+        """
+        Ensure the roles computed by the database match the expected set.
+
+        :param expected: a dict in the form ``{pk: {role: bool}}``
+        """
+        by_pk: dict[int, dict[str, bool]] = {}
+        for workspace in Workspace.objects.with_role_annotations(user):
+            has_roles: dict[str, bool] = {}
+            for role in Workspace.Roles:
+                has_roles[role] = getattr(workspace, f"is_{role}")
+            by_pk[workspace.pk] = has_roles
+
+            roles_for: str = getattr(workspace, "roles_for")
+            if user is None or not user.is_authenticated:
+                self.assertEqual(roles_for, "")
+            else:
+                self.assertEqual(roles_for, str(user.pk))
+
+        self.assertEqual(by_pk, expected)
 
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
@@ -429,6 +452,64 @@ class WorkspaceManagerTests(TestCase):
                 else:
                     self.assertNotIn(self.scenario.workspace, results)
 
+    def test_with_role_annotations_anonymous(self) -> None:
+        public = self.scenario.workspace
+        private = self.playground.create_workspace(name="private")
+        self.assertRoleAnnotations(
+            AnonymousUser(),
+            {
+                public.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: True,
+                },
+                private.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: False,
+                },
+            },
+        )
+
+    def test_with_role_annotations(self) -> None:
+        public = self.scenario.workspace
+        private = self.playground.create_workspace(name="private")
+        contributed = self.playground.create_workspace(name="contributed")
+        self.playground.create_group_role(
+            contributed, Workspace.Roles.CONTRIBUTOR, users=[self.scenario.user]
+        )
+
+        owned = self.playground.create_workspace(name="owned")
+        self.playground.create_group_role(
+            owned, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+
+        self.assertRoleAnnotations(
+            self.scenario.user,
+            {
+                public.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: True,
+                },
+                private.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: False,
+                    Workspace.Roles.VIEWER: False,
+                },
+                contributed.pk: {
+                    Workspace.Roles.OWNER: False,
+                    Workspace.Roles.CONTRIBUTOR: True,
+                    Workspace.Roles.VIEWER: True,
+                },
+                owned.pk: {
+                    Workspace.Roles.OWNER: True,
+                    Workspace.Roles.CONTRIBUTOR: True,
+                    Workspace.Roles.VIEWER: True,
+                },
+            },
+        )
+
 
 class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
@@ -438,7 +519,6 @@ class WorkspaceTests(TestCase):
     a: ClassVar[Workspace]
     b: ClassVar[Workspace]
     c: ClassVar[Workspace]
-    d: ClassVar[Workspace]
 
     @staticmethod
     def _get_collection(
@@ -460,7 +540,6 @@ class WorkspaceTests(TestCase):
         cls.a = cls.playground.create_workspace(name="a", public=True)
         cls.b = cls.playground.create_workspace(name="b", public=True)
         cls.c = cls.playground.create_workspace(name="c", public=True)
-        cls.d = cls.playground.create_workspace(name="d", public=True)
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -730,6 +809,61 @@ class WorkspaceTests(TestCase):
                             expected,
                         )
 
+    def test_get_roles(self) -> None:
+        public = self.scenario.workspace
+        private = self.playground.create_workspace(name="private")
+        contributed = self.playground.create_workspace(name="contributed")
+        self.playground.create_group_role(
+            contributed, Workspace.Roles.CONTRIBUTOR, users=[self.scenario.user]
+        )
+
+        owned = self.playground.create_workspace(name="owned")
+        self.playground.create_group_role(
+            owned, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+
+        expected: dict[int, list[WorkspaceRoles]] = {
+            public.pk: [Workspace.Roles.VIEWER],
+            private.pk: [],
+            contributed.pk: [Workspace.Roles.CONTRIBUTOR],
+            owned.pk: [Workspace.Roles.OWNER],
+        }
+
+        base_queryset = Workspace.objects.filter(
+            pk__in=(public.pk, private.pk, contributed.pk, owned.pk)
+        )
+        for name, queryset, num_queries in (
+            (
+                "plain",
+                base_queryset,
+                {public.pk: 2, private.pk: 3, contributed.pk: 3, owned.pk: 3},
+            ),
+            (
+                "annotated",
+                base_queryset.with_role_annotations(self.scenario.user),
+                {public.pk: 0, private.pk: 0, contributed.pk: 0, owned.pk: 0},
+            ),
+            (
+                "annotated_anonymous",
+                base_queryset.with_role_annotations(AnonymousUser()),
+                {public.pk: 2, private.pk: 3, contributed.pk: 3, owned.pk: 3},
+            ),
+        ):
+            with self.subTest(queryset=name):
+                actual: dict[int, frozenset[WorkspaceRoles]] = {}
+                for workspace in queryset:
+                    with (
+                        self.subTest(workspace=workspace),
+                        self.assertNumQueries(num_queries[workspace.pk]),
+                    ):
+                        actual[workspace.pk] = workspace.get_roles(
+                            self.scenario.user
+                        )
+
+                self.assertEqual(
+                    actual, {k: frozenset(v) for k, v in expected.items()}
+                )
+
     @context.disable_permission_checks()
     def test_file_needs_upload_initial_file_store(self) -> None:
         """
@@ -920,7 +1054,8 @@ class WorkspaceTests(TestCase):
 
     def test_collection_lookup_graph(self) -> None:
         """Test collection lookup graph."""
-        a, b, c, d = self.a, self.b, self.c, self.d
+        a, b, c = self.a, self.b, self.c
+        d = self.playground.create_workspace(name="d", public=True)
 
         cb = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=b
@@ -996,22 +1131,24 @@ class WorkspaceTests(TestCase):
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=user)
         self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
-    def test_get_roles_not_authenticated(self) -> None:
-        """Test Workspace.get_roles when not authenticated."""
+    def test_get_group_roles_not_authenticated(self) -> None:
+        """Test Workspace.get_group_roles when not authenticated."""
         user = AnonymousUser()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
-    def test_get_roles(self) -> None:
-        """Test Workspace.get_roles."""
+    def test_get_group_roles(self) -> None:
+        """Test Workspace.get_group_roles."""
         group = self.playground.create_group_role(self.a, Workspace.Roles.OWNER)
         user = self.playground.get_default_user()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
         self.playground.add_user(group, user)
-        self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+        self.assertEqual(
+            list(self.a.get_group_roles(user)), [Workspace.Roles.OWNER]
+        )
 
-    def test_get_roles_multiple_groups(self) -> None:
-        """Test Workspace.get_roles with the user in multiple groups."""
+    def test_get_group_roles_multiple_groups(self) -> None:
+        """Test Workspace.get_group_roles with the user in multiple groups."""
         group1 = self.playground.create_group_role(
             self.a, Workspace.Roles.OWNER, name="Group1"
         )
@@ -1023,21 +1160,21 @@ class WorkspaceTests(TestCase):
         )
 
         user = self.playground.get_default_user()
-        self.assertQuerySetEqual(self.a.get_roles(user), [])
+        self.assertQuerySetEqual(self.a.get_group_roles(user), [])
 
         self.playground.add_user(group1, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user), [Workspace.Roles.OWNER]
+            self.a.get_group_roles(user), [Workspace.Roles.OWNER]
         )
 
         self.playground.add_user(group2, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user), [Workspace.Roles.OWNER]
+            self.a.get_group_roles(user), [Workspace.Roles.OWNER]
         )
 
         self.playground.add_user(group3, user)
         self.assertQuerySetEqual(
-            self.a.get_roles(user),
+            self.a.get_group_roles(user),
             [Workspace.Roles.CONTRIBUTOR, Workspace.Roles.OWNER],
             ordered=False,
         )
