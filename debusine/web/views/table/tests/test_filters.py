@@ -898,5 +898,5 @@ class FiltersTests(TableTestCase):
         menu_ul = self.assertHasElement(div.div[0], "ul")
         self.assertEqual(
             [self.get_node_text_normalized(li) for li in menu_ul.li],
-            ["Username", "User", "", "Reset filters"],
+            ["Add filter on field…", "Username", "User", "", "Reset filters"],
         )
