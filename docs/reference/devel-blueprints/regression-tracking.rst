@@ -232,7 +232,7 @@ the remaining parts of the workflow. That confirm task has the following
 task data:
 
 * ``auto_confirm_if_no_failure: true``
-* ``confirm_label: "Continue the workflow despite QA failures"
+* ``confirm_label: "Continue the workflow despite QA failures"``
 
 Changes to the ``qa`` workflow
 ------------------------------
