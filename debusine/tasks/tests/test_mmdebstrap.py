@@ -61,6 +61,11 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         """Initialize test."""
         self.configure_task()
 
+    def tearDown(self) -> None:
+        """Delete objects."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""
         task_database = FakeTaskDatabase()
