@@ -355,6 +355,8 @@ class TableOrderings(Generic[M]):
         self.table = table
         #: Query string field name used to choose the table ordering
         self.field_name = self.table.prefix + "order"
+        #: ID for this element in the DOM
+        self.dom_id = self.table.dom_id + "orderings"
         #: Available sort options
         self.options: list[TableOrdering[M]] = []
         #: Active sort option

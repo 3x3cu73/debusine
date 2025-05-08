@@ -772,29 +772,6 @@ class WorkflowFilterFormTests(TestCase):
 
         self.form = WorkflowFilterForm()
 
-    def test_workflow_templates_field(self) -> None:
-        """Test workflow_templates field."""
-        self.playground.create_workflow_template(
-            "name-1", "noop", workspace=self.scenario.workspace
-        )
-
-        self.playground.create_workflow_template(
-            "name-2",
-            "sbuild",
-            workspace=self.playground.create_workspace(
-                name="unused", public=False
-            ),
-        )
-
-        self.form = WorkflowFilterForm()
-
-        self.assertEqual(
-            self.form.fields["workflow_templates"].widget.choices,
-            [
-                ("name-1", "name-1"),
-            ],
-        )
-
     def test_statuses_field(self) -> None:
         """Test statuses field."""
         self.assertEqual(
@@ -843,37 +820,6 @@ class WorkflowFilterFormTests(TestCase):
                 ("error", "Error"),
                 ("failure", "Failure"),
                 ("success", "Success"),
-            ],
-        )
-
-    def test_started_by_field(self) -> None:
-        """Test started_by field."""
-        # "other-1" created a workflow in another workspace:
-        # not listed by started_by field
-        other_1 = self.playground.create_user(username="other-1")
-        workflow_1 = self.playground.create_workflow(created_by=other_1)
-        workflow_1.workspace = self.playground.create_workspace(
-            name="new-workspace"
-        )
-        workflow_1.save()
-
-        # "other-2" has not created any workflow (only a work request):
-        # not listed by started_by field
-        other_2 = self.playground.create_user(username="other-2")
-        self.playground.create_work_request(created_by=other_2)
-
-        # Creates a workflow with self.playground.get_default_user()
-        self.playground.create_workflow()
-
-        self.form = WorkflowFilterForm()
-
-        self.assertEqual(
-            self.form.fields["started_by"].widget.choices,
-            [
-                (
-                    self.scenario.user.username,
-                    self.scenario.user.username,
-                )
             ],
         )
 

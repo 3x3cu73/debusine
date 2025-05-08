@@ -180,6 +180,7 @@ class UIPlayground(DefaultContext):
     source_dpkg: Artifact
     source_udev: Artifact
     template_sbuild: WorkflowTemplate
+    template_noop: WorkflowTemplate
     worker_pool: WorkerPool
     worker_static: Worker
     worker_celery: Worker
@@ -418,6 +419,36 @@ class UIPlayground(DefaultContext):
             target=target,
             type=ArtifactRelation.Relations.RELATES_TO,
         )
+
+        # Create a variety of workflows
+
+        self.template_noop = playground.create_workflow_template(
+            name="Dummy",
+            task_name="noop",
+        )
+
+        # 3 completed workflow
+        for i in range(3):
+            w = self.playground.create_workflow(task_name=self.template_noop)
+            w.mark_running()
+            w.mark_completed(WorkRequest.Results.SUCCESS)
+
+        # 2 running workflows
+        for i in range(2):
+            w = self.playground.create_workflow(
+                task_name=self.template_noop,
+            )
+            w.mark_running()
+
+        # 1 needs input workflow
+        workflow_needs_input = self.playground.create_workflow(
+            task_name=self.template_noop,
+        )
+        workflow_needs_input.mark_running()
+        workflow_needs_input.workflow_runtime_status = (
+            WorkRequest.RuntimeStatuses.NEEDS_INPUT
+        )
+        workflow_needs_input.save()
 
     def add_results_to_suite(
         self,
