@@ -12,6 +12,7 @@
 import re
 from base64 import b64encode
 from datetime import datetime
+from logging import getLogger
 from typing import Any, ClassVar
 from unittest import mock
 
@@ -782,6 +783,51 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error computing dynamic data",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+    def test_post_work_request_compute_dynamic_data_assertion_failed(
+        self,
+    ) -> None:
+        """Trigger an AssertionError in compute_dynamic_data_raise."""
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "task_data": {
+                "build_components": ["any", "all"],
+                "host_architecture": "amd64",
+                "input": {"source_artifact": 536},
+                'environment': 'debian/match:codename=bookworm',
+            },
+        }
+        with (
+            self.assert_model_count_unchanged(WorkRequest),
+            mock.patch(
+                "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
+                side_effect=AssertionError,
+            ),
+            self.assertLogs(
+                logger=getLogger("debusine.server.views.work_requests"),
+            ) as logs,
+        ):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertEqual(len(logs.records), 1)
+        record = logs.records[0]
+        self.assertEqual(
+            record.msg,
+            (
+                "Assertion failed computing dynamic data for task %s with "
+                "data %s"
+            ),
+        )
+        self.assertIsNotNone(record.exc_info)
 
         self.assertResponseProblem(
             response,

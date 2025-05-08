@@ -162,34 +162,9 @@ class WorkRequestView(
             )
 
         task_name = data['task_name']
-
-        task_types = [TaskTypes.WORKER]
-        if request.auth.user.is_superuser:
-            task_types.append(TaskTypes.SERVER)
-
-        for task_type in task_types:
-            if BaseTask.is_valid_task_name(task_type, task_name):
-                break
-        else:
-            valid_task_names = ', '.join(
-                itertools.chain(
-                    *(
-                        BaseTask.task_names(task_type)
-                        for task_type in task_types
-                    ),
-                ),
-            )
-            logger.debug(
-                "Error creating work request: task name is not registered: %s",
-                task_name,
-            )
-            raise DebusineAPIException(
-                title="Cannot create work request: task name is not registered",
-                detail=(
-                    f'Task name: "{task_name}". '
-                    f"Registered task names: {valid_task_names}"
-                ),
-            )
+        task_type = self._validate_task_name(
+            task_name, request.auth.user.is_superuser
+        )
 
         # Return an error if compute_dynamic_data() raise an exception
         # (otherwise it happens during the scheduler() and the user
@@ -202,17 +177,56 @@ class WorkRequestView(
         try:
             w.get_task().compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
+            if isinstance(exc, AssertionError):
+                logger.exception(
+                    (
+                        "Assertion failed computing dynamic data for task %s "
+                        "with data %s"
+                    ),
+                    task_name,
+                    w.task_data,
+                )
             raise DebusineAPIException(
                 title=(
                     "Cannot create work request: error computing dynamic data"
                 ),
-                detail=f"Task data: {w.task_data} Error: {exc}",
+                detail=f"Task data: {w.task_data} Error: {exc!r}",
             )
 
         w.refresh_from_db()
 
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
+        )
+
+    def _validate_task_name(
+        self, task_name: str, is_superuser: bool
+    ) -> TaskTypes:
+        """Validate that task_name is valid, return the task_type."""
+        task_types = [TaskTypes.WORKER]
+
+        if is_superuser:
+            task_types.append(TaskTypes.SERVER)
+
+        for task_type in task_types:
+            if BaseTask.is_valid_task_name(task_type, task_name):
+                return task_type
+
+        valid_task_names = ', '.join(
+            itertools.chain(
+                *(BaseTask.task_names(task_type) for task_type in task_types),
+            ),
+        )
+        logger.debug(
+            "Error creating work request: task name is not registered: %s",
+            task_name,
+        )
+        raise DebusineAPIException(
+            title="Cannot create work request: task name is not registered",
+            detail=(
+                f'Task name: "{task_name}". '
+                f"Registered task names: {valid_task_names}"
+            ),
         )
 
     @staticmethod
