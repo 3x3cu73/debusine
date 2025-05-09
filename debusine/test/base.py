@@ -516,6 +516,7 @@ class TestCase(unittest.TestCase):
         self,
         content: str | bytes,
         dump_on_error: bool = False,
+        check_widget_errors: bool = True,
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Parse the response contents as HTML and checks contents.
@@ -548,11 +549,12 @@ class TestCase(unittest.TestCase):
 
         self.assertEqual(errors, [])
 
-        # Assert that no "debusine-widget-error" is displayed. It appears
-        # if a widget has an error
-        self.assertEqual(
-            tree.xpath('//*[@data-role="debusine-widget-error"]'), []
-        )
+        if check_widget_errors:
+            # Assert that no "debusine-widget-error" is displayed. It appears
+            # if a widget has an error
+            self.assertEqual(
+                tree.xpath('//*[@data-role="debusine-widget-error"]'), []
+            )
 
         return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
 

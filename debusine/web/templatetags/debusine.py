@@ -18,7 +18,7 @@ from django.conf import settings
 from django.db.models import Model
 from django.template import Context, Node, NodeList, TemplateSyntaxError
 from django.template.base import FilterExpression, Parser, Token
-from django.utils.html import format_html
+from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import SafeString
 
 import debusine.web.views.view_utils
@@ -46,25 +46,108 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
     return stored
 
 
-@register.simple_tag(takes_context=True)
-def widget(context: Context, widget: Widget) -> str:
-    """Render a UI widget."""
-    try:
-        return widget.render(context)
-    except Exception:
-        if settings.DEBUG:
-            raise
+class WidgetNode(Node):
+    """Template node implementing the {% widget %} tag."""
+
+    def __init__(self, value: FilterExpression) -> None:
+        """Store node arguments."""
+        self.value = value
+
+    def _render_error(
+        self,
+        user_message: str,
+        devel_message: str,
+        exception: Exception | None = None,
+    ) -> SafeString:
+        """
+        Render a description for a rendering error.
+
+        Depending on settings, it can either raise an exception or render a
+        description suitable for template output.
+        """
+        if settings.DEBUG or settings.TEST_MODE:
+            if exception is not None:
+                exception.add_note(devel_message)
+                raise exception
+            else:
+                raise ValueError(devel_message)
+
         # When running in production, avoid leaking possibly sensitive error
         # information while providing enough information for a potential bug
         # report to locate the stack trace in the logs
-        logger.warning("widget %r failed to render", widget, exc_info=True)
+        logger.warning(
+            "Widget rendering error: %s", devel_message, exc_info=exception
+        )
         return format_html(
             "<span data-role='debusine-widget-error'"
-            " class='bg-danger text-white'>{ts} UTC: {widget}"
-            " failed to render</span>",
-            widget=widget.__class__.__name__,
+            " class='bg-danger text-white'>{ts} UTC: {message}</span>",
             ts=datetime.utcnow().isoformat(),
+            message=user_message,
         )
+
+    def render(self, context: Context) -> str | SafeString:
+        """Render the template node."""
+        # Resolve the argument token to a value
+        try:
+            # ignore_failures seems counterintuitive to me.
+            # If False, then django will *handle* failures, generating a value
+            # using `string_if_invalid` configured in the template `Engine`.
+            # If True, then django will *not* handle failures, and use None for
+            # an undefined variable, which is something that we can look for.
+            value: str | Widget = self.value.resolve(
+                context, ignore_failures=True
+            )
+        except Exception as e:
+            return self._render_error(
+                user_message="widget argument malformed",
+                devel_message=f"Invalid widget argument: {self.value!r}",
+                exception=e,
+            )
+
+        # Validate the value as a widget
+        match value:
+            case None:
+                return self._render_error(
+                    user_message="invalid or undefined widget value",
+                    devel_message=f"widget {self.value!r} resolved to None",
+                )
+            case str():
+                if context.autoescape:
+                    return conditional_escape(value)
+                else:
+                    return value
+            case Widget():
+                try:
+                    return value.render(context)
+                except Exception as e:
+                    return self._render_error(
+                        user_message=(
+                            f"{value.__class__.__name__} failed to render"
+                        ),
+                        devel_message=(
+                            f"Widget {self.value!r} ({value!r})"
+                            " failed to render"
+                        ),
+                        exception=e,
+                    )
+            case _:
+                return self._render_error(
+                    user_message="invalid widget type",
+                    devel_message=(
+                        f"widget {self.value!r} {value!r} has invalid type"
+                    ),
+                )
+
+
+@register.tag
+def widget(parser: Parser, token: Token) -> WidgetNode:
+    """Parser for the {% widget %} tag."""
+    bits = token.split_contents()
+    if len(bits) == 2:
+        tag, value = bits
+    else:
+        raise TemplateSyntaxError("{% widget %} requires exactly one argument")
+    return WidgetNode(parser.compile_filter(value))
 
 
 class WithScopeNode(Node):

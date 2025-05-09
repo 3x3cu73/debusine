@@ -14,8 +14,6 @@ from unittest import mock
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.template.context import Context
-from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
@@ -28,9 +26,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
-from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import HomepageView
-from debusine.web.views.base import Widget
 from debusine.web.views.tests.utils import ViewTestMixin, html_check_icon
 
 
@@ -205,42 +201,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             [self.get_node_text_normalized(li) for li in ul.li],
             ["debusine", "scope2"],
         )
-
-
-class WidgetTests(TestCase):
-    """Test widget infrastructure."""
-
-    def test_render(self) -> None:
-        """Test rendering a widget."""
-
-        class _TestWidget(Widget):
-            def render(self, _: Context) -> str:
-                return "RENDERED"
-
-        self.assertEqual(
-            template_debusine.widget(Context(), _TestWidget()), "RENDERED"
-        )
-
-    def test_render_error(self) -> None:
-        """Test rendering a widget that raises on render."""
-
-        class _TestWidget(Widget):
-            def render(self, _: Context) -> str:
-                raise RuntimeError("ERROR")
-
-        with override_settings(DEBUG=False):
-            with self.assertLogs("debusine.web") as log:
-                self.assertRegex(
-                    template_debusine.widget(Context(), _TestWidget()),
-                    "<span data-role='debusine-widget-error' "
-                    "class='[^']+'>.+UTC: .+failed to render</span>$",
-                )
-            self.assertIn("failed to render", log.output[0].split("\n")[0])
-
-        with override_settings(DEBUG=True):
-            with self.assertRaises(RuntimeError) as e:
-                template_debusine.widget(Context(), _TestWidget())
-            self.assertEqual(str(e.exception), "ERROR")
 
 
 class AdminTests(TestCase):
