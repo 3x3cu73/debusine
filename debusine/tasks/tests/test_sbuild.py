@@ -795,6 +795,30 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         cmdline = self.task._cmdline()
         self.assertIn("--build-dep-resolver=aspcud", cmdline)
 
+    def test_cmdline_null_aspcud_criteria(self) -> None:
+        """The default aspcud_criteria doesn't generate arguments."""
+        self.configure_task()
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--aspcud-criteria="))
+
+    def test_cmdline_aspcud_criteria(self) -> None:
+        """Specifying aspcud_criteria generates arguments."""
+        self.configure_task(
+            override={
+                "aspcud_criteria": (
+                    "-count(changed,APT-Release:=/a=experimental/)"
+                ),
+            }
+        )
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        self.assertIn(
+            "--aspcud-criteria=-count(changed,APT-Release:=/a=experimental/)",
+            cmdline,
+        )
+
     def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
         self.configure_task()

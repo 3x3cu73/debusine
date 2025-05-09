@@ -129,6 +129,8 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``build_dep_resolver`` (optional, default is ``apt``): Use the
   specified dependency resolver.
+* ``aspcud_criteria`` (optional): Optimization criteria for the
+  ``aspcud`` ``build_dep_resolver``.
 
 .. _system-bootstrap-task:
 

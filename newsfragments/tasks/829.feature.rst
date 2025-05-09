@@ -1,1 +1,1 @@
-:ref:`Sbuild <task-sbuild>`: Add a ``build_dep_resolver`` option.
+:ref:`Sbuild <task-sbuild>`: Add ``build_dep_resolver`` and ``aspcud_criteria`` options.

@@ -1116,6 +1116,7 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     # here.
     environment: LookupSingle
     build_dep_resolver: SbuildBuildDepResolver | None = None
+    aspcud_criteria: str | None = None
 
     @pydantic.root_validator
     @classmethod

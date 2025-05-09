@@ -298,6 +298,8 @@ class Sbuild(
 
         if self.data.build_dep_resolver:
             cmd.append(f"--build-dep-resolver={self.data.build_dep_resolver}")
+        if self.data.aspcud_criteria:
+            cmd.append(f"--aspcud-criteria={self.data.aspcud_criteria}")
 
         # BD-Uninstallable
         cmd.append("--bd-uninstallable-explainer=dose3")
