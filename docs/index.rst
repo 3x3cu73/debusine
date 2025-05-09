@@ -1,7 +1,10 @@
 Debusine: a CI platform for Debian-based distributions
 ======================================================
 
-Debusine is a modern cloud-powered Continuous Integration (CI)
+Debusine's goal is to be an integrated solution to build, distribute and
+maintain a Debian-based distribution.
+
+Debusine is already a modern cloud-powered Continuous Integration (CI)
 platform to run many packaging and distribution related workflows
 for the Debian ecosystem. It can be used to automate everything from the
 package build up to the generation of installer/disk/cloud/container
