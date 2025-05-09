@@ -24,9 +24,12 @@ from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
 from debusine.db.playground import scenarios
+from debusine.web.icons import Icons
 from debusine.web.templatetags.debusine import (
     WidgetNode,
+    format_yaml,
     has_perm,
+    icon,
     roles,
     sorted_,
 )
@@ -114,10 +117,8 @@ class WidgetTests(TestCase):
         with self.assertLogs("debusine.web", level="WARNING") as log:
             rendered = node._render_error("user message", "devel message")
 
-        tree = self.assertHTMLValid(
-            rendered, check_widget_errors=False, dump_on_error=True
-        )
-        span = self.assertHasElement(tree, "body/span", dump_on_error=True)
+        tree = self.assertHTMLValid(rendered, check_widget_errors=False)
+        span = self.assertHasElement(tree, "body/span")
         self.assertEqual(span.get("data-role"), "debusine-widget-error")
         _, actual_message = self.get_node_text_normalized(span).split(": ")
         self.assertEqual(actual_message, "user message")
@@ -421,6 +422,11 @@ class RolesTests(TestCase):
         resource = cast(Model, MockResource(False))
         self.assertEqual(roles(resource, user), ["a_test_role", "other"])
 
+    def test_response_without_role(self) -> None:
+        self.scenario.set_current()
+        resource = cast(Model, object())
+        self.assertEqual(roles(resource), [])
+
 
 class SortedTests(TestCase):
     """Test the sorted template filter."""
@@ -428,3 +434,27 @@ class SortedTests(TestCase):
     def test_sorted(self) -> None:
         """Test sorting a sequence."""
         self.assertEqual(sorted_([1, 5, 2, 4, 3]), [1, 2, 3, 4, 5])
+
+
+class FormatYamlTests(TestCase):
+    """Test the format_yaml filter."""
+
+    def test_format(self) -> None:
+        tree = self.assertHTMLValid(format_yaml(42))
+        div = self.assertHasElement(tree, "body/div")
+        self.assertTextContentEqual(div, "42\n...")
+        self.assertEqual(div.get("class"), "file_highlighted")
+
+
+class IconTests(TestCase):
+    """Test the icon filter."""
+
+    def test_icon(self) -> None:
+        for name, expected in (
+            ("USER", Icons.USER),
+            ("CaTeGoRy", Icons.CATEGORY),
+            ("created_at", Icons.CREATED_AT),
+            ("does-not-exist", "square-fill"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(icon(name), "bi-" + expected)
