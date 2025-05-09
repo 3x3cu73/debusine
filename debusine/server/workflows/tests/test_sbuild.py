@@ -321,6 +321,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     'input': {'source_artifact': source.pk},
                     'binnmu': None,
                     'extra_repositories': None,
+                    'build_dep_resolver': None,
+                    'aspcud_criteria': None,
                     **expected_data,
                 },
             )
@@ -504,6 +506,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_profiles": None,
                 "binnmu": None,
                 "extra_repositories": None,
+                "build_dep_resolver": None,
+                "aspcud_criteria": None,
                 "backend": "unshare",
                 "environment": "debian/match:codename=bookworm",
             },
@@ -634,6 +638,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_profiles": None,
                 "binnmu": None,
                 "extra_repositories": None,
+                "build_dep_resolver": None,
+                "aspcud_criteria": None,
                 "backend": "unshare",
                 "environment": "debian/match:codename=bookworm",
             },
@@ -878,6 +884,15 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(len(child.task_data["extra_repositories"]), 1)
         repo = child.task_data["extra_repositories"][0]
         self.assertEqual(repo["suite"], "experimental")
+
+        self.assertEqual(child.task_data["build_dep_resolver"], "aspcud")
+        self.assertEqual(
+            child.task_data["aspcud_criteria"],
+            (
+                "-count(down),-count(changed,APT-Release:=/experimental/),"
+                "-removed,-changed,-new"
+            ),
+        )
 
     def test_label(self) -> None:
         """Test get_label."""
