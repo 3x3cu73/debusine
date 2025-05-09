@@ -32,6 +32,7 @@ from debusine.artifacts import (
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
+    RepositoryIndex,
     SigningInputArtifact,
     SigningOutputArtifact,
     SourcePackage,
@@ -1610,3 +1611,24 @@ class SigningOutputArtifactTests(TestCase):
             },
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
+
+
+class RepositoryIndexTests(TestCase):
+    """Tests for RepositoryIndex."""
+
+    def test_create(self) -> None:
+        """Create a valid RepositoryIndex."""
+        directory = self.create_temporary_directory()
+        (release := directory / "Release").write_text("A Release file\n")
+
+        artifact = RepositoryIndex.create(file=release)
+
+        artifact.validate_model()
+        self.assertEqual(
+            artifact,
+            RepositoryIndex(
+                category=RepositoryIndex._category,
+                files={"Release": release},
+                data=data_models.EmptyArtifactData(),
+            ),
+        )

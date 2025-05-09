@@ -908,3 +908,19 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
         for file in files:
             artifact.add_local_file(file, artifact_base_dir=base_dir)
         return artifact
+
+
+class RepositoryIndex(LocalArtifact[data_models.EmptyArtifactData]):
+    """An index file in a repository."""
+
+    _category = data_models.ArtifactCategory.REPOSITORY_INDEX
+    data: data_models.EmptyArtifactData = pydantic.Field(
+        default_factory=data_models.EmptyArtifactData
+    )
+
+    @classmethod
+    def create(cls, *, file: Path) -> Self:
+        """Return a RepositoryIndex."""
+        artifact = cls(category=cls._category)
+        artifact.add_local_file(file)
+        return artifact

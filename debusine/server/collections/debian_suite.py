@@ -54,7 +54,11 @@ class DebianSuiteManager(CollectionManagerInterface):
 
     COLLECTION_CATEGORY = CollectionCategory.SUITE
     VALID_ARTIFACT_CATEGORIES = frozenset(
-        {ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.BINARY_PACKAGE}
+        {
+            ArtifactCategory.SOURCE_PACKAGE,
+            ArtifactCategory.BINARY_PACKAGE,
+            ArtifactCategory.REPOSITORY_INDEX,
+        }
     )
 
     def add_source_package(
@@ -131,6 +135,35 @@ class DebianSuiteManager(CollectionManagerInterface):
             replace=replace,
         )
 
+    def add_repository_index(
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        path: str,
+        replace: bool = False,
+    ) -> CollectionItem:
+        """
+        Add a repository index artifact to the managed collection.
+
+        :param artifact: artifact to add
+        :param user: user adding the artifact to the collection
+        :param path: the path of the index file relative to the root of the
+          suite's directory in ``dists``
+        :param replace: if True, replace an existing repository index with
+          the same path
+        """
+        if artifact.category != ArtifactCategory.REPOSITORY_INDEX:
+            raise ItemAdditionError(
+                f'add_repository_index requires a '
+                f'{ArtifactCategory.REPOSITORY_INDEX} artifact, not '
+                f'"{artifact.category}"'
+            )
+
+        return self.do_add_artifact(
+            artifact, user=user, variables={"path": path}, replace=replace
+        )
+
     def make_constraints(
         self, item: CollectionItem, source_package_name: str, component: str
     ) -> Generator[CollectionItemMatchConstraint, None, None]:
@@ -163,14 +196,23 @@ class DebianSuiteManager(CollectionManagerInterface):
         replace: bool = False,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
-        if variables is None or "component" not in variables:
-            raise ItemAdditionError(
-                f"Adding to {CollectionCategory.SUITE} requires a component"
-            )
-        if "section" not in variables:
-            raise ItemAdditionError(
-                f"Adding to {CollectionCategory.SUITE} requires a section"
-            )
+        required_variables: dict[str, tuple[str, ...]] = {
+            ArtifactCategory.SOURCE_PACKAGE: ("component", "section"),
+            ArtifactCategory.BINARY_PACKAGE: (
+                "component",
+                "section",
+                "priority",
+            ),
+            ArtifactCategory.REPOSITORY_INDEX: ("path",),
+        }
+        for required_variable in required_variables[artifact.category]:
+            if required_variable not in (variables or {}):
+                raise ItemAdditionError(
+                    f'Adding {artifact.category} to {CollectionCategory.SUITE} '
+                    f'requires "{required_variable}"'
+                )
+        assert variables is not None
+
         if artifact.category == ArtifactCategory.SOURCE_PACKAGE:
             source_package_data = SourcePackage.create_data(artifact.data)
             data = {
@@ -181,13 +223,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             }
             name = "{package}_{version}".format(**data)
             source_package_name = source_package_data.name
-        else:
-            assert artifact.category == ArtifactCategory.BINARY_PACKAGE
-            if "priority" not in variables:
-                raise ItemAdditionError(
-                    f"Adding a binary package to {CollectionCategory.SUITE} "
-                    f"requires a priority"
-                )
+        elif artifact.category == ArtifactCategory.BINARY_PACKAGE:
             binary_package_data = BinaryPackage.create_data(artifact.data)
             data = {
                 "srcpkg_name": binary_package_data.srcpkg_name,
@@ -201,6 +237,10 @@ class DebianSuiteManager(CollectionManagerInterface):
             }
             name = "{package}_{version}_{architecture}".format(**data)
             source_package_name = binary_package_data.srcpkg_name
+        else:
+            assert artifact.category == ArtifactCategory.REPOSITORY_INDEX
+            data = {"path": variables["path"]}
+            name = "index:{path}".format(**data)
 
         if replace:
             try:
@@ -228,11 +268,15 @@ class DebianSuiteManager(CollectionManagerInterface):
                 created_by_user=user,
                 created_by_workflow=workflow,
             )
-            CollectionItemMatchConstraint.objects.bulk_create(
-                self.make_constraints(
-                    item, source_package_name, data["component"]
+            if artifact.category in {
+                ArtifactCategory.SOURCE_PACKAGE,
+                ArtifactCategory.BINARY_PACKAGE,
+            }:
+                CollectionItemMatchConstraint.objects.bulk_create(
+                    self.make_constraints(
+                        item, source_package_name, data["component"]
+                    )
                 )
-            )
             return item
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
@@ -254,7 +298,10 @@ class DebianSuiteManager(CollectionManagerInterface):
             removed_by_workflow=workflow,
             removed_at=timezone.now(),
         )
-        if self.collection.data.get("may_reuse_versions", False):
+        if artifact.category in {
+            ArtifactCategory.SOURCE_PACKAGE,
+            ArtifactCategory.BINARY_PACKAGE,
+        } and self.collection.data.get("may_reuse_versions", False):
             CollectionItemMatchConstraint.objects.filter(
                 collection_item_id__in=item_ids, constraint_name="pool-file"
             ).delete()
@@ -264,16 +311,17 @@ class DebianSuiteManager(CollectionManagerInterface):
         Return one CollectionItem based on the query.
 
         :param query: `source:NAME`, `source-version:NAME_VERSION`,
-          `binary:NAME_ARCHITECTURE`, or
-          `binary-version:NAME_VERSION_ARCHITECTURE`.  If more than one
-          possible CollectionItem matches the query (which is possible for
-          `source:` and `binary:` queries): return the one with the highest
-          version.
+          `binary:NAME_ARCHITECTURE`,
+          `binary-version:NAME_VERSION_ARCHITECTURE`, or `index:PATH`.  If
+          more than one possible CollectionItem matches the query (which is
+          possible for `source:` and `binary:` queries): return the one with
+          the highest version.
         """
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
         )
+        sort_by_version = True
 
         if m := re.match(r"^source:(.+)$", query):
             query_filter &= Q(
@@ -299,6 +347,12 @@ class DebianSuiteManager(CollectionManagerInterface):
                 data__version=m.group(2),
                 data__architecture=m.group(3),
             )
+        elif m := re.match(r"^index:(.+)$", query):
+            query_filter &= Q(
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data__path=m.group(1),
+            )
+            sort_by_version = False
         else:
             raise LookupError(f'Unexpected lookup format: "{query}"')
 
@@ -308,10 +362,11 @@ class DebianSuiteManager(CollectionManagerInterface):
         # Django migration as currently configured.  We don't expect a
         # single suite to contain many active versions of a single package,
         # so doing the sorting in Python should be fine in practice.
-        items = sorted(
-            CollectionItem.active_objects.filter(query_filter),
-            key=lambda item: Version(item.data["version"]),
-        )
+        items = list(CollectionItem.active_objects.filter(query_filter))
+        if sort_by_version:
+            items = sorted(
+                items, key=lambda item: Version(item.data["version"])
+            )
         if not items:
             return None
         return items[-1]
