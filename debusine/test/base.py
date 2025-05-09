@@ -613,6 +613,7 @@ class TestCase(unittest.TestCase):
         self,
         node: lxml.objectify.ObjectifiedElement,
         text: str,
+        dump_on_error: bool = False,
     ) -> None:
         """
         Ensure that node.text matches the given text.
@@ -623,6 +624,8 @@ class TestCase(unittest.TestCase):
         """
         sample = self.get_node_text_normalized(node)
         text = " ".join(text.strip().split())
+        if dump_on_error and sample != text:
+            self.dump_element(node, title="Text content mismatch")
         self.assertEqual(sample, text)
 
     def assertDatetimeContentEqual(

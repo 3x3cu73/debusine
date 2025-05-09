@@ -391,6 +391,19 @@ class TestCaseTests(TestCase):
                     ):
                         self.assertElementHasNoClass(el, "foo")
 
+    def test_assertTextContentEqual_dump_on_error(self) -> None:
+        """Test assertTextContentEqual with dump_on_error."""
+        tree = lxml.objectify.fromstring("<p><b>this</b> is a <b>test</b></p>")
+
+        with mock.patch("debusine.test.base.TestCase.dump_element") as dump:
+            with self.assertRaisesRegex(
+                AssertionError, r"'this is a test' != 'mismatch'"
+            ):
+                self.assertTextContentEqual(
+                    tree, "mismatch", dump_on_error=True
+                )
+        dump.assert_called_with(tree, title="Text content mismatch")
+
     def test_assertDatetimeContentEqual(self) -> None:
         """Test :py:meth:`assertDatetimeContentEqual`."""
         tree = self.assertHTMLValid(
