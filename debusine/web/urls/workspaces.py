@@ -11,7 +11,7 @@
 
 from django.urls import URLPattern, URLResolver, include, path
 
-import debusine.web.views.workspace as views
+import debusine.web.views.workspaces as views
 
 app_name = "workspaces"
 

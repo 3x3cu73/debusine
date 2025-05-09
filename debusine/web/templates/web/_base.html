@@ -109,7 +109,7 @@
                                                 {% for workflow_template in workflow_templates %}
                                                     <li>
                                                         <a class="dropdown-item"
-                                                           href="{% url "workspaces:workflows:list" wname=workspace.name %}?workflow_templates={{ workflow_template.name }}">{{ workflow_template.name }}</a>
+                                                           href="{% url "workspaces:workflows:list" wname=workspace.name %}?filter-workflow_templates={{ workflow_template.name }}">{{ workflow_template.name }}</a>
                                                     </li>
                                                 {% endfor %}
                                             </ul>

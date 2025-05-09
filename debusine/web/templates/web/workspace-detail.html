@@ -62,13 +62,13 @@
                                 </td>
                                 <td>{{ t.task_name }}</td>
                                 <td>
-                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=running__any&amp;workflow_templates={{ t.name }}">{{ t.running_workflows }}</a>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?filter-statuses=running__any&amp;filter-workflow_templates={{ t.name }}">{{ t.running_workflows }}</a>
                                 </td>
                                 <td>
-                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=running__needs_input&amp;workflow_templates={{ t.name }}">{{ t.needs_input_workflows }}</a>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?filter-statuses=running__needs_input&amp;filter-workflow_templates={{ t.name }}">{{ t.needs_input_workflows }}</a>
                                 </td>
                                 <td>
-                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=completed&amp;workflow_templates={{ t.name }}">{{ t.completed_workflows }}</a>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?filter-statuses=completed&amp;filter-workflow_templates={{ t.name }}">{{ t.completed_workflows }}</a>
                                 </td>
                             </tr>
                         {% endfor %}
