@@ -64,30 +64,26 @@ class HomepageView(BaseUIView, TemplateView):
         ctx["debusine_homepage"] = True
 
         if self.request.user.is_authenticated:
+            work_requests = (
+                WorkRequest.objects.select_related("workspace")
+                .can_display(context.user)
+                .filter(created_by=self.request.user)
+            )
+
             ctx["work_requests"] = WorkRequestTable(
                 self.request,
-                WorkRequest.objects.filter(
-                    created_by=self.request.user
-                ).exclude(task_type=TaskTypes.INTERNAL),
+                work_requests.exclude(task_type=TaskTypes.INTERNAL),
             ).get_paginator(per_page=7)
 
             ctx["workflows_current"] = WorkflowTable(
                 self.request,
-                (
-                    WorkRequest.objects.can_display(context.user)
-                    .filter(created_by=context.user)
-                    .workflows()
-                    .running()
-                ),
+                (work_requests.workflows().running()),
                 prefix="current",
             ).get_paginator(per_page=10)
 
             ctx["workflows_completed"] = WorkflowTable(
                 self.request,
-                WorkRequest.objects.can_display(context.user)
-                .filter(created_by=context.user)
-                .workflows()
-                .completed(),
+                work_requests.workflows().completed(),
                 prefix="completed",
             ).get_paginator(per_page=10)
 

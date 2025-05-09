@@ -169,6 +169,42 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             ],
         )
 
+    def test_queries_anonymous(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        with self.assertNumQueries(5):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_anonymous_with_workspaces(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        with self.assertNumQueries(5):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated(self) -> None:
+        """Test the number of queries for an authenticated visit."""
+        self.client.force_login(self.scenario.user)
+        with self.assertNumQueries(15):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated_with_workspaces(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        self.client.force_login(self.scenario.user)
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        with self.assertNumQueries(15):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated_with_work_requests(self) -> None:
+        """Test query count for a visit with work requests shown."""
+        self.client.force_login(self.scenario.user)
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        for i in range(5):
+            self.playground.create_work_request()
+        with self.assertNumQueries(16):
+            self.client.get(reverse("homepage:homepage"))
+
 
 class AdminTests(TestCase):
     """Test the admin view."""
