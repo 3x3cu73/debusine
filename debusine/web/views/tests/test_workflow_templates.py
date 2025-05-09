@@ -77,3 +77,15 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.template.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_does_not_exist(self) -> None:
+        """A nonexistent workflow template returns 404."""
+        response = self.client.get(
+            f"/{self.scenario.workspace}/workflow-template/nonexistent/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "No WorkflowTemplate matches the given query.",
+        )
