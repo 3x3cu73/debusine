@@ -178,6 +178,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             messages.error(self.request, "Error message")
             return {
                 "base_template": HomepageView.base_template,
+                "workspaces": "",
             }
 
         with mock.patch(

@@ -54,13 +54,15 @@ class HomepageView(BaseUIView, TemplateView):
                     created_by=self.request.user
                 ).exclude(task_type=TaskTypes.INTERNAL),
             ).get_paginator(per_page=7)
-            ctx["workspaces"] = ScopeWorkspaceTable(
-                self.request,
-                Workspace.objects.can_display(context.user)
-                .select_related("scope")
-                .order_by("scope", "name")
-                .annotate_with_workflow_stats()
-                .with_role_annotations(context.user),
-                prefix="workspaces",
-            ).get_paginator(per_page=10)
+
+        ctx["workspaces"] = ScopeWorkspaceTable(
+            self.request,
+            Workspace.objects.can_display(context.user)
+            .select_related("scope")
+            .order_by("scope", "name")
+            .annotate_with_workflow_stats()
+            .with_role_annotations(context.user),
+            prefix="workspaces",
+        ).get_paginator(per_page=10)
+
         return ctx
