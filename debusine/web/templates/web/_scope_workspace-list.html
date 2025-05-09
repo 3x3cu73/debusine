@@ -11,7 +11,9 @@
                     <td>
                         <a href="{{ ws.get_absolute_url }}">{{ ws.name }}</a>
                     </td>
-                    {# <td>TODO</td> #}
+                    <td>
+                        {% for role in ws|roles %}{{ role.label }}{% endfor %}
+                    </td>
                     <td>
                         <a href="{% url 'workspaces:workflows:list' wname=ws.name %}?filter-statuses=running__any">{{ ws.running|default:"0" }}</a>
                     </td>

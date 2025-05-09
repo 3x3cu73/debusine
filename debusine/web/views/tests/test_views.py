@@ -107,9 +107,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         tr = tbody.tr[0]
         self.assertTextContentEqual(tr.td[0], self.scenario.scope.name)
         self.assertTextContentEqual(tr.td[1], "System")
-        self.assertTextContentEqual(tr.td[2], "0")
+        self.assertTextContentEqual(tr.td[2], "Viewer")
         self.assertTextContentEqual(tr.td[3], "0")
         self.assertTextContentEqual(tr.td[4], "0")
+        self.assertTextContentEqual(tr.td[5], "0")
 
     def test_homepage_logged_in_with_work_requests(self) -> None:
         """User is logged in and contain user's work requests."""

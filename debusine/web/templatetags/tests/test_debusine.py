@@ -10,10 +10,11 @@
 """Tests for debusine templatetags."""
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
 from django.template.context import Context
 from django.test import RequestFactory, override_settings
@@ -22,7 +23,13 @@ from django.utils.safestring import SafeString
 from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
-from debusine.web.templatetags.debusine import WidgetNode, has_perm, sorted_
+from debusine.db.playground import scenarios
+from debusine.web.templatetags.debusine import (
+    WidgetNode,
+    has_perm,
+    roles,
+    sorted_,
+)
 from debusine.web.views.base import Widget
 
 # templatetags loading code will attempt to import tests, debusine.test
@@ -352,6 +359,12 @@ class MockResource:
         self.user = user
         return self.retval
 
+    def get_roles(self, user: PermissionUser) -> list[str]:
+        """Get the roles of the user."""
+        # Mock as roles the user name and an arbitrary name, since get_roles
+        # can return multiple values
+        return [str(user), "a_test_role"]
+
 
 class HaspermTests(TestCase):
     """Test the has_perm template filter."""
@@ -388,9 +401,30 @@ class HaspermTests(TestCase):
         self.assertEqual(resource.user, user)
 
 
+class RolesTests(TestCase):
+    """Test the roles filter."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_current(self) -> None:
+        """Test with the default user."""
+        self.scenario.set_current()
+
+        resource = cast(Model, MockResource(False))
+        self.assertEqual(roles(resource), ["a_test_role", "playground"])
+
+    def test_explicit(self) -> None:
+        """Test passing a user explicitly."""
+        self.scenario.set_current()
+        user = self.playground.create_user("other")
+
+        resource = cast(Model, MockResource(False))
+        self.assertEqual(roles(resource, user), ["a_test_role", "other"])
+
+
 class SortedTests(TestCase):
     """Test the sorted template filter."""
 
     def test_sorted(self) -> None:
-        """Test sorting a seguence."""
+        """Test sorting a sequence."""
         self.assertEqual(sorted_([1, 5, 2, 4, 3]), [1, 2, 3, 4, 5])

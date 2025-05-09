@@ -26,7 +26,7 @@ class ScopeWorkspaceTable(Table[Workspace]):
 
     scope = StringColumn("Scope")
     workspace = StringColumn("Workspace")
-    # role = StringColumn("Role")
+    role = StringColumn("Role")
     running = NumberColumn("Running")
     input_needed = NumberColumn("Input needed")
     completed = NumberColumn("Completed")
@@ -59,7 +59,8 @@ class HomepageView(BaseUIView, TemplateView):
                 Workspace.objects.can_display(context.user)
                 .select_related("scope")
                 .order_by("scope", "name")
-                .annotate_with_workflow_stats(),
+                .annotate_with_workflow_stats()
+                .with_role_annotations(context.user),
                 prefix="workspaces",
             ).get_paginator(per_page=10)
         return ctx

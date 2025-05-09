@@ -23,6 +23,7 @@ from django.utils.safestring import SafeString
 
 import debusine.web.views.view_utils
 from debusine.db.context import context
+from debusine.db.models.permissions import PermissionUser
 from debusine.server.scopes import urlconf_scope
 from debusine.web.icons import Icons
 from debusine.web.views.base import Widget
@@ -207,6 +208,14 @@ def has_perm(resource: Model, name: str) -> bool:
     result = predicate(context.user)
     assert isinstance(result, bool)
     return result
+
+
+@register.filter
+def roles(resource: Model, user: PermissionUser = None) -> list[str]:
+    """Return the list of roles the user has on the resource."""
+    if (get_roles := getattr(resource, "get_roles", None)) is None:
+        return []
+    return sorted(get_roles(user or context.user))
 
 
 @register.filter
