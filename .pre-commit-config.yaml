@@ -59,8 +59,6 @@ repos:
           - flake8-unused-arguments
           # https://github.com/globality-corp/flake8-logging-format/issues/68
           - setuptools
-          # https://github.com/snowballstem/snowball/issues/229
-          - snowballstemmer<3
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.1
     hooks:
