@@ -75,13 +75,12 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         cmd = [
             "/usr/share/debusine-worker/debefivm-create",
             f"--architecture={self.data.bootstrap_options.architecture}",
-            f"--mirror={self.data.bootstrap_repositories[0].mirror}",
             f"--release={self.data.bootstrap_repositories[0].suite}",
             f"--rootsize={self.data.disk_image.partitions[0].size}G",
-            self._OUTPUT_SYSTEM_FILE,  # output file
+            f"--output={self._OUTPUT_SYSTEM_FILE}",  # output file
             "--",
+            f"{self.data.bootstrap_repositories[0].mirror}",
             "--verbose",
-            "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             # Set "find"'s cwd to "$1". Otherwise, find cwd is the
             # execute_directory as created by RunCommandTask._execute()
             # which is not readable by the mmdebstrap's subuid (find runs
