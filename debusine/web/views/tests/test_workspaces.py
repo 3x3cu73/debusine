@@ -13,6 +13,7 @@ from datetime import timedelta
 from typing import ClassVar
 
 from django.template.response import SimpleTemplateResponse
+from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
@@ -226,6 +227,69 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             template.get_absolute_url(),
         )
         self.assertEqual(workflow_templates.tbody.tr[0].td[1], "noop")
+
+    def test_detail_workflowtemplate_links(self) -> None:
+        """Test links to workflow tables."""
+        workflow_list_base_url = reverse(
+            "workspaces:workflows:list",
+            kwargs={"wname": self.workspace_public.name},
+        )
+        self.playground.create_workflow_template(
+            name="noop-template",
+            task_name="noop",
+            workspace=self.workspace_public,
+        )
+
+        # 1 completed workflow
+        self.playground.create_workflow(
+            task_name="noop",
+            status=WorkRequest.Statuses.COMPLETED,
+        )
+
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
+        tr = div.table.tbody.tr[0]
+
+        # Running workflows
+        url = tr.td[2].a.get("href")
+        assert url is not None
+        self.assertIn(workflow_list_base_url, url)
+        response = self.client.get(url)
+        paginator = response.context["paginator"]
+        self.assertEqual(
+            paginator.table.filters["workflow_templates"].value, "noop-template"
+        )
+        self.assertEqual(
+            paginator.table.filters["statuses"].value, ["running__any"]
+        )
+
+        # Input needed workflows
+        url = tr.td[3].a.get("href")
+        assert url is not None
+        self.assertIn(workflow_list_base_url, url)
+        response = self.client.get(url)
+        paginator = response.context["paginator"]
+        self.assertEqual(
+            paginator.table.filters["workflow_templates"].value, "noop-template"
+        )
+        self.assertEqual(
+            paginator.table.filters["statuses"].value, ["running__needs_input"]
+        )
+
+        # Completed workflows
+        url = tr.td[4].a.get("href")
+        assert url is not None
+        self.assertIn(workflow_list_base_url, url)
+        response = self.client.get(url)
+        paginator = response.context["paginator"]
+        self.assertEqual(
+            paginator.table.filters["workflow_templates"].value, "noop-template"
+        )
+        self.assertEqual(
+            paginator.table.filters["statuses"].value, ["completed"]
+        )
 
 
 class WorkspaceUpdateTests(ViewTestMixin, TestCase):
