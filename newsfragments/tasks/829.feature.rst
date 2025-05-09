@@ -1,0 +1,1 @@
+:ref:`Sbuild <task-sbuild>`: Add a ``build_dep_resolver`` option.

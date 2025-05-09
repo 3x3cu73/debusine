@@ -780,6 +780,21 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         self.assertNotIn(value[0], cmdline)
                         self.assertIn(value[1], cmdline)
 
+    def test_cmdline_default_build_dep_resolver(self) -> None:
+        """The default build_dep_resolver doesn't generate arguments."""
+        self.configure_task()
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--build-dep-resolver="))
+
+    def test_cmdline_aspcud_build_dep_resolver(self) -> None:
+        """The aspcud build_dep_resolver generates arguments."""
+        self.configure_task(override={"build_dep_resolver": "aspcud"})
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        self.assertIn("--build-dep-resolver=aspcud", cmdline)
+
     def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
         self.configure_task()

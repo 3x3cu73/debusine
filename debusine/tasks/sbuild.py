@@ -296,6 +296,9 @@ class Sbuild(
         if self.data.build_profiles:
             cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
 
+        if self.data.build_dep_resolver:
+            cmd.append(f"--build-dep-resolver={self.data.build_dep_resolver}")
+
         # BD-Uninstallable
         cmd.append("--bd-uninstallable-explainer=dose3")
 
