@@ -9,16 +9,21 @@
 
 """Tests for debusine templatetags."""
 
-from typing import ClassVar
+import re
+from typing import Any, ClassVar
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.template import TemplateSyntaxError, engines
-from django.test import RequestFactory
+from django.template.context import Context
+from django.test import RequestFactory, override_settings
+from django.utils.safestring import SafeString
 
 from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
-from debusine.web.templatetags.debusine import has_perm, sorted_
+from debusine.web.templatetags.debusine import WidgetNode, has_perm, sorted_
+from debusine.web.views.base import Widget
 
 # templatetags loading code will attempt to import tests, debusine.test
 # dependencies (such as lxml) may not be available at runtime
@@ -26,6 +31,197 @@ try:
     from debusine.test.django import TestCase
 except ImportError:
     from unittest import TestCase  # type: ignore[assignment]
+
+
+class WidgetTests(TestCase):
+    """Tests for the widget tag."""
+
+    def render(
+        self,
+        template_code: str = "{% load debusine %}{% widget value %}",
+        **kwargs: Any,
+    ) -> str:
+        """Render a template from a string."""
+        request = RequestFactory().get("/")
+        template = engines["django"].from_string(template_code)
+        return template.render(kwargs, request=request)
+
+    def assertRenderError(
+        self,
+        user_message: str,
+        devel_message: str,
+        template_code: str = "{% load debusine %}{% widget value %}",
+        **kwargs: Any,
+    ) -> None:
+        """Ensure rendering the template produces the given render error."""
+        with mock.patch(
+            "debusine.web.templatetags.debusine.WidgetNode._render_error",
+            return_value="",
+        ) as render_error:
+            self.render(template_code, **kwargs)
+        render_error.assert_called_once()
+        self.assertEqual(
+            render_error.call_args.kwargs["user_message"], user_message
+        )
+        self.assertRegex(
+            render_error.call_args.kwargs["devel_message"], devel_message
+        )
+
+    @override_settings(TEST_MODE=False)
+    def test_render_error_debug_or_tests(self) -> None:
+        for setting in ("DEBUG", "TEST_MODE"):
+            with (
+                self.subTest(setting=setting),
+                override_settings(**{setting: True}),
+            ):
+                node = WidgetNode(None)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"devel message"):
+                    node._render_error("user message", "devel message")
+
+    @override_settings(TEST_MODE=False)
+    def test_render_error_exception_debug_or_tests(self) -> None:
+        class _Test(Widget):
+            def render(self, _: Context) -> str:
+                raise RuntimeError("expected error")
+
+        for setting in ("DEBUG", "TEST_MODE"):
+            with (
+                self.subTest(setting=setting),
+                override_settings(**{setting: True}),
+            ):
+                value = mock.Mock()
+                value.resolve = mock.Mock(return_value=_Test())
+                node = WidgetNode(value)
+                with self.assertRaises(RuntimeError) as exc:
+                    node.render(Context())
+                self.assertEqual(str(exc.exception), "expected error")
+                self.assertRegex(
+                    exc.exception.__notes__[0],
+                    r"Widget <Mock.+> \(.+_Test object at .+\)"
+                    r" failed to render",
+                )
+
+    @override_settings(TEST_MODE=False)
+    def test_render_error_production(self) -> None:
+        node = WidgetNode(None)  # type: ignore[arg-type]
+        with self.assertLogs("debusine.web", level="WARNING") as log:
+            rendered = node._render_error("user message", "devel message")
+
+        tree = self.assertHTMLValid(
+            rendered, check_widget_errors=False, dump_on_error=True
+        )
+        span = self.assertHasElement(tree, "body/span", dump_on_error=True)
+        self.assertEqual(span.get("data-role"), "debusine-widget-error")
+        _, actual_message = self.get_node_text_normalized(span).split(": ")
+        self.assertEqual(actual_message, "user message")
+
+        self.assertEqual(
+            log.output,
+            ["WARNING:debusine.web:Widget rendering error: devel message"],
+        )
+
+    def test_value_errors(self) -> None:
+        """Test rendering with problematic values."""
+        for value, user_message, devel_message in (
+            (
+                "value",
+                "invalid or undefined widget value",
+                re.escape("widget <FilterExpression 'value'> resolved to None"),
+            ),
+            (
+                "42",
+                "invalid widget type",
+                re.escape("widget <FilterExpression '42'> 42 has invalid type"),
+            ),
+            (
+                "3.14",
+                "invalid widget type",
+                re.escape(
+                    "widget <FilterExpression '3.14'> 3.14 has invalid type"
+                ),
+            ),
+            (
+                "value|has_perm:'foo'",
+                "widget argument malformed",
+                re.escape(
+                    "Invalid widget argument: "
+                    """<FilterExpression "value|has_perm:\'foo\'">"""
+                ),
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertRenderError(
+                    user_message,
+                    devel_message,
+                    template_code=(
+                        "{% load debusine %}{% widget " + value + " %}"
+                    ),
+                )
+
+    def test_string(self) -> None:
+        """A string is a valid widget, returned as is."""
+        for value, rendered in (
+            ("", ""),
+            ("foo", "foo"),
+            ("<foo>", "&lt;foo&gt;"),
+            (SafeString("<safefoo>"), "<safefoo>"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(self.render(value=value), rendered)
+
+    def test_string_noautoescape(self) -> None:
+        """A string is a valid widget, returned as is."""
+        template_code = (
+            "{% load debusine %}"
+            "{% autoescape off %}{% widget value %}{% endautoescape %}"
+        )
+        for value, rendered in (
+            ("", ""),
+            ("foo", "foo"),
+            ("<foo>", "<foo>"),
+            (SafeString("<safefoo>"), "<safefoo>"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    self.render(template_code, value=value), rendered
+                )
+
+    def test_widget(self) -> None:
+        """Render an actual widget."""
+
+        class _Test(Widget):
+            def render(self, _: Context) -> str:
+                return "rendered"
+
+        self.assertEqual(self.render(value=_Test()), "rendered")
+
+    def test_widget_raises_exception(self) -> None:
+        """Render a widget that raises an exception."""
+
+        class _Test(Widget):
+            def render(self, _: Context) -> str:
+                raise RuntimeError("expected error")
+
+        self.assertRenderError(
+            user_message="_Test failed to render",
+            devel_message=(
+                r"Widget <FilterExpression 'value'> \(.+_Test object at .+\)"
+                " failed to render"
+            ),
+            value=_Test(),
+        )
+
+    def test_widget_arg_validation(self) -> None:
+        """Check that widget validates the number of arguments."""
+        for arg in ("", "foo bar", "foo bar baz"):
+            with (
+                self.subTest(arg=arg),
+                self.assertRaisesRegex(
+                    TemplateSyntaxError,
+                    re.escape("{% widget %} requires exactly one argument"),
+                ),
+            ):
+                self.render("{% load debusine %}{% widget " + arg + " %}")
 
 
 class WithscopeTests(TestCase):
