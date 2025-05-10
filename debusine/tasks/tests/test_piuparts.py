@@ -13,6 +13,7 @@ import os
 import shlex
 import tarfile
 import textwrap
+from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -323,6 +324,46 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())
 
+    def create_basetgz_tarfile(
+        self,
+        destination: Path,
+        directories: Iterable[Path] = (),
+        symlinks: Iterable[tuple[Path, Path]] = (),
+        empty_files: Iterable[Path] = (),
+    ) -> None:
+        """Create a tar file that would make a useful test for base_tgz."""
+        assert destination.suffix == ".xz"
+        with tarfile.open(destination, "w:xz") as tar:
+            tarinfo = tarfile.TarInfo(name="./foo")
+            tarinfo.size = 12
+            tar.addfile(tarinfo, BytesIO(b"A tar member"))
+
+            # Add this even if with_dev=False, so that we can test
+            # whether the preparation step removes it.
+            tarinfo = tarfile.TarInfo(name="./dev/null")
+            tarinfo.type = tarfile.CHRTYPE
+            tarinfo.devmajor = 1
+            tarinfo.devminor = 3
+            tar.addfile(tarinfo)
+
+            # We're skipping parent directories, but that's fine, this will
+            # never be extracted.
+            for path in directories:
+                tarinfo = tarfile.TarInfo(name=f".{path}")
+                tarinfo.type = tarfile.DIRTYPE
+                tar.addfile(tarinfo)
+
+            for src, dst in symlinks:
+                tarinfo = tarfile.TarInfo(name=f".{dst}")
+                tarinfo.type = tarfile.SYMTYPE
+                tarinfo.linkname = str(src)
+                tar.addfile(tarinfo)
+
+            for path in empty_files:
+                tarinfo = tarfile.TarInfo(name=f".{path}")
+                tarinfo.size = 0
+                tar.addfile(tarinfo, BytesIO(b""))
+
     def patch_fetch_artifact_for_basetgz(
         self,
         *,
@@ -341,32 +382,22 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             destination: Path,
             default_category: CollectionCategory | None = None,  # noqa: U100
         ) -> ArtifactResponse:
-            with tarfile.open(destination / filename, "w:xz") as tar:
-                tarinfo = tarfile.TarInfo(name="./foo")
-                tarinfo.size = 12
-                tar.addfile(tarinfo, BytesIO(b"A tar member"))
-
-                # Add this even if with_dev=False, so that we can test
-                # whether the preparation step removes it.
-                tarinfo = tarfile.TarInfo(name="./dev/null")
-                tarinfo.type = tarfile.CHRTYPE
-                tarinfo.devmajor = 1
-                tarinfo.devminor = 3
-                tar.addfile(tarinfo)
-
-                # We're skipping parent directories, but that's fine, this will
-                # never be extracted.
-
-                if with_resolvconf_symlink:
-                    tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
-                    tarinfo.type = tarfile.SYMTYPE
-                    tarinfo.linkname = "../run/systemd/resolve/stub-resolv.conf"
-                    tar.addfile(tarinfo)
-
-                if with_dpkg_available:
-                    tarinfo = tarfile.TarInfo(name="./var/lib/dpkg/available")
-                    tarinfo.size = 0
-                    tar.addfile(tarinfo, BytesIO(b""))
+            symlinks: list[tuple[Path, Path]] = []
+            empty_files: list[Path] = []
+            if with_resolvconf_symlink:
+                symlinks.append(
+                    (
+                        Path("../run/systemd/resolve/stub-resolv.conf"),
+                        Path("/etc/resolv.conf"),
+                    )
+                )
+            if with_dpkg_available:
+                empty_files.append(Path("/var/lib/dpkg/available"))
+            self.create_basetgz_tarfile(
+                destination / filename,
+                symlinks=symlinks,
+                empty_files=empty_files,
+            )
 
             fake_url = pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://not-used"
@@ -704,6 +735,24 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ],
             )
             self.assertTrue(tar.getmember("./var/lib/dpkg/available").isreg())
+
+    def test_filter_tar_existing_directory(self) -> None:
+        directory = self.create_temporary_directory()
+        filename = directory / "input.tar.xz"
+        self.create_basetgz_tarfile(filename, directories=[Path("/var")])
+        output = self.task._filter_tar(
+            filename, create_empty_files=[Path("/var/test")]
+        )
+        with tarfile.open(output, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var",
+                    "./var/test",
+                ],
+            )
 
     def prepare_scripts(self, codename: str) -> str:
         """Build and read the post_chroot_unpack_debusine script."""

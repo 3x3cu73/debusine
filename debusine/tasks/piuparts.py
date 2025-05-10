@@ -20,7 +20,7 @@ import re
 import shlex
 import shutil
 import tarfile
-from collections.abc import Iterable
+from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -331,9 +331,9 @@ class Piuparts(
     def _filter_tar(
         self,
         input_: Path,
-        filter_dirs: Iterable[Path] = (),
-        filter_files: Iterable[Path] = (),
-        create_empty_files: Iterable[Path] = (),
+        filter_dirs: Collection[Path] = (),
+        filter_files: Collection[Path] = (),
+        create_empty_files: Collection[Path] = (),
     ) -> Path:
         """Process a tarball, filtering contents and creating empty files."""
         processed_tar_name = input_.stem.rsplit(".", 1)[0] + ".tar"
@@ -351,7 +351,7 @@ class Piuparts(
                 path = Path("/" + member.name.lstrip('./'))
                 if any(path.is_relative_to(dir_) for dir_ in filter_dirs):
                     continue
-                if any((path == file) for file in filter_files):
+                if path in filter_files:
                     continue
 
                 if member.isfile():
