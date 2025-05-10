@@ -39,13 +39,6 @@ The endpoint doesn't need to require any auth, but if performance is an
 issue, it may be necessary to require auth, or to cache the response for
 a short amount of time (maybe 30 seconds).
 
-While many metrics have ``workspace`` as a label, for all private
-workspaces we simply group the metrics under one label
-``workspace="private"`` to avoid leaking private workspace names and
-contents.
-It would be possible to have an authenticated version of the endpoint
-that includes private workspace names, but this is out of scope.
-
 Metrics
 -------
 
@@ -55,20 +48,17 @@ The endpoint should include these metrics:
   Labels:
 
   * ``category``: From ``Artifact.category``.
-  * ``workspace``: From ``Artifact.workspace.name`` (when public,
-    ``private`` when private).
+  * ``scope``: From ``Artifact.workspace.scope.name``
 
 * ``assets``: Gauge of :ref:`assets`. Labels:
 
   * ``category``: From ``Asset.category``.
-  * ``workspace``: From ``Asset.workspace.name`` (when public,
-    ``private`` when private).
+  * ``scope``: From ``Asset.workspace.scope.name``
 
 * ``collections``: Gauge of :ref:`collections <collection-reference>`. Labels:
 
   * ``category``: From ``Collection.category``.
-  * ``workspace``: From ``Collection.workspace.name`` (when public,
-    ``private`` when private).
+  * ``scope``: From ``Collection.workspace.scope.name``
 
 * ``file_store_size``: Gauge of the ``total_size`` of
   :ref:`file-store-reference`. Labels:
@@ -106,8 +96,7 @@ The endpoint should include these metrics:
 
   * ``task_type``: From ``WorkRequest.task_type``.
   * ``task_name``: From ``WorkRequest.task_name``.
-  * ``workspace``: From ``WorkRequest.workspace.name`` (when public,
-    ``private`` when private).
+  * ``scope``: From ``WorkRequest.workspace.scope.name``
   * ``status``: From ``WorkRequest.status``.
   * ``host_architecture``: From ``WorkRequest.data.host_architecture``
     (only for worker tasks).
@@ -139,8 +128,7 @@ The endpoint should include these metrics:
   :ref:`workflow-template`. Labels:
 
   * ``task_name``: From ``WorkflowTemplate.task_name``.
-  * ``workspace``: From ``WorkflowTemplate.workspace.name`` (when public,
-    ``private`` when private).
+  * ``scope``: From ``WorkflowTemplate.workspace.scope.name``
 
 * ``workspaces``: Gauge of workspaces. Labels:
 
@@ -158,12 +146,12 @@ an example of how they'd render:
 
     TYPE work_requests gauge
     HELP work_requests Number of known Work Requests
-    work_requests{task_type="Worker", task_name="sbuild", status="running", host_architecture="amd64", backend="auto", workspace="developers"} 1
-    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="auto", workspace="devolpers"} 3
-    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="auto", workspace="private"} 2
-    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="unshare", workspace="developers"} 2
-    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="i386", backend="auto", workspace="developers"} 1
-    work_requests{task_type="Workflow", task_name="sbuild", status="running", workspace="developers"} 1
+    work_requests{task_type="Worker", task_name="sbuild", status="running", host_architecture="amd64", backend="auto", scope="debian"} 1
+    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="auto", scope="debian"} 3
+    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="auto", scope="another"} 2
+    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="amd64", backend="unshare", scope="debian"} 2
+    work_requests{task_type="Worker", task_name="sbuild", status="pending", host_architecture="i386", backend="auto", scope="debian"} 1
+    work_requests{task_type="Workflow", task_name="sbuild", status="running", scope="debian"} 1
 
     TYPE workers gauge
     HELP workers Number of known workers
@@ -182,28 +170,27 @@ on startup, and then maintaining running totals inside e.g. Redis.
 * ``artifact_file_size``: Gauge of the total size of files in artifacts in bytes.  Labels:
 
   * ``category``: From ``Artifact.category``.
-  * ``workspace``: From ``Artifact.workspace.name`` (when public, ``private`` when private).
+  * ``scope``: From ``Artifact.workspace.scope.name``.
 
 .. code-block:: sql
 
     SELECT
       SUM(size),
       category,
-      db_workspace.name AS workspace
+      db_scope.name AS scope
     FROM db_file
     INNER JOIN db_fileinartifact ON (db_file.id = db_fileinartifact.file_id)
     INNER JOIN db_artifact ON (db_fileinartifact.artifact_id = db_artifact.id)
     INNER JOIN db_workspace ON (db_workspace.id = db_artifact.workspace_id)
-    WHERE
-      db_workspace.public
+    INNER JOIN db_scope ON (db_scope.id = db_workspace.scope_id)
     GROUP BY
       category,
-      workspace
+      scope
     ;
     ...
 
-    (26 rows)
-    Time: 538.870 ms
+    (12 rows)
+    Time: 1632.224 ms (00:01.632)
 
 Histograms
 ----------
