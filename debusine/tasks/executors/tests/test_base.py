@@ -399,6 +399,8 @@ class InstanceTests(TestCase):
 
         def create_user(args: list[str]) -> str:
             """Fake for run_check_output that creates a user."""
+            if args[0] == "sh":
+                return ""
             if args[0] == "useradd":
                 self.instance._uid_map["testuser"] = 42
                 return ""
@@ -410,6 +412,17 @@ class InstanceTests(TestCase):
         run_mock.assert_has_calls(
             [
                 call(["getent", "passwd", "testuser"]),
+                call(
+                    [
+                        "sh",
+                        "-c",
+                        (
+                            "if [ ! -x /usr/sbin/useradd ]; then "
+                            "apt-get update && apt-get -y install passwd; "
+                            "fi"
+                        ),
+                    ]
+                ),
                 call(["useradd", "testuser"]),
             ]
         )
