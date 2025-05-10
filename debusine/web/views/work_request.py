@@ -182,21 +182,16 @@ class WorkRequestDetailView(
         except (TaskConfigError, InternalTaskError):
             task = None
         source_artifacts: list[Artifact] = []
-        try:
-            if task and (
-                source_artifact_ids := task.get_source_artifacts_ids()
-            ):
-                source_artifacts.extend(
-                    Artifact.objects.filter(pk__in=source_artifact_ids)
-                    .order_by("id")
-                    .annotate_complete()
-                )
+        if task and (
+            source_artifact_ids := task.get_source_artifacts_ids()
+        ):
+            source_artifacts.extend(
+                Artifact.objects.filter(pk__in=source_artifact_ids)
+                .order_by("id")
+                .annotate_complete()
+            )
 
-            context["source_artifacts"] = source_artifacts
-        except NotImplementedError:
-            # TODO: remove this once get_source_artifacts_ids has been
-            # implemented for all artifact types
-            context["source_artifacts_not_implemented"] = True
+        context["source_artifacts"] = source_artifacts
 
         built_artifacts = list(
             Artifact.objects.filter(created_by_work_request=self.object)

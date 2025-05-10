@@ -617,6 +617,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         WorkRequestDebugLogs to source_artifact_id.
         """
 
+    @abstractmethod
     def get_source_artifacts_ids(self) -> list[int]:
         """
         Return the list of source artifact IDs used by this task.
@@ -628,10 +629,6 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-        raise NotImplementedError(
-            f"{self.__class__.__name__}.get_source_artifacts_ids"
-            " not yet implemented"
-        )
 
     @abstractmethod
     def get_label(self) -> str:
