@@ -1564,3 +1564,7 @@ class DefaultDynamicData(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
     ) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
+
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        return []
