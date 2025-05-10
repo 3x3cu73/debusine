@@ -86,11 +86,45 @@ The endpoint should include these metrics:
 
   * ``active``: ``1`` or ``0``, from ``User.active``.
 
+* ``user_activity``: Histogram of the number of Users, bucketed by the
+  number of days since they last created a workflow. Buckets:
+
+  * <= 1
+  * <= 3
+  * <= 7
+  * <= 14
+  * <= 30
+  * <= 90
+  * <= 365
+  * <= ∞
+
+  Labels:
+
+  * ``scope``: The scope that the user created a workflow in.
+
 * ``user_identities``: Gauge of the number of User SSO connections.
   Labels:
 
   * ``active``: ``1`` or ``0``, from ``User.active``.
   * ``issuer``: From ``Identity.issuer``.
+
+* ``user_identities_activity``: Histogram of the number of Users,
+  bucketed by the number of days since they last created a workflow.
+  Buckets:
+
+  * <= 1
+  * <= 3
+  * <= 7
+  * <= 14
+  * <= 30
+  * <= 90
+  * <= 365
+  * <= ∞
+
+  Labels:
+
+  * ``issuer``: From ``Identity.issuer``.
+  * ``scope``: The scope that the user created a workflow in.
 
 * ``work_requests``: Gauge of :ref:`work-requests`. Labels:
 
@@ -195,7 +229,7 @@ on startup, and then maintaining running totals inside e.g. Redis.
 Histograms
 ----------
 
-There are a few metrics that could make useful histograms.
+There are a few more metrics that could make useful histograms.
 For now we leave these as potential future improvements.
 
 * ``task_execution_times``: extracted from our :ref:`runtime-statistics`.
