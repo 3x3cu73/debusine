@@ -270,6 +270,8 @@ class Piuparts(
 
         # Is the base_tgz set up for systemd-resolved?
         resolvconf_symlink = False
+        # Does /var/lib/dpkg/available exist?
+        dpkg_available = False
         with tarfile.open(self._base_tar) as tar:
             first_member = tar.getmembers()[0]
             # How are the members prefixed? Typically ./
@@ -285,13 +287,24 @@ class Piuparts(
             except KeyError:
                 pass
 
-        if not base_tgz_response.data["with_dev"] and not resolvconf_symlink:
+            try:
+                if tar.getmember(
+                    f"{prefix}var/lib/dpkg/available"
+                ):  # pragma: no cover
+                    dpkg_available = True
+            except KeyError:
+                pass
+
+        if (
+            not base_tgz_response.data["with_dev"]
+            and not resolvconf_symlink
+            and dpkg_available
+        ):
             # No processing needs to be done, the image can stay as
             # .tar.xz (or the format retrieved)
             return
 
-        # /dev/* and/or /etc/resolv.conf will be removed from the image.
-        # Will create a .tar.gz file, and point self._base_tar to the new file.
+        # The tar will be fixed up and self._base_tar pointed at the new file
 
         filter_dirs: list[Path] = []
         filter_files: list[Path] = []
@@ -302,6 +315,8 @@ class Piuparts(
             # Replace a broken symlink with an empty file
             filter_files.append(Path("/etc/resolv.conf"))
             create_empty_files.append(Path("/etc/resolv.conf"))
+        if not dpkg_available:
+            create_empty_files.append(Path("/var/lib/dpkg/available"))
 
         processed_tar_gz = self._filter_tar(
             self._base_tar,

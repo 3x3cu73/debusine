@@ -328,6 +328,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         *,
         with_dev: bool,
         with_resolvconf_symlink: bool = False,
+        with_dpkg_available: bool = True,
         codename: str = "bookworm",
         filename: str = "system.tar.xz",
     ) -> MagicMock:
@@ -353,14 +354,19 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 tarinfo.devminor = 3
                 tar.addfile(tarinfo)
 
+                # We're skipping parent directories, but that's fine, this will
+                # never be extracted.
+
                 if with_resolvconf_symlink:
-                    tarinfo = tarfile.TarInfo(name="./etc")
-                    tarinfo.type = tarfile.DIRTYPE
-                    tar.addfile(tarinfo)
                     tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
                     tarinfo.type = tarfile.SYMTYPE
                     tarinfo.linkname = "../run/systemd/resolve/stub-resolv.conf"
                     tar.addfile(tarinfo)
+
+                if with_dpkg_available:
+                    tarinfo = tarfile.TarInfo(name="./var/lib/dpkg/available")
+                    tarinfo.size = 0
+                    tar.addfile(tarinfo, BytesIO(b""))
 
             fake_url = pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://not-used"
@@ -589,7 +595,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.assertEqual(self.task._base_tar, destination_dir / filename)
 
         with tarfile.open(self.task._base_tar) as tar:
-            self.assertEqual(tar.getnames(), ["./foo", "./dev/null"])
+            self.assertEqual(
+                tar.getnames(),
+                ["./foo", "./dev/null", "./var/lib/dpkg/available"],
+            )
 
     def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self) -> None:
         r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
@@ -617,7 +626,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.assertEqual(self.task._base_tar, system_tar)
 
         with tarfile.open(system_tar, "r:gz") as tar:
-            self.assertEqual(tar.getnames(), ["./foo"])
+            self.assertEqual(
+                tar.getnames(), ["./foo", "./var/lib/dpkg/available"]
+            )
 
     def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
         r"""_prepare_base_tgz download the artifact and install resolv.conf."""
@@ -646,9 +657,53 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         with tarfile.open(system_tar, "r:gz") as tar:
             self.assertEqual(
                 tar.getnames(),
-                ["./foo", "./dev/null", "./etc", "./etc/resolv.conf"],
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var/lib/dpkg/available",
+                    "./etc",
+                    "./etc/resolv.conf",
+                ],
             )
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
+
+    def test_prepare_base_tgz_download_base_tgz_dpkg_available(self) -> None:
+        r"""_prepare_base_tgz download the artifact and touch dpkg available."""
+        # Use mock's side effect to set self.task.executor_instance
+        self.patch_prepare_executor_instance()
+        self.task._prepare_executor_instance()
+
+        download_directory = self.create_temporary_directory()
+        destination_dir = download_directory / "base_tar"
+
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=False, with_dpkg_available=False
+        )
+
+        self.task._prepare_base_tgz(download_directory)
+
+        fetch_artifact_mocked.assert_called_with(
+            self.task.data.base_tgz, destination_dir
+        )
+
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
+        system_tar = destination_dir / "system.tar.gz"
+        self.assertEqual(self.task._base_tar, system_tar)
+
+        with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var",
+                    "./var/lib",
+                    "./var/lib/dpkg",
+                    "./var/lib/dpkg/available",
+                ],
+            )
+            self.assertTrue(tar.getmember("./var/lib/dpkg/available").isreg())
 
     def prepare_scripts(self, codename: str) -> str:
         """Build and read the post_chroot_unpack_debusine script."""
