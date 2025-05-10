@@ -16,6 +16,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 
 import gzip
 import os
+import re
 import shlex
 import shutil
 import tarfile
@@ -270,17 +271,19 @@ class Piuparts(
         # Is the base_tgz set up for systemd-resolved?
         resolvconf_symlink = False
         with tarfile.open(self._base_tar) as tar:
-            for name in (
-                "etc/resolv.conf",
-                "/etc/resolv.conf",
-                "./etc/resolv.conf",
-            ):
-                try:
-                    if tar.getmember(name).issym():  # pragma: no cover
-                        resolvconf_symlink = True
-                        break
-                except KeyError:
-                    continue
+            first_member = tar.getmembers()[0]
+            # How are the members prefixed? Typically ./
+            m = re.search(r"^(?:\.?/)?", first_member.name)
+            assert m  # This regex would match an empty string
+            prefix = m.group(0)
+
+            try:
+                if tar.getmember(
+                    f"{prefix}etc/resolv.conf"
+                ).issym():  # pragma: no cover
+                    resolvconf_symlink = True
+            except KeyError:
+                pass
 
         if not base_tgz_response.data["with_dev"] and not resolvconf_symlink:
             # No processing needs to be done, the image can stay as
