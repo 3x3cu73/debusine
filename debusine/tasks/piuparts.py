@@ -16,9 +16,11 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 
 import gzip
 import os
+import re
 import shlex
 import shutil
 import tarfile
+from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -268,43 +270,88 @@ class Piuparts(
 
         # Is the base_tgz set up for systemd-resolved?
         resolvconf_symlink = False
+        # Does /var/lib/dpkg/available exist?
+        dpkg_available = False
         with tarfile.open(self._base_tar) as tar:
-            for name in (
-                "etc/resolv.conf",
-                "/etc/resolv.conf",
-                "./etc/resolv.conf",
-            ):
-                try:
-                    if tar.getmember(name).issym():  # pragma: no cover
-                        resolvconf_symlink = True
-                        break
-                except KeyError:
-                    continue
+            first_member = tar.getmembers()[0]
+            # How are the members prefixed? Typically ./
+            m = re.search(r"^(?:\.?/)?", first_member.name)
+            assert m  # This regex would match an empty string
+            prefix = m.group(0)
 
-        if not base_tgz_response.data["with_dev"] and not resolvconf_symlink:
+            try:
+                if tar.getmember(
+                    f"{prefix}etc/resolv.conf"
+                ).issym():  # pragma: no cover
+                    resolvconf_symlink = True
+            except KeyError:
+                pass
+
+            try:
+                if tar.getmember(
+                    f"{prefix}var/lib/dpkg/available"
+                ):  # pragma: no cover
+                    dpkg_available = True
+            except KeyError:
+                pass
+
+        if (
+            not base_tgz_response.data["with_dev"]
+            and not resolvconf_symlink
+            and dpkg_available
+        ):
             # No processing needs to be done, the image can stay as
             # .tar.xz (or the format retrieved)
             return
 
-        # /dev/* and/or /etc/resolv.conf will be removed from the image.
-        # Will create a .tar.gz file, and point self._base_tar to the new file.
+        # The tar will be fixed up and self._base_tar pointed at the new file
 
-        processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
-        processed_tar = self._base_tar.with_name(processed_tar_name)
+        filter_dirs: list[Path] = []
+        filter_files: list[Path] = []
+        create_empty_files: list[Path] = []
+        if base_tgz_response.data["with_dev"]:
+            filter_dirs.append(Path("/dev"))
+        if resolvconf_symlink:
+            # Replace a broken symlink with an empty file
+            filter_files.append(Path("/etc/resolv.conf"))
+            create_empty_files.append(Path("/etc/resolv.conf"))
+        if not dpkg_available:
+            create_empty_files.append(Path("/var/lib/dpkg/available"))
+
+        processed_tar_gz = self._filter_tar(
+            self._base_tar,
+            filter_dirs=filter_dirs,
+            filter_files=filter_files,
+            create_empty_files=create_empty_files,
+        )
+
+        # Use the processed image
+        self._base_tar = processed_tar_gz
+
+    def _filter_tar(
+        self,
+        input_: Path,
+        filter_dirs: Collection[Path] = (),
+        filter_files: Collection[Path] = (),
+        create_empty_files: Collection[Path] = (),
+    ) -> Path:
+        """Process a tarball, filtering contents and creating empty files."""
+        processed_tar_name = input_.stem.rsplit(".", 1)[0] + ".tar"
+        output = input_.with_name(processed_tar_name)
+        if input_ == output:
+            raise AssertionError(
+                "We generated a filtered filename that matched the input."
+            )
 
         with (
-            tarfile.open(self._base_tar) as input_tar,
-            tarfile.open(processed_tar, mode="w") as output_tar,
+            tarfile.open(input_) as input_tar,
+            tarfile.open(output, mode="w") as output_tar,
         ):
             for member in input_tar:
-                if base_tgz_response.data[
-                    "with_dev"
-                ] and member.name.startswith(("/dev/", "./dev/")):
+                path = Path("/" + member.name.lstrip('./'))
+                if any(path.is_relative_to(dir_) for dir_ in filter_dirs):
                     continue
-                if resolvconf_symlink and member.name in {
-                    "/etc/resolv.conf",
-                    "./etc/resolv.conf",
-                }:
+                if path in filter_files:
                     continue
 
                 if member.isfile():
@@ -314,26 +361,38 @@ class Piuparts(
                 else:
                     output_tar.addfile(member)
 
-            if resolvconf_symlink:
-                tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
+            for path in create_empty_files:
+                for parent in reversed(path.parents):
+                    if parent == Path("/"):
+                        continue
+                    try:
+                        if output_tar.getmember(f".{parent}").isdir():
+                            continue
+                        raise AssertionError(
+                            f"{parent} exists in the tarball, but not a "
+                            "directory."
+                        )
+                    except KeyError:
+                        tarinfo = tarfile.TarInfo(name=f".{parent}")
+                        tarinfo.mode = 0o755
+                        tarinfo.type = tarfile.DIRTYPE
+                        output_tar.addfile(tarinfo)
+                tarinfo = tarfile.TarInfo(name=f".{path}")
                 tarinfo.mode = 0o644
                 tarinfo.size = 0
                 output_tar.addfile(tarinfo, BytesIO(b""))
 
         # Compress the processed tarball for compatibility with piuparts < 1.3
-        processed_tar_gz = processed_tar.with_suffix(".tar.gz")
+        output_tar_gz = output.with_suffix(".tar.gz")
         with (
-            open(processed_tar, "rb") as uncompressed,
-            gzip.open(processed_tar_gz, "wb") as compressed,
+            open(output, "rb") as uncompressed,
+            gzip.open(output_tar_gz, "wb") as compressed,
         ):
             shutil.copyfileobj(uncompressed, compressed)
 
-        # Delete unused images
-        self._base_tar.unlink()
-        processed_tar.unlink()
+        output.unlink()
 
-        # Use the processed image
-        self._base_tar = processed_tar_gz
+        return output_tar_gz
 
     def _prepare_scripts(self, script_directory: Path) -> None:
         """Prepare scripts for piuparts."""
