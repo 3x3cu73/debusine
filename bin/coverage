@@ -331,27 +331,28 @@ class Target(NamedTuple):
         if not (m := re.match(r"debusine\.(?P<app>\w+)(\.|$)", modname)):
             return Unittest
 
-        django_parallel: type[Runner]
-        django_signing_parallel: type[Runner]
+        tblib_available: bool
         try:
             importlib.import_module("tblib")
+        except ModuleNotFoundError:
+            tblib_available = False
+        else:
+            tblib_available = True
+
+        django_parallel: type[Runner]
+        django_signing_parallel: type[Runner]
+        if options.parallel and tblib_available:
             django_parallel = DjangoParallel
             django_signing_parallel = DjangoSigningParallel
-        except ModuleNotFoundError:
+        else:
             django_parallel = Django
             django_signing_parallel = DjangoSigning
 
         match m.group("app"):
             case "signing":
-                if options.parallel:
-                    return django_signing_parallel
-                else:
-                    return DjangoSigning
+                return django_signing_parallel
             case "server" | "web":
-                if options.parallel:
-                    return django_parallel
-                else:
-                    return Django
+                return django_parallel
             case "project" | "test" | "django":
                 # TODO: verify which of these can be run in parallel
                 return Django
