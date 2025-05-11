@@ -107,6 +107,12 @@ class IntegrationTaskAutopkgtestTests(
                 # Expected testinfo.json in the artifact
                 self.assertIn("testinfo.json", artifact["files"].keys())
 
+                # The log has a reasonable Content-Type
+                self.assertEqual(
+                    artifact["files"]["log"]["content_type"],
+                    "text/plain; charset=us-ascii",
+                )
+
                 # Check some of the data contents
                 self.assertIn("results", artifact["data"])
                 self.assertIn("source_package", artifact["data"])

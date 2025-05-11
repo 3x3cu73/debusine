@@ -377,6 +377,7 @@ class FileSerializer(serializers.Serializer[File]):
         child=serializers.CharField(max_length=255)
     )
     type = serializers.ChoiceField(choices=("file",))
+    content_type = serializers.CharField(allow_null=True, required=False)
 
 
 class FileSerializerResponse(FileSerializer):
@@ -475,6 +476,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
                     file.current_hash_algorithm: file.hash_digest.hex()
                 },
                 "url": self._base_download_url + file_in_artifact.path,
+                "content_type": file_in_artifact.content_type,
             }
             file_serialized = FileSerializerResponse(data=data)
             file_serialized.is_valid(raise_exception=True)

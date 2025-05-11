@@ -107,6 +107,7 @@ class CopyCollectionItems(
                 path=file_in_artifact.path,
                 file=file,
                 complete=True,
+                content_type=file_in_artifact.content_type,
             )
         return new_artifact
 

@@ -26,28 +26,32 @@ import subprocess
 import tempfile
 import urllib
 from collections.abc import Coroutine, Iterable
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
 
 import aiohttp
+import magic
 import requests
 import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactData, CollectionCategory
 from debusine.assets import AssetCategory, BaseAssetDataModel
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
+    ArtifactCreateRequest,
     ArtifactResponse,
     AssetCreateRequest,
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
     CreateWorkflowRequest,
+    FileRequest,
+    FilesRequestType,
     LookupChildType,
     LookupMultipleRequest,
     LookupMultipleResponse,
@@ -79,6 +83,73 @@ class _MessageProcessor(Protocol):
     def __call__(
         self, *, msg_content: dict[str, Any]
     ) -> Coroutine[Any, Any, None] | None: ...
+
+
+def serialize_local_artifact(
+    artifact: LocalArtifact[Any],
+    *,
+    workspace: str | None,
+    work_request: int | None = None,
+    expire_at: datetime.datetime | None = None,
+) -> dict[str, Any]:
+    """Return dictionary to be used by the API to create an artifact."""
+    files: FilesRequestType = FilesRequestType({})
+    for artifact_path, local_path in artifact.files.items():
+        content_type = artifact.content_types.get(artifact_path)
+        if content_type is None:
+            match PurePath(artifact_path).suffix:
+                case ".buildinfo" | ".dsc" | ".changes":
+                    # Policy requires these to be UTF-8.
+                    content_type = "text/plain; charset=utf-8"
+                case ".md":
+                    # libmagic guesses this as text/plain.
+                    content_type = "text/markdown; charset=utf-8"
+                case _:
+                    # Try to automatically detect a suitable Content-Type.
+                    # Note that for the moment we deliberately don't look at
+                    # the content of compressed files, since as a general
+                    # rule we don't want browsers to automatically
+                    # uncompress them.
+                    #
+                    # We run Content-Type detection on the client so that
+                    # the server doesn't need to run possibly
+                    # security-sensitive parsing/guessing code, but we also
+                    # don't want to give the client entirely free rein since
+                    # some Content-Types could be used to attack browsers.
+                    # The server therefore squashes Content-Types that it
+                    # doesn't know to be safe; see debusine.web.views.files.
+                    content_type = magic.Magic(
+                        mime=True, mime_encoding=True
+                    ).from_file(local_path)
+        files[artifact_path] = FileRequest.create_from(
+            local_path, content_type=content_type
+        )
+    for artifact_path, file_request in artifact.remote_files.items():
+        files[artifact_path] = file_request
+
+    artifact.validate_model()
+
+    serialized = model_to_json_serializable_dict(
+        ArtifactCreateRequest(
+            workspace=workspace,
+            category=artifact.category,
+            files=files,
+            data=(
+                artifact.data.dict()
+                if isinstance(artifact.data, ArtifactData)
+                else artifact.data
+            ),
+            work_request=work_request,
+            expire_at=expire_at,
+        )
+    )
+
+    # If the workspace was not specified: do not send it to the API.
+    # The server will assign it.
+    if serialized["workspace"] is None:
+        del serialized["workspace"]
+
+    return serialized
 
 
 class Debusine:
@@ -308,7 +379,8 @@ class Debusine:
         return self._debusine_http_client.post(
             "/artifact/",
             ArtifactResponse,
-            data=artifact.serialize_for_create_artifact(
+            data=serialize_local_artifact(
+                artifact=artifact,
                 workspace=workspace,
                 work_request=work_request,
                 expire_at=expire_at,

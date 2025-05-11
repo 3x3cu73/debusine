@@ -37,6 +37,7 @@ dependencies = [
   "prometheus-client",              # deb: python3-prometheus-client
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
+  "python-magic",                   # deb: python3-magic
   "PyYAML >= 6.0",                  # deb: python3-yaml (>= 6.0)
   "requests >= 2.28.1",             # deb: python3-requests (>= 2.28.1)
   "requests-file",                  # deb: python3-requests-file
