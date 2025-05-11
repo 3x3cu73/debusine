@@ -261,6 +261,7 @@ class ArtifactCategory(enum.StrEnum):
     SYSTEM_IMAGE = "debian:system-image"
     SIGNING_INPUT = "debusine:signing-input"
     SIGNING_OUTPUT = "debusine:signing-output"
+    REPOSITORY_INDEX = "debian:repository-index"
 
     # Only implemented in tests.
     TEST = "debusine:test"

@@ -610,6 +610,16 @@ class CollectionItem(models.Model):
                     category=ArtifactCategory.BINARY_PACKAGE,
                 ),
             ),
+            models.Index(
+                F("parent_collection"),
+                KT("data__path"),
+                name="%(app_label)s_ci_suite_index_path_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.SUITE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.REPOSITORY_INDEX,
+                ),
+            ),
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:

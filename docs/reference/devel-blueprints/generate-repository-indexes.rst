@@ -36,9 +36,12 @@ Category ``debian:repository-index``
 This artifact stores an index file in a repository: this covers any file
 that is not part of a source or binary package.
 
-* Data:
+* Data: empty
 
 * Files:
+
+  * exactly one file, whose name is the base name of the path of the index
+    file in the repository (e.g. ``Packages.xz``)
 
 * Relationships:
 

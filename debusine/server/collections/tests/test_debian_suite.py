@@ -11,6 +11,7 @@
 
 from datetime import datetime
 from operator import itemgetter
+from pathlib import PurePath
 from typing import Any, ClassVar
 
 from django.contrib.auth import get_user_model
@@ -123,12 +124,22 @@ class DebianSuiteManagerTests(TestCase):
         )
         return artifact
 
+    def create_repository_index(self, path: str) -> Artifact:
+        """Create a minimal ``debian:repository-index`` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            paths=[path],
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return artifact
+
     def assert_collection_has_constraints(
         self,
         collection: Collection,
         expected_constraints: list[dict[str, Any]],
     ) -> None:
-        """Assert that a collection item has these constraints."""
+        """Assert that a collection has these constraints."""
         constraints = [
             dict(constraint)
             for constraint in CollectionItemMatchConstraint.objects.filter(
@@ -425,12 +436,76 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, binary_package_artifact)
 
     @context.disable_permission_checks()
+    def test_add_repository_index(self) -> None:
+        """``add_repository_index`` adds a repository index to the suite."""
+        packages_artifact = self.create_repository_index("Packages.xz")
+
+        collection_item = self.manager.add_repository_index(
+            packages_artifact,
+            user=self.user,
+            path="main/binary-amd64/Packages.xz",
+        )
+
+        self.assertEqual(
+            collection_item.name, "index:main/binary-amd64/Packages.xz"
+        )
+        self.assertEqual(
+            collection_item.data, {"path": "main/binary-amd64/Packages.xz"}
+        )
+        self.assert_collection_has_constraints(self.collection, [])
+
+    @context.disable_permission_checks()
+    def test_add_repository_index_wrong_category(self) -> None:
+        """``add_repository_index``  requires ``debian:repository-index``."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE
+        )
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            r'^add_repository_index requires a debian:repository-index '
+            r'artifact, not "debian:source-package"$',
+        ):
+            self.manager.add_repository_index(
+                artifact, user=self.user, path="Release"
+            )
+
+    @context.disable_permission_checks()
+    def test_add_repository_index_replace(self) -> None:
+        """``add_repository_index`` can replace an existing artifact."""
+        packages_artifact = self.create_repository_index("Packages.xz")
+        collection_item = self.manager.add_repository_index(
+            packages_artifact,
+            user=self.user,
+            path="main/binary-amd64/Packages.xz",
+        )
+        packages_artifact2 = self.create_repository_index("Packages.xz")
+        collection_item2 = self.manager.add_repository_index(
+            packages_artifact2,
+            user=self.user,
+            path="main/binary-amd64/Packages.xz",
+            replace=True,
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, packages_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(
+            collection_item2.name, "index:main/binary-amd64/Packages.xz"
+        )
+        self.assertEqual(collection_item2.artifact, packages_artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    @context.disable_permission_checks()
     def test_do_add_artifact_source_package_requires_component(self) -> None:
         """`do_add_artifact` requires `component` for source packages."""
         source_package_artifact = self.create_source_package("hello", "1.0", [])
 
         with self.assertRaisesRegex(
-            ItemAdditionError, "^Adding to debian:suite requires a component$"
+            ItemAdditionError,
+            '^Adding debian:source-package to debian:suite requires '
+            '"component"$',
         ):
             self.manager.do_add_artifact(
                 source_package_artifact, user=self.user
@@ -442,7 +517,8 @@ class DebianSuiteManagerTests(TestCase):
         source_package_artifact = self.create_source_package("hello", "1.0", [])
 
         with self.assertRaisesRegex(
-            ItemAdditionError, "^Adding to debian:suite requires a section$"
+            ItemAdditionError,
+            '^Adding debian:source-package to debian:suite requires "section"$',
         ):
             self.manager.do_add_artifact(
                 source_package_artifact,
@@ -458,7 +534,9 @@ class DebianSuiteManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ItemAdditionError, "^Adding to debian:suite requires a component$"
+            ItemAdditionError,
+            '^Adding debian:binary-package to debian:suite requires '
+            '"component"$',
         ):
             self.manager.do_add_artifact(
                 binary_package_artifact, user=self.user
@@ -472,7 +550,8 @@ class DebianSuiteManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ItemAdditionError, "^Adding to debian:suite requires a section$"
+            ItemAdditionError,
+            '^Adding debian:binary-package to debian:suite requires "section"$',
         ):
             self.manager.do_add_artifact(
                 binary_package_artifact,
@@ -489,7 +568,8 @@ class DebianSuiteManagerTests(TestCase):
 
         with self.assertRaisesRegex(
             ItemAdditionError,
-            "^Adding a binary package to debian:suite requires a priority$",
+            '^Adding debian:binary-package to debian:suite requires '
+            '"priority"$',
         ):
             self.manager.do_add_artifact(
                 binary_package_artifact,
@@ -678,6 +758,7 @@ class DebianSuiteManagerTests(TestCase):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("source:hello"))
         self.assertIsNone(self.manager.lookup("binary:hello_amd64"))
+        self.assertIsNone(self.manager.lookup("index:missing"))
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
     @context.disable_permission_checks()
@@ -835,3 +916,52 @@ class DebianSuiteManagerTests(TestCase):
             self.manager.lookup("name:base-files_1:1.0_amd64"), items[4]
         )
         self.assertIsNone(self.manager.lookup("name:libhello1_1.2_amd64"))
+
+    @context.disable_permission_checks()
+    def test_lookup_repository_index(self) -> None:
+        """``lookup`` returns a matching repository index."""
+        items: list[CollectionItem] = []
+        for path in (
+            "main/source/Sources.xz",
+            "main/binary-amd64/Packages.xz",
+            "Release",
+        ):
+            index_artifact = self.create_repository_index(PurePath(path).name)
+            items.append(
+                self.manager.add_repository_index(
+                    index_artifact, user=self.user, path=path
+                )
+            )
+
+        index_artifact = self.create_repository_index("Packages.xz")
+        items.append(
+            self.manager.add_repository_index(
+                index_artifact,
+                user=self.user,
+                path="main/binary-amd64/Packages.xz",
+                replace=True,
+            )
+        )
+
+        # CollectionItem of type BARE should not exist in this collection
+        # (the manager does not allow adding it).  Add one to ensure that it
+        # is filtered out.
+        CollectionItem.objects.create(
+            child_type=CollectionItem.Types.BARE,
+            created_by_user=self.user,
+            parent_collection=self.collection,
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            name="something",
+            data={"path": "Release"},
+        )
+
+        self.assertEqual(
+            self.manager.lookup("index:main/source/Sources.xz"), items[0]
+        )
+        # items[1] and items[3] would both match, but only items[3] is
+        # active.
+        self.assertEqual(
+            self.manager.lookup("index:main/binary-amd64/Packages.xz"), items[3]
+        )
+        self.assertEqual(self.manager.lookup("index:Release"), items[2])
+        self.assertIsNone(self.manager.lookup("index:missing"))
