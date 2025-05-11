@@ -202,6 +202,10 @@ class DjangoSigning(Django):
         return {"DJANGO_SETTINGS_MODULE": "debusine.signing.settings"}
 
 
+class DjangoSigningParallel(DjangoParallel, DjangoSigning):
+    """Run parallel tests with the Django signing configuration."""
+
+
 class Unittest(Runner):
     """Run tests using unittest's discover."""
 
@@ -328,15 +332,21 @@ class Target(NamedTuple):
             return Unittest
 
         django_parallel: type[Runner]
+        django_signing_parallel: type[Runner]
         try:
             importlib.import_module("tblib")
             django_parallel = DjangoParallel
+            django_signing_parallel = DjangoSigningParallel
         except ModuleNotFoundError:
             django_parallel = Django
+            django_signing_parallel = DjangoSigning
 
         match m.group("app"):
             case "signing":
-                return DjangoSigning
+                if options.parallel:
+                    return django_signing_parallel
+                else:
+                    return DjangoSigning
             case "server" | "web":
                 if options.parallel:
                     return django_parallel
