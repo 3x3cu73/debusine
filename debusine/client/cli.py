@@ -198,7 +198,10 @@ class Cli:
         provide_signature.add_argument(
             "extra_args",
             nargs="*",
-            help="Additional arguments passed to debsign",
+            help=(
+                "Additional arguments passed to debsign. "
+                "Use a -- to pass options, e.g. -- -kMYKEY."
+            ),
         )
 
         create_workflow_template = subparsers.add_parser(
