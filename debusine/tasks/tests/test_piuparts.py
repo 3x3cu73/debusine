@@ -9,7 +9,6 @@
 
 """Unit tests for the piuparts task support on the worker."""
 import datetime
-import lzma
 import os
 import shlex
 import tarfile
@@ -17,7 +16,6 @@ import textwrap
 from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError
-from typing import BinaryIO
 from unittest import mock
 from unittest.mock import MagicMock, call
 
@@ -346,6 +344,15 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 tarinfo = tarfile.TarInfo(name="./foo")
                 tarinfo.size = 12
                 tar.addfile(tarinfo, BytesIO(b"A tar member"))
+
+                # Add this even if with_dev=False, so that we can test
+                # whether the preparation step removes it.
+                tarinfo = tarfile.TarInfo(name="./dev/null")
+                tarinfo.type = tarfile.CHRTYPE
+                tarinfo.devmajor = 1
+                tarinfo.devminor = 3
+                tar.addfile(tarinfo)
+
                 if with_resolvconf_symlink:
                     tarinfo = tarfile.TarInfo(name="./etc")
                     tarinfo.type = tarfile.DIRTYPE
@@ -453,7 +460,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 stderr=mock.ANY,
             ),
             call(
-                ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+                ["apt-get", "--yes", "install", "piuparts"],
                 run_as_root=True,
                 check=True,
                 stdout=mock.ANY,
@@ -581,6 +588,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
 
+        with tarfile.open(self.task._base_tar) as tar:
+            self.assertEqual(tar.getnames(), ["./foo", "./dev/null"])
+
     def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self) -> None:
         r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
         # Use mock's side effect to set self.task.executor_instance
@@ -606,33 +616,8 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         # to system.tar.gz
         self.assertEqual(self.task._base_tar, system_tar)
 
-        assert isinstance(self.task.executor_instance, MagicMock)
-        self.assertEqual(
-            self.task.executor_instance.run.call_args[0][0],
-            [
-                "mmtarfilter",
-                "--path-exclude=/dev/*",
-            ],
-        )
-
-        reading_from_file = self.task.executor_instance.run.call_args[1][
-            "stdin"
-        ]
-        writing_to_file = self.task.executor_instance.run.call_args[1]["stdout"]
-
-        self.assertEqual(reading_from_file.mode, "rb")
-        self.assertEqual(
-            reading_from_file.name, str(destination_dir / "system.tar.xz")
-        )
-
-        self.assertEqual(writing_to_file.mode, "wb")
-        self.assertEqual(
-            writing_to_file.name, str(destination_dir / "system.tar")
-        )
-
-        self.assertEqual(
-            list(destination_dir.iterdir()), [destination_dir / "system.tar.gz"]
-        )
+        with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(tar.getnames(), ["./foo"])
 
     def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
         r"""_prepare_base_tgz download the artifact and install resolv.conf."""
@@ -647,27 +632,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             with_dev=False, with_resolvconf_symlink=True
         )
 
-        def fake_mmtarfilter(
-            args: list[str], stdin: BinaryIO, stdout: BinaryIO  # noqa: U100
-        ) -> None:
-            """Fake for run() that decompresses the tar."""
-            stdout.write(lzma.decompress(stdin.read()))
-
-        assert isinstance(self.task.executor_instance, MagicMock)
-        self.task.executor_instance.run.side_effect = fake_mmtarfilter
-
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
             self.task.data.base_tgz, destination_dir
-        )
-
-        self.assertEqual(
-            self.task.executor_instance.run.call_args[0][0],
-            [
-                "mmtarfilter",
-                "--path-exclude=/etc/resolv.conf",
-            ],
         )
 
         # Downloaded system.tar.xz, then processed it and wrote the result
@@ -676,6 +644,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.assertEqual(self.task._base_tar, system_tar)
 
         with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                ["./foo", "./dev/null", "./etc", "./etc/resolv.conf"],
+            )
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
 
     def prepare_scripts(self, codename: str) -> str:

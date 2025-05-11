@@ -189,9 +189,8 @@ class Piuparts(
 
         self._check_piuparts_version()
 
-        # mmdebstrap to use mmtarfilter
         self.run_executor_command(
-            ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+            ["apt-get", "--yes", "install", "piuparts"],
             log_filename="install.log",
             run_as_root=True,
             check=True,
@@ -293,26 +292,33 @@ class Piuparts(
         processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
         processed_tar = self._base_tar.with_name(processed_tar_name)
 
-        cmd = ["mmtarfilter"]
-        if base_tgz_response.data["with_dev"]:
-            cmd.append("--path-exclude=/dev/*")
-        if resolvconf_symlink:
-            cmd.append("--path-exclude=/etc/resolv.conf")
-
         with (
-            self._base_tar.open("rb") as input_image,
-            processed_tar.open("wb") as output_image,
+            tarfile.open(self._base_tar) as input_tar,
+            tarfile.open(processed_tar, mode="w") as output_tar,
         ):
-            self.executor_instance.run(
-                cmd, stdin=input_image, stdout=output_image
-            )
+            for member in input_tar:
+                if base_tgz_response.data[
+                    "with_dev"
+                ] and member.name.startswith(("/dev/", "./dev/")):
+                    continue
+                if resolvconf_symlink and member.name in {
+                    "/etc/resolv.conf",
+                    "./etc/resolv.conf",
+                }:
+                    continue
 
-        if resolvconf_symlink:
-            with tarfile.open(processed_tar, "a") as tar:
+                if member.isfile():
+                    output_tar.addfile(
+                        member, input_tar.extractfile(member.name)
+                    )
+                else:
+                    output_tar.addfile(member)
+
+            if resolvconf_symlink:
                 tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
                 tarinfo.mode = 0o644
                 tarinfo.size = 0
-                tar.addfile(tarinfo, BytesIO(b""))
+                output_tar.addfile(tarinfo, BytesIO(b""))
 
         # Compress the processed tarball for compatibility with piuparts < 1.3
         processed_tar_gz = processed_tar.with_suffix(".tar.gz")
