@@ -357,10 +357,7 @@ class Target(NamedTuple):
                 # TODO: verify which of these can be run in parallel
                 return Django
             case "db":
-                if modname.startswith("debusine.db.playground"):
-                    return django_parallel
-                else:
-                    return Django
+                return django_parallel
             case _:
                 return Unittest
 
