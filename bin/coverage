@@ -339,7 +339,7 @@ class Target(NamedTuple):
                 return DjangoSigning
             case "server" | "web":
                 if options.parallel:
-                    return DjangoParallel
+                    return django_parallel
                 else:
                     return Django
             case "project" | "test" | "django":
