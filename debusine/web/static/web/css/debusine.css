@@ -82,3 +82,13 @@ form.table-filter-form .select2
 {
     flex-grow: 1;
 }
+
+/* Bootstrap supports buttons styled like links, but their default alignment
+ * and padding means that they aren't quite suitable for use in the middle
+ * of a paragraph of text.  Adjust these.
+ */
+button.btn-link.in-running-text
+{
+    vertical-align: baseline;
+    padding: 0;
+}

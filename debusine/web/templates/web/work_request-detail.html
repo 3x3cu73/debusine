@@ -63,7 +63,12 @@
             <div class="card-header">Waiting for signature</div>
             <div class="card-body">
                 Run <code>debusine provide-signature {{ work_request.id }}</code> to sign this request.
-                If you do not want to sign it, you can <a href="{{ work_request.get_absolute_url_abort }}">abort</a> it instead.
+                <form method="post" action="{{ work_request.get_absolute_url_abort }}">
+                    {% csrf_token %}
+                    If you do not want to sign it, you can
+                    <button class="btn btn-link in-running-text" type="submit">abort</button>
+                    it instead.
+                </form>
             </div>
         </div>
     {% endif %}
