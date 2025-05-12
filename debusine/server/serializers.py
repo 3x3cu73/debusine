@@ -250,7 +250,7 @@ class WorkRequestUnblockSerializer(
 
     notes = serializers.CharField(max_length=65536, required=False)
     action = serializers.ChoiceField(
-        choices=WorkRequestManualUnblockAction, required=False
+        choices=list(WorkRequestManualUnblockAction), required=False
     )
 
     def validate(self, data: Any) -> Any:
@@ -330,7 +330,7 @@ class WorkerRegisterSerializer(serializers.Serializer[Never]):
     token = serializers.CharField(max_length=64)
     fqdn = serializers.CharField(max_length=400)
     worker_type = serializers.ChoiceField(
-        choices=WorkerType, default=WorkerType.EXTERNAL
+        choices=list(WorkerType), default=WorkerType.EXTERNAL
     )
 
 
@@ -366,7 +366,7 @@ class OnWorkRequestCompleted(serializers.Serializer[Never]):
     text = serializers.CharField()
     work_request_id = serializers.IntegerField()
     completed_at = serializers.DateTimeField()
-    result = serializers.ChoiceField(choices=WorkRequest.Results)
+    result = serializers.ChoiceField(choices=list(WorkRequest.Results))
 
 
 class FileSerializer(serializers.Serializer[File]):
@@ -606,7 +606,7 @@ class LookupExpectTypeChoiceField(serializers.ChoiceField):
 
     def __init__(self, **kwargs: Any) -> None:
         """Initialize the field."""
-        super().__init__(choices=LookupChildType)
+        super().__init__(choices=list(LookupChildType))
 
     def to_internal_value(self, data: Any) -> str:
         """Accept values of `CollectionItemTypes` for compatibility."""
@@ -650,7 +650,7 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
 
     media_type = "application/json"
 
-    result_type = serializers.ChoiceField(choices=CollectionItem.Types)
+    result_type = serializers.ChoiceField(choices=list(CollectionItem.Types))
     collection_item: "serializers.PrimaryKeyRelatedField[CollectionItem]" = (
         serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     )

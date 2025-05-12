@@ -136,8 +136,8 @@ class TestAuthentication(TestCase):
         self.assertTrue(self.request.user.is_authenticated)
 
         identity.refresh_from_db()
-        self.assertIsNotNone(identity.user)
         user = identity.user
+        assert user is not None
 
         self.assertQuerySetEqual(user.identities.all(), [identity])
         self.assertEqual(user.username, "test@example.org")
@@ -177,11 +177,10 @@ class TestAuthentication(TestCase):
             },
         )
         self.assertEqual(self.request.user, user)
+        backend_path = self.request.session.get(auth.BACKEND_SESSION_KEY)
+        assert backend_path is not None
         self.assertIsInstance(
-            auth.load_backend(
-                self.request.session.get(auth.BACKEND_SESSION_KEY)
-            ),
-            SignonAuthBackend,
+            auth.load_backend(backend_path), SignonAuthBackend
         )
 
     def test_add_aligned_bound_identity(self) -> None:
