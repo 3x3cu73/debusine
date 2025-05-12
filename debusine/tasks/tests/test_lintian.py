@@ -45,6 +45,7 @@ from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
     LintianDynamicData,
+    LintianFailOnSeverity,
     LintianPackageType,
     LookupMultiple,
 )
@@ -439,7 +440,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
 
-        self.configure_task(override={"fail_on_severity": "warning"})
+        self.configure_task(
+            override={"fail_on_severity": LintianFailOnSeverity.WARNING}
+        )
         self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_severity_less_than_fail_on_return_true(self) -> None:
@@ -453,7 +456,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             "cynthiune.app": "cynthiune-app.deb"
         }
 
-        self.configure_task(override={"fail_on_severity": "error"})
+        self.configure_task(
+            override={"fail_on_severity": LintianFailOnSeverity.ERROR}
+        )
 
         self.assertTrue(self.task.task_succeeded(0, directory))
 
@@ -466,7 +471,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             "W: cynthiune.app: vcs-obsolete"
         )
 
-        self.configure_task(override={"fail_on_severity": "warning"})
+        self.configure_task(
+            override={"fail_on_severity": LintianFailOnSeverity.WARNING}
+        )
 
         self.task._package_name_to_filename = {
             "cynthiune.app": "cynthiun-app.deb"
@@ -485,7 +492,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             "E: cynthiune.app: vcs-obsolete\nW: hello: invalid-something\n"
         )
 
-        self.configure_task(override={"fail_on_severity": "none"})
+        self.configure_task(
+            override={"fail_on_severity": LintianFailOnSeverity.NONE}
+        )
 
         self.task._package_name_to_filename = {
             "cynthiune.app": "cynthiune-app.deb",
@@ -612,14 +621,16 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_configure_with_fail_on_severity(self) -> None:
         """Configuration included "fail_on_severity". Saved, no exception."""
-        severity = "warning"
+        severity = LintianFailOnSeverity.WARNING
         self.configure_task(override={"fail_on_severity": severity})
         self.assertEqual(self.task.data.fail_on_severity, severity)
 
     def test_configure_without_fail_on_severity(self) -> None:
         """Configuration does not include "fail_on_severity". Default is set."""
         self.configure_task()
-        self.assertEqual(self.task.data.fail_on_severity, "none")
+        self.assertEqual(
+            self.task.data.fail_on_severity, LintianFailOnSeverity.ERROR
+        )
         self.assertEqual(self.task.data.target_distribution, "debian:unstable")
 
     def test_configure_without_output(self) -> None:

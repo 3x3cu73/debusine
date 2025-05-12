@@ -36,6 +36,7 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
+    LintianFailOnSeverity,
     LookupMultiple,
     SbuildData,
     SbuildInput,
@@ -344,7 +345,7 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
-                "fail_on_severity": "none",
+                "fail_on_severity": LintianFailOnSeverity.ERROR,
                 "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
@@ -731,7 +732,7 @@ class QAWorkflowTests(TestCase):
                 "binary_artifacts": [binary_artifact.id],
                 "autopkgtest_backend": BackendType.INCUS_VM,
                 "lintian_backend": BackendType.UNSHARE,
-                "lintian_fail_on_severity": "pedantic",
+                "lintian_fail_on_severity": LintianFailOnSeverity.PEDANTIC,
                 "piuparts_backend": BackendType.INCUS_LXC,
                 "piuparts_environment": "debian/match:codename=trixie",
             }
@@ -746,7 +747,10 @@ class QAWorkflowTests(TestCase):
             task_name="lintian", task_type=TaskTypes.WORKFLOW
         )
         self.assertEqual(lintian.task_data["backend"], BackendType.UNSHARE)
-        self.assertEqual(lintian.task_data["fail_on_severity"], "pedantic")
+        self.assertEqual(
+            lintian.task_data["fail_on_severity"],
+            LintianFailOnSeverity.PEDANTIC,
+        )
 
         piuparts = workflow.children.get(
             task_name="piuparts", task_type=TaskTypes.WORKFLOW

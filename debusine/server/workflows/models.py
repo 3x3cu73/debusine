@@ -289,7 +289,7 @@ class LintianWorkflowData(BaseWorkflowData):
 
     include_tags: list[str] = pydantic.Field(default_factory=list)
     exclude_tags: list[str] = pydantic.Field(default_factory=list)
-    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
 
 
 class QAWorkflowData(BaseWorkflowData):
@@ -316,7 +316,9 @@ class QAWorkflowData(BaseWorkflowData):
 
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
-    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+    lintian_fail_on_severity: LintianFailOnSeverity = (
+        LintianFailOnSeverity.ERROR
+    )
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
@@ -366,7 +368,9 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
-    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+    lintian_fail_on_severity: LintianFailOnSeverity = (
+        LintianFailOnSeverity.ERROR
+    )
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO

@@ -26,6 +26,7 @@ from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
+    LintianFailOnSeverity,
     LookupMultiple,
     SbuildData,
     SbuildInput,
@@ -192,7 +193,7 @@ class LintianWorkflowTests(TestCase):
                     "backend": Lintian.DEFAULT_BACKEND,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
-                    "fail_on_severity": "none",
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
                     "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
@@ -257,7 +258,7 @@ class LintianWorkflowTests(TestCase):
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=trixie",
                 "exclude_tags": [],
-                "fail_on_severity": "none",
+                "fail_on_severity": LintianFailOnSeverity.ERROR,
                 "host_architecture": "amd64",
                 "include_tags": [],
                 "input": {
@@ -301,7 +302,7 @@ class LintianWorkflowTests(TestCase):
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=trixie",
                 "exclude_tags": [],
-                "fail_on_severity": "none",
+                "fail_on_severity": LintianFailOnSeverity.ERROR,
                 "host_architecture": "s390x",
                 "include_tags": [],
                 "input": {
@@ -362,7 +363,7 @@ class LintianWorkflowTests(TestCase):
                     "backend": Lintian.DEFAULT_BACKEND,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
-                    "fail_on_severity": "none",
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
                     "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
