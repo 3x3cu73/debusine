@@ -804,14 +804,22 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(
             requires_signature.div[0], "Waiting for signature"
         )
+        csrf_token = requires_signature.div[1].xpath(
+            '//input[@name="csrfmiddlewaretoken"]/@value'
+        )[0]
         self.assertHTMLContentsEquivalent(
             requires_signature.div[1],
             f'<div class="card-body">'
             f'Run <code>debusine provide-signature {work_request.id}</code> '
             f'to sign this request. '
+            f'<form method="post"'
+            f' action="{work_request.get_absolute_url_abort()}">'
+            f'<input type="hidden" name="csrfmiddlewaretoken"'
+            f' value="{csrf_token}" />'
             f'If you do not want to sign it, you can '
-            f'<a href="{work_request.get_absolute_url_abort()}">abort</a> it '
-            f'instead.'
+            f'<button class="btn btn-link in-running-text" type="submit">'
+            f'abort</button> it instead.'
+            f'</form>'
             f'</div>',
         )
 

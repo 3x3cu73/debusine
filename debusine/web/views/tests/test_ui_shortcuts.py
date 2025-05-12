@@ -11,6 +11,7 @@
 
 from typing import ClassVar
 
+from django.http.request import HttpRequest
 from django.template import Context
 from django.utils.safestring import SafeString
 
@@ -47,7 +48,7 @@ class TestUIShortcuts(TestCase):
 
     def _render(self, widget: Widget) -> str | SafeString:
         """Render a widget."""
-        return widget.render(Context())
+        return widget.render(Context({"request": HttpRequest()}))
 
     def test_render(self) -> None:
         """Test rendering to HTML."""
@@ -68,6 +69,28 @@ class TestUIShortcuts(TestCase):
         self.assertEqual(action.label, "View work request")
         self.assertEqual(action.icon, "hammer")
         self.assertEqual(action.url, self.work_request.get_absolute_url())
+
+    def test_work_request_abort(self) -> None:
+        """Test create_work_request_abort."""
+        action = ui_shortcuts.create_work_request_abort(self.work_request)
+        self.assertEqual(action.label, "Abort work request")
+        self.assertEqual(action.icon, "x")
+        self.assertEqual(action.url, self.work_request.get_absolute_url_abort())
+        self.assertEqual(action.button_style, "danger")
+        rendered = self._render(action)
+        csrf_token = self.assertHTMLValid(rendered).xpath(
+            '//input[@name="csrfmiddlewaretoken"]/@value'
+        )[0]
+        self.assertEqual(
+            rendered,
+            f"<form method='post'"
+            f" action='{self.work_request.get_absolute_url_abort()}'>"
+            f'<input type="hidden" name="csrfmiddlewaretoken"'
+            f' value="{csrf_token}">'
+            f"<button type='submit' class='btn btn-danger bi bi-x'"
+            f" title='Abort work request'></button>"
+            f"</form>",
+        )
 
     def test_artifact_view(self) -> None:
         """Test create_artifact_view."""
