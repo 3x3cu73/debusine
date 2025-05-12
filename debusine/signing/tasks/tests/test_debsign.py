@@ -382,7 +382,6 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         def upload_artifact(
             local_artifact: LocalArtifact[Any], **kwargs: Any
         ) -> RemoteArtifact:
-            nonlocal uploaded_paths
             nonlocal uploaded_upload
             for path in local_artifact.files.values():
                 uploaded_paths.append(path)
