@@ -106,6 +106,7 @@ class PackageUploadWorkflow(
     def populate(self) -> None:
         """Create package upload work requests."""
         workflow_root = self.work_request.get_workflow_root()
+        artifacts_pending_upload: list[LookupSingle] = []
 
         if (source_artifact := self.data.source_artifact) is not None:
             since_version = self.data.since_version
@@ -119,10 +120,10 @@ class PackageUploadWorkflow(
                         target_distribution=target_distribution,
                     )
                 )
-                self._artifacts_pending_upload.append(package_upload_source)
+                artifacts_pending_upload.append(package_upload_source)
 
             else:
-                self._artifacts_pending_upload.append(source_artifact)
+                artifacts_pending_upload.append(source_artifact)
 
         # Upload binary_artifacts
         results = lookup_multiple(
@@ -133,10 +134,12 @@ class PackageUploadWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        for result in results:
-            self._artifacts_pending_upload.append(
-                reconstruct_lookup(result, workflow_root=workflow_root)
-            )
+        artifacts_pending_upload += sorted(
+            reconstruct_lookup(result, workflow_root=workflow_root)
+            for result in results
+        )
+
+        self._artifacts_pending_upload = artifacts_pending_upload
 
         self._populate_package_uploads()
 

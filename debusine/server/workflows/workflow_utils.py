@@ -191,7 +191,7 @@ def filter_artifact_lookup_by_arch(
         workflow_root=workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
-    relevant: list[LookupSingle] = []
+    relevant: list[str] = []
     for result in results:
         arch_in_lookup = lookup_result_architecture(result)
         if arch_in_lookup in architectures:

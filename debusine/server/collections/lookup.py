@@ -456,7 +456,7 @@ def lookup_multiple(
 
 def _reconstruct_collection_lookup(
     collection_id: int, workflow_root: WorkRequest | None = None
-) -> LookupSingle:
+) -> str:
     """Reconstruct a lookup for a collection ID."""
     if (
         workflow_root is not None
@@ -469,7 +469,7 @@ def _reconstruct_collection_lookup(
 
 def reconstruct_lookup(
     result: LookupResult, workflow_root: WorkRequest | None = None
-) -> LookupSingle:
+) -> str:
     """
     Reconstruct a lookup matching a given result.
 
