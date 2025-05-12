@@ -834,7 +834,6 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         def upload_artifact(
             local_artifact: LocalArtifact[Any], **kwargs: Any
         ) -> RemoteArtifact:
-            nonlocal uploaded_paths
             for path in local_artifact.files.values():
                 uploaded_paths.append(path)
                 shutil.copy(path, output_path)
@@ -1007,7 +1006,6 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         def upload_artifact(
             local_artifact: LocalArtifact[Any], **kwargs: Any
         ) -> RemoteArtifact:
-            nonlocal uploaded_paths
             for path in local_artifact.files.values():
                 uploaded_paths.append(path)
                 shutil.copy(path, output_path)
