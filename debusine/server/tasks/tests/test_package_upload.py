@@ -11,8 +11,9 @@
 
 import logging
 import os
+from multiprocessing import current_process
 from pathlib import Path
-from unittest import mock
+from unittest import SkipTest, mock
 
 from debusine.artifacts.models import ArtifactCategory, DebianUpload
 from debusine.db.context import context
@@ -47,6 +48,19 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """Delete debug log files directory if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+
+    def skip_on_multiprocessing(self) -> None:
+        """
+        Mark a test as unable to run under multiprocessing parallel tests.
+
+        If we execute the test, we'll hit an assert in multiprocessing.
+        """
+        process = current_process()
+        if process._config.get('daemon'):  # type: ignore[attr-defined]
+            raise SkipTest(
+                "Cannot be run inside multiprocessing parallel tests. "
+                "multiprocessing doesn't support nesting."
+            )  # pragma: no cover
 
     @context.disable_permission_checks()
     def create_source_upload(self) -> Artifact:
@@ -163,6 +177,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         username = "user"
         remote_home_directory = self.create_temporary_directory()
         (remote_home_directory / "queue").mkdir()
+        self.skip_on_multiprocessing()
         server = FakeFTPServerProcess(username, remote_home_directory)
         server.start()
         self.addCleanup(server.stop)
@@ -193,6 +208,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """execute() handles FTP URLs with no path."""
         username = "user"
         remote_home_directory = self.create_temporary_directory()
+        self.skip_on_multiprocessing()
         server = FakeFTPServerProcess(username, remote_home_directory)
         server.start()
         self.addCleanup(server.stop)
@@ -226,6 +242,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         (remote_home_directory / "queue" / "DELAYED" / "3-day").mkdir(
             parents=True
         )
+        self.skip_on_multiprocessing()
         server = FakeFTPServerProcess(username, remote_home_directory)
         server.start()
         self.addCleanup(server.stop)
@@ -298,6 +315,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
     def test_execute_sftp(self) -> None:
         """execute() can make an upload using SFTP."""
         queue_directory = self.create_temporary_directory()
+        self.skip_on_multiprocessing()
         server = FakeSFTPServerProcess()
         home_directory = self.create_temporary_directory()
         (home_directory / ".ssh").mkdir()
@@ -338,6 +356,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """execute() can make a delayed upload using SFTP."""
         queue_directory = self.create_temporary_directory()
         (queue_directory / "DELAYED" / "3-day").mkdir(parents=True)
+        self.skip_on_multiprocessing()
         server = FakeSFTPServerProcess()
         home_directory = self.create_temporary_directory()
         (home_directory / ".ssh").mkdir()
@@ -422,6 +441,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         username = "user"
         remote_home_directory = self.create_temporary_directory()
         (remote_home_directory / "queue").mkdir()
+        self.skip_on_multiprocessing()
         server = FakeFTPServerProcess(username, remote_home_directory)
         server.start()
         self.addCleanup(server.stop)

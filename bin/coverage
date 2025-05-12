@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 #
 # Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
@@ -202,6 +202,10 @@ class DjangoSigning(Django):
         return {"DJANGO_SETTINGS_MODULE": "debusine.signing.settings"}
 
 
+class DjangoSigningParallel(DjangoParallel, DjangoSigning):
+    """Run parallel tests with the Django signing configuration."""
+
+
 class Unittest(Runner):
     """Run tests using unittest's discover."""
 
@@ -327,29 +331,33 @@ class Target(NamedTuple):
         if not (m := re.match(r"debusine\.(?P<app>\w+)(\.|$)", modname)):
             return Unittest
 
-        django_parallel: type[Runner]
+        tblib_available: bool
         try:
             importlib.import_module("tblib")
-            django_parallel = DjangoParallel
         except ModuleNotFoundError:
+            tblib_available = False
+        else:
+            tblib_available = True
+
+        django_parallel: type[Runner]
+        django_signing_parallel: type[Runner]
+        if options.parallel and tblib_available:
+            django_parallel = DjangoParallel
+            django_signing_parallel = DjangoSigningParallel
+        else:
             django_parallel = Django
+            django_signing_parallel = DjangoSigning
 
         match m.group("app"):
             case "signing":
-                return DjangoSigning
+                return django_signing_parallel
             case "server" | "web":
-                if options.parallel:
-                    return DjangoParallel
-                else:
-                    return Django
+                return django_parallel
             case "project" | "test" | "django":
                 # TODO: verify which of these can be run in parallel
                 return Django
             case "db":
-                if modname.startswith("debusine.db.playground"):
-                    return django_parallel
-                else:
-                    return Django
+                return django_parallel
             case _:
                 return Unittest
 
