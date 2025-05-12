@@ -514,6 +514,7 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
 
         # Assert context data is correct
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertEqual(
             response.context_data["debdiff_source_summary"],
             [

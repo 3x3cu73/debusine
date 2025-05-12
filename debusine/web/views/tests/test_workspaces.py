@@ -349,6 +349,7 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(h1, title_text)
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         form = response.context_data["form"]
         self.assertTrue(form["public"].initial)
         self.assertIsNone(form["expiration_delay"].initial)

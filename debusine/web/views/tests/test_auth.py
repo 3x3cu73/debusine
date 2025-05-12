@@ -618,6 +618,7 @@ class UserTokenUpdateViewTests(TestCase):
             html=True,
         )
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertEqual(
             response.context_data["form"]["comment"].initial,
             token.comment,

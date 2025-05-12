@@ -436,9 +436,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # WorkRequest_get_template_names() return the correct template name
         assert isinstance(response, SimpleTemplateResponse)
+        assert isinstance(response.template_name, list)
         self.assertIn(LintianView.template_name, response.template_name)
 
         # The LintianView().get_context_data() is in the response
+        assert response.context_data is not None
         self.assertDictContainsAll(
             response.context_data,
             LintianView(self.work_request).get_context_data(),
@@ -477,6 +479,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(path + "?view=generic")
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert isinstance(response.template_name, list)
         self.assertIn(
             WorkRequestDetailView.default_template_name, response.template_name
         )
@@ -484,6 +487,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         with self.assertRaises(AssertionError):
             # The context_data does not contain the specific Lintian
             # work request plugin data
+            assert response.context_data is not None
             self.assertDictContainsAll(
                 response.context_data,
                 LintianView(self.work_request).get_context_data(),
@@ -514,12 +518,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert isinstance(response.template_name, list)
         self.assertIn(
             WorkRequestDetailView.default_template_name, response.template_name
         )
 
         # The context_data does not contain the specific Lintian work
         # request plugin data
+        assert response.context_data is not None
         self.assertNotIn("lintian_txt_path", response.context_data)
 
         # The page does not link to the specialized view; instead, it shows
@@ -938,6 +944,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertResponseHTML(response)
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertQuerySetEqual(response.context_data["object_list"], [root])
 
         table = tree.xpath("//table[@id='work_request-list']")[0]
@@ -994,6 +1001,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                     + f"?status={work_request_status}"
                 )
                 assert isinstance(response, SimpleTemplateResponse)
+                assert response.context_data is not None
                 self.assertQuerySetEqual(
                     response.context_data["work_request_list"], [work_request]
                 )
@@ -1029,6 +1037,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertQuerySetEqual(
             response.context_data["paginator"].page_obj.object_list,
             [work_request],
@@ -1063,6 +1072,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
@@ -1127,6 +1137,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
         self.assertQuerySetEqual(
             response.context_data["paginator"].page_obj.object_list,
             [work_request_amd64_2, work_request_amd64_1],

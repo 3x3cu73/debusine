@@ -96,10 +96,7 @@ class CopyCollectionItems(
                         dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
                     ) as temp_file,
                 ):
-                    # https://github.com/python/mypy/issues/15031
-                    shutil.copyfileobj(
-                        source_file, temp_file
-                    )  # type: ignore[misc]
+                    shutil.copyfileobj(source_file, temp_file)
                     temp_file.flush()
                     target_file_backend.add_file(Path(temp_file.name), file)
             FileInArtifact.objects.create(
