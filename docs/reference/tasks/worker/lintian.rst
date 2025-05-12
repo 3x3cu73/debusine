@@ -66,7 +66,7 @@ The task computes dynamic metadata as:
   hidden. Translates into the ``--suppress-tags`` or
   ``--suppress-tags-from file`` command line option.
 
-* ``fail_on_severity`` (optional, defaults to ``none``): if the analysis emits
+* ``fail_on_severity`` (optional, defaults to ``error``): if the analysis emits
   tags of that severity or higher, then the task will return a "failure"
   instead of a "success". Valid values are (in decreasing severity)
   "error", "warning", "info", "pedantic", "experimental", "overridden".

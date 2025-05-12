@@ -741,7 +741,7 @@ class LintianData(BaseTaskDataWithExecutor):
     exclude_tags: list[str] = pydantic.Field(default_factory=list)
     # If the analysis emits tags of this severity or higher, the task will
     # return 'failure' instead of 'success'
-    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
 
 
 class LintianDynamicData(BaseDynamicTaskDataWithExecutor):
