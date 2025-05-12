@@ -6,9 +6,11 @@ Files: *
 Copyright: 2019-2025 Debusine developers
 License: GPL-3.0+
 
-Files: bin/customize-resolved.sh
+Files: bin/customize-delete-rootpw.sh
+       bin/customize-kernel.sh
+       bin/customize-resolved.sh
        bin/debefivm-create
-       bin/mini-ukify
+       bin/debefivm-ukify
 Copyright: 2022-2024 Helmut Grohne <helmut@subdivi.de>
 License: Expat
 

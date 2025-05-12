@@ -1,81 +1,156 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2023-2024 Helmut Grohne <helmut@subdivi.de>
+# Copyright 2023 Johannes Schauer Marin Rodrigues <josch@debian.org>
+# SPDX-FileCopyrightText: 2023-2025 Helmut Grohne <helmut@subdivi.de>
 # SPDX-License-Identifier: MIT
 
-# We generally use single quotes to avoid variable expansion:
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # Intentional quoting technique
+
+: <<'POD2MAN'
+=head1 NAME
+
+debefivm-create - Create an EFI-bootable VM image for various Debian releases and architectures
+
+=head1 SYNOPSIS
+
+B<debefivm-create> [B<-h> I<hostname>] [B<-k> F<sshkey>] [B<-o> F<output>] [B<-r> I<release>] [B<-s> <task>] [B<-z> I<size>] [B<--> I<mmdebstrap options>]
+
+=head1 DESCRIPTION
+
+Create an EFI-bootable disk image image booting into Debian.
+This essentially is a thin wrapper around B<mmdebstrap> much like B<debvm-create>.
+The resulting image contains a GPT partition table with an EFI system partition.
+A Unified Kernel Image is constructed from the installed kernel and initrd and placed into said partition.
+As a result, such an image may be booted with a variety of virtual machine emulators such as incus, libvirt or VirtualBox.
+It may also be booted using B<debefivm-run>.
+No user account is created and root can login without specifying a password.
+
+=head1 OPTIONS
+
+=over 8
+
+=item B<-a> I<architecture>, B<--architecture>=I<architecture>
+
+Set the architecture of the virtual machine.
+This option is forwarded to B<mmdebstrap> and multiple architectures may be supplied.
+The first architecture is used to assemble the Unified Kernel Image.
+It defaults to the native architecture of the installation.
+
+=item B<-h> I<hostname>, B<--hostname>=I<hostname>
+
+Set the hostname of the virtual machine.
+By default, the hostname is B<testvm>.
+
+=item B<-k> F<sshkey>, B<--sshkey>=F<sshkey>
+
+Install the given ssh public key file into the virtual machine image for the root user.
+This option also causes the ssh server to be installed.
+By default, no key or server is installed.
+To connect to the vm, pass a port number to B<debefivm-run> with the B<-s> option.
+
+=item B<-o> F<output>, B<--output>=F<output>
+
+Specify the file name of the resulting virtual machine image.
+By default, it is written to F<vm.img>.
+
+=item B<-r> I<release>, B<--release>=I<release>
+
+Use the given Debian release.
+By default, B<unstable> is being used.
+If you pass a complete F<sources.list> that includes release names to B<mmdebstrap>, you may pass an empty string here.
+
+=item B<-s> I<task>, B<--skip>=I<task>
+
+Skip a particular task or feature.
+The option may be specified multiple times or list multiple tasks to be skipped by separating them with a comma.
+By default, no tasks are skipped.
+The following tasks may be skipped.
+
+=over 4
+
+=item B<autologin>
+
+Do not setup the machine for automatic password-less root login on the console.
+This comprises the following changes that would normally be performed.
+Automatic root login is configured for the init systems B<finit>, B<runit>, B<systemd> and B<sysv>.
+Forwarding of the C<TERM> kernel command line to B<agetty> is configured.
+The root password is deleted such that a login does not ask for it and the system directly boots to a shell prompt.
+
+=item B<kernel>
+
+skips installing a linux kernel image.
+This can be useful to install a kernel without a package.
+If a kernel is installed via B<mmdebstrap> option C<--include>, automtatic kernel installation is automatically skipped.
+
+=item B<packagelists>
+
+reduces the package lists inside the image.
+The B<available> database for B<dpkg> is not created.
+The package lists used by B<apt> are deleted.
+This generally produces a smaller image, but you need to run B<apt update> before installing packages and B<dpkg --set-selections> does not work.
+
+=item B<systemdnetwork>
+
+skips installing B<libnss-resolve> as well as automatic network configuration via B<systemd-networkd>.
+
+=item B<usrmerge>
+
+By default B<debefivm-create> adds a hook to enable merged-/usr without the B<usrmerge> package given a sufficiently recent Debian release.
+Without the hook, dependencies will pull the B<usrmerge> package as needed, which may result in a larger installation.
+
+=back
+
+=item B<--rootsize>=I<size>
+
+This option may be used as an alternative to B<--imagesize> to determine the size of the output image.
+It is also composed of an integer with optional unit.
+Unlike B<--imagesize> it determines the size of the root filesystem partition and the resulting image will be slightly larger than the size given here.
+
+=item B<-z> I<size>, B<--imagesize>=I<size>
+
+Specify the total image size as an integer and optional unit (example: 10K is 10*1024).
+Units are K,M,G,T (powers of 1024).
+The disk image contains an EFI system partition and an ext4 root filesystem.
+The EFI partition has a static size of about 128MB and the remaining space will be allocated to the root filesystem.
+The default is 10 GB.
+
+=item B<--> I<mmdebstrap options>
+
+All options beyond a double dash are passed to B<mmdebstrap> after the suite and target specification.
+This can be used to provide additional hooks for image customization.
+You can also request additional packages to be installed into the image using B<mmdebstrap>'s B<--include> option.
+Any positional arguments passed here will be treated as mirror specifications by B<mmdebstrap>.
+The B<--architecture> option should not be given here as B<debefivm-create> needs to know its value to construct a Unified Kernel Image.
+
+=back
+
+=head1 EXAMPLES
+
+Create an image suitable for use with B<autopkgtest-virt-qemu> B<--efi>.
+
+    debefivm-create ... -- --include=linux-image-generic,libpam-systemd,passwd,python3 --hook-dir=/usr/share/mmdebstrap/hooks/useradd --customize-hook=/usr/share/autopkgtest/setup-commands/setup-testbed
+
+=head1 SEE ALSO
+
+    debefivm-run(1) debefivm-ukify(1) debvm-create(1) mmdebstrap(1)
+
+=cut
+POD2MAN
 
 set -eu
 
-die() {
-	echo "$*" >&2
-	exit 1
-}
-usage() {
-	test -n "$*" && echo "error: $*" >&2
-	die "usage: $0 [--architecture=|--mirror=|--release=|--rootsize=] <IMAGE> [--] [mmdebstrap OPTIONS]"
-}
-
 DEBARCH=$(dpkg --print-architecture)
-FAT_SIZE_KIB=$((126*1024))
-HOSTNAME=host
-IMAGE=
-MIRROR=
 EFILABEL=efisys
+FAT_SIZE_KIB=$((126*1024))
+IMAGE=vm.img
+SKIP=,
+SSHKEY=
+SUITE=unstable
 ROOTLABEL=rootfs
+TOT_SIZE_KIB=$((10*1024*1024))
+VMNAME=testvm
 
-RELEASE=unstable
-EXT4_SIZE_KIB=$((10*1024*1024))
-
-opt_architecture() {
-	DEBARCH="$1"
-}
-opt_mirror() {
-	MIRROR="$1"
-}
-opt_release() {
-	RELEASE="$1"
-}
-opt_rootsize() {
-	EXT4_SIZE_KIB="$(numfmt --to=none --to-unit=Ki --from=iec "$1")" ||
-		die "failed to parse size '$1'"
-}
-
-positional=1
-positional_1() {
-	IMAGE="$1"
-}
-positional_2() {
-	die "too many positional options"
-}
-
-while test "$#" -gt 0; do
-	case "$1" in
-		--architecture=*|--mirror=*|--release=*|--rootsize=*)
-			optname="${1%%=*}"
-			"opt_${optname#--}" "${1#*=}"
-		;;
-		--architecture|--mirror|--release|--rootsize)
-			test "$#" -ge 2 || usage "missing argument for $1"
-			"opt_${1#--}" "$2"
-			shift
-		;;
-		--)
-			shift
-			break
-		;;
-		--*)
-			usage "unrecognized argument $1"
-		;;
-		*)
-			"positional_$positional" "$1"
-			positional=$((positional + 1))
-		;;
-	esac
-	shift
-done
-
-test -z "$IMAGE" && usage "missing positional arguments"
+SHARE_DIR="/usr/share/debvm"
+BIN_DIR="/usr/share/debusine-worker/"
 
 # Disk layout:
 #  * GPT partition table in the front. Oversize to align.
@@ -84,14 +159,123 @@ GPT_FRONT_SIZE_KIB=1024
 FAT_OFFSET_KIB=$GPT_FRONT_SIZE_KIB
 #  * Main ext4 root partition. Compute as remaining size.
 EXT4_OFFSET_KIB=$((FAT_OFFSET_KIB + FAT_SIZE_KIB))
+# EXT4_SIZE_KIB and TOT_SIZE_KIB depend on one another.
 #  * GPT backup table in the back. Oversize to align.
 GPT_BACK_SIZE_KIB=1024
-TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB + GPT_BACK_SIZE_KIB))
+
+NON_EXT4_SIZE_KIB=$((EXT4_OFFSET_KIB + GPT_BACK_SIZE_KIB))
+EXT4_SIZE_KIB=$((TOT_SIZE_KIB - NON_EXT4_SIZE_KIB))
+
+nth_arg() {
+	shift "$1"
+	printf "%s" "$1"
+}
+
+die() {
+	echo "$*" >&2
+	exit 1
+}
+usage() {
+	die "usage: $0 [-a architecture] [-h hostname] [-k sskey] [-o output] [-r release] [-s task] [-z imagesize] [-- mmdebstrap options]"
+}
+usage_error() {
+	echo "error: $*" 1>&2
+	usage
+}
+
+opt_architecture() {
+	DEBARCH="$1"
+}
+opt_hostname() {
+	VMNAME=$1
+}
+opt_output() {
+	IMAGE=$1
+	if test "${IMAGE#-}" != "$IMAGE"; then
+		IMAGE="./$IMAGE"
+	fi
+}
+opt_release() {
+	SUITE="$1"
+}
+opt_rootsize() {
+	EXT4_SIZE_KIB="$(numfmt --to=none --to-unit=Ki --from=iec "$1")" ||
+		die "failed to parse size '$1'"
+	TOT_SIZE_KIB=$((EXT4_SIZE_KIB + NON_EXT4_SIZE_KIB))
+}
+opt_skip() {
+	SKIP="$SKIP$1,"
+}
+opt_sshkey() {
+	SSHKEY=$1
+}
+opt_imagesize() {
+	TOT_SIZE_KIB="$(numfmt --to=none --to-unit=Ki --from=iec "$1")" ||
+		die "failed to parse size '$1'"
+	EXT4_SIZE_KIB=$((TOT_SIZE_KIB - NON_EXT4_SIZE_KIB))
+}
+
+while getopts :a:h:k:o:r:s:z:-: OPTCHAR; do
+	case "$OPTCHAR" in
+		a)	opt_architecture "$OPTARG"	;;
+		h)	opt_hostname "$OPTARG"		;;
+		k)	opt_sshkey "$OPTARG"		;;
+		o)	opt_output "$OPTARG"		;;
+		r)	opt_release "$OPTARG"		;;
+		s)	opt_skip "$OPTARG"		;;
+		z)	opt_imagesize "$OPTARG"		;;
+		-)
+			case "$OPTARG" in
+				help)
+					usage
+				;;
+				architecture|hostname|imagesize|output|release|rootsize|skip|sshkey)
+					test "$OPTIND" -gt "$#" && usage_error "missing argument for --$OPTARG"
+					"opt_$OPTARG" "$(nth_arg "$OPTIND" "$@")"
+					OPTIND=$((OPTIND+1))
+				;;
+				architecture=*|hostname=*|imagesize=*|output=*|release=*|rootsize=*|size=*|skip=*|sshkey=*)
+					"opt_${OPTARG%%=*}" "${OPTARG#*=}"
+				;;
+				*)
+					usage_error "unrecognized option --$OPTARG"
+				;;
+			esac
+		;;
+		:)
+			usage_error "missing argument for -$OPTARG"
+		;;
+		'?')
+			usage_error "unrecognized option -$OPTARG"
+		;;
+		*)
+			die "internal error while parsing command options, please report a bug"
+		;;
+	esac
+done
+shift "$((OPTIND - 1))"
+
+if test -n "$SSHKEY" && ! test -f "$SSHKEY"; then
+	die "error: ssh keyfile '$SSHKEY' not found"
+fi
+
+check_skip() {
+	case "$SKIP" in
+		*",$1,"*)	return 0 ;;
+		*)		return 1 ;;
+	esac
+}
 
 test "$EXT4_SIZE_KIB" -lt "$((1024*64))" &&
 	die "implausibly small disk size $TOT_SIZE_KIB"
 
-case "$DEBARCH" in
+# In a multiarch setting, we cannot tell in advance which architecture will be
+# supplying the Linux kernel image, but that's the architecture we need the EFI
+# stub for. Hence fail early.
+test "${DEBARCH%,*}" = "$DEBARCH" ||
+	die "multiarch images are not yet supported"
+
+case "${DEBARCH%%,*}" in
 	amd64)
 		EFIARCH=x64
 		ROOTGUID=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
@@ -124,7 +308,7 @@ if command -v ukify >/dev/null; then
 	UKIFY=ukify
 	UKIFY_VERBOSE=
 else
-	UKIFY=/usr/share/debusine-worker/mini-ukify
+	UKIFY="${BIN_DIR}debefivm-ukify"
 	UKIFY_VERBOSE=--verbose
 fi
 
@@ -152,40 +336,64 @@ truncate --size="${TOT_SIZE_KIB}K" "$IMAGE"
 # enough and then we have to not restore it before calling mkfs.ext4.
 set -- \
 	--mode=root \
-	--variant=important \
+	--variant=apt \
 	--architecture="$DEBARCH" \
 	--skip=chroot/start-stop-daemon \
 	"$@"
 
-case $MIRROR in http://snapshot.debian.org/archive/*|https://snapshot.debian.org/archive/*)
-	set -- --aptopt='Acquire::Check-Valid-Until "false"' "$@"
-	;;
-esac
+if ! check_skip kernel; then
+	set -- "--customize-hook=/usr/share/debusine-worker/customize-kernel.sh" "$@"
+fi
 
-test -n "$MIRROR" && set -- "$MIRROR" "$@"
 set -- \
-	'--customize-hook=/usr/share/debvm/customize-kernel.sh' \
 	"--customize-hook=printf 'LABEL=%s / ext4 defaults 0 0' '$ROOTLABEL' >"'"$1/etc/fstab"' \
-	'--include=?exact-name(systemd-boot)' \
+	"--include=?narrow(?exact-name(systemd-boot),?architecture(${DEBARCH%%,*}))" \
 	'--include=systemd-sysv' \
-	'--customize-hook=passwd --root "$1" --delete root' \
-	"$RELEASE" \
+	"$SUITE" \
 	/dev/null \
 	"$@"
 
-# Set up basic networking:
-#  * hostname (not inheriting from the builder)
-#  * /etc/hosts (not inheriting from the builder)
-#  * systemd-networkd
-#  * systemd-resolved
+# set up a hostname
 ETC_HOSTS_TEMPLATE='127.0.0.1 localhost\n127.0.1.1 %s\n::1 ip6-localhost ip6-loopback\n'
 set -- \
-	"--customize-hook=echo '$HOSTNAME' >"'"$1/etc/hostname"' \
-	"--customize-hook=printf '$ETC_HOSTS_TEMPLATE' '$HOSTNAME' >"'"$1/etc/hosts"' \
-	"--include=libnss-resolve" \
-	"--customize-hook=/usr/share/debusine-worker/customize-resolved.sh" \
-	"--customize-hook=/usr/share/debvm/customize-networkd.sh" \
+	"--customize-hook=echo '$VMNAME' >"'"$1/etc/hostname"' \
+	"--customize-hook=printf '$ETC_HOSTS_TEMPLATE' '$VMNAME' >"'"$1/etc/hosts"' \
 	"$@"
+
+if ! check_skip systemdnetwork; then
+	# dhcp on all network interfaces, and add a dns resolver
+	set -- \
+		"--customize-hook=$SHARE_DIR/customize-networkd.sh" \
+		'--include=?not(?virtual)?exact-name(libnss-resolve)' \
+		"--customize-hook=/usr/share/debusine-worker/customize-resolved.sh" \
+		"$@"
+fi
+
+# add ssh key for root
+if test -n "$SSHKEY"; then
+	set -- \
+		--include=openssh-server \
+		'--customize-hook=mkdir -m700 -p "$1/root/.ssh"' \
+		"--customize-hook=upload $SSHKEY /root/.ssh/authorized_keys" \
+		"$@"
+fi
+
+if ! check_skip packagelists; then
+	set -- --skip=cleanup/apt/lists "$@"
+	set -- "--customize-hook=$SHARE_DIR/customize-dpkgavailable.sh" "$@"
+fi
+
+if ! check_skip usrmerge; then
+	# Avoid the usrmerge package
+	set -- --hook-dir=/usr/share/mmdebstrap/hooks/maybe-merged-usr "$@"
+fi
+
+if ! check_skip autologin; then
+	set -- \
+		--include=login \
+		"--customize-hook=$SHARE_DIR/customize-autologin.sh" \
+		"--customize-hook=/usr/share/debusine-worker/customize-delete-rootpw.sh" "$@"
+fi
 
 # By default, Debian mounts the EFI System Partition to /boot/efi. Keep that
 # default.
@@ -207,7 +415,7 @@ set -- "$@" \
 	"--customize-hook=download initrd.img '$WORKDIR/initrd'" \
 	"--customize-hook=download '/usr/lib/systemd/boot/efi/linux$EFIARCH.efi.stub' '$WORKDIR/stub'" \
 	'--customize-hook=mount --bind "$1" "$1/mnt"' \
-	'--customize-hook=mount --bind "$1/mnt/mnt" "$1/mnt/dev"' \
+	'--customize-hook=mount -t tmpfs tmpfs "$1/mnt/dev" -o mode=0755' \
 	'--customize-hook=rm -f "$1/usr/sbin/policy-rc.d"' \
 	'--customize-hook=/sbin/mkfs.ext4 -d "$1/mnt" -L '"'$ROOTLABEL' -E '$EXT4_OPTIONS' '$IMAGE' '${EXT4_SIZE_KIB}K'" \
 	'--customize-hook=umount --lazy "$1/mnt"'
@@ -251,13 +459,14 @@ echo "+ $*" >&2
 "$@" || die "mmdebstrap failed"
 
 CMDLINE="root=LABEL=$ROOTLABEL rw"
-case "$DEBARCH" in
+case "${DEBARCH%%,*}" in
 	amd64|i386)
 		CMDLINE="$CMDLINE console=ttyS0"
 	;;
 esac
 
-set -- "$UKIFY" build \
+set -- "$UKIFY" \
+	build \
 	$UKIFY_VERBOSE \
 	--efi-arch "$EFIARCH" \
 	--linux "$WORKDIR/kernel" \

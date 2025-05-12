@@ -1,15 +1,97 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2023-2024 Helmut Grohne <helmut@subdivi.de>
+# SPDX-FileCopyrightText: 2023-2025 Helmut Grohne <helmut@subdivi.de>
 # SPDX-License-Identifier: MIT
 #
-# Reimplementation of a subset of systemd's ukify. It is vaguely
-# API-compatible. Your mileage will vary. Known differences:
-#  * Lots of missing options:
-#    * Commands other than build
-#    * Secure boot related options
-#    * Configuration file support
-#  * Additional options --verbose and --deb-arch
-#  * --stub accepts a directory containing stubs and selects the right one.
+
+: <<'POD2MAN'
+=head1 NAME
+
+debefivm-ukify - Create Unified Kernel Images for UEFI systems in a similar way to systemd's ukify
+
+=head1 SYNOPSIS
+
+B<debefivm-ukify> B<build> B<--linux>=F<vmlinuz> B<--output>=F<uki.efi> [options]
+
+=head1 DESCRIPTION
+
+B<debefivm-ukify> is a reimplementation of parts of B<systemd-ukify> and mainly meant for backports.
+Please prefer B<systemd>'s implementation.
+It only supports the B<build> subcommand, does not implement any functionality related to secure boot and lacks configuration file support.
+Other than that, it can be used to assemble a linux kernel image, an initrd and an EFI stub image from B<systemd> into an EFI-bootable Unified Kernel Image.
+
+=head1 OPTIONS
+
+=over 8
+
+=item B<--deb-arch>=I<debian_architecture>
+
+Set the architecture of the supplied and produced artifacts using Debian's architecture nomenclature.
+See B<--efi-arch> for another supplying it using the EFI nomenclature instead.
+This option is not available on the B<systemd> implementation.
+
+=item B<--devicetree>=F<devicetree_blob>
+
+Add a device tree file as a dtb section to the generated UKI.
+There can be at most one device tree.
+
+=item B<--cmdline>=I<kernel_cmdline>
+
+Supply extra arguments to be appended to the Linux kernel command line during boot.
+Can be given given at most once.
+If the value starts with an B<@>, it is treated as a filename whose contents will be added.
+
+=item B<--efi-arch>=I<efi_architecture>
+
+Set the architecture of the supplied and produced artifacts using EFI's architecture nomenclature.
+See B<--deb-arch> for another supplying it using the Debian nomenclature instead.
+
+=item B<--initrd>=F<initrd>
+
+Supply an initrd image to be embedded.
+There can be at most one initrd.
+
+=item B<--linux>=F<vmlinuz>
+
+Supply a Linux kernel image to be embedded.
+This option must be given exactly once.
+
+=item B<--os-release>=I<release_information>
+
+Set the os-release description of in the UKI.
+Can be given given at most once.
+If the value starts with an B<@>, it is treated as a filename whose contents will be added.
+
+=item B<--output>=<uki.efi>
+
+Set the name of the resulting UKI image.
+This option must be given exactly once and the target file must not exist already.
+
+=item B<--section>=<name:value>
+
+Add an arbitrary ELF section to the resulting UKI.
+If the value starts with an B<@>, it is treated as a filename whose contents will be added.
+Most image components actually are such ELF sections.
+For instance B<--os-release>, adds a section named B<osrel>.
+
+=item B<--stub>=F<efi_stub>
+
+Supply the location of B<systemd>'s EFI stub image.
+Unlike the B<systemd> implementation, this option accepts a directory containing stubs named by architecture.
+By default, stubs will be looked up in B</usr/lib/systemd/boot/efi>.
+
+=item B<--verbose>
+
+Print diagnostic information during image conversion.
+This option is not available on the B<systemd> implementation.
+
+=back
+
+=head1 SEE ALSO
+
+    ukify(1)
+
+=cut
+POD2MAN
 
 set -eu
 
@@ -186,6 +268,7 @@ while test "$#" -gt 0; do
 	shift
 done
 
+test "$positional" = 2 || usage_error "missing subcommand, only 'build' is supported"
 test -z "$DEBARCH" && opt_deb_arch "$(dpkg --print-architecture)"
 test -e "$TDIR/linux" || usage_error "missing --linux argument"
 test -e "$BOOTSTUB" || die "stub image or directory '$BOOTSTUB' does not exist"
@@ -213,13 +296,13 @@ test -n "$VERBOSE" &&
 lastoffset=0
 # shellcheck disable=SC2034  # unused variables serve documentation
 lastoffset="$("${GNU_PREFIX}objdump" --section-headers "$BOOTSTUB" \
-  | while read -r idx name size vma lma fileoff algn behind; do
-    test -z "$behind" -a "${algn#"2**"}" != "$algn" || continue
-    offset=$((0x$vma + 0x$size))
-    test "$offset" -gt "$lastoffset" || continue
-    lastoffset="$offset"
-    echo "$lastoffset"
-  done | tail -n1)"
+	| while read -r idx name size vma lma fileoff algn behind; do
+		test -z "$behind" -a "${algn#"2**"}" != "$algn" || continue
+		offset=$((0x$vma + 0x$size))
+		test "$offset" -gt "$lastoffset" || continue
+		lastoffset="$offset"
+		echo "$lastoffset"
+	done | tail -n1)"
 lastoffset=$(align_size "$lastoffset" "$alignment")
 test -n "$VERBOSE" &&
 	echo "determined minimum efi vma offset as $lastoffset"
