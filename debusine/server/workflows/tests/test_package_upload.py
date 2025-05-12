@@ -18,7 +18,14 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+    DebianUpload,
+    DebusinePromise,
+)
+from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -34,8 +41,17 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import PackageUploadWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
+from debusine.server.workflows.models import (
+    PackageUploadWorkflowData,
+    WorkRequestWorkflowData,
+)
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.test.django import TestCase
 
 
@@ -336,27 +352,54 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_populate_merge_uploads(self) -> None:
         """Test mergeuploads task is created (merge_uploads=True)."""
-        architectures = ("amd64", "i386")
-        with context.disable_permission_checks():
-            (source, binaries) = self.create_source_binary_artifacts(
-                architectures=architectures
-            )
-        binaries_collection = binaries[0].parent_collections.earliest("id")
+        parent = self.playground.create_workflow()
+        assert parent.internal_collection is not None
 
-        wr = self.orchestrate(
-            data={
+        architectures = ("amd64", "i386")
+        source = self.create_source_package()
+        for architecture in architectures:
+            sbuild = parent.create_child(
+                task_name="sbuild",
+                task_data=SbuildData(
+                    input=SbuildInput(source_artifact=source.id),
+                    host_architecture=architecture,
+                    environment="debian/match:codename=bookworm",
+                ),
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=architecture, step=architecture
+                ),
+            )
+            self.playground.create_bare_data_item(
+                parent.internal_collection,
+                f"build-{architecture}",
+                category=BareDataCategory.PROMISE,
+                data=DebusinePromise(
+                    promise_work_request_id=sbuild.id,
+                    promise_workflow_id=parent.id,
+                    promise_category=ArtifactCategory.UPLOAD,
+                ),
+            )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data={
                 "source_artifact": source.id,
                 "binary_artifacts": {
-                    "collection": binaries_collection.id,
-                    "name__startswith": "binary-",
+                    "collection": "internal@collections",
+                    "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                    "name__startswith": "build-",
                 },
                 "require_signature": False,
+                "target": "sftp://upload.example.org/queue",
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
                 "vendor": "debian",
                 "codename": "bullseye",
-            }
+            },
+            parent=parent,
         )
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         self.assertEqual(
             wr.children.filter(task_name="mergeuploads").count(), 1
@@ -372,8 +415,7 @@ class PackageUploadWorkflowTests(TestCase):
                         "internal@collections/name:package-upload-source"
                     ]
                     + [
-                        f"{binaries_collection.id}@collections/"
-                        f"name:binary-{architecture}"
+                        f"internal@collections/name:build-{architecture}"
                         for architecture in architectures
                     ]
                 },
@@ -383,8 +425,11 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertQuerySetEqual(
             merge_uploads.dependencies.all(),
             list(
-                WorkRequest.objects.filter(task_name="makesourcepackageupload")
+                WorkRequest.objects.filter(
+                    task_name__in={"makesourcepackageupload", "sbuild"}
+                )
             ),
+            ordered=False,
         )
 
         self.assertEqual(
@@ -400,6 +445,32 @@ class PackageUploadWorkflowTests(TestCase):
                 "target": "sftp://upload.example.org/queue",
                 "delayed_days": None,
             },
+        )
+
+        # Replace one of the promises with an artifact and run the workflow
+        # orchestrator again.  The result is stable: no new MergeUploads
+        # work request is created.
+        binary, _ = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": architectures[0],
+                    "Files": [{"name": f"hello_1.0_{architectures[0]}.deb"}],
+                },
+            ),
+        )
+        parent.internal_collection.manager.add_artifact(
+            binary,
+            user=self.playground.get_default_user(),
+            workflow=parent,
+            name=f"build-{architectures[0]}",
+            replace=True,
+        )
+        orchestrate_workflow(wr)
+
+        self.assertEqual(
+            wr.children.filter(task_name="mergeuploads").count(), 1
         )
 
     def test_upload_debsign(self) -> None:
