@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages import get_messages
 from django.http import HttpRequest
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import resolve, reverse
@@ -30,7 +31,7 @@ from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.middleware import RequestSignonProtocol
 from debusine.server.signon.providers import BoundOIDCProvider
-from debusine.server.signon.signon import Signon
+from debusine.server.signon.signon import MapIdentityFailed, Signon
 from debusine.server.signon.tests.test_signon import MockSession
 from debusine.test.django import TestResponseType
 
@@ -377,6 +378,29 @@ class SalsaSignonViews(TestCase):
 
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_oidc_callback_map_identity_to_user_failed(self) -> None:
+        """Test user interaction when activating an identity fails."""
+        ident = self._make_identity(
+            subject="123",
+            last_used=timezone.now() - datetime.timedelta(days=1),
+        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
+        client = Client()
+        with (
+            self.setup_mock_auth(identity=ident, profile="profile_url"),
+            mock.patch(
+                "debusine.server.signon.signon.Signon._map_identity_to_user",
+                side_effect=MapIdentityFailed("test message"),
+            ),
+        ):
+            response = client.get(cb_url)
+        self.assertRedirects(response, reverse("homepage:homepage"))
+        messages = [m.message for m in get_messages(response.wsgi_request)]
+        self.assertEqual(messages, ["Login failed: test message"])
+
+        ident.refresh_from_db()
+        self.assertIsNone(ident.user)
 
     def test_oidc_callback_redirect_url(self) -> None:
         """Test redirect after successful OIDC callback."""

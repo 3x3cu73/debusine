@@ -18,6 +18,7 @@ import django.contrib.sessions.backends.base
 from django.contrib import auth
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, TestCase, override_settings
 
@@ -25,7 +26,7 @@ from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.middleware import RequestSignonProtocol
-from debusine.server.signon.signon import Signon
+from debusine.server.signon.signon import MapIdentityFailed, Signon
 
 
 class MockSession(django.contrib.sessions.backends.base.SessionBase):
@@ -82,6 +83,7 @@ class TestAuthentication(TestCase):
         self.request = self.factory.get("/")
         self.request.session = MockSession()
         self.request.user = AnonymousUser()
+        setattr(self.request, "_messages", FallbackStorage(self.request))
         setattr(self.request, "signon", Signon(self.request))
 
     def _make_identity(
@@ -578,11 +580,13 @@ class TestAuthentication(TestCase):
             },
         )
 
-        with self.assertLogs("debusine.server.signon") as log:
-            self.assertEqual(
-                self.request.signon._map_identity_to_user(ident),
-                None,
-            )
+        with (
+            self.assertLogs("debusine.server.signon") as log,
+            self.assertRaisesRegex(
+                MapIdentityFailed, r"Invalid provider 'invalid' in identity"
+            ),
+        ):
+            self.request.signon._map_identity_to_user(ident),
 
         self.assertEqual(
             log.output,
