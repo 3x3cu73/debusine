@@ -4240,10 +4240,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
 
         self.assertFalse(
-            CollectionItem.active_objects.filter(
+            CollectionItem.objects.active()
+            .filter(
                 child_type=CollectionItem.Types.BARE,
                 category=BareDataCategory.HISTORICAL_TASK_RUN,
-            ).exists()
+            )
+            .exists()
         )
 
     def test_record_in_task_history_bad_task_data(self) -> None:

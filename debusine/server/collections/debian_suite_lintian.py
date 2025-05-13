@@ -159,7 +159,8 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         if replace:
             try:
                 old_artifact = (
-                    CollectionItem.active_objects.filter(
+                    CollectionItem.objects.active()
+                    .filter(
                         parent_collection=self.collection,
                         child_type=CollectionItem.Types.ARTIFACT,
                         name=name,
@@ -193,7 +194,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
-        CollectionItem.active_objects.filter(
+        CollectionItem.objects.active().filter(
             artifact=artifact, parent_collection=self.collection
         ).update(
             removed_by_user=user,
@@ -230,8 +231,10 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             raise LookupError(f'Unexpected lookup format: "{query}"')
 
         try:
-            return CollectionItem.active_objects.filter(query_filter).latest(
-                "created_at"
+            return (
+                CollectionItem.objects.active()
+                .filter(query_filter)
+                .latest("created_at")
             )
         except CollectionItem.DoesNotExist:
             return None

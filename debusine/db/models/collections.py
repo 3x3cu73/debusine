@@ -241,6 +241,10 @@ class Collection(models.Model):
 class CollectionItemQuerySet(QuerySet["CollectionItem"]):
     """Custom QuerySet for CollectionItem."""
 
+    def active(self) -> "CollectionItemQuerySet":
+        """Filter to only active collection items."""
+        return super().filter(removed_at__isnull=True)
+
     def artifacts_in_collection(
         self, parent_collection: Collection, category: ArtifactCategory
     ) -> "CollectionItemQuerySet":
@@ -362,14 +366,6 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         ).delete()
 
 
-class CollectionItemActiveManager(CollectionItemManager):
-    """Manager for active collection items."""
-
-    def get_queryset(self) -> QuerySet["CollectionItem"]:
-        """Return only active collection items."""
-        return super().get_queryset().filter(removed_at__isnull=True)
-
-
 class _CollectionItemTypes(models.TextChoices):
     """Choices for the CollectionItem.type."""
 
@@ -382,9 +378,6 @@ class CollectionItem(models.Model):
     """CollectionItem model."""
 
     objects = CollectionItemManager.from_queryset(CollectionItemQuerySet)()
-    active_objects = CollectionItemActiveManager.from_queryset(
-        CollectionItemQuerySet
-    )()
 
     name = models.CharField(max_length=255)
 

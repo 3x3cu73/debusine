@@ -245,7 +245,8 @@ class DebianSuiteManager(CollectionManagerInterface):
         if replace:
             try:
                 old_artifact = (
-                    CollectionItem.active_objects.filter(
+                    CollectionItem.objects.active()
+                    .filter(
                         parent_collection=self.collection,
                         child_type=CollectionItem.Types.ARTIFACT,
                         name=name,
@@ -289,8 +290,10 @@ class DebianSuiteManager(CollectionManagerInterface):
         workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
-        items = CollectionItem.active_objects.select_for_update().filter(
-            artifact=artifact, parent_collection=self.collection
+        items = (
+            CollectionItem.objects.active()
+            .select_for_update()
+            .filter(artifact=artifact, parent_collection=self.collection)
         )
         item_ids = {item.id for item in items.only("id")}
         items.update(
@@ -362,7 +365,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         # Django migration as currently configured.  We don't expect a
         # single suite to contain many active versions of a single package,
         # so doing the sorting in Python should be fine in practice.
-        items = list(CollectionItem.active_objects.filter(query_filter))
+        items = list(CollectionItem.objects.active().filter(query_filter))
         if sort_by_version:
             items = sorted(
                 items, key=lambda item: Version(item.data["version"])

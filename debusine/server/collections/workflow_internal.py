@@ -85,7 +85,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         workflow: WorkRequest | None = None,
     ) -> None:
         """Remove a bare data item from the collection."""
-        CollectionItem.active_objects.filter(
+        CollectionItem.objects.active().filter(
             name=name, parent_collection=self.collection
         ).update(
             removed_by_user=user,
@@ -150,7 +150,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
-        CollectionItem.active_objects.filter(
+        CollectionItem.objects.active().filter(
             artifact=artifact, parent_collection=self.collection
         ).update(
             removed_by_user=user,

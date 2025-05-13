@@ -342,9 +342,9 @@ class TaskHistoryManagerTests(TestCase):
         # Matching items are pruned, but the most recent success is kept
         # despite not being within the window of old items to keep.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             [items[0], *items[2:]],
         )
 
@@ -394,9 +394,9 @@ class TaskHistoryManagerTests(TestCase):
         # Matching items are pruned, but the most recent failure is kept
         # despite not being within the window of old items to keep.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             [items[0], *items[2:]],
         )
 
@@ -429,9 +429,9 @@ class TaskHistoryManagerTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             items[3:],
         )
 
@@ -641,9 +641,9 @@ class TaskHistoryManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             [items[0]],
         )
         self.assertCountEqual(
@@ -704,9 +704,9 @@ class TaskHistoryManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:2],
             ordered=False,
         )
@@ -755,9 +755,9 @@ class TaskHistoryManagerTests(TestCase):
         # Ideally we'd check the query itself, but digging into the
         # WorkRequest subquery is hard, so we just check the results.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:2],
             ordered=False,
         )
@@ -816,9 +816,9 @@ class TaskHistoryManagerTests(TestCase):
         # Ideally we'd check the query itself, but digging into the
         # WorkRequest subquery is hard, so we just check the results.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:4],
             ordered=False,
         )

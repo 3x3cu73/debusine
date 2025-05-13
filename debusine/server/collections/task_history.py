@@ -155,7 +155,7 @@ class TaskHistoryManager(CollectionManagerInterface):
         workflow: WorkRequest | None = None,
     ) -> None:
         """Remove a bare data item from the collection."""
-        CollectionItem.active_objects.filter(
+        CollectionItem.objects.active().filter(
             name=name,
             child_type=CollectionItem.Types.BARE,
             parent_collection=self.collection,
@@ -174,7 +174,7 @@ class TaskHistoryManager(CollectionManagerInterface):
           `last-failure:TASK_TYPE:TASK_NAME:SUBJECT:CONTEXT`.
         :raise LookupError: the query contains an unknown lookup format.
         """
-        objects = CollectionItem.active_objects
+        objects = CollectionItem.objects.active()
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.BARE,

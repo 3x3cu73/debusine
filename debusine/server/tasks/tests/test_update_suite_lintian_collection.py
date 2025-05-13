@@ -592,7 +592,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
         # The task removed items that were planned to be removed.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
+            CollectionItem.objects.active().filter(
                 parent_collection=self.derived_collection
             ),
             [lintian_items[0], lintian_items[2]],
