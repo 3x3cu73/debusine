@@ -1,0 +1,1 @@
+Exclude Celery worker from list of workers.
