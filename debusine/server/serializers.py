@@ -121,7 +121,9 @@ class WorkRequestSerializer(
 
     validation_error_title = "Cannot deserialize work request"
 
+    url = serializers.URLField(source="get_absolute_url", read_only=True)
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
+    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
     workspace = WorkspaceInCurrentScopeField(slug_field="name")
     workflow_data = serializers.JSONField(
         source="workflow_data_json", required=False
@@ -180,6 +182,7 @@ class WorkRequestSerializer(
         model = WorkRequest
         fields = [
             'id',
+            'url',
             'task_name',
             'created_at',
             'created_by',
@@ -198,6 +201,7 @@ class WorkRequestSerializer(
             'status',
             'result',
             'artifacts',
+            'scope',
             'workspace',
         ]
 
@@ -407,8 +411,11 @@ class ArtifactSerializer(
 class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
     """Serializer for returning the information of an Artifact."""
 
-    # Artifact's workspace
-    workspace = serializers.SerializerMethodField("_workspace_name")
+    url = serializers.URLField(source="get_absolute_url", read_only=True)
+
+    # Artifact's scope and workspace
+    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
+    workspace = serializers.CharField(source="workspace.name", read_only=True)
 
     # Files with their hash and size
     files = serializers.SerializerMethodField("_files")
@@ -427,6 +434,8 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         model = Artifact
         fields = [
             "id",
+            "url",
+            "scope",
             "workspace",
             "category",
             "data",
@@ -436,14 +445,6 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
             "files_to_upload",
             "files",
         ]
-
-    def _workspace_name(self, artifact: Artifact) -> str:
-        """
-        Return the workspace name.
-
-        By default the ModelSerializer return workspace id..
-        """
-        return artifact.workspace.name
 
     def _files_to_upload(self, artifact: Artifact) -> list[str]:
         """Return file paths from artifact that have not been uploaded yet."""
@@ -536,6 +537,7 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
     id = serializers.IntegerField(required=False, read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
     category = serializers.CharField(max_length=255)
+    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
     workspace = WorkspaceInCurrentScopeField(slug_field="name")
     # Deliberately incompatible with Serializer.data.
     data = serializers.DictField()  # type: ignore[assignment]
@@ -671,13 +673,17 @@ class WorkflowTemplateSerializer(
 
     media_type = "application/json"
 
+    url = serializers.URLField(source="get_absolute_url", read_only=True)
+    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
     workspace = WorkspaceInCurrentScopeField(slug_field="name")
 
     class Meta:
         model = WorkflowTemplate
         fields = [
             "id",
+            "url",
             "name",
+            "scope",
             "workspace",
             "task_name",
             "task_data",
