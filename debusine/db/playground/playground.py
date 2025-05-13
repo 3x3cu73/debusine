@@ -1380,7 +1380,7 @@ class Playground(ArtifactPlayground):
             variables = {"backend": "unshare", "variant": variant}
 
         try:
-            return CollectionItem.active_objects.get(
+            return CollectionItem.objects.active().get(
                 parent_collection=collection,
                 artifact=environment,
                 data__contains=variables,

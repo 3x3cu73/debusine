@@ -246,7 +246,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
         assert isinstance(source_artifact_data, DebianSourcePackage)
 
         suite_artifacts = partial(
-            CollectionItem.active_objects.all().artifacts_in_collection,
+            CollectionItem.objects.active().artifacts_in_collection,
             parent_collection=self.suite_collection,
         )
 

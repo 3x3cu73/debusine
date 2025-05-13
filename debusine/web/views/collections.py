@@ -134,9 +134,11 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         if self.object.data:
             context["data"] = format_yaml(self.object.data)
 
-        context["collections"] = CollectionItem.active_objects.filter(
-            parent_collection=self.object, collection__isnull=False
-        ).order_by("category", "name")
+        context["collections"] = (
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.object, collection__isnull=False)
+            .order_by("category", "name")
+        )
 
         context["artifacts"] = (
             CollectionItem.objects.filter(
@@ -152,11 +154,15 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
             .order_by("category")
         )
 
-        context["bare"] = CollectionItem.active_objects.filter(
-            parent_collection=self.object,
-            collection__isnull=True,
-            artifact__isnull=True,
-        ).order_by("category", "name")
+        context["bare"] = (
+            CollectionItem.objects.active()
+            .filter(
+                parent_collection=self.object,
+                collection__isnull=True,
+                artifact__isnull=True,
+            )
+            .order_by("category", "name")
+        )
 
         return context
 

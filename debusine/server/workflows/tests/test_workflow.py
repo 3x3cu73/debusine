@@ -129,7 +129,7 @@ class WorkflowTests(TestCase):
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
-        promise = CollectionItem.active_objects.get(
+        promise = CollectionItem.objects.active().get(
             parent_collection=workflow_root.internal_collection, name=name
         )
         self.assertEqual(promise.child_type, CollectionItem.Types.BARE)
@@ -173,7 +173,7 @@ class WorkflowTests(TestCase):
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
-        item = CollectionItem.active_objects.get(
+        item = CollectionItem.objects.active().get(
             parent_collection=workflow_root.internal_collection, name=name
         )
         self.assertEqual(item.child_type, CollectionItem.Types.ARTIFACT)

@@ -95,7 +95,8 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         if replace:
             try:
                 old_artifact = (
-                    CollectionItem.active_objects.filter(
+                    CollectionItem.objects.active()
+                    .filter(
                         parent_collection=self.collection,
                         child_type=CollectionItem.Types.ARTIFACT,
                         name=name,
@@ -173,8 +174,10 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             query_filter &= Q(data__backend=filters["backend"])
 
         try:
-            return CollectionItem.active_objects.filter(query_filter).latest(
-                "created_at"
+            return (
+                CollectionItem.objects.active()
+                .filter(query_filter)
+                .latest("created_at")
             )
         except CollectionItem.DoesNotExist:
             return None

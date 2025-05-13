@@ -467,9 +467,11 @@ class UIPlayground(DefaultContext):
 
         suite_manager = DebianSuiteManager(suite)
 
-        if not CollectionItem.active_objects.filter(
-            parent_collection=suite, artifact=source
-        ).exists():
+        if (
+            not CollectionItem.objects.active()
+            .filter(parent_collection=suite, artifact=source)
+            .exists()
+        ):
             suite_manager.add_source_package(
                 source, user=self.user, component="main", section="devel"
             )

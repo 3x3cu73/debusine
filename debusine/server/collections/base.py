@@ -523,11 +523,15 @@ class CollectionManagerInterface(ABC):
         """Remove all child types from the collection."""
         for child_type in child_types:
             try:
-                collection_item = CollectionItem.active_objects.filter(
-                    parent_collection=self.collection,
-                    child_type=child_type,
-                    name=name,
-                ).latest("created_at")
+                collection_item = (
+                    CollectionItem.objects.active()
+                    .filter(
+                        parent_collection=self.collection,
+                        child_type=child_type,
+                        name=name,
+                    )
+                    .latest("created_at")
+                )
             except CollectionItem.DoesNotExist:
                 continue
 
