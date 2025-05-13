@@ -255,7 +255,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
-            "Workspace Private not found in scope debusine",
+            "Workspace Private not found in scope debusine, or you are not "
+            "authorized to see it",
         )
 
     def test_get_work_request_private_workspace_authenticated(self) -> None:

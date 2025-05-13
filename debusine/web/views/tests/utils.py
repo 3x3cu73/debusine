@@ -155,7 +155,8 @@ class ViewTestMixin(BaseDjangoTestCase):
             self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
             self.assertRegex(
                 response.context["exception"],
-                r"Workspace .+ not found in scope .+",
+                r"Workspace .+ not found in scope .+, or you are not "
+                r"authorized to see it",
             )
 
         with (
