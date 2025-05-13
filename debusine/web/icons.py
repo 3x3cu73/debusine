@@ -31,7 +31,6 @@ class Icons(enum.StrEnum):
     USER = "person-circle"
     WORKER = "pc-horizontal"
     WORKER_EXTERNAL = "pc-horizontal"
-    WORKER_CELERY = "gear"
     WORKER_SIGNING = "patch-check"
     WORKFLOW = "diagram-3"
     WORK_REQUEST = "hammer"
