@@ -15,7 +15,7 @@ from collections.abc import Iterable, Sequence
 
 import django.http
 from django.conf import settings
-from django.contrib import auth
+from django.contrib import auth, messages
 from django.contrib.auth import load_backend
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -26,6 +26,10 @@ from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.signon_utils import split_full_name
 
 log = logging.getLogger("debusine.server.signon")
+
+
+class MapIdentityFailed(Exception):
+    """Exception raised when unable to map an identity to a user."""
 
 
 class Signon:
@@ -105,7 +109,13 @@ class Signon:
             identity.user = self.request.user
             identity.save()
         elif identity.user is None:
-            if (user := self._map_identity_to_user(identity)) is not None:
+            try:
+                user = self._map_identity_to_user(identity)
+            except MapIdentityFailed as exc:
+                messages.add_message(
+                    self.request, messages.ERROR, f"Login failed: {exc}"
+                )
+            else:
                 log.debug("logging in autocreated user %s", user)
                 self.request.user = user
                 auth.login(
@@ -143,15 +153,19 @@ class Signon:
             if isinstance(stored_backend, SignonAuthBackend):
                 auth.logout(self.request)
 
-    def _map_identity_to_user(self, identity: Identity) -> User | None:
-        """Create a user model from the given identity, and bind it to it."""
+    def _map_identity_to_user(self, identity: Identity) -> User:
+        """Lookup or create a user model from identity, and bind it to it."""
         # Validate identity claims
         if not (provider := self.get_provider_for_identity(identity)):
-            return None
+            raise MapIdentityFailed(
+                f"Invalid provider {identity.issuer!r} in identity"
+            )
         if claim_errors := provider.validate_claims(identity):
             for error in claim_errors:
                 log.warning("%s", error)
-            return None
+            raise MapIdentityFailed(
+                "Identity claims did not validate: " + "; ".join(claim_errors)
+            )
 
         # First lookup an existing user
         user = self._lookup_user_from_identity(identity)
@@ -163,7 +177,9 @@ class Signon:
             if user is not None:
                 log.info("%s: auto created from identity %s", user, identity)
             else:
-                return None
+                raise MapIdentityFailed(
+                    f"Cannot create a local user for {identity}"
+                )
 
         # A user was found or created: bind it to the identity
         identity.user = user
