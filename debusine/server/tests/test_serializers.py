@@ -106,11 +106,13 @@ class WorkRequestSerializerTests(TestCase):
                 'priority_adjustment',
                 'priority_base',
                 'result',
+                'scope',
                 'started_at',
                 'status',
                 'task_data',
                 'task_name',
                 'task_type',
+                'url',
                 'worker',
                 'workflow_data',
                 'workspace',
@@ -202,10 +204,13 @@ class WorkRequestSerializerTests(TestCase):
         }
         self.assert_is_valid(data, None, True)
 
-    def test_serialized_workspace_name(self) -> None:
-        """Serialized work request has workspace name."""
+    def test_serialized_scope_and_workspace_names(self) -> None:
+        """Serialized work request has scope and workspace names."""
         work_request_serialized = WorkRequestSerializer(self.work_request).data
 
+        self.assertEqual(
+            work_request_serialized["scope"], self.workspace.scope.name
+        )
         self.assertEqual(
             work_request_serialized["workspace"], self.workspace.name
         )
@@ -537,6 +542,8 @@ class ArtifactSerializerResponseTests(TestCase):
             serializer.data,
             {
                 "id": self.artifact.id,
+                "url": self.artifact.get_absolute_url(),
+                "scope": self.artifact.workspace.scope.name,
                 "workspace": self.artifact.workspace.name,
                 "category": str(self.artifact.category),
                 "data": self.artifact.data,

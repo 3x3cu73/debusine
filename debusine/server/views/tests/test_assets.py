@@ -168,9 +168,15 @@ class AssetViewTests(TestCase):
         self, asset: Asset, asset_response: dict[str, Any]
     ) -> None:
         """Assert that asset == asset_response."""
+        # Not true in general, but true for all the assets that the view can
+        # currently return (since it uses Asset.objects.in_current_scope).
+        assert asset.workspace is not None
+
         self.assertEqual(asset_response["id"], asset.id)
         self.assertEqual(asset_response["data"], asset.data)
         self.assertEqual(asset_response["category"], asset.category)
+        self.assertEqual(asset_response["scope"], asset.workspace.scope.name)
+        self.assertEqual(asset_response["workspace"], asset.workspace.name)
         self.assertEqual(
             parse_datetime(asset_response["created_at"]), asset.created_at
         )

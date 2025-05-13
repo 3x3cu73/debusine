@@ -42,6 +42,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.playground import scenarios
+from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.views.work_requests import WorkRequestPagination
@@ -83,10 +84,14 @@ class WorkRequestTestCase(TestCase):
             .values_list("id", flat=True)
         )
 
+        with urlconf_scope(work_request.workspace.scope.name):
+            work_request_url = work_request.get_absolute_url()
+
         self.assertEqual(
             response.json(),
             {
                 'id': work_request.pk,
+                'url': work_request_url,
                 'task_name': work_request.task_name,
                 'created_at': _timestamp(work_request.created_at),
                 'started_at': _timestamp(work_request.started_at),
@@ -111,6 +116,7 @@ class WorkRequestTestCase(TestCase):
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
+                'scope': work_request.workspace.scope.name,
                 'workspace': work_request.workspace.name,
                 'created_by': work_request.created_by.id,
                 'aborted_by': (
@@ -174,44 +180,51 @@ class WorkRequestTestCase(TestCase):
                 )
             work_requests = work_requests[start : start + page_size]
 
+        expected_results: list[dict[str, Any]] = []
+        for work_request in work_requests:
+            with urlconf_scope(work_request.workspace.scope.name):
+                work_request_url = work_request.get_absolute_url()
+            expected_results.append(
+                {
+                    'id': work_request.pk,
+                    'url': work_request_url,
+                    'task_name': work_request.task_name,
+                    'created_at': _timestamp(work_request.created_at),
+                    'started_at': _timestamp(work_request.started_at),
+                    'completed_at': _timestamp(work_request.completed_at),
+                    'duration': work_request.duration,
+                    'worker': work_request.worker_id,
+                    'task_type': work_request.task_type,
+                    'task_data': work_request.task_data,
+                    'dynamic_task_data': None,
+                    'priority_base': work_request.priority_base,
+                    'priority_adjustment': work_request.priority_adjustment,
+                    'workflow_data': work_request.workflow_data_json,
+                    'event_reactions': work_request.event_reactions_json,
+                    'status': work_request.status,
+                    'result': work_request.result,
+                    'artifacts': list(
+                        work_request.artifact_set.all()
+                        .order_by("id")
+                        .values_list("id", flat=True)
+                    ),
+                    'scope': work_request.workspace.scope.name,
+                    'workspace': work_request.workspace.name,
+                    'created_by': work_request.created_by.id,
+                    'aborted_by': (
+                        None
+                        if work_request.aborted_by is None
+                        else work_request.aborted_by.id
+                    ),
+                }
+            )
+
         self.assertEqual(
             response.json(),
             {
                 'next': next_url,
                 'previous': previous_url,
-                'results': [
-                    {
-                        'id': work_request.pk,
-                        'task_name': work_request.task_name,
-                        'created_at': _timestamp(work_request.created_at),
-                        'started_at': _timestamp(work_request.started_at),
-                        'completed_at': _timestamp(work_request.completed_at),
-                        'duration': work_request.duration,
-                        'worker': work_request.worker_id,
-                        'task_type': work_request.task_type,
-                        'task_data': work_request.task_data,
-                        'dynamic_task_data': None,
-                        'priority_base': work_request.priority_base,
-                        'priority_adjustment': work_request.priority_adjustment,
-                        'workflow_data': work_request.workflow_data_json,
-                        'event_reactions': work_request.event_reactions_json,
-                        'status': work_request.status,
-                        'result': work_request.result,
-                        'artifacts': list(
-                            work_request.artifact_set.all()
-                            .order_by("id")
-                            .values_list("id", flat=True)
-                        ),
-                        'workspace': work_request.workspace.name,
-                        'created_by': work_request.created_by.id,
-                        'aborted_by': (
-                            None
-                            if work_request.aborted_by is None
-                            else work_request.aborted_by.id
-                        ),
-                    }
-                    for work_request in work_requests
-                ],
+                'results': expected_results,
             },
         )
 
@@ -515,9 +528,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
-        self.assertEqual(
-            response.json(), WorkRequestSerializer(work_request).data
-        )
+        with urlconf_scope(work_request.workspace.scope.name):
+            self.assertEqual(
+                response.json(), WorkRequestSerializer(work_request).data
+            )
 
         # Response contains fields that were posted
         self.assertDictContainsAll(response.json(), work_request_serialized)

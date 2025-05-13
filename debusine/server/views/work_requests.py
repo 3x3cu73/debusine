@@ -89,7 +89,9 @@ class WorkRequestView(
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkRequest.objects.in_current_scope()
+        return WorkRequest.objects.in_current_scope().select_related(
+            "workspace__scope"
+        )
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""

@@ -27,6 +27,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.playground import scenarios
+from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
@@ -159,7 +160,9 @@ class WorkflowTemplateViewTests(TestCase):
             response.json(),
             {
                 "id": template.id,
+                "url": template.get_absolute_url(),
                 "name": template.name,
+                "scope": template.workspace.scope.name,
                 "workspace": template.workspace.name,
                 "task_name": template.task_name,
                 "task_data": template.task_data,
@@ -989,9 +992,10 @@ class WorkflowViewTests(TestCase):
 
             self.assertEqual(response.status_code, status.HTTP_201_CREATED)
             workflow = WorkRequest.objects.latest("created_at")
-            self.assertEqual(
-                response.json(), WorkRequestSerializer(workflow).data
-            )
+            with urlconf_scope(workflow.workspace.scope.name):
+                self.assertEqual(
+                    response.json(), WorkRequestSerializer(workflow).data
+                )
             self.assertEqual(workflow.workspace, workspace)
             self.assertEqual(workflow.task_data["architectures"], architectures)
 
