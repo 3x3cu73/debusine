@@ -71,7 +71,8 @@ class PermissionTests(TestCase, abc.ABC):
         response = self.permission_tests_get(include_token=False)
         self.assertContains(
             response,
-            "Workspace System not found in scope debusine",
+            "Workspace System not found in scope debusine, or you are not "
+            "authorized to see it",
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
