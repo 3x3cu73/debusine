@@ -262,11 +262,7 @@ class Piuparts(
         self._base_tar_data = DebianSystemTarball.parse_obj(
             base_tgz_response.data
         )
-
-        self._base_tar = base_tar_dir / base_tgz_response.data["filename"]
-        assert self._base_tar  # For mypy, otherwise fails below with:
-        #     error: Item "None" of "Path | None" has no \
-        #     attribute "stem" [union-attr]
+        self._base_tar = base_tar_dir / self._base_tar_data.filename
 
         # Is the base_tgz set up for systemd-resolved?
         resolvconf_symlink = False
