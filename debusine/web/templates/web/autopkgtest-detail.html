@@ -22,7 +22,7 @@
         {% endif %}
         <li>Host architecture: {{ request_data.host_architecture }}</li>
         {% if request_data.vendor and request_data.codename %}
-            <li>Distribution: {{ request_data.distribution }}</li>
+            <li>Distribution: {{ request_data.vendor }}:{{ request_data.codename }}</li>
         {% endif %}
         <li>Backend: {{ request_data.backend }}</li>
         {% if request_data.include_tests %}<li>Include tests: {{ request_data.include_tests|join:", " }}</li>{% endif %}
@@ -34,7 +34,7 @@
                 <ul>
                     {% for source in request_data.extra_repositories %}
                         <li>
-                            <code>{{ source }}</code>
+                            <pre><code>{{ source.as_deb822_source }}</code></pre>
                         </li>
                     {% endfor %}
                 </ul>

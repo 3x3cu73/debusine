@@ -18,3 +18,5 @@ undesired behaviour._
 _Please document the debusine version that you are running, as well as the
 version of the various dependencies (cf pyproject.toml for a list of
 dependencies)._
+
+/label ~Bug

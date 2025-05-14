@@ -431,26 +431,12 @@ class QAWorkflowTests(TestCase):
         The user didn't specify "architectures", so QAWorkflow checks
         available architectures and "all" and uses them.
         """
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "debian",
-                CollectionCategory.ENVIRONMENTS,
-                workspace=self.playground.get_default_workspace(),
-            )
-            for arch in ["amd64", "i386"]:
-                artifact, _ = self.playground.create_artifact(
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data={"codename": "bookworm", "architecture": arch},
-                )
-                collection.manager.add_artifact(
-                    artifact, user=self.playground.get_default_user()
-                )
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            binary_artifact = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "amd64"
-            )
+        for arch in ["amd64", "i386"]:
+            self.playground.create_debian_environment(architecture=arch)
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
 
         workflow = self.orchestrate(
             extra_data={
@@ -727,6 +713,46 @@ class QAWorkflowTests(TestCase):
                 "vendor": "debian",
                 "extra_repositories": None,
             },
+        )
+
+    @preserve_task_registry()
+    def test_populate_subworkflow_configuration(self) -> None:
+        """Populate configures sub-workflows according to specified data."""
+        self.playground.create_debian_environment()
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
+                "autopkgtest_backend": BackendType.INCUS_VM,
+                "lintian_backend": BackendType.UNSHARE,
+                "lintian_fail_on_severity": "pedantic",
+                "piuparts_backend": BackendType.INCUS_LXC,
+                "piuparts_environment": "debian/match:codename=trixie",
+            }
+        )
+
+        autopkgtest = workflow.children.get(
+            task_name="autopkgtest", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(autopkgtest.task_data["backend"], BackendType.INCUS_VM)
+
+        lintian = workflow.children.get(
+            task_name="lintian", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(lintian.task_data["backend"], BackendType.UNSHARE)
+        self.assertEqual(lintian.task_data["fail_on_severity"], "pedantic")
+
+        piuparts = workflow.children.get(
+            task_name="piuparts", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(piuparts.task_data["backend"], BackendType.INCUS_LXC)
+        self.assertEqual(
+            piuparts.task_data["environment"], "debian/match:codename=trixie"
         )
 
     def test_get_label(self) -> None:

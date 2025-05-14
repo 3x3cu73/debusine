@@ -187,6 +187,7 @@ TEMPLATES = [
 MIDDLEWARE: list[str] = [
     # Introduces correct scoping for contextvars
     'debusine.server.middlewares.context.ContextMiddleware',
+    'debusine.server.middlewares.headers.HeadersMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'debusine.server.middlewares.scopes.ScopeMiddleware',

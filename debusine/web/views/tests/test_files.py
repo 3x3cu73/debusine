@@ -48,7 +48,7 @@ class FileUITests(TestCase):
             "{% load debusine %}{% widget widget %}"
         )
         setattr(template, "engine", engines["django"])
-        widget = file_ui.widget_class(file_in_artifact, file_ui)
+        widget = file_ui.widget_class(file_in_artifact, file_ui=file_ui)
         # Set DEBUG=True to have render raise exceptions instead of logging
         # them
         with override_settings(DEBUG=True):
@@ -421,6 +421,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
+                "file_contents_div_id": "file-contents",
             },
         )
 
@@ -439,6 +440,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
+                "file_contents_div_id": "file-contents",
             },
         )
 
@@ -457,6 +459,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
+                "file_contents_div_id": "file-contents",
             },
         )
 

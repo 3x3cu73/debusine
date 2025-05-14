@@ -10,14 +10,19 @@
 """Tabular presentation of QuerySets."""
 
 from functools import cached_property
-from typing import Generic, TYPE_CHECKING, TypeVar, cast
+from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
+from django.forms import Form
 from django.http import HttpRequest
 
-from debusine.web.views.table.columns import Column, ColumnState
-from debusine.web.views.table.ordering import Ordering
+from debusine.utils import extract_generic_type_arguments
+from debusine.web.forms import ModelFormBase
+from debusine.web.views.table.columns import BoundColumn, Column, Columns
+from debusine.web.views.table.declarative import Attribute
+from debusine.web.views.table.filters import Filter, Filters
+from debusine.web.views.table.ordering import Ordering, TableOrderings
 
 if TYPE_CHECKING:
     from django.core.paginator import _SupportsPagination
@@ -27,19 +32,113 @@ if TYPE_CHECKING:
     _SupportsPagination  # fake usage for vulture
 
 M = TypeVar("M", bound=Model)
+Attr = TypeVar("Attr", bound=Attribute)
 
 
 class Table(Generic[M]):
     """Definition of a tabular presentation of a QuerySet."""
 
-    object_list: "_SupportsPagination[M]"
-    columns: dict[str, Column]
-    default_column: str
-    template_name: str | None = None
-    #: The column selected for sorting
-    current_column: Column
+    #: Model class
+    model: type[M]
 
-    # TODO: declarative column definition?
+    #: Columns declaratively defined in subclass definitions,
+    #: collected by __init_subclass__
+    column_definitions: ClassVar[dict[str, Column]]
+
+    #: Orderings declaratively defined in subclass definitions,
+    #: collected by __init_subclass__
+    ordering_definitions: ClassVar[dict[str, Ordering]]
+
+    #: Filters declaratively defined in subclass definitions,
+    #: collected by __init_subclass__
+    filter_definitions: ClassVar[dict[str, Filter]]
+
+    #: Form class for a form to use for filtering results
+    filter_form_class: type[Form] | type[ModelFormBase[M]] | None = None
+
+    #: Default sorting for the table
+    default_order: str
+
+    #: Template name to use to render the table as a widget
+    template_name: str | None = None
+
+    #: The column selected for sorting
+    current_column: BoundColumn[M]
+
+    @classmethod
+    def _collect_declarative(
+        cls,
+        attr_class: type[Attr],
+        collected_name: str,
+        *,
+        prefix: str | None = None,
+    ) -> None:
+        """
+        Collect declaratively defined members.
+
+        :param attr_class: members need to be an instance of this class
+        :param collected_name: class member with a dictionary of collected
+                               members, indexed by name
+        :param prefix: if defined, enforce that member names begin with this
+                       prefix. This only applies to names used for class
+                       members: names defined inside member instances can be
+                       anything
+        """
+        # We cannot use inspect.getmembers as it sorts results by name, and we
+        # need to preserve the order of definitions
+
+        definitions: dict[str, Attr] = {}
+
+        # Add definitions from base classes
+        for base in cls.__bases__:
+            if not issubclass(base, Table):
+                continue
+            definitions.update(getattr(base, collected_name, {}))
+
+        # Add definitions from class dict
+        for name, member in cls.__dict__.items():
+            if not isinstance(member, attr_class):
+                continue
+
+            # Enforce member prefix
+            if prefix is not None:
+                if not name.startswith(prefix):
+                    raise ImproperlyConfigured(
+                        f"{name} = {member.__class__.__name__}(…):"
+                        f" assigned name does not start with {prefix!r}"
+                    )
+                name = name.removeprefix(prefix)
+
+            # Set the default name
+            if not hasattr(member, "name"):
+                member.name = name
+
+            # Store the definition using the member's name
+            definitions[member.name] = member
+
+        # Store the collected members
+        setattr(cls, collected_name, definitions)
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Collect column and filter definitions."""
+        super().__init_subclass__(**kwargs)
+        [cls.model] = extract_generic_type_arguments(cls, Table)
+
+        cls._collect_declarative(Column, "column_definitions")
+        # Mypy disallow using type[T] where T is an abstract class.
+        # However, here we are not instantiating, only using it for isinstance
+        # checks, so we silence the warning.
+        # See https://github.com/python/mypy/issues/4717
+        cls._collect_declarative(
+            Filter,  # type: ignore[type-abstract]
+            "filter_definitions",
+            prefix="filter_",
+        )
+        cls._collect_declarative(
+            Ordering,
+            "ordering_definitions",
+            prefix="ordering_",
+        )
 
     def __init__(
         self,
@@ -47,7 +146,7 @@ class Table(Generic[M]):
         object_list: "_SupportsPagination[M]",
         *,
         prefix: str = "",
-        default_column: str | None = None,
+        default_order: str | None = None,
     ) -> None:
         """
         Build the table definition.
@@ -57,17 +156,42 @@ class Table(Generic[M]):
         :param prefix: the query string prefix for paginator arguments (set
                        this if you paginate multiple object lists in the same
                        page)
-        :param default_column: name of the default column to use for sorting.
-                               Prefix with '-' to make it descending.
+        :param default_order: name of the default column to use for sorting.
+                               Prefix with '-' to make it descending. Use
+                               ``colname.sortname`` to specify the sort option
+                               by name.
         """
+        #: Current request
         self.request = request
-        self.object_list = object_list
-        self.prefix = prefix
-        self.columns = {}
-        self.init()
+
+        if not isinstance(object_list, QuerySet):
+            raise ImproperlyConfigured(
+                "Table cannot work with an object_list"
+                f" of class {object_list.__class__.__name__},"
+                " only with QuerySets"
+            )
+        #: Queryset to filter
+        self.queryset: QuerySet[M, M] = cast(QuerySet[M, M], object_list)
+
+        #: Query string argument prefix
+        self.prefix = f"{prefix}-" if prefix else ""
+
         # Override definition default with user-provided column name
-        if default_column is not None:
-            self.default_column = default_column
+        if default_order is not None:
+            self.default_order = default_order
+
+        #: Column definitions
+        self.columns: Columns[M] = Columns(self)
+
+        #: Filters
+        self.filters: Filters[M] = Filters(self)
+
+        #: Orderings
+        self.orderings: TableOrderings[M] = TableOrderings(self)
+
+        # Allow subclasses to programmatically add to the table definition
+        self.init()
+
         self._post_init()
 
     def init(self) -> None:
@@ -77,56 +201,45 @@ class Table(Generic[M]):
         This function does nothing by default, and can be overridden by
         subclasses to customize the paginator for their specific use.
         """
-        pass
+        # Instantiate declaratively defined columns
+        for name, column in self.column_definitions.items():
+            self.add_column(name, column)
+
+        # Instantiate declaratively defined orderings
+        for name, ordering in self.ordering_definitions.items():
+            self.add_ordering(name, ordering)
+
+        # Instantiate declaratively defined filters
+        for filter_ in self.filter_definitions.values():
+            self.add_filter(filter_)
+
+    def add_column(self, name: str, column: Column) -> None:
+        """Add a column to the table."""
+        bc = self.columns.add(name, column)
+        if column.ordering:
+            column.ordering.name = name
+            added = self.orderings.add(column.name, column.ordering)
+            bc.orderings += added
+
+    def add_ordering(self, name: str, ordering: Ordering) -> None:
+        """Add an ordering to the table."""
+        self.orderings.add(name, ordering)
+
+    def add_filter(self, filter_: Filter) -> None:
+        """Add a filter to the table."""
+        self.filters.add(filter_)
 
     def _post_init(self) -> None:
         """Finish setting up after the table definition is complete."""
-        if getattr(self, "default_column", None) is None:
-            raise ImproperlyConfigured(
-                "default_column not set in class or constructor arguments,"
-                " and not set in init()"
-            )
-
-        self._init_current_column()
-
-    def _init_current_column(self) -> None:
-        """
-        Set self.current_column.
-
-        User selection from query string has precedence. Missing that,
-        self.default_column is used.
-        """
-        # Try setting from query string
         if (
-            (column_name := self.request.GET.get(f"{self.prefix}order"))
-            and (column := self.columns.get(column_name))
-            and (column.ordering is not None)
+            self.orderings.options
+            and getattr(self, "default_order", None) is None
         ):
-            ascending = self.request.GET.get(f"{self.prefix}asc", "1") != "0"
-            column.state = (
-                ColumnState.ASCENDING if ascending else ColumnState.DESCENDING
-            )
-            self.current_column = column
-            return
-
-        # Fall back to self.default_column
-        if self.default_column.startswith("-"):
-            state = ColumnState.DESCENDING
-            column_name = self.default_column[1:]
-        else:
-            state = ColumnState.ASCENDING
-            column_name = self.default_column
-        if (column := self.columns.get(column_name)) is None:
             raise ImproperlyConfigured(
-                f"default_column {self.default_column!r} is not"
-                " a valid column name"
+                "table is sortable,"
+                " but default_order not set in class or constructor arguments"
             )
-        column.state = state
-        self.current_column = column
-
-    def __getitem__(self, name: str) -> Column:
-        """Get a column by name."""
-        return self.columns[name]
+        self.orderings.finalize()
 
     def get_paginator(
         self,
@@ -145,27 +258,11 @@ class Table(Generic[M]):
             allow_empty_first_page=allow_empty_first_page,
         )
 
-    def add_column(
-        self, name: str, title: str, ordering: Ordering | None = None
-    ) -> Column:
-        """Add a column definition."""
-        self.columns[name] = col = Column(
-            self,
-            name=name,
-            title=title,
-            ordering=ordering,
-        )
-        return col
-
     @cached_property
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
-        queryset: QuerySet[M, M] = cast(QuerySet[M, M], self.object_list)
-
-        ordering = self.current_column.ordering
-        # This is checked in _post_init
-        assert ordering is not None
-        if self.current_column.state == ColumnState.DESCENDING:
-            return queryset.order_by(*ordering.desc)
+        queryset = self.filters.filter_queryset(self.queryset)
+        if self.orderings.options:
+            return self.orderings.order_queryset(queryset)
         else:
-            return queryset.order_by(*ordering.asc)
+            return queryset

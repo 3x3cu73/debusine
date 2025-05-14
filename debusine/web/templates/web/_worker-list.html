@@ -1,6 +1,11 @@
 {% load debusine %}
 <table class="table table-sm" id="worker-list">
     <thead>
+        {% if paginator.table.filters %}
+            <tr>
+                <th colspan="{{ table.columns|length }}">{% widget paginator.table.filters %}</th>
+            </tr>
+        {% endif %}
         <tr>
             <th class="col-1">{% widget paginator.table.columns.type %}</th>
             <th>{% widget paginator.table.columns.name %}</th>
@@ -26,7 +31,13 @@
                 <td>
                     <a href="{{ worker.get_absolute_url }}">{{ worker.name }}</a>
                 </td>
-                <td>{{ worker.worker_pool.name|default:"-" }}</td>
+                <td>
+                    {% if worker.worker_pool %}
+                        <a href="{{ worker.worker_pool.get_absolute_url }}">{{ worker.worker_pool.name }}</a>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
                 <td>
                     {% if worker.worker_type == WorkerType.CELERY %}
                         -
@@ -63,13 +74,11 @@
                     {% endif %}
                 </td>
             </tr>
+        {% empty %}
+            <tr>
+                <td colspan="{{ table.columns|length }}">There are no rows to show matching the current filter</td>
+            </tr>
         {% endfor %}
     </tbody>
-    {% if paginator.has_page_navigation %}
-        <tfoot>
-            <tr>
-                <td colspan="5">{% widget paginator.page_navigation %}</td>
-            </tr>
-        </tfoot>
-    {% endif %}
+    {% widget paginator.tfoot %}
 </table>

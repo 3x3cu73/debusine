@@ -51,6 +51,10 @@ service_urlpatterns: list[URLPattern | URLResolver] = [
         include("debusine.web.urls.workers", namespace="workers"),
     ),
     path(
+        "status/worker-pools/",
+        include("debusine.web.urls.worker_pools", namespace="worker-pools"),
+    ),
+    path(
         "user/",
         include("debusine.web.urls.user", namespace="user"),
     ),

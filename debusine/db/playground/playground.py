@@ -32,6 +32,9 @@ from debusine.artifacts.models import (
     BaseArtifactDataModel,
     CollectionCategory,
     DebianPackageBuildLog,
+    DebusineSigningInput,
+    DebusineSigningOutput,
+    SigningResult,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
@@ -73,11 +76,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.permissions import (
-    Roles,
-    get_resource_scope,
-    resolve_role,
-)
+from debusine.db.models.permissions import get_resource_scope, resolve_role
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -265,7 +264,7 @@ class Playground(ArtifactPlayground):
     def create_group_role(
         self,
         resource: Model,
-        role: Roles | str,
+        role: str,
         users: list[User] | None = None,
         name: str | None = None,
     ) -> Group:
@@ -275,7 +274,7 @@ class Playground(ArtifactPlayground):
         if users is None:
             users = []
 
-        role = resolve_role(getattr(resource, "Roles"), role)
+        role = resolve_role(resource, role)
         group_scope = get_resource_scope(resource)
         group = self.create_group(name, users, scope=group_scope)
         roles_model = getattr(resource.__class__, "objects").get_roles_model()
@@ -945,6 +944,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[False],
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> SourceUploadArtifacts: ...
 
@@ -958,6 +958,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> BinaryUploadArtifacts: ...
 
@@ -971,6 +972,7 @@ class Playground(ArtifactPlayground):
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         workspace: Workspace | None = ...,
+        work_request: WorkRequest | None = None,
         created_by: User | None = ...,
     ) -> MixedUploadArtifacts: ...
 
@@ -984,6 +986,7 @@ class Playground(ArtifactPlayground):
         binary: bool = True,
         binaries: list[str] | None = None,
         workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
         created_by: User | None = None,
         create_files: bool = False,
     ) -> UploadArtifacts:
@@ -1030,6 +1033,7 @@ class Playground(ArtifactPlayground):
                     self.create_artifact_from_local(
                         local_artifact,
                         workspace=workspace,
+                        work_request=work_request,
                         created_by=created_by,
                         create_files=create_files,
                     )
@@ -1099,15 +1103,40 @@ class Playground(ArtifactPlayground):
         binary_package_name: str | None = "hello",
         trusted_certs: list[str] | None = None,
         workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
     ) -> Artifact:
         """Create a minimal `debusine:signing-input` artifact."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SIGNING_INPUT,
-            data={
-                "trusted_certs": trusted_certs,
-                "binary_package_name": binary_package_name,
-            },
+            data=DebusineSigningInput(
+                trusted_certs=trusted_certs,
+                binary_package_name=binary_package_name,
+            ),
             workspace=workspace,
+            work_request=work_request,
+        )
+        return artifact
+
+    def create_signing_output_artifact(
+        self,
+        purpose: KeyPurpose,
+        fingerprint: str,
+        results: list[SigningResult] | None = None,
+        binary_package_name: str | None = None,
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+    ) -> Artifact:
+        """Create a minimal `debusine:signing-output` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SIGNING_OUTPUT,
+            data=DebusineSigningOutput(
+                purpose=purpose,
+                fingerprint=fingerprint,
+                results=results or [],
+                binary_package_name=binary_package_name,
+            ),
+            workspace=workspace,
+            work_request=work_request,
         )
         return artifact
 

@@ -363,6 +363,34 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         ):
             self.task.compute_dynamic_data(task_db),
 
+    def test_get_source_artifacts_ids_dynamic_dynamic_data_none(self) -> None:
+        self.task.dynamic_data = None
+        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+
+    def test_get_source_artifacts_ids_source_artifacts(self) -> None:
+        self.task.dynamic_data = DebDiffDynamicData(
+            environment_id=1,
+            input_source_artifacts_ids=[1, 2],
+            input_binary_artifacts_ids=None,
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2])
+
+    def test_get_source_artifacts_ids_binary_artifacts(self) -> None:
+        self.task.dynamic_data = DebDiffDynamicData(
+            environment_id=1,
+            input_source_artifacts_ids=None,
+            input_binary_artifacts_ids=[[1, 2], [3, 4]],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+
+    def test_get_source_artifacts_ids_source_binary_artifacts(self) -> None:
+        self.task.dynamic_data = DebDiffDynamicData(
+            environment_id=1,
+            input_source_artifacts_ids=[1, 2],
+            input_binary_artifacts_ids=[[3, 4]],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+
     def test_fetch_input_source(self) -> None:
         """Test fetching different source inputs."""
         self.configure_task(override={"input": {'source_artifacts': [1, 2]}})
@@ -510,6 +538,15 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
         # Used to verify the relations
         self.task._source_artifacts_ids = [1]
+        binary_artifact_id_1 = 10
+        binary_artifact_id_2 = 11
+        self.task.dynamic_data = DebDiffDynamicData(
+            environment_id=1,
+            input_binary_artifacts_ids=[
+                [binary_artifact_id_1],
+                [binary_artifact_id_2],
+            ],
+        )
 
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
@@ -549,11 +586,19 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
         # Debusine mock relation_create expected calls
         relation_create_calls = []
+
         for uploaded_artifact, source_artifact_id in itertools.product(
             uploaded_artifacts, self.task._source_artifacts_ids
         ):
             relation_create_calls.append(
                 call(uploaded_artifact.id, source_artifact_id, "relates-to")
+            )
+
+        for uploaded_artifact, binary_artifact_id in itertools.product(
+            uploaded_artifacts, [binary_artifact_id_1, binary_artifact_id_2]
+        ):
+            relation_create_calls.append(
+                call(uploaded_artifact.id, binary_artifact_id, "relates-to")
             )
 
         # Assert that the artifacts were uploaded and relations created

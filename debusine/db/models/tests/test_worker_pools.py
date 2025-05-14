@@ -63,6 +63,14 @@ class WorkerPoolTests(TestCase):
             "Id: 42 Name: foo",
         )
 
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        worker_pool = self.playground.create_worker_pool()
+        self.assertEqual(
+            worker_pool.get_absolute_url(),
+            f"/-/status/worker-pools/{worker_pool.name}/",
+        )
+
     def test_limits_model(self) -> None:
         limits = WorkerPoolLimits(max_active_instances=10)
         worker_pool = WorkerPool(limits=limits.dict())

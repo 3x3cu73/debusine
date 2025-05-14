@@ -60,6 +60,8 @@ Workflow ``qa``
   * ``enable_piuparts`` (boolean, defaults to True): whether to include
     piuparts tasks
   * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+  * ``piuparts_environment`` (string, optional): the environment to run
+    piuparts in
 
 The workflow computes dynamic metadata as:
 
@@ -143,5 +145,5 @@ based on its own task data:
 
 .. todo::
 
-    Not implemented: ``enable_check_installability``, ``check_installability_suite``,
-    ``enable_reverse_dependencies_autopkgtest`` and ``reverse_dependencies_autopkgtest_suite``.
+    Not implemented: ``enable_check_installability`` and
+    ``check_installability_suite``.

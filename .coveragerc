@@ -7,7 +7,7 @@ omit =
     debusine/project/wsgi.py
     debusine/signing/settings/*
     */debusine/*/migrations/*_debusine_test_temporary_migration.py
-data_file = coverage/data
+data_file = .coverage/data
 parallel = True
 
 [report]
@@ -41,10 +41,7 @@ exclude_lines =
     # Don't complain about typing protocols:
     class .*\bProtocol\):
 
-    # Don't compute code coverage for code marked as UI prototype
-    @ui_prototype
-
 ignore_errors = True
 
 [html]
-directory = coverage/html
+directory = .coverage/html

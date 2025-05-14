@@ -10,6 +10,7 @@
 """Data models for db users and authentication."""
 
 import abc
+import enum
 import hashlib
 import re
 import secrets
@@ -33,7 +34,7 @@ from typing import (
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
@@ -48,8 +49,10 @@ except ImportError:
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PartialCheckResult,
     PermissionUser,
+    Role,
     get_resource_scope,
     permission_check,
     permission_filter,
@@ -221,7 +224,7 @@ def system_user() -> "User":
 class UserQuerySet(QuerySet["User", A], Generic[A]):
     """Custom QuerySet for User."""
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_display(
         self, user: PermissionUser  # noqa: U100
     ) -> "UserQuerySet[A]":
@@ -231,7 +234,7 @@ class UserQuerySet(QuerySet["User", A], Generic[A]):
             return self.none()
         return self
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that the given user can manage."""
         assert user is not None  # Enforced by decorator
@@ -285,7 +288,9 @@ class User(AbstractUser):
             ),
         ]
 
-    @permission_check("{user} cannot display user {resource}")
+    @permission_check(
+        "{user} cannot display user {resource}", workers=AllowWorkers.ALWAYS
+    )
     def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
         """Check if the user can be displayed."""
         assert user is not None  # enforced by decorator
@@ -298,11 +303,12 @@ class User(AbstractUser):
         # spammers trying to enumerate users and their personal information.
         return user.is_authenticated
 
-    @permission_check("{user} cannot manage user {resource}")
+    @permission_check(
+        "{user} cannot manage user {resource}", workers=AllowWorkers.NEVER
+    )
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the user can manage this user."""
         assert user is not None  # enforced by decorator
-        # Token is not taken into account here
         if not user.is_authenticated:
             return False
         return self.pk == user.pk
@@ -372,31 +378,25 @@ def validate_group_name(value: str) -> None:
 class GroupQuerySet(QuerySet["Group", A], Generic[A]):
     """Custom QuerySet for Group."""
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_display(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be displayed."""
         assert user is not None  # Enforced by decorator
-        # Workers cannot display group details
-        if context.worker_token:
-            return self.none()
         # Anonymous users cannot display group details
         if not user.is_authenticated:
             return self.none()
         # Otherwise all groups can be displayed
         return self.all()
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_display_audit_log(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups whose audit log can be displayed."""
         return self.can_display(user)
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.NEVER)
     def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be managed."""
         assert user is not None  # Enforced by decorator
-        # Workers cannot manage groups
-        if context.worker_token:
-            return self.none()
         # Anonymous users cannot manage groups
         if not user.is_authenticated:
             return self.none()
@@ -411,6 +411,22 @@ class GroupQuerySet(QuerySet["Group", A], Generic[A]):
             membership__user=user, membership__role=Group.Roles.ADMIN
         )
         return self.filter(constraints).distinct()
+
+    def unused_ephemeral(self) -> "GroupQuerySet[Any]":
+        """List ephemeral groups with no roles assigned."""
+        constraints = Q()
+        # Introspect reverse foreign keys to detect which resources have a
+        # *Roles table
+        for field in Group._meta.get_fields():
+            if (
+                field.auto_created
+                and not field.concrete
+                and field.name.endswith("_roles")
+            ):
+                # If this resource is currently assigning roles, then the group
+                # is still in use
+                constraints &= Q(**{f"{field.name}__isnull": True})
+        return self.filter(ephemeral=True).filter(constraints)
 
 
 class GroupManager(models.Manager["Group"]):
@@ -432,28 +448,44 @@ class GroupManager(models.Manager["Group"]):
         group.add_user(owner, Group.Roles.ADMIN)
         return group
 
-    def unused_ephemeral(self) -> QuerySet["Group"]:
-        """List ephemeral groups with no roles assigned."""
-        constraints = Q()
-        # Introspect reverse foreign keys to detect which resources have a
-        # *Roles table
-        for field in Group._meta.get_fields():
-            if (
-                field.auto_created
-                and not field.concrete
-                and field.name.endswith("_roles")
-            ):
-                # If this resource is currently assigning roles, then the group
-                # is still in use
-                constraints &= Q(**{f"{field.name}__isnull": True})
-        return Group.objects.filter(ephemeral=True).filter(constraints)
+
+class GroupRoleBase(permissions.RoleBase):
+    """Group role implementation."""
+
+    implied_by_scope_roles: frozenset["Scope.Roles"]
+    implied_by_group_roles: frozenset["GroupRoles"]
+
+    def _setup(self) -> None:
+        """Set up implications for a newly constructed role."""
+        implied_by_scope_roles: set[Scope.Roles] = set()
+        implied_by_group_roles: set[GroupRoles] = {cast(GroupRoles, self)}
+        for i in self.implied_by:
+            match i:
+                case Scope.Roles():
+                    implied_by_scope_roles |= i.implied_by_scope_roles
+                case Role():
+                    # Resolve a role passed during class definition into its
+                    # enum instance
+                    gr = self.__class__(i.value)
+                    implied_by_scope_roles |= gr.implied_by_scope_roles
+                    implied_by_group_roles |= gr.implied_by_group_roles
+                case _:
+                    raise ImproperlyConfigured(
+                        "Group roles do not support"
+                        f" implications by {type(i)}"
+                    )
+        self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
+        self.implied_by_group_roles = frozenset(implied_by_group_roles)
 
 
-class GroupRoles(permissions.Roles):
+class GroupRoles(permissions.Roles, GroupRoleBase, enum.ReprEnum):
     """Available roles for a Scope."""
 
-    ADMIN = "admin", "Admin"
-    MEMBER = "member", "Member"
+    ADMIN = Role("admin", implied_by=[Scope.Roles.OWNER])
+    MEMBER = Role("member", implied_by=[ADMIN])
+
+
+GroupRoles.setup()
 
 
 class Group(models.Model):
@@ -515,31 +547,32 @@ class Group(models.Model):
                 kwargs={"group": self.name},
             )
 
-    @permission_check("{user} cannot display {resource}")
+    @permission_check(
+        "{user} cannot display {resource}", workers=AllowWorkers.NEVER
+    )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the group can be displayed."""
         assert user is not None  # enforced by decorator
-        # Workers cannot display group details
-        if context.worker_token:
-            return False
         # Anonymous users cannot display group details
         if not user.is_authenticated:
             return False
         # Otherwise any logged in user can display group details
         return True
 
-    @permission_check("{user} cannot display the audit log of {resource}")
+    @permission_check(
+        "{user} cannot display the audit log of {resource}",
+        workers=AllowWorkers.NEVER,
+    )
     def can_display_audit_log(self, user: PermissionUser) -> bool:
         """Check if the group audit log can be displayed."""
         return self.can_display(user)
 
-    @permission_check("{user} cannot manage {resource}")
+    @permission_check(
+        "{user} cannot manage {resource}", workers=AllowWorkers.NEVER
+    )
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the group can be managed."""
         assert user is not None  # enforced by decorator
-        # Workers cannot manage groups
-        if context.worker_token:
-            return False
         # Anonymous users cannot manage groups
         if not user.is_authenticated:
             return False
@@ -553,9 +586,7 @@ class Group(models.Model):
                 assert_never(unreachable)
         return Group.objects.can_manage(user).filter(pk=self.pk).exists()
 
-    def assign_role(
-        self, resource: models.Model, role: permissions.Roles | str
-    ) -> models.Model:
+    def assign_role(self, resource: models.Model, role: str) -> models.Model:
         """Assign a role on a resource."""
         if get_resource_scope(resource) != self.scope:
             raise ValueError(
@@ -563,7 +594,7 @@ class Group(models.Model):
                 f" is not in scope {self.scope}"
             )
 
-        role = resolve_role(getattr(resource, "Roles"), role)
+        role = resolve_role(resource, role)
 
         roles_model_cls: models.Model = getattr(
             resource.__class__, "objects"

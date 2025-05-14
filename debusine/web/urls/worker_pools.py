@@ -7,17 +7,23 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the view utilities."""
+"""URLs related to worker pools."""
 
+from django.urls import path
 
-from unittest import TestCase
+import debusine.web.views.worker_pools as views
 
-from debusine.web.web_utils import ui_prototype
+app_name = "worker-pools"
 
-
-class TestUtils(TestCase):
-    """Test view utilities."""
-
-    def test_ui_prototype(self) -> None:
-        """Check that it returns its argument."""
-        self.assertIs(ui_prototype(TestCase), TestCase)
+urlpatterns = [
+    path(
+        "",
+        views.WorkerPoolsListView.as_view(),
+        name="list",
+    ),
+    path(
+        "<str:name>/",
+        views.WorkerPoolDetailView.as_view(),
+        name="detail",
+    ),
+]

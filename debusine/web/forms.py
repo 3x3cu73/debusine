@@ -35,8 +35,6 @@ from django.forms import (
     MultipleChoiceField,
     Textarea,
 )
-from django.http import QueryDict
-from django.utils.safestring import mark_safe
 
 from debusine.db.context import context
 
@@ -64,7 +62,6 @@ from debusine.db.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
-from debusine.web.web_utils import ui_prototype
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm
@@ -149,6 +146,8 @@ class BootstrapMixin:
             bootstrap_class = "form-select"
         elif isinstance(field, (CharField, FileField, DateTimeField)):
             bootstrap_class = "form-control"
+        elif isinstance(field, BooleanField):
+            bootstrap_class = "form-check-input"
 
         if bootstrap_class and bootstrap_class not in existing_class.split():
             field.widget.attrs["class"] = (
@@ -448,8 +447,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         fields = ["category", "files", "data"]
 
 
-@ui_prototype
-class CollectionSearchForm(Form):
+class CollectionSearchForm(BootstrapMixin, Form):
     """Form for collection search fields."""
 
     category = ChoiceField(required=False)
@@ -473,7 +471,6 @@ class CollectionSearchForm(Form):
         cast(ChoiceField, self.fields["category"]).choices = choices
 
 
-@ui_prototype
 class WorkflowFilterForm(Form):
     """Form for filtering workflows."""
 
@@ -494,20 +491,23 @@ class WorkflowFilterForm(Form):
             required=False,
         )
 
-        statuses = (
-            sorted(
-                [
-                    (value, label)
-                    for value, label in WorkRequest.Statuses.choices
-                    if value != WorkRequest.Statuses.RUNNING
-                ]
-            )
-            + [
-                (f"running__{value}", f"running__{label}")
-                for value, label in WorkRequest.RuntimeStatuses.choices
-            ]
-            + [("running__any", "running__Any")]
-        )
+        statuses: list[tuple[str, str | list[tuple[str, str]]]] = []
+        for status_value, status_label in WorkRequest.Statuses.choices:
+            if status_value == WorkRequest.Statuses.RUNNING:
+                running_options: list[tuple[str, str]] = []
+                for (
+                    runtime_value,
+                    runtime_label,
+                ) in WorkRequest.RuntimeStatuses.choices:
+                    running_options.append(
+                        (f"running__{runtime_value}", runtime_label)
+                    )
+
+                # Add "Any" for any Running status.
+                running_options.append(("running__any", "Any"))
+                statuses.append(("Running", running_options))
+            else:
+                statuses.append((status_value, status_label))
 
         self.fields["statuses"] = MultipleChoiceField(
             choices=statuses,
@@ -547,54 +547,6 @@ class WorkflowFilterForm(Form):
 
         self.fields["with_failed_work_requests"] = BooleanField(
             required=False,
-        )
-
-    def statuses_runtime_statuses(self) -> str:
-        """Render the statuses field as a <select> element."""
-        options_html = ""
-
-        statuses = cast(QueryDict, self.data).getlist("statuses")
-
-        for status_value, status_label in WorkRequest.Statuses.choices:
-            if status_value == WorkRequest.Statuses.RUNNING:
-                running_options = '<optgroup label="Running">'
-
-                for (
-                    runtime_value,
-                    runtime_label,
-                ) in WorkRequest.RuntimeStatuses.choices:
-                    value = f"running__{runtime_value}"
-                    running_options += f'<option value="{value}"'
-
-                    if value in statuses:
-                        running_options += ' selected'
-
-                    running_options += f'>{runtime_label}</option>\n'
-
-                # Add "Any" for any Running status.
-
-                running_options += '<option value="running__any"'
-
-                if "running__any" in statuses:
-                    running_options += ' selected'
-
-                running_options += '>Any</option>\n'
-
-                running_options += "</optgroup>\n"
-
-                options_html += running_options
-            else:
-                options_html += f'<option value="{status_value}"'
-                if str(status_value) in statuses:
-                    options_html += ' selected'
-                options_html += f'>{status_label}</option>\n'
-
-        return mark_safe(
-            f"""
-        <select name="statuses" id="id_statuses" multiple>\n
-            {options_html}
-        </select>
-        """
         )
 
 

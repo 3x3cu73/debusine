@@ -59,7 +59,7 @@ where all the following conditions hold:
 It then creates an :ref:`autopkgtest sub-workflow <workflow-autopkgtest>`
 for each one, with task data as follows:
 
-* ``prefix``: ``{source_artifact.name}_{source_artifact.version}/``
+* ``prefix``: ``{source_artifact.name}_{source_artifact.version}|``
 * ``source_artifact``: the source package to test
 * ``binary_artifacts``: the binary packages built from that source package
 * ``context_artifacts``: ``{binary_artifacts}`` (the binary packages whose

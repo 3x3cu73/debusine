@@ -7,10 +7,18 @@
 {% block title %}Search collection {{ collection.name }}@{{ collection.category }}{% endblock %}
 {% block content %}
     <h1>Search {{ collection.name }}@{{ collection.category }} collection</h1>
-    <form method="get" action=".">
-        {{ form.as_p }}
-        <button type="submit" class="btn btn-primary">Search</button>
-    </form>
+    <div class="container">
+        <div class="row">
+            <div class="col-6">
+                <form method="get" action=".">
+                    {{ form.as_p }}
+                    <p>
+                        <button type="submit" class="btn btn-primary">Search</button>
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
     {% if paginator %}
         {% widget paginator %}
     {% else %}

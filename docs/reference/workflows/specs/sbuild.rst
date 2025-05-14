@@ -50,6 +50,10 @@ architectures and the architectures supported in the ``Architecture:`` field
 of the source package. Architecture ``all`` packages are built on
 ``arch_all_host_architecture``.
 
+The ``extra_repositories`` are copied from the workflow task, and
+extended with overlay repositories (e.g. ``experimental``) if
+``target_distribution`` is a known overlay.
+
 The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
 distribution/environment, and that suite provides one.

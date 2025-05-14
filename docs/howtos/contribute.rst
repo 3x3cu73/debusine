@@ -34,8 +34,8 @@ Starting small
 Before starting to work on bigger projects, it probably makes sense
 to get used to our :ref:`development workflows <reference-contributors>`
 by tackling a few `small issues
-<https://salsa.debian.org/freexian-team/debusine/-/issues/?sort=created_date&state=opened&label_name%5B%5D=bitesize>`_
-(they have the *bitesize* label).
+<https://salsa.debian.org/freexian-team/debusine/-/issues/?sort=created_date&state=opened&label_name%5B%5D=Quick%20fix>`_
+(they have the *Quick fix* label).
 
 Looking for issues
 ~~~~~~~~~~~~~~~~~~

@@ -7,110 +7,153 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Pagination support widgets."""
+"""Table column definition and rendering."""
 
-from enum import StrEnum
+from collections.abc import Iterator
 from functools import cached_property
-from typing import Any, TYPE_CHECKING, TypeVar, Union, assert_never
+from typing import Any, Generic, TYPE_CHECKING, TypeVar
 
 from django.db.models import Model
-from django.template.context import BaseContext
-from django.utils.html import format_html
+from django.template.context import Context
+from django.utils.safestring import SafeString
 
 from debusine.web.views.base import Widget
+from debusine.web.views.table.declarative import Attribute
+from debusine.web.views.table.ordering import (
+    DateTimeOrdering,
+    NumberOrdering,
+    OrderBys,
+    Ordering,
+    StringOrdering,
+    TableOrdering,
+    render_sort_icon,
+)
 
 if TYPE_CHECKING:
-    from django.core.paginator import _SupportsPagination
-
-    from debusine.web.views.table.ordering import Ordering
     from debusine.web.views.table.table import Table
-
-    _SupportsPagination  # fake usage for vulture
 
 
 M = TypeVar("M", bound=Model)
 
 
-class ColumnState(StrEnum):
-    """Activity state of a column."""
+class Column(Attribute):
+    """A table column definition."""
 
-    INACTIVE = "inactive"
-    ASCENDING = "ascending"
-    DESCENDING = "descending"
+    #: Default Ordering class to use
+    ordering_class: type[Ordering] = Ordering
 
-
-class Column(Widget):
-    """A sortable column."""
-
-    #: Column name
-    name: str
     #: Column title
     title: str
+    #: Column description
+    help_text: str | None
     #: Ordering
-    ordering: Union["Ordering", None]
+    ordering: Ordering | None
 
     def __init__(
         self,
-        table: "Table[Any]",
-        name: str,
         title: str,
-        ordering: Union["Ordering", None] = None,
+        *,
+        ordering: Ordering | OrderBys | None = None,
+        name: str | None = None,
+        help_text: str | None = None,
     ) -> None:
         """Store arguments in the Column object for rendering."""
-        self.table = table
-        self.name = name
+        super().__init__(name=name)
+        from debusine.web.views.table.ordering import Ordering, order_by_tuple
+
         self.title = title
-        self.ordering = ordering
-        self.state: ColumnState = ColumnState.INACTIVE
+        self.help_text = help_text
+
+        match ordering:
+            case Ordering() | None:
+                self.ordering = ordering
+            case _:
+                self.ordering = self.ordering_class(order_by_tuple(ordering))
+
+
+class StringColumn(Column):
+    """A table column that sorts alphabetically."""
+
+    ordering_class: type[Ordering] = StringOrdering
+
+
+class NumberColumn(Column):
+    """A table column that sorts numerically."""
+
+    ordering_class: type[Ordering] = NumberOrdering
+
+
+class DateTimeColumn(Column):
+    """A table column that sorts as datetime."""
+
+    ordering_class: type[Ordering] = DateTimeOrdering
+
+
+class BoundColumn(Widget, Generic[M]):
+    """An instantiated table column."""
+
+    def __init__(self, column: Column, table: "Table[Any]") -> None:
+        """Store arguments in the Column object for rendering."""
+        self.column = column
+        self.table = table
+        #: Available sort options
+        self.orderings: list[TableOrdering[M]] = []
+
+    def __str__(self) -> str:
+        """Return the column name."""
+        return self.name
+
+    def __repr__(self) -> str:
+        """Return a debugging representation."""
+        return f"BoundColumn({self.name!r})"
+
+    @property
+    def name(self) -> str:
+        """Return the column name."""
+        return self.column.name
+
+    @property
+    def title(self) -> str:
+        """Return the column title."""
+        return self.column.title
 
     @cached_property
-    def query_asc(self) -> str:
-        """Return the query string for sorting by this column (ascending)."""
-        query = self.table.request.GET.copy()
-        query[f"{self.table.prefix}order"] = self.name
-        query[f"{self.table.prefix}asc"] = "1"
-        return query.urlencode()
+    def sort_icon(self) -> SafeString:
+        """Return the sort icon for the table header."""
+        return render_sort_icon(self.orderings)
 
-    @cached_property
-    def query_desc(self) -> str:
-        """Return the query string for sorting by this column (descending)."""
-        query = self.table.request.GET.copy()
-        query[f"{self.table.prefix}order"] = self.name
-        query[f"{self.table.prefix}asc"] = "0"
-        return query.urlencode()
+    def get_context_data(self) -> dict[str, Any]:
+        """Return context for rendering."""
+        return {"column": self}
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: Context) -> str:
         """Render the column header."""
-        if self.ordering is None:
-            return self.title
-        match self.state:
-            case ColumnState.INACTIVE:
-                return format_html(
-                    "{title} "
-                    "<a href='?{query_asc}' class='order-inactive'>&#9650;</a>"
-                    "<a href='?{query_desc}'"
-                    " class='order-inactive'>&#9660;</a>",
-                    title=self.title,
-                    query_asc=self.query_asc,
-                    query_desc=self.query_desc,
-                )
-            case ColumnState.ASCENDING:
-                return format_html(
-                    "{title} "
-                    "<span class='order-active'>&#9650;</span>"
-                    "<a href='?{query}' class='order-inactive'>"
-                    "<span class='arrow'>&#9660;</span></a>",
-                    title=self.title,
-                    query=self.query_desc,
-                )
-            case ColumnState.DESCENDING:
-                return format_html(
-                    "{title} "
-                    "<a href='?{query}' class='order-inactive'>"
-                    "<span class='arrow'>&#9650;</span></a>"
-                    "<span class='order-active'>&#9660;</span>",
-                    title=self.title,
-                    query=self.query_asc,
-                )
-            case _ as unreachable:
-                assert_never(unreachable)
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            "web/_table_column_header.html"
+        )
+        with context.update(self.get_context_data()):
+            return template.render(context)
+
+
+class Columns(Generic[M]):
+    """All columns for a table."""
+
+    def __init__(self, table: "Table[M]"):
+        """Columns for a table."""
+        self.table = table
+        self.columns: dict[str, BoundColumn[M]] = {}
+
+    def add(self, name: str, column: Column) -> BoundColumn[M]:
+        """Add a column definition."""
+        bc: BoundColumn[M] = BoundColumn(column, self.table)
+        self.columns[name] = bc
+        return bc
+
+    def __getitem__(self, name: str) -> BoundColumn[M]:
+        """Get a filter by name."""
+        return self.columns[name]
+
+    def __iter__(self) -> Iterator[BoundColumn[M]]:
+        """Iterate all columns."""
+        return iter(self.columns.values())

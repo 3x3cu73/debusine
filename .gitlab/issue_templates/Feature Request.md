@@ -27,4 +27,4 @@ documentation once it has been merged._
 This issue description can be modified to integrate feedback from
 comments and from associated merge requests.
 
-/label ~"User story"
+/label ~Feature ~"User story"

@@ -43,7 +43,6 @@ from debusine.client.models import (
 )
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
-from debusine.tasks.lintian import LintianVersionParseError
 from debusine.tasks.models import (
     LintianDynamicData,
     LintianPackageType,
@@ -1419,35 +1418,18 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.task.executor_instance = mock.Mock(spec=InstanceInterface)
 
         run_result = mock.Mock(spec=CompletedProcess)
-        run_result.stdout = f"Lintian v{version}"
+        run_result.stdout = f"{version}\n"
 
         self.task.executor_instance.run.return_value = run_result
 
         self.assertEqual(self.task._get_lintian_version(), version)
 
         self.task.executor_instance.run.assert_called_with(
-            ["lintian", "--version"],
+            ["lintian", "--print-version"],
             encoding="utf-8",
             errors="ignore",
             text=True,
             check=True,
-        )
-
-    def test_get_lintian_version_odd_output(self) -> None:
-        """_get_lintian_version() raises an exception on a parsing error."""
-        self._get_lintian_version_patcher.stop()
-
-        self.task.executor_instance = mock.Mock(spec=InstanceInterface)
-
-        run_result = mock.Mock(spec=CompletedProcess)
-        run_result.stdout = "nonsense"
-
-        self.task.executor_instance.run.return_value = run_result
-
-        self.assertRaisesRegex(
-            LintianVersionParseError,
-            r"^nonsense$",
-            self.task._get_lintian_version,
         )
 
     def test_create_analysis(self) -> None:

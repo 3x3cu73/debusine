@@ -23,6 +23,8 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
     DebusineSigningInput,
+    DebusineSigningOutput,
+    SigningResult,
 )
 from debusine.assets import (
     AWSProviderAccountConfiguration,
@@ -505,6 +507,29 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         artifact = DebusineSigningInput(**bp.data)
         self.assertEqual(artifact.binary_package_name, "hello")
         self.assertIsNone(artifact.trusted_certs)
+
+    def test_create_signing_output_artifact(self) -> None:
+        playground = Playground()
+        bp = playground.create_signing_output_artifact(
+            purpose=KeyPurpose.UEFI,
+            fingerprint="ABC123",
+            results=[SigningResult(file="test", output_file="test.sig")],
+            binary_package_name="hello",
+        )
+        self.assertEqual(bp.category, ArtifactCategory.SIGNING_OUTPUT)
+        self.assertEqual(bp.workspace, playground.get_default_workspace())
+        self.assertEqual(bp.files.count(), 0)
+        self.assertIsNone(bp.created_by)
+        self.assertIsNone(bp.created_by_work_request)
+
+        artifact = DebusineSigningOutput(**bp.data)
+        self.assertEqual(artifact.purpose, KeyPurpose.UEFI)
+        self.assertEqual(artifact.fingerprint, "ABC123")
+        self.assertEqual(
+            artifact.results,
+            [SigningResult(file="test", output_file="test.sig")],
+        )
+        self.assertEqual(artifact.binary_package_name, "hello")
 
     def test_create_signing_key_asset_defaults(self) -> None:
         """Test create_signing_key_asset with defaults."""

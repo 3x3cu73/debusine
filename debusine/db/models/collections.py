@@ -44,6 +44,7 @@ from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
 from debusine.db.models.permissions import (
+    AllowWorkers,
     PermissionUser,
     permission_check,
     permission_filter,
@@ -98,7 +99,7 @@ class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
         """Filter to collections in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
-    @permission_filter
+    @permission_filter(workers=AllowWorkers.ALWAYS)
     def can_display(self, user: PermissionUser) -> "CollectionQuerySet[A]":
         """Keep only Collections that can be displayed."""
         # Delegate to workspace can_display check
@@ -222,7 +223,10 @@ class Collection(models.Model):
             },
         )
 
-    @permission_check("{user} cannot display collection {resource}")
+    @permission_check(
+        "{user} cannot display collection {resource}",
+        workers=AllowWorkers.ALWAYS,
+    )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the collection can be displayed."""
         return self.workspace.can_display(user)

@@ -909,8 +909,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 kwargs={"wname": self.scenario.workspace.name},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
+        tree = self.assertResponseHTML(response)
         self.assertHasElement(tree, "//table[@id='work_request-list']")
         pagination = response.context["paginator"]
         self.assertEqual(pagination.per_page, 50)

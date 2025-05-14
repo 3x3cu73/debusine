@@ -13,8 +13,14 @@ from debusine.db.models import WorkRequest
 from debusine.server.tasks.tests.helpers import TestBaseWaitTask
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
-from debusine.test.django import TestCase
 from debusine.web.templatetags.workflows import workflow_runtime_status_small
+
+# templatetags loading code will attempt to import tests, debusine.test
+# dependencies (such as lxml) may not be available at runtime
+try:
+    from debusine.test.django import TestCase
+except ImportError:
+    from unittest import TestCase  # type: ignore[assignment]
 
 
 class WorkflowRuntimeStatusSmallTests(TestCase):

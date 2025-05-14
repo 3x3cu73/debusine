@@ -1,13 +1,6 @@
 {% load debusine %}
 <table class="table table-sm" id="collection-item-list">
-    <thead>
-        <tr>
-            <th>{% widget paginator.columns.category %}</th>
-            <th>{% widget paginator.columns.name %}</th>
-            <th>{% widget paginator.columns.created_at %}</th>
-            <th>Details</th>
-        </tr>
-    </thead>
+    {% widget paginator.thead %}
     <tbody>
         {% for item in paginator.page_obj.object_list %}
             <tr>
@@ -33,11 +26,11 @@
                     </div>
                 </td>
             </tr>
+        {% empty %}
+            <tr>
+                <td colspan="{{ table.columns|length }}">There are no rows to show matching the current filter</td>
+            </tr>
         {% endfor %}
     </tbody>
-    <tfoot>
-        <tr>
-            <td colspan="3">{% widget pagination.page_navigation %}</td>
-        </tr>
-    </tfoot>
+    {% widget paginator.tfoot %}
 </table>

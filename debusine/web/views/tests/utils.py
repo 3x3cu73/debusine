@@ -9,19 +9,18 @@
 
 """Utility code for testing views."""
 
-import io
 import re
 from collections.abc import Callable
-from datetime import datetime, timezone
-from typing import Any, TypeVar, Union, cast
+from datetime import datetime
+from typing import Any, TypeVar
 from unittest import mock
 
 import lxml.etree
 import lxml.objectify
-import yaml
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
-from django.test import RequestFactory
+from django.template import engines
+from django.test import RequestFactory, override_settings
 from django.urls import resolve, reverse
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
@@ -34,21 +33,15 @@ from debusine.test.django import (
     AllowAll,
     BaseDjangoTestCase,
     DenyAll,
-    TestResponseType,
     override_permission,
 )
-from debusine.web.web_utils import ui_prototype
+from debusine.web.views.base import Widget
 
 ViewClass = TypeVar("ViewClass", bound=View)
 
 
 class ViewTestMixin(BaseDjangoTestCase):
     """TestCase functions used to test Debusine views."""
-
-    # LXML does not seem to know about HTML5 structural tags
-    re_lxml_false_positive_tags = re.compile(
-        r"Tag (?:nav|footer|header|article) invalid"
-    )
 
     def make_request(self, url: str) -> HttpRequest:
         """Create a request that can be manipulated before invoking a view."""
@@ -77,89 +70,6 @@ class ViewTestMixin(BaseDjangoTestCase):
         view = view_class()
         view.setup(request, **kwargs)
         return view
-
-    def _filter_parser_error_log(
-        self, error_log: lxml.etree._ListErrorLog
-    ) -> list[str]:
-        """Filter lxml parser error log for known false positives."""
-        # _LogEntry documentation:
-        # https://lxml.de/apidoc/lxml.etree.html#lxml.etree._LogEntry
-        Domains = lxml.etree.ErrorDomains
-
-        errors: list[str] = []
-        for error in error_log:
-            match (error.domain, error.type_name):
-                case Domains.HTML, "HTML_UNKNOWN_TAG":
-                    if self.re_lxml_false_positive_tags.match(error.message):
-                        continue
-                    # Without this pass, python coverage is currently unable to
-                    # detect that code does flow through here
-                    pass
-
-            errors.append(f"{error.line}:{error.type_name}:{error.message}")
-        return errors
-
-    def assertResponseHTML(
-        self,
-        response: TestResponseType,
-        status_code: int = status.HTTP_200_OK,
-        content_type: str = "text/html; charset=utf-8",
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Check that the response is valid HTML.
-
-        :param response: the Django response to check
-        :param status_code: expected status code
-        :param content_type: expected content type
-        :returns: the parsed HTML contents
-        """
-        self.assertEqual(response.status_code, status_code)
-        self.assertEqual(response.headers["Content-Type"], content_type)
-        return self.assertHTMLValid(response)
-
-    def assertHTMLValid(
-        self, response: "Union[TestResponseType, str]"
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Parse the response contents as HTML and ensure it is valid.
-
-        Returns the parsed tree.
-        """
-        content: bytes
-        if isinstance(response, str):
-            content = response.encode()
-            parser = lxml.etree.HTMLParser(
-                remove_blank_text=True, encoding="utf8"
-            )
-        else:
-            content = response.content
-            parser = lxml.etree.HTMLParser(remove_blank_text=True)
-        parser.set_element_class_lookup(
-            lxml.objectify.ObjectifyElementClassLookup()
-        )
-        with io.BytesIO(content) as fd:
-            tree = lxml.etree.parse(fd, parser)
-        errors = self._filter_parser_error_log(parser.error_log)
-        self.assertEqual(errors, [])
-        return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
-
-    def assertHasElement(
-        self, tree: lxml.objectify.ObjectifiedElement, xpath: str
-    ) -> lxml.objectify.ObjectifiedElement:
-        """
-        Ensure that the tree has strictly one matching element.
-
-        :param tree: tree to search
-        :param xpath: XPath query to match
-        :returns: resulting element
-        """
-        el = tree.xpath(xpath)
-        if not el:
-            self.fail(f"{xpath!r} not found in tree")
-        if len(el) > 1:
-            self.fail(f"{xpath!r} matched {len(el)} elements instead of one")
-        assert isinstance(el[0], lxml.objectify.ObjectifiedElement)
-        return el[0]
 
     @staticmethod
     def _normalize_node(node: lxml.objectify.ObjectifiedElement) -> str:
@@ -193,63 +103,6 @@ class ViewTestMixin(BaseDjangoTestCase):
 
         self.assertEqual(normalized_html_node, normalized_html_expected)
 
-    def get_node_text_normalized(
-        self, node: lxml.objectify.ObjectifiedElement
-    ) -> str:
-        """Get the node text contents, with spaces normalized."""
-        # itertext will iterate on whitespace-only blocks, so it needs two
-        # passes: one to reconstruct the text, and one to normalise whitespace
-        sample = "".join(node.itertext())
-        return " ".join(sample.strip().split())
-
-    def assertTextContentEqual(
-        self,
-        node: lxml.objectify.ObjectifiedElement,
-        text: str,
-    ) -> None:
-        """
-        Ensure that node.text matches the given text.
-
-        Both expected and actual text are normalised so that consecutive
-        whitespace and newlines become a single space, to simplify dealing with
-        the way HTML collapses whitespace.
-        """
-        sample = self.get_node_text_normalized(node)
-        text = " ".join(text.strip().split())
-        self.assertEqual(sample, text)
-
-    def assertDatetimeContentEqual(
-        self, node: lxml.objectify.ObjectifiedElement, dt: datetime
-    ) -> None:
-        """
-        Ensure the row contains a datetime matching the given one.
-
-        Text surrounding the datetime value is ignored.
-        """
-        text = self.get_node_text_normalized(node)
-        mo = re.search(r"\d+-\d+-\d+ \d+:\d+", text)
-        if not mo:
-            self.fail(
-                f"text content {text!r} does not contain"
-                " a YYYY-MM-DD HH:MM datetime"
-            )
-        actual = datetime.strptime(mo.group(), "%Y-%m-%d %H:%M").replace(
-            tzinfo=timezone.utc
-        )
-        expected = dt.replace(second=0, microsecond=0)
-        self.assertEqual(actual, expected)
-
-    def assertYAMLContentEqual(
-        self, node: lxml.objectify.ObjectifiedElement, data: Any
-    ) -> None:
-        """Ensure that the node contents match yaml-formatted data."""
-        encoded = "".join(node.itertext())
-        try:
-            actual = yaml.safe_load(encoded)
-        except yaml.parser.ParserError as e:
-            self.fail(f"node text {encoded!r} does not parse as YAML: {e}")
-        self.assertEqual(actual, data)
-
     def assertWorkRequestRow(
         self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest
     ) -> None:
@@ -273,16 +126,6 @@ class ViewTestMixin(BaseDjangoTestCase):
         table = tree.xpath("//table[@id='workspace-list-table']")
         if not table:
             self.fail("page has no workspace list table")
-        return list(table[0].tbody.tr)
-
-    @ui_prototype
-    def collection_list_table_rows(
-        self, tree: lxml.etree._Element
-    ) -> list[lxml.objectify.ObjectifiedElement]:
-        """Find the collection list table in the page and return it."""
-        table = tree.xpath("//table[@id='collection-list-table']")
-        if not table:
-            self.fail("page has no collection list table")
         return list(table[0].tbody.tr)
 
     def assertSetsCurrentWorkspace(
@@ -526,6 +369,17 @@ class ViewTestMixin(BaseDjangoTestCase):
     ) -> None:
         """Check that the page navbar has no "Plumbing" drop down."""
         self.assertFalse(tree.xpath("//a[@id='navbar-plumbing-actions']"))
+
+    def render_widget(self, widget: Widget) -> str:
+        """Render a widget."""
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget widget %}"
+        )
+        setattr(template, "engine", engines["django"])
+        # Set DEBUG=True to have render raise exceptions instead of logging
+        # them
+        with override_settings(DEBUG=True):
+            return template.render({"widget": widget})
 
 
 def html_check_icon(value: bool) -> str:

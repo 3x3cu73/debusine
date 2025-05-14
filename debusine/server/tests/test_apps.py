@@ -13,20 +13,26 @@ from unittest.mock import patch
 
 from debusine.db.models import Worker
 from debusine.server.apps import ServerConfig
-from debusine.test.django import TestCase
+from debusine.test.django import TestCase, TransactionTestCase
 
 
-class ServerConfigTests(TestCase):
-    """Tests for ServerConfig class."""
+class ServerConfigTestsBase(TransactionTestCase):
+    """Common behaviour for ServerConfig test suites."""
 
     def setUp(self) -> None:
         """Set up test objects."""
+        super().setUp()
+
         self.worker = self.playground.create_worker()
         self.worker.mark_connected()
 
         app_name = "debusine.server"
         module = importlib.import_module(app_name)
         self.server_config = ServerConfig(app_name, module)
+
+
+class ServerConfigTests(ServerConfigTestsBase, TestCase):
+    """Tests for ServerConfig class."""
 
     def test_ready_mark_workers_as_disconnected(self) -> None:
         """
@@ -65,3 +71,19 @@ class ServerConfigTests(TestCase):
         self.server_config.ready()
         self.worker.refresh_from_db()
         self.assertTrue(self.worker.connected())
+
+
+class ServerConfigTransactionTests(ServerConfigTestsBase):
+    """Tests for asynchronous behaviour of ServerConfig class."""
+
+    async def test_async_ready_mark_workers_as_disconnected(self) -> None:
+        """
+        The ready() method marks workers as disconnected when async.
+
+        The environment variable DEBUSINE_WORKER_MANAGER is 1.
+        """
+        with patch.dict("os.environ", {"DEBUSINE_WORKER_MANAGER": "1"}):
+            self.server_config.ready()
+
+        await self.worker.arefresh_from_db()
+        self.assertFalse(self.worker.connected())
