@@ -1091,6 +1091,15 @@ class SbuildBuildComponent(StrEnum):
     SOURCE = "source"
 
 
+class SbuildBuildDepResolver(StrEnum):
+    """Possible values for build_dep_resolver."""
+
+    APT = "apt"
+    APTITUDE = "aptitude"
+    ASPCUD = "aspcud"
+    XAPT = "xapt"
+
+
 class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Sbuild task."""
 
@@ -1106,6 +1115,8 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
+    build_dep_resolver: SbuildBuildDepResolver | None = None
+    aspcud_criteria: str | None = None
 
     @pydantic.root_validator
     @classmethod

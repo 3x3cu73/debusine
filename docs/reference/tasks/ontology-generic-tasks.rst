@@ -127,6 +127,11 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``timestamp`` (optional, default is now): changelog date
   * ``maintainer`` (optional, default is uploader): changelog author
 
+* ``build_dep_resolver`` (optional, default is ``apt``): Use the
+  specified dependency resolver.
+* ``aspcud_criteria`` (optional): Optimization criteria for the
+  ``aspcud`` ``build_dep_resolver``.
+
 .. _system-bootstrap-task:
 
 Task ``SystemBootstrap``
