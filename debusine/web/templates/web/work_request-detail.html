@@ -62,8 +62,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% if source_artifacts %}
-                        {% include "web/_artifact-list.html" with artifacts=source_artifacts only %}
+                    {% if input_artifacts %}
+                        {% include "web/_artifact-list.html" with artifacts=input_artifacts only %}
                     {% else %}
                         <tr>
                             <td colspan="3">No input artifacts</td>

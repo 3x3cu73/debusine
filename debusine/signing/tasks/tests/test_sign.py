@@ -294,8 +294,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             ),
         )
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
         task = Sign(
             task_data={
                 "purpose": KeyPurpose.UEFI,
@@ -303,10 +303,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "key": "ABC123",
             }
         )
-        self.assertEqual(task.get_source_artifacts_ids(), [])
+        self.assertEqual(task.get_input_artifacts_ids(), [])
 
         task.dynamic_data = SignDynamicData(unsigned_ids=[2])
-        self.assertEqual(task.get_source_artifacts_ids(), [2])
+        self.assertEqual(task.get_input_artifacts_ids(), [2])
 
     def test_fetch_input_missing_trusted_cert(self) -> None:
         """fetch_input requires trusted_certs to match configuration."""

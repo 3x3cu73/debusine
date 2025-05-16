@@ -181,17 +181,15 @@ class WorkRequestDetailView(
             task = self.object.get_task()
         except (TaskConfigError, InternalTaskError):
             task = None
-        source_artifacts: list[Artifact] = []
-        if task and (
-            source_artifact_ids := task.get_source_artifacts_ids()
-        ):
-            source_artifacts.extend(
-                Artifact.objects.filter(pk__in=source_artifact_ids)
+        input_artifacts: list[Artifact] = []
+        if task and (input_artifact_ids := task.get_input_artifacts_ids()):
+            input_artifacts.extend(
+                Artifact.objects.filter(pk__in=input_artifact_ids)
                 .order_by("id")
                 .annotate_complete()
             )
 
-        context["source_artifacts"] = source_artifacts
+        context["input_artifacts"] = input_artifacts
 
         built_artifacts = list(
             Artifact.objects.filter(created_by_work_request=self.object)
@@ -200,7 +198,7 @@ class WorkRequestDetailView(
         )
 
         # Generate UI shortcuts for artifacts
-        for artifact in source_artifacts + built_artifacts:
+        for artifact in input_artifacts + built_artifacts:
             self.add_object_ui_shortcuts(
                 artifact,
                 ui_shortcuts.create_artifact_view(artifact),

@@ -212,7 +212,7 @@ class AssetPermissionCheckView(BaseAPIView):
                 )
 
         task = work_request.get_task()
-        if artifact.id not in task.get_source_artifacts_ids():
+        if artifact.id not in task.get_input_artifacts_ids():
             raise DebusineAPIException(
                 title=f"{artifact} is not an input to {work_request}"
             )

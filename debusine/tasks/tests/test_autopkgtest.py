@@ -760,10 +760,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         ):
             self.task.compute_dynamic_data(task_db)
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
         self.task.dynamic_data = None
-        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
         self.task.dynamic_data = AutopkgtestDynamicData(
             environment_id=1,
@@ -771,7 +771,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             input_binary_artifacts_ids=[3],
             input_context_artifacts_ids=[4, 5],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4, 5])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4, 5])
 
     def test_cmdline_executor_not_set(self) -> None:
         """Raise AssertionError: self.executor is not set."""

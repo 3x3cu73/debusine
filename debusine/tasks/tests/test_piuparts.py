@@ -321,17 +321,17 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
             )
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
         self.task.dynamic_data = None
-        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=1,
             base_tgz_id=2,
             input_binary_artifacts_ids=[3, 4],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
 
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root() return True."""

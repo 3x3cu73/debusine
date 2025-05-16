@@ -672,9 +672,9 @@ class SimpleSystemImageBuildTests(
         self.mock_debusine()
         self.task.upload_artifacts(Path(), execution_success=False)
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
-        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
     def test_label(self) -> None:
         """Test get_label."""

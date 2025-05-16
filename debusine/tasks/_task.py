@@ -251,7 +251,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
         #
-        # This is distinct from get_source_artifacts_ids, which is used to
+        # This is distinct from get_input_artifacts_ids, which is used to
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
@@ -618,9 +618,9 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def get_source_artifacts_ids(self) -> list[int]:
+    def get_input_artifacts_ids(self) -> list[int]:
         """
-        Return the list of source artifact IDs used by this task.
+        Return the list of input artifact IDs used by this task.
 
         This refers to the artifacts actually used by the task. If
         dynamic_data is empty, this returns the empty list.
@@ -1562,6 +1562,6 @@ class DefaultDynamicData(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
-    def get_source_artifacts_ids(self) -> list[int]:
+    def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of source artifact IDs used by this task."""
         return []
