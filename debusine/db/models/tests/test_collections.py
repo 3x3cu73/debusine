@@ -8,7 +8,9 @@
 # contained in the LICENSE file.
 
 """Unit tests for the collection models."""
-from datetime import timedelta
+
+from datetime import datetime, timedelta
+from datetime import timezone as tz
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
@@ -745,6 +747,59 @@ class CollectionItemManagerTests(TestCase):
 
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep)
+
+    def test_active_at(self) -> None:
+        """``active_at`` filters to items active at that time."""
+        items: list[CollectionItem] = []
+        item = self.playground.create_debian_environment(
+            collection=self.collection, codename="bookworm"
+        )
+        item.created_at = datetime(2024, 12, 1, tzinfo=tz.utc)
+        item.save()
+        items.append(item)
+        for timestamp in (
+            datetime(2025, 1, 1, tzinfo=tz.utc),
+            datetime(2025, 2, 1, tzinfo=tz.utc),
+            datetime(2025, 3, 1, tzinfo=tz.utc),
+        ):
+            CollectionItem.objects.active().filter(
+                parent_collection=self.collection, data__codename="trixie"
+            ).update(
+                removed_by_user=self.playground.get_default_user(),
+                removed_at=timestamp,
+            )
+            item = self.playground.create_debian_environment(
+                collection=self.collection, codename="trixie"
+            )
+            item.created_at = timestamp
+            item.save()
+            items.append(item)
+        CollectionItem.objects.active().filter(
+            parent_collection=self.collection, data__codename="trixie"
+        ).update(
+            removed_by_user=self.playground.get_default_user(),
+            removed_at=datetime(2025, 4, 1, tzinfo=tz.utc),
+        )
+
+        for timestamp, expected_items in (
+            (datetime(2024, 11, 30, tzinfo=tz.utc), []),
+            (datetime(2024, 12, 1, tzinfo=tz.utc), [items[0]]),
+            (datetime(2024, 12, 15, tzinfo=tz.utc), [items[0]]),
+            (datetime(2025, 1, 1, tzinfo=tz.utc), [items[0], items[1]]),
+            (datetime(2025, 1, 15, tzinfo=tz.utc), [items[0], items[1]]),
+            (datetime(2025, 2, 1, tzinfo=tz.utc), [items[0], items[2]]),
+            (datetime(2025, 2, 15, tzinfo=tz.utc), [items[0], items[2]]),
+            (datetime(2025, 3, 1, tzinfo=tz.utc), [items[0], items[3]]),
+            (datetime(2025, 3, 15, tzinfo=tz.utc), [items[0], items[3]]),
+            (datetime(2025, 4, 1, tzinfo=tz.utc), [items[0]]),
+        ):
+            self.assertQuerySetEqual(
+                CollectionItem.objects.active_at(timestamp).filter(
+                    parent_collection=self.collection
+                ),
+                expected_items,
+                ordered=False,
+            )
 
 
 class CollectionItemTests(TestCase):

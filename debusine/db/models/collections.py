@@ -245,6 +245,13 @@ class CollectionItemQuerySet(QuerySet["CollectionItem"]):
         """Filter to only active collection items."""
         return super().filter(removed_at__isnull=True)
 
+    def active_at(self, at: datetime) -> "CollectionItemQuerySet":
+        """Filter to collection items that were active at a given time."""
+        return self.filter(
+            Q(created_at__lte=at),
+            Q(removed_at__isnull=True) | Q(removed_at__gt=at),
+        )
+
     def artifacts_in_collection(
         self, parent_collection: Collection, category: ArtifactCategory
     ) -> "CollectionItemQuerySet":
