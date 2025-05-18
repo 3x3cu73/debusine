@@ -259,10 +259,25 @@ class UIPlayground(DefaultContext):
                 "release_fields": {
                     "Suite": "stable",
                     "Codename": "bookworm",
-                    "Architectures": "all amd64 arm64 armel armhf i386"
-                    " mips64el mipsel ppc64el s390x",
-                    "Components": "main contrib non-free-firmware non-free",
                 },
+                "components": [
+                    "main",
+                    "contrib",
+                    "non-free-firmware",
+                    "non-free",
+                ],
+                "architectures": [
+                    "all",
+                    "amd64",
+                    "arm64",
+                    "armel",
+                    "armhf",
+                    "i386",
+                    "mips64el",
+                    "mipsel",
+                    "ppc64el",
+                    "s390x",
+                ],
             },
         )
 

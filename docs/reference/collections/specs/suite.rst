@@ -17,6 +17,10 @@ archive. Its ``name`` is the name of the suite.
 
 * Data:
 
+  * ``components``: the components that exist in this suite (must be set in
+    order to be able to generate indexes)
+  * ``architectures``: the architectures that exist in this suite (must be
+    set in order to be able to generate indexes)
   * ``release_fields``: dictionary of static fields to set in this suite's
     ``Release`` file
   * ``may_reuse_versions``: if true, versions of packages in this suite may
