@@ -459,7 +459,9 @@ class Debusine:
         )
 
         return RemoteArtifact(
-            id=artifact_response.id, workspace=artifact_response.workspace
+            id=artifact_response.id,
+            url=artifact_response.url,
+            workspace=artifact_response.workspace,
         )
 
     def relation_create(

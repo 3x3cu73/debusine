@@ -22,11 +22,7 @@ from debusine.artifacts.models import (
     EmptyArtifactData,
 )
 from debusine.artifacts.playground import ArtifactPlayground
-from debusine.client.models import (
-    LookupResultType,
-    LookupSingleResponse,
-    RemoteArtifact,
-)
+from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MergeUploads, TaskConfigError
 from debusine.tasks.mergeuploads import MergeUploadsError
 from debusine.tasks.models import LookupMultiple, MergeUploadsDynamicData
@@ -36,7 +32,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_artifact_response
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_remote_artifact,
+)
 
 
 class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
@@ -475,7 +474,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=2, workspace=self.task.workspace_name
         )
 
@@ -618,7 +617,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         workspace_name = "testing"
 
         uploaded_artifacts = [
-            RemoteArtifact(id=10, workspace=workspace_name),
+            create_remote_artifact(id=10, workspace=workspace_name),
         ]
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts

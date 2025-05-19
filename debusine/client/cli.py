@@ -689,9 +689,9 @@ class Cli:
         else:
             output = {
                 'result': 'success',
-                'message': f'Work request registered on '
-                f'{debusine.base_api_url} '
-                f'with id {work_request_created.id}.',
+                'message': (
+                    f"Work request registered: {work_request_created.url}"
+                ),
                 'work_request_id': work_request_created.id,
             }
         self._print_yaml(output)
@@ -847,8 +847,8 @@ class Cli:
             output = {
                 "result": "success",
                 "message": (
-                    f"Workflow template registered on {debusine.base_api_url} "
-                    f"with id {workflow_template_created.id}."
+                    f"Workflow template registered: "
+                    f"{workflow_template_created.url}"
                 ),
                 "workflow_template_id": workflow_template_created.id,
             }
@@ -895,10 +895,7 @@ class Cli:
         else:
             output = {
                 "result": "success",
-                "message": (
-                    f"Workflow created on {debusine.base_api_url} with id "
-                    f"{workflow_created.id}."
-                ),
+                "message": f"Workflow created: {workflow_created.url}",
                 "workflow_id": workflow_created.id,
             }
         self._print_yaml(output)
@@ -1003,9 +1000,7 @@ class Cli:
         else:
             output = {
                 "result": "success",
-                "message": f"New artifact created in {debusine.base_api_url} "
-                f"in workspace {artifact_created.workspace} "
-                f"with id {artifact_created.id}.",
+                "message": f"New artifact created: {artifact_created.url}",
                 "artifact_id": artifact_created.id,
                 "files_to_upload": len(artifact_created.files_to_upload),
                 "expire_at": expire_at,
@@ -1054,11 +1049,7 @@ class Cli:
             primary_artifact = uploaded[0]
             result = {
                 "result": "success",
-                "message": (
-                    f"New artifact created in {debusine.base_api_url} "
-                    f"in workspace {remote_artifact.workspace} with id "
-                    f"{primary_artifact.id}."
-                ),
+                "message": f"New artifact created: {primary_artifact.url}",
                 "artifact_id": primary_artifact.id,
             }
             for related_artifact in uploaded[1:]:
@@ -1146,6 +1137,8 @@ class Cli:
             self._print_yaml(output)
             raise SystemExit(3)
         else:
+            # TODO: Ideally this would show a URL instead like everything
+            # else, but assets don't have a web view at the moment.
             self._print_yaml(
                 {
                     "result": "success",

@@ -60,6 +60,10 @@ from debusine.tasks.models import LookupMultiple, WorkerType
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_remote_artifact,
+)
 from debusine.utils import calculate_hash, is_command_available
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
@@ -144,7 +148,7 @@ class SignTestMixin:
         self, artifact: LocalArtifact[Any], artifact_id: int
     ) -> ArtifactResponse:
         """Make a fake artifact response."""
-        return ArtifactResponse(
+        return create_artifact_response(
             id=artifact_id,
             workspace="System",
             category=artifact.category,
@@ -846,7 +850,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     artifact_id = work_request_debug_logs_id
                 case _ as unreachable:
                     raise AssertionError(f"unexpected upload: {unreachable}")
-            return RemoteArtifact(id=artifact_id, workspace="System")
+            return create_remote_artifact(id=artifact_id, workspace="System")
 
         task = Sign(
             task_data={
@@ -1009,7 +1013,9 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             for path in local_artifact.files.values():
                 uploaded_paths.append(path)
                 shutil.copy(path, output_path)
-            return RemoteArtifact(id=signing_output_id, workspace="System")
+            return create_remote_artifact(
+                id=signing_output_id, workspace="System"
+            )
 
         task = Sign(
             task_data={

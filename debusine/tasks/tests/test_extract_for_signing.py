@@ -49,6 +49,7 @@ from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
     create_file_response,
+    create_remote_artifact,
     create_system_tarball_data,
 )
 
@@ -847,7 +848,7 @@ class ExtractForSigningTests(
             )
         }
         debusine_mock = self.mock_debusine()
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=5, workspace=self.task.workspace_name
         )
         execute_directory = self.create_temporary_directory()
@@ -970,7 +971,7 @@ class ExtractForSigningTests(
                         parents=True, exist_ok=True
                     )
                     shutil.copy(path, output_path / name)
-            return RemoteArtifact(
+            return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
                 workspace="testing",
             )

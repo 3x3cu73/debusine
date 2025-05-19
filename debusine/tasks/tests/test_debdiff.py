@@ -21,11 +21,7 @@ from debusine.artifacts.models import (
     DebianUpload,
     EmptyArtifactData,
 )
-from debusine.client.models import (
-    LookupResultType,
-    LookupSingleResponse,
-    RemoteArtifact,
-)
+from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
 from debusine.tasks.models import DebDiffDynamicData, LookupMultiple
 from debusine.tasks.server import ArtifactInfo
@@ -34,7 +30,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_system_tarball_data
+from debusine.test.test_utils import (
+    create_remote_artifact,
+    create_system_tarball_data,
+)
 
 
 class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
@@ -598,7 +597,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=2, workspace=self.task.workspace_name
         )
 
@@ -623,7 +622,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=2, workspace=self.task.workspace_name
         )
 
@@ -757,7 +756,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         workspace_name = "testing"
 
         uploaded_artifacts = [
-            RemoteArtifact(id=10, workspace=workspace_name),
+            create_remote_artifact(id=10, workspace=workspace_name),
         ]
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
@@ -823,7 +822,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=2, workspace=self.task.workspace_name
         )
 

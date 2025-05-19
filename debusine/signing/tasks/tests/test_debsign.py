@@ -48,6 +48,7 @@ from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
+from debusine.test.test_utils import create_remote_artifact
 
 
 class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
@@ -393,7 +394,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                     if path.name.endswith(".changes")
                 ]
                 uploaded_upload = Upload.create(changes_file=changes_path)
-            return RemoteArtifact(
+            return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
                 workspace="System",
             )

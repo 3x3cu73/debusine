@@ -64,7 +64,6 @@ from debusine.client.models import (
     RelationResponse,
     RelationType,
     RelationsResponse,
-    RemoteArtifact,
     StrMaxLength255,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
@@ -78,6 +77,7 @@ from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
     create_listing_response,
+    create_remote_artifact,
     create_work_request_response,
     create_workflow_template_response,
 )
@@ -868,6 +868,7 @@ class DebusineTests(TestCase):
             "POST",
             f"{self.debusine.api_url}/artifact/",
             create_artifact_response(
+                base_url="https://debusine.debian.org/",
                 id=remote_id,
                 workspace=workspace,
                 files_to_upload=[filename],
@@ -885,7 +886,11 @@ class DebusineTests(TestCase):
         )
         self.assertEqual(
             remote_artifact,
-            RemoteArtifact(id=remote_id, workspace=workspace),
+            create_remote_artifact(
+                base_url="https://debusine.debian.org/",
+                id=remote_id,
+                workspace=workspace,
+            ),
         )
 
         self.assertEqual(len(responses.calls), 2)

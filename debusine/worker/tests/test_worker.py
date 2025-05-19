@@ -39,10 +39,7 @@ import debusine.tasks.models as task_models
 from debusine.artifacts.models import RuntimeStatistics
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
-from debusine.client.models import (
-    WorkRequestResponse,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
@@ -62,7 +59,10 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask
 from debusine.test import TestCase
-from debusine.test.test_utils import create_artifact_response
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_work_request_response,
+)
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 from debusine.worker.system_information import (
@@ -1118,7 +1118,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "servertest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Server",
             task_name="servertest",
@@ -1165,7 +1165,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Signing",
             task_name="signingtest",
@@ -1194,7 +1194,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_worker_task_on_signing_worker(self) -> None:
         """A signing worker refuses to run a worker task."""
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Worker",
             task_name="noop",
@@ -1243,7 +1243,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Signing",
             task_name="signingtest",
@@ -1275,7 +1275,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_unknown_task_name(self) -> None:
         """A worker refuses to run a task with an unknown name."""
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Worker",
             task_name="nonexistent",

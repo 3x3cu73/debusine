@@ -46,6 +46,7 @@ from debusine.tasks.tests.helper_mixin import (
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
+    create_remote_artifact,
     create_system_tarball_data,
 )
 
@@ -1829,7 +1830,7 @@ broken-packages: 4
         file1.write_text("Hash will be unexpected")
 
         validation_failed_log_remote_id = 25
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=validation_failed_log_remote_id, workspace="Test"
         )
 
@@ -1948,7 +1949,7 @@ broken-packages: 4
         self.task._source_artifacts_ids = [source_artifact_id]
 
         upload_package_build_log_mocked = self.patch_upload_package_build_log()
-        upload_package_build_log_mocked.return_value = RemoteArtifact(
+        upload_package_build_log_mocked.return_value = create_remote_artifact(
             id=7, workspace="not-relevant"
         )
 
@@ -2149,10 +2150,10 @@ broken-packages: 4
         """  # noqa: D402
         workspace = "debian"
         artifacts = {
-            "build_log": RemoteArtifact(id=1, workspace=workspace),
-            "binary_upload": RemoteArtifact(id=2, workspace=workspace),
-            "binary_package": RemoteArtifact(id=3, workspace=workspace),
-            "signing_input": RemoteArtifact(id=4, workspace=workspace),
+            "build_log": create_remote_artifact(id=1, workspace=workspace),
+            "binary_upload": create_remote_artifact(id=2, workspace=workspace),
+            "binary_package": create_remote_artifact(id=3, workspace=workspace),
+            "signing_input": create_remote_artifact(id=4, workspace=workspace),
         }
         self.task._create_remote_binary_packages_relations(
             artifacts["build_log"],

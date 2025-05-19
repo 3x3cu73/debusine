@@ -53,6 +53,7 @@ from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
     create_file_response,
+    create_remote_artifact,
     create_system_tarball_data,
 )
 
@@ -1006,8 +1007,8 @@ class AssembleSignedSourceTests(
         self.task._upload_artifact = Upload.create(changes_file=changes_path)
         debusine_mock = self.mock_debusine()
         debusine_mock.upload_artifact.side_effect = [
-            RemoteArtifact(id=20, workspace=self.task.workspace_name),
-            RemoteArtifact(id=21, workspace=self.task.workspace_name),
+            create_remote_artifact(id=20, workspace=self.task.workspace_name),
+            create_remote_artifact(id=21, workspace=self.task.workspace_name),
         ]
         execute_directory = self.create_temporary_directory()
 
@@ -1175,7 +1176,7 @@ class AssembleSignedSourceTests(
                     local_artifact.files["hello-signed_1.0+1.tar.xz"],
                     signed_tarball_path,
                 )
-            return RemoteArtifact(
+            return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
                 workspace="testing",
             )

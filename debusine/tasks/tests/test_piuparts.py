@@ -51,7 +51,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_system_tarball_data
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
 class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
@@ -440,7 +443,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
             files = FilesResponseType({"system.tar.xz": file_model})
 
-            return ArtifactResponse(
+            return create_artifact_response(
                 id=artifact_id,
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,

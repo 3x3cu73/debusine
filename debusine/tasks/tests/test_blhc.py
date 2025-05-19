@@ -18,11 +18,7 @@ from debusine.artifacts.models import (
     DebianPackageBuildLog,
     EmptyArtifactData,
 )
-from debusine.client.models import (
-    LookupResultType,
-    LookupSingleResponse,
-    RemoteArtifact,
-)
+from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import Blhc, TaskConfigError
 from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.server import ArtifactInfo
@@ -31,6 +27,7 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
+from debusine.test.test_utils import create_remote_artifact
 
 
 class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
@@ -207,7 +204,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         workspace_name = "testing"
 
         uploaded_artifacts = [
-            RemoteArtifact(id=10, workspace=workspace_name),
+            create_remote_artifact(id=10, workspace=workspace_name),
         ]
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
@@ -261,7 +258,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
-        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+        debusine_mock.upload_artifact.return_value = create_remote_artifact(
             id=2, workspace=self.task.workspace_name
         )
 
