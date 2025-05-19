@@ -117,7 +117,7 @@ class UpdateEnvironmentsWorkflow(
         self,
         *,
         codenames: list[str],
-        variants: list[str],
+        variants: list[str | None],
         backends: list[str],
     ) -> list[ActionVariables]:
         """
@@ -221,7 +221,9 @@ class UpdateEnvironmentsWorkflow(
                 # Build the group name for the child work requests.
                 group = codename
                 if variants:
-                    group += f" [{','.join(variants)}]"
+                    group += (
+                        f" [{','.join([str(variant) for variant in variants])}]"
+                    )
 
                 for architecture in target.architectures:
                     # Build data structures to help check whether a matching
