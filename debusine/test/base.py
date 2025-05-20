@@ -421,7 +421,7 @@ class TestCase(unittest.TestCase):
 
     # LXML does not seem to know about HTML5 structural tags
     re_lxml_false_positive_tags = re.compile(
-        r"Tag (?:nav|footer|header|article) invalid"
+        r"Tag (?:nav|footer|header|article|details|summary) invalid"
     )
 
     def _filter_parser_error_log(
