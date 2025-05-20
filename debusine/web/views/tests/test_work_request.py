@@ -252,7 +252,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertResponseHTML(response, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
             response.context["exception"],
             "Workspace Private not found in scope debusine, or you are not "
@@ -271,7 +271,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.scenario.user)
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
     def test_get_work_request_no_retry_if_logged_out(self) -> None:
         """No retry link if the user is logged out."""
@@ -282,7 +282,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_no_retry_if_successful(self) -> None:
@@ -294,7 +294,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.playground.get_default_user())
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_verify_retry(self) -> None:
@@ -307,7 +307,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.playground.get_default_user())
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -321,7 +321,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_no_abort_if_completed(self) -> None:
@@ -331,7 +331,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         self.client.force_login(self.playground.get_default_user())
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_verify_abort(self) -> None:
@@ -341,7 +341,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.playground.get_default_user())
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
@@ -358,7 +358,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             wr_new = self.work_request.retry()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
         sidebar = response.context["sidebar_items"]
         self.assertEqual(sidebar[1].value, str(wr_new))
@@ -366,7 +366,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[1].url, wr_new.get_absolute_url())
 
         response = self.client.get(wr_new.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
         sidebar = response.context["sidebar_items"]
         self.assertEqual(sidebar[1].value, str(self.work_request))
         self.assertEqual(sidebar[1].label, "Supersedes")
@@ -381,7 +381,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
         sidebar = response.context["sidebar_items"]
         self.assertEqual(
@@ -434,6 +434,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.make_work_request_lintian(self.work_request)
 
         response = self.client.get(self.work_request.get_absolute_url())
+        self.assertResponseHTML(response)
 
         # WorkRequest_get_template_names() return the correct template name
         assert isinstance(response, SimpleTemplateResponse)
@@ -478,6 +479,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         path = self.work_request.get_absolute_url()
         response = self.client.get(path + "?view=generic")
+        self.assertResponseHTML(response)
 
         assert isinstance(response, SimpleTemplateResponse)
         assert isinstance(response.template_name, list)
@@ -515,8 +517,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         path = self.work_request.get_absolute_url()
         response = self.client.get(path)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
         assert isinstance(response, SimpleTemplateResponse)
         assert isinstance(response.template_name, list)
@@ -608,8 +609,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             grandchildren.append(wr)
 
         response = self.client.get(root.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
         def wr_url(wr: WorkRequest) -> str:
             return wr.get_absolute_url()
@@ -694,8 +694,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         grandchildren[1].add_dependency(child)
 
         response = self.client.get(child.get_absolute_url())
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertResponseHTML(response)
 
         def wr_url(wr: WorkRequest) -> str:
             return wr.get_absolute_url()
