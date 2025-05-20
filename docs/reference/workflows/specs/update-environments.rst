@@ -20,10 +20,11 @@ adds them to a :ref:`debian:environments collection
       lists of other codenames; if given, add the output to the target
       collection under the aliases in addition to the build codenames.  For
       example, ``trixie: [testing]``
-    * ``variants`` (optional): an identifier to use as the variant name when
-      adding the resulting artifacts to the target collection, or a list of
-      such identifiers; if not given, the default is not to set a variant
-      name
+    * ``variants`` (optional): an identifier (string) to set a single
+      variant name when adding the resulting artifacts to the target
+      collection, ``null`` to not set a variant name, or a list containing
+      strings or ``null`` values; if not given, no variant name is set (i.e.
+      ``null``)
     * ``backends`` (optional): the name of the Debusine backend to use when
       adding the resulting artifacts to the target collection, or a list of
       such names; if not given, the default is not to set a backend name

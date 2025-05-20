@@ -83,7 +83,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                     {
                         "codenames": ["trixie"],
                         "codename_aliases": {"trixie": ["sid"]},
-                        "variants": ["autopkgtest", "sbuild"],
+                        "variants": [None, "autopkgtest", "sbuild"],
                         "backends": ["unshare", "incus-lxc"],
                         "architectures": ["amd64", "arm64"],
                         "simplesystemimagebuild_template": {
@@ -170,15 +170,19 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "name_template": None,
                 "variables": {
                     "codename": codename,
-                    "variant": variant,
                     "backend": backend,
+                    **({} if variant is None else {"variant": variant}),
                 },
             }
             for codename, variant, backend in (
+                ("trixie", None, "unshare"),
+                ("trixie", None, "incus-lxc"),
                 ("trixie", "autopkgtest", "unshare"),
                 ("trixie", "autopkgtest", "incus-lxc"),
                 ("trixie", "sbuild", "unshare"),
                 ("trixie", "sbuild", "incus-lxc"),
+                ("sid", None, "unshare"),
+                ("sid", None, "incus-lxc"),
                 ("sid", "autopkgtest", "unshare"),
                 ("sid", "autopkgtest", "incus-lxc"),
                 ("sid", "sbuild", "unshare"),
@@ -205,7 +209,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             {
                 "display_name": "Build image for trixie/amd64",
                 "step": "simplesystemimagebuild-trixie-amd64",
-                "group": "trixie [autopkgtest,sbuild]",
+                "group": "trixie [None,autopkgtest,sbuild]",
             },
         )
         self.assert_work_request_event_reactions(
@@ -231,7 +235,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             {
                 "display_name": "Build image for trixie/arm64",
                 "step": "simplesystemimagebuild-trixie-arm64",
-                "group": "trixie [autopkgtest,sbuild]",
+                "group": "trixie [None,autopkgtest,sbuild]",
             },
         )
         self.assert_work_request_event_reactions(

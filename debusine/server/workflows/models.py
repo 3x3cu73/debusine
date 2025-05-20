@@ -156,7 +156,9 @@ class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
     codename_aliases: dict[str, list[str]] = pydantic.Field(
         default_factory=dict
     )
-    variants: str | list[str] = pydantic.Field(default_factory=list)
+    variants: str | None | list[str | None] = pydantic.Field(
+        default_factory=list
+    )
     backends: str | list[str] = pydantic.Field(default_factory=list)
     architectures: list[str] = pydantic.Field(min_items=1, unique_items=True)
     mmdebstrap_template: dict[str, Any] | None = None
