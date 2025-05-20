@@ -238,7 +238,13 @@ class ArtifactPlayground:
                     )
                     (build_directory / data_path).symlink_to(target)
             subprocess.run(
-                ["dpkg-deb", "--build", build_directory, path],
+                [
+                    "dpkg-deb",
+                    "--root-owner-group",
+                    "--build",
+                    build_directory,
+                    path,
+                ],
                 stdout=subprocess.DEVNULL,
             )
 
