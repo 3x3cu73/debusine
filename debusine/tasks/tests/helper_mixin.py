@@ -94,32 +94,35 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
             ]
             | None
         ) = None,
+        single_collection_lookups: (
+            Mapping[tuple[LookupSingle, CollectionCategory | None], int | None]
+            | None
+        ) = None,
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
         self.relations = relations or {}
+        self.single_collection_lookups = single_collection_lookups or {}
         self.settings = settings or {}
 
     @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,
     ) -> ArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
-        self,
-        lookup: None,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        self, lookup: None, default_category: CollectionCategory | None = None
     ) -> None: ...
 
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,
     ) -> ArtifactInfo | None:
         """Pretend to look up a single artifact."""
         return (
@@ -131,7 +134,7 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
     def lookup_multiple_artifacts(
         self,
         lookup: LookupMultiple | None,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,
     ) -> MultipleArtifactInfo:
         """Pretend to look up multiple artifacts."""
         if not lookup:
@@ -157,27 +160,25 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,
     ) -> int: ...
 
     @overload
     def lookup_single_collection(
-        self,
-        lookup: None,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        self, lookup: None, default_category: CollectionCategory | None = None
     ) -> None: ...
 
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
-        default_category: CollectionCategory | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,
     ) -> int | None:
-        """
-        Pretend to look up a single collection.
-
-        Not currently used.
-        """
-        raise NotImplementedError()
+        """Pretend to look up a single collection."""
+        return (
+            None
+            if lookup is None
+            else self.single_collection_lookups[(lookup, default_category)]
+        )
 
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
