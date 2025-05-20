@@ -81,8 +81,6 @@ The :ref:`debian:suite <collection-suite>` and :ref:`debian:archive
 
 * Data:
 
-  * ``indexes_generated_at``: the transaction timestamp at which the
-    :ref:`task-generate-suite-indexes` was most recently run
   * ``duplicate_architecture_all``: if true, include ``Architecture: all``
     packages in architecture-specific ``Packages`` indexes, and set
     `No-Support-for-Architecture-all: Packages
@@ -138,14 +136,29 @@ The ``task_data`` for this task may contain the following keys:
 * ``generate_at`` (datetime, required): generate indexes for packages that
   were in the suite at this timestamp
 
-The task searches for packages that were in the suite at the given time,
-builds the appropriate index files from them (setting ``Date`` in the
-``Release`` file to the same timestamp as ``generate_at``), and adds them to
-the collection.  It sets the ``created_at`` fields of the new collection
-items to ``generate_at``; if there are any index files in the collection
-that are not the most recent ones (which may include the ones that were just
-created!), then it sets ``removed_at`` to the timestamp when the next-newest
-index files were created.
+To keep track of which indexes were current at any given time, the task
+operates in the following phases within a transaction:
+
+* It finds the previous generation of ``index:*/*/Sources*``,
+  ``index:*/*/Packages*``, and ``index:Release`` items in the collection:
+  that is, the items with the latest ``created_at`` before ``generate_at``.
+  If there are any such items, it marks them as having been removed at
+  ``generate_at`` (setting ``removed_by_user``, ``removed_by_workflow``, and
+  ``removed_at``).
+
+* It searches for the next generation of ``index:*/*/Sources*``,
+  ``index:*/*/Packages*``, and ``index:Release`` items in the collection:
+  that is, the items with the earliest ``created_at`` after ``generate_at``.
+  If there are any such items, it uses any one of them for information on
+  when the indexes it is about to generate stopped being valid.
+
+* It searches for packages that were in the suite at the given time, builds
+  the appropriate index files from them (setting ``Date`` in the ``Release``
+  file to the same timestamp as ``generate_at``), and adds them to the
+  collection.  It sets the ``created_at`` fields of the new collection items
+  to ``generate_at``.  If it found a next generation of index files in the
+  previous phase, then it marks the collection items from this generation as
+  being removed at the creation time of the next generation.
 
 .. _workflow-update-suites:
 
@@ -168,9 +181,9 @@ The workflow operates on the workspace in which it was created.
     changed since they were last generated
 
 For each suite in the workspace, if any collection items have been added or
-removed since its current ``indexes_generated_at`` value, it creates a
-:ref:`GenerateSuiteIndexes <task-generate-suite-indexes>` task, with task
-data as follows:
+removed since the creation timestamp of its most recent ``index:Release``
+item, it creates a :ref:`GenerateSuiteIndexes <task-generate-suite-indexes>`
+task, with task data as follows:
 
 * ``suite_collection``: the suite whose indexes should be generated
 * ``generate_at``: the transaction timestamp at which the workflow
