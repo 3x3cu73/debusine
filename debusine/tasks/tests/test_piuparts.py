@@ -296,7 +296,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "^input.binary_artifact: unexpected artifact category: "
+            r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: "
             r"\['debian:binary-packages', 'debian:upload'\]$",
         ):

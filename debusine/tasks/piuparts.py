@@ -105,9 +105,9 @@ class Piuparts(
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         package_names = []
-        for binary_artifact in input_binary_artifacts:
+        for i, binary_artifact in enumerate(input_binary_artifacts):
             self.ensure_artifact_categories(
-                configuration_key="input.binary_artifact",
+                configuration_key=f"input.binary_artifacts[{i}]",
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGES,

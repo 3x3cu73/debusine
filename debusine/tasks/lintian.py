@@ -128,24 +128,23 @@ class Lintian(
             subject = get_source_package_name(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
-        if input_binary_artifacts:
-            for binary_artifact in input_binary_artifacts:
-                self.ensure_artifact_categories(
-                    configuration_key="input.binary_artifact",
-                    category=binary_artifact.category,
-                    expected=(
-                        ArtifactCategory.BINARY_PACKAGE,
-                        ArtifactCategory.BINARY_PACKAGES,
-                        ArtifactCategory.UPLOAD,
-                    ),
-                )
-                assert isinstance(
-                    binary_artifact.data,
-                    (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
-                )
+        for i, binary_artifact in enumerate(input_binary_artifacts):
+            self.ensure_artifact_categories(
+                configuration_key=f"input.binary_artifacts[{i}]",
+                category=binary_artifact.category,
+                expected=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
+            assert isinstance(
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+            )
 
-                if subject is None:
-                    subject = get_source_package_name(binary_artifact.data)
+            if subject is None:
+                subject = get_source_package_name(binary_artifact.data)
 
         what = {"source", "binary-all", "binary-any"}
 

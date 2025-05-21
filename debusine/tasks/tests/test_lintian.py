@@ -1034,8 +1034,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "^input.binary_artifact: unexpected artifact category: "
-            "'debian:source-package'. Valid categories: "
+            r"^input.binary_artifacts\[0\]: unexpected artifact category: "
+            r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package', 'debian:binary-packages', "
             r"'debian:upload'\]$",
         ):
