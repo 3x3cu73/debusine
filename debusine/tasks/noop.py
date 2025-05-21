@@ -39,3 +39,7 @@ class Noop(BaseExternalTask[NoopData, BaseDynamicTaskData]):
     ) -> BaseDynamicTaskData:
         """Resolve artifact lookups for this task."""
         return BaseDynamicTaskData()
+
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return an empty list as the Noop task has no source artifacts."""
+        return []

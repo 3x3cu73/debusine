@@ -152,19 +152,21 @@ class ArtifactDetailView(
         return file_list
 
     def _current_view_is_specialized(self) -> bool:
-        """
-        Specialized (based on a plugin) view will be served.
-
-        User did not force the default view, a plugin exists, and the work
-        request passes validation.
-        """
+        """Tab for the specialized view information will be served."""
         return ArtifactPlugin.plugin_for(self.artifact.category) is not None
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Return context for this view."""
+        """Return context for this view's tabled template."""
         ctx = super().get_context_data(**kwargs)
 
         plugin_view = ArtifactPlugin.plugin_for(self.artifact.category)
+
+        if plugin_view is not None:
+            # Add specific specialized plugin information
+            ctx.update(
+                **plugin_view(self.artifact).get_context_data(),
+                **{"specialized_view": True},
+            )
 
         for file_in_artifact in self.file_list:
             self.add_object_ui_shortcuts(
@@ -199,13 +201,6 @@ class ArtifactDetailView(
             ctx["file"] = FileWidget.create(self.file_list[0], file_tag="files")
 
         ctx["file_count"] = len(self.file_list)
-
-        if plugin_view is not None:
-            # Add specific specialized_plugin information
-            ctx.update(
-                **plugin_view(self.artifact).get_context_data(),
-                **{"specialized_view": True},
-            )
 
         return ctx
 

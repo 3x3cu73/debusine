@@ -94,7 +94,15 @@ class AutopkgtestViewTests(TestCase):
             "results": {
                 "command1": {"status": "PASS"},
                 "command2": {"status": "FAIL", "details": "partial"},
-            }
+            },
+            "cmdline": "/usr/bin/hello",
+            "source_package": {
+                "name": "hello",
+                "version": "1.0",
+                "url": "https://example.org/hello.deb",
+            },
+            "architecture": "amd64",
+            "distribution": "debian:sid",
         }
         artifact.save()
         return artifact
@@ -192,6 +200,11 @@ class AutopkgtestViewTests(TestCase):
                     ("command1", "PASS", None),
                     ("command2", "FAIL", "partial"),
                 ],
+                "specialized_tab": {
+                    "label": "Autopkgtest",
+                    "slug": "autopkgtest",
+                    "template": "web/_autopkgtest-work_request-detail.html",
+                },
             },
         )
 
@@ -282,7 +295,9 @@ class AutopkgtestViewTests(TestCase):
             )
         autopkgtest_view = AutopkgtestView(work_request)
         context_data = autopkgtest_view.get_context_data()
-        self.assertCountEqual(context_data.keys(), {"request_data", "result"})
+        self.assertCountEqual(
+            context_data.keys(), {"request_data", "result", "specialized_tab"}
+        )
 
     def test_context_data_no_dynamic_task_data(self) -> None:
         """If there is no dynamic data, context data omits artifact info."""
@@ -636,23 +651,10 @@ class AutopkgtestViewTests(TestCase):
 
         self.assertContains(
             response,
-            "<title>Debusine - Autopkgtest run for hello_1.0_amd64 in "
-            "debian:bookworm</title>",
+            f"<title>Debusine - {work_request.id}: autopkgtest</title>",
             html=True,
         )
-        self.assertContains(
-            response,
-            "<h1>Autopkgtest run for hello_1.0_amd64 in debian:bookworm</h1>",
-            html=True,
-        )
-        work_request_generic_path = (
-            work_request.get_absolute_url() + "?view=generic"
-        )
-        self.assertContains(
-            response,
-            f'<a href="{work_request_generic_path}">Generic view</a>',
-            html=True,
-        )
+
         result_output = get_template("web/_work_request-result.html").render(
             {"result": work_request.result}
         )

@@ -4,48 +4,7 @@
 {% load static %}
 {% block tail_js %}
     {{ block.super }}
-    <script type="module">
-    const selectTab = () => {
-        {# If a user opens the page with a URL#files or URL#debdiff: it opens #}
-        {# the correct tab. #}
-        {##}
-        {# Also, if the user passes "#LNN-files" or "#LNN-debdiff": it selects #}
-        {# the tab as well based on the suffix of the line (in order to show #}
-        {# the correct file) #}
-        let hash = window.location.hash;
-
-        if (!hash) return;
-
-        hash = hash.slice(1);
-
-        let dataBsTarget;
-        if (/^L\d+-/.test(hash)) {
-            {# Hash is #LNN-tab_name: the Line NN of the tab "tab_name") #}
-            dataBsTarget = `#nav-${hash.split("-", 2)[1]}`;
-        } else {
-            dataBsTarget = `#nav-${hash}`;
-        }
-        const trigger = document.querySelector(`button[data-bs-target="${dataBsTarget}"]`);
-
-        if (trigger) {
-            const tab = new bootstrap.Tab(trigger);
-            tab.show()
-        }
-    };
-
-    const updateUrlHash = (event) => {
-        const tab_name = event.target.dataset.bsTarget;
-        const hash = "#" + tab_name.split("-", 2)[1];
-        history.replaceState(null, "", hash);
-    };
-
-    document.querySelectorAll('button[data-bs-toggle="tab"]').forEach(tabButton => {
-        tabButton.addEventListener('shown.bs.tab', updateUrlHash);
-    });
-
-    selectTab();
-
-    </script>
+    {% include "web/_tab_selector.html" %}
 {% endblock %}
 {% block content %}
     <h1 class="mb-4" title="{{ artifact.category }}">
