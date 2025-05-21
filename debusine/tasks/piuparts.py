@@ -33,6 +33,7 @@ import debusine.utils
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
     DebianBinaryPackages,
     DebianSystemTarball,
     DebianUpload,
@@ -110,12 +111,14 @@ class Piuparts(
                 configuration_key=f"input.binary_artifacts[{i}]",
                 category=binary_artifact.category,
                 expected=(
+                    ArtifactCategory.BINARY_PACKAGE,
                     ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
             assert isinstance(
-                binary_artifact.data, (DebianBinaryPackages, DebianUpload)
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
 

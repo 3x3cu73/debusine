@@ -11,11 +11,13 @@ package in a suite.
   * ``source_artifact`` (:ref:`lookup-single`, required): the source package
     whose reverse-dependencies should be tested
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
-    the binary packages whose reverse-dependencies should be tested
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifacts representing the binary packages whose
+    reverse-dependencies should be tested
   * ``context_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifacts that should
-    additionally be used to satisfy dependencies of tests
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifacts that should additionally be used to satisfy
+    dependencies of tests
   * ``suite_collection`` (:ref:`lookup-single`, required): the
     ``debian:suite`` collection to search for reverse-dependencies
 
