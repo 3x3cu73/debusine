@@ -327,7 +327,7 @@ class TableOrdering(Generic[M]):
             query_string=self.query_string,
             active=" active" if self.active else "",
             aria_current=(
-                SafeString("aria-current='true'") if self.active else ""
+                SafeString(" aria-current='true'") if self.active else ""
             ),
         )
 
@@ -342,7 +342,7 @@ class TableOrdering(Generic[M]):
             query_string=self.query_string,
             active=" active" if self.active else "",
             aria_current=(
-                SafeString("aria-current='true'") if self.active else ""
+                SafeString(" aria-current='true'") if self.active else ""
             ),
         )
 
@@ -446,7 +446,7 @@ class TableOrderings(Generic[M]):
                     query_string=o.query_string,
                     active=" active" if active else "",
                     aria_current=(
-                        SafeString("aria-current='true'") if active else ""
+                        SafeString(" aria-current='true'") if active else ""
                     ),
                 )
             )
@@ -467,7 +467,7 @@ class TableOrderings(Generic[M]):
                     query_string=o.query_string,
                     active=" active" if active else "",
                     aria_current=(
-                        SafeString("aria-current='true'") if active else ""
+                        SafeString(" aria-current='true'") if active else ""
                     ),
                 )
             )
