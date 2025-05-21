@@ -65,7 +65,7 @@ class WidgetNode(Node):
         Depending on settings, it can either raise an exception or render a
         description suitable for template output.
         """
-        if settings.DEBUG or settings.TEST_MODE:
+        if settings.DEBUG or getattr(settings, "TEST_MODE", False):
             if exception is not None:
                 exception.add_note(devel_message)
                 raise exception
