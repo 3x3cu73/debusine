@@ -47,7 +47,7 @@ class MakeSourcePackageUploadTests(
         "input": {"source_artifact": 421},
     }
 
-    def setUp(self) -> None:  # noqa: D102
+    def setUp(self) -> None:
         self.configure_task()
 
     def tearDown(self) -> None:
@@ -121,7 +121,7 @@ class MakeSourcePackageUploadTests(
         ):
             self.task.compute_dynamic_data(task_db)
 
-    def test_configure_fails_with_missing_required_data(  # noqa: D102
+    def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:
         with self.assertRaises(TaskConfigError):
