@@ -702,7 +702,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                     "task_data__prefix"
                 )
             )
-            self.maxDiff = None
             for child, source in zip(children, ("depends_1.0", "trigger_1.0")):
                 self.assertEqual(child.status, WorkRequest.Statuses.RUNNING)
                 self.assertEqual(child.task_type, TaskTypes.WORKFLOW)
