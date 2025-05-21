@@ -298,7 +298,6 @@ class WorkRequestManagerTests(TestCase):
             else:
                 self.assertEqual(roles_for, str(user.pk))
 
-        self.maxDiff = None
         self.assertEqual(by_pk, expected)
 
     def test_create_workflow(self) -> None:

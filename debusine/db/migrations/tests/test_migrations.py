@@ -1603,7 +1603,6 @@ class MigrationTests(TestCase):
             (TaskTypes.WAIT, "waitnoop", {}, {}),
         ]
 
-        self.maxDiff = None
         for task_type, task_name, task_data, workflow_data in old_work_requests:
             old_apps.get_model("db", "WorkRequest").objects.create(
                 workspace=workspace,
@@ -1912,7 +1911,6 @@ class MigrationTests(TestCase):
             ),
         ]
 
-        self.maxDiff = None
         for (task_data,) in old_work_requests:
             old_apps.get_model("db", "WorkRequest").objects.create(
                 workspace=workspace,
@@ -2325,7 +2323,6 @@ class MigrationTests(TestCase):
         ]
 
         old_artifact_instances = []
-        self.maxDiff = None
         for category, data in old_artifacts:
             artifact = old_apps.get_model("db", "Artifact").objects.create(
                 workspace=workspace,
