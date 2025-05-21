@@ -40,7 +40,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         "input": {"artifact": 421},
     }
 
-    def setUp(self) -> None:  # noqa: D102
+    def setUp(self) -> None:
         self.task = Blhc(self.SAMPLE_TASK_DATA)
 
     def tearDown(self) -> None:
@@ -48,7 +48,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_configure_fails_with_missing_required_data(  # noqa: D102
+    def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:
         with self.assertRaises(TaskConfigError):

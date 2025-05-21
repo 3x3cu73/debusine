@@ -73,7 +73,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         },
     )
 
-    def setUp(self) -> None:  # noqa: D102
+    def setUp(self) -> None:
         self.task = Piuparts(self.SAMPLE_TASK_DATA)
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=1, input_binary_artifacts_ids=[421], base_tgz_id=44
@@ -84,7 +84,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_configure_fails_with_missing_required_data(  # noqa: D102
+    def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:
         with self.assertRaises(TaskConfigError):
