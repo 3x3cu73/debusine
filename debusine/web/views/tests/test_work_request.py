@@ -10,8 +10,10 @@
 """Tests for the work request views."""
 
 import textwrap
+from collections.abc import Iterable
 from datetime import timedelta
-from typing import Any, ClassVar
+from itertools import zip_longest
+from typing import Any, ClassVar, Literal
 
 import lxml
 import yaml
@@ -19,7 +21,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
-from django.core.exceptions import ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
 from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
@@ -56,7 +57,6 @@ from debusine.tasks.models import (
 from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
-from debusine.web.views.lintian import LintianView
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import WorkRequestDetailView
 
@@ -109,34 +109,40 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def assertArtifacts(
         self,
         tree: lxml.objectify.ObjectifiedElement,
-        input_artifacts: list[Artifact],
-        output_artifacts: list[Artifact],
+        table_id: Literal["input-artifacts", "output-artifacts"],
+        artifacts: Iterable[Artifact],
     ) -> None:
         """Ensure that the given artifacts are listed."""
-        table = tree.xpath("//table[@id='artifacts']")[0]
-        for tbody, title, artifacts in (
-            (table.tbody[0], "Input artifacts", input_artifacts),
-            (table.tbody[1], "Output artifacts", output_artifacts),
-        ):
-            self.assertEqual(tbody.tr.th.get("title"), title)
-            for tr, artifact in zip(tbody.tr[1:], artifacts):
-                with self.subTest(str(tr)):
+        table = tree.xpath(f"//table[@id='{table_id}']")[0]
+        tbody = table.tbody[0]
+
+        if not artifacts:
+            tr = tbody.tr[0]
+            if table_id == "input-artifacts":
+                self.assertTextContentEqual(tr, "No input artifacts")
+            elif table_id == "output-artifacts":
+                self.assertTextContentEqual(tr, "No artifacts produced")
+            else:
+                raise NotImplementedError()
+
+            return
+
+        for tr, artifact in zip_longest(tbody.tr, artifacts):
+            with self.subTest(str(artifact)):
+                self.assertTextContentEqual(
+                    tr.td[0], artifact_category_label(artifact).capitalize()
+                )
+                self.assertEqual(
+                    tr.td[1].a.get("href"), artifact.get_absolute_url()
+                )
+                label = artifact.get_label()
+                self.assertTextContentEqual(tr.td[1].a, label)
+                if artifact.fileinartifact_set.filter(complete=False).exists():
                     self.assertTextContentEqual(
-                        tr.td[0], artifact_category_label(artifact).capitalize()
+                        tr.td[1], f"{label} (incomplete)"
                     )
-                    self.assertEqual(
-                        tr.td[1].a.get("href"), artifact.get_absolute_url()
-                    )
-                    label = artifact.get_label()
-                    self.assertTextContentEqual(tr.td[1].a, label)
-                    if artifact.fileinartifact_set.filter(
-                        complete=False
-                    ).exists():
-                        self.assertTextContentEqual(
-                            tr.td[1], f"{label} (incomplete)"
-                        )
-                    else:
-                        self.assertTextContentEqual(tr.td[1], label)
+                else:
+                    self.assertTextContentEqual(tr.td[1], label)
 
     def assertHasMetadata(self, tree: lxml.objectify.ObjectifiedElement) -> Any:
         """Ensure that metadata is shown in the page, and return it parsed."""
@@ -201,8 +207,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[8].content, "1\xa0minute")
         self.assertEqual(sidebar[9].content, "never")
 
-        # Check artifact list
-        self.assertArtifacts(tree, [], [artifact])
+        self.assertArtifacts(
+            tree,
+            "input-artifacts",
+            Artifact.objects.filter(
+                pk__in=self.work_request.get_task().get_source_artifacts_ids()
+            ).order_by("id"),
+        )
+        self.assertArtifacts(tree, "output-artifacts", [artifact])
 
         # Not in a workflow
         self.assertNotContains(
@@ -213,6 +225,15 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(metadata["host_architecture"], "amd64")
         self.assertNotIn("task_data_original", response.context)
         self.assertFalse(response.context["task_data_configured"])
+
+    def test_get_work_request_no_input_output_artifacts(self) -> None:
+        work_request = self.playground.create_work_request()
+
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertArtifacts(tree, "input-artifacts", [])
+        self.assertArtifacts(tree, "output-artifacts", [])
 
     def test_get_configured_work_request(self) -> None:
         """View detail return work request information."""
@@ -243,7 +264,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
-        self.assertArtifacts(tree, [], [artifact])
+        self.assertArtifacts(
+            tree,
+            "input-artifacts",
+            Artifact.objects.filter(
+                pk__in=self.work_request.get_task().get_source_artifacts_ids()
+            ).order_by("id"),
+        )
+        self.assertArtifacts(tree, "output-artifacts", [artifact])
 
     def test_get_work_request_private_workspace_unauthenticated(self) -> None:
         """Work requests in private workspaces 403 to the unauthenticated."""
@@ -429,25 +457,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
 
-    def test_use_specific_plugin(self) -> None:
-        """Test usage of a plugin instead of generic view."""
-        self.make_work_request_lintian(self.work_request)
-
-        response = self.client.get(self.work_request.get_absolute_url())
-        self.assertResponseHTML(response)
-
-        # WorkRequest_get_template_names() return the correct template name
-        assert isinstance(response, SimpleTemplateResponse)
-        assert isinstance(response.template_name, list)
-        self.assertIn(LintianView.template_name, response.template_name)
-
-        # The LintianView().get_context_data() is in the response
-        assert response.context_data is not None
-        self.assertDictContainsAll(
-            response.context_data,
-            LintianView(self.work_request).get_context_data(),
-        )
-
     def create_lintian_source_artifact(self) -> Artifact:
         """
         Create a Lintian source artifact result.
@@ -472,79 +481,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         artifact.created_by_work_request = self.work_request
         artifact.save()
         return artifact
-
-    def test_do_not_use_available_plugin_use_default(self) -> None:
-        """Request to detail with view=generic: do not use plugin."""
-        self.make_work_request_lintian(self.work_request)
-
-        path = self.work_request.get_absolute_url()
-        response = self.client.get(path + "?view=generic")
-        self.assertResponseHTML(response)
-
-        assert isinstance(response, SimpleTemplateResponse)
-        assert isinstance(response.template_name, list)
-        self.assertIn(
-            WorkRequestDetailView.default_template_name, response.template_name
-        )
-
-        with self.assertRaises(AssertionError):
-            # The context_data does not contain the specific Lintian
-            # work request plugin data
-            assert response.context_data is not None
-            self.assertDictContainsAll(
-                response.context_data,
-                LintianView(self.work_request).get_context_data(),
-            )
-
-        specialized_view_path = path
-        self.assertContains(
-            response,
-            f'<p><a href="{specialized_view_path}">'
-            f'{self.work_request.task_name} view</a></p>',
-            html=True,
-        )
-
-    def test_do_not_use_available_plugin_invalid_task_data(self) -> None:
-        """If task data is invalid, do not use plugin."""
-        self.make_work_request_lintian(self.work_request)
-        self.work_request.task_data["input"]["binary_artifacts_ids"] = 1
-        self.work_request.dynamic_task_data = {}
-        self.work_request.save()
-
-        with self.assertRaises(ValidationError) as cm:
-            self.work_request.full_clean()
-        validation_error = str(cm.exception)
-
-        path = self.work_request.get_absolute_url()
-        response = self.client.get(path)
-        self.assertResponseHTML(response)
-
-        assert isinstance(response, SimpleTemplateResponse)
-        assert isinstance(response.template_name, list)
-        self.assertIn(
-            WorkRequestDetailView.default_template_name, response.template_name
-        )
-
-        # The context_data does not contain the specific Lintian work
-        # request plugin data
-        assert response.context_data is not None
-        self.assertNotIn("lintian_txt_path", response.context_data)
-
-        # The page does not link to the specialized view; instead, it shows
-        # the validation error.
-        specialized_view_path = path
-        self.assertNotContains(
-            response,
-            f'<p><a href="{specialized_view_path}">'
-            f'{self.work_request.task_name} view</a></p>',
-            html=True,
-        )
-        self.assertContains(
-            response,
-            "<h2>Validation error</h2>"
-            f"<pre><code>{validation_error}</code></pre>",
-            html=True,
-        )
 
     def test_multi_line_string(self) -> None:
         """Multi-line strings are rendered using the literal style."""

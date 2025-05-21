@@ -42,7 +42,6 @@ class LintianAnalysisTag(BaseArtifactDataModel):
 class LintianView(WorkRequestPlugin):
     """View for Lintian work request."""
 
-    template_name = "web/lintian-work_request-detail.html"
     task_type = TaskTypes.WORKER
     task_name = "lintian"
 
@@ -278,6 +277,11 @@ class LintianView(WorkRequestPlugin):
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
+            "specialized_tab": {
+                "label": "Lintian",
+                "slug": "lintian",
+                "template": "web/_lintian-work_request-detail.html",
+            },
             "request_data": self._get_request_data(task),
             "result": self.work_request.result,
             "lintian_txt_path": lintian_txt_path,

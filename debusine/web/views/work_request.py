@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine WorkRequest view."""
-
+import abc
 import functools
 from typing import Any, cast
 
@@ -76,7 +76,7 @@ class WorkRequestDetailView(
 
     model = WorkRequest
     context_object_name = "work_request"
-    default_template_name = "web/work_request-detail.html"
+    template_name = "web/work_request-detail.html"
 
     @functools.cached_property
     def _validation_error_message(self) -> str | None:
@@ -87,24 +87,6 @@ class WorkRequestDetailView(
             return str(e)
         else:
             return None
-
-    def _current_view_is_specialized(self) -> bool:
-        """
-        Specialized (based on a plugin) view will be served.
-
-        User did not force the default view, a plugin exists, and the work
-        request passes validation.
-        """
-        use_specialized = self.request.GET.get("view", "default") != "generic"
-        plugin_class = WorkRequestPlugin.plugin_for(
-            self.object.task_type, self.object.task_name
-        )
-
-        return (
-            use_specialized
-            and plugin_class is not None
-            and self._validation_error_message is None
-        )
 
     def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
@@ -168,19 +150,19 @@ class WorkRequestDetailView(
         ]
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """
-        Add context to the default DetailView context.
-
-        Add the artifacts related to the work request.
-        """
+        """Return context for this view's tab."""
         context = super().get_context_data(**kwargs)
 
         plugin_view = WorkRequestPlugin.plugin_for(
             self.object.task_type, self.object.task_name
         )
 
-        if plugin_view is not None and self._current_view_is_specialized():
-            return {**context, **plugin_view(self.object).get_context_data()}
+        if plugin_view is not None:
+            # Add specific specialized plugin information
+            context.update(
+                **plugin_view(self.object).get_context_data(),
+                **{"specialized_view": True},
+            )
 
         context["manual_unblock_log_entries"] = self.get_manual_unblock_log()
         context["manual_unblock_form"] = WorkRequestUnblockForm()
@@ -202,11 +184,12 @@ class WorkRequestDetailView(
                 source_artifact_ids := task.get_source_artifacts_ids()
             ):
                 source_artifacts.extend(
-                    Artifact.objects.filter(
-                        pk__in=source_artifact_ids
-                    ).annotate_complete()
+                    Artifact.objects.filter(pk__in=source_artifact_ids)
+                    .order_by("id")
+                    .annotate_complete()
                 )
-                context["source_artifacts"] = source_artifacts
+
+            context["source_artifacts"] = source_artifacts
         except NotImplementedError:
             # TODO: remove this once get_source_artifacts_ids has been
             # implemented for all artifact types
@@ -236,19 +219,8 @@ class WorkRequestDetailView(
 
         return context
 
-    def get_template_names(self) -> list[str]:
-        """Return the plugin's template_name or the default one."""
-        if self._current_view_is_specialized():
-            plugin_class = WorkRequestPlugin.plugin_for(
-                self.object.task_type, self.object.task_name
-            )
-            assert plugin_class is not None
-            return [plugin_class.template_name]
 
-        return [self.default_template_name]
-
-
-class WorkRequestPlugin:
+class WorkRequestPlugin(abc.ABC):
     """
     WorkRequests with specific outputs must subclass it.
 
@@ -259,10 +231,12 @@ class WorkRequestPlugin:
     """
 
     model = WorkRequest
-    template_name: str
-    task_type: TaskTypes
+    task_type: str
     task_name: str
+    template_name: str
 
+    #: Maps (task_type, task_name) tuples to their associated plugin class.
+    #: Used to look up the correct plugin for a given work request.
     _work_request_plugins: dict[tuple[str, str], type["WorkRequestPlugin"]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: U100
