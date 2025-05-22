@@ -30,7 +30,7 @@ from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, FileInArtifact
 from debusine.server.tar import TarArtifact
 from debusine.web.forms import ArtifactForm
-from debusine.web.views import sidebar, ui_shortcuts
+from debusine.web.views import ui_shortcuts
 from debusine.web.views.base import (
     BaseUIView,
     CreateViewBase,
@@ -38,7 +38,6 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     WorkspaceView,
 )
-from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.files import (
     FileDownloadMixin,
     FileUI,
@@ -46,11 +45,11 @@ from debusine.web.views.files import (
     PathMixin,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
-from debusine.web.views.sidebar import SidebarItem
+from debusine.web.views.mixins import UIShortcutsMixin
 from debusine.web.views.view_utils import format_yaml
 
 
-class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
+class ArtifactView(WorkspaceView, UIShortcutsMixin, abc.ABC):
     """Base view for UIs showing an artifact or part of it."""
 
     permission_denied_message = (
@@ -71,26 +70,8 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
         self.artifact = self.get_artifact()
         self.enforce(self.artifact.can_display)
 
-    def get_sidebar_items(self) -> list[SidebarItem]:
-        """Return a list of sidebar items."""
-        items = super().get_sidebar_items()
-        artifact = self.artifact
-        items.append(sidebar.create_artifact_category(artifact))
-        items.append(sidebar.create_workspace(artifact.workspace))
-        items.append(
-            sidebar.create_work_request(
-                artifact.created_by_work_request, link=True
-            )
-        )
-        items.append(sidebar.create_user(artifact.created_by, context=artifact))
-        items.append(sidebar.create_created_at(artifact.created_at))
-        items.append(sidebar.create_expire_at(artifact.expire_at))
-        return items
 
-
-class ArtifactDetailView(
-    ArtifactView, DetailViewBase[Artifact], RightbarUIView
-):
+class ArtifactDetailView(ArtifactView, DetailViewBase[Artifact]):
     """Display an artifact and its file(s)."""
 
     model = Artifact

@@ -25,7 +25,7 @@ from debusine.web.views.base import (
     ListViewBase,
     WorkspaceView,
 )
-from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import CollectionItemTable
 from debusine.web.views.view_utils import format_yaml
@@ -82,7 +82,7 @@ class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
         return context
 
 
-class CollectionViewMixin(WorkspaceView, RightbarUIView):
+class CollectionViewMixin(WorkspaceView, UIShortcutsMixin, RightbarUIMixin):
     """Common functions for collection-specific views."""
 
     @cached_property

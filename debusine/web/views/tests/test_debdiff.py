@@ -112,6 +112,12 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(h2, ["Request"])
 
+        # Assert content is displayed by default
+        self.assertIn("show active", debdiff_contents.attrib["class"])
+
+        files_contents = self.assertHasElement(tree, "//div[@id='nav-files']")
+        self.assertNotIn("show active", files_contents.attrib["class"])
+
     def test_binary_artifacts_identical(self) -> None:
         debdiff_report_identical = textwrap.dedent(
             """
