@@ -24,7 +24,7 @@ from debusine.web.templatetags.debusine import (
 )
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.base import Widget
-from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.mixins import UIShortcutsMixin
 
 
 class TestUIShortcuts(TestCase):
@@ -112,7 +112,7 @@ class TestUIShortcuts(TestCase):
     def test_ui_shortcuts_in_context_data(self) -> None:
         """Test that UI shortcuts are added to context."""
         self.scenario.set_current()
-        view = RightbarUIView()
+        view = UIShortcutsMixin()
         actions = view.get_context_data()
         self.assertEqual(actions["main_ui_shortcuts"], [])
 
@@ -120,7 +120,7 @@ class TestUIShortcuts(TestCase):
         """Test that stored object actions can be retrieved."""
         action1 = ui_shortcuts.create_artifact_view(self.buildlog)
         action2 = ui_shortcuts.create_artifact_download(self.buildlog)
-        view = RightbarUIView()
+        view = UIShortcutsMixin()
         view.add_object_ui_shortcuts(self.buildlog, action1)
         view.add_object_ui_shortcuts(self.buildlog, action2)
         self.assertEqual(

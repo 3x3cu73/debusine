@@ -12,16 +12,14 @@
 from typing import Any
 
 from django.db.models import Model
+from django.views.generic.base import ContextMixin
 
-from debusine.web.views.base import BaseUIView
 from debusine.web.views.sidebar import SidebarItem
 from debusine.web.views.ui_shortcuts import UIShortcut
 
 
-class RightbarUIView(BaseUIView):
-    """Base class for views using the base_rightbar layout."""
-
-    base_template = "web/_base_rightbar.html"
+class UIShortcutsMixin(ContextMixin):
+    """Mixin for views that add UI shortcuts."""
 
     def get_main_ui_shortcuts(self) -> list[UIShortcut]:
         """Return a list of shortcuts for this view."""
@@ -41,6 +39,18 @@ class RightbarUIView(BaseUIView):
             setattr(obj, "_ui_shortcuts", stored)
         stored.extend(actions)
 
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add UI shortcuts to context."""
+        context = super().get_context_data(**kwargs)
+        context["main_ui_shortcuts"] = self.get_main_ui_shortcuts()
+        return context
+
+
+class RightbarUIMixin(ContextMixin):
+    """Base class for views using a sidebar layout."""
+
+    base_template = "web/_base_rightbar.html"
+
     def get_sidebar_items(self) -> list[SidebarItem]:
         """Return a list of sidebar items."""
         return []
@@ -48,6 +58,5 @@ class RightbarUIView(BaseUIView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add UI elements to the template context."""
         context = super().get_context_data(**kwargs)
-        context["main_ui_shortcuts"] = self.get_main_ui_shortcuts()
         context["sidebar_items"] = self.get_sidebar_items()
         return context

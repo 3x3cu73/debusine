@@ -42,8 +42,8 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     WorkspaceView,
 )
-from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
+from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import WorkRequestTable
 from debusine.web.views.view_utils import format_yaml
@@ -70,7 +70,10 @@ class WorkRequestObjectMixin(WorkspaceView):
 
 
 class WorkRequestDetailView(
-    WorkRequestObjectMixin, RightbarUIView, DetailViewBase[WorkRequest]
+    RightbarUIMixin,
+    WorkRequestObjectMixin,
+    UIShortcutsMixin,
+    DetailViewBase[WorkRequest],
 ):
     """Show a work request."""
 
@@ -105,7 +108,7 @@ class WorkRequestDetailView(
     def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
         """Return a list of sidebar items."""
         items = super().get_sidebar_items()
-        items.append(sidebar.create_work_request(self.object, link=False))
+        items.append(sidebar.create_work_request(self.object))
         if hasattr(self.object, "superseded"):
             items.append(sidebar.create_work_request_superseded(self.object))
         if self.object.supersedes:

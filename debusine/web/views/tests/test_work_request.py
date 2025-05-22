@@ -25,6 +25,7 @@ from django.core.validators import ProhibitNullCharactersValidator
 from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.timesince import timesince
 from lxml import etree, html
 from rest_framework import status
 
@@ -399,6 +400,20 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[1].value, str(self.work_request))
         self.assertEqual(sidebar[1].label, "Supersedes")
         self.assertEqual(sidebar[1].url, self.work_request.get_absolute_url())
+
+    def test_get_work_request_expire_at(self) -> None:
+        self.work_request.expiration_delay = timedelta(days=2)
+        self.work_request.save()
+        response = self.client.get(self.work_request.get_absolute_url())
+
+        sidebar = response.context["sidebar_items"]
+
+        assert self.work_request.expire_at
+        self.assertEqual(
+            sidebar[9].value,
+            timesince(self.work_request.expire_at, reversed=True),
+        )
+        self.assertEqual(sidebar[9].label, "Expiration date")
 
     def test_get_work_request_running(self) -> None:
         """Check that elapsed execution time displays."""
