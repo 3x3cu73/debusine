@@ -311,7 +311,9 @@ class PackageUploadWorkflow(
             for upload in self._artifacts_pending_upload:
                 self.requires_artifact(wr, upload)
 
-            merged_artifact_name = "package-upload-merged"
+            merged_artifact_name = (
+                f"package-upload-merged-{self.work_request.id}"
+            )
             self.provides_artifact(
                 wr, ArtifactCategory.UPLOAD, merged_artifact_name
             )

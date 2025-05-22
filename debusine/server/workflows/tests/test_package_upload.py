@@ -440,7 +440,10 @@ class PackageUploadWorkflowTests(TestCase):
             package_upload.task_data,
             {
                 "input": {
-                    "upload": "internal@collections/name:package-upload-merged"
+                    "upload": (
+                        f"internal@collections/name:"
+                        f"package-upload-merged-{wr.id}"
+                    )
                 },
                 "target": "sftp://upload.example.org/queue",
                 "delayed_days": None,
@@ -498,10 +501,12 @@ class PackageUploadWorkflowTests(TestCase):
             signer.task_data,
             {
                 "key": "ABC123",
-                "unsigned": "internal@collections/name:package-upload-merged",
+                "unsigned": (
+                    f"internal@collections/name:package-upload-merged-{wr.id}"
+                ),
             },
         )
-        identifier = "internal@collections/name:package-upload-merged"
+        identifier = f"internal@collections/name:package-upload-merged-{wr.id}"
         self.assertEqual(
             signer.workflow_data_json,
             {
@@ -519,8 +524,8 @@ class PackageUploadWorkflowTests(TestCase):
             ),
         )
         signed_name = (
-            "package-upload-signed-"
-            "internal_collections_name_package-upload-merged"
+            f"package-upload-signed-"
+            f"internal_collections_name_package-upload-merged-{wr.id}"
         )
         self.assertEqual(
             signer.event_reactions_json,
@@ -553,11 +558,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             uploader.workflow_data_json,
             {
-                "display_name": "Package upload "
-                "internal@collections/name:package-upload-merged",
+                "display_name": (
+                    f"Package upload "
+                    f"internal@collections/name:package-upload-merged-{wr.id}"
+                ),
                 "step": (
-                    "package-upload-internal@collections/"
-                    "name:package-upload-merged"
+                    f"package-upload-internal@collections/"
+                    f"name:package-upload-merged-{wr.id}"
                 ),
             },
         )
@@ -584,9 +591,13 @@ class PackageUploadWorkflowTests(TestCase):
         )
         self.assertEqual(
             signer.task_data,
-            {"unsigned": "internal@collections/name:package-upload-merged"},
+            {
+                "unsigned": (
+                    f"internal@collections/name:package-upload-merged-{wr.id}"
+                )
+            },
         )
-        identifier = "internal@collections/name:package-upload-merged"
+        identifier = f"internal@collections/name:package-upload-merged-{wr.id}"
         self.assertEqual(
             signer.workflow_data_json,
             {
@@ -607,8 +618,8 @@ class PackageUploadWorkflowTests(TestCase):
             ),
         )
         signed_name = (
-            "package-upload-signed-"
-            "internal_collections_name_package-upload-merged"
+            f"package-upload-signed-"
+            f"internal_collections_name_package-upload-merged-{wr.id}"
         )
         self.assertEqual(
             signer.event_reactions_json,
