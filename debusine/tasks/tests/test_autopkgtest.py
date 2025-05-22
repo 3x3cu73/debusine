@@ -517,6 +517,21 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             )
         )
 
+    def create_binary_package_data(
+        self, srcpkg_name: str
+    ) -> DebianBinaryPackage:
+        """Create sample `debian:binary-package` artifact data."""
+        return DebianBinaryPackage(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": srcpkg_name,
+                "Version": "1.0",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+
     def create_binary_packages_data(
         self, srcpkg_name: str
     ) -> DebianBinaryPackages:
@@ -625,11 +640,16 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 (binary_artifacts_lookup, None): [
                     ArtifactInfo(
                         id=10,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=self.create_binary_package_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=11,
                         category=ArtifactCategory.BINARY_PACKAGES,
                         data=self.create_binary_packages_data("hello"),
                     ),
                     ArtifactInfo(
-                        id=11,
+                        id=12,
                         category=ArtifactCategory.UPLOAD,
                         data=self.create_upload_data("hello"),
                     ),
@@ -638,11 +658,16 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 (self.task.data.input.context_artifacts, None): [
                     ArtifactInfo(
                         id=2,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=self.create_binary_package_data("context"),
+                    ),
+                    ArtifactInfo(
+                        id=3,
                         category=ArtifactCategory.BINARY_PACKAGES,
                         data=self.create_binary_packages_data("context"),
                     ),
                     ArtifactInfo(
-                        id=3,
+                        id=4,
                         category=ArtifactCategory.UPLOAD,
                         data=self.create_upload_data("context"),
                     ),
@@ -655,8 +680,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             AutopkgtestDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
-                input_binary_artifacts_ids=[10, 11],
-                input_context_artifacts_ids=[2, 3],
+                input_binary_artifacts_ids=[10, 11, 12],
+                input_context_artifacts_ids=[2, 3, 4],
                 subject="hello",
                 runtime_context="amd64:unshare",
                 configuration_context="sid",

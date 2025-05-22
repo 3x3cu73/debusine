@@ -9,8 +9,8 @@ Workflow ``qa``
     ``debian:source-package`` or ``debian:upload`` artifact representing the
     source package to test
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
-    the binary packages to test
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifacts representing the binary packages to test
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
