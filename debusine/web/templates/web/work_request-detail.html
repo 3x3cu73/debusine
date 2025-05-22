@@ -56,9 +56,10 @@
             {% if source_artifacts_not_implemented %}
                 <p>Listing input artifacts not yet implemented for this task type.</p>
             {% else %}
-                <table id="input-artifacts" class="table table-sm wr-artifacts">
+                <table id="input-artifacts" class="table table-sm">
                     <thead>
                         <tr>
+                            <th>Type</th>
                             <th>Name</th>
                             <th></th>
                         </tr>
@@ -192,7 +193,7 @@
              aria-labelledby="nav-output-tab"
              tabindex="0">
             <h2>Output artifacts</h2>
-            <table id="output-artifacts" class="table table-sm wr-artifacts">
+            <table id="output-artifacts" class="table table-sm">
                 <thead>
                     <tr>
                         <th>Type</th>

@@ -46,12 +46,6 @@ div.file_highlighted pre {
     margin: 0;
 }
 
-table.wr-artifacts tbody:before {
-    content: '';
-    margin-top: 1em;
-    display: block;
-}
-
 /* Style logout button to appear in the same way it did when we were logging
  * out using a GET request via a link.
  */
