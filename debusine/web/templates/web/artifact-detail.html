@@ -71,13 +71,13 @@
     </nav>
     <div class="tab-content" id="nav-content">
         {% if specialized_tab %}
-            <div class="tab-pane fade show active"
+            <div class="tab-pane show active"
                  id="nav-{{ specialized_tab.slug }}"
                  role="tabpanel"
                  aria-labelledby="nav-{{ specialized_tab.slug }}-tab"
                  tabindex="0">{% include specialized_tab.template %}</div>
         {% endif %}
-        <div class="tab-pane fade{% if not specialized_tab %} show active{% endif %}"
+        <div class="tab-pane{% if not specialized_tab %} show active{% endif %}"
              id="nav-files"
              role="tabpanel"
              aria-labelledby="nav-files-tab"
@@ -120,7 +120,7 @@
                 No files.
             {% endif %}
         </div>
-        <div class="tab-pane fade"
+        <div class="tab-pane"
              id="nav-metadata"
              role="tabpanel"
              aria-labelledby="nav-metadata-tab"
@@ -180,7 +180,7 @@
                 </table>
             </div>
         </div>
-        <div class="tab-pane fade"
+        <div class="tab-pane"
              id="nav-relations"
              role="tabpanel"
              aria-labelledby="nav-relations-tab"
