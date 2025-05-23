@@ -11,6 +11,7 @@
 
 from typing import Any
 
+from django.utils.safestring import SafeString
 from django.views.generic import TemplateView
 
 from debusine.db.context import context
@@ -27,9 +28,24 @@ class ScopeWorkspaceTable(Table[Workspace]):
     scope = StringColumn("Scope")
     workspace = StringColumn("Workspace")
     role = StringColumn("Role")
-    running = NumberColumn("Running")
-    input_needed = NumberColumn("Input needed")
-    completed = NumberColumn("Completed")
+    running = NumberColumn(
+        SafeString(
+            '<span title="Running workflows"'
+            ' class="badge text-bg-secondary">R</span>'
+        )
+    )
+    input_needed = NumberColumn(
+        SafeString(
+            '<span title="Input needed workflows"'
+            ' class="badge text-bg-secondary">I</span>'
+        )
+    )
+    completed = NumberColumn(
+        SafeString(
+            '<span title="Completed workflows"'
+            ' class="badge text-bg-primary">C</span>'
+        )
+    )
 
     template_name = "web/_scope_workspace-list.html"
 
