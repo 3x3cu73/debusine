@@ -30,6 +30,7 @@ from debusine.server.collections.debian_environments import (
 from debusine.server.collections.debian_package_build_logs import (
     DebianPackageBuildLogsManager,
 )
+from debusine.server.collections.debian_qa_results import DebianQAResultsManager
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.debian_suite_lintian import (
     DebianSuiteLintianManager,
@@ -44,6 +45,7 @@ __all__ = [
     "DebianArchiveManager",
     "DebianEnvironmentsManager",
     "DebianPackageBuildLogsManager",
+    "DebianQAResultsManager",
     "DebianSuiteLintianManager",
     "DebianSuiteManager",
     "ItemAdditionError",
