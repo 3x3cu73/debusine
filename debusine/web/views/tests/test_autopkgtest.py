@@ -601,43 +601,31 @@ class AutopkgtestViewTests(TestCase):
             workspace = self.playground.create_workspace(
                 name="Public", public=True
             )
-            environment_artifact, _ = self.playground.create_artifact(
-                paths=["system.tar.xz"],
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data={
-                    "vendor": "debian",
-                    "codename": "bookworm",
-                    "architecture": "amd64",
-                    "variant": "",
-                },
-                create_files=True,
-                workspace=workspace,
+            environment = self.playground.create_debian_environment(
+                workspace=workspace
             )
-            source_artifact, _ = self.playground.create_artifact(
-                paths=["hello.dsc"],
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data={"name": "hello", "version": "1.0", "type": "dpkg"},
-                create_files=True,
-                workspace=workspace,
+            assert environment.artifact
+            source_artifact = self.playground.create_source_artifact(
+                workspace=workspace
             )
-            binary_artifact_1, _ = self.playground.create_artifact(
-                paths=["hello-1.deb"],
-                create_files=True,
-                workspace=workspace,
+            binary_artifact_1 = (
+                self.playground.create_minimal_binary_package_artifact(
+                    package="hello-1"
+                )
             )
-            binary_artifact_2, _ = self.playground.create_artifact(
-                paths=["hello-2.deb"],
-                create_files=True,
-                workspace=workspace,
+            binary_artifact_2 = (
+                self.playground.create_minimal_binary_package_artifact(
+                    package="hello-2"
+                )
             )
             work_request: WorkRequest = self.create_work_request_for_artifacts(
-                environment_artifact,
+                environment.artifact,
                 source_artifact,
                 [binary_artifact_1, binary_artifact_2],
                 workspace=workspace,
             )
             work_request.dynamic_task_data = AutopkgtestDynamicData(
-                environment_id=environment_artifact.id,
+                environment_id=environment.artifact.id,
                 input_source_artifact_id=source_artifact.id,
                 input_binary_artifacts_ids=[
                     binary_artifact_1.id,
