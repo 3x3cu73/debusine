@@ -53,28 +53,24 @@
              aria-labelledby="nav-work_request-tab"
              tabindex="0">
             <h2>Input artifacts</h2>
-            {% if source_artifacts_not_implemented %}
-                <p>Listing input artifacts not yet implemented for this task type.</p>
-            {% else %}
-                <table id="input-artifacts" class="table table-sm">
-                    <thead>
+            <table id="input-artifacts" class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Name</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if input_artifacts %}
+                        {% include "web/_artifact-list.html" with artifacts=input_artifacts only %}
+                    {% else %}
                         <tr>
-                            <th>Type</th>
-                            <th>Name</th>
-                            <th></th>
+                            <td colspan="3">No input artifacts</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {% if source_artifacts %}
-                            {% include "web/_artifact-list.html" with artifacts=source_artifacts only %}
-                        {% else %}
-                            <tr>
-                                <td colspan="3">No input artifacts</td>
-                            </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-            {% endif %}
+                    {% endif %}
+                </tbody>
+            </table>
             {% if work_request.is_workflow or work_request.is_part_of_workflow %}
                 <h2>Workflow information</h2>
                 <ul>

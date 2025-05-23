@@ -609,6 +609,10 @@ class TestBaseTask(BaseTask[TD, DTD]):
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        return []
+
 
 class TestBaseExternalTask(TestBaseTask[TD, DTD], BaseExternalTask[TD, DTD]):
     """Common test implementation of BaseExternalTask methods."""

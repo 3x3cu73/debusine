@@ -168,6 +168,15 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         ):
             self.task.compute_dynamic_data(task_db)
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = MergeUploadsDynamicData(
+            input_uploads_ids=[2, 3],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [2, 3])
+
     def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:

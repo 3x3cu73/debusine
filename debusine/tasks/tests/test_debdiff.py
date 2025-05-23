@@ -553,33 +553,33 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         ):
             self.task.compute_dynamic_data(task_db),
 
-    def test_get_source_artifacts_ids_dynamic_dynamic_data_none(self) -> None:
+    def test_get_input_artifacts_ids_dynamic_dynamic_data_none(self) -> None:
         self.task.dynamic_data = None
-        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-    def test_get_source_artifacts_ids_source_artifacts(self) -> None:
+    def test_get_input_artifacts_ids_source_artifacts(self) -> None:
         self.task.dynamic_data = DebDiffDynamicData(
             environment_id=1,
             input_source_artifacts_ids=[1, 2],
             input_binary_artifacts_ids=None,
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2])
 
-    def test_get_source_artifacts_ids_binary_artifacts(self) -> None:
+    def test_get_input_artifacts_ids_binary_artifacts(self) -> None:
         self.task.dynamic_data = DebDiffDynamicData(
             environment_id=1,
             input_source_artifacts_ids=None,
             input_binary_artifacts_ids=[[1, 2], [3, 4]],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
 
-    def test_get_source_artifacts_ids_source_binary_artifacts(self) -> None:
+    def test_get_input_artifacts_ids_source_binary_artifacts(self) -> None:
         self.task.dynamic_data = DebDiffDynamicData(
             environment_id=1,
             input_source_artifacts_ids=[1, 2],
             input_binary_artifacts_ids=[[3, 4]],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
 
     def test_fetch_input_source(self) -> None:
         """Test fetching different source inputs."""

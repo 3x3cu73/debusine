@@ -208,6 +208,17 @@ class AssembleSignedSourceTests(
         ):
             self.task.compute_dynamic_data(task_db)
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+            environment_id=1,
+            template_id=2,
+            signed_ids=[3],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3])
+
     def test_fetch_input_template_wrong_category(self) -> None:
         """fetch_input checks the category of the template artifact."""
         self.task.work_request_id = 147

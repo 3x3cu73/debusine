@@ -212,7 +212,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree,
             "input-artifacts",
             Artifact.objects.filter(
-                pk__in=self.work_request.get_task().get_source_artifacts_ids()
+                pk__in=self.work_request.get_task().get_input_artifacts_ids()
             ).order_by("id"),
         )
         self.assertArtifacts(tree, "output-artifacts", [artifact])
@@ -269,7 +269,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree,
             "input-artifacts",
             Artifact.objects.filter(
-                pk__in=self.work_request.get_task().get_source_artifacts_ids()
+                pk__in=self.work_request.get_task().get_input_artifacts_ids()
             ).order_by("id"),
         )
         self.assertArtifacts(tree, "output-artifacts", [artifact])

@@ -2492,28 +2492,31 @@ broken-packages: 4
             ],
         )
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.task.dynamic_data = None
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=1,
             environment_id=2,
             input_extra_binary_artifacts_ids=[],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [2, 1])
 
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=1,
             environment_id=None,
             input_extra_binary_artifacts_ids=[],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [1])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=1,
             environment_id=2,
             input_extra_binary_artifacts_ids=[3, 4],
         )
-        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [2, 1, 3, 4])
 
     def test_label_subject_is_none(self) -> None:
         """Test get_label if dynamic_data.subject is None."""

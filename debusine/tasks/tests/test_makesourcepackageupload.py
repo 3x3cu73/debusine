@@ -121,6 +121,16 @@ class MakeSourcePackageUploadTests(
         ):
             self.task.compute_dynamic_data(task_db)
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = MakeSourcePackageUploadDynamicData(
+            environment_id=1,
+            input_source_artifact_id=2,
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2])
+
     def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:

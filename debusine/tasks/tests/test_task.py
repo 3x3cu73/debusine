@@ -2499,3 +2499,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 ),
             ],
         )
+
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])

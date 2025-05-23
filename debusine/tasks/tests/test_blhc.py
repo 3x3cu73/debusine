@@ -137,6 +137,18 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         ):
             self.task.compute_dynamic_data(task_db),
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
+
+        self.task.dynamic_data = BlhcDynamicData(
+            input_artifact_id=1, environment_id=2
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2])
+
     def test_configure_for_execution_from_artifact_error_no_build_logs(
         self,
     ) -> None:

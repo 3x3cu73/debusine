@@ -1041,6 +1041,28 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         ):
             self.task.compute_dynamic_data(task_db)
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = LintianDynamicData(
+            input_binary_artifacts_ids=[1, 2],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2])
+
+        self.task.dynamic_data = LintianDynamicData(
+            input_source_artifact_id=1,
+            input_binary_artifacts_ids=[2, 3],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3])
+
+        self.task.dynamic_data = LintianDynamicData(
+            input_source_artifact_id=1,
+            environment_id=2,
+            input_binary_artifacts_ids=[3, 4],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
+
     def test_cmdline_minimum_options(self) -> None:
         """Test Lintian._cmdline minimum options."""
         minimum_cmd = [
