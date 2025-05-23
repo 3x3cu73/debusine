@@ -45,7 +45,7 @@ Common features across all QA results
 -------------------------------------
 
 The name of the collection item is always
-``{task_name}:{package}:{version}:{architecture}:{work_request_id}``
+``{task_name}_{package}_{version}_{architecture}_{work_request_id}``
 substituting values from the per-item data described below.
 
 * Data:
@@ -87,8 +87,9 @@ substituting values from the per-item data described below.
 
 * Lookup names:
 
-  * ``latest:TASK_NAME:PACKAGE:ARCHITECTURE``: the latest QA result for
-    the source package named ``PACKAGE`` on ``ARCHITECTURE``.
+  * ``latest:TASKNAME_PACKAGE_ARCHITECTURE``: the latest QA result for tasks
+    named ``TASKNAME`` for the source package named ``PACKAGE`` on
+    ``ARCHITECTURE``.
 
 Specification for ``lintian``
 -----------------------------
