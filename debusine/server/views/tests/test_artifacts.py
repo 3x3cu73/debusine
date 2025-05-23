@@ -477,6 +477,12 @@ class ArtifactViewTests(TestCase):
             "data": {},
         }
 
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+
         response = self.post_artifact_create(
             token_key=self.scenario.user_token.key,
             data=artifact_serialized,
@@ -628,6 +634,12 @@ class ArtifactViewTests(TestCase):
         }
 
         for workspace in (workspace1, workspace2):
+            self.playground.create_group_role(
+                workspace,
+                Workspace.Roles.CONTRIBUTOR,
+                users=[self.scenario.user],
+            )
+
             response = self.post_artifact_create(
                 token_key=self.scenario.user_token.key,
                 data=artifact_serialized,

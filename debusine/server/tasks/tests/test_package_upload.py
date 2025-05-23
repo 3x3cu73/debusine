@@ -17,7 +17,7 @@ from unittest import SkipTest, mock
 
 from debusine.artifacts.models import ArtifactCategory, DebianUpload
 from debusine.db.context import context
-from debusine.db.models import Artifact, File
+from debusine.db.models import Artifact, File, WorkRequest, Workspace
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerProcess
@@ -61,6 +61,16 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 "Cannot be run inside multiprocessing parallel tests. "
                 "multiprocessing doesn't support nesting."
             )  # pragma: no cover
+
+    def create_contributor_work_request(self) -> WorkRequest:
+        """Create a work request and assign CONTRIBUTOR role to its user."""
+        work_request = self.playground.create_work_request()
+        self.playground.create_group_role(
+            work_request.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[work_request.created_by],
+        )
+        return work_request
 
     @context.disable_permission_checks()
     def create_source_upload(self) -> Artifact:
@@ -168,7 +178,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
     @context.disable_permission_checks()
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns False if fetch_upload returned no paths."""
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
@@ -192,7 +202,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -223,7 +233,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}"}
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -260,7 +270,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 "delayed_days": 3,
             }
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -338,7 +348,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"sftp://user@{host}:{port}{queue_directory}"}
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -382,7 +392,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 "delayed_days": 3,
             }
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -456,7 +466,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(self.playground.create_work_request())
+        self.task.set_work_request(self.create_contributor_work_request())
         assert self.task.workspace is not None
         debian_upload_artifact = self.create_source_upload()
         self.task.dynamic_data = PackageUploadDynamicData(

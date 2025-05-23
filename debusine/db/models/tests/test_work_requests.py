@@ -135,14 +135,23 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
             ([], []),
             (["owner"], [WorkRequest.Roles.OWNER]),
             (["creator"], [WorkRequest.Roles.CREATOR]),
+            (["contributor"], [WorkRequest.Roles.CONTRIBUTOR]),
             (["viewer"], [WorkRequest.Roles.VIEWER]),
             (
                 ["owner", WorkRequest.Roles.CREATOR],
                 [WorkRequest.Roles.OWNER],
             ),
             (
+                ["contributor", "creator"],
+                [WorkRequest.Roles.CONTRIBUTOR, WorkRequest.Roles.CREATOR],
+            ),
+            (
                 ["viewer", "creator"],
                 [WorkRequest.Roles.VIEWER, WorkRequest.Roles.CREATOR],
+            ),
+            (
+                ["contributor", "viewer", "creator"],
+                [WorkRequest.Roles.CONTRIBUTOR, WorkRequest.Roles.CREATOR],
             ),
             (["viewer", "owner"], [WorkRequest.Roles.OWNER]),
             (["creator", "owner"], [WorkRequest.Roles.OWNER]),
@@ -188,6 +197,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
         for role, expected in (
             (WorkRequestRoles.OWNER, False),
             (WorkRequestRoles.CREATOR, False),
+            (WorkRequestRoles.CONTRIBUTOR, False),
             (WorkRequestRoles.VIEWER, True),
         ):
             with self.subTest(role=role):
@@ -225,6 +235,19 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
         self.assertFalse(role.implied_by_public)
         self.assertTrue(role.implied_by_creator)
         self.assertFalse(role.implies(WorkRequest.Roles.VIEWER))
+
+        role = WorkRequest.Roles.CONTRIBUTOR
+        self.assertEqual(role.label, "Contributor")
+        self.assertEqual(
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles,
+            frozenset([Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR]),
+        )
+        self.assertFalse(role.implied_by_public)
+        self.assertFalse(role.implied_by_creator)
+        self.assertTrue(role.implies(WorkRequest.Roles.VIEWER))
 
         role = WorkRequest.Roles.VIEWER
         self.assertEqual(role.label, "Viewer")
@@ -278,19 +301,23 @@ class WorkRequestManagerTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     def assertRoleAnnotations(
-        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
+        self,
+        user: PermissionUser,
+        work_requests: dict[str, WorkRequest],
+        expected: dict[str, dict[str, bool]],
     ) -> None:
         """
         Ensure the roles computed by the database match the expected set.
 
         :param expected: a dict in the form ``{pk: {role: bool}}``
         """
-        by_pk: dict[int, dict[str, bool]] = {}
+        names = {v: k for k, v in work_requests.items()}
+        by_wr: dict[str, dict[str, bool]] = {}
         for work_request in WorkRequest.objects.with_role_annotations(user):
             has_roles: dict[str, bool] = {}
             for role in WorkRequest.Roles:
                 has_roles[role] = getattr(work_request, f"is_{role}")
-            by_pk[work_request.pk] = has_roles
+            by_wr[names[work_request]] = has_roles
 
             roles_for: str = getattr(work_request, "roles_for")
             if user is None or not user.is_authenticated:
@@ -298,7 +325,7 @@ class WorkRequestManagerTests(TestCase):
             else:
                 self.assertEqual(roles_for, str(user.pk))
 
-        self.assertEqual(by_pk, expected)
+        self.assertEqual(by_wr, expected)
 
     def test_create_workflow(self) -> None:
         """Workflows are created correctly."""
@@ -820,20 +847,27 @@ class WorkRequestManagerTests(TestCase):
     def test_with_role_annotations_anonymous(self) -> None:
         ws_public = self.scenario.workspace
         ws_private = self.playground.create_workspace(name="private")
-        public = self.playground.create_work_request(workspace=ws_public)
-        private = self.playground.create_work_request(workspace=ws_private)
+        work_requests: dict[str, WorkRequest] = {
+            "public": self.playground.create_work_request(workspace=ws_public),
+            "private": self.playground.create_work_request(
+                workspace=ws_private
+            ),
+        }
 
         self.assertRoleAnnotations(
             AnonymousUser(),
+            work_requests,
             {
-                public.pk: {
+                "public": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                private.pk: {
+                "private": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: False,
                 },
             },
@@ -855,70 +889,83 @@ class WorkRequestManagerTests(TestCase):
             ws_owned, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
-        created_public = self.playground.create_work_request(
-            workspace=ws_public
-        )
-        other_public = self.playground.create_work_request(
-            workspace=ws_public, created_by=other
-        )
-        created_private = self.playground.create_work_request(
-            workspace=ws_private
-        )
-        other_private = self.playground.create_work_request(
-            workspace=ws_private, created_by=other
-        )
-        created_contributed = self.playground.create_work_request(
-            workspace=ws_contributed
-        )
-        other_contributed = self.playground.create_work_request(
-            workspace=ws_contributed, created_by=other
-        )
-        created_owned = self.playground.create_work_request(workspace=ws_owned)
-        other_owned = self.playground.create_work_request(
-            workspace=ws_owned, created_by=other
-        )
+        work_requests: dict[str, WorkRequest] = {
+            "created_public": self.playground.create_work_request(
+                workspace=ws_public
+            ),
+            "other_public": self.playground.create_work_request(
+                workspace=ws_public, created_by=other
+            ),
+            "created_private": self.playground.create_work_request(
+                workspace=ws_private
+            ),
+            "other_private": self.playground.create_work_request(
+                workspace=ws_private, created_by=other
+            ),
+            "created_contributed": self.playground.create_work_request(
+                workspace=ws_contributed
+            ),
+            "other_contributed": self.playground.create_work_request(
+                workspace=ws_contributed, created_by=other
+            ),
+            "created_owned": self.playground.create_work_request(
+                workspace=ws_owned
+            ),
+            "other_owned": self.playground.create_work_request(
+                workspace=ws_owned, created_by=other
+            ),
+        }
 
         self.assertRoleAnnotations(
             self.scenario.user,
+            work_requests,
             {
-                created_public.pk: {
+                "created_public": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                other_public.pk: {
+                "other_public": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                created_private.pk: {
+                "created_private": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: False,
                 },
-                other_private.pk: {
+                "other_private": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.CONTRIBUTOR: False,
                     WorkRequest.Roles.VIEWER: False,
                 },
-                created_contributed.pk: {
+                "created_contributed": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.CONTRIBUTOR: True,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                other_contributed.pk: {
+                "other_contributed": {
                     WorkRequest.Roles.OWNER: False,
                     WorkRequest.Roles.CREATOR: False,
+                    WorkRequest.Roles.CONTRIBUTOR: True,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                created_owned.pk: {
+                "created_owned": {
                     WorkRequest.Roles.OWNER: True,
                     WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.CONTRIBUTOR: True,
                     WorkRequest.Roles.VIEWER: True,
                 },
-                other_owned.pk: {
+                "other_owned": {
                     WorkRequest.Roles.OWNER: True,
                     WorkRequest.Roles.CREATOR: True,
+                    WorkRequest.Roles.CONTRIBUTOR: True,
                     WorkRequest.Roles.VIEWER: True,
                 },
             },
@@ -2413,9 +2460,11 @@ class WorkRequestTests(TestCase):
             "other_private": [],
             "created_contributed": [
                 WorkRequest.Roles.CREATOR,
-                WorkRequest.Roles.VIEWER,
+                WorkRequest.Roles.CONTRIBUTOR,
             ],
-            "other_contributed": [WorkRequest.Roles.VIEWER],
+            "other_contributed": [
+                WorkRequest.Roles.CONTRIBUTOR,
+            ],
             "created_owned": [WorkRequest.Roles.OWNER],
             "other_owned": [WorkRequest.Roles.OWNER],
         }
@@ -2429,14 +2478,14 @@ class WorkRequestTests(TestCase):
                 "plain",
                 base_queryset,
                 {
-                    "created_public": 1,
-                    "other_public": 2,
-                    "created_private": 2,
-                    "other_private": 3,
-                    "created_contributed": 2,
-                    "other_contributed": 3,
-                    "created_owned": 2,
-                    "other_owned": 3,
+                    "created_public": 2,
+                    "other_public": 3,
+                    "created_private": 3,
+                    "other_private": 4,
+                    "created_contributed": 3,
+                    "other_contributed": 4,
+                    "created_owned": 3,
+                    "other_owned": 4,
                 },
             ),
             (
@@ -2457,14 +2506,14 @@ class WorkRequestTests(TestCase):
                 "annotated_anonymous",
                 base_queryset.with_role_annotations(AnonymousUser()),
                 {
-                    "created_public": 1,
-                    "other_public": 2,
-                    "created_private": 2,
-                    "other_private": 3,
-                    "created_contributed": 2,
-                    "other_contributed": 3,
-                    "created_owned": 2,
-                    "other_owned": 3,
+                    "created_public": 2,
+                    "other_public": 3,
+                    "created_private": 3,
+                    "other_private": 4,
+                    "created_contributed": 3,
+                    "other_contributed": 4,
+                    "created_owned": 3,
+                    "other_owned": 4,
                 },
             ),
         ):

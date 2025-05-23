@@ -321,7 +321,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
-        self.client.force_login(self.playground.get_default_user())
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+        self.client.force_login(self.scenario.user)
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertResponseHTML(response)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
@@ -334,7 +339,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        self.client.force_login(self.playground.get_default_user())
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+        self.client.force_login(self.scenario.user)
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertResponseHTML(response)
         self.assertEqual(
