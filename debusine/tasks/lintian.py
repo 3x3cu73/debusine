@@ -379,21 +379,19 @@ class Lintian(
                         tag["explanation"] = explanation.strip()
                         explanation = ""
 
-                    tag = cls._parse_tag_line(line)
+                    if (new_tag := cls._parse_tag_line(line)) is not None:
+                        tag = new_tag
 
-                    if tag is None:
-                        continue
+                        # If a comment was read (above the tag) add it
+                        tag["comment"] = comment.strip()
+                        comment = ""
+                        # If we were in a comment: not anymore
+                        in_comment = False
 
-                    # If a comment was read (above the tag) add it
-                    tag["comment"] = comment.strip()
-                    comment = ""
-                    # If we were in a comment: not anymore
-                    in_comment = False
-
-                    # Add the tag in the list, unless it is needed
-                    # to be ignored (e.g. "masked")
-                    if tag["severity"] not in cls._IGNORED_SEVERITIES:
-                        tags.append(tag)
+                        # Add the tag in the list, unless it is needed
+                        # to be ignored (e.g. "masked")
+                        if tag["severity"] not in cls._IGNORED_SEVERITIES:
+                            tags.append(tag)
 
                 previous_line = line
 
