@@ -76,10 +76,16 @@ class ArtifactPlayground:
         name: str = "hello",
         version: str = "1.0-1",
         architecture: str = "all",
+        source_name: str | None = None,
+        source_version: str | None = None,
     ) -> BinaryPackage:
         """Create a BinaryPackage artifact."""
         deb = destdir / f"{name}_{version}_{architecture}.deb"
-        cls.write_deb_file(deb, source_name=name, source_version=version)
+        cls.write_deb_file(
+            deb,
+            source_name=source_name or name,
+            source_version=source_version or version,
+        )
         return BinaryPackage.create(file=deb)
 
     @classmethod
@@ -303,14 +309,19 @@ class ArtifactPlayground:
             case deb822.Dsc:
                 if binaries is None:
                     binaries = [source]
-                changes_contents += textwrap.dedent(
-                    f"""\
-                    Binary: {', '.join(binaries)}
-                    Homepage: http://www.gnu.org/software/{source}/
-                    Standards-Version: 4.3.0
-                    Package-List:
-                     {source} deb devel optional arch=any
-                    """
+                changes_contents += (
+                    textwrap.dedent(
+                        f"""\
+                        Binary: {', '.join(binaries)}
+                        Homepage: http://www.gnu.org/software/{source}/
+                        Standards-Version: 4.3.0
+                        Package-List:
+                        """
+                    )
+                    + "".join(
+                        f" {binary} deb devel optional arch=any\n"
+                        for binary in binaries
+                    )
                 )
             case deb822.Changes:
                 timestamp = datetime(

@@ -259,10 +259,25 @@ class UIPlayground(DefaultContext):
                 "release_fields": {
                     "Suite": "stable",
                     "Codename": "bookworm",
-                    "Architectures": "all amd64 arm64 armel armhf i386"
-                    " mips64el mipsel ppc64el s390x",
-                    "Components": "main contrib non-free-firmware non-free",
                 },
+                "components": [
+                    "main",
+                    "contrib",
+                    "non-free-firmware",
+                    "non-free",
+                ],
+                "architectures": [
+                    "all",
+                    "amd64",
+                    "arm64",
+                    "armel",
+                    "armhf",
+                    "i386",
+                    "mips64el",
+                    "mipsel",
+                    "ppc64el",
+                    "s390x",
+                ],
             },
         )
 
@@ -279,7 +294,10 @@ class UIPlayground(DefaultContext):
             name="hello", version="1.0-1", create_files=True
         )
         self.source_dpkg = self.playground.create_source_artifact(
-            name="dpkg", version="1.21.22", create_files=True
+            name="dpkg",
+            binaries=["dpkg", "dpkg-doc"],
+            version="1.21.22",
+            create_files=True,
         )
         self.source_udev = self.playground.create_source_artifact(
             name="udev", version="252.26-1~deb12u2", create_files=True
@@ -296,6 +314,14 @@ class UIPlayground(DefaultContext):
         self.add_results_to_suite(wr)
         wr = self.playground.simulate_package_build(
             self.source_dpkg, architecture="armhf", worker=self.worker_static
+        )
+        self.add_results_to_suite(wr)
+        wr = self.playground.simulate_package_build(
+            self.source_dpkg,
+            binary_name="dpkg-doc",
+            architecture="all",
+            host_architecture="amd64",
+            worker=self.worker_static,
         )
         self.add_results_to_suite(wr)
 

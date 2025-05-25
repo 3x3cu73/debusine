@@ -31,6 +31,7 @@ from django.db import models
 from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 from django.db.models.fields.json import KT
 from django.urls import reverse
+from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -245,6 +246,13 @@ class CollectionItemQuerySet(QuerySet["CollectionItem"]):
         """Filter to only active collection items."""
         return super().filter(removed_at__isnull=True)
 
+    def active_at(self, at: datetime) -> "CollectionItemQuerySet":
+        """Filter to collection items that were active at a given time."""
+        return self.filter(
+            Q(created_at__lte=at),
+            Q(removed_at__isnull=True) | Q(removed_at__gt=at),
+        )
+
     def artifacts_in_collection(
         self, parent_collection: Collection, category: ArtifactCategory
     ) -> "CollectionItemQuerySet":
@@ -412,7 +420,7 @@ class CollectionItem(models.Model):
 
     data = models.JSONField(default=dict, blank=True)
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now)
     created_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -611,6 +619,32 @@ class CollectionItem(models.Model):
                     parent_category=CollectionCategory.SUITE,
                     child_type=_CollectionItemTypes.ARTIFACT,
                     category=ArtifactCategory.REPOSITORY_INDEX,
+                ),
+            ),
+            # Optimize generating suite indexes.
+            models.Index(
+                F("parent_collection"),
+                KT("data__component"),
+                F("created_at"),
+                F("removed_at"),
+                name="%(app_label)s_ci_suite_all_sources_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.SUITE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                ),
+            ),
+            models.Index(
+                F("parent_collection"),
+                KT("data__component"),
+                KT("data__architecture"),
+                F("created_at"),
+                F("removed_at"),
+                name="%(app_label)s_ci_suite_all_binaries_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.SUITE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.BINARY_PACKAGE,
                 ),
             ),
         ]
