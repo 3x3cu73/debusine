@@ -589,6 +589,7 @@ class CollectionItem(models.Model):
             ),
         ]
         indexes = [
+            models.Index("name", name="%(app_label)s_ci_name_idx"),
             models.Index(
                 F("parent_collection"),
                 KT("data__package"),

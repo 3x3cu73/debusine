@@ -463,3 +463,9 @@ class ExperimentWorkspaceData(BaseWorkflowData):
         if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
             raise ValueError("experiment name contains invalid characters")
         return data
+
+
+class UpdateSuitesData(BaseWorkflowData):
+    """``update_suites`` workflow data."""
+
+    force_basic_indexes: bool = False
