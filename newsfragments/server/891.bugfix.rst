@@ -1,0 +1,1 @@
+Fix crashes in ``debusine-admin delete_expired`` and ``debusine-admin vacuum_storage`` when trying to clean up expired or old incomplete artifacts respectively.

@@ -10,6 +10,7 @@
 """Tests for the management command vacuum_storage."""
 
 import os
+import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -31,6 +32,7 @@ from debusine.assets.models import (
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInArtifact,
     FileStore,
@@ -119,14 +121,16 @@ class VacuumStorageCommandTransactionTests(
         # The last_activity_at field is the default "now",
         # but it will be deleted because the Artifact was
         # creating and still incomplete more than one day ago
-        file_path = "missing-file"
-        file_upload = FileUpload.objects.create(
-            file_in_artifact=file_in_artifact, path=file_path
+        temp_file = tempfile.NamedTemporaryFile(
+            prefix="missing-file-",
+            dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+            # Can be deleted by FileUpload.delete via its on_commit hook.
+            delete=False,
         )
-
-        # File in the temporary upload directory (can be deleted as part
-        # of FileUpload.delete() via its transaction.on_commit)
-        file_upload.absolute_file_path().touch()
+        temp_file.close()
+        file_upload = FileUpload.objects.create(
+            file_in_artifact=file_in_artifact, path=Path(temp_file.name).name
+        )
 
         return artifact, file_upload
 
@@ -143,17 +147,30 @@ class VacuumStorageCommandTransactionTests(
         assert file_in_artifact_2 is not None
         file_in_artifact_2.complete = False
         file_in_artifact_2.save()
+        self.playground.create_artifact_relation(artifact_1, artifact_2)
 
         # artifact_3 will not be deleted: old but complete
         artifact_3, _ = self.playground.create_artifact(paths=["README"])
         artifact_3.created_at = self.two_days_ago
         artifact_3.save()
+        self.playground.create_artifact_relation(artifact_2, artifact_3)
 
         stdout, stderr, exitcode = call_command("vacuum_storage", verbosity=2)
 
-        # artifact_1 is deleted
+        # artifact_4 will not be deleted: target of an artifact relation
+        artifact_4, _ = self.create_incomplete_old_artifact()
+        self.playground.create_artifact_relation(artifact_3, artifact_4)
+
+        # artifact_1 and its outbound relation are deleted
         self.assertQuerySetEqual(
-            Artifact.objects.all(), {artifact_2, artifact_3}, ordered=False
+            Artifact.objects.all(),
+            {artifact_2, artifact_3, artifact_4},
+            ordered=False,
+        )
+        self.assertQuerySetEqual(
+            ArtifactRelation.objects.values_list("artifact", "target"),
+            [(artifact_2.id, artifact_3.id), (artifact_3.id, artifact_4.id)],
+            ordered=False,
         )
 
         # There is no file (deleted as part of FileUpload.delete())
