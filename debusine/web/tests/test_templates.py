@@ -200,3 +200,44 @@ class BadgeCountTests(TestCase):
                 'title="count of...">11</span>'
             ),
         )
+
+
+class DictToHtmlTests(TestCase):
+    """Tests for _dict-to-html.html."""
+
+    def setUp(self) -> None:
+        """Set up tests."""
+        self.template = get_template("web/_dict_to_ul.html")
+
+    def test_recursive_dict_and_list(self) -> None:
+        """Test recursive dict."""
+        rendered = self.template.render(
+            context={
+                "dict": {
+                    "keyA": "valueB",
+                    "keyC": {
+                        "keyD": "valueE",
+                    },
+                    "keyF": [1, 2],
+                }
+            }
+        )
+        self.assertHTMLEqual(
+            rendered,
+            """
+            <ul>
+                <li><b>keyA:</b> valueB</li>
+                <li><b>keyC:</b>
+                    <ul>
+                        <li><b>keyD:</b> valueE</li>
+                    </ul>
+                </li>
+                <li><b>keyF:</b>
+                    <ul>
+                        <li>1</li>
+                        <li>2</li>
+                    </ul>
+                </li>
+            </ul>
+            """,
+        )

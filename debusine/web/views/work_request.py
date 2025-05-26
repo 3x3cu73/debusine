@@ -10,6 +10,7 @@
 """debusine WorkRequest view."""
 import abc
 import functools
+from datetime import timedelta
 from typing import Any, cast
 
 from django.contrib import messages
@@ -17,6 +18,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.template.defaultfilters import filesizeformat
+from django.utils.duration import duration_string
 from django.views.generic.base import View
 from rest_framework import status
 
@@ -31,7 +34,7 @@ from debusine.db.models.work_requests import (
 )
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import OutputData, TaskTypes
 from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
@@ -46,7 +49,7 @@ from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import WorkRequestTable
-from debusine.web.views.view_utils import format_yaml
+from debusine.web.views.view_utils import format_json, format_yaml
 
 
 class WorkRequestObjectMixin(WorkspaceView):
@@ -213,7 +216,75 @@ class WorkRequestDetailView(
         else:
             context["task_data_configured"] = False
 
+        context["work_request_output_data"] = self._format_output_data(
+            self.object.output_data
+        )
+        context["work_request_event_reactions_json"] = format_json(
+            self.object.event_reactions_json
+        )
+        context["work_request_output_data_json"] = format_json(
+            self.object.output_data_json
+        )
+        context["work_request_workflow_data_json"] = format_json(
+            self.object.workflow_data_json
+        )
+
+        context["work_requests_dependencies"] = WorkRequestTable(
+            self.request, self.object.dependencies.all(), prefix="dependencies"
+        ).get_paginator(per_page=10)
+        context["work_requests_dependents"] = WorkRequestTable(
+            self.request,
+            self.object.reverse_dependencies.all(),
+            prefix="dependents",
+        ).get_paginator(per_page=10)
+
         return context
+
+    @staticmethod
+    def _format_output_data(
+        output_data: OutputData | None,
+    ) -> dict[str, Any]:
+        """
+        Format OutputData into a dictionary with human-readable values.
+
+        - Memory and disk sizes are formatted as MB/GB.
+        - Durations are shown in hours, minutes, and seconds.
+        """
+        if output_data is None:
+            return {}
+
+        runtime_statistics = {}
+
+        if output_data.runtime_statistics is not None:
+            for key, value in output_data.runtime_statistics:
+                if (
+                    key
+                    in (
+                        "memory",
+                        "available_memory",
+                        "disk_space",
+                        "available_disk_space",
+                    )
+                    and value is not None
+                ):
+                    value = filesizeformat(value)
+
+                if key in ("duration", "cpu_time") and value is not None:
+                    value = duration_string(timedelta(seconds=value))
+
+                key = key.replace("_", " ").capitalize().replace("Cpu ", "CPU ")
+
+                runtime_statistics[key] = value
+
+        errors = []
+        if output_data.errors is not None:
+            for error in output_data.errors:
+                errors.append({"message": error.message, "code": error.code})
+
+        return {
+            "Runtime statistics": runtime_statistics,
+            "Errors": errors,
+        }
 
 
 class WorkRequestPlugin(abc.ABC):

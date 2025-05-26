@@ -225,3 +225,15 @@ def icon(name: str) -> str:
 def sorted_(value: Any) -> Any:
     """Sort a sequence of values."""
     return sorted(value)
+
+
+@register.filter
+def is_list_like(value: Any) -> bool:
+    """Check if a value is list-like."""
+    return isinstance(value, (list, tuple))
+
+
+@register.filter
+def is_dict_like(value: Any) -> bool:
+    """Check if a value is dict-like."""
+    return isinstance(value, dict)

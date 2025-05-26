@@ -37,6 +37,22 @@
                     role="tab"
                     aria-controls="nav-work_request"
                     aria-selected="false">Output</button>
+            <button class="nav-link"
+                    id="nav-dependencies-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#nav-dependencies"
+                    type="button"
+                    role="tab"
+                    aria-controls="nav-dependencies"
+                    aria-selected="false">Dependencies</button>
+            <button class="nav-link"
+                    id="nav-internals-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#nav-internals"
+                    type="button"
+                    role="tab"
+                    aria-controls="nav-internals"
+                    aria-selected="false">Internals</button>
         </div>
     </nav>
     <div class="tab-content" id="nav-content">
@@ -53,24 +69,11 @@
              aria-labelledby="nav-work_request-tab"
              tabindex="0">
             <h2>Input artifacts</h2>
-            <table id="input-artifacts" class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if input_artifacts %}
-                        {% include "web/_artifact-list.html" with artifacts=input_artifacts only %}
-                    {% else %}
-                        <tr>
-                            <td colspan="3">No input artifacts</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+            {% if not input_artifacts %}
+                <p id="no-input-artifacts">No input artifacts.</p>
+            {% else %}
+                {% include "web/_artifact-table.html" with table_id="input-artifacts" artifacts=input_artifacts only %}
+            {% endif %}
             {% if work_request.is_workflow or work_request.is_part_of_workflow %}
                 <h2>Workflow information</h2>
                 <ul>
@@ -147,41 +150,6 @@
                     {% endfor %}
                 </ul>
             {% endif %}
-            <h2>Metadata</h2>
-            <div id="metadata" class="card mb-2">
-                {% if task_data_configured %}
-                    <div class="card-header">
-                        <ul class="nav nav-tabs card-header-tabs">
-                            <li class="nav-item">
-                                <a class="nav-link active"
-                                   id="tab_task_data_configured"
-                                   data-bs-toggle="tab"
-                                   data-bs-target="#task_data_configured"
-                                   aria-current="true"
-                                   href="#">Configured metadata</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link"
-                                   id="tab_task_data_original"
-                                   data-bs-toggle="tab"
-                                   data-bs-target="#task_data_original"
-                                   href="#">Original metadata</a>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="card-body text-white bg-dark tab-content">
-                        <div class="tab-pane active"
-                             id="task_data_configured"
-                             aria-labelledby="tab_task_data_configured">{{ task_data }}</div>
-                        <div class="tab-pane"
-                             id="task_data_original"
-                             aria-labelledby="tab_task_data_original">{{ task_data_original }}</div>
-                    </div>
-                {% else %}
-                    <div class="card-header">Metadata</div>
-                    <div class="card-body text-white bg-dark">{{ task_data }}</div>
-                {% endif %}
-            </div>
         </div>
         <div class="tab-pane"
              id="nav-output"
@@ -189,24 +157,59 @@
              aria-labelledby="nav-output-tab"
              tabindex="0">
             <h2>Output artifacts</h2>
-            <table id="output-artifacts" class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if built_artifacts %}
-                        {% include "web/_artifact-list.html" with artifacts=built_artifacts only %}
-                    {% else %}
-                        <tr>
-                            <td colspan="3">No artifacts produced</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+            {% if not built_artifacts %}
+                <p id="no-output-artifacts">No artifacts produced.</p>
+            {% else %}
+                {% include "web/_artifact-table.html" with table_id="output-artifacts" artifacts=built_artifacts only %}
+            {% endif %}
+            <h2>Output data</h2>
+            {% if work_request_output_data %}
+                {% include "web/_dict_to_ul.html" with dict=work_request_output_data only %}
+            {% else %}
+                <p>No output data.</p>
+            {% endif %}
+        </div>
+        <div class="tab-pane fade"
+             id="nav-dependencies"
+             role="tabpanel"
+             aria-labelledby="nav-dependencies-tab"
+             tabindex="0">
+            <h2>Dependencies</h2>
+            {% if work_requests_dependencies %}
+                <p>Work requests that must be completed before this one can run.</p>
+                {% widget work_requests_dependencies %}
+            {% else %}
+                <p>This work request does not depend on any other one.</p>
+            {% endif %}
+            <h2>Dependents</h2>
+            {% if work_requests_dependents %}
+                <p>Work requests that require this one to complete successfully before they can run.</p>
+                {% widget work_requests_dependents %}
+            {% else %}
+                <p>This work request is not required by any other one.</p>
+            {% endif %}
+        </div>
+        <div class="tab-pane fade"
+             id="nav-internals"
+             role="tabpanel"
+             aria-labelledby="nav-internals-tab"
+             tabindex="0">
+            <h2>Metadata</h2>
+            {% include "web/_work_request-metadata.html" with task_data=task_data task_data_original=task_data_original task_data_configured=task_data_configured id_suffix="internals" only %}
+            <h2>Event reactions</h2>
+            <div class="card mb-2">
+                <div id="internals-event_reactions_json"
+                     class="card-body text-white bg-dark">{{ work_request_event_reactions_json }}</div>
+            </div>
+            <h2>Output data</h2>
+            <div class="card mb-2">
+                <div id="internals-output_data_json" class="card-body text-white bg-dark">{{ work_request_output_data_json }}</div>
+            </div>
+            <h2>Workflow data</h2>
+            <div class="card mb-2">
+                <div id="internals-workflow_data_json"
+                     class="card-body text-white bg-dark">{{ work_request_workflow_data_json }}</div>
+            </div>
         </div>
     </div>
 {% endblock %}
