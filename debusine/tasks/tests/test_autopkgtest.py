@@ -37,11 +37,7 @@ from debusine.artifacts.models import (
     DebianUpload,
 )
 from debusine.client.debusine import Debusine
-from debusine.client.models import (
-    ArtifactResponse,
-    FileResponse,
-    FilesResponseType,
-)
+from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.models import (
@@ -58,7 +54,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_system_tarball_data
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
 class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
@@ -1044,7 +1043,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
         workspace = "Testing"
-        debusine_mock.download_artifact.return_value = ArtifactResponse(
+        debusine_mock.download_artifact.return_value = create_artifact_response(
             id=10,
             workspace=workspace,
             category="Test",
@@ -1080,7 +1079,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         data_input = self.task.data.input
 
-        debusine_mock.download_artifact.return_value = ArtifactResponse(
+        debusine_mock.download_artifact.return_value = create_artifact_response(
             id=10,
             workspace=workspace,
             category="Test",

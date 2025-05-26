@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Literal, NoReturn
 from unittest import mock
 from unittest.mock import MagicMock
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import responses
 import yaml
@@ -57,6 +58,7 @@ from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
     create_file_response,
+    create_remote_artifact,
     create_work_request_response,
     create_workflow_template_response,
 )
@@ -197,6 +199,13 @@ class BaseCliTests(TestCase):
         self.addCleanup(patcher.stop)
 
         return mocked
+
+    def get_base_url(self, server_name: str) -> str:
+        """Return the base web URL for a given server."""
+        split_server = urlsplit(self.servers[server_name]["api-url"])
+        return urlunsplit(
+            (split_server.scheme, split_server.netloc, "", "", "")
+        )
 
 
 class CliTests(BaseCliTests):
@@ -505,14 +514,18 @@ class CliCreateArtifactTests(BaseCliTests):
         """
         mocked_create_artifact.assert_called_once()
 
-        server_url = self.servers[self.default_server]["api-url"]
+        base_url = self.get_base_url(self.default_server)
+        scope = self.servers[self.default_server]["scope"]
+        artifact_url = urljoin(
+            base_url,
+            f"{quote(scope)}/{quote(expected_workspace)}/"
+            f"artifact/{expected_artifact_id}/",
+        )
 
         expected = yaml.safe_dump(
             {
                 "result": "success",
-                "message": f"New artifact created in {server_url} "
-                f"in workspace {expected_workspace} "
-                f"with id {expected_artifact_id}.",
+                "message": f"New artifact created: {artifact_url}",
                 "artifact_id": expected_artifact_id,
                 "files_to_upload": expected_files_to_upload_count,
                 "expire_at": expected_expire_at,
@@ -658,6 +671,8 @@ class CliCreateArtifactTests(BaseCliTests):
             paths_in_artifact_to_file_models[artifact_path] = local_file_path
 
         create_artifact_return_value = create_artifact_response(
+            base_url=self.get_base_url(self.default_server),
+            scope=self.servers[self.default_server]["scope"],
             id=artifact_id,
             workspace=workspace,
             files_to_upload=list(paths_in_artifact_to_file_models.keys()),
@@ -743,6 +758,8 @@ class CliCreateArtifactTests(BaseCliTests):
 
         workspace = "workspace"
         create_artifact_return_value = create_artifact_response(
+            base_url=self.get_base_url(self.default_server),
+            scope=self.servers[self.default_server]["scope"],
             id=2,
             workspace=workspace,
             files_to_upload=list(map(lambda p: p.name, files_to_upload)),
@@ -765,6 +782,8 @@ class CliCreateArtifactTests(BaseCliTests):
         data: dict[str, Any] = {}
 
         create_artifact_return_value = create_artifact_response(
+            base_url=self.get_base_url(self.default_server),
+            scope=self.servers[self.default_server]["scope"],
             id=artifact_id,
             workspace=workspace,
         )
@@ -837,6 +856,8 @@ class CliCreateArtifactTests(BaseCliTests):
         files_to_upload: list[str] = []
 
         create_artifact_return_value = create_artifact_response(
+            base_url=self.get_base_url(self.default_server),
+            scope=self.servers[self.default_server]["scope"],
             id=artifact_id,
             workspace=expected_workspace,
             files_to_upload=files_to_upload,
@@ -991,7 +1012,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         id_counter = count(10)
 
         def upload_artifact(
-            self: Debusine,
+            _self: Debusine,
             local_artifact: LocalArtifact[Any],  # noqa: U100
             *,
             workspace: str | None,  # noqa: U100
@@ -999,7 +1020,13 @@ class CliImportDebianArtifactTests(BaseCliTests):
         ) -> RemoteArtifact:
             if workspace is None:  # pragma: no cover
                 workspace = "System"
-            return RemoteArtifact(id=next(id_counter), workspace=workspace)
+            artifact_id = next(id_counter)
+            return create_remote_artifact(
+                base_url=self.get_base_url(self.default_server),
+                scope=self.servers[self.default_server]["scope"],
+                id=artifact_id,
+                workspace=workspace,
+            )
 
         mocked_upload_artifact.side_effect = upload_artifact
 
@@ -1047,14 +1074,15 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """
         self.assertEqual(mocked_upload_artifact.call_count, expected_artifacts)
 
-        server_url = self.servers[self.default_server]["api-url"]
+        base_url = self.get_base_url(self.default_server)
+        scope = self.servers[self.default_server]["scope"]
+        artifact_url = urljoin(
+            base_url, f"{quote(scope)}/{quote(expected_workspace)}/artifact/10/"
+        )
 
         expected = {
             "result": "success",
-            "message": (
-                f"New artifact created in {server_url} in workspace "
-                f"{expected_workspace} with id 10."
-            ),
+            "message": f"New artifact created: {artifact_url}",
             "artifact_id": 10,
         }
         if extended_artifacts:
@@ -1862,16 +1890,20 @@ class CliCreateWorkRequestTests(BaseCliTests):
         """
         stderr, stdout = self.capture_output(cli.execute)
 
+        base_url = self.get_base_url(self.default_server)
+        scope = self.servers[self.default_server]["scope"]
+        workspace = work_request_request.workspace or "Testing"
         work_request_id = mocked_post_work_request.return_value.id
+        work_request_url = urljoin(
+            base_url,
+            f"{quote(scope)}/{quote(workspace)}/"
+            f"work-request/{work_request_id}/",
+        )
 
         expected = yaml.safe_dump(
             {
                 'result': 'success',
-                'message': (
-                    'Work request registered on '
-                    'https://debusine.debian.org/api with id '
-                    f'{work_request_id}.'
-                ),
+                'message': f'Work request registered: {work_request_url}',
                 'work_request_id': work_request_id,
             },
             sort_keys=False,
@@ -1913,7 +1945,9 @@ class CliCreateWorkRequestTests(BaseCliTests):
             "package": "http://..../package_1.2-3.dsc",
         }
         mocked_post_work_request.return_value = create_work_request_response(
-            id=work_request_id
+            base_url=self.get_base_url(self.default_server),
+            scope=self.servers[self.default_server]["scope"],
+            id=work_request_id,
         )
 
         serialized_data = yaml.safe_dump(data)
@@ -2124,6 +2158,11 @@ class CliWorkRequestListTests(BaseCliTests):
                 "results": [
                     {
                         "id": work_request_response.id,
+                        "url": (
+                            f"https://example.com/debusine/"
+                            f"{quote(work_request_response.workspace)}/"
+                            f"work-request/{work_request_response.id}/"
+                        ),
                         "created_at": work_request_response.created_at,
                         "started_at": work_request_response.started_at,
                         "completed_at": work_request_response.completed_at,
@@ -2216,6 +2255,11 @@ class CliWorkRequestStatusTests(BaseCliTests):
         expected = yaml.safe_dump(
             {
                 'id': work_request_response.id,
+                "url": (
+                    f"https://example.com/debusine/"
+                    f"{quote(work_request_response.workspace)}/"
+                    f"work-request/{work_request_response.id}/"
+                ),
                 'created_at': work_request_response.created_at,
                 'started_at': work_request_response.started_at,
                 'completed_at': work_request_response.completed_at,
@@ -2283,7 +2327,9 @@ class CliProvideSignatureTests(BaseCliTests):
                 for path in (tar, dsc, buildinfo, changes)
             },
         )
-        remote_signed_artifact = RemoteArtifact(id=3, workspace="Testing")
+        remote_signed_artifact = create_remote_artifact(
+            id=3, workspace="Testing"
+        )
         args = ["provide-signature", "1"]
         if extra_args:
             args.extend(["--", *extra_args])
@@ -2432,15 +2478,24 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         """
         stderr, stdout = self.capture_output(cli.execute)
 
+        base_url = self.get_base_url(self.default_server)
+        scope = self.servers[self.default_server]["scope"]
+        workspace = workflow_template_request.workspace or "Testing"
         workflow_template_id = mocked_workflow_template_create.return_value.id
+        workflow_template_name = (
+            mocked_workflow_template_create.return_value.name
+        )
+        workflow_template_url = urljoin(
+            base_url,
+            f"{quote(scope)}/{quote(workspace)}/"
+            f"workflow-template/{quote(workflow_template_name)}/",
+        )
 
         expected = yaml.safe_dump(
             {
                 "result": "success",
                 "message": (
-                    f"Workflow template registered on "
-                    f"https://debusine.debian.org/api with id "
-                    f"{workflow_template_id}."
+                    f"Workflow template registered: {workflow_template_url}"
                 ),
                 "workflow_template_id": workflow_template_id,
             },
@@ -2506,7 +2561,9 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
             "workflow_template_create",
             autospec=True,
             return_value=create_workflow_template_response(
-                id=workflow_template_id
+                base_url=self.get_base_url(self.default_server),
+                scope=self.servers[self.default_server]["scope"],
+                id=workflow_template_id,
             ),
         ) as mocked_workflow_template_create:
             self.assert_create_workflow_template(
@@ -2636,15 +2693,19 @@ class CliCreateWorkflowTests(BaseCliTests):
         """
         stderr, stdout = self.capture_output(cli.execute)
 
+        base_url = self.get_base_url(self.default_server)
+        scope = self.servers[self.default_server]["scope"]
+        workspace = workflow_request.workspace or "Testing"
         workflow_id = mocked_workflow_create.return_value.id
+        workflow_url = urljoin(
+            base_url,
+            f"{quote(scope)}/{quote(workspace)}/work-request/{workflow_id}/",
+        )
 
         expected = yaml.safe_dump(
             {
                 "result": "success",
-                "message": (
-                    f"Workflow created on https://debusine.debian.org/api "
-                    f"with id {workflow_id}."
-                ),
+                "message": f"Workflow created: {workflow_url}",
                 "workflow_id": workflow_id,
             },
             sort_keys=False,
@@ -2702,7 +2763,11 @@ class CliCreateWorkflowTests(BaseCliTests):
             Debusine,
             "workflow_create",
             autospec=True,
-            return_value=create_work_request_response(id=workflow_id),
+            return_value=create_work_request_response(
+                base_url=self.get_base_url(self.default_server),
+                scope=self.servers[self.default_server]["scope"],
+                id=workflow_id,
+            ),
         ) as mocked_workflow_create:
             self.assert_create_workflow(
                 cli,

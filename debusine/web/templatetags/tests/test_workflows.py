@@ -10,7 +10,6 @@
 """Tests for workflows."""
 
 from debusine.db.models import WorkRequest
-from debusine.server.tasks.tests.helpers import TestBaseWaitTask
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 from debusine.web.templatetags.workflows import workflow_runtime_status_small
@@ -62,6 +61,11 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
 
     def test_runtime_status_is_needs_input(self) -> None:
         """Test workflow runtime status is needs input."""
+        # Import this late, since its dependencies (such as lxml) may not be
+        # available when Django tries to import everything under
+        # templatetags.
+        from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+
         self.workflow.status = WorkRequest.Statuses.RUNNING
         self.workflow.workflow_runtime_status = (
             WorkRequest.RuntimeStatuses.NEEDS_INPUT

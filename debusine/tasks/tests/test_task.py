@@ -36,7 +36,6 @@ except ImportError:
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
     BaseExternalTask,
     BaseTask,
@@ -72,6 +71,7 @@ from debusine.tasks.tests.helper_mixin import (
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
+    create_artifact_response,
     create_system_tarball_data,
     preserve_task_registry,
 )
@@ -844,7 +844,7 @@ class BaseExternalTaskTests(TestCase):
 
         self.task.work_request_id = 1
         self.task.debusine = mock.create_autospec(spec=Debusine)
-        artifact_response = ArtifactResponse(
+        artifact_response = create_artifact_response(
             workspace=artifact_workspace,
             id=5,
             category=ArtifactCategory.TEST,

@@ -51,6 +51,7 @@ from debusine.tasks.server import (
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
+from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
@@ -380,7 +381,7 @@ class ExternalTaskHelperMixin(
 
     def fake_system_tarball_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:system-tarball."""
-        return ArtifactResponse(
+        return create_artifact_response(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -419,7 +420,7 @@ class ExternalTaskHelperMixin(
 
     def fake_system_image_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:system-image."""
-        return ArtifactResponse(
+        return create_artifact_response(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_IMAGE,
@@ -462,7 +463,7 @@ class ExternalTaskHelperMixin(
 
     def fake_debian_source_package_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:source-package."""
-        return ArtifactResponse(
+        return create_artifact_response(
             id=6,
             workspace="Testing",
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -500,7 +501,7 @@ class ExternalTaskHelperMixin(
 
     def fake_debian_binary_package_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:binary-package."""
-        return ArtifactResponse(
+        return create_artifact_response(
             id=7,
             workspace="Testing",
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -550,7 +551,7 @@ class ExternalTaskHelperMixin(
                 "{source_package_name}_1.0-1.debian.tar.xz",
                 "{source_package_name}_1.0-1.dsc",
             ]
-        return ArtifactResponse(
+        return create_artifact_response(
             id=8,
             workspace="Testing",
             category=ArtifactCategory.UPLOAD,

@@ -57,6 +57,7 @@ class WorkRequestResponse(StrictBaseModel):
     """Server return a WorkRequest to the client."""
 
     id: int
+    url: str
     created_at: datetime
     started_at: datetime | None = None
     completed_at: datetime | None = None
@@ -110,6 +111,8 @@ class WorkflowTemplateResponse(StrictBaseModel):
     """Server returns a WorkflowTemplate to the server."""
 
     id: int
+    url: str
+    name: str
     task_name: str
     workspace: str
     task_data: dict[str, Any]
@@ -188,6 +191,7 @@ class ArtifactResponse(StrictBaseModel):
     """Declare an ArtifactResponse: server sends it to the client."""
 
     id: int
+    url: str
     workspace: str
     category: str
     created_at: datetime
@@ -202,6 +206,7 @@ class RemoteArtifact(StrictBaseModel):
     """Declare RemoteArtifact."""
 
     id: int
+    url: str
     workspace: str
 
 
@@ -224,7 +229,8 @@ class AssetResponse(StrictBaseModel):
     workspace: str
 
     @pydantic.root_validator
-    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:  # noqa: U100
+    @classmethod
+    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:
         """Parse data using the correct data model."""
         if isinstance(values.get("data"), dict):
             category = values.get("category")

@@ -35,10 +35,8 @@ from debusine.artifacts.models import (
     EmptyArtifactData,
 )
 from debusine.client.models import (
-    ArtifactResponse,
     FileResponse,
     FilesResponseType,
-    RemoteArtifact,
     StrMaxLength255,
 )
 from debusine.tasks import Lintian, TaskConfigError
@@ -55,7 +53,11 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_system_tarball_data
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_remote_artifact,
+    create_system_tarball_data,
+)
 
 
 class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
@@ -1403,9 +1405,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         workspace_name = "testing"
 
         uploaded_artifacts = [
-            RemoteArtifact(id=10, workspace=workspace_name),
-            RemoteArtifact(id=11, workspace=workspace_name),
-            RemoteArtifact(id=12, workspace=workspace_name),
+            create_remote_artifact(id=10, workspace=workspace_name),
+            create_remote_artifact(id=11, workspace=workspace_name),
+            create_remote_artifact(id=12, workspace=workspace_name),
         ]
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
@@ -1604,7 +1606,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             filename = f"pkg-{artifact_id}_amd64.deb"
 
             artifact_responses.append(
-                ArtifactResponse(
+                create_artifact_response(
                     id=artifact_id,
                     workspace=workspace,
                     category="Test",
