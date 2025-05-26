@@ -147,19 +147,52 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             W: hello source: package-uses-deprecated-debhelper-compat-version 9
             N:
             W: package-uses-deprecated-debhelper-compat-version
+            N:
+            N: The debhelper compatibility version used by this package...
+            N:
+            N: The compatibility version can be set...
+            N:
+            W: hello source: national-encoding debian/po/sv.po
+            N:
+            W: national-encoding
+            N:
+            N: A file is not valid UTF-8.
+            N:
+            N: Debian has used UTF-8 for many years...
             """
+        )
+        explanation_1 = textwrap.dedent(
+            """\
+            The debhelper compatibility version used by this package...
+
+            The compatibility version can be set..."""
+        )
+        explanation_2 = textwrap.dedent(
+            """\
+            A file is not valid UTF-8.
+
+            Debian has used UTF-8 for many years..."""
         )
 
         expected = [
             {
                 "comment": "",
-                "explanation": "",
+                "explanation": explanation_1,
                 "note": "9",
                 "package": "hello source",
                 "pointer": "",
                 "severity": "warning",
                 "tag": "package-uses-deprecated-debhelper-compat-version",
-            }
+            },
+            {
+                "comment": "",
+                "explanation": explanation_2,
+                "note": "debian/po/sv.po",
+                "package": "hello source",
+                "pointer": "",
+                "severity": "warning",
+                "tag": "national-encoding",
+            },
         ]
 
         self.assert_parse_output(output, expected)
