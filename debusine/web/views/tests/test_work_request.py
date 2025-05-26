@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
-
+import json
 import textwrap
 from collections.abc import Iterable
 from datetime import timedelta
@@ -30,6 +30,7 @@ from lxml import etree, html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
+from debusine.artifacts.models import RuntimeStatistics
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -117,17 +118,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         table = tree.xpath(f"//table[@id='{table_id}']")[0]
         tbody = table.tbody[0]
 
-        if not artifacts:
-            tr = tbody.tr[0]
-            if table_id == "input-artifacts":
-                self.assertTextContentEqual(tr, "No input artifacts")
-            elif table_id == "output-artifacts":
-                self.assertTextContentEqual(tr, "No artifacts produced")
-            else:
-                raise NotImplementedError()
-
-            return
-
         for tr, artifact in zip_longest(tbody.tr, artifacts):
             with self.subTest(str(artifact)):
                 self.assertTextContentEqual(
@@ -145,29 +135,33 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 else:
                     self.assertTextContentEqual(tr.td[1], label)
 
-    def assertHasMetadata(self, tree: lxml.objectify.ObjectifiedElement) -> Any:
+    def assertHasMetadata(
+        self, tree: lxml.objectify.ObjectifiedElement, *, id_suffix: str
+    ) -> Any:
         """Ensure that metadata is shown in the page, and return it parsed."""
-        metadata = self.assertHasElement(tree, "//div[@id='metadata']")
+        metadata = self.assertHasElement(
+            tree, f"//div[@id='metadata-{id_suffix}']"
+        )
         if metadata.xpath("div/ul"):
             # Orig/configured
             return (
                 yaml.safe_load(
                     "".join(
-                        metadata.xpath("//div[@id='task_data_configured']")[
-                            0
-                        ].itertext()
+                        metadata.xpath(
+                            f"//div[@id='task_data_configured-{id_suffix}']"
+                        )[0].itertext()
                     )
                 ),
                 yaml.safe_load(
                     "".join(
-                        metadata.xpath("//div[@id='task_data_original']")[
-                            0
-                        ].itertext()
+                        metadata.xpath(
+                            f"//div[@id='task_data_original-{id_suffix}']"
+                        )[0].itertext()
                     )
                 ),
             )
         else:
-            return yaml.safe_load("".join(metadata.div[1].itertext()))
+            return yaml.safe_load("".join(metadata.div[0].itertext()))
 
     def test_get_title(self) -> None:
         """Test get_title method."""
@@ -222,10 +216,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             response, "<h2>Workflow information</h2>", html=True
         )
 
-        metadata = self.assertHasMetadata(tree)
-        self.assertEqual(metadata["host_architecture"], "amd64")
-        self.assertNotIn("task_data_original", response.context)
+        self.assertNotIn("task_data_original-work_request", response.context)
         self.assertFalse(response.context["task_data_configured"])
+
+        self.assertHasMetadata(tree, id_suffix="internals")
 
     def test_get_work_request_no_input_output_artifacts(self) -> None:
         work_request = self.playground.create_work_request()
@@ -233,8 +227,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        self.assertArtifacts(tree, "input-artifacts", [])
-        self.assertArtifacts(tree, "output-artifacts", [])
+        self.assertTextContentEqual(
+            self.assertHasElement(tree, "//p[@id='no-input-artifacts']"),
+            "No input artifacts.",
+        )
+        self.assertTextContentEqual(
+            self.assertHasElement(tree, "//p[@id='no-output-artifacts']"),
+            "No artifacts produced.",
+        )
 
     def test_get_configured_work_request(self) -> None:
         """View detail return work request information."""
@@ -249,7 +249,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertIn("task_data_original", response.context)
         self.assertTrue(response.context["task_data_configured"])
-        configured, orig = self.assertHasMetadata(tree)
+        configured, orig = self.assertHasMetadata(tree, id_suffix="internals")
+        self.assertEqual(configured["host_architecture"], "arm64")
+        self.assertEqual(orig["host_architecture"], "amd64")
+
+        configured, orig = self.assertHasMetadata(tree, id_suffix="internals")
         self.assertEqual(configured["host_architecture"], "arm64")
         self.assertEqual(orig["host_architecture"], "amd64")
 
@@ -512,10 +516,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
-        card = tree.xpath("//div[@id='metadata']")[0]
+        card = tree.xpath("//div[@id='metadata-internals']")[0]
 
         self.assertTextContentEqual(
-            card.div[1],
+            card.div[0],
             """\
             bootstrap_options:
               architecture: amd64
@@ -796,6 +800,138 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertEqual(tree.xpath("//div[@id='requires-signature']"), [])
+
+    def test_internals_event_reactions_json(self) -> None:
+        """Assert event_reactions_json card in "Internals" tab."""
+        self.work_request.event_reactions_json = {"a": "b"}
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        event_reactions_json = self.get_div_text(
+            tree, "internals-event_reactions_json"
+        )
+        self.assertEqual(
+            json.loads(event_reactions_json),
+            self.work_request.event_reactions_json,
+        )
+
+    def test_internals_output_data(self) -> None:
+        """Assert output_data_field" in "Internals" tab with data."""
+        self.work_request.output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        output_data = self.get_div_text(tree, "internals-output_data_json")
+
+        self.assertEqual(
+            json.loads(output_data)["runtime_statistics"]["duration"], 10
+        )
+
+    def test_internals_workflow_data(self) -> None:
+        """Assert "workflow_data" in "Internals" tab with data."""
+        workflow = self.playground.create_workflow()
+        workflow.workflow_data = WorkRequestWorkflowData(
+            step="test", display_name="test"
+        )
+        workflow.save()
+
+        response = self.client.get(workflow.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        workflow_json = self.get_div_text(tree, "internals-workflow_data_json")
+
+        self.assertEqual(
+            json.loads(workflow_json),
+            workflow.workflow_data_json,
+        )
+
+    def get_div_text(
+        self, tree: lxml.objectify.ObjectifiedElement, card_id: str
+    ) -> str:
+        """Return the normalized text contents of a div."""
+        return self.get_node_text_normalized(
+            self.assertHasElement(tree, f"//div[@id='{card_id}']")
+        )
+
+    def test_format_output_data_empty(self) -> None:
+        output_data = OutputData()
+
+        self.assertEqual(
+            WorkRequestDetailView._format_output_data(output_data),
+            {"Runtime statistics": {}, "Errors": []},
+        )
+
+    def test_format_output_data_none(self) -> None:
+        self.assertEqual(WorkRequestDetailView._format_output_data(None), {})
+
+    def test_format_output_data_to_dict(self) -> None:
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(
+                disk_space=11 * 1024 * 1024, duration=7400, cpu_time=2000
+            ),
+            errors=[OutputDataError(message="File not found", code="ENOENT")],
+        )
+
+        self.assertEqual(
+            WorkRequestDetailView._format_output_data(output_data),
+            {
+                "Errors": [{"code": "ENOENT", "message": "File not found"}],
+                "Runtime statistics": {
+                    "Available disk space": None,
+                    "Available memory": None,
+                    "CPU count": None,
+                    "CPU time": "00:33:20",
+                    "Disk space": "11.0\xa0MB",
+                    "Duration": "02:03:20",
+                    "Memory": None,
+                },
+            },
+        )
+
+    def test_dependencies_empty(self) -> None:
+        """Test when there are no dependencies."""
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        self.assertHasElement(
+            tree,
+            "//p[normalize-space(text()) = 'This work request does "
+            "not depend on any other one.']",
+        )
+        self.assertHasElement(
+            tree,
+            "//p[normalize-space(text()) = 'This work request is "
+            "not required by any other one.']",
+        )
+
+    def test_dependencies_tab_dependencies(self) -> None:
+        dependency = self.playground.create_work_request()
+        self.work_request.dependencies.add(dependency)
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        table = self.assertHasElement(
+            tree, "//table[@id='dependencies-work_request-list']"
+        )
+        self.assertWorkRequestRow(table.tbody.tr[0], dependency)
+
+    def test_dependencies_tab_dependents(self) -> None:
+        dependent = self.playground.create_work_request()
+        dependent.dependencies.add(self.work_request)
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        table = self.assertHasElement(
+            tree, "//table[@id='dependents-work_request-list']"
+        )
+        self.assertWorkRequestRow(table.tbody.tr[0], dependent)
 
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
