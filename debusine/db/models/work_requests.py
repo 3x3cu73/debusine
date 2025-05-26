@@ -632,11 +632,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         created_by = context.require_user()
         assert created_by.is_authenticated
 
-        # Lookup the orchestrator
-        workflow_cls = Workflow.from_name(template.task_name)
-
         # Merge user provided data into template data
-        task_data = workflow_cls.build_workflow_data(template.task_data, data)
+        task_data: dict[str, Any] = {}
+        task_data.update(data)
+        task_data.update(template.task_data)
 
         # Build the WorkRequest
         work_request = self.create(
@@ -666,6 +665,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             work_request.save()
 
         if validate:
+            # Lookup the orchestrator
+            workflow_cls = Workflow.from_name(template.task_name)
+
             # Instantiate the orchestrator
             orchestrator = workflow_cls(work_request)
 

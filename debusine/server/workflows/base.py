@@ -110,23 +110,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """Validate WorkflowTemplate data."""
         # By default nothing is enforced
 
-    @classmethod
-    def build_workflow_data(
-        cls, template_data: dict[str, Any], user_data: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Merge template data and user-provided data."""
-        # Data from the template has priority over user-provided.
-        #
-        # By default, merging of lists and dictionaries is not supported: only
-        # toplevel keys are considered, and if a list or a dict exists both in
-        # the user-provided data and in the template, the user-provided version
-        # is ignored.
-        #
-        # Orchestrator subclasses may implement different merging strategies.
-        data = user_data.copy()
-        data.update(template_data)
-        return data
-
     def validate_input(self) -> None:
         """
         Thorough validation of input data.
