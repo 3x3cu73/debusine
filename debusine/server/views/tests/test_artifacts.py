@@ -876,7 +876,6 @@ class ArtifactViewTests(TestCase):
 class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up objects for the tests."""
         self.token: Token | None = self.playground.create_worker_token()
@@ -890,9 +889,12 @@ class UploadFileViewTests(TestCase):
         self.file_hash = self.hash_data(self.file_contents)
 
         self.file = self.playground.create_file(self.file_contents)
-        self.file_in_artifact = FileInArtifact.objects.create(
-            artifact=self.artifact, path=self.path_in_artifact, file=self.file
-        )
+        with context.disable_permission_checks():
+            self.file_in_artifact = FileInArtifact.objects.create(
+                artifact=self.artifact,
+                path=self.path_in_artifact,
+                file=self.file,
+            )
 
     def tearDown(self) -> None:
         """If FileUpload for the file exist: delete it."""

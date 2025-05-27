@@ -807,7 +807,6 @@ class CollectionItemManagerTests(TestCase):
 class CollectionItemTests(TestCase):
     """Tests for CollectionItem class."""
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Create objects for the tests."""
         super().setUp()
@@ -819,9 +818,10 @@ class CollectionItemTests(TestCase):
             category=CollectionCategory.TEST,
             workspace=self.workspace,
         )
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
+        with context.disable_permission_checks():
+            self.user = get_user_model().objects.create_user(
+                username="John", email="john@example.org"
+            )
 
     def test_artifact_collection_item_same_name(self) -> None:
         """Two CollectionItem: same name, category different child_type."""

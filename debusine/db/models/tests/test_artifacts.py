@@ -475,7 +475,6 @@ class FileInArtifactTests(TestCase):
 class FileUploadTests(TestCase):
     """Tests for FileUpload class."""
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up basic objects for the tests."""
         super().setUp()
@@ -624,7 +623,6 @@ class ArtifactRelationTests(TestCase):
 
     scenario = DefaultContext()
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test object."""
         super().setUp()
