@@ -36,6 +36,7 @@ from typing import (
 from unittest import mock
 from unittest.util import safe_repr
 
+import django.template
 import django.test
 import lxml
 import requests
@@ -257,6 +258,29 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         super().setUp()
         self.enterContext(context.local())
         context.reset()
+
+    @contextlib.contextmanager
+    def custom_template(self, path: str | Path) -> Generator[Path]:
+        """
+        Install a custom template, removing it at context manager exit.
+
+        It generates a path pointing to the custom template file, but nothing
+        is written: you can use the path you get to write out the template
+        contents.
+        """
+        path = Path(path)
+        template_path = Path(settings.DEBUSINE_TEMPLATE_DIRECTORY) / path
+        template_path.parent.mkdir(exist_ok=True, parents=True)
+        try:
+            yield template_path
+        finally:
+            template_path.unlink(missing_ok=True)
+
+    def clear_template_cache(self) -> None:
+        """Clear the Django template cache."""
+        for engine in django.template.engines.all():
+            assert hasattr(engine, "engine")
+            engine.engine.template_loaders[0].reset()
 
     @contextlib.contextmanager
     def ephemeral_savepoint(self) -> Generator[Any, None, None]:
