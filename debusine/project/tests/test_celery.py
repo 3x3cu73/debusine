@@ -45,6 +45,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("celery", gethostname())
             ),
+            mock.patch("debusine.project.settings.defaults.test_data_override"),
             # Set a concurrency that's unlikely to be the actual number of
             # CPUs we have.
             start_worker(
@@ -69,6 +70,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("scheduler", gethostname())
             ),
+            mock.patch("debusine.project.settings.defaults.test_data_override"),
             start_worker(
                 app, concurrency=1, perform_ping_check=False
             ) as celery_worker,
@@ -89,6 +91,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("provisioner", gethostname())
             ),
+            mock.patch("debusine.project.settings.defaults.test_data_override"),
             start_worker(
                 app, concurrency=1, perform_ping_check=False
             ) as celery_worker,
