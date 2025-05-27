@@ -32,6 +32,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    FileUpload,
     Group,
     Token,
     WorkRequest,
@@ -574,38 +575,54 @@ class DeleteExpiredArtifactsTests(TestCase):
     @context.disable_permission_checks()
     def test_delete_artifact_all_related_files(self) -> None:
         """_delete_artifact() deletes all the artifact's related models."""
-        path_in_artifact = "README"
+        uploaded_file_name = "README"
+        uploading_file_name = "uploading"
         artifact, _ = self.playground.create_artifact(
-            paths=[path_in_artifact], create_files=True
+            paths=[uploaded_file_name], create_files=True
+        )
+        FileUpload.objects.create(
+            file_in_artifact=FileInArtifact.objects.create(
+                artifact=artifact,
+                path=uploading_file_name,
+                file=self.playground.create_file(),
+                complete=False,
+            ),
+            path="temp_file_uploading",
         )
 
-        # The file was added in the artifact and in the store
-        self.assertEqual(FileInArtifact.objects.all().count(), 1)
+        # Both files were added in the artifact; one was added in the store,
+        # and the other is uploading
+        self.assertEqual(FileInArtifact.objects.all().count(), 2)
         self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(File.objects.all().count(), 1)
+        self.assertEqual(FileUpload.objects.all().count(), 1)
+        self.assertEqual(File.objects.all().count(), 2)
 
-        # Retrieve the store_backend for the file
-        fileobj = File.objects.latest("id")
-        file_in_store = FileInStore.objects.latest("id")
-        store_backend = file_in_store.store.get_backend_object()
+        # Retrieve the store_backend for the uploaded file
+        uploaded_fileobj = File.objects.get(
+            artifact=artifact, fileinartifact__path=uploaded_file_name
+        )
+        store_backend = FileStore.objects.get(
+            files=uploaded_fileobj
+        ).get_backend_object()
 
         # The file exists
-        filepath = store_backend.get_local_path(fileobj)
+        filepath = store_backend.get_local_path(uploaded_fileobj)
         assert filepath is not None
         self.assertTrue(filepath.exists())
 
-        # The Artifact is going to be deleted and the only file with it
+        # The Artifact is going to be deleted and its two files with it
         self.operation.dry_run = False
         self.delete_expired._delete_artifact(artifact)
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
         self.assertEqual(FileInArtifact.objects.all().count(), 0)
+        self.assertEqual(FileUpload.objects.all().count(), 0)
 
         # FileInStore and File are not deleted: they are deleted after
         # the artifact is deleted in a different transaction (done in
         # DeleteExpiredArtifacts.run() )
         self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(File.objects.all().count(), 1)
+        self.assertEqual(File.objects.all().count(), 2)
 
         self.assertTrue(filepath.exists())
 

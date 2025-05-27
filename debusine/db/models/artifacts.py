@@ -108,6 +108,17 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
             )
         )
 
+    # mypy_django_plugin generates an
+    # Artifact@AnnotatedWith[TypedDict({"is_relation_target": Any})] model
+    # subclass for this, but we don't have a way to refer to it here.
+    def annotate_is_relation_target(self) -> "ArtifactQuerySet[Any]":
+        """Annotate artifacts with whether they are the target of a relation."""
+        return self.annotate(
+            is_relation_target=Exists(
+                ArtifactRelation.objects.filter(target=OuterRef("pk"))
+            )
+        )
+
     def not_expired(self, at: datetime) -> "ArtifactQuerySet[Any]":
         """
         Return queryset with artifacts that have not expired.

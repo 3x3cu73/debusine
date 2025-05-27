@@ -286,6 +286,9 @@ class DeleteExpiredArtifacts:
         for file_in_artifact in FileInArtifact.objects.filter(
             artifact=artifact
         ):
+            if hasattr(file_in_artifact, "fileupload"):
+                file_in_artifact.fileupload.delete()
+
             fileobj = file_in_artifact.file
             file_in_artifact.delete()
 

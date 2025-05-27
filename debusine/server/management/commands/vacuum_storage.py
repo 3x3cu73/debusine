@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInStore,
     FileStore,
@@ -521,9 +522,16 @@ class Command(DebusineBaseCommand):
         to_delete = (
             Artifact.objects.filter(created_at__lt=one_day_ago)
             .annotate_complete()
-            .filter(complete=False)
+            .annotate_is_relation_target()
+            .filter(complete=False, is_relation_target=False)
             .prefetch_related("fileinartifact_set")
         )
+
+        # We don't delete artifacts that are the target of a relation, since
+        # that might cause unexpected failures elsewhere.  However, it's
+        # fine to delete incomplete artifacts that have relations targeting
+        # other artifacts.
+        ArtifactRelation.objects.filter(artifact__in=to_delete).delete()
 
         for artifact in to_delete:
             for file_in_artifact in artifact.fileinartifact_set.all():
