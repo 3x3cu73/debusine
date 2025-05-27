@@ -279,14 +279,18 @@ class DeleteExpiredArtifactsTests(TestCase):
         """One artifact, not expired: keep it."""
         artifact, _ = self.playground.create_artifact(expiration_delay=0)
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(), {artifact}
+        )
 
     @context.disable_permission_checks()
     def test_mark_to_keep_artifact_expires_tomorrow(self) -> None:
         """One artifact, not expired (expires tomorrow): keep it."""
         artifact, _ = self.playground.create_artifact(expiration_delay=1)
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(), {artifact}
+        )
 
     @context.disable_permission_checks()
     def test_mark_to_keep_only_artifact_is_expired(self) -> None:
@@ -310,7 +314,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             created_by_user=self.playground.get_default_user(),
         )
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), set())
+        self.assertQuerySetEqual(self.delete_expired._mark_to_keep(), set())
 
     @context.disable_permission_checks()
     def test_mark_to_keep_only_artifact_is_retained(self) -> None:
@@ -333,7 +337,9 @@ class DeleteExpiredArtifactsTests(TestCase):
             created_by_user=self.playground.get_default_user(),
         )
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_1.id})
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(), {artifact_1}
+        )
 
     @context.disable_permission_checks()
     def test_mark_to_keep_artifacts_retained_by_workflow(self) -> None:
@@ -367,13 +373,14 @@ class DeleteExpiredArtifactsTests(TestCase):
                 name=str(status),
             )
 
-        self.assertEqual(
+        self.assertQuerySetEqual(
             self.delete_expired._mark_to_keep(),
             {
-                artifacts[WorkRequest.Statuses.PENDING].id,
-                artifacts[WorkRequest.Statuses.RUNNING].id,
-                artifacts[WorkRequest.Statuses.BLOCKED].id,
+                artifacts[WorkRequest.Statuses.PENDING],
+                artifacts[WorkRequest.Statuses.RUNNING],
+                artifacts[WorkRequest.Statuses.BLOCKED],
             },
+            ordered=False,
         )
 
     @context.disable_permission_checks()
@@ -392,9 +399,10 @@ class DeleteExpiredArtifactsTests(TestCase):
             artifact_not_expired, artifact_expired
         )
 
-        self.assertEqual(
+        self.assertQuerySetEqual(
             self.delete_expired._mark_to_keep(),
-            {artifact_expired.id, artifact_not_expired.id},
+            {artifact_expired, artifact_not_expired},
+            ordered=False,
         )
 
     @context.disable_permission_checks()
@@ -415,7 +423,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             artifact_expired_1, artifact_expired_2
         )
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), set())
+        self.assertQuerySetEqual(self.delete_expired._mark_to_keep(), set())
 
     @context.disable_permission_checks()
     def test_mark_to_keep_no_artifact_all_expired_three(self) -> None:
@@ -433,7 +441,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.playground.create_artifact_relation(artifact_2, artifact_1)
         self.playground.create_artifact_relation(artifact_3, artifact_2)
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), set())
+        self.assertQuerySetEqual(self.delete_expired._mark_to_keep(), set())
 
     @context.disable_permission_checks()
     def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self) -> None:
@@ -449,9 +457,10 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.playground.create_artifact_relation(artifact_2, artifact_1)
         self.playground.create_artifact_relation(artifact_3, artifact_2)
 
-        self.assertEqual(
+        self.assertQuerySetEqual(
             self.delete_expired._mark_to_keep(),
-            {artifact_1.id, artifact_2.id},
+            {artifact_1, artifact_2},
+            ordered=False,
         )
 
     @context.disable_permission_checks()
@@ -468,7 +477,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.playground.create_artifact_relation(artifact_2, artifact_1)
         self.playground.create_artifact_relation(artifact_1, artifact_2)
 
-        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_3.id})
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(), {artifact_3}
+        )
 
     @context.disable_permission_checks()
     def test_mark_to_keep_artifacts_circular_dependency(self) -> None:
@@ -479,9 +490,10 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.playground.create_artifact_relation(artifact_2, artifact_1)
         self.playground.create_artifact_relation(artifact_1, artifact_2)
 
-        self.assertEqual(
+        self.assertQuerySetEqual(
             self.delete_expired._mark_to_keep(),
-            {artifact_1.id, artifact_2.id},
+            {artifact_1, artifact_2},
+            ordered=False,
         )
 
     @context.disable_permission_checks()

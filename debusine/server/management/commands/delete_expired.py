@@ -19,8 +19,9 @@ import django
 from django.core.management import CommandParser
 from django.db import connection, transaction
 from django.db.backends.utils import CursorWrapper
-from django.db.models import ProtectedError, Q, QuerySet
+from django.db.models import F, ProtectedError, Q, QuerySet
 from django.utils import timezone
+from django_cte import CTEQuerySet, With
 
 from debusine.db.models import (
     Artifact,
@@ -206,9 +207,7 @@ class DeleteExpiredArtifacts:
                 CollectionItem.objects.drop_metadata(
                     self.operation.initial_time
                 )
-                artifact_ids = self._mark_to_keep()
-
-                delete_files_from_stores = self._sweep(artifact_ids)
+                delete_files_from_stores = self._sweep(self._mark_to_keep())
 
                 if self.operation.dry_run:
                     transaction.set_rollback(True)
@@ -221,28 +220,41 @@ class DeleteExpiredArtifacts:
         except LockTableFailed as exc:
             self.operation.error(f"{exc}. Try again.\n")  # noqa: G004
 
-    def _mark_to_keep(self) -> set[int]:
+    def _mark_to_keep(self) -> QuerySet[Artifact]:
         """
-        Return artifact ids that must be kept.
+        Return a queryset of artifacts that must be kept.
 
         These artifacts cannot be deleted: are not expired or are expired
         but there is an ArtifactRelation such as
         target=non_expired_artifact, artifact=expired_artifact.
         """
-        marked_to_keep: set[int] = set()
-        visited: set[int] = set()
 
-        not_expired = Artifact.objects.not_expired(self.operation.initial_time)
-        part_of_collection = (
-            Artifact.objects.part_of_collection_with_retains_artifacts()
-        )
-
-        for artifact in not_expired | part_of_collection:
-            self._traverse_and_mark_from_artifact(
-                artifact.id, marked_to_keep, visited
+        def keep_cte(cte: With) -> QuerySet[Artifact, Any]:
+            not_expired = Artifact.objects.not_expired(
+                self.operation.initial_time
             )
+            part_of_collection = (
+                Artifact.objects.part_of_collection_with_retains_artifacts()
+            )
+            recursive = (
+                (not_expired | part_of_collection)
+                .values(keep_id=F("id"))
+                .union(
+                    cte.join(ArtifactRelation, artifact=cte.col.keep_id).values(
+                        keep_id=F("target_id")
+                    )
+                )
+            )
+            assert isinstance(recursive, QuerySet)
+            return recursive
 
-        return marked_to_keep
+        cte = With.recursive(keep_cte)
+        keep = cte.join(
+            CTEQuerySet(Artifact, using=Artifact.objects._db),
+            id=cte.col.keep_id,
+        ).with_cte(cte)
+        assert isinstance(keep, QuerySet)
+        return keep
 
     def _delete_artifact(self, artifact: Artifact) -> set[File]:
         """
@@ -316,9 +328,9 @@ class DeleteExpiredArtifacts:
                             # it might be in another store
                             pass
 
-    def _sweep(self, artifact_ids: set[int]) -> set[File]:
+    def _sweep(self, keep: QuerySet[Artifact]) -> set[File]:
         """
-        Delete artifacts that are not in artifact_ids and its relations.
+        Delete artifacts that are not in ``keep``.
 
         :return: File objects that can potentially be deleted (if not used
           by any other artifact).
@@ -326,36 +338,31 @@ class DeleteExpiredArtifacts:
         delete_files_from_stores = set()
         number_of_artifacts_deleted = 0
         with transaction.atomic():
-            for artifact_expired in Artifact.objects.expired(
-                self.operation.initial_time
-            ).order_by("id"):
-                if (artifact_id := artifact_expired.id) not in artifact_ids:
-                    number_of_artifacts_deleted += 1
-                    files_to_delete = self._delete_artifact(artifact_expired)
-                    delete_files_from_stores.update(files_to_delete)
+            for artifact_expired in (
+                Artifact.objects.expired(self.operation.initial_time)
+                # Conceptually this should just be .exclude(id__in=keep),
+                # but that seems to cause PostgreSQL 15 to use a terrible
+                # plan that takes a very long time.  Pulling all the IDs
+                # into Python is less elegant, but it only takes a few
+                # seconds.
+                # TODO: Retest after upgrading to PostgreSQL 17, since its
+                # release notes suggest that the optimizer may do a better
+                # job here.
+                .exclude(
+                    id__in=set(keep.values_list("id", flat=True))
+                ).order_by("id")
+            ):
+                artifact_id = artifact_expired.id
+                number_of_artifacts_deleted += 1
+                files_to_delete = self._delete_artifact(artifact_expired)
+                delete_files_from_stores.update(files_to_delete)
 
-                    self.operation.verbose(f"Deleted artifact {artifact_id}\n")
+                self.operation.verbose(f"Deleted artifact {artifact_id}\n")
 
         if number_of_artifacts_deleted == 0:
             self.operation.verbose("There were no expired artifacts\n")
 
         return delete_files_from_stores
-
-    def _traverse_and_mark_from_artifact(
-        self, artifact_id: int, marked_to_keep: set[int], visited: set[int]
-    ) -> None:
-        if artifact_id in visited:
-            return
-
-        visited.add(artifact_id)
-        marked_to_keep.add(artifact_id)
-
-        for artifact_targeting in Artifact.objects.filter(
-            targeted_by__artifact_id=artifact_id
-        ):
-            self._traverse_and_mark_from_artifact(
-                artifact_targeting.id, marked_to_keep, visited
-            )
 
 
 class DeleteExpiredWorkRequests:
