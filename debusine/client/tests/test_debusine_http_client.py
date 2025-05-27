@@ -50,6 +50,7 @@ class DebusineHttpClientTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize member variables for the tests."""
+        super().setUp()
         self.api_url = "https://debusine.debian.org/api/1.0"
         self.token = "token-for-server"
 

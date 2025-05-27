@@ -1693,15 +1693,16 @@ class ArtifactRelationsViewTests(TestCase):
 
     scenario = scenarios.DefaultContextAPI()
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize object."""
-        self.artifact = Artifact.objects.create(
-            category="test", workspace=self.scenario.workspace
-        )
-        self.artifact_target = Artifact.objects.create(
-            category="test", workspace=self.scenario.workspace
-        )
+        super().setUp()
+        with context.disable_permission_checks():
+            self.artifact = Artifact.objects.create(
+                category="test", workspace=self.scenario.workspace
+            )
+            self.artifact_target = Artifact.objects.create(
+                category="test", workspace=self.scenario.workspace
+            )
         self.client = APIClient()
 
     @staticmethod

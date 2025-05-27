@@ -810,6 +810,7 @@ class CollectionItemTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Create objects for the tests."""
+        super().setUp()
         self.artifact, _ = self.playground.create_artifact()
 
         self.workspace = self.playground.create_workspace(name="System")

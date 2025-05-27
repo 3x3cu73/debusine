@@ -54,6 +54,7 @@ class IntegrationTaskSbuildTests(
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self._sbuild_changes_file_path: Path | None = None
 
         # If debusine-server or nginx was launched just before the

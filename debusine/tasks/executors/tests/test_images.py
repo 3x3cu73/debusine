@@ -35,6 +35,7 @@ class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
 
     def setUp(self) -> None:
         """Mock the Debusine API for tests."""
+        super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = ImageCache(
             self.debusine_api, ExecutorImageCategory.TARBALL

@@ -269,6 +269,7 @@ class DeleteExpiredArtifactsTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(out=self.out, err=self.err)
@@ -1003,6 +1004,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1099,6 +1101,7 @@ class DeleteExpiredEphemeralGroupsTest(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1186,6 +1189,7 @@ class DeleteExpiredWorkspacesTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1290,6 +1294,7 @@ class DeleteExpiredTokensTest(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(

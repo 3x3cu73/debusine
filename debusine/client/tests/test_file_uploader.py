@@ -60,6 +60,7 @@ class UnexpectedStatusCodeErrorTests(TestCase):
 
     def setUp(self) -> None:
         """Set up object with fake response."""
+        super().setUp()
         mocked_request = mock.create_autospec(spec=requests.models.Request)
         mocked_request.method = "PUT"
         mocked_request.headers = {}
@@ -109,6 +110,7 @@ class FileUploaderTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.url = "https://localhost:8011/1.0/artifact/2/README.md"
         self.token = "21efb7587bd10b8eb2c56b4280b4c4a92a9"
 

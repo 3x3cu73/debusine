@@ -46,6 +46,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         # If debusine-server or nginx was launched just before this test,
         # then debusine-server might not be available yet.  Wait for
         # debusine-server to be reachable if it's not ready.

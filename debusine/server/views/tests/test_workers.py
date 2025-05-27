@@ -581,6 +581,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up common objects."""
+        super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
             'worker-01-lan', self.playground.create_bare_token()
         )

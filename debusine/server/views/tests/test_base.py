@@ -43,6 +43,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
     def setUp(self) -> None:
         """Set up common objects."""
+        super().setUp()
         self.is_token_authenticated = IsTokenAuthenticated()
         self.request = Request(HttpRequest())
 
@@ -77,6 +78,7 @@ class IsTokenUserAuthenticatedTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.is_token_user_authenticated = IsTokenUserAuthenticated()
         self.request = Request(HttpRequest())
 
@@ -123,6 +125,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def setUp(self) -> None:
         """Set up common objects."""
+        super().setUp()
         self.is_worker_authenticated = IsWorkerAuthenticated()
         self.request = Request(HttpRequest())
 
@@ -159,6 +162,7 @@ class IsGetTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.is_get = IsGet()
         self.http_request = Request(HttpRequest())
 

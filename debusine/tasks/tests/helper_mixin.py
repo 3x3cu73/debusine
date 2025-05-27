@@ -19,7 +19,7 @@ from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
 from typing import Any, Generic, Protocol, TypeVar, cast, overload
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 try:
@@ -51,6 +51,7 @@ from debusine.tasks.server import (
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
+from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 

@@ -41,6 +41,7 @@ class IntegrationTaskMmDebstrapTests(
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         # If debusine-server or nginx was launched just before the
         # integration-tests-task-mmdebstrap.py is launched the debusine-server
         # might not be yet available. Let's wait for the debusine-server to be

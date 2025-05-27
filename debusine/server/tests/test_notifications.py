@@ -38,6 +38,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.token = Token.objects.create()
 
     async def test_message_is_not_sent(self) -> None:

@@ -36,6 +36,7 @@ class SbuildValidatorMixinTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.sbuild_validator_mixin = TaskWithSbuildValidatorMixin({})
 
     def test_check_directory_for_consistency_errors_no_errors(self) -> None:

@@ -63,6 +63,7 @@ class RunServerTaskTests(TestCase):
 
     def setUp(self) -> None:
         """Create common objects."""
+        super().setUp()
         self.worker = Worker.objects.get_or_create_celery()
 
     def create_assigned_work_request(self, **kwargs: Any) -> WorkRequest:

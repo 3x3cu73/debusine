@@ -840,6 +840,7 @@ class IncusInstanceTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.instance = IncusInstance("image-name")
 
         run_incus_cmd_patcher = patch(

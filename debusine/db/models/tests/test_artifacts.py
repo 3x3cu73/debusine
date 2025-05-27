@@ -478,6 +478,7 @@ class FileUploadTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up basic objects for the tests."""
+        super().setUp()
         self.file_upload = self.playground.create_file_upload()
         self.artifact = self.file_upload.file_in_artifact.artifact
         self.workspace = self.artifact.workspace
@@ -626,6 +627,7 @@ class ArtifactRelationTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test object."""
+        super().setUp()
         self.artifact_1, _ = self.playground.create_artifact()
         self.artifact_2, _ = self.playground.create_artifact(
             workspace=self.playground.create_workspace(name="other-workspace")
