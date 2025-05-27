@@ -229,13 +229,13 @@ class WorkRequestDetailView(
             self.object.workflow_data_json
         )
 
-        context["work_requests_dependencies"] = WorkRequestTable(
+        context["work_request_dependencies"] = WorkRequestTable(
             self.request, self.object.dependencies.all(), prefix="dependencies"
         ).get_paginator(per_page=10)
-        context["work_requests_dependents"] = WorkRequestTable(
+        context["work_request_reverse_dependencies"] = WorkRequestTable(
             self.request,
             self.object.reverse_dependencies.all(),
-            prefix="dependents",
+            prefix="reverse_dependencies",
         ).get_paginator(per_page=10)
 
         return context

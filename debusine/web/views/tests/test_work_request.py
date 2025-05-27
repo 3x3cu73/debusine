@@ -921,7 +921,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         self.assertWorkRequestRow(table.tbody.tr[0], dependency)
 
-    def test_dependencies_tab_dependents(self) -> None:
+    def test_dependencies_tab_reverse_dependencies(self) -> None:
         dependent = self.playground.create_work_request()
         dependent.dependencies.add(self.work_request)
 
@@ -929,7 +929,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         table = self.assertHasElement(
-            tree, "//table[@id='dependents-work_request-list']"
+            tree, "//table[@id='reverse_dependencies-work_request-list']"
         )
         self.assertWorkRequestRow(table.tbody.tr[0], dependent)
 
