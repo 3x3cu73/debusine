@@ -68,7 +68,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertResponseHTML(response)
         h1 = self.assertHasElement(tree, "//h1")
-        self.assertTextContentEqual(h1, "Welcome to debusine!")
+        self.assertTextContentEqual(h1, "Welcome to Debusine!")
 
         title = self.assertHasElement(tree, "//title")
         self.assertTextContentEqual(title, "Debusine - Homepage")
@@ -204,6 +204,25 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             self.playground.create_work_request()
         with self.assertNumQueries(16):
             self.client.get(reverse("homepage:homepage"))
+
+    def test_homepage_customization(self) -> None:
+        """Homepage extended by templates installed by site admins."""
+        response = self.client.get(reverse("homepage:homepage"))
+        tree = self.assertResponseHTML(response)
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, "Welcome to Debusine!")
+
+        with self.custom_template("web/homepage.html") as template:
+            template.write_text(
+                "{% extends 'web/homepage.html' %}"
+                "{% block introduction %}"
+                "<h1>Welcome to a custom Debusine</h1>"
+                "{% endblock %}"
+            )
+            response = self.client.get(reverse("homepage:homepage"))
+            tree = self.assertResponseHTML(response)
+            h1 = self.assertHasElement(tree, "//h1")
+            self.assertTextContentEqual(h1, "Welcome to a custom Debusine")
 
 
 class AdminTests(TestCase):
