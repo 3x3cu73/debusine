@@ -268,13 +268,18 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         is written: you can use the path you get to write out the template
         contents.
         """
+        # Clear template caches before writing the new template and after
+        # removing it: if we are changing an included template, Django doesn't
+        # seem able to notice that the cache needs invalidating
         path = Path(path)
         template_path = Path(settings.DEBUSINE_TEMPLATE_DIRECTORY) / path
         template_path.parent.mkdir(exist_ok=True, parents=True)
         try:
+            self.clear_template_cache()
             yield template_path
         finally:
             template_path.unlink(missing_ok=True)
+            self.clear_template_cache()
 
     def clear_template_cache(self) -> None:
         """Clear the Django template cache."""
