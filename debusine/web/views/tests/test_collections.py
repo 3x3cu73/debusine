@@ -9,6 +9,7 @@
 
 """Tests for the collections views."""
 
+from datetime import timedelta
 from typing import ClassVar
 from unittest import mock
 
@@ -222,6 +223,56 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         self.assertTextContentEqual(element, "Always")
 
         self.assertFalse(tree.xpath("//div[@id='metadata']"))
+
+    def test_detail_disable_data_retention(self) -> None:
+        self.trixie.full_history_retention_period = timedelta(0)
+        self.trixie.metadata_only_retention_period = timedelta(0)
+        self.trixie.save()
+
+        response = self.client.get(self.trixie.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        table = self.assertHasElement(
+            tree, "//table[@id='collection-details-table']"
+        )
+
+        element = self.assertHasElement(table, '//tbody/tr[1]/th[1]')
+        self.assertTextContentEqual(
+            element, "Full history retention period (days)"
+        )
+        element = self.assertHasElement(table, '//tbody/tr[1]/td[1]')
+        self.assertTextContentEqual(element, "0")
+
+        element = self.assertHasElement(table, '//tbody/tr[2]/th[1]')
+        self.assertTextContentEqual(
+            element, "Metadata only retention period (days)"
+        )
+        element = self.assertHasElement(table, '//tbody/tr[2]/td[1]')
+        self.assertTextContentEqual(element, "0")
+
+    def test_detail_fixed_data_retention(self) -> None:
+        self.trixie.full_history_retention_period = timedelta(days=1)
+        self.trixie.metadata_only_retention_period = timedelta(days=7)
+        self.trixie.save()
+
+        response = self.client.get(self.trixie.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        table = self.assertHasElement(
+            tree, "//table[@id='collection-details-table']"
+        )
+
+        element = self.assertHasElement(table, '//tbody/tr[1]/th[1]')
+        self.assertTextContentEqual(
+            element, "Full history retention period (days)"
+        )
+        element = self.assertHasElement(table, '//tbody/tr[1]/td[1]')
+        self.assertTextContentEqual(element, "1")
+
+        element = self.assertHasElement(table, '//tbody/tr[2]/th[1]')
+        self.assertTextContentEqual(
+            element, "Metadata only retention period (days)"
+        )
+        element = self.assertHasElement(table, '//tbody/tr[2]/td[1]')
+        self.assertTextContentEqual(element, "7")
 
     def test_metadata(self) -> None:
         """Test collection metadata view."""

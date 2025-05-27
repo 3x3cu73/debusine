@@ -11,11 +11,23 @@
         <tbody>
             <tr>
                 <th>Full history retention period (days)</th>
-                <td>{{ collection.full_history_retention_period.days|default:"Always" }}</td>
+                <td>
+                    {% if collection.full_history_retention_period is None %}
+                        Always
+                    {% else %}
+                        {{ collection.full_history_retention_period.days }}
+                    {% endif %}
+                </td>
             </tr>
             <tr>
                 <th>Metadata only retention period (days)</th>
-                <td>{{ collection.full_history_retention_period.days|default:"Always" }}</td>
+                <td>
+                    {% if collection.metadata_only_retention_period is None %}
+                        Always
+                    {% else %}
+                        {{ collection.metadata_only_retention_period.days }}
+                    {% endif %}
+                </td>
             </tr>
             <tr>
                 <th>Retains artifacts</th>
