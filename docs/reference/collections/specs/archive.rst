@@ -4,7 +4,18 @@ Category ``debian:archive``
 ---------------------------
 
 This collection represents a `Debian archive (a.k.a. repository)
-<https://wiki.debian.org/DebianRepository/Format>`_.
+<https://wiki.debian.org/DebianRepository/Format>`_.  It is a :ref:`singleton
+collection <collection-singleton>` because there is no obvious need to have
+more than one of them per workspace, and enforcing only one per workspace
+simplifies the URLs that will be used for serving :ref:`repositories
+<package-repositories>`: for example, the archive in the ``debian/base``
+workspace can be served from ``/debian/base``, rather than something like
+``/debian/base/debian``.
+
+To simplify management, all workspaces have an archive collection by
+default.  Serving a suite requires adding it to its workspace's archive
+collection and arranging for the :ref:`update_suites
+<workflow-update-suites>` workflow to be run in its workspace.
 
 * Variables when adding items: none
 
