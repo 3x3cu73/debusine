@@ -47,6 +47,7 @@ If you are new to Debusine, you will want to read
    explanation/expiration-of-data
    explanation/workflow-orchestration
    explanation/signing-service
+   explanation/package-repositories
 
 .. todo::
 

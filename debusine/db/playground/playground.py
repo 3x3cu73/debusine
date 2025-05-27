@@ -467,10 +467,12 @@ class Playground(ArtifactPlayground):
         self,
         task_name: str | WorkflowTemplate = "noop",
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
+        *,
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
         created_by: User | None = None,
         validate: bool = True,
+        workspace: Workspace | None = None,
     ) -> WorkRequest:
         """Create a workflow."""
         if created_by is None:
@@ -486,7 +488,9 @@ class Playground(ArtifactPlayground):
                 )
             except WorkflowTemplate.DoesNotExist:
                 template = self.create_workflow_template(
-                    name=workflow_template_name, task_name=task_name
+                    name=workflow_template_name,
+                    task_name=task_name,
+                    workspace=workspace,
                 )
 
         if isinstance(task_data, BaseWorkflowData):

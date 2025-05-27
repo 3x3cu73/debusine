@@ -19,8 +19,14 @@ This collection represents a `Debian archive (a.k.a. repository)
 * Valid items:
 
   * ``debian:suite`` collections (see :ref:`collection-suite`)
+  * ``debian:repository-index`` artifacts (see
+    :ref:`artifact-repository-index`)
 
-* Per-item data: none
+* Per-item data:
+
+  * ``path``: for index files, the path of the file relative to the root of
+    the suite's directory in ``dists`` (e.g. ``InRelease`` or
+    ``main/source/Sources.xz``)
 
 * Lookup names:
 
@@ -30,6 +36,8 @@ This collection represents a `Debian archive (a.k.a. repository)
   * ``binary-version:NAME_VERSION_ARCHITECTURE``: the set of binary packages
     on ``ARCHITECTURE`` whose ``srcpkg_name`` property is ``NAME`` and whose
     ``version`` property is ``VERSION``.
+  * ``index:PATH``: the current index file at ``PATH`` relative to the root
+    of the suite's directory in ``dists``
 
 * Constraints:
 
@@ -44,3 +52,10 @@ This collection represents a `Debian archive (a.k.a. repository)
   * if ``may_reuse_versions`` is false, then each poolified file name in the
     collection may only refer to at most one concrete file, regardless of
     whether conflicting files are active or removed
+
+Most index files are stored at the suite level rather than directly at the
+archive level: the code that serves an archive as a whole will look at the
+appropriate suite when serving paths under ``dists/SUITE/``.  There are a
+few exceptions for files that are not packages and not under ``dists/``,
+such as override summaries and mirror traces; these are not consulted by
+``apt`` and so implementing them is not urgent.

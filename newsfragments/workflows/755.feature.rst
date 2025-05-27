@@ -1,0 +1,1 @@
+Add :ref:`update_suites <workflow-update-suites>` workflow.
