@@ -1,0 +1,461 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for DebianArchiveManager."""
+
+from datetime import datetime
+from pathlib import PurePath
+from typing import ClassVar
+
+from django.test import override_settings
+
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.models import Artifact, Collection, CollectionItem
+from debusine.db.playground import scenarios
+from debusine.server.collections import (
+    DebianArchiveManager,
+    DebianSuiteManager,
+    ItemAdditionError,
+)
+from debusine.test.django import TestCase
+
+
+@override_settings(LANGUAGE_CODE="en-us")
+class DebianArchiveManagerTests(TestCase):
+    """Tests for DebianArchiveManager."""
+
+    scenario = scenarios.DefaultContext()
+    collection: ClassVar[Collection]
+    manager: ClassVar[DebianArchiveManager]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.collection = cls.scenario.workspace.get_singleton_collection(
+            user=cls.scenario.user, category=CollectionCategory.ARCHIVE
+        )
+        cls.manager = DebianArchiveManager(collection=cls.collection)
+
+    def create_source_package(
+        self, name: str, version: str, paths: list[str]
+    ) -> Artifact:
+        """Create a minimal `debian:source-package` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": name,
+                "version": version,
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            paths=paths,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return artifact
+
+    def create_binary_package(
+        self,
+        srcpkg_name: str,
+        srcpkg_version: str,
+        name: str,
+        version: str,
+        architecture: str,
+        paths: list[str],
+    ) -> Artifact:
+        """Create a minimal `debian:binary-package` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data={
+                "srcpkg_name": srcpkg_name,
+                "srcpkg_version": srcpkg_version,
+                "deb_fields": {
+                    "Package": name,
+                    "Version": version,
+                    "Architecture": architecture,
+                },
+                "deb_control_files": [],
+            },
+            paths=paths,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return artifact
+
+    def create_repository_index(self, path: str) -> Artifact:
+        """Create a minimal ``debian:repository-index`` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            workspace=self.scenario.workspace,
+            paths=[path],
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return artifact
+
+    def create_suite(self, name: str) -> Collection:
+        """Create a minimal ``debian:suite`` collection."""
+        return self.playground.create_collection(
+            name, CollectionCategory.SUITE, workspace=self.scenario.workspace
+        )
+
+    def test_add_repository_index(self) -> None:
+        """``add_repository_index`` adds a repository index to the suite."""
+        doc_artifact = self.create_repository_index("social-contract.txt")
+
+        collection_item = self.manager.add_repository_index(
+            doc_artifact,
+            user=self.scenario.user,
+            path="doc/social-contract.txt",
+        )
+
+        self.assertEqual(collection_item.name, "index:doc/social-contract.txt")
+        self.assertEqual(
+            collection_item.data, {"path": "doc/social-contract.txt"}
+        )
+
+    def test_add_repository_index_wrong_category(self) -> None:
+        """``add_repository_index`` requires ``debian:repository-index``."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE
+        )
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            r'^add_repository_index requires a debian:repository-index '
+            r'artifact, not "debian:source-package"$',
+        ):
+            self.manager.add_repository_index(
+                artifact, user=self.scenario.user, path="README"
+            )
+
+    def test_add_repository_index_path_under_dists(self) -> None:
+        """``add_repository_index`` refuses paths not under ``dists/``."""
+        artifact = self.create_repository_index("foo")
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            "Archive-level repository indexes may not have paths under dists/",
+        ):
+            self.manager.add_repository_index(
+                artifact, user=self.scenario.user, path="dists/foo"
+            )
+
+    def test_add_repository_index_violates_constraint(self) -> None:
+        """``add_repository_index`` reports constraint violations."""
+        artifacts = [self.create_repository_index("README") for _ in range(2)]
+        self.manager.add_repository_index(
+            artifacts[0], user=self.scenario.user, path="README"
+        )
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            r'^duplicate key value violates unique constraint '
+            r'"db_collectionitem_unique_active_name"',
+        ):
+            self.manager.add_repository_index(
+                artifacts[1], user=self.scenario.user, path="README"
+            )
+
+    def test_add_repository_index_replace(self) -> None:
+        """``add_repository_index`` can replace an existing artifact."""
+        readme_artifact = self.create_repository_index("README")
+        collection_item = self.manager.add_repository_index(
+            readme_artifact, user=self.scenario.user, path="README"
+        )
+        readme_artifact2 = self.create_repository_index("README")
+        collection_item2 = self.manager.add_repository_index(
+            readme_artifact2,
+            user=self.scenario.user,
+            path="README",
+            replace=True,
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, readme_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.scenario.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "index:README")
+        self.assertEqual(collection_item2.artifact, readme_artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_requires_path(self) -> None:
+        """`do_add_artifact` requires a `path` variable."""
+        readme_artifact = self.create_repository_index("README")
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            '^Adding debian:repository-index to debian:archive requires '
+            '"path"$',
+        ):
+            self.manager.do_add_artifact(
+                readme_artifact, user=self.scenario.user
+            )
+
+    def test_do_remove_artifact(self) -> None:
+        """``do_remove_artifact`` removes the artifact."""
+        readme_artifact = self.create_repository_index("README")
+        collection_item = self.manager.add_repository_index(
+            readme_artifact, user=self.scenario.user, path="README"
+        )
+
+        self.manager.remove_artifact(readme_artifact, user=self.scenario.user)
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, readme_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.scenario.user)
+        self.assertIsInstance(collection_item.removed_at, datetime)
+
+    def test_do_add_collection(self) -> None:
+        """``do_add_collection`` can add a suite to the archive."""
+        suite = self.create_suite("bookworm")
+
+        collection_item = self.manager.add_collection(
+            suite, user=self.scenario.user
+        )
+
+        self.assertEqual(collection_item.name, "bookworm")
+        self.assertEqual(collection_item.data, {})
+
+    def test_do_add_collection_violates_constraint(self) -> None:
+        """``add_repository_index`` reports constraint violations."""
+        suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
+        # do_add_collection generates the item name from the collection
+        # name, so this won't happen normally, but force it so that we can
+        # test the constraint violation.
+        CollectionItem.objects.create_from_collection(
+            suites[0],
+            parent_collection=self.collection,
+            name="trixie",
+            data={},
+            created_by_user=self.scenario.user,
+        )
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            r'^duplicate key value violates unique constraint '
+            r'"db_collectionitem_unique_active_name"',
+        ):
+            self.manager.add_collection(suites[1], user=self.scenario.user)
+
+    def test_do_remove_collection(self) -> None:
+        """``do_remove_collection`` can remove a suite from the archive."""
+        suite = self.create_suite("bookworm")
+        collection_item = self.manager.add_collection(
+            suite, user=self.scenario.user
+        )
+
+        self.manager.remove_collection(suite, user=self.scenario.user)
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.collection, suite)
+        self.assertEqual(collection_item.removed_by_user, self.scenario.user)
+        self.assertIsInstance(collection_item.removed_at, datetime)
+
+    def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
+        """`lookup` raises `LookupError`: invalid format."""
+        with self.assertRaisesRegex(
+            LookupError, '^Unexpected lookup format: "binary:hello"$'
+        ):
+            self.manager.lookup("binary:hello")
+
+    def test_lookup_return_none(self) -> None:
+        """`lookup` returns None if there are no matches."""
+        self.assertIsNone(self.manager.lookup("source:hello"))
+        self.assertIsNone(self.manager.lookup("binary:hello_amd64"))
+        self.assertIsNone(self.manager.lookup("index:missing"))
+        self.assertIsNone(self.manager.lookup("name:nonexistent"))
+
+    def test_lookup_source(self) -> None:
+        """`lookup` returns a matching source package item from a suite."""
+        suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
+        for suite in suites:
+            self.manager.add_collection(suite, user=self.scenario.user)
+
+        items: list[CollectionItem] = []
+        for suite, name, version in (
+            (suites[0], "hello", "1.0"),
+            (suites[1], "hello", "1.1"),
+            (suites[0], "base-files", "1.0"),
+        ):
+            source_package_artifact = self.create_source_package(
+                name, version, []
+            )
+            items.append(
+                DebianSuiteManager(suite).add_source_package(
+                    source_package_artifact,
+                    user=self.scenario.user,
+                    component="main",
+                    section="devel",
+                )
+            )
+
+        source_package_artifact = self.create_source_package("hello", "1.2", [])
+        items.append(
+            DebianSuiteManager(suites[1]).add_source_package(
+                source_package_artifact,
+                user=self.scenario.user,
+                component="main",
+                section="devel",
+            )
+        )
+        DebianSuiteManager(suites[1]).remove_artifact(
+            source_package_artifact, user=self.scenario.user
+        )
+
+        # items[0] (bookworm/hello_1.0) and items[1] (trixie/hello_1.1) both
+        # match, but items[1] has a higher version.  items[3]
+        # (trixie/hello_1.2) has been removed.
+        self.assertEqual(self.manager.lookup("source:hello"), items[1])
+
+        self.assertEqual(
+            self.manager.lookup("source-version:hello_1.0"), items[0]
+        )
+        self.assertEqual(
+            self.manager.lookup("source-version:hello_1.1"), items[1]
+        )
+        self.assertIsNone(self.manager.lookup("source-version:hello_1.2"))
+
+    def test_lookup_binary(self) -> None:
+        """`lookup` returns a matching binary package item."""
+        suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
+        for suite in suites:
+            self.manager.add_collection(suite, user=self.scenario.user)
+
+        items: list[CollectionItem] = []
+        for suite, srcpkg_name, srcpkg_version, name, version, architecture in (
+            (suites[0], "hello", "1.0", "libhello1", "1.0", "amd64"),
+            (suites[0], "hello", "1.0", "libhello1", "1.0", "s390x"),
+            (suites[0], "hello", "1.0", "libhello-doc", "1.0", "all"),
+            (suites[1], "hello", "1.1", "libhello1", "1.1", "amd64"),
+            (suites[0], "base-files", "1.0", "base-files", "1:1.0", "amd64"),
+        ):
+            binary_package_artifact = self.create_binary_package(
+                srcpkg_name, srcpkg_version, name, version, architecture, []
+            )
+            items.append(
+                DebianSuiteManager(suite).add_binary_package(
+                    binary_package_artifact,
+                    user=self.scenario.user,
+                    component="main",
+                    section="devel",
+                    priority="optional",
+                )
+            )
+
+        binary_package_artifact = self.create_binary_package(
+            "hello", "1.2", "libhello1", "1.2", "amd64", []
+        )
+        items.append(
+            DebianSuiteManager(suites[1]).add_binary_package(
+                binary_package_artifact,
+                user=self.scenario.user,
+                component="main",
+                section="devel",
+                priority="optional",
+            )
+        )
+        DebianSuiteManager(suites[1]).remove_artifact(
+            binary_package_artifact, user=self.scenario.user
+        )
+
+        # items[0] (bookworm/libhello1_1.0_amd64) and items[3]
+        # (trixie/libhello_1.1_amd64) both match, but items[3] has a higher
+        # version.  items[5] (trixie/libhello1_1.2_amd64) has been removed.
+        self.assertEqual(
+            self.manager.lookup("binary:libhello1_amd64"), items[3]
+        )
+
+        self.assertEqual(
+            self.manager.lookup("binary-version:libhello1_1.0_amd64"), items[0]
+        )
+        self.assertEqual(
+            self.manager.lookup("binary-version:libhello1_1.0_s390x"), items[1]
+        )
+        self.assertEqual(
+            self.manager.lookup("binary-version:libhello1_1.1_amd64"), items[3]
+        )
+        self.assertIsNone(
+            self.manager.lookup("binary-version:libhello1_1.1_s390x")
+        )
+        self.assertIsNone(
+            self.manager.lookup("binary-version:libhello1_1.2_amd64")
+        )
+
+    def test_lookup_repository_index(self) -> None:
+        """``lookup`` returns a matching repository index."""
+        suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
+        for suite in suites:
+            self.manager.add_collection(suite, user=self.scenario.user)
+
+        items: list[CollectionItem] = []
+        for suite, path in (
+            (suites[0], "main/source/Sources.xz"),
+            (suites[0], "main/binary-amd64/Packages.xz"),
+            (suites[0], "Release"),
+            (suites[1], "main/source/Sources.xz"),
+            (suites[1], "main/binary-i386/Packages.xz"),
+            (suites[1], "Release"),
+        ):
+            index_artifact = self.create_repository_index(PurePath(path).name)
+            items.append(
+                DebianSuiteManager(suite).add_repository_index(
+                    index_artifact, user=self.scenario.user, path=path
+                )
+            )
+
+        index_artifact = self.create_repository_index("Packages.xz")
+        items.append(
+            DebianSuiteManager(suites[1]).add_repository_index(
+                index_artifact,
+                user=self.scenario.user,
+                path="main/binary-amd64/Packages.xz",
+                replace=True,
+            )
+        )
+
+        readme_artifact = self.create_repository_index("README")
+        items.append(
+            self.manager.add_repository_index(
+                readme_artifact, user=self.scenario.user, path="README"
+            )
+        )
+
+        self.assertEqual(
+            self.manager.lookup("index:dists/bookworm/main/source/Sources.xz"),
+            items[0],
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "index:dists/bookworm/main/binary-amd64/Packages.xz"
+            ),
+            items[1],
+        )
+        self.assertEqual(
+            self.manager.lookup("index:dists/bookworm/Release"), items[2]
+        )
+        self.assertEqual(
+            self.manager.lookup("index:dists/trixie/main/source/Sources.xz"),
+            items[3],
+        )
+        # items[4] and items[6] would both match, but only items[6] is
+        # active.
+        self.assertEqual(
+            self.manager.lookup(
+                "index:dists/trixie/main/binary-amd64/Packages.xz"
+            ),
+            items[6],
+        )
+        self.assertEqual(
+            self.manager.lookup("index:dists/trixie/Release"), items[5]
+        )
+        self.assertEqual(self.manager.lookup("index:README"), items[7])
+        self.assertIsNone(self.manager.lookup("index:missing"))
+        self.assertIsNone(self.manager.lookup("index:dists/bookworm/missing"))

@@ -277,12 +277,14 @@ class CollectionCategory(enum.StrEnum):
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
     TASK_CONFIGURATION = "debusine:task-configuration"
     TASK_HISTORY = "debusine:task-history"
+    ARCHIVE = "debian:archive"
 
     # Only implemented in tests.
     TEST = "debusine:test"
 
 
 SINGLETON_COLLECTION_CATEGORIES = {
+    CollectionCategory.ARCHIVE,
     CollectionCategory.PACKAGE_BUILD_LOGS,
     CollectionCategory.TASK_HISTORY,
 }

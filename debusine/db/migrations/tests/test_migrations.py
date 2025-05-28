@@ -2748,3 +2748,71 @@ class MigrationTests(TestCase):
         self.assertFalse(
             OldArtifact.objects.filter(data__components__isnull=False).exists()
         )
+
+    def test_create_archive(self) -> None:
+        """``debian:archive`` is created in the default workspace."""
+        migrate_from = [("db", "0150_add_archive_singleton_collection")]
+        migrate_to = [("db", "0151_add_archive_singleton_collection_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldWorkspace = old_apps.get_model("db", "Workspace")
+        OldCollection = old_apps.get_model("db", "Collection")
+        self.assertQuerySetEqual(
+            OldCollection.objects.filter(
+                name="_",
+                category=CollectionCategory.ARCHIVE,
+                workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
+            ),
+            [],
+        )
+
+        default_workspace = OldWorkspace.objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        other_workspace = OldWorkspace.objects.create(
+            scope=default_workspace.scope, name="other"
+        )
+        OldCollection.objects.create(
+            name="bookworm",
+            category=CollectionCategory.SUITE,
+            workspace=default_workspace,
+        )
+        OldCollection.objects.create(
+            name="other",
+            category=CollectionCategory.SUITE,
+            workspace=other_workspace,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        new_archive = new_apps.get_model("db", "Collection").objects.get(
+            name="_",
+            category=CollectionCategory.ARCHIVE,
+            workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+            workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
+        )
+        self.assertQuerySetEqual(
+            new_archive.child_items.values_list(
+                "name", "category", "collection__name"
+            ),
+            [("bookworm", CollectionCategory.SUITE, "bookworm")],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertQuerySetEqual(
+            OldCollection.objects.filter(
+                name="_",
+                category=CollectionCategory.ARCHIVE,
+                workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
+            ),
+            [],
+        )
