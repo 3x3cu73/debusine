@@ -13,17 +13,11 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.context import context
-from debusine.db.models import (
-    WorkRequest,
-    WorkflowTemplate,
-    Workspace,
-    default_workspace,
-)
+from debusine.db.models import Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.views import HomepageView
@@ -44,6 +38,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
     )
 
     xpath_scope_workspace_list = "//table[@id='scope-workspace-list']"
+    xpath_current_workflow_list = "//div[@id='current-workflow-list-table']"
+    xpath_completed_workflow_list = "//div[@id='completed-workflow-list-table']"
 
     def test_html_check_icon(self) -> None:
         """Test that html_check_icon returns the right results."""
@@ -80,9 +76,13 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertNavCommonElements(tree, is_homepage=True)
         self.assertNavNoUser(tree)
 
+        self.assertHasElement(tree, self.xpath_scope_workspace_list)
+
         self.assertNotContains(response, list_your_tokens_html, html=True)
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
+        self.assertFalse(tree.xpath(self.xpath_current_workflow_list))
+        self.assertFalse(tree.xpath(self.xpath_completed_workflow_list))
 
     def test_homepage_logged_in(self) -> None:
         """User is logged in: contains "You are authenticated as: username"."""
@@ -96,11 +96,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
-        self.assertContains(
-            response,
-            f"No work requests created by {self.scenario.user.username}.",
-        )
-
         table = self.assertHasElement(tree, self.xpath_scope_workspace_list)
         tbody = self.assertHasElement(table, "tbody")
         self.assertEqual(len(tbody.tr), 1)
@@ -112,62 +107,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(tr.td[4], "0")
         self.assertTextContentEqual(tr.td[5], "0")
 
-    def test_homepage_logged_in_with_work_requests(self) -> None:
-        """User is logged in and contain user's work requests."""
-        username = "testuser"
-
-        user = get_user_model().objects.create_user(
-            username=username, password="password"
-        )
-
-        self.client.force_login(user)
-
-        work_request1 = self.playground.create_work_request(
-            task_name="noop", created_by=user, id=11
-        )
-        work_request2 = self.playground.create_work_request(
-            task_name="noop", created_by=user, id=12
-        )
-
-        response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertResponseHTML(response)
-        table = self.assertHasElement(tree, "//table[@id='work_request-list']")
-        self.assertWorkRequestRow(table.tbody.tr[0], work_request2)
-        self.assertWorkRequestRow(table.tbody.tr[1], work_request1)
-
-        # latest first
-        self.assertEqual(
-            response.context["work_requests"].page_obj.object_list[0].id, 12
-        )
-
-    def test_homepage_exclude_internal_work_requests(self) -> None:
-        """The homepage excludes the user's INTERNAL work requests."""
-        username = "testuser"
-
-        user = get_user_model().objects.create_user(
-            username=username, password="password"
-        )
-
-        self.client.force_login(user)
-
-        template = WorkflowTemplate.objects.create(
-            name="test",
-            workspace=default_workspace(),
-            task_name="noop",
-            task_data={},
-        )
-        root = self.playground.create_workflow(
-            template, task_data={}, created_by=user
-        )
-        WorkRequest.objects.create_synchronization_point(
-            parent=root, step="test"
-        )
-
-        response = self.client.get(reverse("homepage:homepage"))
-        tree = self.assertResponseHTML(response)
-        table = self.assertHasElement(tree, "//table[@id='work_request-list']")
-        self.assertWorkRequestRow(table.tbody.tr[0], root)
-        self.assertEqual(len(table.tbody.tr), 1)
+        table = self.assertHasElement(tree, self.xpath_current_workflow_list)
+        table = self.assertHasElement(tree, self.xpath_completed_workflow_list)
 
     def test_messages(self) -> None:
         """Messages from django.contrib.messages are displayed."""
@@ -227,6 +168,42 @@ class HomepageViewTests(ViewTestMixin, TestCase):
                 ("scope2", "workspace2"),
             ],
         )
+
+    def test_queries_anonymous(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        with self.assertNumQueries(5):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_anonymous_with_workspaces(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        with self.assertNumQueries(5):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated(self) -> None:
+        """Test the number of queries for an authenticated visit."""
+        self.client.force_login(self.scenario.user)
+        with self.assertNumQueries(15):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated_with_workspaces(self) -> None:
+        """Test the number of queries for an anonymous visit."""
+        self.client.force_login(self.scenario.user)
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        with self.assertNumQueries(15):
+            self.client.get(reverse("homepage:homepage"))
+
+    def test_queries_authenticated_with_work_requests(self) -> None:
+        """Test query count for a visit with work requests shown."""
+        self.client.force_login(self.scenario.user)
+        for i in range(3):
+            self.playground.create_workspace(name=f"workspace{i}")
+        for i in range(5):
+            self.playground.create_work_request()
+        with self.assertNumQueries(16):
+            self.client.get(reverse("homepage:homepage"))
 
 
 class AdminTests(TestCase):
