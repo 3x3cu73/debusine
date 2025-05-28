@@ -41,14 +41,6 @@
             <p>No work requests created by {{ user.username }}.</p>
         {% endif %}
     {% endif %}
-    <h2>Scopes</h2>
-    <ul id="scope-list">
-        {% for scope in scopes %}
-            <li>
-                {% withscope scope %}
-                    <a href="{% url 'scopes:detail' %}">{{ scope }}</a>
-                {% endwithscope %}
-            </li>
-        {% endfor %}
-    </ul>
+    <h2>Scopes and workspaces</h2>
+    {% widget workspaces %}
 {% endblock %}

@@ -19,9 +19,9 @@ from rest_framework import status
 
 from debusine.db.context import context
 from debusine.db.models import (
-    Scope,
     WorkRequest,
     WorkflowTemplate,
+    Workspace,
     default_workspace,
 )
 from debusine.db.playground import scenarios
@@ -43,6 +43,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         "Create work request</a>"
     )
 
+    xpath_scope_workspace_list = "//table[@id='scope-workspace-list']"
+
     def test_html_check_icon(self) -> None:
         """Test that html_check_icon returns the right results."""
         self.assertIn("green", html_check_icon(True))
@@ -59,7 +61,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertEqual(reverse("homepage:homepage"), "/")
 
     def test_homepage(self) -> None:
-        """Homepage view loads."""
+        """Homepage view loads (not logged in)."""
         list_your_tokens_url = reverse(
             "user:token-list", kwargs={"username": self.scenario.user.username}
         )
@@ -82,10 +84,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
-        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
-        self.assertEqual(ul.li.a.get("href"), reverse("scopes:detail"))
-        self.assertTextContentEqual(ul.li.a, "debusine")
-
     def test_homepage_logged_in(self) -> None:
         """User is logged in: contains "You are authenticated as: username"."""
         self.client.force_login(self.scenario.user)
@@ -102,6 +100,17 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             response,
             f"No work requests created by {self.scenario.user.username}.",
         )
+
+        table = self.assertHasElement(tree, self.xpath_scope_workspace_list)
+        tbody = self.assertHasElement(table, "tbody")
+        self.assertEqual(len(tbody.tr), 1)
+        tr = tbody.tr[0]
+        self.assertTextContentEqual(tr.td[0], self.scenario.scope.name)
+        self.assertTextContentEqual(tr.td[1], "System")
+        self.assertTextContentEqual(tr.td[2], "Viewer")
+        self.assertTextContentEqual(tr.td[3], "0")
+        self.assertTextContentEqual(tr.td[4], "0")
+        self.assertTextContentEqual(tr.td[5], "0")
 
     def test_homepage_logged_in_with_work_requests(self) -> None:
         """User is logged in and contain user's work requests."""
@@ -169,6 +178,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             messages.error(self.request, "Error message")
             return {
                 "base_template": HomepageView.base_template,
+                "workspaces": "",
             }
 
         with mock.patch(
@@ -186,20 +196,36 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         assert msgdiv.div[1].text is not None
         self.assertEqual(msgdiv.div[1].text.strip(), "Error message")
 
-    def test_homepage_scope_list(self) -> None:
+    def test_homepage_workflow_list(self) -> None:
         """Homepage lists visible scopes."""
+        self.client.force_login(self.scenario.user)
         scope1 = self.playground.get_or_create_scope("scope1")
-        self.playground.get_or_create_scope("scope2")
+        workspace1 = self.playground.create_workspace(
+            name="workspace1", scope=scope1
+        )
+        scope2 = self.playground.get_or_create_scope("scope2")
+        self.playground.create_workspace(name="workspace2", scope=scope2)
 
         with override_permission(
-            Scope, "can_display", ListFilter, exclude=[scope1]
+            Workspace, "can_display", ListFilter, exclude=[workspace1]
         ):
             response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertResponseHTML(response)
-        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
+        table = self.assertHasElement(tree, self.xpath_scope_workspace_list)
+        tbody = self.assertHasElement(table, "tbody")
+        actual = [
+            (
+                self.get_node_text_normalized(tr.td[0]),
+                (self.get_node_text_normalized(tr.td[1])),
+            )
+            for tr in tbody.tr
+        ]
         self.assertEqual(
-            [self.get_node_text_normalized(li) for li in ul.li],
-            ["debusine", "scope2"],
+            actual,
+            [
+                ("debusine", "System"),
+                ("scope2", "workspace2"),
+            ],
         )
 
 

@@ -30,12 +30,14 @@ from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 from django.db.models import (
+    Count,
     Exists,
     F,
     Max,
     OuterRef,
     Q,
     QuerySet,
+    Subquery,
     UniqueConstraint,
     Value,
 )
@@ -281,6 +283,48 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         workspace = queryset.get(scope=scope, name=name)
         assert isinstance(workspace, Workspace)
         return workspace
+
+    def annotate_with_workflow_stats(self) -> "WorkspaceQuerySet[Any]":
+        """
+        Annotate with workflow statistics.
+
+        * ``running``: number of running workflows
+        * ``needs_input``: number of workflows needing input
+        * ``completed``: number of completed workflows
+        """
+        # Prevent circular import loop
+        from debusine.db.models.work_requests import WorkRequest
+
+        # Using subqueries so we can use our custom QuerySet filter methods.
+        #
+        # See https://stackoverflow.com/a/43771738 for an explanation of how
+        # the annotations below are constructed.
+        return self.annotate(
+            running=Subquery(
+                WorkRequest.objects.running()
+                .workflows()
+                .filter(workspace=OuterRef("pk"))
+                .values("workspace")
+                .annotate(count=Count("pk"))
+                .values("count")
+            ),
+            needs_input=Subquery(
+                WorkRequest.objects.needs_input()
+                .workflows()
+                .filter(workspace=OuterRef("pk"))
+                .values("workspace")
+                .annotate(count=Count("pk"))
+                .values("count")
+            ),
+            completed=Subquery(
+                WorkRequest.objects.completed()
+                .workflows()
+                .filter(workspace=OuterRef("pk"))
+                .values("workspace")
+                .annotate(count=Count("pk"))
+                .values("count")
+            ),
+        )
 
 
 class WorkspaceManager(models.Manager["Workspace"]):

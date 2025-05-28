@@ -10,10 +10,11 @@
 """Tests for debusine templatetags."""
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
 from django.template.context import Context
 from django.test import RequestFactory, override_settings
@@ -22,7 +23,16 @@ from django.utils.safestring import SafeString
 from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
-from debusine.web.templatetags.debusine import WidgetNode, has_perm, sorted_
+from debusine.db.playground import scenarios
+from debusine.web.icons import Icons
+from debusine.web.templatetags.debusine import (
+    WidgetNode,
+    format_yaml,
+    has_perm,
+    icon,
+    roles,
+    sorted_,
+)
 from debusine.web.views.base import Widget
 
 # templatetags loading code will attempt to import tests, debusine.test
@@ -107,10 +117,8 @@ class WidgetTests(TestCase):
         with self.assertLogs("debusine.web", level="WARNING") as log:
             rendered = node._render_error("user message", "devel message")
 
-        tree = self.assertHTMLValid(
-            rendered, check_widget_errors=False, dump_on_error=True
-        )
-        span = self.assertHasElement(tree, "body/span", dump_on_error=True)
+        tree = self.assertHTMLValid(rendered, check_widget_errors=False)
+        span = self.assertHasElement(tree, "body/span")
         self.assertEqual(span.get("data-role"), "debusine-widget-error")
         _, actual_message = self.get_node_text_normalized(span).split(": ")
         self.assertEqual(actual_message, "user message")
@@ -352,6 +360,12 @@ class MockResource:
         self.user = user
         return self.retval
 
+    def get_roles(self, user: PermissionUser) -> list[str]:
+        """Get the roles of the user."""
+        # Mock as roles the user name and an arbitrary name, since get_roles
+        # can return multiple values
+        return [str(user), "a_test_role"]
+
 
 class HaspermTests(TestCase):
     """Test the has_perm template filter."""
@@ -388,9 +402,59 @@ class HaspermTests(TestCase):
         self.assertEqual(resource.user, user)
 
 
+class RolesTests(TestCase):
+    """Test the roles filter."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_current(self) -> None:
+        """Test with the default user."""
+        self.scenario.set_current()
+
+        resource = cast(Model, MockResource(False))
+        self.assertEqual(roles(resource), ["a_test_role", "playground"])
+
+    def test_explicit(self) -> None:
+        """Test passing a user explicitly."""
+        self.scenario.set_current()
+        user = self.playground.create_user("other")
+
+        resource = cast(Model, MockResource(False))
+        self.assertEqual(roles(resource, user), ["a_test_role", "other"])
+
+    def test_response_without_role(self) -> None:
+        self.scenario.set_current()
+        resource = cast(Model, object())
+        self.assertEqual(roles(resource), [])
+
+
 class SortedTests(TestCase):
     """Test the sorted template filter."""
 
     def test_sorted(self) -> None:
-        """Test sorting a seguence."""
+        """Test sorting a sequence."""
         self.assertEqual(sorted_([1, 5, 2, 4, 3]), [1, 2, 3, 4, 5])
+
+
+class FormatYamlTests(TestCase):
+    """Test the format_yaml filter."""
+
+    def test_format(self) -> None:
+        tree = self.assertHTMLValid(format_yaml(42))
+        div = self.assertHasElement(tree, "body/div")
+        self.assertTextContentEqual(div, "42\n...")
+        self.assertEqual(div.get("class"), "file_highlighted")
+
+
+class IconTests(TestCase):
+    """Test the icon filter."""
+
+    def test_icon(self) -> None:
+        for name, expected in (
+            ("USER", Icons.USER),
+            ("CaTeGoRy", Icons.CATEGORY),
+            ("created_at", Icons.CREATED_AT),
+            ("does-not-exist", "square-fill"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(icon(name), "bi-" + expected)

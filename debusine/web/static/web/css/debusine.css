@@ -86,3 +86,9 @@ button.btn-link.in-running-text
     vertical-align: baseline;
     padding: 0;
 }
+
+#scope-workspace-list th:nth-last-child(-n+3),
+#scope-workspace-list td:nth-last-child(-n+3) {
+    width: 1%;
+    white-space: nowrap; /* Prevent wrapping */
+}
