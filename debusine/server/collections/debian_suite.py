@@ -15,7 +15,7 @@ from typing import Any
 
 from debian.debian_support import Version
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models.fields.json import KT
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
@@ -320,40 +320,49 @@ class DebianSuiteManager(CollectionManagerInterface):
           possible for `source:` and `binary:` queries): return the one with
           the highest version.
         """
-        query_filter = Q(
+        qs = CollectionItem.objects.active().filter(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
         )
         sort_by_version = True
 
         if m := re.match(r"^source:(.+)$", query):
-            query_filter &= Q(
+            qs = qs.annotate(package=KT("data__package")).filter(
                 category=ArtifactCategory.SOURCE_PACKAGE,
-                data__package=m.group(1),
+                package=m.group(1),
             )
         elif m := re.match(r"^source-version:(.+?)_(.+)$", query):
-            query_filter &= Q(
+            qs = qs.annotate(
+                package=KT("data__package"), version=KT("data__version")
+            ).filter(
                 category=ArtifactCategory.SOURCE_PACKAGE,
-                data__package=m.group(1),
-                data__version=m.group(2),
+                package=m.group(1),
+                version=m.group(2),
             )
         elif m := re.match(r"^binary:(.+?)_(.+)$", query):
-            query_filter &= Q(
+            qs = qs.annotate(
+                package=KT("data__package"),
+                architecture=KT("data__architecture"),
+            ).filter(
                 category=ArtifactCategory.BINARY_PACKAGE,
-                data__package=m.group(1),
-                data__architecture=m.group(2),
+                package=m.group(1),
+                architecture=m.group(2),
             )
         elif m := re.match(r"^binary-version:(.+?)_(.+?)_(.+)$", query):
-            query_filter &= Q(
+            qs = qs.annotate(
+                package=KT("data__package"),
+                version=KT("data__version"),
+                architecture=KT("data__architecture"),
+            ).filter(
                 category=ArtifactCategory.BINARY_PACKAGE,
-                data__package=m.group(1),
-                data__version=m.group(2),
-                data__architecture=m.group(3),
+                package=m.group(1),
+                version=m.group(2),
+                architecture=m.group(3),
             )
         elif m := re.match(r"^index:(.+)$", query):
-            query_filter &= Q(
+            qs = qs.annotate(path=KT("data__path")).filter(
                 category=ArtifactCategory.REPOSITORY_INDEX,
-                data__path=m.group(1),
+                path=m.group(1),
             )
             sort_by_version = False
         else:
@@ -365,7 +374,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         # Django migration as currently configured.  We don't expect a
         # single suite to contain many active versions of a single package,
         # so doing the sorting in Python should be fine in practice.
-        items = list(CollectionItem.objects.active().filter(query_filter))
+        items = list(qs)
         if sort_by_version:
             items = sorted(
                 items, key=lambda item: Version(item.data["version"])
