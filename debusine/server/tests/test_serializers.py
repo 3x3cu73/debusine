@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, ClassVar
 
 from django.conf import settings
+from django.db import connection, connections, transaction
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
@@ -27,6 +28,7 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     File,
+    FileInArtifact,
     Token,
     WorkRequest,
     Worker,
@@ -48,7 +50,7 @@ from debusine.server.serializers import (
 )
 from debusine.tasks.models import OutputData, SbuildData, SbuildInput
 from debusine.test import test_utils
-from debusine.test.django import TestCase
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class WorkRequestSerializerTests(TestCase):
@@ -570,6 +572,82 @@ class ArtifactSerializerResponseTests(TestCase):
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
+
+
+class ArtifactSerializerResponseTransactionTests(TransactionTestCase):
+    """Tests for ArtifactSerializerResponse class that require transactions."""
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_files_to_upload_race(self) -> None:
+        """
+        ``files_to_upload`` ignores files created in other transactions.
+
+        Since Debusine currently uses the ``READ COMMITTED`` transaction
+        isolation level, it can experience "phantom reads", where a
+        transaction re-executes a query and finds that the set of rows
+        satisfying its search condition has changed due to another
+        recently-committed transaction.  The serializer does not get
+        confused by this when computing ``files_to_upload``, even if another
+        transaction races with it.
+        """
+        with transaction.atomic():
+            # Ensure that the playground's default workspace has been
+            # created with an ID visible to both transactions.
+            self.playground.get_default_workspace()
+
+            # Create a pre-existing file so that we can make sure that
+            # different transactions reference the same file.  It isn't in
+            # any artifact, so artifacts will be considered as needing to
+            # upload it.
+            common_file_contents = b"Common file contents"
+            common_file = self.playground.create_file_in_backend(
+                self.playground.get_default_file_store().get_backend_object(),
+                common_file_contents,
+            )
+
+        with transaction.atomic():
+            artifact, files = self.playground.create_artifact(
+                {"common-file": common_file_contents},
+                create_files=True,
+                skip_add_files_in_store=True,
+            )
+
+            racing_alias = "racing"
+            racing_connection = connection.copy(racing_alias)
+            connections[racing_alias] = racing_connection
+
+            try:
+                with (
+                    transaction.atomic(using=racing_alias),
+                    context.disable_permission_checks(),
+                ):
+                    racing_artifact = Artifact.objects.using(
+                        racing_alias
+                    ).create(
+                        category=artifact.category,
+                        workspace=artifact.workspace,
+                        data=artifact.data,
+                    )
+                    FileInArtifact.objects.using(racing_alias).create(
+                        artifact=racing_artifact,
+                        file_id=common_file.id,
+                        path="common-file",
+                        complete=True,
+                    )
+
+                host = "example.com"
+                request = RequestFactory().get("/test", HTTP_HOST=host)
+
+                serializer = ArtifactSerializerResponse.from_artifact(
+                    artifact, request
+                )
+
+                self.assertEqual(
+                    serializer.data["files_to_upload"], ["common-file"]
+                )
+            finally:
+                del connections[racing_alias]
+                racing_connection.close()
 
 
 class AssetSerializerTests(TestCase):
