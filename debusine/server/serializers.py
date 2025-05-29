@@ -448,15 +448,11 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
     def _files_to_upload(self, artifact: Artifact) -> list[str]:
         """Return file paths from artifact that have not been uploaded yet."""
-        files_to_upload = []
-
-        for file_in_artifact in artifact.fileinartifact_set.all().order_by(
-            "path"
-        ):
-            if artifact.workspace.file_needs_upload(file_in_artifact.file):
-                files_to_upload.append(file_in_artifact.path)
-
-        return files_to_upload
+        return list(
+            artifact.fileinartifact_set.filter(complete=False)
+            .order_by("path")
+            .values_list("path", flat=True)
+        )
 
     def _files(self, artifact: Artifact) -> dict[str, dict[str, Any]]:
         """
