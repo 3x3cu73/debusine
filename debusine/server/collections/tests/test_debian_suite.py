@@ -10,9 +10,8 @@
 """Unit tests for DebianSuiteManager."""
 
 from datetime import datetime
-from operator import itemgetter
 from pathlib import PurePath
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 
@@ -22,7 +21,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    CollectionItemMatchConstraint,
     FileInArtifact,
     User,
     Workspace,
@@ -133,31 +131,6 @@ class DebianSuiteManagerTests(TestCase):
             skip_add_files_in_store=True,
         )
         return artifact
-
-    def assert_collection_has_constraints(
-        self,
-        collection: Collection,
-        expected_constraints: list[dict[str, Any]],
-    ) -> None:
-        """Assert that a collection has these constraints."""
-        constraints = [
-            dict(constraint)
-            for constraint in CollectionItemMatchConstraint.objects.filter(
-                collection=collection
-            ).values()
-        ]
-        for constraint in constraints:
-            del constraint["id"]
-        self.assertEqual(
-            sorted(constraints, key=itemgetter("collection_item_id", "key")),
-            sorted(
-                [
-                    {"collection_id": collection.id, **constraint}
-                    for constraint in expected_constraints
-                ],
-                key=itemgetter("collection_item_id", "key"),
-            ),
-        )
 
     def test_init_wrong_collection_category_raise_value_error(self) -> None:
         """Init raise ValueError: wrong collection category."""
