@@ -24,6 +24,7 @@ from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.assets.models import (
     AWSProviderAccountConfiguration,
     AWSProviderAccountCredentials,
@@ -33,6 +34,7 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    CollectionItem,
     File,
     FileInArtifact,
     FileStore,
@@ -155,16 +157,29 @@ class VacuumStorageCommandTransactionTests(
         artifact_3.save()
         self.playground.create_artifact_relation(artifact_2, artifact_3)
 
-        stdout, stderr, exitcode = call_command("vacuum_storage", verbosity=2)
-
         # artifact_4 will not be deleted: target of an artifact relation
         artifact_4, _ = self.create_incomplete_old_artifact()
         self.playground.create_artifact_relation(artifact_3, artifact_4)
 
+        # artifact_5 will not be deleted: in a collection
+        artifact_5, _ = self.create_incomplete_old_artifact()
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        CollectionItem.objects.create_from_artifact(
+            artifact_5,
+            parent_collection=collection,
+            name="test",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+
+        stdout, stderr, exitcode = call_command("vacuum_storage", verbosity=2)
+
         # artifact_1 and its outbound relation are deleted
         self.assertQuerySetEqual(
             Artifact.objects.all(),
-            {artifact_2, artifact_3, artifact_4},
+            {artifact_2, artifact_3, artifact_4, artifact_5},
             ordered=False,
         )
         self.assertQuerySetEqual(

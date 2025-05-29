@@ -23,6 +23,7 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    CollectionItem,
     File,
     FileInStore,
     FileStore,
@@ -524,6 +525,11 @@ class Command(DebusineBaseCommand):
             .annotate_complete()
             .annotate_is_relation_target()
             .filter(complete=False, is_relation_target=False)
+            # TODO: Incomplete artifacts ending up as collection items is
+            # most likely a bug, but at the moment it does happen
+            # occasionally.  Exclude such cases and let expiry take care of
+            # them instead.
+            .exclude(id__in=CollectionItem.objects.values("artifact"))
             .prefetch_related("fileinartifact_set")
         )
 
