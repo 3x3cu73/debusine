@@ -63,6 +63,7 @@ class FileTests(TestCase):
 
     def setUp(self) -> None:
         """Set up testing objects."""
+        super().setUp()
         self.size = 10
         self.checksums = {
             "sha256": pydantic.parse_obj_as(
@@ -119,6 +120,7 @@ class ArtifactCreateRequestTests(TestCase):
 
     def setUp(self) -> None:
         """Set up testing objects."""
+        super().setUp()
         self.category = "debian"
         self.workspace = "debian-lts"
         self.files = FilesRequestType(
@@ -177,6 +179,7 @@ class ArtifactResponseTests(TestCase):
 
     def setUp(self) -> None:
         """Set up objects."""
+        super().setUp()
         self.artifact_id = 5
         self.files_to_upload = ["README", "src/.dirstamp"]
 
@@ -200,6 +203,7 @@ class RelationCreateRequestTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.artifact_id = 1
         self.target_id = 2
 

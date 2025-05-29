@@ -28,6 +28,7 @@ class DebianEnvironmentsManagerTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.user = self.playground.get_default_user()
 
         self.workspace = self.playground.get_default_workspace()

@@ -35,6 +35,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.user = self.playground.get_default_user()
         self.workflow = self.playground.create_work_request(task_name="noop")
         self.workspace = default_workspace()

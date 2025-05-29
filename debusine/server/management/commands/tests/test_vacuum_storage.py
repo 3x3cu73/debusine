@@ -64,7 +64,6 @@ class VacuumStorageTestMixin(BaseDjangoTestCase):
     playground_memory_file_store = False
     two_days_ago = timezone.now() - timedelta(days=2)
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set common objects and settings."""
         # Using override_settings does not work (perhaps because it's a
@@ -76,12 +75,13 @@ class VacuumStorageTestMixin(BaseDjangoTestCase):
         )
         settings.DEBUSINE_STORE_DIRECTORY = self.debusine_store_directory
 
-        # Use the default FileStore using a new base_directory
-        self.file_store = FileStore.default()
-        self.file_store.configuration["base_directory"] = (
-            settings.DEBUSINE_STORE_DIRECTORY
-        )
-        self.file_store.save()
+        with context.disable_permission_checks():
+            # Use the default FileStore using a new base_directory
+            self.file_store = FileStore.default()
+            self.file_store.configuration["base_directory"] = (
+                settings.DEBUSINE_STORE_DIRECTORY
+            )
+            self.file_store.save()
 
         # Use a new directory for the uploads
         self.debusine_upload_directory = str(self.create_temporary_directory())

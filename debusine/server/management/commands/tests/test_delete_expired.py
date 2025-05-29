@@ -266,14 +266,15 @@ class DeleteExpiredArtifactsTests(TestCase):
 
     playground_memory_file_store = False
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
-        self.operation = DeleteOperation(out=self.out, err=self.err)
-        self.operation.initial_time = timezone.now()
-        self.delete_expired = DeleteExpiredArtifacts(self.operation)
+        with context.disable_permission_checks():
+            self.operation = DeleteOperation(out=self.out, err=self.err)
+            self.operation.initial_time = timezone.now()
+            self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
     @context.disable_permission_checks()
     def test_mark_to_keep_artifact_no_expiration_date(self) -> None:
@@ -755,7 +756,6 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
     playground_memory_file_store = False
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
@@ -1003,6 +1003,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1099,6 +1100,7 @@ class DeleteExpiredEphemeralGroupsTest(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1186,6 +1188,7 @@ class DeleteExpiredWorkspacesTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(
@@ -1290,6 +1293,7 @@ class DeleteExpiredTokensTest(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.operation = DeleteOperation(

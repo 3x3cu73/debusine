@@ -578,15 +578,16 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
 class UpdateWorkerDynamicMetadataTests(TestCase):
     """Tests for DynamicMetadata."""
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up common objects."""
-        self.worker_01 = Worker.objects.create_with_fqdn(
-            'worker-01-lan', self.playground.create_bare_token()
-        )
-        self.worker_02 = Worker.objects.create_with_fqdn(
-            'worker-02-lan', self.playground.create_bare_token()
-        )
+        super().setUp()
+        with context.disable_permission_checks():
+            self.worker_01 = Worker.objects.create_with_fqdn(
+                'worker-01-lan', self.playground.create_bare_token()
+            )
+            self.worker_02 = Worker.objects.create_with_fqdn(
+                'worker-02-lan', self.playground.create_bare_token()
+            )
 
     def test_check_permissions(self) -> None:
         """Only authenticated requests are processed by the view."""

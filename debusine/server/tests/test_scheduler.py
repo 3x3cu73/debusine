@@ -191,6 +191,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
 
     def setUp(self) -> None:
         """Initialize test case."""
+        super().setUp()
         self.work_request_1 = self.create_sample_sbuild_work_request()
         self.work_request_2 = self.create_sample_sbuild_work_request()
         self.patch_task_database()
@@ -370,6 +371,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
 
     def setUp(self) -> None:
         """Initialize test case."""
+        super().setUp()
         self.worker = self._create_worker(enabled=True)
         self.patch_task_database()
 

@@ -66,6 +66,7 @@ class LocalArtifactTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""  # noqa: D202
+        super().setUp()
 
         # Register a custom artifact category, taking care that it doesn't
         # pollute other tests.
@@ -283,6 +284,7 @@ class PackageBuildLogTests(TestCase):
 
     def setUp(self) -> None:
         """Set up for the tests."""
+        super().setUp()
         self.file = FileRequest(
             size=10,
             checksums={
@@ -376,6 +378,7 @@ class UploadTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.workspace = "workspace"
 
         self.file = FileRequest(
@@ -906,6 +909,7 @@ class LintianTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         """Set up common data for the tests."""
+        super().setUpClass()
         cls.output_content = (
             b"W: python-ping3 source: missing-license-"
             b"paragraph-in-dep5-copyright gpl-3 [debian/copyright:33]\n"
@@ -1035,6 +1039,7 @@ class AutopkgtestArtifactTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.data_contents: dict[str, Any] = {
             "results": {
                 "test": {
@@ -1186,6 +1191,7 @@ class BlhcArtifactTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         """Set up common data for the tests."""
+        super().setUpClass()
         cls.output_content = (
             b"LDFLAGS missing (-fPIE -pie): /usr/bin/c++  -g -O2 -fstack-"
             b"protector-strong -Wformat -Werror=format-security -Wdate-time "
@@ -1235,6 +1241,7 @@ class DebDiffArtifactTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         """Set up common data for the tests."""
+        super().setUpClass()
         cls.output_content = (
             b"diff -Nru a/debian/patches/series b/debian/patches/series"
             b"--- a/debian/patches/series       2024-03-23 10:37:14.00000 +0100"

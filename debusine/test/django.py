@@ -235,16 +235,11 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     """
 
     @classmethod
-    def setUpClass(cls) -> None:
-        """
-        Reset context before the TestCase initializes.
-
-        Context is likely to be accessed by class-level test case setup (like
-        ``setUpTestData``), and a context left over from a previous test will
-        interfere with that
-        """
-        context.reset()
-        super().setUpClass()
+    def get_precious_globals(cls) -> dict[str, Any]:
+        """Collect global values that tests should not change."""
+        res = super().get_precious_globals()
+        res["templates_0_dirs"] = settings.TEMPLATES[0]["DIRS"]
+        return res
 
     def setUp(self) -> None:
         """Ensure test methods do not change the global scope."""

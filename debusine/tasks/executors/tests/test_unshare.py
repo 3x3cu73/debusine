@@ -39,6 +39,7 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def setUp(self) -> None:
         """Mock the Debusine API for tests."""
+        super().setUp()
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
@@ -175,6 +176,7 @@ class UnshareInstanceTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.image_file = self.create_temporary_file()
 
         self.instance = UnshareInstance(self.image_file)

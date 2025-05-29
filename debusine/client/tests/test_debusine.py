@@ -88,6 +88,7 @@ class SerializeLocalArtifactTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""  # noqa: D202
+        super().setUp()
 
         # Register a custom artifact category, taking care that it doesn't
         # pollute other tests.
@@ -264,6 +265,7 @@ class DebusineTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize tests."""
+        super().setUp()
         self.api_url = "https://debusine.debian.org/api"
 
         self.token = "token"

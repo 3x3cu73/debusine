@@ -103,6 +103,7 @@ class InstanceTests(TestCase):
 
     def setUp(self) -> None:
         """Configure a test instance."""
+        super().setUp()
         self.instance = TestInstance()
 
     def patch_instance(self, method: str) -> Mock:

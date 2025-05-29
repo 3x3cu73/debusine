@@ -46,6 +46,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
     }
 
     def setUp(self) -> None:
+        super().setUp()
         self.task = DebDiff(self.SAMPLE_TASK_DATA)
 
     def test_configure_fails_with_missing_required_data(

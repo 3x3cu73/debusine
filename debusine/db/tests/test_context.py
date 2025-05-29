@@ -313,11 +313,11 @@ class TestThread(TestContextBase, TransactionTestCase):
 
     worker_token: Token
 
-    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up common test data."""
         super().setUp()
-        self.worker_token = self.playground.create_worker_token()
+        with context.disable_permission_checks():
+            self.worker_token = self.playground.create_worker_token()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
