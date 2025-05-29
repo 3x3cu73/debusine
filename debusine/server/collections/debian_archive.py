@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from debian.debian_support import Version
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.db.models.fields.json import KT
 from django.utils import timezone
 
@@ -22,6 +22,7 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    CollectionItemMatchConstraint,
     User,
     WorkRequest,
 )
@@ -142,7 +143,7 @@ class DebianArchiveManager(CollectionManagerInterface):
     ) -> CollectionItem:
         """Add the collection into the managed collection."""
         try:
-            return CollectionItem.objects.create_from_collection(
+            item = CollectionItem.objects.create_from_collection(
                 collection,
                 parent_collection=self.collection,
                 name=collection.name,
@@ -150,6 +151,28 @@ class DebianArchiveManager(CollectionManagerInterface):
                 created_by_user=user,
                 created_by_workflow=workflow,
             )
+            # The pool/ directory is shared between suites in the same
+            # archive, so we need to copy the suite-level constraints
+            # created by DebianSuiteManager.make_constraints to ensure that
+            # different suites in the same archive don't contain the same
+            # pool file with different contents.
+            #
+            # bulk_create doesn't support subqueries, so this needs raw SQL
+            # in order to perform reasonably if the new suite already
+            # contains many packages.
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """\
+                    INSERT INTO db_collectionitemmatchconstraint
+                        (collection_id, collection_item_id, constraint_name,
+                         key, value)
+                    SELECT %s, collection_item_id, constraint_name, key, value
+                    FROM db_collectionitemmatchconstraint
+                    WHERE collection_id = %s AND constraint_name = 'pool-file'
+                    """,
+                    [self.collection.id, collection.id],
+                )
+            return item
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
@@ -168,6 +191,13 @@ class DebianArchiveManager(CollectionManagerInterface):
             removed_by_workflow=workflow,
             removed_at=timezone.now(),
         )
+        if self.collection.data.get("may_reuse_versions", False):
+            CollectionItemMatchConstraint.objects.filter(
+                collection_item_id__in=CollectionItem.objects.filter(
+                    parent_collection=collection
+                ),
+                constraint_name="pool-file",
+            ).delete()
 
     def do_lookup(self, query: str) -> CollectionItem | None:
         """

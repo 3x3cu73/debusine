@@ -224,6 +224,48 @@ class DebianArchiveManagerTests(TestCase):
         self.assertEqual(collection_item.name, "bookworm")
         self.assertEqual(collection_item.data, {})
 
+    def test_do_add_collection_copies_suite_constraints(self) -> None:
+        """``do_add_collection`` copies pool-file constraints from the suite."""
+        suite = self.create_suite("bookworm")
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        dsc_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.dsc"
+        ).file
+        tar_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.tar.xz"
+        ).file
+        suite_source_item = DebianSuiteManager(suite).add_source_package(
+            source_package_artifact,
+            user=self.scenario.user,
+            component="main",
+            section="devel",
+        )
+        expected_constraints = [
+            {
+                "collection_item_id": suite_source_item.id,
+                "constraint_name": "pool-file",
+                "key": "pool/main/h/hello/hello_1.0.dsc",
+                "value": f"sha256:{dsc_file.hash_digest.hex()}",
+            },
+            {
+                "collection_item_id": suite_source_item.id,
+                "constraint_name": "pool-file",
+                "key": "pool/main/h/hello/hello_1.0.tar.xz",
+                "value": f"sha256:{tar_file.hash_digest.hex()}",
+            },
+        ]
+        self.assert_collection_has_constraints(suite, expected_constraints)
+        self.assert_collection_has_constraints(self.collection, [])
+
+        self.manager.add_collection(suite, user=self.scenario.user)
+
+        for collection in (suite, self.collection):
+            self.assert_collection_has_constraints(
+                collection, expected_constraints
+            )
+
     def test_do_add_collection_violates_constraint(self) -> None:
         """``add_repository_index`` reports constraint violations."""
         suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
@@ -258,6 +300,67 @@ class DebianArchiveManagerTests(TestCase):
         self.assertEqual(collection_item.collection, suite)
         self.assertEqual(collection_item.removed_by_user, self.scenario.user)
         self.assertIsInstance(collection_item.removed_at, datetime)
+
+    def test_do_remove_collection_retains_suite_constraints(self) -> None:
+        """If `may_reuse_versions=False`, versions may not be reused."""
+        suite = self.create_suite("bookworm")
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        dsc_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.dsc"
+        ).file
+        tar_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.tar.xz"
+        ).file
+        suite_source_item = DebianSuiteManager(suite).add_source_package(
+            source_package_artifact,
+            user=self.scenario.user,
+            component="main",
+            section="devel",
+        )
+        self.manager.add_collection(suite, user=self.scenario.user)
+
+        self.manager.remove_collection(suite, user=self.scenario.user)
+
+        # Since `may_reuse_versions` defaults to False, the constraints on
+        # matching pool file contents are retained.
+        self.assert_collection_has_constraints(
+            self.collection,
+            [
+                {
+                    "collection_item_id": suite_source_item.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/hello_1.0.dsc",
+                    "value": f"sha256:{dsc_file.hash_digest.hex()}",
+                },
+                {
+                    "collection_item_id": suite_source_item.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/hello_1.0.tar.xz",
+                    "value": f"sha256:{tar_file.hash_digest.hex()}",
+                },
+            ],
+        )
+
+    def test_do_remove_collection_reuse_versions(self) -> None:
+        """If `may_reuse_versions=True`, versions may be reused."""
+        self.collection.data["may_reuse_versions"] = True
+        suite = self.create_suite("bookworm")
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        DebianSuiteManager(suite).add_source_package(
+            source_package_artifact,
+            user=self.scenario.user,
+            component="main",
+            section="devel",
+        )
+        self.manager.add_collection(suite, user=self.scenario.user)
+
+        self.manager.remove_collection(suite, user=self.scenario.user)
+
+        self.assert_collection_has_constraints(self.collection, [])
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """`lookup` raises `LookupError`: invalid format."""
