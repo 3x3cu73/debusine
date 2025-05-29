@@ -624,6 +624,16 @@ class CollectionItem(models.Model):
                     category=ArtifactCategory.REPOSITORY_INDEX,
                 ),
             ),
+            models.Index(
+                F("parent_collection"),
+                KT("data__path"),
+                name="%(app_label)s_ci_archive_index_path_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.ARCHIVE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.REPOSITORY_INDEX,
+                ),
+            ),
             # Optimize generating suite indexes.
             models.Index(
                 F("parent_collection"),
