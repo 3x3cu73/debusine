@@ -333,6 +333,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         name: str,
         data: dict[str, Any],
         created_by_user: "User",
+        created_by_workflow: Optional["WorkRequest"] = None,
     ) -> "CollectionItem":
         """Create a CollectionItem from the collection."""
         return CollectionItem.objects.create(
@@ -343,6 +344,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             category=collection.category,
             data=data,
             created_by_user=created_by_user,
+            created_by_workflow=created_by_workflow,
         )
 
     def drop_full_history(self, at: datetime) -> None:

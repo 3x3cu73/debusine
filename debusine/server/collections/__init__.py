@@ -23,6 +23,7 @@ from debusine.server.collections.base import (
     ItemAdditionError,
     ItemRemovalError,
 )
+from debusine.server.collections.debian_archive import DebianArchiveManager
 from debusine.server.collections.debian_environments import (
     DebianEnvironmentsManager,
 )
@@ -40,6 +41,7 @@ from debusine.server.collections.workflow_internal import (
 
 __all__ = [
     "CollectionManagerInterface",
+    "DebianArchiveManager",
     "DebianEnvironmentsManager",
     "DebianPackageBuildLogsManager",
     "DebianSuiteLintianManager",

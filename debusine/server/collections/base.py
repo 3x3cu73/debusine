@@ -289,8 +289,8 @@ class CollectionManagerInterface(ABC):
         self,
         collection: Collection,
         *,
-        user: User | None,
-        workflow: WorkRequest | None,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """
         Remove the collection from the managed collection.

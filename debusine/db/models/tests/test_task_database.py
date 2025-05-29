@@ -253,3 +253,6 @@ class TaskDatabaseTests(TestCase):
         self.assertIsNone(
             task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
         )
+        self.assertIsNone(
+            task_db.lookup_singleton_collection(CollectionCategory.ARCHIVE)
+        )

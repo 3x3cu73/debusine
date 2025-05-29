@@ -533,6 +533,7 @@ class CollectionItemManagerTests(TestCase):
             name=name,
             data=data,
             created_by_user=self.user,
+            created_by_workflow=self.workflow,
         )
 
         self.assertEqual(collection_item.parent_collection, self.collection)
@@ -544,6 +545,7 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.category, category)
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
+        self.assertEqual(collection_item.created_by_workflow, self.workflow)
 
     @context.disable_permission_checks()
     def test_drop_full_history(self) -> None:

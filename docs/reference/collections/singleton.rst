@@ -36,5 +36,6 @@ creation.
 
 The following collection categories are singletons:
 
+* :ref:`debian:archive <collection-archive>`
 * :ref:`debian:package-build-logs <collection-package-build-logs>`
 * :ref:`debusine:task-history <collection-task-history>`
