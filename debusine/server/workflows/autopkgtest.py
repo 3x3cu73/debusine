@@ -100,6 +100,7 @@ class AutopkgtestWorkflow(
             environment=environment,
             backend=self.data.backend,
             architecture=architecture,
+            try_variant="autopkgtest",
         )
 
         task_data = AutopkgtestData(

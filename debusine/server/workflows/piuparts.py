@@ -99,6 +99,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
                 environment=environment,
                 backend=self.data.backend,
                 architecture=host_architecture,
+                try_variant="piuparts",
             )
 
             # Create work-request (idempotent)

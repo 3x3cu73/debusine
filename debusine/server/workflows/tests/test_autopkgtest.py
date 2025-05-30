@@ -584,7 +584,9 @@ class AutopkgtestWorkflowTests(TestCase):
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
-        self.playground.create_debian_environment(codename="experimental")
+        self.playground.create_debian_environment(
+            codename="experimental", variant="autopkgtest"
+        )
         wr = self.playground.create_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(

@@ -417,6 +417,7 @@ def configure_for_overlay_suite(
     environment: LookupSingle,
     backend: BackendType,
     architecture: str,
+    try_variant: str,
 ) -> list[ExtraRepository] | None:
     """Return any needed extra repository to use an overlay suite."""
     match (vendor, codename):
@@ -432,9 +433,10 @@ def configure_for_overlay_suite(
     environment_artifact = get_environment(
         task_database,
         environment,
-        architecture,
-        backend,
+        architecture=architecture,
+        backend=backend,
         default_category=CollectionCategory.ENVIRONMENTS,
+        try_variant=try_variant,
     )
     assert isinstance(environment_artifact.data, DebianSystemTarball)
     mirror = environment_artifact.data.mirror

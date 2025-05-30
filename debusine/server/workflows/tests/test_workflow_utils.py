@@ -1015,6 +1015,7 @@ class WorkflowUtilsTests(TestCase):
         workflow = NoopWorkflow(work_request)
         self.playground.create_debian_environment(
             codename="sid",
+            variant="sbuild",
             mirror="http://ftp.uk.debian.org/debian",
             components=["main", "contrib"],
         )
@@ -1029,6 +1030,7 @@ class WorkflowUtilsTests(TestCase):
                     environment="debian/match:codename=sid",
                     backend=BackendType.UNSHARE,
                     architecture="amd64",
+                    try_variant="sbuild",
                 )
                 self.assertEqual(
                     result,
@@ -1068,6 +1070,7 @@ class WorkflowUtilsTests(TestCase):
                         environment=f"debian/match:codename={codename}",
                         backend=BackendType.UNSHARE,
                         architecture="amd64",
+                        try_variant="autopkgtest",
                     ),
                     extra_repositories,
                 )

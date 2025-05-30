@@ -126,7 +126,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
     @context.disable_permission_checks()
     def test_validate_input(self) -> None:
         """Test that validate_input passes a valid case."""
-        tarball_item = self.playground.create_debian_environment()
+        tarball_item = self.playground.create_debian_environment(
+            variant="sbuild"
+        )
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all"}
@@ -865,7 +867,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         source_artifact = self.playground.create_source_artifact(
             architectures={"all"}
         )
-        self.playground.create_debian_environment(codename="experimental")
+        self.playground.create_debian_environment(
+            codename="experimental", variant="sbuild"
+        )
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(

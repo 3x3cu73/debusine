@@ -217,7 +217,9 @@ class PiupartsWorkflowTests(TestCase):
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
-        self.playground.create_debian_environment(codename="experimental")
+        self.playground.create_debian_environment(
+            codename="experimental", variant="piuparts"
+        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
