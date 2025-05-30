@@ -22,6 +22,7 @@ from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
+    Collection,
     CollectionItem,
     CollectionItemMatchConstraint,
     User,
@@ -169,6 +170,11 @@ class DebianSuiteManager(CollectionManagerInterface):
     ) -> Generator[CollectionItemMatchConstraint, None, None]:
         """Yield constraints for an item added to this collection."""
         assert item.artifact is not None
+        containing_archives = Collection.objects.filter(
+            category=CollectionCategory.ARCHIVE,
+            child_items__removed_at__isnull=True,
+            child_items__collection=self.collection,
+        )
         for file_in_artifact in item.artifact.fileinartifact_set.all():
             pool_filename = make_pool_filename(
                 source_package_name, component, file_in_artifact.path
@@ -177,6 +183,8 @@ class DebianSuiteManager(CollectionManagerInterface):
             hash_digest = (
                 f"{file.current_hash_algorithm}:{file.hash_digest.hex()}"
             )
+            # Each file name in pool/ must only refer to at most one
+            # concrete file in the suite at a given time.
             yield CollectionItemMatchConstraint(
                 collection=self.collection,
                 collection_item_id=item.id,
@@ -184,6 +192,18 @@ class DebianSuiteManager(CollectionManagerInterface):
                 key=pool_filename,
                 value=hash_digest,
             )
+            # The pool/ directory is shared between suites in the same
+            # archive, so we also need archive-level constraints to ensure
+            # that different suites in the same archive don't contain the
+            # same pool file with different contents.
+            for archive in containing_archives:
+                yield CollectionItemMatchConstraint(
+                    collection=archive,
+                    collection_item_id=item.id,
+                    constraint_name="pool-file",
+                    key=pool_filename,
+                    value=hash_digest,
+                )
 
     def do_add_artifact(
         self,
@@ -305,6 +325,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             ArtifactCategory.SOURCE_PACKAGE,
             ArtifactCategory.BINARY_PACKAGE,
         } and self.collection.data.get("may_reuse_versions", False):
+            # This deletes both suite and archive constraints.
             CollectionItemMatchConstraint.objects.filter(
                 collection_item_id__in=item_ids, constraint_name="pool-file"
             ).delete()

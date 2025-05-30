@@ -17,7 +17,10 @@ import inspect
 import io
 import itertools
 import unittest
-from collections.abc import Callable, Collection, Generator
+from collections.abc import Callable
+from collections.abc import Collection as AbcCollection
+from collections.abc import Generator
+from operator import itemgetter
 from pathlib import Path
 from typing import (
     Any,
@@ -45,7 +48,15 @@ from django.http.response import HttpResponseBase
 from rest_framework import status
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Scope, Token, User, WorkRequest, Workspace
+from debusine.db.models import (
+    Collection,
+    CollectionItemMatchConstraint,
+    Scope,
+    Token,
+    User,
+    WorkRequest,
+    Workspace,
+)
 from debusine.db.models.permissions import (
     Allow,
     PermissionCheckPredicate,
@@ -545,9 +556,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     def assertPermission(  # noqa: C901
         self,
         name: str,
-        users: PermissionUser | Collection[PermissionUser],
-        allowed: M | Collection[M] = (),
-        denied: M | Collection[M] = (),
+        users: PermissionUser | AbcCollection[PermissionUser],
+        allowed: M | AbcCollection[M] = (),
+        denied: M | AbcCollection[M] = (),
         token: Token | None = None,
     ) -> None:
         """
@@ -560,11 +571,11 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         filter predicate is tested, allowed must list all objects in the
         database that test true for the permission.
         """
-        if not isinstance(users, Collection):
+        if not isinstance(users, AbcCollection):
             users = (users,)
-        if not isinstance(allowed, Collection):
+        if not isinstance(allowed, AbcCollection):
             allowed = (allowed,)
-        if not isinstance(denied, Collection):
+        if not isinstance(denied, AbcCollection):
             denied = (denied,)
 
         errors: list[str] = []
@@ -640,6 +651,31 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         with django.test.override_settings(TEMPLATES=template_settings):
             yield template_dir
 
+    def assert_collection_has_constraints(
+        self,
+        collection: Collection,
+        expected_constraints: list[dict[str, Any]],
+    ) -> None:
+        """Assert that a collection has these constraints."""
+        constraints = [
+            dict(constraint)
+            for constraint in CollectionItemMatchConstraint.objects.filter(
+                collection=collection
+            ).values()
+        ]
+        for constraint in constraints:
+            del constraint["id"]
+        self.assertEqual(
+            sorted(constraints, key=itemgetter("collection_item_id", "key")),
+            sorted(
+                [
+                    {"collection_id": collection.id, **constraint}
+                    for constraint in expected_constraints
+                ],
+                key=itemgetter("collection_item_id", "key"),
+            ),
+        )
+
 
 class PlaygroundTestCase(BaseDjangoTestCase):
     """
@@ -689,10 +725,10 @@ class PlaygroundTestCase(BaseDjangoTestCase):
     def _build_permission_when_role_testlist(
         self,
         predicate: Callable[[PermissionUser], bool],
-        roles: str | Collection[str] = (),
+        roles: str | AbcCollection[str] = (),
         *,
-        scope_roles: str | Collection[str] = (),
-        workspace_roles: str | Collection[str] = (),
+        scope_roles: str | AbcCollection[str] = (),
+        workspace_roles: str | AbcCollection[str] = (),
     ) -> list[tuple[Model, str]]:
         """Build a TODO list for testing the predicate with the given roles."""
         assert isinstance(predicate, PermissionCheckPredicate)
@@ -718,10 +754,10 @@ class PlaygroundTestCase(BaseDjangoTestCase):
         self,
         predicate: Callable[[PermissionUser], bool],
         user: User,
-        roles: str | Collection[str] = (),
+        roles: str | AbcCollection[str] = (),
         *,
-        scope_roles: str | Collection[str] = (),
-        workspace_roles: str | Collection[str] = (),
+        scope_roles: str | AbcCollection[str] = (),
+        workspace_roles: str | AbcCollection[str] = (),
     ) -> None:
         """
         Check that assigning roles does not make the predicate come true.
@@ -787,9 +823,9 @@ class PlaygroundTestCase(BaseDjangoTestCase):
         self,
         predicate: Callable[[PermissionUser], bool],
         user: User,
-        roles: str | Collection[str] = (),
-        scope_roles: str | Collection[str] = (),
-        workspace_roles: str | Collection[str] = (),
+        roles: str | AbcCollection[str] = (),
+        scope_roles: str | AbcCollection[str] = (),
+        workspace_roles: str | AbcCollection[str] = (),
     ) -> None:
         """
         Check that assigning roles makes the predicate come true.

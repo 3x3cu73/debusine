@@ -624,6 +624,16 @@ class CollectionItem(models.Model):
                     category=ArtifactCategory.REPOSITORY_INDEX,
                 ),
             ),
+            models.Index(
+                F("parent_collection"),
+                KT("data__path"),
+                name="%(app_label)s_ci_archive_index_path_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.ARCHIVE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.REPOSITORY_INDEX,
+                ),
+            ),
             # Optimize generating suite indexes.
             models.Index(
                 F("parent_collection"),
@@ -679,7 +689,9 @@ class CollectionItemMatchConstraint(models.Model):
     )
     # This is deliberately a bare ID, not a foreign key: some constraints
     # take into account even items that no longer exist but were in a
-    # collection in the past.
+    # collection in the past.  Also note that the collection item's parent
+    # collection may not be the same as this model's collection field: some
+    # collections impose indirect constraints via child collections.
     collection_item_id = models.BigIntegerField()
     constraint_name = models.CharField(max_length=255)
     key = models.TextField()

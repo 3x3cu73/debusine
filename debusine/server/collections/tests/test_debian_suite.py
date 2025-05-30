@@ -10,9 +10,8 @@
 """Unit tests for DebianSuiteManager."""
 
 from datetime import datetime
-from operator import itemgetter
 from pathlib import PurePath
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 
@@ -22,13 +21,16 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    CollectionItemMatchConstraint,
     FileInArtifact,
     User,
     Workspace,
     default_workspace,
 )
-from debusine.server.collections import DebianSuiteManager, ItemAdditionError
+from debusine.server.collections import (
+    DebianArchiveManager,
+    DebianSuiteManager,
+    ItemAdditionError,
+)
 from debusine.server.collections.debian_suite import make_pool_filename
 from debusine.test.django import TestCase
 
@@ -134,31 +136,6 @@ class DebianSuiteManagerTests(TestCase):
         )
         return artifact
 
-    def assert_collection_has_constraints(
-        self,
-        collection: Collection,
-        expected_constraints: list[dict[str, Any]],
-    ) -> None:
-        """Assert that a collection has these constraints."""
-        constraints = [
-            dict(constraint)
-            for constraint in CollectionItemMatchConstraint.objects.filter(
-                collection=collection
-            ).values()
-        ]
-        for constraint in constraints:
-            del constraint["id"]
-        self.assertEqual(
-            sorted(constraints, key=itemgetter("collection_item_id", "key")),
-            sorted(
-                [
-                    {"collection_id": collection.id, **constraint}
-                    for constraint in expected_constraints
-                ],
-                key=itemgetter("collection_item_id", "key"),
-            ),
-        )
-
     def test_init_wrong_collection_category_raise_value_error(self) -> None:
         """Init raise ValueError: wrong collection category."""
         category = "debian:something-else"
@@ -221,6 +198,61 @@ class DebianSuiteManagerTests(TestCase):
                 },
             ],
         )
+
+    def test_add_source_package_adds_archive_constraints(self) -> None:
+        """`add_source_package` adds archive constraints if relevant."""
+        archive = self.workspace.get_singleton_collection(
+            user=self.user, category=CollectionCategory.ARCHIVE
+        )
+        DebianArchiveManager(archive).add_collection(
+            self.collection, user=self.user
+        )
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        dsc_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.dsc"
+        ).file
+        tar_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.tar.xz"
+        ).file
+
+        collection_item = self.manager.add_source_package(
+            source_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.name, "hello_1.0")
+        self.assertEqual(
+            collection_item.data,
+            {
+                "package": "hello",
+                "version": "1.0",
+                "component": "main",
+                "section": "devel",
+            },
+        )
+        for collection in (self.collection, archive):
+            self.assert_collection_has_constraints(
+                self.collection,
+                [
+                    {
+                        "collection_item_id": collection_item.id,
+                        "constraint_name": "pool-file",
+                        "key": "pool/main/h/hello/hello_1.0.dsc",
+                        "value": f"sha256:{dsc_file.hash_digest.hex()}",
+                    },
+                    {
+                        "collection_item_id": collection_item.id,
+                        "constraint_name": "pool-file",
+                        "key": "pool/main/h/hello/hello_1.0.tar.xz",
+                        "value": f"sha256:{tar_file.hash_digest.hex()}",
+                    },
+                ],
+            )
 
     @context.disable_permission_checks()
     def test_add_source_package_wrong_category(self) -> None:
@@ -346,6 +378,73 @@ class DebianSuiteManagerTests(TestCase):
                 },
             ],
         )
+
+    def test_add_binary_package_adds_archive_constraints(self) -> None:
+        """`add_binary_package` adds archive constraints if relevant."""
+        archive = self.workspace.get_singleton_collection(
+            user=self.user, category=CollectionCategory.ARCHIVE
+        )
+        DebianArchiveManager(archive).add_collection(
+            self.collection, user=self.user
+        )
+        binary_package_artifact = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
+        )
+        deb_file = binary_package_artifact.fileinartifact_set.get(
+            path="libhello1_1.0_amd64.deb"
+        ).file
+        dbgsym_file = binary_package_artifact.fileinartifact_set.get(
+            path="libhello1-dbgsym_1.0_amd64.deb",
+        ).file
+
+        collection_item = self.manager.add_binary_package(
+            binary_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+            priority="optional",
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.name, "libhello1_1:1.0_amd64")
+        self.assertEqual(
+            collection_item.data,
+            {
+                "srcpkg_name": "hello",
+                "srcpkg_version": "1.0",
+                "package": "libhello1",
+                "version": "1:1.0",
+                "architecture": "amd64",
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
+        )
+        for collection in (self.collection, archive):
+            self.assert_collection_has_constraints(
+                collection,
+                [
+                    {
+                        "collection_item_id": collection_item.id,
+                        "constraint_name": "pool-file",
+                        "key": "pool/main/h/hello/libhello1_1.0_amd64.deb",
+                        "value": f"sha256:{deb_file.hash_digest.hex()}",
+                    },
+                    {
+                        "collection_item_id": collection_item.id,
+                        "constraint_name": "pool-file",
+                        "key": (
+                            "pool/main/h/hello/libhello1-dbgsym_1.0_amd64.deb"
+                        ),
+                        "value": f"sha256:{dbgsym_file.hash_digest.hex()}",
+                    },
+                ],
+            )
 
     @context.disable_permission_checks()
     def test_add_binary_package_wrong_category(self) -> None:
@@ -722,7 +821,7 @@ class DebianSuiteManagerTests(TestCase):
 
     @context.disable_permission_checks()
     def test_do_remove_artifact_reuse_versions(self) -> None:
-        """If `may_reuse_versions=False`, versions may be reused."""
+        """If `may_reuse_versions=True`, versions may be reused."""
         self.collection.data["may_reuse_versions"] = True
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
