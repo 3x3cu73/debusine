@@ -115,7 +115,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         # environment
         (
             "debian/match:codename=sid:architecture=amd64:format=tarball:"
-            "backend=unshare",
+            "backend=unshare:variant=",
             CollectionCategory.ENVIRONMENTS,
         ): ArtifactInfo(
             id=2,
@@ -553,7 +553,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             ),
             (
                 "debian/match:codename=bookworm:architecture=i386:"
-                "format=tarball:backend=unshare",
+                "format=tarball:backend=unshare:variant=",
                 CollectionCategory.ENVIRONMENTS,
             ): ArtifactInfo(
                 id=2,

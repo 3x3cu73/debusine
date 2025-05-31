@@ -2075,7 +2075,7 @@ class BaseTaskWithExecutorTests(TestCase):
             single_lookups={
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
+                    "format=tarball:backend=unshare:variant=",
                     None,
                 ): artifact_info
             }
@@ -2105,7 +2105,7 @@ class BaseTaskWithExecutorTests(TestCase):
             single_lookups={
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=image:backend=unshare",
+                    "format=image:backend=unshare:variant=",
                     None,
                 ): artifact_info
             }
@@ -2134,7 +2134,7 @@ class BaseTaskWithExecutorTests(TestCase):
             single_lookups={
                 (
                     "debian/match:codename=bookworm:format=image:"
-                    "backend=unshare",
+                    "backend=unshare:variant=",
                     None,
                 ): artifact_info
             }
@@ -2142,6 +2142,87 @@ class BaseTaskWithExecutorTests(TestCase):
 
         self.assertEqual(
             task.get_environment(task_db, task.data.environment), artifact_info
+        )
+
+    def test_get_environment_tries_variant(self) -> None:
+        """`get_environment` tries the task name as a variant first."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=bookworm",
+                "host_architecture": "amd64",
+            }
+        )
+        assert task.data.environment
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+        artifact_info = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:"
+                    "variant=testbasetaskwithexecutorandarchitecture",
+                    None,
+                ): artifact_info,
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=",
+                    None,
+                ): None,
+            }
+        )
+
+        self.assertEqual(
+            task.get_environment(task_db, task.data.environment), artifact_info
+        )
+
+        task_db.single_lookups = {
+            (
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare:variant=",
+                None,
+            ): artifact_info
+        }
+
+        self.assertEqual(
+            task.get_environment(task_db, task.data.environment), artifact_info
+        )
+
+    def test_get_environment_without_try_variant(self) -> None:
+        """`get_environment` can be told not to try variants."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=bookworm",
+                "host_architecture": "amd64",
+            }
+        )
+        assert task.data.environment
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+        artifact_info = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    None,
+                ): artifact_info,
+            }
+        )
+
+        self.assertEqual(
+            task.get_environment(
+                task_db, task.data.environment, try_variant=False
+            ),
+            artifact_info,
         )
 
     def test_prepare_executor(self) -> None:

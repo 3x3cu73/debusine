@@ -48,9 +48,9 @@ Many tasks look up their execution environment from a
 :ref:`debian:environments collection <collection-environments>`.  These
 lookups have ``architecture``, ``format``, and ``backend`` filters
 automatically added to them based on the task data's ``host_architecture``
-and ``backend`` fields, so it is normally only necessary to specify
-``codename`` and perhaps ``variant`` (e.g.
-``debian/match:codename=bookworm:variant=autopkgtest``).
+and ``backend`` fields, and they will automatically try
+``variant={task_name}`` followed by ``variant=``, so it is normally only
+necessary to specify ``codename`` (e.g. ``debian/match:codename=bookworm``).
 
 .. _package-build-task:
 

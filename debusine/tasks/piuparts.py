@@ -96,6 +96,7 @@ class Piuparts(
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=ExecutorImageCategory.TARBALL,
             set_backend=False,
+            try_variant=False,
         )
 
         self.ensure_artifact_categories(

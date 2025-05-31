@@ -929,10 +929,12 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 def get_environment(
     task_database: TaskDatabaseInterface,
     lookup: LookupSingle,
-    architecture: str | None,
-    backend: str | None,
+    *,
+    architecture: str | None = None,
+    backend: str | None = None,
     default_category: CollectionCategory | None = None,
     image_category: ExecutorImageCategory | None = None,
+    try_variant: str | None = None,
 ) -> ArtifactInfo:
     """
     Get an environment.
@@ -950,8 +952,15 @@ def get_environment(
     :param image_category: try to use an environment with this image
       category; defaults to the image category needed by the executor for
       `self.backend`
+    :param try_variant: None if the environment lookup does not need to be
+      constrained to a particular variant; otherwise, and if `lookup` does
+      not already specify a variant, then try looking up an environment with
+      this variant first, and fall back to looking for an environment with
+      no variant
     :return: the ArtifactInfo of a suitable environment artifact
     """
+    lookups: list[LookupSingle] = []
+
     if (
         isinstance(lookup, str)
         and len(segments := parse_lookup_string_segments(lookup)) == 2
@@ -984,13 +993,36 @@ def get_environment(
         if backend is not None:
             filters.setdefault("backend", backend)
 
-        lookup = build_lookup_string_segments(
-            segments[0],
-            build_key_value_lookup_segment(lookup_type, filters),
-        )
+        if try_variant is not None and "variant" not in filters:
+            for variant in (try_variant, ""):
+                lookups.append(
+                    build_lookup_string_segments(
+                        segments[0],
+                        build_key_value_lookup_segment(
+                            lookup_type, {**filters, "variant": variant}
+                        ),
+                    )
+                )
+        else:
+            lookups.append(
+                build_lookup_string_segments(
+                    segments[0],
+                    build_key_value_lookup_segment(lookup_type, filters),
+                )
+            )
+    else:
+        lookups.append(lookup)
+
+    for try_lookup in lookups[:-1]:
+        try:
+            return task_database.lookup_single_artifact(
+                try_lookup, default_category=default_category
+            )
+        except KeyError:
+            pass
 
     return task_database.lookup_single_artifact(
-        lookup, default_category=default_category
+        lookups[-1], default_category=default_category
     )
 
 
@@ -1018,6 +1050,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         default_category: CollectionCategory | None = None,
         image_category: ExecutorImageCategory | None = None,
         set_backend: bool = True,
+        try_variant: bool = True,
     ) -> ArtifactInfo:
         """
         Get an environment for an executor-capable task.
@@ -1035,6 +1068,9 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
           for `self.backend`
         :param set_backend: if True (default), try to use an environment
           matching `self.backend`
+        :param try_variant: if True (default), try to use an environment
+          whose variant is `self.name`, but fall back to looking up an
+          environment without a variant if the first lookup fails
         :return: the ArtifactInfo of a suitable environment artifact
         """
         return get_environment(
@@ -1044,6 +1080,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             backend=self.backend if set_backend else None,
             default_category=default_category,
             image_category=image_category,
+            try_variant=self.name if try_variant else None,
         )
 
     def _prepare_executor(self) -> None:

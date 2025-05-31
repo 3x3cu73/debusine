@@ -172,6 +172,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                     else self.data.backend
                 ),
                 default_category=CollectionCategory.ENVIRONMENTS,
+                try_variant="sbuild",
             ).id
         except KeyError:
             raise WorkflowValidationError(
@@ -258,6 +259,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             environment=environment,
             backend=self.data.backend,
             architecture=host_architecture,
+            try_variant="sbuild",
         )
 
         build_dep_resolver: SbuildBuildDepResolver | None = None
