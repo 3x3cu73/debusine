@@ -2120,6 +2120,50 @@ class ArtifactRelationsViewTests(TestCase):
             validation_errors_pattern="Invalid pk",
         )
 
+    def test_post_400_source_artifact_incomplete(self) -> None:
+        """Try to add relation with incomplete source artifact: HTTP 400."""
+        FileInArtifact.objects.create(
+            artifact=self.artifact,
+            path="incomplete",
+            file=self.playground.create_file(),
+            complete=False,
+        )
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=relation)
+
+        self.assertResponseProblem(
+            response,
+            f"Cannot create relation: source artifact "
+            f"{self.artifact.id} is incomplete",
+        )
+
+    def test_post_400_target_artifact_incomplete(self) -> None:
+        """Try to add relation with incomplete target artifact: HTTP 400."""
+        FileInArtifact.objects.create(
+            artifact=self.artifact_target,
+            path="incomplete",
+            file=self.playground.create_file(),
+            complete=False,
+        )
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=relation)
+
+        self.assertResponseProblem(
+            response,
+            f"Cannot create relation: target artifact "
+            f"{self.artifact_target.id} is incomplete",
+        )
+
     def test_post_honours_scope(self) -> None:
         """Getting relations looks up the artifact in the current scope."""
         scope1 = self.playground.get_or_create_scope("scope1")

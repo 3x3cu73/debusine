@@ -543,4 +543,14 @@ class ArtifactRelationsView(
         # rather than on can_display.
         self.enforce(artifact.can_display)
         self.enforce(target.can_display)
+        if artifact.fileinartifact_set.filter(complete=False).exists():
+            raise DebusineAPIException(
+                f"Cannot create relation: source artifact {artifact.id} is "
+                f"incomplete"
+            )
+        if target.fileinartifact_set.filter(complete=False).exists():
+            raise DebusineAPIException(
+                f"Cannot create relation: target artifact {target.id} is "
+                f"incomplete"
+            )
         super().perform_create(serializer)
