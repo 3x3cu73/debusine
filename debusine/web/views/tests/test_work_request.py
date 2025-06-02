@@ -30,7 +30,7 @@ from lxml import etree, html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import RuntimeStatistics
+from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -69,6 +69,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     scenario = scenarios.DefaultContext()
     source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
+
+    INTERNAL_COLLECTION_ID = "internal-collection"
 
     @classmethod
     @context.disable_permission_checks()
@@ -135,33 +137,19 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 else:
                     self.assertTextContentEqual(tr.td[1], label)
 
-    def assertHasMetadata(
-        self, tree: lxml.objectify.ObjectifiedElement, *, id_suffix: str
+    def assertHasCardYaml(
+        self, tree: lxml.objectify.ObjectifiedElement, *, div_id: str
     ) -> Any:
         """Ensure that metadata is shown in the page, and return it parsed."""
-        metadata = self.assertHasElement(
-            tree, f"//div[@id='metadata-{id_suffix}']"
-        )
-        if metadata.xpath("div/ul"):
-            # Orig/configured
-            return (
-                yaml.safe_load(
-                    "".join(
-                        metadata.xpath(
-                            f"//div[@id='task_data_configured-{id_suffix}']"
-                        )[0].itertext()
-                    )
-                ),
-                yaml.safe_load(
-                    "".join(
-                        metadata.xpath(
-                            f"//div[@id='task_data_original-{id_suffix}']"
-                        )[0].itertext()
-                    )
-                ),
-            )
-        else:
-            return yaml.safe_load("".join(metadata.div[0].itertext()))
+        metadata = self.assertHasElement(tree, f"//div[@id='{div_id}']")
+        return yaml.safe_load("".join(metadata.div[0].itertext()))
+
+    def assertHasCardJson(
+        self, tree: lxml.objectify.ObjectifiedElement, *, div_id: str
+    ) -> Any:
+        """Ensure that metadata is shown in the page, and return it parsed."""
+        metadata = self.assertHasElement(tree, f"//div[@id='{div_id}']")
+        return json.loads("".join(metadata.div[0].itertext()))
 
     def test_get_title(self) -> None:
         """Test get_title method."""
@@ -217,9 +205,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
         self.assertNotIn("task_data_original-work_request", response.context)
-        self.assertFalse(response.context["task_data_configured"])
 
-        self.assertHasMetadata(tree, id_suffix="internals")
+        self.assertHasElement(tree, "//p[@id='task_data_not_configured']")
 
     def test_get_work_request_no_input_output_artifacts(self) -> None:
         work_request = self.playground.create_work_request()
@@ -247,15 +234,44 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
-        self.assertIn("task_data_original", response.context)
+        self.assertIn("task_data", response.context)
         self.assertTrue(response.context["task_data_configured"])
-        configured, orig = self.assertHasMetadata(tree, id_suffix="internals")
+        orig = self.assertHasCardYaml(tree, div_id="card-task_data")
+        configured = self.assertHasCardYaml(
+            tree, div_id="card-configured_task_data"
+        )
+
+        self.assertEqual(orig["host_architecture"], "amd64")
         self.assertEqual(configured["host_architecture"], "arm64")
         self.assertEqual(orig["host_architecture"], "amd64")
 
-        configured, orig = self.assertHasMetadata(tree, id_suffix="internals")
-        self.assertEqual(configured["host_architecture"], "arm64")
-        self.assertEqual(orig["host_architecture"], "amd64")
+        dynamic_data = self.assertHasCardYaml(tree, div_id="card-dynamic_data")
+        configured_task_data = self.assertHasCardYaml(
+            tree, div_id="card-configured_task_data"
+        )
+
+        self.assertEqual(dynamic_data, self.work_request.dynamic_task_data)
+        self.assertEqual(
+            configured_task_data, self.work_request.configured_task_data
+        )
+
+    def test_get_work_request_task_data_not_configured(self) -> None:
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        task_data_not_configured_p = self.assertHasElement(
+            tree, "//p[@id='task_data_not_configured']"
+        )
+        dynamic_data_not_configured_p = self.assertHasElement(
+            tree, "//p[@id='dynamic_data_not_configured']"
+        )
+
+        self.assertTextContentEqual(
+            task_data_not_configured_p, "Work request is not configured."
+        )
+        self.assertTextContentEqual(
+            dynamic_data_not_configured_p, "Work request is not configured."
+        )
 
     def test_get_work_request_incomplete(self) -> None:
         """Artifacts with incomplete files are marked as incomplete."""
@@ -516,7 +532,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
-        card = tree.xpath("//div[@id='metadata-internals']")[0]
+        card = tree.xpath("//div[@id='card-task_data']")[0]
 
         self.assertTextContentEqual(
             card.div[0],
@@ -809,11 +825,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        event_reactions_json = self.get_div_text(
-            tree, "internals-event_reactions_json"
+        event_reactions_json = self.assertHasCardJson(
+            tree, div_id="card-event_reactions"
         )
+
         self.assertEqual(
-            json.loads(event_reactions_json),
+            event_reactions_json,
             self.work_request.event_reactions_json,
         )
 
@@ -827,11 +844,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        output_data = self.get_div_text(tree, "internals-output_data_json")
+        output_data = self.assertHasCardJson(tree, div_id="card-output_data")
 
-        self.assertEqual(
-            json.loads(output_data)["runtime_statistics"]["duration"], 10
-        )
+        self.assertEqual(output_data["runtime_statistics"]["duration"], 10)
 
     def test_internals_workflow_data(self) -> None:
         """Assert "workflow_data" in "Internals" tab with data."""
@@ -844,19 +859,52 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(workflow.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        workflow_json = self.get_div_text(tree, "internals-workflow_data_json")
+        workflow_json = self.assertHasCardJson(
+            tree, div_id="card-workflow_data"
+        )
 
         self.assertEqual(
-            json.loads(workflow_json),
+            workflow_json,
             workflow.workflow_data_json,
         )
 
-    def get_div_text(
-        self, tree: lxml.objectify.ObjectifiedElement, card_id: str
-    ) -> str:
-        """Return the normalized text contents of a div."""
-        return self.get_node_text_normalized(
-            self.assertHasElement(tree, f"//div[@id='{card_id}']")
+    def test_internals_collection_name_root_workflow(self) -> None:
+        collection = self.playground.create_collection(
+            name="Test", category=CollectionCategory.TEST
+        )
+        root_workflow = self.playground.create_workflow()
+        root_workflow.internal_collection = collection
+        root_workflow.save()
+
+        workflow = self.playground.create_workflow(parent=root_workflow)
+
+        self.work_request.internal_collection = (
+            self.playground.create_collection(
+                name="Collection", category=CollectionCategory.TEST
+            )
+        )
+        self.work_request.parent = workflow
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        collection_p = self.assertHasElement(
+            tree, f"//p[@id='{self.INTERNAL_COLLECTION_ID}']"
+        )
+        self.assertTextContentEqual(collection_p, "Internal collection: Test")
+        self.assertEqual(
+            collection_p.a.attrib["href"], collection.get_absolute_url()
+        )
+
+    def test_internals_collection_no_internal_collection(self) -> None:
+        # Work requests that are not part of a workflow do not have an
+        # internal collection. We are skipping the section
+        response = self.client.get(self.work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertFalse(
+            tree.xpath(f"//p[@id='{self.INTERNAL_COLLECTION_ID}']")
         )
 
     def test_format_output_data_empty(self) -> None:
