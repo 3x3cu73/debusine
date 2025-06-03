@@ -24,9 +24,11 @@ from debusine.db.context import context
 from debusine.db.models import Scope, User
 from debusine.db.models.permissions import PermissionUser
 from debusine.db.playground import scenarios
+from debusine.web.helps import HELPS
 from debusine.web.icons import Icons
 from debusine.web.templatetags.debusine import (
     WidgetNode,
+    _help,
     format_yaml,
     has_perm,
     icon,
@@ -458,3 +460,18 @@ class IconTests(TestCase):
         ):
             with self.subTest(name=name):
                 self.assertEqual(icon(name), "bi-" + expected)
+
+
+class HelpTests(TestCase):
+    """Test the "help" template tag."""
+
+    def test_help(self) -> None:
+        help_data = HELPS["dependencies"]
+
+        html = _help("dependencies")
+
+        tree = self.assertHTMLValid(html)
+
+        self.assertEqual(tree.body.i.attrib["title"], help_data.title)
+        self.assertIn(help_data.link, tree.body.i.attrib["data-bs-content"])
+        self.assertIn(help_data.summary, tree.body.i.attrib["data-bs-content"])
