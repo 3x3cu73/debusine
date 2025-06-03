@@ -18,6 +18,7 @@ from django.conf import settings
 from django.db.models import Model
 from django.template import Context, Node, NodeList, TemplateSyntaxError
 from django.template.base import FilterExpression, Parser, Token
+from django.template.loader import render_to_string
 from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import SafeString
 
@@ -25,6 +26,7 @@ import debusine.web.views.view_utils
 from debusine.db.context import context
 from debusine.db.models.permissions import PermissionUser
 from debusine.server.scopes import urlconf_scope
+from debusine.web.helps import HELPS
 from debusine.web.icons import Icons
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
@@ -246,3 +248,9 @@ def is_list_like(value: Any) -> bool:
 def is_dict_like(value: Any) -> bool:
     """Check if a value is dict-like."""
     return isinstance(value, dict)
+
+
+@register.simple_tag(name="help")
+def _help(name: str) -> str:
+    """Return HTML with a "?" icon and a popover with the html."""
+    return render_to_string("web/_help.html", HELPS[name]._asdict())

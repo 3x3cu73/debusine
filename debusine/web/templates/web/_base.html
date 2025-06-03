@@ -283,11 +283,18 @@
         {% block tail_js %}
             <script type="module">
             import "bootstrap";
+
+            // Enable Toast
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
                 let toast = new bootstrap.Toast(toastEl, {autohide:false});
                 toast.show()
             })
+
+            // Enable Popovers
+            document.querySelectorAll('[data-bs-toggle="popover"]').forEach((popoverTriggerEl) => {
+                new bootstrap.Popover(popoverTriggerEl);
+            });
             </script>
         {% endblock %}
     </body>
