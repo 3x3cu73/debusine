@@ -150,8 +150,10 @@ class WorkspaceRoleBase(permissions.RoleBase):
         )
         if self.implied_by_scope_roles:
             q |= Q(
-                scope__roles__group__users=user,
-                scope__roles__role__in=self.implied_by_scope_roles,
+                scope__in=Scope.objects.filter(
+                    roles__group__users=user,
+                    roles__role__in=self.implied_by_scope_roles,
+                )
             )
         if self.implied_by_public:
             q |= Q(public=True)

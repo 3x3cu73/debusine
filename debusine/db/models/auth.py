@@ -386,8 +386,10 @@ class GroupQuerySet(QuerySet["Group", A], Generic[A]):
 
         # Allow to scope owners
         constraints = Q(
-            scope__roles__group__users=user,
-            scope__roles__role=Scope.Roles.OWNER,
+            scope__in=Scope.objects.filter(
+                roles__group__users=user,
+                roles__role=Scope.Roles.OWNER,
+            )
         )
         # Allow to group admins
         constraints |= Q(
