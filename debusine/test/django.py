@@ -36,6 +36,7 @@ from typing import (
 from unittest import mock
 from unittest.util import safe_repr
 
+import django.template
 import django.test
 import lxml
 import requests
@@ -257,6 +258,41 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         super().setUp()
         self.enterContext(context.local())
         context.reset()
+
+    @contextlib.contextmanager
+    def custom_template(self, path: str | Path) -> Generator[Path]:
+        """
+        Install a custom template, removing it at context manager exit.
+
+        It generates a path pointing to the custom template file, but nothing
+        is written: you can use the path you get to write out the template
+        contents.
+        """
+        # Clear template caches before writing the new template and after
+        # removing it: if we are changing an included template, Django doesn't
+        # seem able to notice that the cache needs invalidating
+        path = Path(path)
+        template_path = Path(settings.DEBUSINE_TEMPLATE_DIRECTORY) / path
+        template_path.parent.mkdir(exist_ok=True, parents=True)
+        try:
+            self.clear_template_cache()
+            yield template_path
+        finally:
+            template_path.unlink(missing_ok=True)
+            self.clear_template_cache()
+
+    def clear_template_cache(self) -> None:
+        """Clear the Django template cache."""
+        from django.template.backends.django import DjangoTemplates
+        from django.template.loaders.base import Loader
+
+        for engine in django.template.engines.all():
+            if not isinstance(engine, DjangoTemplates):
+                continue
+            for loader in engine.engine.template_loaders:
+                if not isinstance(loader, Loader):
+                    continue
+                loader.reset()
 
     @contextlib.contextmanager
     def ephemeral_savepoint(self) -> Generator[Any, None, None]:

@@ -13,9 +13,11 @@ import json
 import re
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, ClassVar, Never, Self
 from unittest import mock
 
+import django.template
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -636,6 +638,70 @@ class TestCaseTests(TestCase):
             self.failureException, r"is true even without owner"
         ):
             self.assertNoPermissionWhenRole(scope.can_display, user, "owner")
+
+    def test_custom_template(self) -> None:
+        """Test installing a custom template."""
+        with self.custom_template("web/foo.html") as path:
+            self.assertEqual(
+                path,
+                Path(settings.DEBUSINE_TEMPLATE_DIRECTORY) / "web" / "foo.html",
+            )
+            path.write_text("TEST")
+
+        self.assertFalse(path.exists())
+
+    def test_custom_template_not_written(self) -> None:
+        """Test installing a custom template."""
+        with self.custom_template("web/foo.html") as path:
+            pass
+        self.assertFalse(path.exists())
+
+    def test_clear_template_cache(self) -> None:
+        """Test clearing the template cache."""
+        engine = django.template.engines["django"]
+
+        with (
+            self.custom_template("main.html") as main,
+            self.custom_template("included.html") as included,
+        ):
+            main.write_text("A{% include 'included.html' %}")
+            included.write_text("B")
+            template = engine.get_template("main.html")
+            self.assertEqual(template.render({}), "AB")
+
+            # Changing the contents of an included template doesn't invalidate
+            # the template cache
+            included.write_text("C")
+            template = engine.get_template("main.html")
+            self.assertEqual(template.render({}), "AB")
+
+            # Invalidating it manually works
+            self.clear_template_cache()
+            template = engine.get_template("main.html")
+            self.assertEqual(template.render({}), "AC")
+
+    def test_clear_template_cache_skip_unknown(self) -> None:
+        """Test skipping unknown engines and loaders."""
+        from django.template.backends.django import DjangoTemplates
+        from django.template.loaders.base import Loader
+
+        mock_django_loader = mock.Mock(spec=Loader)
+        mock_other_loader = mock.Mock()
+        mock_loaders = [mock_django_loader, mock_other_loader]
+
+        mock_django_engine = mock.Mock(spec=DjangoTemplates)
+        mock_django_engine.engine = mock.Mock()
+        mock_django_engine.engine.template_loaders = mock_loaders
+        mock_other_engine = mock.Mock()
+        mock_engines = [mock_django_engine, mock_other_engine]
+
+        with mock.patch(
+            "django.template.engines.all", return_value=mock_engines
+        ):
+            self.clear_template_cache()
+
+        mock_django_loader.reset.assert_called()
+        mock_other_loader.reset.assert_not_called()
 
 
 # TODO: coverage is confused by something here, possibly
