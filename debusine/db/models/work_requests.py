@@ -203,15 +203,18 @@ class WorkRequestRoleBase(permissions.RoleBase):
             else:
                 return Q(pk__in=())
 
-        q = Q(
-            workspace__roles__group__users=user,
-            workspace__roles__role__in=self.implied_by_workspace_roles,
+        workspace_q = Q(
+            roles__group__users=user,
+            roles__role__in=self.implied_by_workspace_roles,
         ) | Q(
-            workspace__scope__roles__group__users=user,
-            workspace__scope__roles__role__in=self.implied_by_scope_roles,
+            scope__in=Scope.objects.filter(
+                roles__group__users=user,
+                roles__role__in=self.implied_by_scope_roles,
+            )
         )
         if self.implied_by_public:
-            q |= Q(workspace__public=True)
+            workspace_q |= Q(public=True)
+        q = Q(workspace__in=Workspace.objects.filter(workspace_q))
         if self.implied_by_creator:
             q |= Q(created_by=user)
 
