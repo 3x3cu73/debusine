@@ -12,6 +12,7 @@
 import io
 import logging
 from datetime import datetime, timedelta
+from enum import ReprEnum
 from typing import Any, ClassVar, Literal
 from unittest import mock
 
@@ -56,7 +57,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.permissions import PermissionUser
+from debusine.db.models.permissions import PermissionUser, Role, Roles
 from debusine.db.models.tests.utils import RolesTestCase
 from debusine.db.models.work_requests import (
     CannotAbort,
@@ -245,6 +246,29 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
         self.assertTrue(role.implied_by_public)
         self.assertFalse(role.implied_by_creator)
         self.assertFalse(role.implies(WorkRequest.Roles.CREATOR))
+
+    def test_values_implication_order(self) -> None:
+        class TestRoles(Roles, WorkRequestRoleBase, ReprEnum):
+            OWNER = Role("owner", implied_by=[Workspace.Roles.OWNER])
+            VIEWER = Role("viewer", implied_by=[Workspace.Roles.VIEWER, OWNER])
+
+        TestRoles.setup()
+        role = TestRoles.VIEWER
+        self.assertEqual(
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles,
+            frozenset(
+                [
+                    Workspace.Roles.OWNER,
+                    Workspace.Roles.CONTRIBUTOR,
+                    Workspace.Roles.VIEWER,
+                ]
+            ),
+        )
+        self.assertTrue(role.implied_by_public)
+        self.assertFalse(role.implied_by_creator)
 
 
 class TestWorkflowData(BaseWorkflowData):
