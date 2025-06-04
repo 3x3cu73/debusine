@@ -1531,6 +1531,21 @@ class WorkspaceTests(TestCase):
             workers=Allow.NEVER,
         )
 
+    def test_can_edit_task_configuration_anonymous(self) -> None:
+        """Test the can_edit_task_configuration with an anonymous user."""
+        self.assertFalse(
+            self.scenario.workspace.can_edit_task_configuration(AnonymousUser())
+        )
+
+    def test_can_edit_task_configuration(self) -> None:
+        """Test can_edit_task_configuration."""
+        self.assertRolePredicate(
+            self.scenario.workspace,
+            "can_edit_task_configuration",
+            Workspace.Roles.OWNER,
+            workers=Allow.NEVER,
+        )
+
     def test_with_expiration_time_no_expiry(self) -> None:
         """Test with_expiration_time with no expiry."""
         ws = Workspace.objects.with_expiration_time().get(name="System")
