@@ -11,7 +11,15 @@
 
 from collections.abc import Callable
 from copy import copy
-from typing import Any, Never, NoReturn, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    NamedTuple,
+    Never,
+    NoReturn,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+)
 
 from django.conf import settings
 from django.db.models import QuerySet
@@ -25,7 +33,10 @@ except ImportError:
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebusineTaskConfiguration,
+)
 from debusine.assets import AssetCategory, asset_data_model
 from debusine.client.models import (
     LookupChildType,
@@ -65,6 +76,8 @@ else:
             return serializers.SlugRelatedField
 
     SlugRelatedFieldBase = _SlugRelatedFieldBase
+
+PydanticModel = TypeVar("PydanticModel", bound=pydantic.BaseModel)
 
 
 class DebusineSerializerMixin(SerializerMixinBase):
@@ -720,3 +733,74 @@ class CreateWorkflowRequestSerializer(
             "workspace",
             "task_data",
         ]
+
+
+class PydanticSerializer(serializers.BaseSerializer[PydanticModel]):
+    """Serialize pydantic models."""
+
+    pydantic_model: type[PydanticModel]
+
+    def to_representation(self, instance: PydanticModel) -> dict[str, Any]:
+        """Delegate representation to pydantic."""
+        return instance.dict()
+
+    def to_internal_value(self, data: Any) -> PydanticModel:
+        """Delegate validation to pydantic."""
+        return self.pydantic_model(**data)
+
+
+class DebusineTaskConfigurationSerializer(
+    DebusineSerializerMixin, PydanticSerializer[DebusineTaskConfiguration]
+):
+    """Serialize a DebusineTaskConfiguration item."""
+
+    pydantic_model = DebusineTaskConfiguration
+
+
+class TaskConfigurationCollectionSerializer(
+    DebusineSerializerMixin, serializers.ModelSerializer[Collection]
+):
+    """Serializer for a TaskConfiguration collection."""
+
+    validation_error_title = "Cannot deserialize task configuration collection"
+    media_type = "application/json"
+
+    id = serializers.IntegerField()
+
+    class Meta:
+        model = Collection
+        fields = ["id", "name", "data"]
+
+
+class TaskConfigurationCollectionContents(NamedTuple):
+    """Bundle together a TaskConfiguration collection and its items."""
+
+    collection: Collection
+    items: list[DebusineTaskConfiguration]
+
+
+class TaskConfigurationCollectionContentsSerializer(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
+    """Serializer for the contents of a TaskConfiguration collection."""
+
+    validation_error_title = "Cannot deserialize task configuration collection"
+    media_type = "application/json"
+
+    collection = TaskConfigurationCollectionSerializer()
+    items = DebusineTaskConfigurationSerializer(many=True)
+
+
+class TaskConfigurationCollectionUpdateResultsSerializer(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
+    """Serializer for the result information of a task configuration update."""
+
+    validation_error_title = (
+        "Cannot deserialize task configuration collection update results"
+    )
+
+    added = serializers.IntegerField()
+    updated = serializers.IntegerField()
+    removed = serializers.IntegerField()
+    unchanged = serializers.IntegerField()
