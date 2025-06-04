@@ -680,6 +680,29 @@ class TestCaseTests(TestCase):
             template = engine.get_template("main.html")
             self.assertEqual(template.render({}), "AC")
 
+    def test_clear_template_cache_skip_unknown(self) -> None:
+        """Test skipping unknown engines and loaders."""
+        from django.template.backends.django import DjangoTemplates
+        from django.template.loaders.base import Loader
+
+        mock_django_loader = mock.Mock(spec=Loader)
+        mock_other_loader = mock.Mock()
+        mock_loaders = [mock_django_loader, mock_other_loader]
+
+        mock_django_engine = mock.Mock(spec=DjangoTemplates)
+        mock_django_engine.engine = mock.Mock()
+        mock_django_engine.engine.template_loaders = mock_loaders
+        mock_other_engine = mock.Mock()
+        mock_engines = [mock_django_engine, mock_other_engine]
+
+        with mock.patch(
+            "django.template.engines.all", return_value=mock_engines
+        ):
+            self.clear_template_cache()
+
+        mock_django_loader.reset.assert_called()
+        mock_other_loader.reset.assert_not_called()
+
 
 # TODO: coverage is confused by something here, possibly
 # https://github.com/python/cpython/issues/106749

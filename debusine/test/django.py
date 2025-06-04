@@ -283,9 +283,16 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
     def clear_template_cache(self) -> None:
         """Clear the Django template cache."""
+        from django.template.backends.django import DjangoTemplates
+        from django.template.loaders.base import Loader
+
         for engine in django.template.engines.all():
-            assert hasattr(engine, "engine")
-            engine.engine.template_loaders[0].reset()
+            if not isinstance(engine, DjangoTemplates):
+                continue
+            for loader in engine.engine.template_loaders:
+                if not isinstance(loader, Loader):
+                    continue
+                loader.reset()
 
     @contextlib.contextmanager
     def ephemeral_savepoint(self) -> Generator[Any, None, None]:
