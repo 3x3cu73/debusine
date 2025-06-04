@@ -180,7 +180,7 @@ class WorkRequestRoleBase(permissions.RoleBase):
                         implied_by_public or wr.implied_by_public
                     )
                     implied_by_creator = (
-                        implied_by_public or wr.implied_by_creator
+                        implied_by_creator or wr.implied_by_creator
                     )
                 case "creator":
                     implied_by_creator = True
