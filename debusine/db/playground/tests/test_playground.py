@@ -58,6 +58,7 @@ from debusine.server.worker_pools.models import (
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
+    ActionTypes,
     BackendType,
     SbuildBuildComponent,
     SbuildDynamicData,
@@ -836,12 +837,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         binaries: list[Artifact] = []
         buildlogs: list[Artifact] = []
+        uploads: list[Artifact] = []
         for artifact in Artifact.objects.filter(created_by_work_request=wr):
             match artifact.category:
                 case ArtifactCategory.BINARY_PACKAGE:
                     binaries.append(artifact)
                 case ArtifactCategory.PACKAGE_BUILD_LOG:
                     buildlogs.append(artifact)
+                case ArtifactCategory.UPLOAD:
+                    uploads.append(artifact)
                 case _ as unreachable:
                     self.fail(
                         "Work request generated unexpected"
@@ -849,6 +853,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     )
         self.assertEqual(len(binaries), 1)
         self.assertEqual(len(buildlogs), 1)
+        self.assertEqual(len(uploads), 1)
 
         self.assertEqual(wr.workspace, playground.get_default_workspace())
         self.assertIsNotNone(wr.started_at)
@@ -887,6 +892,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             ),
         )
         self.assertIsNone(wr.parent)
+        self.assertEqual(wr.event_reactions_json, {})
 
         # Test environment
         self.assertEqual(environment.category, ArtifactCategory.SYSTEM_TARBALL)
@@ -929,6 +935,14 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
 
+        # Test upload
+        upload = uploads[0]
+        self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
+        self.assertEqual(upload.data["changes_fields"]["Architecture"], "amd64")
+        self.assertEqual(upload.data["changes_fields"]["Binary"], "hello")
+        self.assertEqual(upload.data["changes_fields"]["Source"], "hello")
+        self.assertEqual(upload.data["changes_fields"]["Version"], "1.0-1")
+
         # Test artifact relations
         self.assert_artifact_relations(
             buildlog,
@@ -940,6 +954,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assert_artifact_relations(source, [])
         self.assert_artifact_relations(
             binary, [(source, ArtifactRelation.Relations.BUILT_USING)]
+        )
+        self.assert_artifact_relations(
+            upload, [(binary, ArtifactRelation.Relations.EXTENDS)]
         )
 
     @context.disable_permission_checks()
@@ -968,12 +985,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         binaries: list[Artifact] = []
         buildlogs: list[Artifact] = []
+        uploads: list[Artifact] = []
         for artifact in Artifact.objects.filter(created_by_work_request=wr):
             match artifact.category:
                 case ArtifactCategory.BINARY_PACKAGE:
                     binaries.append(artifact)
                 case ArtifactCategory.PACKAGE_BUILD_LOG:
                     buildlogs.append(artifact)
+                case ArtifactCategory.UPLOAD:
+                    uploads.append(artifact)
                 case _ as unreachable:
                     self.fail(
                         "Work request generated unexpected"
@@ -1022,6 +1042,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             ),
         )
         self.assertIsNone(wr.parent)
+        self.assertEqual(wr.event_reactions_json, {})
 
         # Test environment
         self.assertEqual(environment.category, ArtifactCategory.SYSTEM_TARBALL)
@@ -1058,6 +1079,14 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
 
+        # Test upload
+        upload = uploads[0]
+        self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
+        self.assertEqual(upload.data["changes_fields"]["Architecture"], "amd64")
+        self.assertEqual(upload.data["changes_fields"]["Binary"], "test")
+        self.assertEqual(upload.data["changes_fields"]["Source"], "test")
+        self.assertEqual(upload.data["changes_fields"]["Version"], "2.0")
+
         # Test artifact relations
         self.assert_artifact_relations(
             buildlog,
@@ -1069,6 +1098,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assert_artifact_relations(source, [])
         self.assert_artifact_relations(
             binary, [(source, ArtifactRelation.Relations.BUILT_USING)]
+        )
+        self.assert_artifact_relations(
+            upload, [(binary, ArtifactRelation.Relations.EXTENDS)]
         )
 
     def test_simulate_package_build_workflow(self) -> None:
@@ -1086,6 +1118,29 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 display_name="Build all",
                 step="build-all",
             ),
+        )
+        self.assertEqual(
+            wr.event_reactions_json,
+            {
+                "on_creation": [],
+                "on_unblock": [],
+                "on_success": [
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.UPLOAD
+                        },
+                        "collection": "internal@collections",
+                        "name_template": "build-all",
+                        "variables": {
+                            "architecture": "all",
+                            "binary_names": ["hello"],
+                            "source_package_name": "hello",
+                        },
+                    }
+                ],
+                "on_failure": [],
+            },
         )
 
     def test_create_workflow(self) -> None:

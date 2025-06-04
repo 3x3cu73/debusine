@@ -392,8 +392,8 @@ class DeleteWorkspaces:
     def perform_deletions(self) -> None:
         """Delete the workspaces and all their resources."""
         self.workflow_templates.delete()
-        self.work_requests.delete()
         self.collection_items.delete()
+        self.work_requests.delete()
         self.collections.delete()
         self.file_in_artifacts.delete()
         self.artifact_relations.delete()
