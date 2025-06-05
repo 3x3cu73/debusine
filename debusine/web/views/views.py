@@ -41,7 +41,7 @@ class ScopeWorkspaceTable(Table[Workspace]):
     )
     completed = NumberColumn(
         SafeString(
-            '<span title="Completed workflows"'
+            '<span title="Completed and aborted workflows"'
             ' class="badge text-bg-primary">C</span>'
         )
     )

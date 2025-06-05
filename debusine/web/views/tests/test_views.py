@@ -273,6 +273,14 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             ordered=False,
         )
 
+        workspaces_qs = response.context["workspaces"].table.rows
+        self.assertEqual(workspaces_qs.count(), 1)
+        workspace = workspaces_qs.first()
+        self.assertEqual(
+            (workspace.running, workspace.needs_input, workspace.completed),
+            (1, None, 2),
+        )
+
 
 class AdminTests(TestCase):
     """Test the admin view."""
