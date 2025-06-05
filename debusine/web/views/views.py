@@ -78,7 +78,12 @@ class HomepageView(BaseUIView, TemplateView):
 
             ctx["workflows_completed"] = WorkflowTable(
                 self.request,
-                workflows.completed(),
+                workflows.filter(
+                    status__in=(
+                        WorkRequest.Statuses.COMPLETED,
+                        WorkRequest.Statuses.ABORTED,
+                    )
+                ),
                 prefix="completed",
             ).get_paginator(per_page=10)
 

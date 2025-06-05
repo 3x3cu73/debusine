@@ -254,6 +254,25 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             (1, None, None),
         )
 
+    def test_workflows_completed_includes_aborted(self) -> None:
+        template = self.playground.create_workflow_template("test", "noop")
+        running_workflow = self.playground.create_workflow(template)
+        running_workflow.mark_running()
+        completed_workflow = self.playground.create_workflow(template)
+        completed_workflow.mark_running()
+        completed_workflow.mark_completed(result=WorkRequest.Results.SUCCESS)
+        aborted_workflow = self.playground.create_workflow(template)
+        aborted_workflow.mark_running()
+        aborted_workflow.mark_aborted()
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertQuerySetEqual(
+            response.context["workflows_completed"].page_obj.object_list,
+            [completed_workflow, aborted_workflow],
+            ordered=False,
+        )
+
 
 class AdminTests(TestCase):
     """Test the admin view."""
