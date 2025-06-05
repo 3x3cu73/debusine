@@ -195,15 +195,21 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         with self.assertNumQueries(14):
             self.client.get(reverse("homepage:homepage"))
 
-    def test_queries_authenticated_with_work_requests(self) -> None:
+    def test_queries_authenticated_with_workflows(self) -> None:
         """Test query count for a visit with work requests shown."""
         self.client.force_login(self.scenario.user)
         for i in range(3):
             self.playground.create_workspace(name=f"workspace{i}")
+        template = self.playground.create_workflow_template("test", "noop")
         for i in range(5):
-            self.playground.create_work_request()
+            workflow = self.playground.create_workflow(template)
+            workflow.mark_running()
         with self.assertNumQueries(14):
-            self.client.get(reverse("homepage:homepage"))
+            response = self.client.get(reverse("homepage:homepage"))
+        self.assertEqual(
+            response.context["workflows_current"].page_obj.object_list.count(),
+            5,
+        )
 
     def test_homepage_customization(self) -> None:
         """Homepage extended by templates installed by site admins."""
