@@ -18,6 +18,7 @@ from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
 from django.template.context import Context
 from django.test import RequestFactory, override_settings
+from django.test.utils import isolate_apps
 from django.utils.safestring import SafeString
 
 from debusine.db.context import context
@@ -27,6 +28,7 @@ from debusine.db.playground import scenarios
 from debusine.web.helps import HELPS
 from debusine.web.icons import Icons
 from debusine.web.templatetags.debusine import (
+    UINode,
     WidgetNode,
     _help,
     format_yaml,
@@ -36,6 +38,7 @@ from debusine.web.templatetags.debusine import (
     sorted_,
 )
 from debusine.web.views.base import Widget
+from debusine.web.views.ui.base import UI
 
 # templatetags loading code will attempt to import tests, debusine.test
 # dependencies (such as lxml) may not be available at runtime
@@ -475,3 +478,186 @@ class HelpTests(TestCase):
         self.assertEqual(tree.body.i.attrib["title"], help_data.title)
         self.assertIn(help_data.link, tree.body.i.attrib["data-bs-content"])
         self.assertIn(help_data.summary, tree.body.i.attrib["data-bs-content"])
+
+
+class UITests(TestCase):
+    """Tests for the ui tag."""
+
+    syntax_error = re.escape(
+        "'ui' statement syntax is {% ui [object] as [variable] %}"
+    )
+
+    @isolate_apps("debusine.db")
+    def make_mock_model(self) -> type[Model]:
+        """Create a mock model class."""
+
+        class MockModel(Model):
+            pass
+
+        return MockModel
+
+    def make_helper(self, model_class: type[Model]) -> type[UI[Model]]:
+        """Create a mock helper for a model class."""
+
+        class Helper(UI[model_class]):  # type: ignore[valid-type]
+            def label(self) -> str:
+                return str(self.instance.pk)  # type: ignore[attr-defined]
+
+        return Helper
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(UI.preserve_registry())
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def render(
+        self,
+        template_code: str,
+        **kwargs: Any,
+    ) -> str:
+        """Render a template from a string."""
+        template = engines["django"].from_string(
+            "{% load debusine %}" + template_code
+        )
+        return template.render(kwargs, request=self.request)
+
+    def assertRenderError(
+        self,
+        devel_message: str,
+        template_code: str = "{% load debusine %}{% widget value %}",
+        **kwargs: Any,
+    ) -> None:
+        """Ensure rendering the template produces the given render error."""
+        with mock.patch(
+            "debusine.web.templatetags.debusine.UINode._lookup_error",
+        ) as lookup_error:
+            self.render(template_code, **kwargs)
+        lookup_error.assert_called_once()
+        self.assertRegex(lookup_error.call_args.args[0], devel_message)
+
+    def test_lookup(self) -> None:
+        """Lookup a UI helper."""
+        Model = self.make_mock_model()
+        self.make_helper(Model)
+        obj = Model(pk=42)
+        self.assertEqual(
+            self.render("{% ui obj as helper %}{{helper.label}}", obj=obj), "42"
+        )
+
+    @override_settings(TEST_MODE=False)
+    def test_lookup_error_debug_or_tests(self) -> None:
+        for setting in ("DEBUG", "TEST_MODE"):
+            with (
+                self.subTest(setting=setting),
+                override_settings(**{setting: True}),
+            ):
+                node = UINode(None, None)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"devel message"):
+                    node._lookup_error("devel message")
+
+    @override_settings(TEST_MODE=False)
+    def test_lookup_error_exception_debug_or_tests(self) -> None:
+        for setting in ("DEBUG", "TEST_MODE"):
+            with (
+                self.subTest(setting=setting),
+                override_settings(**{setting: True}),
+            ):
+                node = UINode(None, None)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(
+                    ValueError, r"test exception"
+                ) as exc:
+                    node._lookup_error(
+                        "devel message",
+                        exception=ValueError("test exception"),
+                    )
+                self.assertRegex(exc.exception.__notes__[0], r"devel message")
+
+    @override_settings(TEST_MODE=False)
+    def test_lookup_error_production(self) -> None:
+        node = UINode(None, None)  # type: ignore[arg-type]
+        with self.assertLogs("debusine.web", level="WARNING") as log:
+            node._lookup_error("devel message")
+        self.assertEqual(
+            log.output,
+            ["WARNING:debusine.web:UI helper lookup failed: devel message"],
+        )
+
+    def test_value_errors(self) -> None:
+        """Test lookup with problematic values."""
+        for value, devel_message in (
+            (
+                "value",
+                re.escape(
+                    "ui model instance <FilterExpression 'value'>"
+                    " resolved to None"
+                ),
+            ),
+            (
+                "42",
+                re.escape(
+                    "ui model instance <FilterExpression '42'> 42"
+                    " has invalid type"
+                ),
+            ),
+            (
+                "3.14",
+                re.escape(
+                    "ui model instance <FilterExpression '3.14'> 3.14"
+                    " has invalid type"
+                ),
+            ),
+            (
+                "value|has_perm:'foo'",
+                re.escape(
+                    "Invalid ui argument: "
+                    """<FilterExpression "value|has_perm:\'foo\'">"""
+                ),
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertRenderError(
+                    devel_message,
+                    template_code=("{% ui " + value + " as foo %}"),
+                )
+
+    def test_model_without_helper(self) -> None:
+        """Test lookup of an instance whose model has no helper."""
+        Model = self.make_mock_model()
+        with mock.patch(
+            "debusine.web.templatetags.debusine.UI.for_instance",
+            side_effect=KeyError("helper not found"),
+        ):
+            self.assertRenderError(
+                r"ui helper lookup for <FilterExpression 'obj'> failed",
+                template_code="{% ui obj as foo %}",
+                obj=Model(),
+            )
+
+    def test_ui_no_args(self) -> None:
+        Model = self.make_mock_model()
+        self.make_helper(Model)
+        obj = Model(pk=42)
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.assertEqual(self.render("{% ui %}", obj=obj), "FAIL")
+
+    def test_ui_no_as(self) -> None:
+        Model = self.make_mock_model()
+        self.make_helper(Model)
+        obj = Model(pk=42)
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.assertEqual(self.render("{% ui helper %}", obj=obj), "FAIL")
+
+    def test_ui_no_target(self) -> None:
+        Model = self.make_mock_model()
+        self.make_helper(Model)
+        obj = Model(pk=42)
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.assertEqual(self.render("{% ui as %}", obj=obj), "FAIL")
+
+    def test_ui_multiple_targets(self) -> None:
+        Model = self.make_mock_model()
+        self.make_helper(Model)
+        obj = Model(pk=42)
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.assertEqual(self.render("{% ui as a b %}", obj=obj), "FAIL")
