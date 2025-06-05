@@ -16,10 +16,9 @@ from django.views.generic import TemplateView
 
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, Workspace
-from debusine.tasks.models import TaskTypes
 from debusine.web.views.base import BaseUIView
 from debusine.web.views.table import NumberColumn, StringColumn, Table
-from debusine.web.views.tables import WorkRequestTable, WorkflowTable
+from debusine.web.views.tables import WorkflowTable
 
 
 class ScopeWorkspaceTable(Table[Workspace]):
@@ -42,7 +41,7 @@ class ScopeWorkspaceTable(Table[Workspace]):
     )
     completed = NumberColumn(
         SafeString(
-            '<span title="Completed workflows"'
+            '<span title="Completed and aborted workflows"'
             ' class="badge text-bg-primary">C</span>'
         )
     )
@@ -64,26 +63,27 @@ class HomepageView(BaseUIView, TemplateView):
         ctx["debusine_homepage"] = True
 
         if self.request.user.is_authenticated:
-            work_requests = (
+            workflows = (
                 WorkRequest.objects.select_related("workspace")
                 .can_display(context.user)
                 .filter(created_by=self.request.user)
+                .workflows()
+                .filter(parent__isnull=True)
             )
-
-            ctx["work_requests"] = WorkRequestTable(
-                self.request,
-                work_requests.exclude(task_type=TaskTypes.INTERNAL),
-            ).get_paginator(per_page=7)
-
             ctx["workflows_current"] = WorkflowTable(
                 self.request,
-                (work_requests.workflows().running()),
+                workflows.running(),
                 prefix="current",
             ).get_paginator(per_page=10)
 
             ctx["workflows_completed"] = WorkflowTable(
                 self.request,
-                work_requests.workflows().completed(),
+                workflows.filter(
+                    status__in=(
+                        WorkRequest.Statuses.COMPLETED,
+                        WorkRequest.Statuses.ABORTED,
+                    )
+                ),
                 prefix="completed",
             ).get_paginator(per_page=10)
 

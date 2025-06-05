@@ -33,23 +33,6 @@
         </div>
     {% endblock %}
     {% if user.is_authenticated %}
-        <h2>Your latest work requests</h2>
-        <div class="row">
-            <div class="col-10 col-xxl-8">
-                <p>
-                    <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#work-requests">Work Requests</a>
-                    are how
-                    <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#tasks">tasks</a>
-                    are scheduled to be processed by workers. Here you can see a list of your
-                    current and past work requests processed by Debusine.
-                </p>
-            </div>
-        </div>
-        {% if work_requests %}
-            {% widget work_requests %}
-        {% else %}
-            <p>No work requests created by {{ user.username }}.</p>
-        {% endif %}
         <div class="row">
             <div class="col-10 col-xxl-8">
                 <h2 class="mt-4">Workflows</h2>

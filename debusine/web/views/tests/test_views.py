@@ -17,7 +17,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.context import context
-from debusine.db.models import Workspace
+from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.views import HomepageView
@@ -184,7 +184,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
     def test_queries_authenticated(self) -> None:
         """Test the number of queries for an authenticated visit."""
         self.client.force_login(self.scenario.user)
-        with self.assertNumQueries(15):
+        with self.assertNumQueries(14):
             self.client.get(reverse("homepage:homepage"))
 
     def test_queries_authenticated_with_workspaces(self) -> None:
@@ -192,7 +192,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.scenario.user)
         for i in range(3):
             self.playground.create_workspace(name=f"workspace{i}")
-        with self.assertNumQueries(15):
+        with self.assertNumQueries(14):
             self.client.get(reverse("homepage:homepage"))
 
     def test_queries_authenticated_with_work_requests(self) -> None:
@@ -202,7 +202,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             self.playground.create_workspace(name=f"workspace{i}")
         for i in range(5):
             self.playground.create_work_request()
-        with self.assertNumQueries(16):
+        with self.assertNumQueries(14):
             self.client.get(reverse("homepage:homepage"))
 
     def test_homepage_customization(self) -> None:
@@ -223,6 +223,63 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             tree = self.assertResponseHTML(response)
             h1 = self.assertHasElement(tree, "//h1")
             self.assertTextContentEqual(h1, "Welcome to a custom Debusine")
+
+    def test_only_root_workflows_shown(self) -> None:
+        self.client.force_login(self.scenario.user)
+        template = self.playground.create_workflow_template("test", "noop")
+        root_workflow = self.playground.create_workflow(template)
+        root_workflow.mark_running()
+        child_workflow = self.playground.create_workflow(
+            template, parent=root_workflow
+        )
+        child_workflow.mark_running()
+        completed_child_workflow = self.playground.create_workflow(
+            template, parent=root_workflow
+        )
+        completed_child_workflow.mark_running()
+        completed_child_workflow.mark_completed(
+            result=WorkRequest.Results.SUCCESS
+        )
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertQuerySetEqual(
+            response.context["workflows_current"].page_obj.object_list,
+            [root_workflow],
+        )
+
+        workspaces_qs = response.context["workspaces"].table.rows
+        self.assertEqual(workspaces_qs.count(), 1)
+        workspace = workspaces_qs.first()
+        self.assertEqual(
+            (workspace.running, workspace.needs_input, workspace.completed),
+            (1, None, None),
+        )
+
+    def test_workflows_completed_includes_aborted(self) -> None:
+        template = self.playground.create_workflow_template("test", "noop")
+        running_workflow = self.playground.create_workflow(template)
+        running_workflow.mark_running()
+        completed_workflow = self.playground.create_workflow(template)
+        completed_workflow.mark_running()
+        completed_workflow.mark_completed(result=WorkRequest.Results.SUCCESS)
+        aborted_workflow = self.playground.create_workflow(template)
+        aborted_workflow.mark_running()
+        aborted_workflow.mark_aborted()
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertQuerySetEqual(
+            response.context["workflows_completed"].page_obj.object_list,
+            [completed_workflow, aborted_workflow],
+            ordered=False,
+        )
+
+        workspaces_qs = response.context["workspaces"].table.rows
+        self.assertEqual(workspaces_qs.count(), 1)
+        workspace = workspaces_qs.first()
+        self.assertEqual(
+            (workspace.running, workspace.needs_input, workspace.completed),
+            (1, None, 2),
+        )
 
 
 class AdminTests(TestCase):
