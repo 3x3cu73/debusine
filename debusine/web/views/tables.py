@@ -22,6 +22,7 @@ from debusine.db.models import (
     WorkflowTemplate,
 )
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
+from debusine.db.models.work_requests import workflow_flattened
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.table import (
     Column,
@@ -208,12 +209,18 @@ class FilterFailedWorkRequests(FilterToggle):
         """Filter the queryset."""
         if not value:
             return queryset
-        # This filter calls workflow_work_requests_failure
-        # for all the workflows. This might need to be changed
-        # (cached in the DB?)
+        # TODO: This filter makes a complex query for all workflows in the
+        # queryset. This will need to be changed (cached in the DB?)
+        # See #656
         work_requests_ids_relevant = []
         for work_request in queryset:
-            if getattr(work_request, "workflow_work_requests_failure", 0) > 0:
+            count = (
+                workflow_flattened(work_request)  # type: ignore[arg-type]
+                .filter(result=WorkRequest.Results.FAILURE)
+                .count()
+                or 0
+            )
+            if count > 0:
                 work_requests_ids_relevant.append(work_request.pk)
         return queryset.filter(id__in=work_requests_ids_relevant)
 
