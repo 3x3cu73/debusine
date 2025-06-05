@@ -13,6 +13,7 @@ import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
 
+import prometheus_client
 from django.apps import AppConfig
 
 
@@ -64,3 +65,14 @@ class ServerConfig(AppConfig):
                 ThreadPoolExecutor(max_workers=1).submit(
                     Worker.objects.mark_all_disconnected
                 ).result()
+
+        # Disable default prometheus_client collectors
+        for collector in (
+            prometheus_client.GC_COLLECTOR,
+            prometheus_client.PLATFORM_COLLECTOR,
+            prometheus_client.PROCESS_COLLECTOR,
+        ):
+            try:
+                prometheus_client.REGISTRY.unregister(collector)
+            except KeyError:
+                pass

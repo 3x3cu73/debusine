@@ -21,6 +21,7 @@ from debusine.server.views.base import Whoami
 from debusine.server.views.collections import TaskConfigurationCollectionView
 from debusine.server.views.enroll import EnrollView
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
+from debusine.server.views.open_metrics import OpenMetricsView
 from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
     WorkRequestAbortView,
@@ -169,5 +170,10 @@ urlpatterns = [
         "1.0/workspace/<str:workspace>/inheritance/",
         WorkspaceInheritanceView.as_view(),
         name="workspace-inheritance",
+    ),
+    path(
+        "1.0/open-metrics/",
+        OpenMetricsView.as_view(),
+        name="open-metrics",
     ),
 ]
