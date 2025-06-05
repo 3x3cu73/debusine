@@ -305,6 +305,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             running=Subquery(
                 WorkRequest.objects.running()
                 .workflows()
+                .filter(parent__isnull=True)
                 .filter(workspace=OuterRef("pk"))
                 .values("workspace")
                 .annotate(count=Count("pk"))
@@ -313,6 +314,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             needs_input=Subquery(
                 WorkRequest.objects.needs_input()
                 .workflows()
+                .filter(parent__isnull=True)
                 .filter(workspace=OuterRef("pk"))
                 .values("workspace")
                 .annotate(count=Count("pk"))
@@ -321,6 +323,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             completed=Subquery(
                 WorkRequest.objects.completed()
                 .workflows()
+                .filter(parent__isnull=True)
                 .filter(workspace=OuterRef("pk"))
                 .values("workspace")
                 .annotate(count=Count("pk"))

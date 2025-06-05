@@ -17,7 +17,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.context import context
-from debusine.db.models import Workspace
+from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.views import HomepageView
@@ -233,10 +233,25 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             template, parent=root_workflow
         )
         child_workflow.mark_running()
+        completed_child_workflow = self.playground.create_workflow(
+            template, parent=root_workflow
+        )
+        completed_child_workflow.mark_running()
+        completed_child_workflow.mark_completed(
+            result=WorkRequest.Results.SUCCESS
+        )
         response = self.client.get(reverse("homepage:homepage"))
         self.assertQuerySetEqual(
             response.context["workflows_current"].page_obj.object_list,
             [root_workflow],
+        )
+
+        workspaces_qs = response.context["workspaces"].table.rows
+        self.assertEqual(workspaces_qs.count(), 1)
+        workspace = workspaces_qs.first()
+        self.assertEqual(
+            (workspace.running, workspace.needs_input, workspace.completed),
+            (1, None, None),
         )
 
 
