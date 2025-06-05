@@ -17,7 +17,6 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from enum import Enum, auto
-from functools import cached_property
 from itertools import chain
 from typing import (
     Any,
@@ -2419,42 +2418,6 @@ class WorkRequest(models.Model):
                 hook[:2] for hook in connection.run_on_commit
             ]:
                 transaction.on_commit(update_workflows.delay)
-
-    @cached_property
-    def workflow_work_requests_success(self) -> int:
-        """Return number of successful work requests."""
-        return (
-            workflow_flattened(self)
-            .filter(result=WorkRequest.Results.SUCCESS)
-            .count()
-        )
-
-    @cached_property
-    def workflow_work_requests_failure(self) -> int:
-        """Return number of failed work requests."""
-        return (
-            workflow_flattened(self)
-            .filter(result=WorkRequest.Results.FAILURE)
-            .count()
-        )
-
-    @cached_property
-    def workflow_work_requests_pending(self) -> int:
-        """Return number of pending work requests."""
-        return (
-            workflow_flattened(self)
-            .filter(status=WorkRequest.Statuses.PENDING)
-            .count()
-        )
-
-    @cached_property
-    def workflow_work_requests_blocked(self) -> int:
-        """Return number of blocked work requests."""
-        return (
-            workflow_flattened(self)
-            .filter(status=WorkRequest.Statuses.BLOCKED)
-            .count()
-        )
 
     @property
     def has_children_in_progress(self) -> bool:

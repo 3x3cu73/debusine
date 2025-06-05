@@ -8,3 +8,9 @@
 # contained in the LICENSE file.
 
 """UI helpers for model objects."""
+
+# Import modules so their helpers can register themselves
+from debusine.web.views.ui import work_request  # noqa: F401
+from debusine.web.views.ui.base import UI
+
+__all__ = ["UI"]
