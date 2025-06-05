@@ -33,11 +33,6 @@
         </div>
     {% endblock %}
     {% if user.is_authenticated %}
-        <p>
-            You are authenticated as <b>{{ user.username }}</b>.
-        </p>
-    {% endif %}
-    {% if user.is_authenticated %}
         <h2>Your latest work requests</h2>
         <div class="row">
             <div class="col-10 col-xxl-8">
