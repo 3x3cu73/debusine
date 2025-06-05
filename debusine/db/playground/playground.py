@@ -99,6 +99,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseTaskData,
     SbuildBuildComponent,
@@ -980,9 +981,11 @@ class Playground(ArtifactPlayground):
         source: Literal[True] = True,
         binary: Literal[False],
         binaries: list[str] | None = ...,
+        bin_architecture: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
+        create_files: bool = ...,
     ) -> SourceUploadArtifacts: ...
 
     @overload
@@ -994,9 +997,11 @@ class Playground(ArtifactPlayground):
         source: Literal[False],
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
+        bin_architecture: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
+        create_files: bool = ...,
     ) -> BinaryUploadArtifacts: ...
 
     @overload
@@ -1008,9 +1013,11 @@ class Playground(ArtifactPlayground):
         source: Literal[True] = True,
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
+        bin_architecture: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
+        create_files: bool = ...,
     ) -> MixedUploadArtifacts: ...
 
     @context.disable_permission_checks()
@@ -1022,6 +1029,7 @@ class Playground(ArtifactPlayground):
         source: bool = True,
         binary: bool = True,
         binaries: list[str] | None = None,
+        bin_architecture: str = "all",
         workspace: Workspace | None = None,
         work_request: WorkRequest | None = None,
         created_by: User | None = None,
@@ -1044,6 +1052,7 @@ class Playground(ArtifactPlayground):
                 source=source,
                 binary=binary,
                 binaries=binaries,
+                bin_architecture=bin_architecture,
             )
             local_artifacts["upload"] = [upload]
             if source:
@@ -1479,6 +1488,7 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
+        work_request.mark_pending()
         if worker is None:
             worker = self.create_worker()
 
@@ -1486,62 +1496,60 @@ class Playground(ArtifactPlayground):
         work_request.assign_worker(worker)
         work_request.mark_running()
 
-        with tempfile.TemporaryDirectory() as tempdir:
-            workdir = Path(tempdir)
+        # Add a build log
+        buildlog_artifact = self.create_build_log_artifact(
+            source=name,
+            version=version,
+            build_arch=build_arch,
+            workspace=workspace,
+            work_request=work_request,
+        )
+        self.create_artifact_relation(
+            buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO
+        )
 
-            # Add a build log
-            buildlog_artifact = self.create_build_log_artifact(
-                source=name,
-                version=version,
-                build_arch=build_arch,
-                workspace=workspace,
-                work_request=work_request,
-            )
-            self.create_artifact_relation(
-                buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO
+        # Add the binary upload
+        upload_artifacts = self.create_upload_artifacts(
+            src_name=name,
+            version=version,
+            source=False,
+            binary=True,
+            binaries=[binary_name or name],
+            bin_architecture=architecture,
+            workspace=workspace,
+            work_request=work_request,
+            created_by=work_request.created_by,
+            create_files=True,
+        )
+        assert len(upload_artifacts.binaries) == 1
+        self.create_artifact_relation(
+            upload_artifacts.binaries[0],
+            source,
+            ArtifactRelation.Relations.BUILT_USING,
+        )
+        self.create_artifact_relation(
+            buildlog_artifact,
+            upload_artifacts.binaries[0],
+            ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        if workflow is not None:
+            work_request.add_event_reaction(
+                "on_success",
+                ActionUpdateCollectionWithArtifacts(
+                    collection="internal@collections",
+                    name_template=f"build-{architecture}",
+                    variables={
+                        "binary_names": [binary_name or name],
+                        "architecture": architecture,
+                        "source_package_name": name,
+                    },
+                    artifact_filters={"category": ArtifactCategory.UPLOAD},
+                ),
             )
 
-            # Add the .deb
-            binarypackage = self.create_binary_package(
-                workdir,
-                name=binary_name or name,
-                version=version,
-                architecture=architecture,
-                source_name=name,
-            )
-            binarypackage_artifact = self.create_artifact_from_local(
-                binarypackage,
-                workspace=workspace,
-                work_request=work_request,
-                created_by=work_request.created_by,
-                create_files=True,
-            )
-            self.create_artifact_relation(
-                binarypackage_artifact,
-                source,
-                ArtifactRelation.Relations.BUILT_USING,
-            )
-            self.create_artifact_relation(
-                buildlog_artifact,
-                binarypackage_artifact,
-                ArtifactRelation.Relations.RELATES_TO,
-            )
-
-            # TODO: create the .changes file / Upload artifact
-            # TODO:     adding the .dsc, the sources, the .deb
-            # TODO: self.create_artifact_relation(
-            # TODO:     upload,
-            # TODO:     binarypackage_artifact,
-            # TODO:     ArtifactRelation.Relations.EXTENDS,
-            # TODO: )
-            # TODO: self.create_artifact_relation(
-            # TODO:     upload,
-            # TODO:     binarypackage_artifact,
-            # TODO:     ArtifactRelation.Relations.RELATES_TO,
-            # TODO: )
-
-            # Complete the task
-            work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        # Complete the task
+        work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         return work_request
 
