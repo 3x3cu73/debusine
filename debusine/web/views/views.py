@@ -74,7 +74,8 @@ class HomepageView(BaseUIView, TemplateView):
                 self.request,
                 workflows.running(),
                 prefix="current",
-            ).get_paginator(per_page=10)
+                preview=True,
+            ).get_paginator(per_page=5)
 
             ctx["workflows_completed"] = WorkflowTable(
                 self.request,
@@ -85,7 +86,8 @@ class HomepageView(BaseUIView, TemplateView):
                     )
                 ),
                 prefix="completed",
-            ).get_paginator(per_page=10)
+                preview=True,
+            ).get_paginator(per_page=5)
 
         ctx["workspaces"] = ScopeWorkspaceTable(
             self.request,
