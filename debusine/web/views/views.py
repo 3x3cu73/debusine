@@ -68,6 +68,7 @@ class HomepageView(BaseUIView, TemplateView):
                 .can_display(context.user)
                 .filter(created_by=self.request.user)
                 .workflows()
+                .filter(parent__isnull=True)
             )
             ctx["workflows_current"] = WorkflowTable(
                 self.request,

@@ -224,6 +224,21 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             h1 = self.assertHasElement(tree, "//h1")
             self.assertTextContentEqual(h1, "Welcome to a custom Debusine")
 
+    def test_only_root_workflows_shown(self) -> None:
+        self.client.force_login(self.scenario.user)
+        template = self.playground.create_workflow_template("test", "noop")
+        root_workflow = self.playground.create_workflow(template)
+        root_workflow.mark_running()
+        child_workflow = self.playground.create_workflow(
+            template, parent=root_workflow
+        )
+        child_workflow.mark_running()
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertQuerySetEqual(
+            response.context["workflows_current"].page_obj.object_list,
+            [root_workflow],
+        )
+
 
 class AdminTests(TestCase):
     """Test the admin view."""
