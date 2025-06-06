@@ -185,6 +185,7 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE: list[str] = [
+    'debusine.server.middlewares.virtual_hosts.VirtualHostMiddleware',
     # Introduces correct scoping for contextvars
     'debusine.server.middlewares.context.ContextMiddleware',
     'debusine.server.middlewares.headers.HeadersMiddleware',
@@ -252,6 +253,7 @@ REST_FRAMEWORK = {
     "debusine_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "debusine.server.views.auth.DebusineTokenAuthentication",
+        "debusine.web.archives.auth.ArchiveAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
 }
@@ -422,6 +424,10 @@ EMAIL_TIMEOUT = 5
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN: str = socket.getfqdn()
 
+# The fully qualified domain name for Debian-format archives hosted by this
+# deployment
+DEBUSINE_DEBIAN_ARCHIVE_FQDN: str = f"deb.{DEBUSINE_FQDN}"
+
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
     "default": {
@@ -454,7 +460,15 @@ DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
 # logic. They provide default values to settings which have not yet been
 # set (neither above nor in local.py).
 _COMPUTE_DEFAULT_SETTINGS = (
-    ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN'], 'localhost', '127.0.0.1']),
+    (
+        'ALLOWED_HOSTS',
+        lambda t: [
+            t['DEBUSINE_FQDN'],
+            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'],
+            'localhost',
+            '127.0.0.1',
+        ],
+    ),
     ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
     ('DEFAULT_FROM_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),

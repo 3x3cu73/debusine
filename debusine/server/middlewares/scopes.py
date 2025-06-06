@@ -64,7 +64,10 @@ class ScopeMiddleware:
             scope_name = settings.DEBUSINE_DEFAULT_SCOPE
 
         context.set_scope(self.get_scope(scope_name))
-        setattr(request, "urlconf", get_scope_urlconf(scope_name))
+        # VirtualHostMiddleware may have set this already; if so, leave it
+        # alone, as the urlconfs it sets don't need to be per-scope.
+        if getattr(request, "urlconf", None) is None:
+            setattr(request, "urlconf", get_scope_urlconf(scope_name))
 
         return self.get_response(request)
 
