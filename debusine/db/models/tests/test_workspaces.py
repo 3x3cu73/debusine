@@ -23,7 +23,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
@@ -48,6 +48,7 @@ from debusine.db.models.workspaces import (
     is_valid_workspace_name,
 )
 from debusine.db.playground import scenarios
+from debusine.tasks.models import OutputData
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -1700,4 +1701,52 @@ class WorkspaceDeleteTests(TestCase):
         operation.perform_deletions()
         self.assertFalse(
             Workspace.objects.filter(pk=self.scenario.workspace.pk).exists()
+        )
+
+    def test_delete_experiment_workspace(self) -> None:
+        """An experiment workspace can be deleted."""
+        base_workspace = self.playground.create_workspace(
+            name="base", public=True
+        )
+        base_task_history, _ = Collection.objects.get_or_create_singleton(
+            CollectionCategory.TASK_HISTORY,
+            base_workspace,
+            data={"old_items_to_keep": 0},
+        )
+        experiment_workspace = self.playground.create_workspace(
+            name="experiment", public=True
+        )
+        experiment_workspace.set_inheritance([base_workspace])
+
+        # Create a task-history item in the base workspace, then supersede
+        # it with a similar one in the experiment workspace.
+        for workspace in (base_workspace, experiment_workspace):
+            template = self.playground.create_workflow_template(
+                name="noop-template", task_name="noop", workspace=workspace
+            )
+            workflow = self.playground.create_workflow(
+                task_name=template, workspace=workspace
+            )
+            wr = workflow.create_child(
+                "noop", status=WorkRequest.Statuses.PENDING
+            )
+            wr.assign_worker(self.playground.create_worker())
+            self.assertTrue(wr.mark_running())
+            self.assertTrue(
+                wr.mark_completed(
+                    WorkRequest.Results.SUCCESS,
+                    output_data=OutputData(
+                        runtime_statistics=RuntimeStatistics(duration=1)
+                    ),
+                )
+            )
+        self.assertEqual(base_task_history.child_items.count(), 2)
+        self.assertEqual(base_task_history.child_items.active().count(), 1)
+
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=experiment_workspace.pk)
+        )
+        operation.perform_deletions()
+        self.assertFalse(
+            Workspace.objects.filter(pk=experiment_workspace.pk).exists()
         )
