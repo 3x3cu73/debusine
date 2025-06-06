@@ -184,7 +184,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
     def test_queries_authenticated(self) -> None:
         """Test the number of queries for an authenticated visit."""
         self.client.force_login(self.scenario.user)
-        with self.assertNumQueries(14):
+        with self.assertNumQueries(15):
             self.client.get(reverse("homepage:homepage"))
 
     def test_queries_authenticated_with_workspaces(self) -> None:
@@ -192,7 +192,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.scenario.user)
         for i in range(3):
             self.playground.create_workspace(name=f"workspace{i}")
-        with self.assertNumQueries(14):
+        with self.assertNumQueries(15):
             self.client.get(reverse("homepage:homepage"))
 
     def test_queries_authenticated_with_workflows(self) -> None:
@@ -205,7 +205,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             workflow = self.playground.create_workflow(template)
             workflow.mark_running()
         # with self.assertNumQueries(14): # if there are no workflows to display
-        with self.assertNumQueries(25):  # using UI helpers
+        with self.assertNumQueries(26):
             response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(
             len(response.context["workflows_current"].page_obj.object_list),

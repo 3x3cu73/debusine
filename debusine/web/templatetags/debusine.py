@@ -182,10 +182,22 @@ class WithScopeNode(Node):
             case _:
                 return self.nodelist.render(context)
 
+        user = appcontext.user
+        assert user is not None
         with urlconf_scope(value.name), appcontext.local():
             # Render the contained template using a different current scope
             appcontext.reset()
             appcontext.set_scope(value)
+            # Note: this triggers an extra database query, since set_user needs
+            # to go and load what roles the user has on the scope.
+            # TODO: if this is a problem in big querysets, the same can be done
+            #       with Scope as with Workspace.objects.with_role_annotations
+            appcontext.set_user(user)
+            # Workspace is not preserved, since the scope changed
+            # worker_token is not preserved since it makes no sense for
+            #              templates
+            # TODO: permission_checks_disabled is not currently preserved as
+            #       there is no use case to justify it
             return self.nodelist.render(context)
 
 
