@@ -430,7 +430,7 @@ class CollectionItem(models.Model):
     )
     created_by_workflow = models.ForeignKey(
         "WorkRequest",
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         null=True,
         related_name="workflow_created_%(class)s",
     )
@@ -444,7 +444,7 @@ class CollectionItem(models.Model):
     )
     removed_by_workflow = models.ForeignKey(
         "WorkRequest",
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         null=True,
         related_name="workflow_removed_%(class)s",
     )
