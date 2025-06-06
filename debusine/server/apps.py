@@ -32,6 +32,7 @@ class ServerConfig(AppConfig):
         import debusine.server.tasks.wait  # noqa: F401
         import debusine.signing.tasks  # noqa: F401
         from debusine.db.models import Worker
+        from debusine.server.open_metrics import DEBUSINE_COLLECTOR
 
         # The workers are disconnected (because the server is just loading).
         # But, depending on how debusine-server exited, the workers might
@@ -66,13 +67,16 @@ class ServerConfig(AppConfig):
                     Worker.objects.mark_all_disconnected
                 ).result()
 
-        # Disable default prometheus_client collectors
         for collector in (
+            # Disable default prometheus_client collectors:
             prometheus_client.GC_COLLECTOR,
             prometheus_client.PLATFORM_COLLECTOR,
             prometheus_client.PROCESS_COLLECTOR,
+            # idempotency:
+            DEBUSINE_COLLECTOR,
         ):
             try:
                 prometheus_client.REGISTRY.unregister(collector)
             except KeyError:
                 pass
+        prometheus_client.REGISTRY.register(DEBUSINE_COLLECTOR)
