@@ -556,6 +556,11 @@ def executor_class(
     return _backends[backend]
 
 
+def executor_backends() -> list[str]:
+    """List all registered executor backends."""
+    return list(_backends.keys())
+
+
 def analyze_worker_all_executors() -> dict[str, Any]:
     """
     Return dictionary with metadata for each executor backend.

@@ -14,12 +14,15 @@ from typing import Any, AnyStr, Literal
 from unittest.mock import Mock, call, patch
 
 from debusine.tasks.executors.base import (
+    ExecutorInterface,
     ExecutorStatistics,
     InstanceInterface,
     InstanceNotRunning,
     InstanceRunning,
     _backends,
     analyze_worker_all_executors,
+    executor_backends,
+    executor_class,
 )
 from debusine.test import TestCase
 
@@ -96,6 +99,12 @@ class ExecutorTests(TestCase):
         self.mock_is_command_available({"unshare": True})
         executors_metadata = analyze_worker_all_executors()
         self.assertTrue(executors_metadata["executor:unshare:available"])
+
+    def test_executor_class_and_backends(self) -> None:
+        backends = executor_backends()
+        self.assertGreater(len(backends), 0)
+        instance = executor_class(backends[0])
+        self.assertTrue(issubclass(instance, ExecutorInterface))
 
 
 class InstanceTests(TestCase):
