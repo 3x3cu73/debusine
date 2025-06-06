@@ -31,7 +31,10 @@ from debusine.server.collections import (
     DebianSuiteManager,
     ItemAdditionError,
 )
-from debusine.server.collections.debian_suite import make_pool_filename
+from debusine.server.collections.debian_suite import (
+    make_pool_filename,
+    make_source_prefix,
+)
 from debusine.test.django import TestCase
 
 
@@ -40,6 +43,7 @@ class MakePoolFilenameTests(TestCase):
 
     def test_normal(self) -> None:
         """`make_pool_filename` works for normal source package names."""
+        self.assertEqual(make_source_prefix("hello"), "h")
         self.assertEqual(
             "pool/main/h/hello/hello_1.0.dsc",
             make_pool_filename("hello", "main", "hello_1.0.dsc"),
@@ -47,6 +51,7 @@ class MakePoolFilenameTests(TestCase):
 
     def test_library(self) -> None:
         """`make_pool_filename` works for library source package names."""
+        self.assertEqual(make_source_prefix("libhello"), "libh")
         self.assertEqual(
             "pool/non-free/libh/libhello/libhello_1.0.dsc",
             make_pool_filename("libhello", "non-free", "libhello_1.0.dsc"),

@@ -34,6 +34,20 @@ from debusine.server.collections.base import (
 )
 
 
+def make_source_prefix(source_package_name: str) -> str:
+    """
+    Make the prefix for a source package name in a Debian repository's pool.
+
+    This is the "<first letter of source name>" / "<first 4 letters of
+    source name>" segment, as described in
+    https://lists.debian.org/debian-devel/2000/10/msg01340.html.
+    """
+    if source_package_name.startswith("lib"):
+        return source_package_name[:4]
+    else:
+        return source_package_name[:1]
+
+
 def make_pool_filename(
     source_package_name: str, component: str, base_name: str
 ) -> str:
@@ -43,10 +57,7 @@ def make_pool_filename(
     See https://lists.debian.org/debian-devel/2000/10/msg01340.html for an
     explanation of the structure.
     """
-    if source_package_name.startswith("lib"):
-        prefix = source_package_name[:4]
-    else:
-        prefix = source_package_name[:1]
+    prefix = make_source_prefix(source_package_name)
     return f"pool/{component}/{prefix}/{source_package_name}/{base_name}"
 
 
