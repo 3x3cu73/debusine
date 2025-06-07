@@ -646,16 +646,15 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_to_keep, _ = self.playground.create_artifact()
 
         # Get both files
-        file_to_keep = FileInArtifact.objects.get(
-            artifact=artifact_to_delete, path=file_to_keep_name
-        ).file
-        file_to_delete = FileInArtifact.objects.get(
-            artifact=artifact_to_delete, path=file_to_delete_name
-        ).file
+        fias_to_delete = {
+            fia.path: fia for fia in artifact_to_delete.fileinartifact_set.all()
+        }
+        file_to_keep = fias_to_delete[file_to_keep_name].file
+        file_to_delete = fias_to_delete[file_to_delete_name].file
 
         # Add file_to_keep in the artifact that is not being deleted
         # (so the file is kept)
-        FileInArtifact.objects.create(
+        fia_to_keep = FileInArtifact.objects.create(
             artifact=artifact_to_keep, file=file_to_keep, complete=True
         )
 
@@ -674,11 +673,14 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.operation.dry_run = False
 
-        files_to_delete = self.delete_expired._delete_artifact(
-            artifact_to_delete
-        )
+        self.delete_expired._delete_artifact(artifact_to_delete)
 
-        self.assertCountEqual(files_to_delete, [file_to_keep, file_to_delete])
+        # Only the expected FileInArtifact rows are deleted
+        for fia in fias_to_delete.values():
+            self.assertFalse(FileInArtifact.objects.filter(id=fia.id).exists())
+        self.assertTrue(
+            FileInArtifact.objects.filter(id=fia_to_keep.id).exists()
+        )
 
         # Both files still exist on disk (they would be deleted by
         # DeleteExpiredArtifacts._delete_files_from_stores)
@@ -695,25 +697,22 @@ class DeleteExpiredArtifactsTests(TestCase):
         # By default DeleteExpiredArtifacts runs in dry-run
         self.assertTrue(self.operation.dry_run)
 
-        callables = self.delete_expired._delete_artifact(artifact)
+        self.delete_expired._delete_artifact(artifact)
 
         # Artifact was not deleted
         self.assertTrue(Artifact.objects.filter(id=artifact.id).exists())
 
-        # No callables to delete files after the transaction returned
-        self.assertEqual(len(callables), 0)
-
     def test_delete_files_from_stores(self) -> None:
-        """_delete_files_from_stores delete the file."""
+        """_delete_files_from_stores deletes the file."""
         fileobj = self.playground.create_file()
         FileInStore.objects.create(store=default_file_store(), file=fileobj)
 
-        self.delete_expired._delete_files_from_stores({fileobj})
+        self.delete_expired._delete_files_from_stores()
 
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
     def test_delete_files_from_multiple_stores(self) -> None:
-        """_delete_files_from_stores delete files from more than one store."""
+        """_delete_files_from_stores deletes files from more than one store."""
         fileobj = self.playground.create_file()
 
         # Add the file in the default_file_store()
@@ -728,7 +727,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         FileInStore.objects.create(store=secondary_store, file=fileobj)
 
         # _delete_files_from_stores should delete the file from multiple stores
-        self.delete_expired._delete_files_from_stores({fileobj})
+        self.delete_expired._delete_files_from_stores()
 
         # And the file is gone...
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
@@ -741,12 +740,11 @@ class DeleteExpiredArtifactsTests(TestCase):
         The file exist in another Artifact: cannot be deleted.
         """
         fileobj = self.playground.create_file()
-        files_to_delete = {fileobj}
 
         artifact, _ = self.playground.create_artifact()
         FileInArtifact.objects.create(artifact=artifact, file=fileobj)
 
-        self.delete_expired._delete_files_from_stores(files_to_delete)
+        self.delete_expired._delete_files_from_stores()
 
         self.assertTrue(File.objects.filter(id=fileobj.id).exists())
 
@@ -937,9 +935,11 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         # The file does not exist anymore
         self.assertFalse(file_path.exists())
 
+        # Expect two files to be deleted: README from each of
+        # self.artifact_1 and artifact.
         self.assertEqual(
             self.out.getvalue(),
-            message_artifacts_deleted + "Deleting files from the store\n",
+            message_artifacts_deleted + "Deleting 2 files from the store\n",
         )
 
     def test_deleting_files_artifact_table_is_locked(self) -> None:
@@ -959,9 +959,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         run_in_thread = RunInThreadAndCloseDBConnections(
             self.check_table_locked_for, Artifact.objects
         )
-        delete_files_mocked.side_effect = (
-            lambda file_objs: run_in_thread.run_and_wait()  # noqa: U100
-        )
+        delete_files_mocked.side_effect = run_in_thread.run_and_wait
         self.addCleanup(patcher.stop)
 
         with self.operation:
