@@ -75,6 +75,7 @@ The endpoint should include these metrics:
 * ``groups``: Gauge of the number of Groups. Labels:
 
   * ``ephemeral``: ``1`` or ``0``, from ``Group.ephemeral``.
+  * ``scope``: From ``Group.scope.name``
 
 * ``tokens``: Gauge of Tokens. Labels:
 
@@ -169,6 +170,7 @@ The endpoint should include these metrics:
   * ``private``: ``1`` or ``0``, from ``Workspace.public``.
   * ``expires``: ``1`` if ``Workspace.expiration_delay`` is set,
     otherwise ``0``.
+  * ``scope``: From ``Workspace.scope.name``
 
 Example
 -------
