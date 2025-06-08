@@ -218,6 +218,69 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 1, active="1")
         self.assertMetricEquals(gauge, 1, active="0")
 
+    @freeze_time(time.time())
+    def test_count_user_activity(self) -> None:
+        for username, ages in (
+            ("user1", (0, 365)),
+            ("user2", (4, 5)),
+            ("user3", (364,)),
+            ("user4", (365 * 2,)),
+            ("user5", ()),
+        ):
+            user = self.playground.create_user(username)
+            for days in ages:
+                wr = self.playground.create_workflow(created_by=user)
+                wr.created_at = timezone.now() - timedelta(days=days)
+                wr.save()
+
+        gauge = self.collector().count_user_activity()
+        self.assertEqual(gauge.name, "user_activity")
+
+        scope = self.playground.get_default_scope().name
+        self.assertMetricEquals(gauge, 1, scope=scope, le="1")
+        self.assertMetricEquals(gauge, 1, scope=scope, le="3")
+        self.assertMetricEquals(gauge, 2, scope=scope, le="7")
+        self.assertMetricEquals(gauge, 2, scope=scope, le="14")
+        self.assertMetricEquals(gauge, 2, scope=scope, le="30")
+        self.assertMetricEquals(gauge, 2, scope=scope, le="90")
+        self.assertMetricEquals(gauge, 3, scope=scope, le="365")
+        self.assertMetricEquals(gauge, 4, scope=scope, le="+Inf")
+
+    @freeze_time(time.time())
+    @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
+    def test_count_user_identities_activity(self) -> None:
+        for username, issuer, ages in (
+            ("user1", "salsa", (0, 365)),
+            ("user2", None, (4, 5)),
+            ("user3", "salsa", (364,)),
+            ("user5", "salsa", ()),
+        ):
+            user = self.playground.create_user(username)
+            if issuer:
+                Identity.objects.create(
+                    user=user, issuer=issuer, subject=username, claims={}
+                )
+            for days in ages:
+                wr = self.playground.create_workflow(created_by=user)
+                wr.created_at = timezone.now() - timedelta(days=days)
+                wr.save()
+
+        gauge = self.collector().count_user_identities_activity()
+        self.assertEqual(gauge.name, "user_identities_activity")
+
+        scope = self.playground.get_default_scope().name
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="1")
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="3")
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="7")
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="14")
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="30")
+        self.assertMetricEquals(gauge, 1, scope=scope, issuer="salsa", le="90")
+        self.assertMetricEquals(gauge, 2, scope=scope, issuer="salsa", le="365")
+        self.assertMetricEquals(
+            gauge, 2, scope=scope, issuer="salsa", le="+Inf"
+        )
+        self.assertNoMetric(gauge, scope=scope, issuer="", le="1")
+
     @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
     def test_count_user_identities(self) -> None:
         user = self.playground.get_default_user()

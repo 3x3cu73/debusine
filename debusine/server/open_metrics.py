@@ -11,7 +11,7 @@
 
 import asyncio
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import product
 from typing import Any, cast
 
@@ -33,7 +33,12 @@ from django.db.models import (
 from django.db.models.expressions import Combinable
 from django.db.models.functions import Extract
 from django.utils import timezone
-from prometheus_client.core import GaugeMetricFamily, Metric, Timestamp
+from prometheus_client.core import (
+    GaugeMetricFamily,
+    HistogramMetricFamily,
+    Metric,
+    Timestamp,
+)
 from prometheus_client.registry import Collector
 
 from debusine.artifacts.local_artifact import LocalArtifact
@@ -59,6 +64,8 @@ from debusine.db.models import (
 from debusine.tasks import BaseTask
 from debusine.tasks.executors import executor_backends
 from debusine.tasks.models import WorkerType
+
+BUCKET_DAYS = (1, 3, 7, 14, 30, 90, 365)
 
 
 class ZeroGauge(GaugeMetricFamily):
@@ -120,7 +127,9 @@ class DebusineCollector(Collector):
         yield self.count_groups()
         yield self.count_tokens()
         yield self.count_user_identities()
+        yield self.count_user_identities_activity()
         yield self.count_users()
+        yield self.count_user_activity()
         yield self.count_work_requests()
         yield self.count_workers()
         yield self.count_worker_pool_runtime()
@@ -251,6 +260,51 @@ class DebusineCollector(Collector):
             gauge.fill_zeros(("0", "1"))
         return gauge
 
+    def _histogram_buckets(self) -> dict[str, Count]:
+        """Generate histogram buckets."""
+        buckets = {}
+        now = timezone.now()
+        for days in BUCKET_DAYS:
+            buckets[f'b{days}d'] = Count(
+                "created_by",
+                distinct=True,
+                filter=Q(created_at__gte=now - timedelta(days=days)),
+            )
+        buckets['binf'] = Count("created_by", distinct=True)
+        return buckets
+
+    def _histogram_count(
+        self, histogram: HistogramMetricFamily, labels: tuple[str, ...]
+    ) -> None:
+        """Count user activity into histogram."""
+        for stat in (
+            WorkRequest.objects.filter(
+                task_type=TaskTypes.WORKFLOW, parent__isnull=True
+            )
+            .values(*labels)
+            .annotate(**self._histogram_buckets())
+        ):
+            buckets: list[tuple[str, float]] = []
+            for days in BUCKET_DAYS:
+                buckets.append((str(days), stat[f'b{days}d']))
+            buckets.append(('+Inf', stat['binf']))
+            histogram.add_metric(
+                tuple(stat[label] for label in labels),
+                buckets=buckets,
+                sum_value=None,
+            )
+
+    def count_user_activity(self) -> Metric:
+        """Count user activity."""
+        histogram = HistogramMetricFamily(
+            "user_activity",
+            "Number of users who have created a workflow in the bucket",
+            labels=("scope",),
+        )
+        if self.ready:
+            self._histogram_count(histogram, labels=("workspace__scope__name",))
+        return histogram
+
     def count_user_identities(self) -> Metric:
         """Count the number of known user identities."""
         gauge = ZeroGauge(
@@ -272,6 +326,20 @@ class DebusineCollector(Collector):
             ]
             gauge.fill_zeros(("0", "1"), issuers)
         return gauge
+
+    def count_user_identities_activity(self) -> Metric:
+        """Count user identity activity."""
+        histogram = HistogramMetricFamily(
+            "user_identities_activity",
+            "Number of SSO Users who have created a workflow in the bucket",
+            labels=("issuer", "scope"),
+        )
+        if self.ready:
+            self._histogram_count(
+                histogram,
+                ("created_by__identities__issuer", "workspace__scope__name"),
+            )
+        return histogram
 
     def count_work_requests(self) -> Metric:
         """Count the number of known work requests."""
