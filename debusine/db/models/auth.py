@@ -85,7 +85,10 @@ class TokenManager(models.Manager["Token"]):
         )
 
     def get_tokens(
-        self, username: str | None = None, key: str | None = None
+        self,
+        username: str | None = None,
+        key: str | None = None,
+        include_expired: bool = False,
     ) -> QuerySet["Token"]:
         """
         Return all the tokens filtered by a specific owner and/or token.
@@ -100,6 +103,9 @@ class TokenManager(models.Manager["Token"]):
         if key:
             token_hash = hashlib.sha256(key.encode()).hexdigest()
             tokens = tokens.filter(hash=token_hash)
+
+        if not include_expired:
+            tokens = tokens.exclude(expire_at__lt=timezone.now())
 
         return tokens
 

@@ -228,6 +228,16 @@ class TokenManagerTests(TestCase):
             [],
         )
 
+    def test_get_tokens_include_expired(self) -> None:
+        """get_tokens only includes expired tokens if requested."""
+        self.token_john.expire_at = timezone.now() - timedelta(seconds=1)
+        self.token_john.save()
+        self.assertQuerySetEqual(Token.objects.get_tokens(username="John"), [])
+        self.assertQuerySetEqual(
+            Token.objects.get_tokens(username="John", include_expired=True),
+            [self.token_john],
+        )
+
     def test_expired(self) -> None:
         """``expired`` returns only the expired tokens."""
         now = timezone.now()
