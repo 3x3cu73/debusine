@@ -34,6 +34,20 @@ class TaskTypes(DjangoChoicesEnum):
     WAIT = "Wait"
 
 
+class WorkRequestResults(DjangoChoicesEnum):
+    """Possible values for WorkRequest.result."""
+
+    NONE = ""
+    SUCCESS = "success"
+    FAILURE = "failure"
+    ERROR = "error"
+
+    @enum.property
+    def label(self) -> str:
+        """Return this item's label."""
+        return self.capitalize()
+
+
 class BaseArtifactDataModel(pydantic.BaseModel):
     """Base pydantic model for bare/artifact data and their components."""
 
@@ -137,9 +151,7 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     context: str | None = None
     timestamp: int
     work_request_id: int
-    # Really WorkRequest.Results, but for layering reasons we don't want to
-    # import from debusine.db here.
-    result: str
+    result: WorkRequestResults
     runtime_statistics: RuntimeStatistics
 
 
