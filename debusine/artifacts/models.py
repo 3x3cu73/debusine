@@ -70,6 +70,7 @@ class BareDataCategory(enum.StrEnum):
     PROMISE = "debusine:promise"
     HISTORICAL_TASK_RUN = "debusine:historical-task-run"
     TASK_CONFIGURATION = "debusine:task-configuration"
+    QA_RESULT = "debian:qa-result"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -243,6 +244,18 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
         return values
 
 
+class DebianQAResult(BaseArtifactDataModel):
+    """Pydantic model for a single QA result."""
+
+    task_name: str
+    package: str
+    version: str
+    architecture: str
+    timestamp: int
+    work_request_id: int
+    result: WorkRequestResults
+
+
 class ArtifactCategory(enum.StrEnum):
     """Possible artifact categories."""
 
@@ -277,6 +290,7 @@ class CollectionCategory(enum.StrEnum):
     TASK_CONFIGURATION = "debusine:task-configuration"
     TASK_HISTORY = "debusine:task-history"
     ARCHIVE = "debian:archive"
+    QA_RESULTS = "debian:qa-results"
 
     # Only implemented in tests.
     TEST = "debusine:test"
