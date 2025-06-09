@@ -15,6 +15,7 @@ from unittest import mock
 
 from django.db import connections, transaction
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
@@ -30,7 +31,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     OutputData,
     OutputDataError,
-    TaskTypes,
 )
 from debusine.test.django import TestCase, TransactionTestCase
 

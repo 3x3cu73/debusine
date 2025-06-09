@@ -36,6 +36,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
+    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
@@ -56,7 +57,6 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
     LookupSingle,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 

@@ -31,17 +31,6 @@ from debusine.client.models import LookupChildType
 from debusine.utils import DjangoChoicesEnum
 
 
-class TaskTypes(DjangoChoicesEnum):
-    """Possible values for task_type."""
-
-    WORKER = "Worker"
-    SERVER = "Server"
-    INTERNAL = "Internal"
-    WORKFLOW = "Workflow"
-    SIGNING = "Signing"
-    WAIT = "Wait"
-
-
 class WorkerType(DjangoChoicesEnum):
     """The type of a Worker."""
 

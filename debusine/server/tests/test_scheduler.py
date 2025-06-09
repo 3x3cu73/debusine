@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
+    TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.db.context import context
@@ -55,7 +56,6 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
-    TaskTypes,
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo

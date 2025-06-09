@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineTaskConfiguration,
+    TaskTypes,
 )
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Collection, CollectionItem
@@ -31,7 +32,6 @@ from debusine.server.collections.debusine_task_configuration import (
     lookup_templates,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
 

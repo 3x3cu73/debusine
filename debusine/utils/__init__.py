@@ -14,6 +14,7 @@ import re
 import shutil
 from collections.abc import Callable, Generator, Mapping, Sequence
 from enum import StrEnum
+from enum import property as enum_property
 from pathlib import Path
 from types import GenericAlias
 from typing import (
@@ -278,11 +279,18 @@ def extract_generic_type_arguments(
 class DjangoChoicesEnum(StrEnum):
     """Enable a StrEnum to be used for a Django choices field."""
 
+    @enum_property
+    def label(self) -> str:
+        """Return this item's label."""
+        return self
+
     @classproperty
     def choices(cls) -> Generator[tuple[str, str]]:
         """Return a Django model compatible set of choices."""
         for item in cls:
-            yield (item, item)
+            # mypy can't quite follow the maze of enum properties here, but
+            # this works.
+            yield (item, item.label)  # type: ignore[attr-defined]
 
 
 class NotSupportedError(Exception):

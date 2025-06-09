@@ -16,7 +16,7 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
@@ -48,7 +48,6 @@ from debusine.tasks.models import (
     MakeSourcePackageUploadInput,
     MergeUploadsData,
     MergeUploadsInput,
-    TaskTypes,
     empty_lookup_multiple,
 )
 from debusine.tasks.server import TaskDatabaseInterface

@@ -17,7 +17,7 @@ from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
-from debusine.tasks.models import TaskTypes
+from debusine.artifacts.models import TaskTypes
 
 log = logging.getLogger(__name__)
 

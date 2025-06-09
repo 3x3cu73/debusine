@@ -54,7 +54,11 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
@@ -73,7 +77,6 @@ from debusine.tasks.models import (
     BaseTaskDataWithExtraRepositories,
     EventReaction,
     LookupSingle,
-    TaskTypes,
     WorkerType,
     build_key_value_lookup_segment,
     build_lookup_string_segments,

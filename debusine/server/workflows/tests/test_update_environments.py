@@ -13,7 +13,11 @@ from typing import Any
 
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     TaskDatabase,
@@ -24,7 +28,7 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData
 
 
 class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):

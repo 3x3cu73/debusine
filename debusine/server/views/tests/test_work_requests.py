@@ -30,6 +30,7 @@ from debusine.artifacts.models import (
     ArtifactData,
     DebianSourcePackage,
     DebianUpload,
+    TaskTypes,
 )
 from debusine.db.context import context
 from debusine.db.models import (
@@ -50,7 +51,6 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
     AllowAll,
     DenyAll,

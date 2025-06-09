@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebusineHistoricalTaskRun,
     RuntimeStatistics,
+    TaskTypes,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -32,7 +33,7 @@ from debusine.db.playground import scenarios
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.lookup import LookupResult, lookup_multiple
 from debusine.server.collections.task_history import TaskHistoryManager
-from debusine.tasks.models import LookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase
 
 

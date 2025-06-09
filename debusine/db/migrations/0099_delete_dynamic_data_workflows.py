@@ -14,7 +14,7 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.state import StateApps
 
-from debusine.tasks.models import TaskTypes
+from debusine.artifacts.models import TaskTypes
 
 
 def delete_dynamic_data_from_workflows(

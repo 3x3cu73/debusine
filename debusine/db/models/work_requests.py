@@ -61,6 +61,8 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineHistoricalTaskRun,
+    TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -91,7 +93,6 @@ from debusine.tasks.models import (
     EventReactions,
     NotificationDataEmail,
     OutputData,
-    TaskTypes,
 )
 
 if TYPE_CHECKING:
@@ -784,12 +785,7 @@ class WorkRequest(models.Model):
 
     Statuses: TypeAlias = _WorkRequestStatuses
     RuntimeStatuses: TypeAlias = _RuntimeStatuses
-
-    class Results(models.TextChoices):
-        NONE = "", ""
-        SUCCESS = "success", "Success"
-        FAILURE = "failure", "Failure"
-        ERROR = "error", "Error"
+    Results: TypeAlias = WorkRequestResults
 
     class UnblockStrategy(models.TextChoices):
         DEPS = "deps", "Dependencies have completed"
@@ -2005,13 +2001,13 @@ class WorkRequest(models.Model):
                     user=self.created_by,
                     workflow=self.parent,
                     data=DebusineHistoricalTaskRun(
-                        task_type=self.task_type,
+                        task_type=TaskTypes(self.task_type),
                         task_name=self.task_name,
                         subject=action.subject or default_subject,
                         context=action.context or default_context,
                         timestamp=int(self.started_at.timestamp()),
                         work_request_id=self.id,
-                        result=self.result,
+                        result=WorkRequestResults(self.result),
                         runtime_statistics=self.output_data.runtime_statistics,
                     ),
                 )

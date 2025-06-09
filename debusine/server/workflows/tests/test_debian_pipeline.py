@@ -12,7 +12,11 @@ from typing import Any, ClassVar
 
 from django.test import override_settings
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
@@ -34,7 +38,6 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     CollectionItemMatcherKind,
     LintianFailOnSeverity,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 

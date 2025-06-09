@@ -23,6 +23,7 @@ from django.utils.duration import duration_string
 from django.views.generic.base import View
 from rest_framework import status
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
 from debusine.db.models.work_requests import (
@@ -34,7 +35,7 @@ from debusine.db.models.work_requests import (
 )
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import OutputData, TaskTypes
+from debusine.tasks.models import OutputData
 from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (

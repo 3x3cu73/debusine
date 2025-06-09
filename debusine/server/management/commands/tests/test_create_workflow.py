@@ -15,6 +15,7 @@ from typing import ClassVar
 import yaml
 from django.core.management import CommandError
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -24,7 +25,6 @@ from debusine.db.models import (
     system_user,
 )
 from debusine.django.management.tests import call_command
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
 

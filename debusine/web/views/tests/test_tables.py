@@ -13,9 +13,9 @@ from typing import Any, ClassVar
 
 from django.test import RequestFactory
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, Worker, WorkerPool, WorkflowTemplate
 from debusine.db.playground import scenarios
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 from debusine.web.views.tables import (
     FilterFailedWorkRequests,

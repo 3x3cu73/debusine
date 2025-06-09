@@ -18,7 +18,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.context import context
 from debusine.db.models import (
     WorkRequest,
@@ -29,7 +29,6 @@ from debusine.db.models import (
 from debusine.db.playground import scenarios
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import WorkRequestSerializer
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
     JSONResponseProtocol,
     TestCase,

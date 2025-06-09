@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
@@ -37,7 +38,7 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
+from debusine.tasks.models import LookupMultiple, WorkerType
 from debusine.test.django import TestCase
 
 

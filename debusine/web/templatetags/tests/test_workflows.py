@@ -9,9 +9,10 @@
 
 """Tests for workflows."""
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.models import WorkRequestWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.web.templatetags.workflows import workflow_runtime_status_small
 
 # templatetags loading code will attempt to import tests, debusine.test

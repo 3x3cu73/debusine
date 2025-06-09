@@ -15,10 +15,9 @@ from functools import cached_property
 from typing import Any
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import BaseArtifactDataModel
+from debusine.artifacts.models import BaseArtifactDataModel, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact
 from debusine.tasks import Lintian
-from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
 
 

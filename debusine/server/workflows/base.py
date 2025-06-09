@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    TaskTypes,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -52,7 +53,6 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
