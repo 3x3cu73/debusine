@@ -235,7 +235,10 @@ class WorkRequestRoles(permissions.Roles, WorkRequestRoleBase, enum.ReprEnum):
 
     OWNER = Role("owner", implied_by=[Workspace.Roles.OWNER])
     CREATOR = Role("creator", implied_by=[OWNER, "creator"])
-    VIEWER = Role("viewer", implied_by=[OWNER, Workspace.Roles.VIEWER])
+    CONTRIBUTOR = Role(
+        "contributor", implied_by=[OWNER, Workspace.Roles.CONTRIBUTOR]
+    )
+    VIEWER = Role("viewer", implied_by=[CONTRIBUTOR, Workspace.Roles.VIEWER])
 
 
 WorkRequestRoles.setup()
@@ -478,9 +481,7 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
     @permission_filter(workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be retried."""
-        # TODO: this encodes the status quo, and for now acts as a placeholder
-        # for a later implementation of a more accurate check
-        return self.with_role(user, WorkRequestRoles.VIEWER)
+        return self.with_role(user, WorkRequestRoles.CONTRIBUTOR)
 
     @permission_filter()
     def can_abort(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
@@ -1093,10 +1094,7 @@ class WorkRequest(models.Model):
     @permission_check("{user} cannot retry {resource}", workers=Allow.ALWAYS)
     def can_retry(self, user: PermissionUser) -> bool:
         """Check if the work request can be retried."""
-        # Delegate to workspace can_display check
-        # TODO: this encodes the status quo, and for now acts as a placeholder
-        # for a later implementation of a more accurate check
-        return self.has_role(user, WorkRequestRoles.VIEWER)
+        return self.has_role(user, WorkRequestRoles.CONTRIBUTOR)
 
     @permission_check("{user} cannot abort {resource}")
     def can_abort(self, user: PermissionUser) -> bool:

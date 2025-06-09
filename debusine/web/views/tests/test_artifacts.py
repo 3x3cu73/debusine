@@ -20,7 +20,6 @@ from typing import Any, ClassVar, cast
 
 import lxml
 import yaml
-from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max, TextChoices
 from django.db.models.functions import Lower
@@ -41,8 +40,8 @@ from debusine.db.models import (
     User,
     WorkRequest,
     Workspace,
-    default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -1528,16 +1527,8 @@ class DownloadPathViewAuthTests(TestCase):
 class CreateArtifactViewTests(TestCase):
     """Tests for CreateArtifactView."""
 
+    scenario = scenarios.DefaultContext()
     playground_memory_file_store = False
-    user: ClassVar[User]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up test data."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
 
     def verify_create_artifact_with_files(
         self, files: list[SimpleUploadedFile]
@@ -1548,10 +1539,10 @@ class CreateArtifactViewTests(TestCase):
         Post the files to create an artifact and verify the created artifact
         and file upload.
         """
-        self.client.force_login(self.user)
+        self.client.force_login(self.scenario.user)
 
         # Create a dummy file for testing
-        workspace = default_workspace()
+        workspace = self.scenario.workspace
         category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
 
         files_to_upload: SimpleUploadedFile | list[SimpleUploadedFile]
@@ -1579,7 +1570,7 @@ class CreateArtifactViewTests(TestCase):
         self.assertRedirects(response, artifact.get_absolute_url())
 
         # Verify artifact
-        self.assertEqual(artifact.created_by, self.user)
+        self.assertEqual(artifact.created_by, self.scenario.user)
         self.assertEqual(artifact.workspace, workspace)
         self.assertEqual(artifact.category, category)
         self.assertEqual(artifact.data, {})
@@ -1604,11 +1595,21 @@ class CreateArtifactViewTests(TestCase):
 
     def test_create_artifact_one_file(self) -> None:
         """Post to "user:artifact-create" to create an artifact: one file."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         file = SimpleUploadedFile("testfile.txt", b"some_file_content")
         self.verify_create_artifact_with_files([file])
 
     def test_create_artifact_two_files(self) -> None:
         """Post to "user:artifact-create" to create an artifact: two files."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         files = [
             SimpleUploadedFile("testfile.txt", b"some_file_content"),
             SimpleUploadedFile("testfile2.txt", b"another_file_content"),
@@ -1619,7 +1620,7 @@ class CreateArtifactViewTests(TestCase):
         """A non-authenticated request cannot get the form (or post)."""
         url = reverse(
             "workspaces:artifacts:create",
-            kwargs={"wname": default_workspace().name},
+            kwargs={"wname": self.scenario.workspace.name},
         )
         for method in ("get", "post"):
             with self.subTest(method):
@@ -1634,14 +1635,19 @@ class CreateArtifactViewTests(TestCase):
 
     def test_invalid_form_data(self) -> None:
         """Invalid form data returns an error."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         url = reverse(
             "workspaces:artifacts:create",
-            kwargs={"wname": default_workspace().name},
+            kwargs={"wname": self.scenario.workspace.name},
         )
-        self.client.force_login(self.user)
+        self.client.force_login(self.scenario.user)
         post_data = {
             "category": ArtifactCategory.PACKAGE_BUILD_LOG,
-            "workspace": default_workspace().id,
+            "workspace": self.scenario.workspace.id,
             "files": [
                 SimpleUploadedFile("testfile.txt", b"some_file_content"),
                 SimpleUploadedFile("testfile2.txt", b"another_file_content"),

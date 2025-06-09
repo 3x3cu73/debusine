@@ -1384,6 +1384,12 @@ class APTMirrorTests(TestCase):
 
         collection = self.create_suite_collection("bookworm")
         work_request = self.playground.create_work_request()
+        self.playground.create_group_role(
+            work_request.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[work_request.created_by],
+        )
+
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 

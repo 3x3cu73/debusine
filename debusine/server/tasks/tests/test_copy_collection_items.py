@@ -602,6 +602,11 @@ class CopyCollectionItemsTests(TestCase):
                 ]
             ),
         )
+        self.playground.create_group_role(
+            self.target_workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[copy_collection_items.created_by],
+        )
         worker = self.playground.create_worker(worker_type=WorkerType.CELERY)
         copy_collection_items.assign_worker(worker)
         task = copy_collection_items.get_task()

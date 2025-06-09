@@ -1335,6 +1335,11 @@ class WorkRequestRetryViewTests(TestCase):
         """Target work request cannot be retried."""
         with override_permission(WorkRequest, "can_retry", DenyAll):
             self.assertFalse(self.work_request.verify_retry())
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
@@ -1371,6 +1376,18 @@ class WorkRequestRetryViewTests(TestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
+
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+        self.playground.create_group_role(
+            workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+
         work_request = self.playground.create_work_request(
             workspace=workspace,
             task_name="noop",
