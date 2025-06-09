@@ -13,7 +13,11 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Literal, assert_never
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
     UpdateEnvironmentsWorkflowData,
@@ -26,7 +30,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     MmDebstrapData,
     SystemImageBuildData,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 

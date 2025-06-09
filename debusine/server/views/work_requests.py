@@ -27,6 +27,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -63,7 +64,7 @@ from debusine.server.views.rest import (
     IsWorkerAuthenticated,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import ActionTypes, TaskTypes
+from debusine.tasks.models import ActionTypes
 
 logger = logging.getLogger(__name__)
 

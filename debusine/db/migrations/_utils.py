@@ -18,8 +18,7 @@ from django.db.migrations.operations.base import Operation
 from django.db.migrations.state import ProjectState, StateApps
 from django.db.models import F, Q
 
-from debusine.artifacts.models import ArtifactCategory
-from debusine.tasks.models import TaskTypes
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 
 
 def _dict_has_path(d: dict[str, Any], path: Sequence[str]) -> bool:

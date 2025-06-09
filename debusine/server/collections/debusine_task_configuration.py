@@ -20,6 +20,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineTaskConfiguration,
+    TaskTypes,
 )
 from debusine.db.models import Collection, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
@@ -27,7 +28,6 @@ from debusine.server.collections.base import (
     ItemAdditionError,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
 
 
 class DebusineTaskConfigurationManager(CollectionManagerInterface):

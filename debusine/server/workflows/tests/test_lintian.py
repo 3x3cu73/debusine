@@ -11,7 +11,7 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import LintianWorkflow
@@ -30,7 +30,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

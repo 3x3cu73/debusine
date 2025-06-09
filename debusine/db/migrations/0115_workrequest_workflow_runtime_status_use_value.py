@@ -4,8 +4,8 @@ from django.db import migrations, models
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models.work_requests import compute_workflow_runtime_status
-from debusine.tasks.models import TaskTypes
 
 
 def update_workflows_runtime_status(

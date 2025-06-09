@@ -61,6 +61,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineHistoricalTaskRun,
+    TaskTypes,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -91,7 +92,6 @@ from debusine.tasks.models import (
     EventReactions,
     NotificationDataEmail,
     OutputData,
-    TaskTypes,
 )
 
 if TYPE_CHECKING:
@@ -2007,7 +2007,7 @@ class WorkRequest(models.Model):
                     user=self.created_by,
                     workflow=self.parent,
                     data=DebusineHistoricalTaskRun(
-                        task_type=self.task_type,
+                        task_type=TaskTypes(self.task_type),
                         task_name=self.task_name,
                         subject=action.subject or default_subject,
                         context=action.context or default_context,

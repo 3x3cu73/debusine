@@ -16,7 +16,11 @@ from django.db.models import Exists, F, Max, Q, QuerySet
 from django.db.models.sql.constants import LOUTER
 from django_cte import CTEQuerySet, With
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.db.models import Collection, CollectionItem
 from debusine.server.tasks.models import GenerateSuiteIndexesData
 from debusine.server.workflows.base import Workflow
@@ -25,7 +29,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks import DefaultDynamicData
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData
 
 
 class UpdateSuitesWorkflow(

@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
+from debusine.artifacts.models import TaskTypes
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import Artifact, Asset, Scope, WorkRequest, Workspace
 from debusine.db.models.assets import AssetUsageRoles
@@ -28,7 +29,7 @@ from debusine.signing.tasks.models import (
     SignData,
     SignDynamicData,
 )
-from debusine.tasks.models import LookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase, TestResponseType
 
 

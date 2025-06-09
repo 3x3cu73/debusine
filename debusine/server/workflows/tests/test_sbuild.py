@@ -14,6 +14,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    TaskTypes,
 )
 from debusine.db.context import context
 from debusine.db.models import (
@@ -38,7 +39,6 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data

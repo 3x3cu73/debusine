@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianSourcePackage,
+    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
@@ -51,7 +52,6 @@ from debusine.tasks.models import (
     LookupSingle,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

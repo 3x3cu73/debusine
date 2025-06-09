@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebusineSigningInput,
     DebusineSigningOutput,
+    TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
@@ -37,7 +38,6 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

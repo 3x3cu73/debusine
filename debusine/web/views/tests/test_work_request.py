@@ -30,7 +30,11 @@ from lxml import etree, html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
+from debusine.artifacts.models import (
+    CollectionCategory,
+    RuntimeStatistics,
+    TaskTypes,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -54,7 +58,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
     SystemBootstrapRepository,
-    TaskTypes,
 )
 from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.templatetags.artifacts import artifact_category_label

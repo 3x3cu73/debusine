@@ -9,6 +9,7 @@
 
 """qa workflow."""
 
+from debusine.artifacts.models import TaskTypes
 from debusine.client.models import LookupChildType
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import Workflow, workflow_utils
@@ -30,7 +31,6 @@ from debusine.tasks.models import (
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 

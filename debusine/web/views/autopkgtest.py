@@ -13,10 +13,9 @@ from functools import cached_property
 from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact
 from debusine.tasks import Autopkgtest
-from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
 
 

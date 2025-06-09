@@ -10,7 +10,7 @@
 """Unit tests for the piuparts workflow."""
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.context import context
 from debusine.db.models import TaskDatabase, WorkRequest
 from debusine.server.workflows.base import orchestrate_workflow
@@ -26,7 +26,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

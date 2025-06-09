@@ -19,7 +19,11 @@ from typing import Any
 from django.db import connection, connections
 from django_pglocks import advisory_lock
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
@@ -31,7 +35,7 @@ from debusine.server.tasks.models import (
     GenerateSuiteIndexesDynamicData,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import LookupSingle, TaskTypes, WorkerType
+from debusine.tasks.models import LookupSingle, WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 

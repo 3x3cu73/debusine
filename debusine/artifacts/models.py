@@ -20,6 +20,18 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.assets import KeyPurpose
+from debusine.utils import DjangoChoicesEnum
+
+
+class TaskTypes(DjangoChoicesEnum):
+    """Possible values for task_type."""
+
+    WORKER = "Worker"
+    SERVER = "Server"
+    INTERNAL = "Internal"
+    WORKFLOW = "Workflow"
+    SIGNING = "Signing"
+    WAIT = "Wait"
 
 
 class BaseArtifactDataModel(pydantic.BaseModel):
@@ -104,20 +116,6 @@ class RuntimeStatistics(BaseArtifactDataModel):
     cpu_count: int | None = None
 
 
-def _validate_task_type(value: str) -> str:
-    """Ensure value is a valid TASK_TYPE."""
-    from debusine.tasks.models import TaskTypes
-
-    # From python 3.13:
-    # if value not in TaskTypes:
-    try:
-        TaskTypes(value)
-    except ValueError:
-        raise ValueError(f"{value!r} is not a valid task type")
-
-    return value
-
-
 def _validate_no_colons(value: str | None) -> str | None:
     """
     Check that value, if set, contains no colons.
@@ -133,9 +131,7 @@ def _validate_no_colons(value: str | None) -> str | None:
 class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     """Pydantic model for historical task runs."""
 
-    # Really TaskTypes, but for layering reasons we don't want to import
-    # from debusine.tasks here.
-    task_type: str
+    task_type: TaskTypes
     task_name: str
     subject: str | None = None
     context: str | None = None
@@ -146,17 +142,11 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     result: str
     runtime_statistics: RuntimeStatistics
 
-    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
-        _validate_task_type
-    )
-
 
 class DebusineTaskConfiguration(BaseArtifactDataModel):
     """Pydantic model for task configuration."""
 
-    # Really TaskTypes, but for layering reasons we don't want to import
-    # from debusine.tasks here.
-    task_type: str | None = None
+    task_type: TaskTypes | None = None
     task_name: str | None = None
     subject: str | None = None
     context: str | None = None
@@ -203,9 +193,6 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
             names.append(f"{task_type}:{task_name}:{subject}:{context_encoded}")
         return names
 
-    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
-        _validate_task_type
-    )
     _validate_task_name = pydantic.validator("task_name", allow_reuse=True)(
         _validate_no_colons
     )

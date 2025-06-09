@@ -36,7 +36,7 @@ from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
 import debusine.tasks.models as task_models
-from debusine.artifacts.models import RuntimeStatistics
+from debusine.artifacts.models import RuntimeStatistics, TaskTypes
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import model_to_json_serializable_dict
@@ -54,7 +54,6 @@ from debusine.tasks.models import (
     OutputDataError,
     SbuildData,
     SbuildInput,
-    TaskTypes,
     WorkerType,
 )
 from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask

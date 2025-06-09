@@ -25,6 +25,7 @@ from debusine.artifacts.models import (
     DebusineSigningInput,
     DebusineSigningOutput,
     SigningResult,
+    TaskTypes,
 )
 from debusine.assets import (
     AWSProviderAccountConfiguration,
@@ -62,7 +63,6 @@ from debusine.tasks.models import (
     BackendType,
     SbuildBuildComponent,
     SbuildDynamicData,
-    TaskTypes,
 )
 from debusine.test import TestCase
 from debusine.test.playground import Playground

@@ -34,7 +34,11 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    EmptyArtifactData,
+    TaskTypes,
+)
 from debusine.client.debusine import Debusine
 from debusine.tasks import (
     BaseExternalTask,
@@ -58,7 +62,6 @@ from debusine.tasks.models import (
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
     ExtraRepository,
-    TaskTypes,
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo

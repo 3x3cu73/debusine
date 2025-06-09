@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianUpload,
     DebusinePromise,
+    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
@@ -50,7 +51,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 

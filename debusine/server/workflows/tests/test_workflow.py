@@ -10,7 +10,11 @@
 """Unit tests for the base Workflow classes."""
 import abc
 
-from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    TaskTypes,
+)
 from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, WorkRequest, default_workspace
 from debusine.server.workflows import NoopWorkflow, Workflow
@@ -25,7 +29,6 @@ from debusine.tasks.models import (
     ActionTypes,
     BaseDynamicTaskData,
     LookupMultiple,
-    TaskTypes,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

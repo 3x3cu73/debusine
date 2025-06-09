@@ -15,11 +15,14 @@ from unittest import mock
 from django.db import connection
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.workflows import UpdateSuitesWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
 

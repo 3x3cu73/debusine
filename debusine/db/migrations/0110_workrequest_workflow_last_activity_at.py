@@ -13,8 +13,8 @@ from django.db import migrations, models
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models.work_requests import compute_workflow_last_activity
-from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
     from debusine.db.models import WorkRequest

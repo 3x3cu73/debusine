@@ -13,7 +13,7 @@ from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.state import StateApps
 from django.db.models.fields.json import KT
 
-from debusine.tasks.models import TaskTypes
+from debusine.artifacts.models import TaskTypes
 
 
 def update_sign_multiple_unsigned(

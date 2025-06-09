@@ -2,8 +2,8 @@
 
 from django.db import migrations
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.migrations._utils import make_work_request_task_renamer
-from debusine.tasks.models import TaskTypes
 
 
 class Migration(migrations.Migration):

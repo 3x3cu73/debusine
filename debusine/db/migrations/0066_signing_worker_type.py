@@ -2,6 +2,7 @@
 
 from django.db import migrations, models
 
+import debusine.artifacts.models
 import debusine.tasks.models
 
 
@@ -41,27 +42,27 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 choices=[
                     (
-                        debusine.tasks.models.TaskTypes['WORKER'],
-                        debusine.tasks.models.TaskTypes['WORKER'],
+                        debusine.artifacts.models.TaskTypes['WORKER'],
+                        debusine.artifacts.models.TaskTypes['WORKER'],
                     ),
                     (
-                        debusine.tasks.models.TaskTypes['SERVER'],
-                        debusine.tasks.models.TaskTypes['SERVER'],
+                        debusine.artifacts.models.TaskTypes['SERVER'],
+                        debusine.artifacts.models.TaskTypes['SERVER'],
                     ),
                     (
-                        debusine.tasks.models.TaskTypes['INTERNAL'],
-                        debusine.tasks.models.TaskTypes['INTERNAL'],
+                        debusine.artifacts.models.TaskTypes['INTERNAL'],
+                        debusine.artifacts.models.TaskTypes['INTERNAL'],
                     ),
                     (
-                        debusine.tasks.models.TaskTypes['WORKFLOW'],
-                        debusine.tasks.models.TaskTypes['WORKFLOW'],
+                        debusine.artifacts.models.TaskTypes['WORKFLOW'],
+                        debusine.artifacts.models.TaskTypes['WORKFLOW'],
                     ),
                     (
-                        debusine.tasks.models.TaskTypes['SIGNING'],
-                        debusine.tasks.models.TaskTypes['SIGNING'],
+                        debusine.artifacts.models.TaskTypes['SIGNING'],
+                        debusine.artifacts.models.TaskTypes['SIGNING'],
                     ),
                 ],
-                default=debusine.tasks.models.TaskTypes['WORKER'],
+                default=debusine.artifacts.models.TaskTypes['WORKER'],
                 editable=False,
                 max_length=8,
                 verbose_name='Type of task to execute',

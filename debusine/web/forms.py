@@ -45,6 +45,7 @@ import yaml
 
 # from debusine.client import LocalArtifact
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -58,7 +59,6 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm

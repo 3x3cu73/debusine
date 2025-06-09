@@ -12,6 +12,7 @@
 import logging
 from unittest import mock
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import (
     WorkflowRunError,
@@ -19,7 +20,7 @@ from debusine.server.workflows.base import (
 )
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.server.workflows.tests.helpers import TestWorkflow
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry

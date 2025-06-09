@@ -41,6 +41,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
     DebusineTaskConfiguration,
     RuntimeStatistics,
+    TaskTypes,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -106,7 +107,6 @@ from debusine.tasks.models import (
     OutputData,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import (
