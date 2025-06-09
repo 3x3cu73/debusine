@@ -256,9 +256,9 @@ class WorkflowTable(Table[WorkRequest]):
     default_order = "id.desc"
     filter_form_class = WorkflowFilterForm
 
-    def init(self) -> None:
+    def init_filters(self) -> None:
         """Add filter options based on database contents."""
-        super().init()
+        super().init_filters()
         for wt in (
             WorkflowTemplate.objects.filter(
                 pk__in=self.queryset.values("workflow_template")

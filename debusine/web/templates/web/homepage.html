@@ -2,7 +2,7 @@
 {% load debusine %}
 {% block content %}
     {% block introduction %}
-        <h1 class="mb-3">Welcome to Debusine!</h1>
+        <h1 class="mb-4">Welcome to Debusine!</h1>
         <div class="row">
             <div class="col-10 col-xxl-8">
                 <p>
@@ -35,7 +35,7 @@
     {% if user.is_authenticated %}
         <div class="row">
             <div class="col-10 col-xxl-8">
-                <h2 class="mt-4">Workflows</h2>
+                <h2 class="my-4">Workflows</h2>
                 <p>
                     <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workflows">Workflows</a>
                     are how Debusine orchestrates and manages sets of
@@ -47,16 +47,16 @@
         </div>
         <div class="row">
             <div class="col-12 col-xxl-6">
-                <h3 class="mt-4">Your running workflows</h3>
+                <h3 class="my-4">Your running workflows</h3>
                 {% widget workflows_current %}
             </div>
             <div class="col-12 col-xxl-6">
-                <h3 class="mt-4">Your completed workflows</h3>
+                <h3 class="my-4">Your completed workflows</h3>
                 {% widget workflows_completed %}
             </div>
         </div>
     {% endif %}
-    <h2 class="mt-4">Scopes and workspaces</h2>
+    <h2 class="my-4">Scopes and workspaces</h2>
     <div class="row">
         <div class="col-10 col-xxl-8">
             <p>

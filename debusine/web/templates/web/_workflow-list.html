@@ -2,7 +2,9 @@
 {% load static %}
 {% load workflows %}
 <div class="d-flex flex-column" id="{{ table.prefix }}workflow-list-table">
-    <div class="border-bottom">{% widget table.filters %}</div>
+    {% if table.filters or table.orderings and not table.is_preview %}
+        <div class="border-bottom">{% widget table.filters %}</div>
+    {% endif %}
     {% if paginator %}
         <div class="flex-grow-1" id="workflow-list-table-rows">
             {% for workflow in paginator.page_obj %}
