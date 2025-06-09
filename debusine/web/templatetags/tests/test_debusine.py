@@ -22,7 +22,7 @@ from django.test.utils import isolate_apps
 from django.utils.safestring import SafeString
 
 from debusine.db.context import context
-from debusine.db.models import Scope, User
+from debusine.db.models import Scope
 from debusine.db.models.permissions import PermissionUser
 from debusine.db.playground import scenarios
 from debusine.web.helps import HELPS
@@ -240,17 +240,14 @@ class WidgetTests(TestCase):
 class WithscopeTests(TestCase):
     """Tests for withscope tag."""
 
-    scope1: ClassVar[Scope]
+    scenario = scenarios.DefaultContext()
     scope2: ClassVar[Scope]
-    user: ClassVar[User]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
-        cls.scope1 = cls.playground.get_or_create_scope("scope1")
         cls.scope2 = cls.playground.get_or_create_scope("scope2")
-        cls.user = cls.playground.get_default_user()
 
     def setUp(self) -> None:
         """Reset context at the beginning of tests."""
@@ -261,7 +258,7 @@ class WithscopeTests(TestCase):
         """Render a template from a string."""
         request = RequestFactory().get("/")
         template = engines["django"].from_string(template_code)
-        return template.render({}, request=request)
+        return template.render({"context": context}, request=request)
 
     def test_context_accessors_defaults(self) -> None:
         """Test defaults for application context accessors."""
@@ -270,64 +267,77 @@ class WithscopeTests(TestCase):
 
     def test_context_accessors_populated(self) -> None:
         """Test application context accessors for populated contexts."""
-        with context.disable_permission_checks():
-            workspace1 = self.playground.create_workspace(
-                scope=self.scope1, name="workspace1", public=True
-            )
-
-        context.set_scope(self.scope1)
-        context.set_user(self.user)
-        workspace1.set_current()
-
-        self.assertEqual(self.render("{{scope.name}}"), "scope1")
-        self.assertEqual(self.render("{{workspace.name}}"), "workspace1")
+        self.scenario.set_current()
+        self.assertEqual(
+            self.render("{{scope.name}}"), self.scenario.scope.name
+        )
+        self.assertEqual(
+            self.render("{{context.user.username}}"),
+            self.scenario.user.username,
+        )
+        self.assertEqual(
+            self.render("{{workspace.name}}"), self.scenario.workspace.name
+        )
 
     def test_withscope(self) -> None:
         """Test withscope template tag."""
-        context.set_scope(self.scope1)
+        self.scenario.set_current()
+        name = self.scenario.scope.name
         self.assertEqual(
             self.render(
                 "{% load debusine %}{{scope}}"
                 "{% withscope 'scope2' %}{{scope}}{% endwithscope %}"
                 "{{scope}}"
             ),
-            "scope1scope2scope1",
+            f"{name}scope2{name}",
+        )
+
+    def test_withscope_preserve_user(self) -> None:
+        self.scenario.set_current()
+        self.assertEqual(
+            self.render(
+                "{% load debusine %}"
+                "{% withscope 'scope2' %}"
+                "{{scope}}{{context.user}}"
+                "{% endwithscope %}"
+            ),
+            f"scope2{self.scenario.user.username}",
         )
 
     def test_withscope_misspelled(self) -> None:
         """Test withscope with a misspelled variable."""
-        context.set_scope(self.scope1)
+        self.scenario.set_current()
         self.assertEqual(
             self.render(
                 "{% load debusine %}{{scope}}"
                 "{% withscope misspelled_var %}{{scope}}{% endwithscope %}"
                 "{{scope}}"
             ),
-            "scope1scope1scope1",
+            self.scenario.scope.name * 3,
         )
 
     def test_withscope_wrongtype(self) -> None:
         """Test withscope with a scope of an inappropriate type."""
-        context.set_scope(self.scope1)
+        self.scenario.set_current()
         self.assertEqual(
             self.render(
                 "{% load debusine %}{{scope}}"
                 "{% withscope 3 %}{{scope}}{% endwithscope %}"
                 "{{scope}}"
             ),
-            "scope1scope1scope1",
+            self.scenario.scope.name * 3,
         )
 
     def test_withscope_wrongscope(self) -> None:
         """Test withscope with a nonexistent scope."""
-        context.set_scope(self.scope1)
+        self.scenario.set_current()
         self.assertEqual(
             self.render(
                 "{% load debusine %}{{scope}}"
                 "{% withscope 'wrongscope' %}{{scope}}{% endwithscope %}"
                 "{{scope}}"
             ),
-            "scope1scope1scope1",
+            self.scenario.scope.name * 3,
         )
 
     def test_withscope_noarg(self) -> None:
