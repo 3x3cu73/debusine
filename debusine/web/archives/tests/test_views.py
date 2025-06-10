@@ -11,15 +11,17 @@
 
 import hashlib
 from abc import ABC
+from datetime import datetime, timedelta
 from pathlib import PurePath
-from typing import ClassVar
+from typing import ClassVar, overload
 
 from django.conf import settings
+from django.utils import timezone
 from django.utils.cache import has_vary_header
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import Artifact, Collection
+from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebianArchiveManager, DebianSuiteManager
 from debusine.test.django import TestCase, TestResponseType
@@ -121,16 +123,33 @@ class ArchiveFileViewTests(TestCase, ABC):
         )
         return artifact
 
+    @overload
+    def format_snapshot(self, snapshot: None) -> None: ...
+
+    @overload
+    def format_snapshot(self, snapshot: datetime) -> str: ...
+
+    def format_snapshot(self, snapshot: datetime | None) -> str | None:
+        """Format a snapshot timestamp as a URL segment."""
+        return None if snapshot is None else snapshot.strftime("%Y%m%dT%H%M%SZ")
+
     def archive_file_get(
-        self, *, workspace_name: str | None = None, path: str
+        self,
+        *,
+        workspace_name: str | None = None,
+        snapshot: datetime | None = None,
+        path: str,
     ) -> TestResponseType:
         """Get a file from an archive."""
         scope_name = self.scenario.scope.name
         if workspace_name is None:
             workspace_name = self.scenario.workspace.name
+        url = f"/{scope_name}/{workspace_name}"
+        if snapshot is not None:
+            url += "/" + self.format_snapshot(snapshot)
+        url += f"/{path}"
         return self.client.get(
-            f"/{scope_name}/{workspace_name}/{path}",
-            HTTP_HOST=settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN,
+            url, HTTP_HOST=settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
         )
 
     def assert_has_caching_headers(
@@ -155,48 +174,66 @@ class ArchiveFileViewTests(TestCase, ABC):
         self.assert_has_caching_headers(response, mutable=mutable)
 
     def test_workspace_not_found(self) -> None:
-        response = self.archive_file_get(
-            workspace_name="nonexistent", path=self.example_path
-        )
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    workspace_name="nonexistent",
+                    snapshot=snapshot,
+                    path=self.example_path,
+                )
 
-        self.assertResponseProblem(
-            response,
-            "Workspace not found",
-            detail_pattern="Workspace nonexistent not found in scope debusine",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-        self.assert_has_caching_headers(
-            response, mutable=self.expect_mutable_no_archive
-        )
+                self.assertResponseProblem(
+                    response,
+                    "Workspace not found",
+                    detail_pattern=(
+                        "Workspace nonexistent not found in scope debusine"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response,
+                    mutable=self.expect_mutable_no_archive and snapshot is None,
+                )
 
     def test_archive_not_found(self) -> None:
         self.archive.child_items.all().delete()
         self.archive.delete()
 
-        response = self.archive_file_get(path=self.example_path)
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path=self.example_path
+                )
 
-        self.assertResponseProblem(
-            response,
-            "Archive not found",
-            detail_pattern=(
-                f"No {CollectionCategory.ARCHIVE} collection found in "
-                f"{self.scenario.workspace}"
-            ),
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-        self.assert_has_caching_headers(
-            response, mutable=self.expect_mutable_no_archive
-        )
+                self.assertResponseProblem(
+                    response,
+                    "Archive not found",
+                    detail_pattern=(
+                        f"No {CollectionCategory.ARCHIVE} collection found in "
+                        f"{self.scenario.workspace}"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response,
+                    mutable=self.expect_mutable_no_archive and snapshot is None,
+                )
 
     def test_file_not_found(self) -> None:
-        response = self.archive_file_get(path=self.example_path)
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path=self.example_path
+                )
 
-        self.assertResponseProblem(
-            response,
-            "No FileInArtifact matches the given query.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-        self.assert_has_caching_headers(response, mutable=self.expect_mutable)
+                self.assertResponseProblem(
+                    response,
+                    "No FileInArtifact matches the given query.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=self.expect_mutable and snapshot is None
+                )
 
 
 class DistsByHashFileViewTests(ArchiveFileViewTests):
@@ -245,6 +282,84 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
 
         self.assert_response_ok(response, contents=new_contents, mutable=False)
 
+    def test_snapshot(self) -> None:
+        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+            microsecond=0
+        )
+        self.archive.child_items.filter(
+            category=CollectionCategory.SUITE
+        ).update(created_at=one_month_ago)
+        old_contents = b"Old Sources file\n"
+        old_sha256 = hashlib.sha256(old_contents).hexdigest()
+        old_item = self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Sources.xz", contents=old_contents),
+            user=self.scenario.user,
+            path="main/source/Sources.xz",
+        )
+        old_item.created_at = one_month_ago
+        old_item.save()
+        new_contents = b"New Sources file\n"
+        new_sha256 = hashlib.sha256(new_contents).hexdigest()
+        new_item = self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Sources.xz", contents=new_contents),
+            user=self.scenario.user,
+            path="main/source/Sources.xz",
+            replace=True,
+        )
+        self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Packages.xz"),
+            user=self.scenario.user,
+            path="main/binary-amd64/Packages.xz",
+        )
+        self.suite_managers["trixie"].add_repository_index(
+            self.create_repository_index("Sources.xz"),
+            user=self.scenario.user,
+            path="main/source/Sources.xz",
+        )
+
+        for snapshot, sha256, expected_contents in (
+            (old_item.created_at - timedelta(seconds=1), old_sha256, None),
+            (old_item.created_at - timedelta(seconds=1), new_sha256, None),
+            (old_item.created_at, old_sha256, old_contents),
+            (old_item.created_at, new_sha256, None),
+            (
+                new_item.created_at - timedelta(seconds=1),
+                old_sha256,
+                old_contents,
+            ),
+            (new_item.created_at - timedelta(seconds=1), new_sha256, None),
+            # Snapshot URLs don't include a microsecond component, so add a
+            # second to avoid rounding problems.
+            (
+                new_item.created_at + timedelta(seconds=1),
+                old_sha256,
+                old_contents,
+            ),
+            (
+                new_item.created_at + timedelta(seconds=1),
+                new_sha256,
+                new_contents,
+            ),
+        ):
+            with self.subTest(
+                snapshot=self.format_snapshot(snapshot), sha256=sha256
+            ):
+                response = self.archive_file_get(
+                    snapshot=snapshot,
+                    path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}",
+                )
+
+                if expected_contents is None:
+                    self.assertResponseProblem(
+                        response,
+                        "No FileInArtifact matches the given query.",
+                        status_code=status.HTTP_404_NOT_FOUND,
+                    )
+                else:
+                    self.assert_response_ok(
+                        response, contents=expected_contents, mutable=False
+                    )
+
 
 class DistsFileViewTests(ArchiveFileViewTests):
     """Test retrieving non-``by-hash`` files from ``dists/``."""
@@ -285,6 +400,63 @@ class DistsFileViewTests(ArchiveFileViewTests):
         self.assert_response_ok(
             response, contents=b"New Release file\n", mutable=True
         )
+
+    def test_snapshot(self) -> None:
+        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+            microsecond=0
+        )
+        self.archive.child_items.filter(
+            category=CollectionCategory.SUITE
+        ).update(created_at=one_month_ago)
+        old_contents = b"Old Release file\n"
+        old_item = self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Release", contents=old_contents),
+            user=self.scenario.user,
+            path="Release",
+        )
+        old_item.created_at = one_month_ago
+        old_item.save()
+        new_contents = b"New Release file\n"
+        new_item = self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Release", contents=new_contents),
+            user=self.scenario.user,
+            path="Release",
+            replace=True,
+        )
+        self.suite_managers["bookworm"].add_repository_index(
+            self.create_repository_index("Sources.xz"),
+            user=self.scenario.user,
+            path="main/source/Sources.xz",
+        )
+        self.suite_managers["trixie"].add_repository_index(
+            self.create_repository_index("Release"),
+            user=self.scenario.user,
+            path="Release",
+        )
+
+        for snapshot, expected_contents in (
+            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at, old_contents),
+            (new_item.created_at - timedelta(seconds=1), old_contents),
+            # Snapshot URLs don't include a microsecond component, so add a
+            # second to avoid rounding problems.
+            (new_item.created_at + timedelta(seconds=1), new_contents),
+        ):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="dists/bookworm/Release"
+                )
+
+                if expected_contents is None:
+                    self.assertResponseProblem(
+                        response,
+                        "No FileInArtifact matches the given query.",
+                        status_code=status.HTTP_404_NOT_FOUND,
+                    )
+                else:
+                    self.assert_response_ok(
+                        response, contents=expected_contents, mutable=False
+                    )
 
 
 class PoolFileViewTests(ArchiveFileViewTests):
@@ -425,6 +597,84 @@ class PoolFileViewTests(ArchiveFileViewTests):
                 mutable=False,
             )
 
+    def test_snapshot_source(self) -> None:
+        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+            microsecond=0
+        )
+        one_day_ago = (timezone.now() - timedelta(days=1)).replace(
+            microsecond=0
+        )
+        self.archive.child_items.filter(
+            category=CollectionCategory.SUITE
+        ).update(created_at=one_month_ago)
+        items: list[CollectionItem] = []
+        for version in ("1.1-1", "1.1-2", "1.1-3"):
+            items.append(
+                self.suite_managers["bookworm"].add_source_package(
+                    self.create_source_package(
+                        "hello",
+                        version,
+                        {
+                            path: f"Contents of {path}".encode()
+                            for path in (
+                                f"hello_{version}.dsc",
+                                f"hello_{version.split('-')[0]}.orig.tar.xz",
+                            )
+                        },
+                    ),
+                    user=self.scenario.user,
+                    component="main",
+                    section="devel",
+                )
+            )
+        items[0].created_at = one_month_ago
+        items[0].removed_at = one_day_ago
+        items[0].save()
+        items[1].created_at = one_day_ago
+        items[1].save()
+        start = items[0].created_at - timedelta(seconds=1)
+        # Snapshot URLs don't include a microsecond component, so add a
+        # second to avoid rounding problems.
+        end = items[2].created_at + timedelta(seconds=1)
+
+        for snapshot, name, expected in (
+            (start, "hello_1.1-1.dsc", False),
+            (start, "hello_1.1-2.dsc", False),
+            (start, "hello_1.1-3.dsc", False),
+            (start, "hello_1.1.orig.tar.xz", False),
+            (items[0].created_at, "hello_1.1-1.dsc", True),
+            (items[0].created_at, "hello_1.1-2.dsc", False),
+            (items[0].created_at, "hello_1.1-3.dsc", False),
+            (items[0].created_at, "hello_1.1.orig.tar.xz", True),
+            (items[1].created_at, "hello_1.1-1.dsc", False),
+            (items[1].created_at, "hello_1.1-2.dsc", True),
+            (items[1].created_at, "hello_1.1-3.dsc", False),
+            (items[1].created_at, "hello_1.1.orig.tar.xz", True),
+            (end, "hello_1.1-1.dsc", False),
+            (end, "hello_1.1-2.dsc", True),
+            (end, "hello_1.1-3.dsc", True),
+            (end, "hello_1.1.orig.tar.xz", True),
+        ):
+            with self.subTest(
+                snapshot=self.format_snapshot(snapshot), name=name
+            ):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path=f"pool/main/h/hello/{name}"
+                )
+
+                if expected:
+                    self.assert_response_ok(
+                        response,
+                        contents=f"Contents of {name}".encode(),
+                        mutable=False,
+                    )
+                else:
+                    self.assertResponseProblem(
+                        response,
+                        "No FileInArtifact matches the given query.",
+                        status_code=status.HTTP_404_NOT_FOUND,
+                    )
+
     def test_wrong_component(self) -> None:
         self.suite_managers["bookworm"].add_source_package(
             self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
@@ -508,6 +758,65 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         self.assert_response_ok(
             response, contents=social_contract_contents, mutable=True
         )
+
+    def test_snapshot(self) -> None:
+        old_social_contract_contents = (
+            b'"Social Contract" with the Free Software Community\n'
+        )
+        old_artifact = self.create_repository_index(
+            "social-contract.txt", contents=old_social_contract_contents
+        )
+        old_item = self.archive_manager.add_repository_index(
+            old_artifact,
+            user=self.scenario.user,
+            path="doc/social-contract.txt",
+        )
+        old_item.created_at = (timezone.now() - timedelta(days=30)).replace(
+            microsecond=0
+        )
+        old_item.save()
+        new_social_contract_contents = (
+            b'"Social Contract" with the Free Software Community (v2)\n'
+        )
+        new_artifact = self.create_repository_index(
+            "social-contract.txt", contents=new_social_contract_contents
+        )
+        new_item = self.archive_manager.add_repository_index(
+            new_artifact,
+            user=self.scenario.user,
+            path="doc/social-contract.txt",
+            replace=True,
+        )
+
+        for snapshot, expected_contents in (
+            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at, old_social_contract_contents),
+            (
+                new_item.created_at - timedelta(seconds=1),
+                old_social_contract_contents,
+            ),
+            # Snapshot URLs don't include a microsecond component, so add a
+            # second to avoid rounding problems.
+            (
+                new_item.created_at + timedelta(seconds=1),
+                new_social_contract_contents,
+            ),
+        ):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="doc/social-contract.txt"
+                )
+
+                if expected_contents is None:
+                    self.assertResponseProblem(
+                        response,
+                        "No FileInArtifact matches the given query.",
+                        status_code=status.HTTP_404_NOT_FOUND,
+                    )
+                else:
+                    self.assert_response_ok(
+                        response, contents=expected_contents, mutable=False
+                    )
 
 
 # Avoid running tests from common base class.

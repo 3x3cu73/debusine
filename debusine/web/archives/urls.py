@@ -11,6 +11,8 @@
 
 from django.urls import include, path
 
+# Make sure the snapshot converter is registered.
+import debusine.web.archives.converters  # noqa: F401
 from debusine.web.archives.views import (
     DistsByHashFileView,
     DistsFileView,
@@ -39,5 +41,9 @@ archive_urlpatterns = [
 ]
 
 urlpatterns = [
+    path(
+        "<str:scope>/<str:workspace>/<snapshot:snapshot>/",
+        include(archive_urlpatterns),
+    ),
     path("<str:scope>/<str:workspace>/", include(archive_urlpatterns)),
 ]
