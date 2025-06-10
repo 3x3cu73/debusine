@@ -65,6 +65,7 @@ from debusine.client.models import (
     RelationType,
     RelationsResponse,
     RemoteArtifact,
+    TaskConfigurationCollectionContents,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -74,6 +75,7 @@ from debusine.client.models import (
 )
 
 if TYPE_CHECKING:
+    from debusine.client.task_configuration import TaskConfigurationRepository
     from debusine.tasks.models import LookupMultiple, LookupSingle, OutputData
 
 
@@ -831,6 +833,22 @@ class Debusine:
         return self._debusine_http_client.post(
             "/lookup/multiple/", LookupMultipleResponse, data=request.dict()
         )
+
+    def fetch_task_configuration_collection(
+        self, *, workspace: str, name: str
+    ) -> "TaskConfigurationRepository":
+        """Fetch a task configuration collection."""
+        from debusine.client.task_configuration import (
+            TaskConfigurationRepository,
+        )
+
+        response = self._debusine_http_client.get(
+            f"/task-configuration/{workspace}/{name}/",
+            TaskConfigurationCollectionContents,
+        )
+        repository = TaskConfigurationRepository.from_items(response.items)
+        # TODO: annotate the repository with collection information
+        return repository
 
     def _log_tenacity_exception(
         self, retry_state: tenacity.RetryCallState
