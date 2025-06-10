@@ -43,7 +43,9 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianUpload,
+    DebusineTaskConfiguration,
     EmptyArtifactData,
+    TaskTypes,
 )
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.debusine import Debusine, serialize_local_artifact
@@ -1602,6 +1604,49 @@ class DebusineTests(TestCase):
 
         self.assertEqual(r.content, body)
         self.assertEqual(r.request.headers["Token"], self.debusine.token)
+
+    @responses.activate
+    def test_fetch_task_configuration_collection_empty(self) -> None:
+        """Querying /task-configuration/ returns an empty collection."""
+        responses.add(
+            responses.GET,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json={
+                "collection": {"id": 1, "name": "default", "data": {}},
+                "items": [],
+            },
+        )
+        repository = self.debusine.fetch_task_configuration_collection(
+            workspace="System", name="default"
+        )
+        self.assertEqual(repository.configs, {})
+        self.assertEqual(repository.templates, {})
+
+    @responses.activate
+    def test_fetch_task_configuration_collection(self) -> None:
+        config = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop", comment="noop"
+        )
+        template = DebusineTaskConfiguration(
+            template="template", comment="template"
+        )
+        responses.add(
+            responses.GET,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json={
+                "collection": {"id": 1, "name": "default", "data": {}},
+                "items": [config.dict(), template.dict()],
+            },
+        )
+        repository = self.debusine.fetch_task_configuration_collection(
+            workspace="System", name="default"
+        )
+        self.assertCountEqual(
+            [x.item for x in repository.configs.values()], [config]
+        )
+        self.assertCountEqual(
+            [x.item for x in repository.templates.values()], [template]
+        )
 
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):

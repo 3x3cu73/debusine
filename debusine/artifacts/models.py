@@ -160,6 +160,12 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
 class DebusineTaskConfiguration(BaseArtifactDataModel):
     """Pydantic model for task configuration."""
 
+    # Note: this is used in debusine.client.models to deserialize the contents
+    # of a task configuration collection. If this model gets changed, the old
+    # version needs to be copied to debusine.client.models, and
+    # debusine.server.serializers.TaskConfigurationCollectionContentsSerializer
+    # changed accordingly, to preserve compatibility with old clients
+
     task_type: TaskTypes | None = None
     task_name: str | None = None
     subject: str | None = None
