@@ -24,10 +24,12 @@ queue.  It is normally expected to be used as a sub-workflow.
   * ``target_distribution`` (string, optional): passed to
     :ref:`task-make-source-package-upload` if ``source_artifact`` is a
     ``debian:source-package``
-  * ``key`` (string, optional): the fingerprint to sign the upload with,
-    which must have purpose ``openpgp``
-  * ``require_signature`` (boolean, defaults to True): whether the upload
-    must be signed
+  * ``key`` (string, optional): the fingerprint to sign uploads with, which
+    must have purpose ``openpgp``
+  * ``binary_key`` (string, optional): the fingerprint to sign binary
+    uploads with, which must have purpose ``openpgp``
+  * ``require_signature`` (boolean, defaults to True): whether uploads must
+    be signed
   * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
     URL
   * ``delayed_days`` (integer, optional): the number of days to delay this
@@ -60,8 +62,13 @@ workflow's internal collection for use by later tasks:
 
   * if ``key`` is provided: a :ref:`task-debsign` to have Debusine sign the
     upload with the given key
-  * if ``key`` is not provided and ``require_signature`` is True: an
+  * otherwise, if ``binary_key`` is provided and the upload contains
+    binaries: a :ref:`task-debsign` to have Debusine sign the upload with
+    the given key; if there is a separate signing task for the source
+    artifact, then this has a dependency on it
+  * otherwise, if ``require_signature`` is True: an
     :ref:`task-external-debsign` to wait until a user provides a signature,
     which Debusine will then include with the upload
-  * a :ref:`task-package-upload`, to upload the result to the given upload
-    queue
+  * finally, a :ref:`task-package-upload`, to upload the result to the given
+    upload queue; if there is a separate upload task for the source
+    artifact, then this has a dependency on it
