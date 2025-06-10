@@ -23,4 +23,3 @@ Development blueprints
     workflow-debdiff
     page-title-refactoring
     server-metrics
-    repository-access-views
