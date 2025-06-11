@@ -106,7 +106,7 @@ def create_artifact_response(
         "category": "Testing",
         "data": {},
         "files_to_upload": [],
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
         "workspace": "Testing",
         "download_tar_gz_url": "https://example.com/some-path",
         "files": FilesResponseType(kwargs.pop("files", {})),
@@ -151,7 +151,7 @@ def create_work_request_response(
     """Return a WorkRequestResponse. Use defaults for certain fields."""
     defaults: dict[str, Any] = {
         "id": 11,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
         "status": "pending",
         "result": "",
         "task_type": "Worker",
