@@ -77,13 +77,13 @@ class QAWorkflowDataTests(TestCase):
             binary_artifacts=LookupMultiple.parse_obj([2]),
             vendor="debian",
             codename="sid",
+            qa_suite="sid@debian:suite",
             enable_reverse_dependencies_autopkgtest=True,
-            reverse_dependencies_autopkgtest_suite="sid@debian:suite",
         )
 
         with self.assertRaisesRegex(
             ValueError,
-            '"reverse_dependencies_autopkgtest_suite" is required if '
+            '"qa_suite" is required if '
             '"enable_reverse_dependencies_autopkgtest" is set',
         ):
             QAWorkflowData(
@@ -107,13 +107,13 @@ class DebianPipelineWorkflowDataTests(TestCase):
             source_artifact=1,
             vendor="debian",
             codename="sid",
+            qa_suite="sid@debian:suite",
             enable_reverse_dependencies_autopkgtest=True,
-            reverse_dependencies_autopkgtest_suite="sid@debian:suite",
         )
 
         with self.assertRaisesRegex(
             ValueError,
-            '"reverse_dependencies_autopkgtest_suite" is required if '
+            '"qa_suite" is required if '
             '"enable_reverse_dependencies_autopkgtest" is set',
         ):
             DebianPipelineWorkflowData(

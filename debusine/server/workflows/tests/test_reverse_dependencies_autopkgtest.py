@@ -80,7 +80,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         task_data = {
             "source_artifact": 1,
             "binary_artifacts": ["internal@collections/name:build-amd64"],
-            "suite_collection": "sid@debian:suite",
+            "qa_suite": "sid@debian:suite",
             "vendor": "debian",
             "codename": "sid",
         }
@@ -177,14 +177,14 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         )
         source_artifact = 2
         binary_artifacts = ["internal@collections/name:build-arm64"]
-        suite_collection = "trixie@debian:suite"
+        qa_suite = "trixie@debian:suite"
         vendor = "debian"
         codename = "trixie"
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={
                 "source_artifact": source_artifact,
                 "binary_artifacts": binary_artifacts,
-                "suite_collection": suite_collection,
+                "qa_suite": qa_suite,
                 "vendor": vendor,
                 "codename": codename,
             }
@@ -195,7 +195,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             workflow.data.binary_artifacts,
             LookupMultiple.parse_obj(binary_artifacts),
         )
-        self.assertEqual(workflow.data.suite_collection, suite_collection)
+        self.assertEqual(workflow.data.qa_suite, qa_suite)
         self.assertEqual(workflow.data.vendor, vendor)
         self.assertEqual(workflow.data.codename, codename)
         self.assertEqual(workflow.data.backend, BackendType.UNSHARE)
@@ -214,10 +214,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
 
         workflow.validate_input()
 
-    def test_validate_input_bad_suite_collection(self) -> None:
-        """validate_input raises errors in looking up suite_collection."""
+    def test_validate_input_bad_qa_suite(self) -> None:
+        """validate_input raises errors in looking up qa_suite."""
         workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"suite_collection": "nonexistent@debian:suite"},
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
             validate=False,
         )
 
@@ -358,7 +358,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             source_data = source.create_data()
             assert isinstance(source_data, DebianSourcePackage)
             expected_source = _SourcePackage(
-                suite_collection=workflow.data.suite_collection,
+                qa_suite=workflow.data.qa_suite,
                 name=source_data.name,
                 version=source_data.version,
             )
@@ -376,7 +376,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 assert isinstance(binary_data, DebianBinaryPackage)
                 expected_binaries.add(
                     _BinaryPackage(
-                        suite_collection=workflow.data.suite_collection,
+                        qa_suite=workflow.data.qa_suite,
                         name=binary_data.deb_fields["Package"],
                         version=binary_data.deb_fields["Version"],
                         architecture=binary_data.deb_fields["Architecture"],
@@ -510,7 +510,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             extra_task_data={
                 "source_artifact": source_package.id,
                 "binary_artifacts": [binary_package.id],
-                "suite_collection": self.sid.id,
+                "qa_suite": self.sid.id,
             }
         )
 
@@ -564,7 +564,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             extra_task_data={
                 "source_artifact": upload_artifacts.upload.id,
                 "binary_artifacts": [upload_artifacts.binaries[0].id],
-                "suite_collection": self.sid.id,
+                "qa_suite": self.sid.id,
             }
         )
         self.assert_reverse_dependencies(
@@ -669,7 +669,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                                     for architecture in ("all", *architectures)
                                 ]
                             ),
-                            suite_collection=sid.id,
+                            qa_suite=sid.id,
                             vendor="debian",
                             codename="sid",
                             extra_repositories=[
@@ -835,7 +835,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
-                suite_collection="sid@debian:suite",
+                qa_suite="sid@debian:suite",
             ),
         )
         workflow = ReverseDependenciesAutopkgtestWorkflow(wr)

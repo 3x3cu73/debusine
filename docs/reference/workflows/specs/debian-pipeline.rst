@@ -45,6 +45,12 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
   * ``sbuild_environment_variant`` (string, optional): variant of the
     environment to build on, e.g. ``buildd``
 
+  * ``qa_suite`` (:ref:`lookup-single`, required if
+    ``enable_reverse_dependencies_autopkgtest`` is True): the
+    ``debian:suite`` collection to search for reverse-dependencies; once we
+    have a good way to look up the primary suite for a vendor and codename,
+    this could default to doing so
+
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
   * ``check_installability_suite`` (:ref:`lookup-single`, required if
@@ -59,11 +65,6 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 
   * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
     False): whether to include autopkgtest tasks for reverse-dependencies
-  * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
-    required if ``enable_reverse_dependencies_autopkgtest`` is True): the
-    ``debian:suite`` collection to search for reverse-dependencies; once we
-    have a good way to look up the primary suite for a vendor and codename,
-    this could default to doing so
 
   * ``enable_lintian`` (boolean, defaults to True): whether to include
     lintian tasks

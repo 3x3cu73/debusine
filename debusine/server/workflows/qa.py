@@ -42,10 +42,10 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
-        if self.data.reverse_dependencies_autopkgtest_suite is not None:
+        if self.data.qa_suite is not None:
             try:
                 lookup_single(
-                    self.data.reverse_dependencies_autopkgtest_suite,
+                    self.data.qa_suite,
                     self.workspace,
                     user=self.work_request.created_by,
                     workflow_root=self.work_request.get_workflow_root(),
@@ -109,13 +109,11 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         if self.data.enable_reverse_dependencies_autopkgtest:
             # Checked by
             # QAWorkflowData.check_reverse_dependencies_autopkgtest_consistency.
-            assert self.data.reverse_dependencies_autopkgtest_suite is not None
+            assert self.data.qa_suite is not None
             self._populate_reverse_dependencies_autopkgtest(
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
-                suite_collection=(
-                    self.data.reverse_dependencies_autopkgtest_suite
-                ),
+                qa_suite=self.data.qa_suite,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
@@ -188,7 +186,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         *,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
-        suite_collection: LookupSingle,
+        qa_suite: LookupSingle,
         vendor: str,
         codename: str,
         backend: BackendType,
@@ -202,7 +200,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
                 source_artifact=source_artifact,
                 binary_artifacts=binary_artifacts,
-                suite_collection=suite_collection,
+                qa_suite=qa_suite,
                 vendor=vendor,
                 codename=codename,
                 backend=backend,

@@ -326,6 +326,61 @@ class MigrationTests(TestCase):
             old_work_requests,
         )
 
+    def assert_workflow_template_task_data_renamed(
+        self,
+        migrate_from: str,
+        migrate_to: str,
+        old_workflow_templates: list[tuple[str, dict[str, Any]]],
+        new_workflow_templates: list[tuple[str, dict[str, Any]]],
+    ) -> None:
+        """Assert that migrations rename task data in workflow templates."""
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate([("db", migrate_from)])
+        old_apps = executor.loader.project_state([("db", migrate_from)]).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        for i, (task_name, task_data) in enumerate(old_workflow_templates):
+            old_apps.get_model("db", "WorkflowTemplate").objects.create(
+                name=f"rename-test-{i}",
+                workspace=workspace,
+                task_name=task_name,
+                task_data=task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "WorkflowTemplate").objects.values_list(
+                "name", "task_name", "task_data"
+            ),
+            [
+                (f"rename-test-{i}", task_name, task_data)
+                for i, (task_name, task_data) in enumerate(
+                    new_workflow_templates
+                )
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_from)])
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "WorkflowTemplate").objects.values_list(
+                "name", "task_name", "task_data"
+            ),
+            [
+                (f"rename-test-{i}", task_name, task_data)
+                for i, (task_name, task_data) in enumerate(
+                    old_workflow_templates
+                )
+            ],
+        )
+
     def test_autopkgtest_work_request_architecture_rename(self) -> None:
         """Work requests for autopkgtest rename their architecture field."""
         # We don't use assert_work_request_task_data_renamed, as this
@@ -3133,4 +3188,129 @@ class MigrationTests(TestCase):
                 workspace__name=settings.DEBUSINE_DEFAULT_WORKSPACE,
             ),
             [],
+        )
+
+    def test_qa_suite_rename(self) -> None:
+        """Various workflow data fields are renamed to ``qa_suite``."""
+        self.assert_work_request_task_data_renamed(
+            migrate_from=(
+                "0153_alter_collectionitem_created_by_workflow_and_more"
+            ),
+            migrate_to="0154_qa_suite",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {
+                        "suite_collection": "bookworm@debian:suite",
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        ),
+                    },
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "reverse_dependencies_autopkgtest",
+                    {"suite_collection": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "qa",
+                    {
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        )
+                    },
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        )
+                    },
+                ),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {
+                        "suite_collection": "bookworm@debian:suite",
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        ),
+                    },
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "reverse_dependencies_autopkgtest",
+                    {"qa_suite": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "qa",
+                    {"qa_suite": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"qa_suite": "bookworm@debian:suite"},
+                ),
+            ],
+        )
+        self.assert_workflow_template_task_data_renamed(
+            migrate_from=(
+                "0153_alter_collectionitem_created_by_workflow_and_more"
+            ),
+            migrate_to="0154_qa_suite",
+            old_workflow_templates=[
+                (
+                    "foo",
+                    {
+                        "suite_collection": "bookworm@debian:suite",
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        ),
+                    },
+                ),
+                (
+                    "reverse_dependencies_autopkgtest",
+                    {"suite_collection": "bookworm@debian:suite"},
+                ),
+                (
+                    "qa",
+                    {
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        )
+                    },
+                ),
+                (
+                    "debian_pipeline",
+                    {
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        )
+                    },
+                ),
+            ],
+            new_workflow_templates=[
+                (
+                    "foo",
+                    {
+                        "suite_collection": "bookworm@debian:suite",
+                        "reverse_dependencies_autopkgtest_suite": (
+                            "bookworm@debian:suite"
+                        ),
+                    },
+                ),
+                (
+                    "reverse_dependencies_autopkgtest",
+                    {"qa_suite": "bookworm@debian:suite"},
+                ),
+                ("qa", {"qa_suite": "bookworm@debian:suite"}),
+                ("debian_pipeline", {"qa_suite": "bookworm@debian:suite"}),
+            ],
         )

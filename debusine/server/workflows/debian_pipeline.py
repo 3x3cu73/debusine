@@ -56,10 +56,10 @@ class DebianPipelineWorkflow(
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
-        if self.data.reverse_dependencies_autopkgtest_suite is not None:
+        if self.data.qa_suite is not None:
             try:
                 lookup_single(
-                    self.data.reverse_dependencies_autopkgtest_suite,
+                    self.data.qa_suite,
                     self.workspace,
                     user=self.work_request.created_by,
                     workflow_root=self.work_request.get_workflow_root(),
@@ -138,13 +138,11 @@ class DebianPipelineWorkflow(
                 codename=self.data.codename,
                 architectures=effective_architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                qa_suite=self.data.qa_suite,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
                 enable_reverse_dependencies_autopkgtest=(
                     self.data.enable_reverse_dependencies_autopkgtest
-                ),
-                reverse_dependencies_autopkgtest_suite=(
-                    self.data.reverse_dependencies_autopkgtest_suite
                 ),
                 enable_lintian=self.data.enable_lintian,
                 lintian_backend=self.data.lintian_backend,
@@ -250,10 +248,10 @@ class DebianPipelineWorkflow(
         codename: str,
         architectures: list[str],
         arch_all_host_architecture: str,
+        qa_suite: LookupSingle | None,
         enable_autopkgtest: bool,
         autopkgtest_backend: BackendType,
         enable_reverse_dependencies_autopkgtest: bool,
-        reverse_dependencies_autopkgtest_suite: LookupSingle | None,
         enable_lintian: bool,
         lintian_backend: BackendType,
         lintian_fail_on_severity: LintianFailOnSeverity,
@@ -270,13 +268,11 @@ class DebianPipelineWorkflow(
             architectures=architectures,
             arch_all_host_architecture=arch_all_host_architecture,
             extra_repositories=self.data.extra_repositories,
+            qa_suite=qa_suite,
             enable_autopkgtest=enable_autopkgtest,
             autopkgtest_backend=autopkgtest_backend,
             enable_reverse_dependencies_autopkgtest=(
                 enable_reverse_dependencies_autopkgtest
-            ),
-            reverse_dependencies_autopkgtest_suite=(
-                reverse_dependencies_autopkgtest_suite
             ),
             enable_lintian=enable_lintian,
             lintian_backend=lintian_backend,

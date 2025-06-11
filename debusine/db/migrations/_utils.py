@@ -153,6 +153,15 @@ def make_work_request_task_renamer(
     )
 
 
+def make_workflow_template_task_data_field_renamer(
+    task_name: str, renames: list[tuple[str, str]]
+) -> migrations.RunPython:
+    """Make a migration operation to rename task_data in a WorkflowTemplate."""
+    return make_data_field_renamer(
+        "WorkflowTemplate", "task_data", {"task_name": task_name}, renames
+    )
+
+
 class ReloadModel(Operation):
     """
     Work around a Django bug by reloading a model manually.
