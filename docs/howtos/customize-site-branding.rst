@@ -15,6 +15,10 @@ example, one can create a ``/var/lib/debusine/server/templates/web/_base.html``
 template that uses ``{% extends "web/_base.html" %}`` to customize the general
 site layout.
 
+Django uses caching for templates, and in production a server reload is needed
+for changes in template files to take effect.
+
+
 Examples
 ========
 
