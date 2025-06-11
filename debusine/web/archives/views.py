@@ -39,15 +39,25 @@ class ArchiveFileView(BaseAPIView, FileDownloadMixin, ABC):
     @property
     def cache_control(self) -> dict[str, Any]:
         """Return appropriate ``Cache-Control`` arguments for this response."""
-        # Default to telling caches to consider them stale after a
-        # relatively short delay; subclasses may override this.
-        return {"max-age": 1800, "proxy-revalidate": True}
+        # Responses resulting from a snapshot-specific query are immutable.
+        # For other responses, default to telling caches to consider them
+        # stale after a relatively short delay; subclasses may override
+        # this.
+        return (
+            {"max-age": 31536000}
+            if self.kwargs.get("snapshot") is not None
+            else {"max-age": 1800, "proxy-revalidate": True}
+        )
 
     def get_snapshot(self) -> QuerySet[CollectionItem]:
         """Return a queryset of items active at the selected timestamp."""
-        return CollectionItem.objects.filter(
+        qs = CollectionItem.objects.filter(
             parent_collection__workspace=context.require_workspace()
-        ).active()
+        )
+        if (snapshot := self.kwargs.get("snapshot")) is not None:
+            return qs.active_at(snapshot)
+        else:
+            return qs.active()
 
     @abstractmethod
     def get_collection_items(self) -> QuerySet[CollectionItem]:
@@ -152,11 +162,15 @@ class DistsByHashFileView(SuiteFileView):
         Return a queryset of items that existed at the selected timestamp.
 
         This is slightly different for ``by-hash`` files than others: the
-        items need to exist, but they don't need to be active.
+        items need to have existed at the given timestamp, but they don't
+        need to have been active.
         """
-        return CollectionItem.objects.filter(
+        qs = CollectionItem.objects.filter(
             parent_collection__workspace=context.require_workspace()
         )
+        if (snapshot := self.kwargs.get("snapshot")) is not None:
+            qs = qs.filter(created_at__lte=snapshot)
+        return qs
 
     def get_collection_items(self) -> QuerySet[CollectionItem]:
         """Filter to the requested index file."""
