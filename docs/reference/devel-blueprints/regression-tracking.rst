@@ -48,6 +48,8 @@ The name of the collection item is always
 ``{task_name}_{package}_{version}_{architecture}_{work_request_id}``
 substituting values from the per-item data described below.
 
+* Variables when adding items: see "Per-item data" below
+
 * Data:
 
   * ``suite_collection`` (:ref:`lookup-single`, required): the
@@ -67,9 +69,9 @@ substituting values from the per-item data described below.
 
 * Per-item data:
 
-  * ``task_name``: the name of the task that generated the QA result (so
-    ``autopkgtest``, ``lintian``, ``piuparts``, in the future also
-    ``blhc``)
+  * ``task_name`` (inferred from work request when adding item): the name of
+    the task that generated the QA result (so ``autopkgtest``, ``lintian``,
+    ``piuparts``, in the future also ``blhc``)
   * ``package``: the name of the source package being analyzed, or the
     source package from which the binary package being analyzed was built
   * ``version``: the version of the source package being analyzed, or the
@@ -82,8 +84,8 @@ substituting values from the per-item data described below.
     performed.
   * ``work_request_id``: the ID of the WorkRequest that generated
     the QA result
-  * ``result``: duplicates the string value of the result field of
-    the associated WorkRequest
+  * ``result`` (inferred from work request when adding item): duplicates the
+    string value of the result field of the associated WorkRequest
 
 * Lookup names:
 

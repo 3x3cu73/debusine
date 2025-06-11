@@ -22,7 +22,9 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianQAResult,
 )
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -97,14 +99,25 @@ class DebianQAResultsManager(CollectionManagerInterface):
                 f"{CollectionCategory.QA_RESULTS}"
             )
 
-        task_name = data["task_name"]
         package = data["package"]
         version = data["version"]
         architecture = data["architecture"]
+        timestamp = data["timestamp"]
         work_request_id = data["work_request_id"]
+        work_request = WorkRequest.objects.get(id=work_request_id)
+
+        qa_result = DebianQAResult(
+            task_name=work_request.task_name,
+            package=package,
+            version=version,
+            architecture=architecture,
+            timestamp=timestamp,
+            work_request_id=work_request_id,
+            result=WorkRequest.Results(work_request.result),
+        )
 
         name_elements = [
-            task_name,
+            work_request.task_name,
             package,
             version,
             architecture,
@@ -120,7 +133,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
                 category,
                 parent_collection=self.collection,
                 name=name,
-                data=data,
+                data=model_to_json_serializable_dict(qa_result),
                 created_by_user=user,
                 created_by_workflow=workflow,
             )
@@ -175,26 +188,25 @@ class DebianQAResultsManager(CollectionManagerInterface):
                 f"{CollectionCategory.QA_RESULTS}"
             )
 
-        task_name = variables["task_name"]
         package = variables["package"]
         version = variables["version"]
         architecture = variables["architecture"]
         timestamp = variables["timestamp"]
         work_request_id = variables["work_request_id"]
-        result = variables["result"]
+        work_request = WorkRequest.objects.get(id=work_request_id)
 
-        data = {
-            "task_name": task_name,
-            "package": package,
-            "version": version,
-            "architecture": architecture,
-            "timestamp": timestamp,
-            "work_request_id": work_request_id,
-            "result": result,
-        }
+        qa_result = DebianQAResult(
+            task_name=work_request.task_name,
+            package=package,
+            version=version,
+            architecture=architecture,
+            timestamp=timestamp,
+            work_request_id=work_request_id,
+            result=WorkRequest.Results(work_request.result),
+        )
 
         name_elements = [
-            task_name,
+            work_request.task_name,
             package,
             version,
             architecture,
@@ -215,7 +227,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
                 artifact,
                 parent_collection=self.collection,
                 name=name,
-                data=data,
+                data=model_to_json_serializable_dict(qa_result),
                 created_by_user=user,
                 created_by_workflow=workflow,
             )
