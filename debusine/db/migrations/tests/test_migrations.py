@@ -284,8 +284,8 @@ class MigrationTests(TestCase):
         self,
         migrate_from: str,
         migrate_to: str,
-        old_work_requests: list[tuple[str, dict[str, Any]]],
-        new_work_requests: list[tuple[str, dict[str, Any]]],
+        old_work_requests: list[tuple[TaskTypes, str, dict[str, Any]]],
+        new_work_requests: list[tuple[TaskTypes, str, dict[str, Any]]],
     ) -> None:
         """Assert that migrations rename task data in work requests."""
         executor = MigrationExecutor(
@@ -293,6 +293,59 @@ class MigrationTests(TestCase):
         )
         executor.migrate([("db", migrate_from)])
         old_apps = executor.loader.project_state([("db", migrate_from)]).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        for task_type, task_name, task_data in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                workspace=workspace,
+                task_data=task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type", "task_name", "task_data"
+            ),
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_from)])
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type", "task_name", "task_data"
+            ),
+            old_work_requests,
+        )
+
+    def test_autopkgtest_work_request_architecture_rename(self) -> None:
+        """Work requests for autopkgtest rename their architecture field."""
+        # We don't use assert_work_request_task_data_renamed, as this
+        # migration is before WorkRequest.task_type was added.
+        migrate_from = [("db", "0018_workrequest_worker_blank")]
+        migrate_to = [("db", "0019_autopkgtest_task_data")]
+
+        old_work_requests = [
+            ("foo", {"architecture": "amd64"}),
+            ("autopkgtest", {"architecture": "amd64"}),
+        ]
+        new_work_requests = [
+            ("foo", {"architecture": "amd64"}),
+            ("autopkgtest", {"host_architecture": "amd64"}),
+        ]
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
             name=settings.DEBUSINE_DEFAULT_WORKSPACE
         )
@@ -305,45 +358,24 @@ class MigrationTests(TestCase):
             )
 
         executor.loader.build_graph()
-        executor.migrate([("db", migrate_to)])
-        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
 
         self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in new_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
-            ],
+            new_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_name", "task_data"
+            ),
             new_work_requests,
         )
 
         executor.loader.build_graph()
-        executor.migrate([("db", migrate_from)])
+        executor.migrate(migrate_from)
 
         self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in old_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
-            ],
+            old_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_name", "task_data"
+            ),
             old_work_requests,
-        )
-
-    def test_autopkgtest_work_request_architecture_rename(self) -> None:
-        """Work requests for autopkgtest rename their architecture field."""
-        self.assert_work_request_task_data_renamed(
-            migrate_from="0018_workrequest_worker_blank",
-            migrate_to="0019_autopkgtest_task_data",
-            old_work_requests=[
-                ("foo", {"architecture": "amd64"}),
-                ("autopkgtest", {"architecture": "amd64"}),
-            ],
-            new_work_requests=[
-                ("foo", {"architecture": "amd64"}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-            ],
         )
 
     def test_hash_added(self) -> None:
@@ -410,12 +442,35 @@ class MigrationTests(TestCase):
             migrate_from="0034_workrequest_pydantic",
             migrate_to="0035_autopkgtest_extra_environment",
             old_work_requests=[
-                ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
-                ("autopkgtest", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
                 (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
+                (
+                    TaskTypes.WORKER,
                     "autopkgtest",
                     {"extra_environment": {"FOO": "foo", "BAR": "bar"}},
                 ),
@@ -481,18 +536,34 @@ class MigrationTests(TestCase):
             migrate_from="0038_alter_workrequest_parent",
             migrate_to="0039_rename_environment_id",
             old_work_requests=[
-                ("autopkgtest", {"environment_id": 1}),
-                ("lintian", {"environment_id": 1}),
-                ("piuparts", {"environment_id": 1}),
-                ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
-                ("sbuild", {"backend": "unshare", "environment_id": 1}),
+                (TaskTypes.WORKER, "autopkgtest", {"environment_id": 1}),
+                (TaskTypes.WORKER, "lintian", {"environment_id": 1}),
+                (TaskTypes.WORKER, "piuparts", {"environment_id": 1}),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"backend": "schroot", "distribution": "bookworm"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"backend": "unshare", "environment_id": 1},
+                ),
             ],
             new_work_requests=[
-                ("autopkgtest", {"environment": 1}),
-                ("lintian", {"environment": 1}),
-                ("piuparts", {"environment": 1}),
-                ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
-                ("sbuild", {"backend": "unshare", "environment": 1}),
+                (TaskTypes.WORKER, "autopkgtest", {"environment": 1}),
+                (TaskTypes.WORKER, "lintian", {"environment": 1}),
+                (TaskTypes.WORKER, "piuparts", {"environment": 1}),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"backend": "schroot", "distribution": "bookworm"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"backend": "unshare", "environment": 1},
+                ),
             ],
         )
 
@@ -502,16 +573,24 @@ class MigrationTests(TestCase):
             migrate_from="0039_rename_environment_id",
             migrate_to="0040_blhc_lookup",
             old_work_requests=[
-                ("foo", {"input": {"artifact_id": 1}}),
-                ("blhc", {"input": {}}),
-                ("blhc", {"output": {"source_analysis": False}}),
-                ("blhc", {"input": {"artifact_id": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"artifact_id": 1}}),
+                (TaskTypes.WORKER, "blhc", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "blhc",
+                    {"output": {"source_analysis": False}},
+                ),
+                (TaskTypes.WORKER, "blhc", {"input": {"artifact_id": 1}}),
             ],
             new_work_requests=[
-                ("foo", {"input": {"artifact_id": 1}}),
-                ("blhc", {"input": {}}),
-                ("blhc", {"output": {"source_analysis": False}}),
-                ("blhc", {"input": {"artifact": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"artifact_id": 1}}),
+                (TaskTypes.WORKER, "blhc", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "blhc",
+                    {"output": {"source_analysis": False}},
+                ),
+                (TaskTypes.WORKER, "blhc", {"input": {"artifact": 1}}),
             ],
         )
 
@@ -521,16 +600,42 @@ class MigrationTests(TestCase):
             migrate_from="0040_blhc_lookup",
             migrate_to="0041_piuparts_lookup",
             old_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("piuparts", {"input": {}}),
-                ("piuparts", {"backend": "incus-lxc"}),
-                ("piuparts", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "piuparts",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "piuparts", {"input": {}}),
+                (TaskTypes.WORKER, "piuparts", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "piuparts",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("piuparts", {"input": {}}),
-                ("piuparts", {"backend": "incus-lxc"}),
-                ("piuparts", {"input": {"binary_artifacts": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "piuparts",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "piuparts", {"input": {}}),
+                (TaskTypes.WORKER, "piuparts", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "piuparts",
+                    {"input": {"binary_artifacts": [1, 2]}},
+                ),
             ],
         )
 
@@ -540,14 +645,16 @@ class MigrationTests(TestCase):
             migrate_from="0040_blhc_lookup",
             migrate_to="0041_piuparts_lookup",
             old_work_requests=[
-                ("foo", {"base_tgz_id": 1}),
-                ("piuparts", {"backend": "incus-lxc"}),
-                ("piuparts", {"base_tgz_id": 1}),
+                (TaskTypes.WORKER, "foo", {"base_tgz_id": 1}),
+                (TaskTypes.WORKFLOW, "piuparts", {"base_tgz_id": 1}),
+                (TaskTypes.WORKER, "piuparts", {"backend": "incus-lxc"}),
+                (TaskTypes.WORKER, "piuparts", {"base_tgz_id": 1}),
             ],
             new_work_requests=[
-                ("foo", {"base_tgz_id": 1}),
-                ("piuparts", {"backend": "incus-lxc"}),
-                ("piuparts", {"base_tgz": 1}),
+                (TaskTypes.WORKER, "foo", {"base_tgz_id": 1}),
+                (TaskTypes.WORKFLOW, "piuparts", {"base_tgz_id": 1}),
+                (TaskTypes.WORKER, "piuparts", {"backend": "incus-lxc"}),
+                (TaskTypes.WORKER, "piuparts", {"base_tgz": 1}),
             ],
         )
 
@@ -592,16 +699,42 @@ class MigrationTests(TestCase):
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
             old_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"source_artifact_id": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"source_artifact_id": 1}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"source_artifact": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"source_artifact": 1}},
+                ),
             ],
         )
 
@@ -611,16 +744,50 @@ class MigrationTests(TestCase):
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
             old_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"binary_artifacts": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"binary_artifacts": [1, 2]}},
+                ),
             ],
         )
 
@@ -630,16 +797,50 @@ class MigrationTests(TestCase):
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
             old_work_requests=[
-                ("foo", {"input": {"context_artifacts_ids": [1, 2]}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"context_artifacts_ids": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"context_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"context_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"context_artifacts_ids": [1, 2]}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"context_artifacts_ids": [1, 2]}}),
-                ("autopkgtest", {"input": {}}),
-                ("autopkgtest", {"host_architecture": "amd64"}),
-                ("autopkgtest", {"input": {"context_artifacts": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"context_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "autopkgtest",
+                    {"input": {"context_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "autopkgtest", {"input": {}}),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"host_architecture": "amd64"},
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    {"input": {"context_artifacts": [1, 2]}},
+                ),
             ],
         )
 
@@ -649,16 +850,34 @@ class MigrationTests(TestCase):
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
             old_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("lintian", {"input": {}}),
-                ("lintian", {"backend": "incus-lxc"}),
-                ("lintian", {"input": {"source_artifact_id": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "lintian",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "lintian", {"input": {}}),
+                (TaskTypes.WORKER, "lintian", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "lintian",
+                    {"input": {"source_artifact_id": 1}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("lintian", {"input": {}}),
-                ("lintian", {"backend": "incus-lxc"}),
-                ("lintian", {"input": {"source_artifact": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "lintian",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "lintian", {"input": {}}),
+                (TaskTypes.WORKER, "lintian", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "lintian",
+                    {"input": {"source_artifact": 1}},
+                ),
             ],
         )
 
@@ -668,16 +887,42 @@ class MigrationTests(TestCase):
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
             old_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("lintian", {"input": {}}),
-                ("lintian", {"backend": "incus-lxc"}),
-                ("lintian", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "lintian",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "lintian", {"input": {}}),
+                (TaskTypes.WORKER, "lintian", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "lintian",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
-                ("lintian", {"input": {}}),
-                ("lintian", {"backend": "incus-lxc"}),
-                ("lintian", {"input": {"binary_artifacts": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "lintian",
+                    {"input": {"binary_artifacts_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "lintian", {"input": {}}),
+                (TaskTypes.WORKER, "lintian", {"backend": "incus-lxc"}),
+                (
+                    TaskTypes.WORKER,
+                    "lintian",
+                    {"input": {"binary_artifacts": [1, 2]}},
+                ),
             ],
         )
 
@@ -687,16 +932,30 @@ class MigrationTests(TestCase):
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
             old_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("sbuild", {"input": {}}),
-                ("sbuild", {"host_architecture": "amd64"}),
-                ("sbuild", {"input": {"source_artifact_id": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "sbuild",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "sbuild", {"input": {}}),
+                (TaskTypes.WORKER, "sbuild", {"host_architecture": "amd64"}),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"input": {"source_artifact_id": 1}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"source_artifact_id": 1}}),
-                ("sbuild", {"input": {}}),
-                ("sbuild", {"host_architecture": "amd64"}),
-                ("sbuild", {"input": {"source_artifact": 1}}),
+                (TaskTypes.WORKER, "foo", {"input": {"source_artifact_id": 1}}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "sbuild",
+                    {"input": {"source_artifact_id": 1}},
+                ),
+                (TaskTypes.WORKER, "sbuild", {"input": {}}),
+                (TaskTypes.WORKER, "sbuild", {"host_architecture": "amd64"}),
+                (TaskTypes.WORKER, "sbuild", {"input": {"source_artifact": 1}}),
             ],
         )
 
@@ -706,16 +965,42 @@ class MigrationTests(TestCase):
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
             old_work_requests=[
-                ("foo", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
-                ("sbuild", {"input": {}}),
-                ("sbuild", {"host_architecture": "amd64"}),
-                ("sbuild", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"extra_binary_artifact_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "sbuild",
+                    {"input": {"extra_binary_artifact_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "sbuild", {"input": {}}),
+                (TaskTypes.WORKER, "sbuild", {"host_architecture": "amd64"}),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"input": {"extra_binary_artifact_ids": [1, 2]}},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
-                ("sbuild", {"input": {}}),
-                ("sbuild", {"host_architecture": "amd64"}),
-                ("sbuild", {"input": {"extra_binary_artifacts": [1, 2]}}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"input": {"extra_binary_artifact_ids": [1, 2]}},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "sbuild",
+                    {"input": {"extra_binary_artifact_ids": [1, 2]}},
+                ),
+                (TaskTypes.WORKER, "sbuild", {"input": {}}),
+                (TaskTypes.WORKER, "sbuild", {"host_architecture": "amd64"}),
+                (
+                    TaskTypes.WORKER,
+                    "sbuild",
+                    {"input": {"extra_binary_artifacts": [1, 2]}},
+                ),
             ],
         )
 
@@ -727,14 +1012,30 @@ class MigrationTests(TestCase):
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
             old_work_requests=[
-                ("foo", {"base_collection_id": 1}),
-                ("updatesuitelintiancollection", {"force": True}),
-                ("updatesuitelintiancollection", {"base_collection_id": 1}),
+                (TaskTypes.SERVER, "foo", {"base_collection_id": 1}),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"force": True},
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"base_collection_id": 1},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"base_collection_id": 1}),
-                ("updatesuitelintiancollection", {"force": True}),
-                ("updatesuitelintiancollection", {"base_collection": 1}),
+                (TaskTypes.SERVER, "foo", {"base_collection_id": 1}),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"force": True},
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"base_collection": 1},
+                ),
             ],
         )
 
@@ -746,14 +1047,30 @@ class MigrationTests(TestCase):
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
             old_work_requests=[
-                ("foo", {"derived_collection_id": 1}),
-                ("updatesuitelintiancollection", {"force": True}),
-                ("updatesuitelintiancollection", {"derived_collection_id": 1}),
+                (TaskTypes.SERVER, "foo", {"derived_collection_id": 1}),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"force": True},
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"derived_collection_id": 1},
+                ),
             ],
             new_work_requests=[
-                ("foo", {"derived_collection_id": 1}),
-                ("updatesuitelintiancollection", {"force": True}),
-                ("updatesuitelintiancollection", {"derived_collection": 1}),
+                (TaskTypes.SERVER, "foo", {"derived_collection_id": 1}),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"force": True},
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "updatesuitelintiancollection",
+                    {"derived_collection": 1},
+                ),
             ],
         )
 
