@@ -97,11 +97,14 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 
   * ``enable_upload`` (boolean, defaults to False): whether to upload to an
     upload queue
-  * ``upload_key`` (:ref:`lookup-single`, optional): key used to sign the
-    uploads. If not set and if ``upload_require_signature`` is True, then
-    the user will have to remotely sign the files.
-  * ``upload_require_signature`` (boolean, defaults to True): whether the
-    uploads must be signed
+  * ``upload_key`` (:ref:`lookup-single`, optional): key used to sign
+    uploads
+  * ``upload_binary_key`` (:ref:`lookup-single`, optional): key used to sign
+    binary uploads
+  * ``upload_require_signature`` (boolean, defaults to True): whether
+    uploads must be signed; if this is set and neither ``upload_key`` nor
+    (if applicable) ``upload_binary_key`` is set, then the user will have to
+    remotely sign the files
   * ``upload_include_source`` (boolean, defaults to True): include
     source with the upload
   * ``upload_include_binaries`` (boolean, defaults to True): include
