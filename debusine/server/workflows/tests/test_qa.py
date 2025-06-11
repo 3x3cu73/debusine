@@ -163,14 +163,12 @@ class QAWorkflowTests(TestCase):
 
         workflow.validate_input()
 
-    def test_validate_input_bad_rdep_autopkgtest_suite(self) -> None:
+    def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         workflow = self.create_qa_workflow(
             extra_task_data={
+                "qa_suite": "nonexistent@debian:suite",
                 "enable_reverse_dependencies_autopkgtest": True,
-                "reverse_dependencies_autopkgtest_suite": (
-                    "nonexistent@debian:suite"
-                ),
             },
             validate=False,
         )
@@ -555,10 +553,8 @@ class QAWorkflowTests(TestCase):
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "architectures": ["amd64"],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_reverse_dependencies_autopkgtest": True,
-                "reverse_dependencies_autopkgtest_suite": (
-                    f"sid@{CollectionCategory.SUITE}"
-                ),
             },
             architectures=architectures,
         )
@@ -575,7 +571,7 @@ class QAWorkflowTests(TestCase):
             {
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "vendor": "debian",
                 "codename": "bookworm",
                 "backend": BackendType.AUTO,

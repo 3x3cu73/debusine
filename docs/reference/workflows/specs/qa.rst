@@ -32,6 +32,12 @@ Workflow ``qa``
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
+  * ``qa_suite`` (:ref:`lookup-single`, required if
+    ``enable_reverse_dependencies_autopkgtest`` is True): the
+    ``debian:suite`` collection to search for reverse-dependencies; once we
+    have a good way to look up the primary suite for a vendor and codename,
+    this could default to doing so
+
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
   * ``check_installability_suite`` (:ref:`lookup-single`, required if
@@ -46,11 +52,6 @@ Workflow ``qa``
 
   * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
     False): whether to include autopkgtest tasks for reverse-dependencies
-  * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
-    required if ``enable_reverse_dependencies_autopkgtest`` is True): the
-    ``debian:suite`` collection to search for reverse-dependencies; once we
-    have a good way to look up the primary suite for a vendor and codename,
-    this could default to doing so
 
   * ``enable_lintian`` (boolean, defaults to True): whether to include
     lintian tasks
@@ -110,7 +111,7 @@ based on its own task data:
   * ``binary_artifacts``: the subset of the lookup in this workflow's
     ``binary_artifacts`` for each of ``all`` and the concrete architecture
     in question that exist
-  * ``suite_collection``: ``{reverse_dependencies_autopkgtest_suite}``
+  * ``qa_suite``: ``{qa_suite}``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``

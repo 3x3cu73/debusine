@@ -25,6 +25,6 @@ class Migration(migrations.Migration):
 
     operations = [
         make_work_request_task_data_field_renamer(
-            "autopkgtest", [("architecture", "host_architecture")]
+            None, "autopkgtest", [("architecture", "host_architecture")]
         ),
     ]

@@ -103,14 +103,12 @@ class DebianPipelineWorkflowTests(TestCase):
 
         workflow.validate_input()
 
-    def test_validate_input_bad_suite_collection(self) -> None:
+    def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         workflow = self.create_debian_pipeline_workflow(
             extra_task_data={
+                "qa_suite": "nonexistent@debian:suite",
                 "enable_reverse_dependencies_autopkgtest": True,
-                "reverse_dependencies_autopkgtest_suite": (
-                    "nonexistent@debian:suite"
-                ),
             },
             validate=False,
         )
@@ -365,7 +363,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
-                "reverse_dependencies_autopkgtest_suite": None,
+                "qa_suite": None,
                 "source_artifact": f"{self.source_artifact.id}@artifacts",
                 "vendor": "debian",
             },
@@ -405,7 +403,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
-                "reverse_dependencies_autopkgtest_suite": None,
+                "qa_suite": None,
                 "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
@@ -446,7 +444,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
-                "reverse_dependencies_autopkgtest_suite": None,
+                "qa_suite": None,
                 "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
@@ -487,7 +485,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
-                "reverse_dependencies_autopkgtest_suite": None,
+                "qa_suite": None,
                 "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
@@ -531,7 +529,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,
                 "piuparts_environment": "debian/match:codename=trixie",
-                "reverse_dependencies_autopkgtest_suite": None,
+                "qa_suite": None,
                 "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },

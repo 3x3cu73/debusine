@@ -261,7 +261,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     context_artifacts: LookupMultiple = pydantic.Field(
         default_factory=empty_lookup_multiple
     )
-    suite_collection: LookupSingle
+    qa_suite: LookupSingle
 
     vendor: str
     codename: str
@@ -310,11 +310,12 @@ class QAWorkflowData(BaseWorkflowData):
 
     arch_all_host_architecture: str = "amd64"
 
+    qa_suite: LookupSingle | None = None
+
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
 
     enable_reverse_dependencies_autopkgtest: bool = False
-    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
 
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
@@ -334,10 +335,10 @@ class QAWorkflowData(BaseWorkflowData):
         """Check consistency of reverse-dependencies-autopkgtest options."""
         if (
             values.get("enable_reverse_dependencies_autopkgtest")
-            and values.get("reverse_dependencies_autopkgtest_suite") is None
+            and values.get("qa_suite") is None
         ):
             raise ValueError(
-                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"qa_suite" is required if '
                 '"enable_reverse_dependencies_autopkgtest" is set'
             )
         return values
@@ -362,11 +363,12 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     sbuild_backend: BackendType = BackendType.AUTO
     sbuild_environment_variant: str | None = None
 
+    qa_suite: LookupSingle | None = None
+
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
 
     enable_reverse_dependencies_autopkgtest: bool = False
-    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
 
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
@@ -404,10 +406,10 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
         """Check consistency of reverse-dependencies-autopkgtest options."""
         if (
             values.get("enable_reverse_dependencies_autopkgtest")
-            and values.get("reverse_dependencies_autopkgtest_suite") is None
+            and values.get("qa_suite") is None
         ):
             raise ValueError(
-                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"qa_suite" is required if '
                 '"enable_reverse_dependencies_autopkgtest" is set'
             )
         return values

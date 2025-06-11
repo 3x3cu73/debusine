@@ -85,29 +85,25 @@ class JSONBPathExists(Func):
 class _SourcePackage:
     """A representation of a source package."""
 
-    suite_collection: LookupSingle
+    qa_suite: LookupSingle
     name: str
     version: str
 
     @classmethod
     def from_artifact_data(
-        cls, suite_collection: LookupSingle, artifact_data: dict[str, Any]
+        cls, qa_suite: LookupSingle, artifact_data: dict[str, Any]
     ) -> Self:
         """Construct a representation of a source package."""
         data = DebianSourcePackage(**artifact_data)
-        return cls(
-            suite_collection=suite_collection,
-            name=data.name,
-            version=data.version,
-        )
+        return cls(qa_suite=qa_suite, name=data.name, version=data.version)
 
     def to_lookup(self) -> str:
         """Return a lookup for this source package."""
         # We could just use artifact IDs, but this is more informative.
         collection = (
-            f"{self.suite_collection}@collections"
-            if isinstance(self.suite_collection, int)
-            else self.suite_collection
+            f"{self.qa_suite}@collections"
+            if isinstance(self.qa_suite, int)
+            else self.qa_suite
         )
         return f"{collection}/source-version:{self.name}_{self.version}"
 
@@ -116,19 +112,19 @@ class _SourcePackage:
 class _BinaryPackage:
     """A representation of a binary package."""
 
-    suite_collection: LookupSingle
+    qa_suite: LookupSingle
     name: str
     version: str
     architecture: str
 
     @classmethod
     def from_artifact_data(
-        cls, suite_collection: LookupSingle, artifact_data: dict[str, Any]
+        cls, qa_suite: LookupSingle, artifact_data: dict[str, Any]
     ) -> Self:
         """Construct a representation of a binary package."""
         data = DebianBinaryPackage(**artifact_data)
         return cls(
-            suite_collection=suite_collection,
+            qa_suite=qa_suite,
             name=data.deb_fields["Package"],
             version=data.deb_fields["Version"],
             architecture=data.deb_fields["Architecture"],
@@ -138,9 +134,9 @@ class _BinaryPackage:
         """Return a lookup for this binary package."""
         # We could just use artifact IDs, but this is more informative.
         collection = (
-            f"{self.suite_collection}@collections"
-            if isinstance(self.suite_collection, int)
-            else self.suite_collection
+            f"{self.qa_suite}@collections"
+            if isinstance(self.qa_suite, int)
+            else self.qa_suite
         )
         return (
             f"{collection}/"
@@ -174,10 +170,10 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self.data.backend = BackendType.UNSHARE
 
     @cached_property
-    def suite_collection(self) -> Collection:
+    def qa_suite(self) -> Collection:
         """The collection to search for reverse-dependencies."""
         return lookup_single(
-            self.data.suite_collection,
+            self.data.qa_suite,
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
@@ -186,9 +182,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
-        # Validate that we can look up self.data.suite_collection.
+        # Validate that we can look up self.data.qa_suite.
         try:
-            self.suite_collection
+            self.qa_suite
         except LookupError as e:
             raise WorkflowValidationError(str(e)) from e
 
@@ -247,7 +243,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
         suite_artifacts = partial(
             CollectionItem.objects.active().artifacts_in_collection,
-            parent_collection=self.suite_collection,
+            parent_collection=self.qa_suite,
         )
 
         binary_names = self.get_binary_names()
@@ -383,11 +379,11 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 continue
 
             source = _SourcePackage.from_artifact_data(
-                self.data.suite_collection, source_data
+                self.data.qa_suite, source_data
             )
             binaries = frozenset(
                 _BinaryPackage.from_artifact_data(
-                    self.data.suite_collection, binary_data
+                    self.data.qa_suite, binary_data
                 )
                 for binary_data in binaries_data
             )

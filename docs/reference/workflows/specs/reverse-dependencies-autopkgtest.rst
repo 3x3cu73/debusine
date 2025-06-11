@@ -18,8 +18,8 @@ package in a suite.
     ``debian:binary-package``, ``debian:binary-packages``, or
     ``debian:upload`` artifacts that should additionally be used to satisfy
     dependencies of tests
-  * ``suite_collection`` (:ref:`lookup-single`, required): the
-    ``debian:suite`` collection to search for reverse-dependencies
+  * ``qa_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
+    collection to search for reverse-dependencies
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
