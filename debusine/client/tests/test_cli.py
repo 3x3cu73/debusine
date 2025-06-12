@@ -24,16 +24,20 @@ from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
-from typing import Any, Literal, NoReturn
+from typing import Any, ClassVar, Literal, NoReturn
 from unittest import mock
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import responses
 import yaml
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebusineTaskConfiguration,
+    TaskTypes,
+)
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client import exceptions
 from debusine.client.cli import Cli
@@ -48,12 +52,15 @@ from debusine.client.models import (
     RelationResponse,
     RelationsResponse,
     RemoteArtifact,
+    TaskConfigurationCollection,
+    TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
+from debusine.client.task_configuration import RemoteTaskConfigurationRepository
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -185,17 +192,24 @@ class BaseCliTests(TestCase):
 
         return mocked_sys_stderr
 
-    def patch_build_debusine_object(self) -> MagicMock:
+    def patch_build_debusine_object(self, **kwargs: Mock) -> MagicMock:
         """
         Patch _build_debusine_object. Return mock.
 
         The mocked object return_value is a MagicMock(spec=Debusine).
+
+        Keyword arguments correspond to methods of the resulting Debusine
+        object to mock.
         """
         patcher = mock.patch.object(
             Cli, "_build_debusine_object", autospec=True
         )
         mocked = patcher.start()
-        mocked.return_value = mock.create_autospec(spec=Debusine)
+        mock_debusine = mock.create_autospec(spec=Debusine)
+        mock_debusine._logger = logging.getLogger("debusine.client.tests")
+        mocked.return_value = mock_debusine
+        for name, value in kwargs.items():
+            setattr(mocked.return_value, name, value)
         self.addCleanup(patcher.stop)
 
         return mocked
@@ -3293,3 +3307,397 @@ class CliSetupTests(BaseCliTests):
             server=None,
             scope="debian",
         )
+
+
+class CliTaskConfigPullTests(BaseCliTests):
+    """Tests for Cli task-config-pull."""
+
+    config1: ClassVar[DebusineTaskConfiguration]
+    config2: ClassVar[DebusineTaskConfiguration]
+    template: ClassVar[DebusineTaskConfiguration]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.config1 = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        cls.config2 = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            context="context",
+            subject="subject",
+        )
+        cls.template = DebusineTaskConfiguration(
+            template="template", comment="this is a template"
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.workdir = self.create_temporary_directory()
+
+    def manifest(
+        self, workspace: str = "System", pk: int = 42, name: str = "default"
+    ) -> RemoteTaskConfigurationRepository.Manifest:
+        """Create a manifest."""
+        return RemoteTaskConfigurationRepository.Manifest(
+            workspace=workspace,
+            collection=TaskConfigurationCollection(id=pk, name=name, data={}),
+        )
+
+    def make_remote_repo(
+        self, workspace: str = "System", pk: int = 42, name: str = "default"
+    ) -> RemoteTaskConfigurationRepository:
+        """Create a TaskConfigurationRepository with manifest."""
+        return RemoteTaskConfigurationRepository(
+            self.manifest(workspace=workspace, pk=pk, name=name)
+        )
+
+    def write_file(self, path: Path, data: dict[str, Any]) -> None:
+        """Write out a yaml file in workdir."""
+        with (self.workdir / path).open("wt") as fd:
+            yaml.safe_dump(data, fd)
+
+    def workdir_files(self) -> list[Path]:
+        """List files present in workdir."""
+        res: list[Path] = []
+        for cur_root, dirs, files in os.walk(self.workdir):
+            for name in files:
+                res.append(
+                    Path(os.path.join(cur_root, name)).relative_to(self.workdir)
+                )
+        return res
+
+    def assertFileContents(self, path: Path, expected: dict[str, Any]) -> None:
+        """Check that path points to a YAML file with the given contents."""
+        with (self.workdir / path).open() as fd:
+            actual = yaml.safe_load(fd)
+        self.assertEqual(actual, expected)
+
+    def test_pull_default_to_current_dir(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_pull") as pull:
+            cli = self.create_cli(["task-config-pull"])
+            cli.execute()
+        pull.assert_called_with(
+            build_debusine.return_value,
+            Path.cwd(),
+            workspace=None,
+            collection="default",
+        )
+
+    def test_pull_workdir(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_pull") as pull:
+            cli = self.create_cli(
+                ["task-config-pull", "--workdir", self.workdir.as_posix()]
+            )
+            cli.execute()
+        pull.assert_called_with(
+            build_debusine.return_value,
+            self.workdir,
+            workspace=None,
+            collection="default",
+        )
+
+    def test_pull_workspace(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_pull") as pull:
+            cli = self.create_cli(
+                [
+                    "task-config-pull",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "workspace",
+                ]
+            )
+            cli.execute()
+        pull.assert_called_with(
+            build_debusine.return_value,
+            self.workdir,
+            workspace="workspace",
+            collection="default",
+        )
+
+    def test_pull_collection_name(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_pull") as pull:
+            cli = self.create_cli(
+                [
+                    "task-config-pull",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "workspace",
+                    "collection",
+                ]
+            )
+            cli.execute()
+        pull.assert_called_with(
+            build_debusine.return_value,
+            self.workdir,
+            workspace="workspace",
+            collection="collection",
+        )
+
+    def test_pull_no_workspace(self) -> None:
+        fetch_method = Mock()
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method
+        )
+        cli = self.create_cli(
+            ["task-config-pull", "--workdir", self.workdir.as_posix()]
+        )
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+        fetch_method.assert_not_called()
+        self.assertEqual(stdout, "")
+        self.assertEqual(
+            stderr,
+            f"{self.workdir} is not a repository,"
+            " and no workspace/collection names"
+            " were provided for a new checkout\n",
+        )
+
+    def test_pull_new_repo(self) -> None:
+        server_repo = self.make_remote_repo()
+        server_repo.add(self.config1)
+        server_repo.add(self.template)
+        fetch_method = Mock(return_value=server_repo)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method
+        )
+        cli = self.create_cli(
+            ["task-config-pull", "System", "--workdir", self.workdir.as_posix()]
+        )
+        with self.assertLogs("debusine.client.tests") as log:
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            [
+                "new/templates/template.yaml: new item",
+                "new/worker_noop/any_any.yaml: new item",
+                "2 added, 0 updated, 0 deleted, 0 unchanged",
+            ],
+        )
+        self.assertCountEqual(
+            self.workdir_files(),
+            [
+                path_manifest := Path("MANIFEST"),
+                path_template := Path("new/templates/template.yaml"),
+                path_config1 := Path("new/worker_noop/any_any.yaml"),
+            ],
+        )
+
+        self.assertFileContents(path_manifest, server_repo.manifest.dict())
+        self.assertFileContents(path_template, self.template.dict())
+        self.assertFileContents(path_config1, self.config1.dict())
+
+    def test_pull_existing_repo(self) -> None:
+        server_repo = self.make_remote_repo()
+        server_repo.add(self.config1)
+        server_repo.add(self.template)
+        fetch_method = Mock(return_value=server_repo)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method
+        )
+        self.write_file(
+            path_manifest := Path("MANIFEST"), server_repo.manifest.dict()
+        )
+        self.write_file(
+            path_config1 := Path("config.yaml"), self.config1.dict()
+        )
+        self.write_file(
+            path_template := Path("template.yaml"), self.template.dict()
+        )
+        cli = self.create_cli(
+            ["task-config-pull", "--workdir", self.workdir.as_posix()]
+        )
+        with self.assertLogs("debusine.client.tests") as log:
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            [
+                "0 added, 0 updated, 0 deleted, 2 unchanged",
+            ],
+        )
+        self.assertCountEqual(
+            self.workdir_files(),
+            [
+                path_manifest,
+                path_template,
+                path_config1,
+            ],
+        )
+
+        self.assertFileContents(path_manifest, server_repo.manifest.dict())
+        self.assertFileContents(path_template, self.template.dict())
+        self.assertFileContents(path_config1, self.config1.dict())
+
+    def test_pull_repo_manifest_mismatch(self) -> None:
+        server_repo = self.make_remote_repo()
+        server_repo.add(self.config2)
+        fetch_method = Mock(return_value=server_repo)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method
+        )
+        local_manifest = server_repo.manifest.dict()
+        local_manifest["workspace"] = "other"
+        self.write_file(path_manifest := Path("MANIFEST"), local_manifest)
+        self.write_file(
+            path_config1 := Path("config.yaml"), self.config1.dict()
+        )
+        cli = self.create_cli(
+            ["task-config-pull", "System", "--workdir", self.workdir.as_posix()]
+        )
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr,
+            "repo to pull refers to collection System/default (42)"
+            " while the checkout has collection other/default (42)\n",
+        )
+        self.assertEqual(stdout, "")
+        self.assertCountEqual(
+            self.workdir_files(),
+            [
+                path_manifest,
+                path_config1,
+            ],
+        )
+
+    def test_push_default_to_current_dir(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_push") as push:
+            cli = self.create_cli(["task-config-push"])
+            cli.execute()
+        push.assert_called_with(
+            build_debusine.return_value, Path.cwd(), dry_run=False
+        )
+
+    def test_push_workdir(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_push") as push:
+            cli = self.create_cli(
+                ["task-config-push", "--workdir", self.workdir.as_posix()]
+            )
+            cli.execute()
+        push.assert_called_with(
+            build_debusine.return_value, self.workdir, dry_run=False
+        )
+
+    def test_push_dry_run(self) -> None:
+        build_debusine = self.patch_build_debusine_object()
+        with mock.patch("debusine.client.cli.Cli._task_config_push") as push:
+            cli = self.create_cli(
+                [
+                    "task-config-push",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "--dry-run",
+                ]
+            )
+            cli.execute()
+        push.assert_called_with(
+            build_debusine.return_value, self.workdir, dry_run=True
+        )
+
+    def test_push_no_workdir(self) -> None:
+        path = self.workdir / "does-not-exist"
+        cli = self.create_cli(
+            ["task-config-push", "--workdir", path.as_posix()]
+        )
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+        self.assertEqual(stderr, f"{path} is not a repository\n")
+        self.assertEqual(stdout, "")
+
+    def test_push_no_manifest(self) -> None:
+        cli = self.create_cli(
+            ["task-config-push", "--workdir", self.workdir.as_posix()]
+        )
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+        self.assertEqual(stderr, f"{self.workdir} is not a repository\n")
+        self.assertEqual(stdout, "")
+
+    def test_push_repo(self) -> None:
+        results = TaskConfigurationCollectionUpdateResults(
+            added=1, updated=2, removed=3, unchanged=4
+        )
+        push_method = Mock(return_value=results)
+        self.patch_build_debusine_object(
+            push_task_configuration_collection=push_method
+        )
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        self.write_file(Path("config.yaml"), self.config1.dict())
+        cli = self.create_cli(
+            ["task-config-push", "--workdir", self.workdir.as_posix()]
+        )
+        with self.assertLogs("debusine.client.tests") as log:
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            [
+                "Pushing data to server...",
+                "1 added, 2 updated, 3 removed, 4 unchanged",
+            ],
+        )
+
+        repo = push_method.call_args.kwargs["repo"]
+        self.assertEqual(repo.manifest, self.manifest())
+        self.assertEqual(
+            [x.item for x in repo.entries.values()], [self.config1]
+        )
+        self.assertFalse(push_method.call_args.kwargs["dry_run"])
+
+    def test_push_repo_dry_run(self) -> None:
+        results = TaskConfigurationCollectionUpdateResults(
+            added=1, updated=2, removed=3, unchanged=4
+        )
+        push_method = Mock(return_value=results)
+        self.patch_build_debusine_object(
+            push_task_configuration_collection=push_method
+        )
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        self.write_file(Path("config.yaml"), self.config1.dict())
+        cli = self.create_cli(
+            [
+                "task-config-push",
+                "--workdir",
+                self.workdir.as_posix(),
+                "--dry-run",
+            ]
+        )
+        with self.assertLogs("debusine.client.tests") as log:
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            [
+                "Pushing data to server (dry run)...",
+                "1 added, 2 updated, 3 removed, 4 unchanged",
+            ],
+        )
+
+        repo = push_method.call_args.kwargs["repo"]
+        self.assertEqual(repo.manifest, self.manifest())
+        self.assertEqual(
+            [x.item for x in repo.entries.values()], [self.config1]
+        )
+        self.assertTrue(push_method.call_args.kwargs["dry_run"])
