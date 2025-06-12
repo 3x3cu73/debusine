@@ -54,6 +54,10 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
     model_to_json_serializable_list,
 )
+from debusine.client.task_configuration import (
+    InvalidRepository,
+    LocalTaskConfigurationRepository,
+)
 
 
 class Cli:
@@ -414,6 +418,58 @@ class Cli:
             help="Path to the command to execute",
         )
 
+        task_config_pull = subparsers.add_parser(
+            "task-config-pull",
+            help="Check out a task configuration collection,"
+            " or update a local checkout",
+        )
+        task_config_pull.add_argument(
+            "workspace",
+            type=str,
+            nargs="?",
+            help="workspace name"
+            " (not needed to refresh an existing checkout)",
+        )
+        task_config_pull.add_argument(
+            "collection",
+            type=str,
+            nargs="?",
+            default="default",
+            help="collection name"
+            " (not needed to refresh an existing checkout)",
+        )
+        task_config_pull.add_argument(
+            "--workdir",
+            type=Path,
+            default=Path.cwd(),
+            help="working directory to use. Default: current directory.",
+        )
+
+        task_config_push = subparsers.add_parser(
+            "task-config-push",
+            help="Replace the contents of the collection on the server"
+            " with those of the local checkout",
+        )
+        task_config_push.add_argument(
+            "--workdir",
+            type=Path,
+            default=Path.cwd(),
+            help="working directory to use. Default: current directory.",
+        )
+        task_config_push.add_argument(
+            "-n",
+            "--dry-run",
+            action="store_true",
+            help="do not update the collection:"
+            " only show what would be updated",
+        )
+        task_config_push.add_argument(
+            "-f",
+            "--force",
+            action="store_true",
+            help="push the collection, skipping all checks",
+        )
+
         subparsers.add_parser("setup", help="Guided setup of debusine-client")
 
         self.args = parser.parse_args(self._argv)
@@ -593,6 +649,20 @@ class Cli:
                 self.execute_create_workflow_template(debusine)
             case "create-workflow":
                 self.execute_create_workflow(debusine)
+            case "task-config-pull":
+                self._task_config_pull(
+                    debusine,
+                    self.args.workdir,
+                    workspace=self.args.workspace,
+                    collection=self.args.collection,
+                )
+            case "task-config-push":
+                self._task_config_push(
+                    debusine,
+                    self.args.workdir,
+                    dry_run=self.args.dry_run,
+                    force=self.args.force,
+                )
             case _ as unreachable:
                 raise AssertionError(
                     f"Unexpected sub-command name: {unreachable}"
@@ -1213,4 +1283,102 @@ class Cli:
             last_completed_at=last_completed_at,
             command=command,
             working_directory=Path.cwd(),
+        )
+
+    def _task_config_pull(
+        self,
+        debusine: Debusine,
+        workdir: Path,
+        workspace: str | None,
+        collection: str,
+    ) -> None:
+        if not LocalTaskConfigurationRepository.is_checkout(workdir):
+            if workspace is None:
+                self._fail(
+                    f"{workdir} is not a repository,"
+                    " and no workspace/collection names"
+                    " were provided for a new checkout"
+                )
+            workdir.mkdir(exist_ok=True)
+
+        local_repo = LocalTaskConfigurationRepository.from_path(workdir)
+
+        if workspace is None:
+            manifest = local_repo.manifest
+            assert manifest is not None
+            workspace = manifest.workspace
+            collection = manifest.collection.name
+
+        server_repo = debusine.fetch_task_configuration_collection(
+            workspace=workspace, name=collection
+        )
+        try:
+            stats = local_repo.pull(server_repo, logger=debusine._logger)
+        except InvalidRepository as e:
+            self._fail(str(e))
+        debusine._logger.info(
+            "%d added, %d updated, %d deleted, %d unchanged",
+            stats.added,
+            stats.updated,
+            stats.deleted,
+            stats.unchanged,
+        )
+
+    def _task_config_push(
+        self, debusine: Debusine, workdir: Path, dry_run: bool, force: bool
+    ) -> None:
+        if not LocalTaskConfigurationRepository.is_checkout(workdir):
+            self._fail(f"{workdir} is not a repository")
+        local_repo = LocalTaskConfigurationRepository.from_path(workdir)
+        assert local_repo.manifest is not None
+
+        if local_repo.is_dirty():
+            message = (
+                f"{workdir} has uncommitted changes:"
+                " please commit them before pushing"
+            )
+            if force:
+                debusine._logger.warning("%s", message)
+            else:
+                self._fail(message)
+
+        server_repo = debusine.fetch_task_configuration_collection(
+            workspace=local_repo.manifest.workspace,
+            name=local_repo.manifest.collection.name,
+        )
+
+        server_git_commit = server_repo.manifest.collection.data.get(
+            "git_commit"
+        )
+        if server_git_commit is not None and not local_repo.has_commit(
+            server_git_commit
+        ):
+            message = (
+                "server collection was pushed from commit"
+                f" {server_git_commit} which is not known to {workdir}"
+            )
+            if force:
+                debusine._logger.warning("%s", message)
+            else:
+                self._fail(message)
+
+        if (new_git_commit := local_repo.git_commit()) is not None:
+            local_repo.manifest.collection.data["git_commit"] = new_git_commit
+        else:
+            local_repo.manifest.collection.data.pop("git_commit", None)
+
+        if dry_run:
+            debusine._logger.info("Pushing data to server (dry run)...")
+        else:
+            debusine._logger.info("Pushing data to server...")
+
+        results = debusine.push_task_configuration_collection(
+            repo=local_repo, dry_run=dry_run
+        )
+        debusine._logger.info(
+            "%d added, %d updated, %d removed, %d unchanged",
+            results.added,
+            results.updated,
+            results.removed,
+            results.unchanged,
         )

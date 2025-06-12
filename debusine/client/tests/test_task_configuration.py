@@ -11,8 +11,11 @@
 
 import logging
 import os
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest import SkipTest, mock
 
 import yaml
 
@@ -24,6 +27,7 @@ except ImportError:
 from debusine.artifacts.models import DebusineTaskConfiguration, TaskTypes
 from debusine.client.models import TaskConfigurationCollection
 from debusine.client.task_configuration import (
+    GitTaskConfigurationRepository,
     InvalidRepository,
     ItemAndPath,
     LocalTaskConfigurationRepository,
@@ -141,7 +145,7 @@ class RemoteTaskConfigurationRepositoryTestsBase(
 class LocalTaskConfigurationRepositoryTestsBase(
     TaskConfigurationRepositoryTestsBase
 ):
-    """Test LocalTaskConfigurationRepository class."""
+    """Base for LocalTaskConfigurationRepository tests."""
 
     path_config1: ClassVar[Path]
     path_config2: ClassVar[Path]
@@ -165,12 +169,6 @@ class LocalTaskConfigurationRepositoryTestsBase(
         for item in items or []:
             repo.add(item)
         return repo
-
-    def make_local_repo(
-        self,
-    ) -> LocalTaskConfigurationRepository:
-        """Create a LocalTaskConfigurationRepository with manifest."""
-        return LocalTaskConfigurationRepository(self.root)
 
     def write(self, relpath: Path, item: pydantic.BaseModel) -> None:
         """Write an item to a file in self.root."""
@@ -197,6 +195,30 @@ class LocalTaskConfigurationRepositoryTestsBase(
         with path.open() as fd:
             actual = yaml.safe_load(fd)
         self.assertEqual(actual, expected.dict())
+
+
+class LocalTaskConfigurationRepositoryTests(
+    LocalTaskConfigurationRepositoryTestsBase
+):
+    """Test LocalTaskConfigurationRepository class."""
+
+    def make_local_repo(
+        self,
+    ) -> LocalTaskConfigurationRepository:
+        """Create a LocalTaskConfigurationRepository with manifest."""
+        return LocalTaskConfigurationRepository(self.root)
+
+    def test_is_dirty(self) -> None:
+        repo = self.make_local_repo()
+        self.assertFalse(repo.is_dirty())
+
+    def test_git_commit(self) -> None:
+        repo = self.make_local_repo()
+        self.assertIsNone(repo.git_commit())
+
+    def test_has_commit(self) -> None:
+        repo = self.make_local_repo()
+        self.assertFalse(repo.has_commit("0" * 40))
 
     def test_save_manifest_annotate_exceptions(self) -> None:
         repo = self.make_local_repo()
@@ -380,6 +402,20 @@ class LocalTaskConfigurationRepositoryTestsBase(
         self.assertFileContents(path_manifest, server_repo.manifest)
         self.assertFileContents(path_config1, new)
 
+    def test_pull_update_manifest_collection_data(self) -> None:
+        server_repo = self.make_remote_repo()
+        server_repo.manifest = self.manifest(data={"test": True})
+
+        path_manifest = Path("MANIFEST")
+        self.write(path_manifest, self.manifest())
+        local_repo = self.make_local_repo()
+
+        with self.assertNoLogs(self.logger.name):
+            stats = local_repo.pull(server_repo, self.logger)
+        self.assertEqual(stats, PullStats())
+        self.assertCountEqual(self.list_files(), [path_manifest])
+        self.assertFileContents(path_manifest, server_repo.manifest)
+
     def test_pull_delete(self) -> None:
         server_repo = self.make_remote_repo()
 
@@ -390,7 +426,7 @@ class LocalTaskConfigurationRepositoryTestsBase(
         local_repo = self.make_local_repo()
 
         with self.assertLogs(self.logger.name) as log:
-            stats = local_repo.pull(
+            stats = local_repo._pull(
                 server_repo, self.logger, preserve_deleted=False
             )
         self.assertCountEqual(
@@ -415,7 +451,7 @@ class LocalTaskConfigurationRepositoryTestsBase(
 
         self.assertTrue((self.root / "configs").is_dir())
         with self.assertLogs(self.logger.name) as log:
-            stats = local_repo.pull(
+            stats = local_repo._pull(
                 server_repo, self.logger, preserve_deleted=False
             )
         self.assertCountEqual(
@@ -459,3 +495,150 @@ class LocalTaskConfigurationRepositoryTestsBase(
         self.assertEqual(
             exc.exception.__notes__, [f"manifest: {self.root}/MANIFEST"]
         )
+
+
+class GitTaskConfigurationRepositoryTests(
+    LocalTaskConfigurationRepositoryTestsBase
+):
+    """Test GitTaskConfigurationRepository class."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        if shutil.which("git") is None:  # pragma: no cover
+            raise SkipTest("git is not installed")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.git("init", "-b", "main")
+        self.git("config", "user.name", "Test User")
+        self.git("config", "user.email", "test@example.com")
+
+    def make_local_repo(
+        self,
+    ) -> GitTaskConfigurationRepository:
+        """Create a LocalTaskConfigurationRepository with manifest."""
+        return GitTaskConfigurationRepository(self.root)
+
+    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run a git command in the repository and return its output."""
+        cmd = ["git", "-C", self.root.as_posix()]
+        cmd.extend(args)
+        return subprocess.run(
+            cmd, cwd=self.root, capture_output=True, text=True, check=True
+        )
+
+    def commit(self, message: str = "Commit message") -> None:
+        """Commit changes in self.root."""
+        self.git("add", ".")
+        self.git("commit", "-m", message)
+
+    def test_from_path(self) -> None:
+        repo1 = LocalTaskConfigurationRepository.from_path(self.root)
+        self.assertIsInstance(repo1, GitTaskConfigurationRepository)
+        repo2 = LocalTaskConfigurationRepository.from_path(
+            self.create_temporary_directory()
+        )
+        self.assertIsInstance(repo2, LocalTaskConfigurationRepository)
+
+    def test_git_error_annotates_exception(self) -> None:
+        repo = self.make_local_repo()
+        shutil.rmtree(self.root / ".git")
+        with self.assertRaises(subprocess.CalledProcessError) as exc:
+            repo.git(["rev-parse", "HEAD"], check=True)
+        self.assertEqual(exc.exception.__notes__[0][:8], "stderr:\n")
+
+    def test_is_git(self) -> None:
+        self.assertTrue(GitTaskConfigurationRepository.is_git(self.root))
+        self.assertFalse(
+            GitTaskConfigurationRepository.is_git(
+                self.create_temporary_directory()
+            )
+        )
+        with mock.patch("shutil.which", return_value=None):
+            self.assertFalse(GitTaskConfigurationRepository.is_git(self.root))
+
+    def test_is_dirty_empty(self) -> None:
+        repo = self.make_local_repo()
+        self.assertFalse(repo.is_dirty())
+
+    def test_is_dirty_uncommitted_manifest(self) -> None:
+        repo = self.make_local_repo()
+        repo.manifest_path.write_text("test")
+        self.assertTrue(repo.is_dirty())
+
+    def test_is_dirty_uncommitted_yaml(self) -> None:
+        repo = self.make_local_repo()
+        self.write(Path("config.yaml"), self.config1)
+        self.assertTrue(repo.is_dirty())
+
+    def test_is_dirty_dir(self) -> None:
+        repo = self.make_local_repo()
+        (self.root / "testdir").mkdir()
+        (self.root / "testdir" / "testfile").write_text("")
+        self.assertTrue(repo.is_dirty())
+
+    def test_is_dirty_uncommitted_other(self) -> None:
+        repo = self.make_local_repo()
+        self.write(Path("README"), self.config1)
+        self.assertFalse(repo.is_dirty())
+
+    def test_git_commit_empty(self) -> None:
+        repo = self.make_local_repo()
+        self.assertIsNone(repo.git_commit())
+
+    def test_git_commit(self) -> None:
+        repo = self.make_local_repo()
+        repo.manifest = self.manifest()
+        repo.write_manifest()
+        self.commit()
+        self.assertFalse(repo.is_dirty())
+        self.assertIsNotNone(repo.git_commit())
+
+    def test_has_commit(self) -> None:
+        repo = self.make_local_repo()
+        repo.manifest = self.manifest()
+        repo.write_manifest()
+        self.commit()
+        first_commit = repo.git_commit()
+        assert first_commit is not None
+        self.write(Path("config1.yaml"), self.config1)
+        self.commit()
+        second_commit = repo.git_commit()
+        assert second_commit is not None
+        self.write(Path("config2.yaml"), self.config2)
+        self.commit()
+        third_commit = repo.git_commit()
+        assert third_commit is not None
+        self.assertTrue(repo.has_commit(first_commit))
+        self.assertTrue(repo.has_commit(second_commit))
+        self.assertTrue(repo.has_commit(third_commit))
+
+        missing_commit = (
+            ("0" if first_commit[0] != "0" else "1")
+            + ("0" if second_commit[1] != "0" else "1")
+            + ("0" if third_commit[2] != "0" else "1")
+            + first_commit[3:]
+        )
+        self.assertFalse(repo.has_commit(missing_commit))
+
+    def test_pull_dirty(self) -> None:
+        server_repo = self.make_remote_repo()
+        self.write(Path("config.yaml"), self.config1)
+        local_repo = self.make_local_repo()
+        with self.assertRaisesRegex(
+            InvalidRepository,
+            r"git working directory is dirty: please commit changes"
+            r" before pulling from debusine",
+        ):
+            local_repo.pull(server_repo, self.logger)
+
+    def test_pull(self) -> None:
+        commit = "0" * 40
+        server_repo = self.make_remote_repo()
+        server_repo.manifest.collection.data["git_commit"] = commit
+        self.write(Path("MANIFEST"), self.manifest(data={"git_commit": commit}))
+        self.commit()
+        local_repo = self.make_local_repo()
+        with self.assertNoLogs(self.logger.name):
+            local_repo.pull(server_repo, self.logger)

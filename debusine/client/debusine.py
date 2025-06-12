@@ -66,6 +66,7 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
     TaskConfigurationCollectionContents,
+    TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -75,7 +76,10 @@ from debusine.client.models import (
 )
 
 if TYPE_CHECKING:
-    from debusine.client.task_configuration import TaskConfigurationRepository
+    from debusine.client.task_configuration import (
+        LocalTaskConfigurationRepository,
+        RemoteTaskConfigurationRepository,
+    )
     from debusine.tasks.models import LookupMultiple, LookupSingle, OutputData
 
 
@@ -836,19 +840,46 @@ class Debusine:
 
     def fetch_task_configuration_collection(
         self, *, workspace: str, name: str
-    ) -> "TaskConfigurationRepository":
+    ) -> "RemoteTaskConfigurationRepository":
         """Fetch a task configuration collection."""
         from debusine.client.task_configuration import (
-            TaskConfigurationRepository,
+            Manifest,
+            RemoteTaskConfigurationRepository,
         )
 
         response = self._debusine_http_client.get(
             f"/task-configuration/{workspace}/{name}/",
             TaskConfigurationCollectionContents,
         )
-        repository = TaskConfigurationRepository.from_items(response.items)
-        # TODO: annotate the repository with collection information
-        return repository
+        manifest = Manifest(workspace=workspace, collection=response.collection)
+        return RemoteTaskConfigurationRepository.from_items(
+            manifest, response.items
+        )
+
+    def push_task_configuration_collection(
+        self,
+        *,
+        repo: "LocalTaskConfigurationRepository",
+        dry_run: bool,
+    ) -> TaskConfigurationCollectionUpdateResults:
+        """Replace the contents of a task configuration collection on server."""
+        from debusine.client.task_configuration import InvalidRepository
+
+        if repo.manifest is None:
+            raise InvalidRepository("repository has no manifest")
+
+        data = {
+            "collection": repo.manifest.collection.dict(),
+            "items": [i.item.dict() for i in repo.entries.values()],
+            "dry_run": dry_run,
+        }
+
+        return self._debusine_http_client.post(
+            f"/task-configuration/{repo.manifest.workspace}"
+            f"/{repo.manifest.collection.name}/",
+            data=data,
+            expected_class=TaskConfigurationCollectionUpdateResults,
+        )
 
     def _log_tenacity_exception(
         self, retry_state: tenacity.RetryCallState

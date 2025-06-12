@@ -460,6 +460,15 @@ class TaskConfigurationCollectionContents(StrictBaseModel):
     items: list[DebusineTaskConfiguration]
 
 
+class TaskConfigurationCollectionUpdateResults(StrictBaseModel):
+    """Results of a task configuration collection update."""
+
+    added: int
+    updated: int
+    removed: int
+    unchanged: int
+
+
 def model_to_json_serializable_dict(
     model: pydantic.BaseModel, exclude_unset: bool = False
 ) -> dict[Any, Any]:

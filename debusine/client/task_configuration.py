@@ -11,6 +11,8 @@
 
 import logging
 import os
+import shutil
+import subprocess
 from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import NamedTuple, Self, TypeAlias
@@ -134,6 +136,18 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         for item in self.iter_path(self.root):
             self.add(item.item, path=item.path)
 
+    def is_dirty(self) -> bool:
+        """Check if the git repository is dirty."""
+        return False
+
+    def git_commit(self) -> str | None:
+        """Return the hash of the current git commit."""
+        return None
+
+    def has_commit(self, commit: str) -> bool:  # noqa: U100
+        """Check if the given commit hash is in our history."""
+        return False
+
     def add(self, item: DebusineTaskConfiguration, path: Path) -> None:
         """Add an item to the repository."""
         self.entries[TaskConfigKey.from_item(item)] = ItemAndPath(
@@ -174,7 +188,11 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
     def _merge_manifest(self, manifest: Manifest) -> None:
         if self.manifest is None:
             self.manifest = manifest.copy()
-        elif self.manifest != manifest:
+        elif (
+            self.manifest.workspace != manifest.workspace
+            or self.manifest.collection.id != manifest.collection.id
+            or self.manifest.collection.name != manifest.collection.name
+        ):
             raise InvalidRepository(
                 "repo to pull refers to collection"
                 f" {manifest.workspace}/{manifest.collection.name}"
@@ -183,8 +201,10 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
                 f" {self.manifest.workspace}/{self.manifest.collection.name}"
                 f" ({self.manifest.collection.id})"
             )
+        else:
+            self.manifest.collection.data = manifest.collection.data.copy()
 
-    def pull(
+    def _pull(
         self,
         repo: RemoteTaskConfigurationRepository,
         logger: logging.Logger,
@@ -249,6 +269,22 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
             added=added, updated=updated, deleted=deleted, unchanged=unchanged
         )
 
+    def pull(
+        self,
+        repo: RemoteTaskConfigurationRepository,
+        logger: logging.Logger,
+    ) -> PullStats:
+        """
+        Pull changes from another repository.
+
+        :param repo: repository to pull from
+        :param logger: logger to use to give user feedback about what changed
+        :param preserve_deleted: if True, items deleted in repo will be
+               preserved in self; if False, items deleted in repo will be
+               deleted in self.
+        """
+        return self._pull(repo, logger, preserve_deleted=True)
+
     @classmethod
     def iter_path(cls, root: Path) -> Generator[ItemAndPath, None, None]:
         """Generate DebusineTaskConfiguration items for all files in a path."""
@@ -287,3 +323,91 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         except Exception as exc:
             exc.add_note(f"manifest: {path}")
             raise
+
+    @classmethod
+    def from_path(cls, root: Path) -> "LocalTaskConfigurationRepository":
+        """Instantiate a local repository from a path."""
+        if GitTaskConfigurationRepository.is_git(root):
+            return GitTaskConfigurationRepository(root)
+        else:
+            return LocalTaskConfigurationRepository(root)
+
+
+class GitTaskConfigurationRepository(LocalTaskConfigurationRepository):
+    """LocalTaskConfigurationRepository which is a git repository."""
+
+    def git(
+        self, args: list[str], check: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        """Run a git command in the repository and return its output."""
+        cmd = ["git", "-C", self.root.as_posix()] + args
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if check and res.returncode != 0:
+            try:
+                res.check_returncode()
+            except Exception as e:
+                e.add_note("stderr:\n" + res.stderr)
+                raise
+        return res
+
+    def is_dirty(self) -> bool:
+        """Check if the git repository is dirty."""
+        res = self.git(["status", "--porcelain"], check=True)
+        for line in res.stdout.splitlines():
+            if line.endswith("/"):
+                return True
+            elif line.endswith((".yaml", ".yml")):
+                return True
+            elif line[3:] == "MANIFEST":
+                return True
+        return False
+
+    def git_commit(self) -> str | None:
+        """Return the hash of the current git commit."""
+        res = self.git(["rev-parse", "HEAD"], check=False)
+        if res.returncode == 0:
+            return res.stdout.strip()
+        # rev-parse may fail if the git repo has just been initialized
+        return None
+
+    def has_commit(self, commit: str) -> bool:
+        """Check if the given commit hash is in our history."""
+        res = self.git(
+            ["merge-base", "--is-ancestor", commit, "HEAD"], check=False
+        )
+        if res.returncode == 0:
+            return True
+        return False
+
+    def pull(
+        self,
+        repo: RemoteTaskConfigurationRepository,
+        logger: logging.Logger,
+    ) -> PullStats:
+        """
+        Pull changes from another repository.
+
+        :param repo: repository to pull from
+        :param logger: logger to use to give user feedback about what changed
+        """
+        if self.is_dirty():
+            raise InvalidRepository(
+                "git working directory is dirty: please commit changes"
+                " before pulling from debusine"
+            )
+
+        return self._pull(repo, logger, preserve_deleted=False)
+
+    @classmethod
+    def is_git(cls, path: Path) -> bool:
+        """
+        Check if the given path contains a git repository.
+
+        If git is not installed, it returns False.
+        """
+        if (git := shutil.which("git")) is None:
+            return False
+        res = subprocess.run(
+            [git, "-C", path.as_posix(), "rev-parse"], capture_output=True
+        )
+        return res.returncode == 0
