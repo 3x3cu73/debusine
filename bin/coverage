@@ -218,7 +218,17 @@ class Unittest(Runner):
             cmd.append("--failfast")
         for pattern in self.options.patterns:
             cmd += ["-k", pattern]
-        cmd += [target.modname for target in self.targets]
+
+        # When passing a module name to unittest discover, it will actually
+        # load all tests contained in its directory. Work around this by
+        # injecting a -k argument, if none has been specified, that then limits
+        # the runner to tests in that module
+        assert len(self.targets) == 1
+        target = self.targets[0]
+        if target.relpath.is_file() and not self.options.patterns:
+            cmd += ["-k", target.modname]
+        cmd += ["-s", target.modname]
+
         return cmd
 
 
