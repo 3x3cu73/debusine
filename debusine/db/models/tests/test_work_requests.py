@@ -513,8 +513,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -585,8 +584,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -791,10 +789,9 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.expired(timezone.now()), []
         )
 
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
-            workspace.default_expiration_delay = timedelta(days=2)
-            workspace.save()
+        workspace = self.playground.create_workspace(
+            name="test", default_expiration_delay=timedelta(days=2)
+        )
         wr.workspace = workspace
         wr.created_at = timezone.now() - timedelta(days=3)
         wr.expiration_delay = None
@@ -1512,13 +1509,12 @@ class WorkRequestTests(TestCase):
             wr.retry()
 
         # Create the looked up artifact
-        with context.disable_permission_checks():
-            tarball, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(
-                    codename="bookworm", architecture="amd64"
-                ),
-            )
+        tarball, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(
+                codename="bookworm", architecture="amd64"
+            ),
+        )
         collection.manager.add_artifact(tarball, user=self.scenario.user)
 
         self.assertTrue(wr.verify_retry())
@@ -2323,10 +2319,9 @@ class WorkRequestTests(TestCase):
         wr.expiration_delay = timedelta(days=0)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
 
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
-        workspace.default_expiration_delay = timedelta(days=2)
-        wr.workspace = workspace
+        wr.workspace = self.playground.create_workspace(
+            name="test", default_expiration_delay=timedelta(days=2)
+        )
 
         wr.expiration_delay = timedelta(days=1)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
@@ -3808,7 +3803,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_update_collection_with_artifacts(self) -> None:
         """Update collection with artifacts on task completion."""
         wr = WorkRequest.objects.create(
@@ -3914,7 +3908,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(item.artifact, a_added)
         self.assertEqual(item.data, {"name": "actiontest2", "type": "rebuild"})
 
-    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
         """Without name_template, variables are passed through."""
         wr = WorkRequest.objects.create(
@@ -3953,7 +3946,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertIsNotNone(item.artifact, tarball)
 
-    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_constraint_violation(
         self,
     ) -> None:
@@ -4013,7 +4005,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_invalid_variables(self) -> None:
         """A failure to expand variables is an error."""
         wr = WorkRequest.objects.create(
@@ -4053,8 +4044,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        with context.disable_permission_checks():
-            different_workspace = self.playground.create_workspace(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -4189,8 +4179,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        with context.disable_permission_checks():
-            different_workspace = self.playground.create_workspace(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,

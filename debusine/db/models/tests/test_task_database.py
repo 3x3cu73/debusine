@@ -34,7 +34,6 @@ class TaskDatabaseTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -86,7 +85,6 @@ class TaskDatabaseTests(TestCase):
         ):
             task_db.lookup_single_artifact("debian/match:codename=bookworm")
 
-    @context.disable_permission_checks()
     def test_lookup_multiple_artifacts(self) -> None:
         """Look up multiple artifacts."""
         collection = self.playground.create_collection(
@@ -144,7 +142,6 @@ class TaskDatabaseTests(TestCase):
                 LookupMultiple.parse_obj({"collection": "debian"})
             )
 
-    @context.disable_permission_checks()
     def test_find_related_artifacts(self) -> None:
         """Find artifacts via relations."""
         upload_artifacts = self.playground.create_upload_artifacts(

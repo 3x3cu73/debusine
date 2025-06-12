@@ -544,14 +544,13 @@ class ScopeRoleTests(TestCase):
     group2: ClassVar[Group]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope(name="Scope1")
         cls.scope2 = cls.playground.get_or_create_scope(name="Scope2")
-        cls.group1 = Group.objects.create(name="Group1", scope=cls.scope1)
-        cls.group2 = Group.objects.create(name="Group2", scope=cls.scope2)
+        cls.group1 = cls.playground.create_group("Group1", scope=cls.scope1)
+        cls.group2 = cls.playground.create_group("Group2", scope=cls.scope2)
 
     def test_str(self) -> None:
         """Test stringification."""

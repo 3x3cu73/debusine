@@ -224,8 +224,7 @@ class CollectionTests(TestCase):
                 name=name, category=category, workspace=self.scenario.workspace
             )
 
-        with context.disable_permission_checks():
-            other_workspace = self.playground.create_workspace(name="other")
+        other_workspace = self.playground.create_workspace(name="other")
         Collection.objects.create(
             name=name, category=category, workspace=other_workspace
         )
@@ -270,7 +269,6 @@ class CollectionTests(TestCase):
         )
         self.assertEqual(type(collection.manager), DebianSuiteManager)
 
-    @context.disable_permission_checks()
     def test_child_items_artifacts_collections(self) -> None:
         """Child items returns expected CollectionItems, artifacts, etc."""
         collection_parent_1 = Collection.objects.create(
@@ -402,15 +400,14 @@ class CollectionItemManagerTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        with context.disable_permission_checks():
-            cls.user = cls.playground.create_user(username="John")
-            cls.workspace = cls.playground.create_workspace(name="System")
-            cls.collection = Collection.objects.create(
-                name="Name",
-                category=CollectionCategory.ENVIRONMENTS,
-                workspace=cls.workspace,
-            )
-            cls.workflow = cls.playground.create_work_request(task_name="noop")
+        cls.user = cls.playground.create_user(username="John")
+        cls.workspace = cls.playground.create_workspace(name="System")
+        cls.collection = Collection.objects.create(
+            name="Name",
+            category=CollectionCategory.ENVIRONMENTS,
+            workspace=cls.workspace,
+        )
+        cls.workflow = cls.playground.create_work_request(task_name="noop")
 
     def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""
@@ -488,7 +485,6 @@ class CollectionItemManagerTests(TestCase):
                 created_by_workflow=self.workflow,
             )
 
-    @context.disable_permission_checks()
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
@@ -547,7 +543,6 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.created_by_user, self.user)
         self.assertEqual(collection_item.created_by_workflow, self.workflow)
 
-    @context.disable_permission_checks()
     def test_drop_full_history(self) -> None:
         """Verify drop_full_history method."""
         data = {"a": "b"}
@@ -599,7 +594,6 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
-    @context.disable_permission_checks()
     def test_drop_full_history_no_retention_period(self) -> None:
         """Verify drop_full_history method without retention_period."""
         data = {"a": "b"}
@@ -648,7 +642,6 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
-    @context.disable_permission_checks()
     def test_drop_metadata(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
@@ -701,7 +694,6 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep)
 
-    @context.disable_permission_checks()
     def test_drop_metadata_no_retention_period(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
@@ -818,10 +810,9 @@ class CollectionItemTests(TestCase):
             category=CollectionCategory.TEST,
             workspace=self.workspace,
         )
-        with context.disable_permission_checks():
-            self.user = get_user_model().objects.create_user(
-                username="John", email="john@example.org"
-            )
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
 
     def test_artifact_collection_item_same_name(self) -> None:
         """Two CollectionItem: same name, category different child_type."""
@@ -1074,7 +1065,6 @@ class CollectionItemTests(TestCase):
                 created_by_user=self.user,
             )
 
-    @context.disable_permission_checks()
     def test_debian_environments_no_more_than_one_codename_architecture(
         self,
     ) -> None:

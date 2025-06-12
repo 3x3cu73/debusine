@@ -316,8 +316,7 @@ class TestThread(TestContextBase, TransactionTestCase):
     def setUp(self) -> None:
         """Set up common test data."""
         super().setUp()
-        with context.disable_permission_checks():
-            self.worker_token = self.playground.create_worker_token()
+        self.worker_token = self.playground.create_worker_token()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -340,13 +339,12 @@ class TestThread(TestContextBase, TransactionTestCase):
 
     def test_visibility_thread(self) -> None:
         """Check visibility with subthreads."""
-        with context.disable_permission_checks():
-            scope1 = self.playground.get_or_create_scope(name="scope1")
-            workspace1 = self.playground.create_workspace(
-                scope=scope1, name="test1", public=True
-            )
-            user1 = self.playground.create_user("test1")
-            token1 = self.playground.create_worker_token()
+        scope1 = self.playground.get_or_create_scope(name="scope1")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="test1", public=True
+        )
+        user1 = self.playground.create_user("test1")
+        token1 = self.playground.create_worker_token()
 
         self.assert_context_initial()
         context.set_scope(self.scenario.scope)
