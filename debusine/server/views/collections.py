@@ -214,7 +214,6 @@ class TaskConfigurationCollectionView(BaseAPIView):
         collection = self._get_collection(workspace, name)
         self.enforce(collection.workspace.can_edit_task_configuration)
         dry_run = request.data.pop("dry_run", False)
-        old_git_commit = request.data.pop("old_git_commit", None)
         serializer = TaskConfigurationCollectionContentsSerializer(
             data=request.data
         )
@@ -241,21 +240,6 @@ class TaskConfigurationCollectionView(BaseAPIView):
                 ),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Check git commit in collection data
-        if old_git_commit is not None:
-            old_git_commit = self._validate_git_commit(
-                old_git_commit, "old_git_commit"
-            )
-            if collection.data.get("git_commit") != old_git_commit:
-                raise DebusineAPIException(
-                    title="Old git commit mismatch",
-                    detail=(
-                        "The collection has been externally updated"
-                        " since the last push: please pull first"
-                    ),
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                )
 
         # Update git commit in collection data
         if (

@@ -489,57 +489,6 @@ class TaskConfigurationCollectionViewTests(TestCase):
         )
         self.assertEqual(self.get_items(), [old])
 
-    def test_post_old_git_commit_invalid_type(self) -> None:
-        self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, [self.scenario.user]
-        )
-        value: Any
-        for value in (False, 42, [], {}):
-            with self.subTest(value=value):
-                response = self.post(
-                    data={
-                        "collection": {
-                            "id": self.collection.pk,
-                            "name": self.collection.name,
-                            "data": self.collection.data,
-                        },
-                        "items": [],
-                        "dry_run": True,
-                        "old_git_commit": value,
-                    }
-                )
-                self.assertResponseProblem(
-                    response,
-                    "Invalid git commit",
-                    detail_pattern="old_git_commit is not a string",
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                )
-
-    def test_post_old_git_commit_invalid_string(self) -> None:
-        self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, [self.scenario.user]
-        )
-        for value in ("f00", "foo", "", "a" * 100):
-            with self.subTest(value=value):
-                response = self.post(
-                    data={
-                        "collection": {
-                            "id": self.collection.pk,
-                            "name": self.collection.name,
-                            "data": self.collection.data,
-                        },
-                        "items": [],
-                        "dry_run": True,
-                        "old_git_commit": value,
-                    }
-                )
-                self.assertResponseProblem(
-                    response,
-                    "Invalid git commit",
-                    detail_pattern="old_git_commit is malformed",
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                )
-
     def test_post_git_commit_invalid_type(self) -> None:
         self.playground.create_group_role(
             self.scenario.workspace, Workspace.Roles.OWNER, [self.scenario.user]
@@ -589,15 +538,16 @@ class TaskConfigurationCollectionViewTests(TestCase):
                     status_code=status.HTTP_400_BAD_REQUEST,
                 )
 
-    def test_post_old_git_commit_mismatch(self) -> None:
+    def test_post_valid_git_commit(self) -> None:
         self.playground.create_group_role(
             self.scenario.workspace, Workspace.Roles.OWNER, [self.scenario.user]
         )
+        commit = "bb07924dd93295740939e66db5a23777439c7c51"
         self.collection.data["git_commit"] = "0" * 40
         self.collection.save()
 
         data = self.collection.data.copy()
-        data["git_commit"] = "0" * 40
+        data["git_commit"] = commit
         response = self.post(
             data={
                 "collection": {
@@ -607,37 +557,6 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 },
                 "items": [],
                 "dry_run": True,
-                "old_git_commit": "1" * 40,
-            }
-        )
-        self.assertResponseProblem(
-            response,
-            "Old git commit mismatch",
-            detail_pattern="please pull first",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    def test_post_old_git_commit_matches(self) -> None:
-        self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, [self.scenario.user]
-        )
-        old_commit = "bb07924dd93295740939e66db5a23777439c7c51"
-        new_commit = "3c02930ae6b8d791f747e5908b2a00bafffa5258"
-        self.collection.data["git_commit"] = old_commit
-        self.collection.save()
-
-        data = self.collection.data.copy()
-        data["git_commit"] = new_commit
-        response = self.post(
-            data={
-                "collection": {
-                    "id": self.collection.pk,
-                    "name": self.collection.name,
-                    "data": data,
-                },
-                "items": [],
-                "dry_run": True,
-                "old_git_commit": old_commit,
             }
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -645,6 +564,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
             response.json(),
             {"added": 0, "removed": 0, "updated": 0, "unchanged": 0},
         )
+
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.data["git_commit"], commit)
 
     def test_diff_items(self) -> None:
         item1 = DebusineTaskConfiguration(

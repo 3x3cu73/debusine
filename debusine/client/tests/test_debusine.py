@@ -1722,6 +1722,36 @@ class DebusineTests(TestCase):
         self.assertEqual(result.removed, 3)
         self.assertEqual(result.updated, 4)
 
+    @responses.activate
+    def test_push_task_configuration_dry_run(self) -> None:
+        url = f"{self.debusine.api_url}/task-configuration/System/default/"
+        result = TaskConfigurationCollectionUpdateResults(
+            added=2, removed=3, updated=4, unchanged=5
+        )
+        responses.add(responses.POST, url, json=result.dict())
+        repo = LocalTaskConfigurationRepository(
+            self.create_temporary_directory()
+        )
+        repo.manifest = repo.Manifest(
+            workspace="System",
+            collection=TaskConfigurationCollection(
+                id=1, name="default", data={}
+            ),
+        )
+
+        self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=False
+        )
+        self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=True
+        )
+
+        responses.assert_call_count(url, 2)
+        assert responses.calls[0].request.body is not None
+        self.assertFalse(json.loads(responses.calls[0].request.body)["dry_run"])
+        assert responses.calls[1].request.body is not None
+        self.assertTrue(json.loads(responses.calls[1].request.body)["dry_run"])
+
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
     """

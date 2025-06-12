@@ -1292,7 +1292,7 @@ class Cli:
                 )
             workdir.mkdir(exist_ok=True)
 
-        local_repo = LocalTaskConfigurationRepository(workdir)
+        local_repo = LocalTaskConfigurationRepository.from_path(workdir)
 
         if workspace is None:
             manifest = local_repo.manifest
@@ -1320,8 +1320,35 @@ class Cli:
     ) -> None:
         if not LocalTaskConfigurationRepository.is_checkout(workdir):
             self._fail(f"{workdir} is not a repository")
-        local_repo = LocalTaskConfigurationRepository(workdir)
+        local_repo = LocalTaskConfigurationRepository.from_path(workdir)
         assert local_repo.manifest is not None
+
+        if local_repo.is_dirty():
+            self._fail(
+                f"{workdir} has uncommitted changes:"
+                " please commit them before pushing"
+            )
+
+        server_repo = debusine.fetch_task_configuration_collection(
+            workspace=local_repo.manifest.workspace,
+            name=local_repo.manifest.collection.name,
+        )
+
+        server_git_commit = server_repo.manifest.collection.data.get(
+            "git_commit"
+        )
+        if server_git_commit is not None:
+            if not local_repo.has_commit(server_git_commit):
+                self._fail(
+                    "server collection was pushed from commit"
+                    f" {server_git_commit} which is not known to {workdir}"
+                )
+                # TODO: add a --force
+
+        if (new_git_commit := local_repo.git_commit()) is not None:
+            local_repo.manifest.collection.data["git_commit"] = new_git_commit
+        else:
+            local_repo.manifest.collection.data.pop("git_commit", None)
 
         if dry_run:
             debusine._logger.info("Pushing data to server (dry run)...")

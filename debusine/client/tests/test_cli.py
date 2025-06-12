@@ -3309,8 +3309,8 @@ class CliSetupTests(BaseCliTests):
         )
 
 
-class CliTaskConfigPullTests(BaseCliTests):
-    """Tests for Cli task-config-pull."""
+class CliTaskConfigPullPushTests(BaseCliTests):
+    """Tests for Cli task-config-pull and -push."""
 
     config1: ClassVar[DebusineTaskConfiguration]
     config2: ClassVar[DebusineTaskConfiguration]
@@ -3337,12 +3337,18 @@ class CliTaskConfigPullTests(BaseCliTests):
         self.workdir = self.create_temporary_directory()
 
     def manifest(
-        self, workspace: str = "System", pk: int = 42, name: str = "default"
+        self,
+        workspace: str = "System",
+        pk: int = 42,
+        name: str = "default",
+        data: dict[str, Any] | None = None,
     ) -> RemoteTaskConfigurationRepository.Manifest:
         """Create a manifest."""
         return RemoteTaskConfigurationRepository.Manifest(
             workspace=workspace,
-            collection=TaskConfigurationCollection(id=pk, name=name, data={}),
+            collection=TaskConfigurationCollection(
+                id=pk, name=name, data=data or {}
+            ),
         )
 
     def make_remote_repo(
@@ -3632,12 +3638,15 @@ class CliTaskConfigPullTests(BaseCliTests):
         self.assertEqual(stdout, "")
 
     def test_push_repo(self) -> None:
+        server_repo = self.make_remote_repo()
         results = TaskConfigurationCollectionUpdateResults(
             added=1, updated=2, removed=3, unchanged=4
         )
+        fetch_method = Mock(return_value=server_repo)
         push_method = Mock(return_value=results)
         self.patch_build_debusine_object(
-            push_task_configuration_collection=push_method
+            fetch_task_configuration_collection=fetch_method,
+            push_task_configuration_collection=push_method,
         )
         self.write_file(Path("MANIFEST"), self.manifest().dict())
         self.write_file(Path("config.yaml"), self.config1.dict())
@@ -3665,12 +3674,15 @@ class CliTaskConfigPullTests(BaseCliTests):
         self.assertFalse(push_method.call_args.kwargs["dry_run"])
 
     def test_push_repo_dry_run(self) -> None:
+        server_repo = self.make_remote_repo()
         results = TaskConfigurationCollectionUpdateResults(
             added=1, updated=2, removed=3, unchanged=4
         )
+        fetch_method = Mock(return_value=server_repo)
         push_method = Mock(return_value=results)
         self.patch_build_debusine_object(
-            push_task_configuration_collection=push_method
+            fetch_task_configuration_collection=fetch_method,
+            push_task_configuration_collection=push_method,
         )
         self.write_file(Path("MANIFEST"), self.manifest().dict())
         self.write_file(Path("config.yaml"), self.config1.dict())
@@ -3701,3 +3713,146 @@ class CliTaskConfigPullTests(BaseCliTests):
             [x.item for x in repo.entries.values()], [self.config1]
         )
         self.assertTrue(push_method.call_args.kwargs["dry_run"])
+
+    def test_push_repo_dirty(self) -> None:
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        cli = self.create_cli(
+            ["task-config-push", "--workdir", self.workdir.as_posix()]
+        )
+        with mock.patch(
+            "debusine.client.task_configuration"
+            ".LocalTaskConfigurationRepository.is_dirty",
+            return_value=True,
+        ):
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=3
+            )
+        self.assertEqual(
+            stderr,
+            f"{self.workdir} has uncommitted changes:"
+            " please commit them before pushing\n",
+        )
+        self.assertEqual(stdout, "")
+
+    def test_push_git_no_commit_on_server(self) -> None:
+        local_commit = "0" * 40
+        server_repo = self.make_remote_repo()
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        results = TaskConfigurationCollectionUpdateResults(
+            added=1, updated=2, removed=3, unchanged=4
+        )
+        fetch_method = Mock(return_value=server_repo)
+        push_method = Mock(return_value=results)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method,
+            push_task_configuration_collection=push_method,
+        )
+        with mock.patch(
+            "debusine.client.task_configuration"
+            ".LocalTaskConfigurationRepository.git_commit",
+            return_value=local_commit,
+        ):
+            cli = self.create_cli(
+                [
+                    "task-config-push",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                ]
+            )
+            cli.execute()
+
+        repo = push_method.call_args.kwargs["repo"]
+        self.assertEqual(
+            repo.manifest, self.manifest(data={"git_commit": local_commit})
+        )
+
+    def test_push_git_does_not_have_previous_commit(self) -> None:
+        local_commit = "1" * 40
+        server_commit = "0" * 40
+        server_repo = self.make_remote_repo()
+        server_repo.manifest.collection.data["git_commit"] = server_commit
+
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        results = TaskConfigurationCollectionUpdateResults(
+            added=1, updated=2, removed=3, unchanged=4
+        )
+        fetch_method = Mock(return_value=server_repo)
+        push_method = Mock(return_value=results)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method,
+            push_task_configuration_collection=push_method,
+        )
+        with (
+            mock.patch(
+                "debusine.client.task_configuration"
+                ".LocalTaskConfigurationRepository.git_commit",
+                return_value=local_commit,
+            ),
+            mock.patch(
+                "debusine.client.task_configuration"
+                ".LocalTaskConfigurationRepository.has_commit",
+                return_value=False,
+            ),
+        ):
+            cli = self.create_cli(
+                [
+                    "task-config-push",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                ]
+            )
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=3
+            )
+
+        self.assertEqual(
+            stderr,
+            "server collection was pushed from commit"
+            f" {server_commit} which is not known to {self.workdir}\n",
+        )
+        self.assertEqual(stdout, "")
+
+        fetch_method.assert_called()
+        push_method.assert_not_called()
+
+    def test_push_git_has_previous_commit(self) -> None:
+        local_commit = "0" * 40
+        server_commit = "1" * 40
+        server_repo = self.make_remote_repo()
+        server_repo.manifest.collection.data["git_commit"] = server_commit
+
+        self.write_file(Path("MANIFEST"), self.manifest().dict())
+        results = TaskConfigurationCollectionUpdateResults(
+            added=1, updated=2, removed=3, unchanged=4
+        )
+        fetch_method = Mock(return_value=server_repo)
+        push_method = Mock(return_value=results)
+        self.patch_build_debusine_object(
+            fetch_task_configuration_collection=fetch_method,
+            push_task_configuration_collection=push_method,
+        )
+        with (
+            mock.patch(
+                "debusine.client.task_configuration"
+                ".LocalTaskConfigurationRepository.git_commit",
+                return_value=local_commit,
+            ),
+            mock.patch(
+                "debusine.client.task_configuration"
+                ".LocalTaskConfigurationRepository.has_commit",
+                return_value=True,
+            ),
+        ):
+            cli = self.create_cli(
+                [
+                    "task-config-push",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                ]
+            )
+            cli.execute()
+
+        repo = push_method.call_args.kwargs["repo"]
+        self.assertEqual(
+            repo.manifest, self.manifest(data={"git_commit": local_commit})
+        )

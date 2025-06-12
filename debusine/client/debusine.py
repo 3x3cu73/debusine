@@ -857,7 +857,10 @@ class Debusine:
         )
 
     def push_task_configuration_collection(
-        self, *, repo: "LocalTaskConfigurationRepository", dry_run: bool
+        self,
+        *,
+        repo: "LocalTaskConfigurationRepository",
+        dry_run: bool,
     ) -> TaskConfigurationCollectionUpdateResults:
         """Replace the contents of a task configuration collection on server."""
         from debusine.client.task_configuration import InvalidRepository
@@ -865,14 +868,16 @@ class Debusine:
         if repo.manifest is None:
             raise InvalidRepository("repository has no manifest")
 
+        data = {
+            "collection": repo.manifest.collection.dict(),
+            "items": [i.item.dict() for i in repo.entries.values()],
+            "dry_run": dry_run,
+        }
+
         return self._debusine_http_client.post(
             f"/task-configuration/{repo.manifest.workspace}"
             f"/{repo.manifest.collection.name}/",
-            data={
-                "collection": repo.manifest.collection.dict(),
-                "items": [i.item.dict() for i in repo.entries.values()],
-                "dry_run": dry_run,
-            },
+            data=data,
             expected_class=TaskConfigurationCollectionUpdateResults,
         )
 
