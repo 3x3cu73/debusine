@@ -10,7 +10,7 @@
 """Template tag library to render Debusine UI elements."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from django import template
@@ -85,7 +85,7 @@ class WidgetNode(Node):
         return format_html(
             "<span data-role='debusine-widget-error'"
             " class='bg-danger text-white'>{ts} UTC: {message}</span>",
-            ts=datetime.utcnow().isoformat(),
+            ts=datetime.now(timezone.utc).isoformat(),
             message=user_message,
         )
 

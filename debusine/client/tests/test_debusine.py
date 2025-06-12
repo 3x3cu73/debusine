@@ -692,7 +692,7 @@ class DebusineTests(TestCase):
         workspace = "test"
         download_artifact_tar_gz_url = "https://example.com/path/"
         category = "Testing"
-        created_at = datetime.datetime.utcnow()
+        created_at = datetime.datetime.now(datetime.UTC)
         data: dict[str, Any] = {}
 
         get_artifact_response = create_artifact_response(
@@ -739,7 +739,7 @@ class DebusineTests(TestCase):
             id=2,
             workspace=workspace,
             category="Testing",
-            created_at=datetime.datetime.utcnow(),
+            created_at=datetime.datetime.now(datetime.UTC),
             data={},
             files_to_upload=list(files.keys()),
         )
@@ -1913,7 +1913,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         The file in last_completed_at existed and its contents is read.
         """
         command = "this-is-the-command"
-        last_completed_at = datetime.datetime.utcnow().isoformat()
+        last_completed_at = datetime.datetime.now(datetime.UTC).isoformat()
 
         last_completed_at_file = self.create_temporary_file(
             contents=json.dumps(
