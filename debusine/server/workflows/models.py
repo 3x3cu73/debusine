@@ -235,6 +235,10 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
         default_factory=empty_lookup_multiple
     )
 
+    qa_suite: LookupSingle | None = None
+    reference_qa_results: LookupSingle | None = None
+    update_qa_results: bool = False
+
     vendor: str
     codename: str
     backend: BackendType = BackendType.AUTO
@@ -251,6 +255,24 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
         default_factory=AutopkgtestFailOn
     )
     timeout: AutopkgtestTimeout | None = None
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_qa_results_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of regression-tracking options."""
+        if values.get("update_qa_results"):
+            if values.get("qa_suite") is None:
+                raise ValueError(
+                    '"qa_suite" is required if "update_qa_results" is set'
+                )
+            if values.get("reference_qa_results") is None:
+                raise ValueError(
+                    '"reference_qa_results" is required if '
+                    '"update_qa_results" is set'
+                )
+        return values
 
 
 class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
