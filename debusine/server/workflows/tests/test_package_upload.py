@@ -27,7 +27,6 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -129,7 +128,6 @@ class PackageUploadWorkflowTests(TestCase):
         ):
             w.validate_input()
 
-    @context.disable_permission_checks()
     def test_validate_input_source_package_vendor_codename_not_set(
         self,
     ) -> None:
@@ -197,8 +195,7 @@ class PackageUploadWorkflowTests(TestCase):
         -makesourcepackageupload
         -package_upload
         """
-        with context.disable_permission_checks():
-            source = self.create_source_package()
+        source = self.create_source_package()
 
         with patch.object(
             PackageUploadWorkflow,
@@ -332,8 +329,7 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_populate_package_uploads_binaries_only(self) -> None:
         """The workflow create children package uploads: binaries only."""
-        with context.disable_permission_checks():
-            (_, [binary]) = self.create_source_binary_artifacts()
+        _, [binary] = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -478,8 +474,7 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_debsign(self) -> None:
         """Upload signed artifacts."""
-        with context.disable_permission_checks():
-            source, [binary] = self.create_source_binary_artifacts()
+        source, [binary] = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -571,8 +566,7 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_externaldebsign(self) -> None:
         """Upload external signed artifacts."""
-        with context.disable_permission_checks():
-            source, [binary] = self.create_source_binary_artifacts()
+        source, [binary] = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -651,8 +645,7 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_delayed(self) -> None:
         """Upload to a delayed queue."""
-        with context.disable_permission_checks():
-            source = self.create_source_package()
+        source = self.create_source_package()
 
         wr = self.orchestrate(
             data={
@@ -679,10 +672,9 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        with context.disable_permission_checks():
-            source, binaries = self.create_source_binary_artifacts(
-                architectures=("amd64", "i386")
-            )
+        source, binaries = self.create_source_binary_artifacts(
+            architectures=("amd64", "i386")
+        )
         binaries_collection = binaries[0].parent_collections.earliest("id")
 
         # Force a predictable default ordering.
@@ -763,7 +755,6 @@ class PackageUploadWorkflowTests(TestCase):
             BaseDynamicTaskData(subject="hello"),
         )
 
-    @context.disable_permission_checks()
     def test_get_label(self) -> None:
         """Test get_label()."""
         source = self.create_source_package()

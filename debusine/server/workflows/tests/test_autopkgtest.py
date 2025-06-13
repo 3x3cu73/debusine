@@ -18,7 +18,6 @@ from debusine.artifacts.models import (
     DebusinePromise,
     TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
@@ -85,7 +84,6 @@ class AutopkgtestWorkflowTests(TestCase):
         )
         return artifact
 
-    @context.disable_permission_checks()
     def add_uploads(
         self, work_request: WorkRequest, architectures: Iterable[str]
     ) -> None:

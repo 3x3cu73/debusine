@@ -12,7 +12,6 @@ from collections.abc import Sequence
 from typing import Any, ClassVar
 
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import LintianWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
@@ -41,7 +40,6 @@ class LintianWorkflowTests(TestCase):
     source_artifact: ClassVar[Artifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
@@ -49,7 +47,6 @@ class LintianWorkflowTests(TestCase):
             name="hello"
         )
 
-    @context.disable_permission_checks()
     def create_lintian_workflow(
         self,
         *,
@@ -128,7 +125,6 @@ class LintianWorkflowTests(TestCase):
 
         return root
 
-    @context.disable_permission_checks()
     def create_binary_package(
         self, srcpkg_name: str, srcpkg_version: str, architecture: str
     ) -> Artifact:

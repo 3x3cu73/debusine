@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.scheduler import schedule
@@ -568,23 +567,22 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
         task_data["architectures"] specifies only one architecture.
         """
-        with context.disable_permission_checks():
-            architectures = ["amd64"]
+        architectures = ["amd64"]
 
-            binary_artifact = (
-                self.playground.create_minimal_binary_package_artifact(
-                    "hello", "1.0.0", "hello", "1.0.0", "amd64"
-                )
-            )
-            upload_artifact = self.playground.create_upload_artifacts(
-                src_name="coreutils", version="9.1"
-            ).upload
-            signing_artifact = self.create_signing_template_artifact("amd64")
-
+        binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
-                "hello2", "1.0.0", "hello2", "1.0.0", "i386"
+                "hello", "1.0.0", "hello", "1.0.0", "amd64"
             )
-            self.create_signing_template_artifact("i386")
+        )
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="coreutils", version="9.1"
+        ).upload
+        signing_artifact = self.create_signing_template_artifact("amd64")
+
+        self.playground.create_minimal_binary_package_artifact(
+            "hello2", "1.0.0", "hello2", "1.0.0", "i386"
+        )
+        self.create_signing_template_artifact("i386")
 
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(

@@ -17,7 +17,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     Collection,
     TaskDatabase,
@@ -158,10 +157,7 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_source_and_binary(self) -> None:
         """Test population with both source and binary artifacts."""
-        with context.disable_permission_checks():
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
+        source_artifact = self.playground.create_source_artifact(name="hello")
         target_suite = self.create_suite_collection("bookworm")
         architectures = ("amd64", "i386", "all")
 
@@ -211,10 +207,7 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_source_only(self) -> None:
         """Test population with only a source artifact."""
-        with context.disable_permission_checks():
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
+        source_artifact = self.playground.create_source_artifact(name="hello")
         target_suite = self.create_suite_collection("bookworm")
 
         root = self.orchestrate(
@@ -251,15 +244,14 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_package_build_logs(self) -> None:
         """Test population with binary artifacts and copying build logs."""
-        with context.disable_permission_checks():
-            source_workspace = self.playground.create_workspace(name="source")
-            self.playground.create_group_role(
-                source_workspace, Workspace.Roles.OWNER, users=[self.user]
-            )
-            target_workspace = self.playground.create_workspace(name="target")
-            self.playground.create_group_role(
-                target_workspace, Workspace.Roles.OWNER, users=[self.user]
-            )
+        source_workspace = self.playground.create_workspace(name="source")
+        self.playground.create_group_role(
+            source_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
+        target_workspace = self.playground.create_workspace(name="target")
+        self.playground.create_group_role(
+            target_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
         source_workspace.set_inheritance([target_workspace])
         target_suite = self.create_suite_collection(
             "bookworm", workspace=target_workspace
@@ -335,15 +327,14 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_package_task_history(self) -> None:
         """Test population with binary artifacts and copying build logs."""
-        with context.disable_permission_checks():
-            source_workspace = self.playground.create_workspace(name="source")
-            self.playground.create_group_role(
-                source_workspace, Workspace.Roles.OWNER, users=[self.user]
-            )
-            target_workspace = self.playground.create_workspace(name="target")
-            self.playground.create_group_role(
-                target_workspace, Workspace.Roles.OWNER, users=[self.user]
-            )
+        source_workspace = self.playground.create_workspace(name="source")
+        self.playground.create_group_role(
+            source_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
+        target_workspace = self.playground.create_workspace(name="target")
+        self.playground.create_group_role(
+            target_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
         source_workspace.set_inheritance([target_workspace])
         target_suite = self.create_suite_collection(
             "bookworm", workspace=target_workspace

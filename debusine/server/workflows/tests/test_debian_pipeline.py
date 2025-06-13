@@ -19,7 +19,6 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
@@ -48,7 +47,6 @@ class DebianPipelineWorkflowTests(TestCase):
     source_artifact: ClassVar[Artifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
@@ -184,20 +182,19 @@ class DebianPipelineWorkflowTests(TestCase):
         The user didn't specify "architectures", DebianPipelineWorkflow
         checks available architectures and "all" and use them.
         """
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "debian",
-                CollectionCategory.ENVIRONMENTS,
-                workspace=self.playground.get_default_workspace(),
+        collection = self.playground.create_collection(
+            "debian",
+            CollectionCategory.ENVIRONMENTS,
+            workspace=self.playground.get_default_workspace(),
+        )
+        for arch in ["amd64", "i386"]:
+            artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={"codename": "bookworm", "architecture": arch},
             )
-            for arch in ["amd64", "i386"]:
-                artifact, _ = self.playground.create_artifact(
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data={"codename": "bookworm", "architecture": arch},
-                )
-                collection.manager.add_artifact(
-                    artifact, user=self.playground.get_default_user()
-                )
+            collection.manager.add_artifact(
+                artifact, user=self.playground.get_default_user()
+            )
 
         workflow = self.orchestrate(
             extra_data={
