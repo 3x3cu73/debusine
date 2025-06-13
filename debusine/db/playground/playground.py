@@ -523,6 +523,7 @@ class Playground(ArtifactPlayground):
         workspace: Workspace | None = None,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
+        assign_contributor_role: bool = False,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -533,6 +534,8 @@ class Playground(ArtifactPlayground):
         :param result: if not None call mark_completed(result)
         :param expired: True to create an expired work request
           (created_at: 1 year ago, expiration_delay: 1 day)
+        :param assign_contributor_role: assign the ``CONTRIBUTOR`` role on
+          the workspace to the creator of the work request
         :param kwargs: use them when creating the WorkRequest model
         """
         # FileStore and Workspace are usually created by the migrations
@@ -573,6 +576,13 @@ class Playground(ArtifactPlayground):
         if created_at is not None:
             work_request.created_at = created_at
             work_request.save()
+
+        if assign_contributor_role:
+            self.create_group_role(
+                work_request.workspace,
+                Workspace.Roles.CONTRIBUTOR,
+                users=[work_request.created_by],
+            )
 
         if assign_new_worker:
             work_request.assign_worker(self.create_worker())

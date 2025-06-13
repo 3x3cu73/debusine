@@ -27,7 +27,6 @@ from django.db import connection, connections
 from django_pglocks import advisory_lock
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.context import context
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -643,12 +642,13 @@ class APTMirrorTests(TestCase):
                 temp_path,
             )
 
-    @context.disable_permission_checks()
     def test_add_source(self) -> None:
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -657,6 +657,7 @@ class APTMirrorTests(TestCase):
         )
         dsc_contents = (temp_path / "hello_1.0.dsc").read_bytes()
         tar_contents = (temp_path / "hello_1.0.tar.xz").read_bytes()
+        work_request.set_current()
         with self.patch_download(
             {
                 "hello=1.0": {
@@ -701,7 +702,6 @@ class APTMirrorTests(TestCase):
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "devel")
 
-    @context.disable_permission_checks()
     def test_update_sources(self) -> None:
         """`update_sources` executes a plan to update sources."""
         temp_path = self.create_temporary_directory()
@@ -709,7 +709,9 @@ class APTMirrorTests(TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -760,6 +762,7 @@ class APTMirrorTests(TestCase):
             remove=[source_package_artifacts[1]],
         )
 
+        work_request.set_current()
         with self.patch_download(
             {
                 "to-add=1.0": {
@@ -1028,12 +1031,13 @@ class APTMirrorTests(TestCase):
                 temp_path,
             )
 
-    @context.disable_permission_checks()
     def test_add_binary(self) -> None:
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1047,6 +1051,7 @@ class APTMirrorTests(TestCase):
             section="libs",
         )
         deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
+        work_request.set_current()
         with self.patch_download(
             {
                 "libhello1:amd64=1.0-1": {
@@ -1094,12 +1099,13 @@ class APTMirrorTests(TestCase):
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
 
-    @context.disable_permission_checks()
     def test_add_binary_renames(self) -> None:
         """`add_binary` renames downloaded binary packages if necessary."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1112,6 +1118,7 @@ class APTMirrorTests(TestCase):
             section="libs",
         )
         deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
+        work_request.set_current()
         with self.patch_download(
             {
                 "libhello1:amd64=1:1.0-1": {
@@ -1159,13 +1166,14 @@ class APTMirrorTests(TestCase):
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
 
-    @context.disable_permission_checks()
     def test_add_binary_relates_to_source(self) -> None:
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1193,6 +1201,7 @@ class APTMirrorTests(TestCase):
             section="libs",
         )
         deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
+        work_request.set_current()
         with self.patch_download(
             {
                 "libhello1:amd64=1.0-1": {
@@ -1216,7 +1225,6 @@ class APTMirrorTests(TestCase):
         self.assertEqual(relation.target, source_package_artifacts[0])
         self.assertEqual(relation.type, ArtifactRelation.Relations.BUILT_USING)
 
-    @context.disable_permission_checks()
     def test_add_binary_no_source_relation_if_may_reuse_versions(self) -> None:
         """`add_binary` doesn't add source relations if `may_reuse_versions`."""
         temp_path = self.create_temporary_directory()
@@ -1224,7 +1232,9 @@ class APTMirrorTests(TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1248,6 +1258,7 @@ class APTMirrorTests(TestCase):
             section="libs",
         )
         deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
+        work_request.set_current()
         with self.patch_download(
             {
                 "libhello1:amd64=1.0-1": {
@@ -1269,7 +1280,6 @@ class APTMirrorTests(TestCase):
         assert binary_item.artifact is not None
         self.assertFalse(binary_item.artifact.relations.exists())
 
-    @context.disable_permission_checks()
     def test_update_binaries(self) -> None:
         """`update_binaries` executes a plan to update binaries."""
         temp_path = self.create_temporary_directory()
@@ -1277,7 +1287,9 @@ class APTMirrorTests(TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1328,6 +1340,7 @@ class APTMirrorTests(TestCase):
             remove=[binary_package_artifacts[1]],
         )
 
+        work_request.set_current()
         with self.patch_download(
             {
                 "to-add:amd64=1.0": {
