@@ -531,7 +531,7 @@ class Command(DebusineBaseCommand):
             # them instead.
             .exclude(id__in=CollectionItem.objects.values("artifact"))
             .prefetch_related("fileinartifact_set")
-        )
+        ).order_by("id")
 
         # We don't delete artifacts that are the target of a relation, since
         # that might cause unexpected failures elsewhere.  However, it's
