@@ -22,7 +22,6 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
@@ -94,7 +93,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         )
         return ReverseDependenciesAutopkgtestWorkflow(wr)
 
-    @context.disable_permission_checks()
     def create_source_package(
         self,
         *,
@@ -127,7 +125,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             )
         return artifact
 
-    @context.disable_permission_checks()
     def create_binary_package(
         self,
         *,
@@ -248,10 +245,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
     def test_get_binary_names_binary_package(self) -> None:
         """Get binary names from a `debian:binary-package` artifact."""
         temp_dir = self.create_temporary_directory()
-        with context.disable_permission_checks():
-            binary_package = self.playground.create_artifact_from_local(
-                self.playground.create_binary_package(temp_dir, name="single")
-            )
+        binary_package = self.playground.create_artifact_from_local(
+            self.playground.create_binary_package(temp_dir, name="single")
+        )
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={"binary_artifacts": [binary_package.id]}
         )
@@ -269,16 +265,15 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             self.playground.write_deb_file(
                 path, source_name="hello", source_version="1.0"
             )
-        with context.disable_permission_checks():
-            binary_packages = self.playground.create_artifact_from_local(
-                BinaryPackages.create(
-                    srcpkg_name="hello",
-                    srcpkg_version="1.0",
-                    version="1.0",
-                    architecture="amd64",
-                    files=paths,
-                )
+        binary_packages = self.playground.create_artifact_from_local(
+            BinaryPackages.create(
+                srcpkg_name="hello",
+                srcpkg_version="1.0",
+                version="1.0",
+                architecture="amd64",
+                files=paths,
             )
+        )
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={"binary_artifacts": [binary_packages.id]}
         )
@@ -292,10 +287,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         self.write_changes_file(
             changes_path, [], binaries=["hello", "hello-dev"]
         )
-        with context.disable_permission_checks():
-            upload = self.playground.create_artifact_from_local(
-                Upload.create(changes_file=changes_path)
-            )
+        upload = self.playground.create_artifact_from_local(
+            Upload.create(changes_file=changes_path)
+        )
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={"binary_artifacts": [upload.id]}
         )
@@ -305,10 +299,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
     def test_get_binary_names_bad_artifact_category(self) -> None:
         """Cannot get binary names from a non-binary artifact category."""
         temp_dir = self.create_temporary_directory()
-        with context.disable_permission_checks():
-            source_package = self.playground.create_artifact_from_local(
-                self.playground.create_source_package(temp_dir)
-            )
+        source_package = self.playground.create_artifact_from_local(
+            self.playground.create_source_package(temp_dir)
+        )
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={"binary_artifacts": [source_package.id]}
         )
@@ -324,10 +317,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         self,
     ) -> None:
         """The source artifact must be a `debian:source-package`."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.TEST
-            )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
         workflow = self.create_rdep_autopkgtest_workflow(
             extra_task_data={"source_artifact": artifact.id}
         )

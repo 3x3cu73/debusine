@@ -18,7 +18,6 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.workflows import (
@@ -250,11 +249,8 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        with context.disable_permission_checks():
-            architectures = ["amd64"]
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
+        architectures = ["amd64"]
+        source_artifact = self.playground.create_source_artifact(name="hello")
 
         workflow = self.orchestrate(
             extra_data={
@@ -455,13 +451,10 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
-        with context.disable_permission_checks():
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            binary_artifact = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "amd64"
-            )
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": source_artifact.id,
@@ -498,55 +491,52 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_enable_reverse_dependencies_autopkgtest(self) -> None:
         """Populate can enable reverse_dependencies_autopkgtest."""
-        with context.disable_permission_checks():
-            architectures = ["amd64"]
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            sid = self.playground.create_collection(
-                name="sid", category=CollectionCategory.SUITE
-            )
-            assert isinstance(sid.manager, DebianSuiteManager)
-            dep_source_artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="depends",
-                    version="1",
-                    type="dpkg",
-                    dsc_fields={
-                        "Package": "depends",
-                        "Version": "1",
-                        "Testsuite": "autopkgtest",
-                    },
-                ),
-            )
-            sid.manager.add_source_package(
-                dep_source_artifact,
-                user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
-            )
-            dep_binary_artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data=DebianBinaryPackage(
-                    srcpkg_name="depends",
-                    srcpkg_version="1",
-                    deb_fields={
-                        "Package": "depends",
-                        "Version": "1",
-                        "Architecture": "all",
-                        "Depends": "hello",
-                    },
-                    deb_control_files=[],
-                ),
-            )
-            sid.manager.add_binary_package(
-                dep_binary_artifact,
-                user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
-                priority="optional",
-            )
+        architectures = ["amd64"]
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        assert isinstance(sid.manager, DebianSuiteManager)
+        dep_source_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="depends",
+                version="1",
+                type="dpkg",
+                dsc_fields={
+                    "Package": "depends",
+                    "Version": "1",
+                    "Testsuite": "autopkgtest",
+                },
+            ),
+        )
+        sid.manager.add_source_package(
+            dep_source_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+        )
+        dep_binary_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="depends",
+                srcpkg_version="1",
+                deb_fields={
+                    "Package": "depends",
+                    "Version": "1",
+                    "Architecture": "all",
+                    "Depends": "hello",
+                },
+                deb_control_files=[],
+            ),
+        )
+        sid.manager.add_binary_package(
+            dep_binary_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+            priority="optional",
+        )
 
         workflow = self.orchestrate(
             extra_data={
@@ -619,19 +609,16 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
-        with context.disable_permission_checks():
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            binary_artifact_amd = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "amd64"
-            )
-            binary_artifact_i386 = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "i386"
-            )
-            binary_artifact_arm64 = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "arm64"
-            )
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact_amd = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
+        binary_artifact_i386 = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "i386"
+        )
+        binary_artifact_arm64 = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "arm64"
+        )
 
         workflow = self.orchestrate(
             extra_data={
@@ -667,19 +654,16 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_architectures_deny(self) -> None:
         """Populate uses architectures and architectures_denylist."""
-        with context.disable_permission_checks():
-            source_artifact = self.playground.create_source_artifact(
-                name="hello"
-            )
-            binary_artifact_amd = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "amd64"
-            )
-            binary_artifact_i386 = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "i386"
-            )
-            binary_artifact_arm64 = self.create_binary_packages(
-                "hello", "hello", "1.0.0", "arm64"
-            )
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        binary_artifact_amd = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "amd64"
+        )
+        binary_artifact_i386 = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "i386"
+        )
+        binary_artifact_arm64 = self.create_binary_packages(
+            "hello", "hello", "1.0.0", "arm64"
+        )
 
         workflow = self.orchestrate(
             extra_data={

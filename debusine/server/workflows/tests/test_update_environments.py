@@ -18,7 +18,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     TaskDatabase,
     WorkRequest,
@@ -277,12 +276,11 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         collection = self.playground.create_collection(
             name="debian", category=CollectionCategory.ENVIRONMENTS
         )
-        with context.disable_permission_checks():
-            tarball, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"architecture": "amd64"},
-                work_request=child,
-            )
+        tarball, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={"architecture": "amd64"},
+            work_request=child,
+        )
 
         child.mark_completed(WorkRequest.Results.SUCCESS)
 
