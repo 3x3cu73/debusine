@@ -523,8 +523,7 @@ class Command(DebusineBaseCommand):
         to_delete = (
             Artifact.objects.filter(created_at__lt=one_day_ago)
             .annotate_complete()
-            .annotate_is_relation_target()
-            .filter(complete=False, is_relation_target=False)
+            .filter(complete=False)
             # TODO: Incomplete artifacts ending up as collection items is
             # most likely a bug, but at the moment it does happen
             # occasionally.  Exclude such cases and let expiry take care of
@@ -533,11 +532,9 @@ class Command(DebusineBaseCommand):
             .prefetch_related("fileinartifact_set")
         ).order_by("id")
 
-        # We don't delete artifacts that are the target of a relation, since
-        # that might cause unexpected failures elsewhere.  However, it's
-        # fine to delete incomplete artifacts that have relations targeting
-        # other artifacts.
-        ArtifactRelation.objects.filter(artifact__in=to_delete).delete()
+        ArtifactRelation.objects.filter(
+            Q(artifact__in=to_delete) | Q(target__in=to_delete)
+        ).delete()
 
         for artifact in to_delete:
             for file_in_artifact in artifact.fileinartifact_set.all():

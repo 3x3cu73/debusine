@@ -157,8 +157,11 @@ class VacuumStorageCommandTransactionTests(
         artifact_3.save()
         self.playground.create_artifact_relation(artifact_2, artifact_3)
 
-        # artifact_4 will not be deleted: target of an artifact relation
-        artifact_4, _ = self.create_incomplete_old_artifact()
+        # artifact_4 will be deleted: target of an artifact relation (this
+        # cannot happen normally any more:
+        # ArtifactRelationsView.perform_create forbids it)
+        artifact_4, file_upload_4 = self.create_incomplete_old_artifact()
+        file_upload_4_path = file_upload_4.absolute_file_path()
         self.playground.create_artifact_relation(artifact_3, artifact_4)
 
         # artifact_5 will not be deleted: in a collection
@@ -176,20 +179,22 @@ class VacuumStorageCommandTransactionTests(
 
         stdout, stderr, exitcode = call_command("vacuum_storage", verbosity=2)
 
-        # artifact_1 and its outbound relation are deleted
+        # artifact_1 and its outbound relation are deleted, as are
+        # artifact_4 and its inbound relation
         self.assertQuerySetEqual(
             Artifact.objects.all(),
-            {artifact_2, artifact_3, artifact_4, artifact_5},
+            {artifact_2, artifact_3, artifact_5},
             ordered=False,
         )
         self.assertQuerySetEqual(
             ArtifactRelation.objects.values_list("artifact", "target"),
-            [(artifact_2.id, artifact_3.id), (artifact_3.id, artifact_4.id)],
+            [(artifact_2.id, artifact_3.id)],
             ordered=False,
         )
 
         # There is no file (deleted as part of FileUpload.delete())
         self.assertFalse(file_upload_1_path.exists())
+        self.assertFalse(file_upload_4_path.exists())
 
         self.assertEqual(
             stdout,
@@ -197,6 +202,7 @@ class VacuumStorageCommandTransactionTests(
             "Checking empty directories\n"
             "Checking incomplete artifacts\n"
             f"Deleted incomplete artifact {artifact_1.id}\n"
+            f"Deleted incomplete artifact {artifact_4.id}\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"
             "Checking missing files from upload\n",
