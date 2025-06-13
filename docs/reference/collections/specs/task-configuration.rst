@@ -11,7 +11,11 @@ The collection is looked up via the ``task_configuration`` field in
 allowing to run workflows with different sets of configuration overrides.
 
 
-* Data: none
+* Data:
+
+  * ``git_commit`` (optional): git commit hash of the current collection. This
+    is stored when pushing from git using ``debusine-client task-config-push``,
+    and is removed when the collection is updated by other means.
 
 * Valid items:
 

@@ -251,6 +251,11 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         """Workspaces from which the user can create an experiment workspace."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
+    @permission_filter()
+    def can_edit_task_configuration(self, user: PermissionUser) -> Self:
+        """Workspaces in which the user can edit task configuration."""
+        return self.with_role(user, Workspace.Roles.OWNER)
+
     def get_for_context(self, name: str) -> "Workspace":
         """
         Query a workspace for setting into the current context.
@@ -593,6 +598,13 @@ class Workspace(models.Model):
     def can_create_experiment_workspace(self, user: PermissionUser) -> bool:
         """Check if the user can create an experiment workspace from this."""
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
+
+    @permission_check(
+        "{user} cannot edit task configuration in {resource}",
+    )
+    def can_edit_task_configuration(self, user: PermissionUser) -> bool:
+        """Check if the user can edit task configuration."""
+        return self.has_role(user, Workspace.Roles.OWNER)
 
     def has_role(self, user: PermissionUser, role: WorkspaceRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
