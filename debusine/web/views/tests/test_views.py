@@ -16,7 +16,6 @@ from django.contrib import messages
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.context import context
 from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
@@ -357,8 +356,7 @@ class LegacyRedirectTests(TestCase):
 
     def test_scope_reproduce_redirect_loop(self) -> None:
         """Reproduce a redirect loop."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact()
+        artifact, _ = self.playground.create_artifact()
 
         response = self.client.get(f"/api/1.0/artifact/{artifact.pk}")
         self.assertEqual(

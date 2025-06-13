@@ -17,7 +17,6 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.db.context import context
 from debusine.db.models import Collection, Scope, WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import (
@@ -43,7 +42,6 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
     collection: ClassVar[Collection]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
@@ -157,12 +155,9 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
     def test_name_duplicate(self) -> None:
         """Homonymous workspace in different scope does not trigger a dup."""
         scope = Scope.objects.create(name="tests")
-        with context.disable_permission_checks():
-            self.playground.create_workspace(
-                name="Public",
-                public=True,
-                scope=scope,
-            )
+        self.playground.create_workspace(
+            name="Public", public=True, scope=scope
+        )
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertResponseHTML(response)
 

@@ -123,7 +123,6 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     files_contents: ClassVar[dict[str, bytes]]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
@@ -332,8 +331,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_files_list(self) -> None:
         """View shows a list of files."""
+        work_request = self.playground.create_work_request(task_name="noop")
         with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(task_name="noop")
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
         response = self._get()
@@ -365,8 +364,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_singlefile(self) -> None:
         """View show the content of the only file in the artifact."""
-        with context.disable_permission_checks():
-            self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
+        self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         response = self._get()
         tree = self.assertResponseHTML(response)
         file_button = self.assertHasElement(
@@ -392,8 +390,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact([])
+        artifact, _ = self.playground.create_artifact([])
         response = self._get(artifact.id)
         tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
@@ -421,11 +418,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_fwd_relations(self) -> None:
         """View shows a list of forward relations."""
-        with context.disable_permission_checks():
-            other_artifact = self.playground.create_build_log_artifact()
-            self.playground.create_artifact_relation(
-                self.artifact, other_artifact
-            )
+        other_artifact = self.playground.create_build_log_artifact()
+        self.playground.create_artifact_relation(self.artifact, other_artifact)
         response = self._get()
         tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
@@ -442,16 +436,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_rev_relations(self) -> None:
         """View shows a list of reverse relations."""
-        with context.disable_permission_checks():
-            other_artifact = self.playground.create_build_log_artifact()
-            self.playground.create_artifact_relation(
-                other_artifact, self.artifact
-            )
-            self.playground.create_artifact_relation(
-                other_artifact,
-                self.artifact,
-                relation_type=ArtifactRelation.Relations.EXTENDS,
-            )
+        other_artifact = self.playground.create_build_log_artifact()
+        self.playground.create_artifact_relation(other_artifact, self.artifact)
+        self.playground.create_artifact_relation(
+            other_artifact,
+            self.artifact,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
         response = self._get()
         tree = self.assertResponseHTML(response)
         self.assertRelations(tree, self.artifact)
@@ -485,11 +476,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_source_with_work_request(self) -> None:
         """Check UI shortcuts for artifact with a work request."""
-        with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(task_name="noop")
-            artifact = self.playground.create_source_artifact()
-            artifact.created_by_work_request = work_request
-            artifact.save()
+        work_request = self.playground.create_work_request(task_name="noop")
+        artifact = self.playground.create_source_artifact(
+            work_request=work_request
+        )
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -501,8 +491,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_build_log_artifact()
+        artifact = self.playground.create_build_log_artifact()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -514,11 +503,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log_with_work_request(self) -> None:
         """Check UI shortcuts for build logs part of a work request."""
-        with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(task_name="noop")
-            artifact = self.playground.create_build_log_artifact(
-                work_request=work_request
-            )
+        work_request = self.playground.create_work_request(task_name="noop")
+        artifact = self.playground.create_build_log_artifact(
+            work_request=work_request
+        )
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -530,13 +518,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_related_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
+        work_request = self.playground.create_work_request(task_name="noop")
         with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(task_name="noop")
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
-            build_log = self.playground.create_build_log_artifact(
-                work_request=work_request
-            )
+        build_log = self.playground.create_build_log_artifact(
+            work_request=work_request
+        )
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -549,17 +537,15 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_multiple_build_log(self) -> None:
         """Check UI shortcuts for a work request with multiple build logs."""
+        work_request = self.playground.create_work_request(task_name="noop")
         with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(task_name="noop")
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
-            # This can happen if the work request is retried.
-            build_logs = [
-                self.playground.create_build_log_artifact(
-                    work_request=work_request
-                )
-                for _ in range(2)
-            ]
+        # This can happen if the work request is retried.
+        build_logs = [
+            self.playground.create_build_log_artifact(work_request=work_request)
+            for _ in range(2)
+        ]
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -623,10 +609,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
     def test_origin_work_request_no_workflow(self) -> None:
+        work_request = self.playground.create_work_request(
+            task_name="noop", assign_new_worker=True
+        )
         with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(
-                task_name="noop", assign_new_worker=True
-            )
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
 
@@ -679,12 +665,12 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.assertHasElement(tree, "//table[@id='workflow-table']")
 
     def test_origin_work_request_workflow(self) -> None:
-        with context.disable_permission_checks():
-            workflow = self.playground.create_workflow()
+        workflow = self.playground.create_workflow()
 
-            work_request = self.playground.create_work_request(
-                task_name="noop", assign_new_worker=True, parent=workflow
-            )
+        work_request = self.playground.create_work_request(
+            task_name="noop", assign_new_worker=True, parent=workflow
+        )
+        with context.disable_permission_checks():
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
 
@@ -908,7 +894,6 @@ class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
     file: ClassVar[FileInArtifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
@@ -999,7 +984,6 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     tree_files_contents: ClassVar[dict[str, bytes]]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
@@ -1382,7 +1366,6 @@ class DownloadPathViewAuthTests(TestCase):
     artifact: ClassVar[Artifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()

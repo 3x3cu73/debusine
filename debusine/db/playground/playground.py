@@ -918,6 +918,7 @@ class Playground(ArtifactPlayground):
         version: str = "1.0-1",
         architectures: set[str] | None = None,
         workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
         created_by: User | None = None,
         create_files: bool = False,
     ) -> Artifact:
@@ -934,6 +935,7 @@ class Playground(ArtifactPlayground):
             return self.create_artifact_from_local(
                 source_package,
                 workspace=workspace,
+                work_request=work_request,
                 created_by=created_by,
                 create_files=create_files,
             )

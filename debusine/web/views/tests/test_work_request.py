@@ -76,7 +76,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     INTERNAL_COLLECTION_ID = "internal-collection"
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common objects."""
         super().setUpTestData()
@@ -165,10 +164,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact()
-            artifact.created_by_work_request = self.work_request
-            artifact.save()
+        artifact, _ = self.playground.create_artifact(
+            work_request=self.work_request
+        )
 
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
@@ -490,7 +488,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(errors.li[0], "One error")
         self.assertTextContentEqual(errors.li[1], "Another error")
 
-    @context.disable_permission_checks()
     def make_work_request_lintian(self, work_request: WorkRequest) -> None:
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"

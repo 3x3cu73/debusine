@@ -459,7 +459,6 @@ class ArtifactFormTests(TestCase):
 
         self.assertEqual(instance.created_by, self.user)
 
-    @context.disable_permission_checks()
     def test_form_save_commit(self) -> None:
         """Form save(commit=True) set created_by and saves into the DB."""
         category = self.artifact_category
@@ -486,7 +485,8 @@ class ArtifactFormTests(TestCase):
 
         self.assertTrue(form.is_valid())
 
-        artifact = form.save(commit=True)
+        with context.disable_permission_checks():
+            artifact = form.save(commit=True)
 
         self.assertEqual(Artifact.objects.get(id=artifact.id), artifact)
 
@@ -728,10 +728,9 @@ class WorkspaceChoiceFieldTests(TestCase):
         default_workspace.public = False
         default_workspace.save()
 
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(
-                name="It is public", public=True
-            )
+        workspace = self.playground.create_workspace(
+            name="It is public", public=True
+        )
 
         workspace_choice_field = WorkspaceChoiceField(user=None)
 
