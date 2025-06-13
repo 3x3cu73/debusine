@@ -28,7 +28,6 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -63,7 +62,6 @@ class ArtifactViewTests(TestCase):
     workspace: ClassVar[Workspace]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -538,13 +536,10 @@ class ArtifactViewTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_do_not_reuse_invisible_files(self) -> None:
         """Files not in this workspace must be reuploaded."""
-        with context.disable_permission_checks():
-            other_workspace = self.playground.create_workspace(name="other")
-            other_artifact, other_files_contents = (
-                self.playground.create_artifact(
-                    paths=["foo"], workspace=other_workspace, create_files=True
-                )
-            )
+        other_workspace = self.playground.create_workspace(name="other")
+        other_artifact, other_files_contents = self.playground.create_artifact(
+            paths=["foo"], workspace=other_workspace, create_files=True
+        )
         artifact_serialized = {
             "workspace": self.default_workspace_name,
             "category": ArtifactCategory.TEST,
@@ -579,10 +574,9 @@ class ArtifactViewTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_reuse_visible_files(self) -> None:
         """Files in this workspace do not need to be reuploaded."""
-        with context.disable_permission_checks():
-            artifact, files_contents = self.playground.create_artifact(
-                paths=["foo"], workspace=self.workspace, create_files=True
-            )
+        artifact, files_contents = self.playground.create_artifact(
+            paths=["foo"], workspace=self.workspace, create_files=True
+        )
         artifact_serialized = {
             "workspace": self.default_workspace_name,
             "category": ArtifactCategory.TEST,
@@ -748,17 +742,16 @@ class ArtifactViewTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_get_information(self) -> None:
         """Get information for the artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact()
-            token_key = self.scenario.user_token.key
+        artifact, _ = self.playground.create_artifact()
+        token_key = self.scenario.user_token.key
 
-            # Add a file (without "uploading" it) to test that files_to_upload
-            # returns it.
-            fileobj = self.playground.create_file()
-            path_in_artifact = "README.txt"
-            FileInArtifact.objects.create(
-                artifact=artifact, file=fileobj, path=path_in_artifact
-            )
+        # Add a file (without "uploading" it) to test that files_to_upload
+        # returns it.
+        fileobj = self.playground.create_file()
+        path_in_artifact = "README.txt"
+        FileInArtifact.objects.create(
+            artifact=artifact, file=fileobj, path=path_in_artifact
+        )
 
         hostname = "example.com"
         response = self.client.get(
@@ -901,12 +894,9 @@ class UploadFileViewTests(TestCase):
         self.file_hash = self.hash_data(self.file_contents)
 
         self.file = self.playground.create_file(self.file_contents)
-        with context.disable_permission_checks():
-            self.file_in_artifact = FileInArtifact.objects.create(
-                artifact=self.artifact,
-                path=self.path_in_artifact,
-                file=self.file,
-            )
+        self.file_in_artifact = FileInArtifact.objects.create(
+            artifact=self.artifact, path=self.path_in_artifact, file=self.file
+        )
 
     def tearDown(self) -> None:
         """If FileUpload for the file exist: delete it."""
@@ -1710,13 +1700,8 @@ class ArtifactRelationsViewTests(TestCase):
     def setUp(self) -> None:
         """Initialize object."""
         super().setUp()
-        with context.disable_permission_checks():
-            self.artifact = Artifact.objects.create(
-                category="test", workspace=self.scenario.workspace
-            )
-            self.artifact_target = Artifact.objects.create(
-                category="test", workspace=self.scenario.workspace
-            )
+        self.artifact, _ = self.playground.create_artifact()
+        self.artifact_target, _ = self.playground.create_artifact()
         self.client = APIClient()
 
     @staticmethod
@@ -1886,31 +1871,27 @@ class ArtifactRelationsViewTests(TestCase):
 
     def create_relations(self) -> None:
         """Create two relations to be used in the tests."""
-        ArtifactRelation.objects.create(
+        self.playground.create_artifact_relation(
             artifact=self.artifact,
             target=self.artifact_target,
-            type=ArtifactRelation.Relations.BUILT_USING,
+            relation_type=ArtifactRelation.Relations.BUILT_USING,
         )
-        ArtifactRelation.objects.create(
+        self.playground.create_artifact_relation(
             artifact=self.artifact,
             target=self.artifact_target,
-            type=ArtifactRelation.Relations.RELATES_TO,
+            relation_type=ArtifactRelation.Relations.RELATES_TO,
         )
 
     def test_get_200_target_artifact_relations(self) -> None:
         """Get return target artifact relations."""
-        with context.disable_permission_checks():
-            self.create_relations()
+        self.create_relations()
 
-            another_artifact = Artifact.objects.create(
-                category=self.artifact.category,
-                workspace=self.artifact.workspace,
-            )
-            ArtifactRelation.objects.create(
-                artifact=self.artifact,
-                target=another_artifact,
-                type=ArtifactRelation.Relations.RELATES_TO,
-            )
+        another_artifact, _ = self.playground.create_artifact()
+        self.playground.create_artifact_relation(
+            artifact=self.artifact,
+            target=another_artifact,
+            relation_type=ArtifactRelation.Relations.RELATES_TO,
+        )
 
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):

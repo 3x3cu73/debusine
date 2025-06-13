@@ -32,7 +32,6 @@ from debusine.artifacts.models import (
     DebianUpload,
     TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -258,7 +257,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.token = self.playground.create_user_token()
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
@@ -550,20 +548,17 @@ class WorkRequestViewTests(WorkRequestTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self) -> None:
         """Client POST a WorkRequest with a specific workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace()
-            workspace.name = "Testing"
-            workspace.save()
-            self.playground.create_group_role(
-                workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
-            )
-            self.playground.create_debian_environment(
-                codename="bookworm", workspace=workspace
-            )
+        workspace = self.playground.create_workspace()
+        workspace.name = "Testing"
+        workspace.save()
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+        self.playground.create_debian_environment(
+            codename="bookworm", workspace=workspace
+        )
+        artifact = self.playground.create_source_artifact(workspace=workspace)
 
-            artifact = self.playground.create_source_artifact(
-                workspace=workspace
-            )
         self.verify_post_success(
             workspace=workspace, input_artifact_id=artifact.id
         )
@@ -1971,7 +1966,6 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     token: ClassVar[Token]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
@@ -2075,7 +2069,6 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         )
 
     @classmethod
-    @context.disable_permission_checks()
     def create_signed_artifact(
         cls,
         paths: list[str] | dict[str, bytes] | None = None,
@@ -2310,11 +2303,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_wrong_work_request(self) -> None:
         """A `POST` request requires the right kind of work request."""
-        with context.disable_permission_checks():
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.WORKER, task_name="noop"
-            )
-            artifact = self.create_signed_artifact()
+        work_request = self.playground.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        artifact = self.create_signed_artifact()
 
         response = self.post(
             work_request_id=work_request.id,
@@ -2357,12 +2349,11 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_wrong_user(self) -> None:
         """A `POST` request may only be sent by the user who created the WR."""
-        with context.disable_permission_checks():
-            user = get_user_model().objects.create_user(
-                username="another", email="another@example.org"
-            )
-            token = self.playground.create_user_token(user=user)
-            artifact = self.create_signed_artifact()
+        user = get_user_model().objects.create_user(
+            username="another", email="another@example.org"
+        )
+        token = self.playground.create_user_token(user=user)
+        artifact = self.create_signed_artifact()
 
         response = self.post(token=token, signed=artifact)
 

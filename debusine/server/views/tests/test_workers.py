@@ -22,7 +22,6 @@ from rest_framework import status
 
 from debusine.artifacts.models import RuntimeStatistics
 from debusine.client.models import model_to_json_serializable_dict
-from debusine.db.context import context
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
@@ -581,13 +580,12 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     def setUp(self) -> None:
         """Set up common objects."""
         super().setUp()
-        with context.disable_permission_checks():
-            self.worker_01 = Worker.objects.create_with_fqdn(
-                'worker-01-lan', self.playground.create_bare_token()
-            )
-            self.worker_02 = Worker.objects.create_with_fqdn(
-                'worker-02-lan', self.playground.create_bare_token()
-            )
+        self.worker_01 = Worker.objects.create_with_fqdn(
+            'worker-01-lan', self.playground.create_bare_token()
+        )
+        self.worker_02 = Worker.objects.create_with_fqdn(
+            'worker-02-lan', self.playground.create_bare_token()
+        )
 
     def test_check_permissions(self) -> None:
         """Only authenticated requests are processed by the view."""

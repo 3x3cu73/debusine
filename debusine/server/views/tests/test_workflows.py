@@ -19,7 +19,6 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.context import context
 from debusine.db.models import (
     WorkRequest,
     WorkflowTemplate,
@@ -288,10 +287,9 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self) -> None:
         """Create a new workflow template in a non-default workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(
-                name="test-workspace", public=True
-            )
+        workspace = self.playground.create_workspace(
+            name="test-workspace", public=True
+        )
         self.playground.create_group_role(
             workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
