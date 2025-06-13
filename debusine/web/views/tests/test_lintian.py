@@ -19,7 +19,6 @@ from django.template.loader import get_template
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.artifacts.models import DebianLintian, DebianLintianSummary
-from debusine.db.context import context
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest, Workspace
 from debusine.tasks.models import (
     LintianData,
@@ -46,7 +45,6 @@ class LintianViewTests(TestCase):
     package_binary_file_2: ClassVar[str]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -593,8 +591,7 @@ class LintianViewTests(TestCase):
 
     def test_find_lintian_txt_url_path_artifact_no_files(self) -> None:
         """_find_lintian_txt_url_path(), artifact no files: return None."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact()
+        artifact, _ = self.playground.create_artifact()
 
         self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
 

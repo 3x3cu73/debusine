@@ -22,7 +22,6 @@ from django.test import override_settings
 from django.utils.datastructures import CaseInsensitiveMapping
 from rest_framework import status
 
-from debusine.db.context import context
 from debusine.db.models import File, FileInArtifact
 from debusine.server.views import ProblemResponse
 from debusine.test.django import TestCase
@@ -141,10 +140,9 @@ class FileUITests(TestCase):
 
         for sub_test in sub_tests:
             with self.subTest(sub_test.filename):
-                with context.disable_permission_checks():
-                    artifact, _ = self.playground.create_artifact(
-                        paths={sub_test.filename: b"test"}, create_files=True
-                    )
+                artifact, _ = self.playground.create_artifact(
+                    paths={sub_test.filename: b"test"}, create_files=True
+                )
                 file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
                 file_in_artifact.content_type = sub_test.db_content_type
                 file_in_artifact.file.size = sub_test.size
@@ -209,10 +207,9 @@ class FileUITests(TestCase):
 
         for sub_test in sub_tests:
             with self.subTest(sub_test.filename):
-                with context.disable_permission_checks():
-                    artifact, _ = self.playground.create_artifact(
-                        paths={sub_test.filename: b"test"}, create_files=True
-                    )
+                artifact, _ = self.playground.create_artifact(
+                    paths={sub_test.filename: b"test"}, create_files=True
+                )
                 file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
                 file_in_artifact.file.size = sub_test.size
                 fileui = FileUI.from_file_in_artifact(file_in_artifact)
@@ -266,7 +263,6 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
     file: ClassVar[FileInArtifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
@@ -484,7 +480,6 @@ class FileWidgetTests(ViewTestMixin, TestCase):
     text: ClassVar[FileInArtifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()

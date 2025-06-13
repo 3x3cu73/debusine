@@ -15,7 +15,6 @@ from django.http.request import HttpRequest
 from django.template import Context
 from django.utils.safestring import SafeString
 
-from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
@@ -36,7 +35,6 @@ class TestUIShortcuts(TestCase):
     buildlog: ClassVar[Artifact]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
