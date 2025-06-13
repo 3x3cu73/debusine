@@ -10,6 +10,7 @@
 """Unit tests for workflow models."""
 
 from debusine.server.workflows.models import (
+    AutopkgtestWorkflowData,
     DebianPipelineWorkflowData,
     ExperimentWorkspaceData,
     PackagePublishWorkflowData,
@@ -58,6 +59,51 @@ class SbuildWorkflowDataTests(TestCase):
                 target_distribution="debian:bookworm",
                 architectures=["all"],
                 retry_delays=["2 weeks"],
+            )
+
+
+class AutopkgtestWorkflowDataTests(TestCase):
+    """Tests for :py:class:`AutopkgtestWorkflowData`."""
+
+    def test_qa_results_consistency(self) -> None:
+        """Test validation of regression-tracking options."""
+        AutopkgtestWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+        )
+        AutopkgtestWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            qa_suite="sid@debian:suite",
+            reference_qa_results="sid@debian:qa-results",
+            update_qa_results=True,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, '"qa_suite" is required if "update_qa_results" is set'
+        ):
+            AutopkgtestWorkflowData(
+                source_artifact=1,
+                binary_artifacts=LookupMultiple.parse_obj([2]),
+                vendor="debian",
+                codename="sid",
+                update_qa_results=True,
+            )
+        with self.assertRaisesRegex(
+            ValueError,
+            '"reference_qa_results" is required if "update_qa_results" is set',
+        ):
+            AutopkgtestWorkflowData(
+                source_artifact=1,
+                binary_artifacts=LookupMultiple.parse_obj([2]),
+                vendor="debian",
+                codename="sid",
+                qa_suite="sid@debian:suite",
+                update_qa_results=True,
             )
 
 

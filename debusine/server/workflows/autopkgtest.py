@@ -9,10 +9,19 @@
 
 """Autopkgtest workflow."""
 
+from datetime import datetime, timedelta
+from datetime import timezone as tz
 from functools import cached_property
+from typing import Any
+
+from django.db.models import Max
+from django.db.models.functions import Greatest
+from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import WorkRequest
+from debusine.client.models import LookupChildType
+from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -20,6 +29,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     AutopkgtestData,
     AutopkgtestInput,
     BackendType,
@@ -40,6 +50,47 @@ class AutopkgtestWorkflow(
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
+
+    @cached_property
+    def qa_suite(self) -> Collection | None:
+        """Suite that we are tracking regressions against, if configured."""
+        if self.data.qa_suite is None:
+            return None
+        return lookup_single(
+            self.data.qa_suite,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
+
+    @cached_property
+    def qa_suite_changed(self) -> datetime | None:
+        """The latest time the ``qa_suite`` collection was changed."""
+        # This method is only called when update_qa_results is True, in
+        # which case this is checked by a model validator.
+        assert self.qa_suite is not None
+
+        changed = CollectionItem.objects.filter(
+            parent_collection=self.qa_suite
+        ).aggregate(changed=Greatest(Max("created_at"), Max("removed_at")))[
+            "changed"
+        ]
+        assert isinstance(changed, (datetime, type(None)))
+        return changed
+
+    @cached_property
+    def reference_qa_results(self) -> Collection | None:
+        """Collection of reference results of QA tasks, if configured."""
+        if self.data.reference_qa_results is None:
+            return None
+        return lookup_single(
+            self.data.reference_qa_results,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
 
     @cached_property
     def architectures(self) -> set[str]:
@@ -70,12 +121,59 @@ class AutopkgtestWorkflow(
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
+        # Validate that we can look up self.data.qa_suite and
+        # self.data.reference_qa_results.
+        try:
+            self.qa_suite
+            self.reference_qa_results
+        except LookupError as e:
+            raise WorkflowValidationError(str(e)) from e
         # binary_artifacts is validated by accessing self.architectures.
         self.architectures
+
+    def _has_current_reference_qa_result(self, architecture: str) -> bool:
+        """
+        Return True iff we have a current reference QA result.
+
+        An autopkgtest analysis is outdated if:
+
+        * either the underlying source or binary packages are outdated (i.e.
+          have different version numbers) compared to what's available in
+          the ``debian:suite`` collection
+        * or the timestamp of the analysis is older than 30 days compared to
+          the ``Date`` timestamp of the ``debian:suite`` collection
+
+        Otherwise, it is current.
+        """
+        # This method is only called when update_qa_results is True, in
+        # which case this is checked by a model validator.
+        assert self.reference_qa_results is not None
+
+        source_data = workflow_utils.source_package_data(self)
+        latest_result = self.reference_qa_results.manager.lookup(
+            f"latest:autopkgtest_{source_data.name}_{architecture}"
+        )
+        return (
+            latest_result is not None
+            and latest_result.data["version"] == source_data.version
+            and (
+                self.qa_suite_changed is None
+                or datetime.fromtimestamp(
+                    latest_result.data["timestamp"], tz=tz.utc
+                )
+                >= self.qa_suite_changed - timedelta(days=30)
+            )
+        )
 
     def _populate_single(self, architecture: str) -> None:
         """Create an autopkgtest work request for a single architecture."""
         assert self.work_request is not None
+
+        if (
+            self.data.update_qa_results
+            and self._has_current_reference_qa_result(architecture)
+        ):
+            return
 
         source_artifact = workflow_utils.locate_debian_source_package_lookup(
             self, "source_artifact", self.data.source_artifact
@@ -121,12 +219,19 @@ class AutopkgtestWorkflow(
             fail_on=self.data.fail_on,
             timeout=self.data.timeout,
         )
+        workflow_data_kwargs: dict[str, Any] = {}
+        if self.data.update_qa_results:
+            # When updating reference results for regression tracking, task
+            # failures never cause the parent workflow or dependent tasks to
+            # fail.
+            workflow_data_kwargs["allow_failure"] = True
         wr = self.work_request_ensure_child(
             task_name="autopkgtest",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"autopkgtest {architecture}",
                 step=f"autopkgtest-{architecture}",
+                **workflow_data_kwargs,
             ),
         )
         self.requires_artifact(wr, source_artifact)
@@ -137,6 +242,28 @@ class AutopkgtestWorkflow(
             ArtifactCategory.AUTOPKGTEST,
             f"{self.data.prefix}autopkgtest-{architecture}",
         )
+
+        if self.data.update_qa_results:
+            # Checked by a model validator.
+            assert self.data.reference_qa_results is not None
+
+            # Record results in the reference collection.
+            source_data = workflow_utils.source_package_data(self)
+            action = ActionUpdateCollectionWithArtifacts(
+                collection=self.data.reference_qa_results,
+                variables={
+                    "package": source_data.name,
+                    "version": source_data.version,
+                    "architecture": architecture,
+                    "timestamp": int(
+                        (self.qa_suite_changed or timezone.now()).timestamp()
+                    ),
+                    "work_request_id": wr.id,
+                },
+                artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+            )
+            wr.add_event_reaction("on_success", action)
+            wr.add_event_reaction("on_failure", action)
 
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""

@@ -18,6 +18,17 @@ architectures.
   * ``context_artifacts`` (:ref:`lookup-multiple`, optional): see
     :ref:`task-autopkgtest`
 
+  * ``qa_suite`` (:ref:`lookup-single`, optional unless
+    ``update_qa_results`` is True): the ``debian:suite`` collection that
+    reference tests are being run against to detect regressions
+  * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
+    ``update_qa_results`` is True): the collection of category
+    :ref:`debian:qa-results <collection-qa-results>` that contains the
+    reference results of QA tasks to use to detect regressions
+  * ``update_qa_results`` (boolean, defaults to False): when set to True,
+    the workflow runs QA tasks and updates the collection passed in
+    ``reference_qa_results`` with the results.
+
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
   * ``codename`` (string, required): the distribution codename on which to

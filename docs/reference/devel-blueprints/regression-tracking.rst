@@ -35,6 +35,8 @@ Other considerations:
   the ``qa`` workflow has no impact on the ``package_upload`` workflow for
   example)
 
+.. _collection-qa-results:
+
 About the ``debian:qa-results`` collection category
 ===================================================
 
