@@ -643,6 +643,151 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
+    def test_upload_split_signing(self) -> None:
+        """Upload artifacts: developer signs source, Debusine signs binary."""
+        source, [binary] = self.create_source_binary_artifacts()
+
+        wr = self.orchestrate(
+            data={
+                "source_artifact": source.id,
+                "binary_artifacts": [binary.id],
+                "require_signature": True,
+                "target_distribution": "debian/match:codename=bookworm",
+                "binary_key": "ABC123",
+                "vendor": "debian",
+                "codename": "bookworm",
+            },
+        )
+
+        [source_signer] = wr.children.filter(
+            task_type=TaskTypes.WAIT, task_name="externaldebsign"
+        )
+        source_lookup = "internal@collections/name:package-upload-source"
+        self.assertEqual(source_signer.task_data, {"unsigned": source_lookup})
+        self.assertEqual(
+            source_signer.workflow_data_json,
+            {
+                "display_name": (
+                    f"Wait for signature on upload for {source_lookup}"
+                ),
+                "step": f"external-debsign-{source_lookup}",
+                "needs_input": True,
+            },
+        )
+        self.assertQuerySetEqual(
+            source_signer.dependencies.all(),
+            list(
+                WorkRequest.objects.filter(
+                    task_type=TaskTypes.WORKER,
+                    task_name="makesourcepackageupload",
+                )
+            ),
+        )
+        source_signed_name = (
+            "package-upload-signed-"
+            "internal_collections_name_package-upload-source"
+        )
+        self.assertEqual(
+            source_signer.event_reactions_json,
+            {
+                "on_creation": [],
+                "on_failure": [],
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:upload"},
+                        "collection": "internal@collections",
+                        "name_template": source_signed_name,
+                        "variables": None,
+                    }
+                ],
+                "on_unblock": [],
+            },
+        )
+
+        [binary_signer] = wr.children.filter(
+            task_type=TaskTypes.SIGNING, task_name="debsign"
+        )
+        binary_lookup = f"{binary.id}@artifacts"
+        self.assertEqual(
+            binary_signer.task_data,
+            {"key": "ABC123", "unsigned": binary_lookup},
+        )
+        self.assertEqual(
+            binary_signer.workflow_data_json,
+            {
+                "display_name": f"Sign upload for {binary_lookup}",
+                "step": f"debsign-{binary_lookup}",
+            },
+        )
+        self.assertQuerySetEqual(
+            binary_signer.dependencies.all(), [source_signer]
+        )
+        binary_signed_name = f"package-upload-signed-{binary.id}_artifacts"
+        self.assertEqual(
+            binary_signer.event_reactions_json,
+            {
+                "on_creation": [],
+                "on_failure": [],
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:upload"},
+                        "collection": "internal@collections",
+                        "name_template": binary_signed_name,
+                        "variables": None,
+                    }
+                ],
+                "on_unblock": [],
+            },
+        )
+
+        [source_uploader, binary_uploader] = wr.children.filter(
+            task_name="packageupload"
+        ).order_by("id")
+        self.assertEqual(
+            source_uploader.task_data,
+            {
+                "input": {
+                    "upload": f"internal@collections/name:{source_signed_name}"
+                },
+                "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
+            },
+        )
+        self.assertEqual(
+            source_uploader.workflow_data_json,
+            {
+                "display_name": f"Package upload {source_lookup}",
+                "step": f"package-upload-{source_lookup}",
+            },
+        )
+        self.assertQuerySetEqual(
+            source_uploader.dependencies.all(), [source_signer]
+        )
+        self.assertEqual(
+            binary_uploader.task_data,
+            {
+                "input": {
+                    "upload": f"internal@collections/name:{binary_signed_name}"
+                },
+                "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
+            },
+        )
+        self.assertEqual(
+            binary_uploader.workflow_data_json,
+            {
+                "display_name": f"Package upload {binary_lookup}",
+                "step": f"package-upload-{binary_lookup}",
+            },
+        )
+        self.assertQuerySetEqual(
+            binary_uploader.dependencies.all(),
+            [binary_signer, source_uploader],
+            ordered=False,
+        )
+
     def test_upload_delayed(self) -> None:
         """Upload to a delayed queue."""
         source = self.create_source_package()

@@ -187,6 +187,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     since_version: str | None = None
     target_distribution: str | None = None
     key: str | None = None
+    binary_key: str | None = None
     require_signature: bool = True
     target: PackageUploadTarget
     delayed_days: int | None = None
@@ -387,6 +388,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     enable_upload: bool = False
 
     upload_key: str | None = None
+    upload_binary_key: str | None = None
     upload_require_signature: bool = True
     upload_include_source: bool = True
     upload_include_binaries: bool = True
