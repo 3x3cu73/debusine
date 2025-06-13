@@ -167,10 +167,7 @@ class ArtifactManagerTests(TestCase):
                 [artifact],
             )
 
-        with context.disable_permission_checks():
-            workspace1 = self.playground.create_workspace(
-                name="other", public=True
-            )
+        workspace1 = self.playground.create_workspace(name="other", public=True)
         with context.local():
             workspace1.set_current()
             self.assertQuerySetEqual(
@@ -216,8 +213,7 @@ class ArtifactTests(TestCase):
 
         self.assertEqual(artifact.data, {})
 
-        with context.disable_permission_checks():
-            artifact.workspace = self.playground.create_workspace(name="test")
+        artifact.workspace = self.playground.create_workspace(name="test")
 
         artifact.clean_fields()
 
@@ -263,8 +259,7 @@ class ArtifactTests(TestCase):
         artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertIsNone(artifact.expiration_delay)
 
-        with context.disable_permission_checks():
-            expiring_ws = self.playground.create_workspace(name="test")
+        expiring_ws = self.playground.create_workspace(name="test")
         expiring_ws.default_expiration_delay = timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
@@ -422,7 +417,6 @@ class FileInArtifactTests(TestCase):
             artifact=artifact, file=fileobj, path=path
         )
 
-    @context.disable_permission_checks()
     def test_artifact_path_unique_constraint(self) -> None:
         """Test two FileInArtifact cannot have the same artifact and path."""
         artifact, _ = self.playground.create_artifact()
@@ -438,7 +432,6 @@ class FileInArtifactTests(TestCase):
         ):
             self.create_file_in_artifact(file2, artifact, "/usr/bin/test")
 
-    @context.disable_permission_checks()
     def test_str(self) -> None:
         """Test FileInArtifact.__str__."""
         file_in_artifact = self.create_file_in_artifact()
@@ -451,7 +444,6 @@ class FileInArtifactTests(TestCase):
             f"File: {file_in_artifact.file.id}",
         )
 
-    @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
         """Test FileInArtifact.get_absolute_url."""
         file_in_artifact = self.create_file_in_artifact()
@@ -461,7 +453,6 @@ class FileInArtifactTests(TestCase):
             f"/usr/bin/test",
         )
 
-    @context.disable_permission_checks()
     def test_get_absolute_url_raw(self) -> None:
         """Test FileInArtifact.get_absolute_url_raw."""
         file_in_artifact = self.create_file_in_artifact()

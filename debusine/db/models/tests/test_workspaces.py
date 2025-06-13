@@ -203,7 +203,6 @@ class WorkspaceManagerTests(TestCase):
     scope1: ClassVar[Scope]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -560,7 +559,6 @@ class WorkspaceTests(TestCase):
         return workspace.get_collection(name=name, category=category, user=user)
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -891,7 +889,6 @@ class WorkspaceTests(TestCase):
                     actual, {k: frozenset(v) for k, v in expected.items()}
                 )
 
-    @context.disable_permission_checks()
     def test_file_needs_upload_initial_file_store(self) -> None:
         """
         Test file_needs_upload returns the correct values.
@@ -959,7 +956,6 @@ class WorkspaceTests(TestCase):
         )
         self.assertFalse(workspace.file_needs_upload(fileobj))
 
-    @context.disable_permission_checks()
     def test_file_needs_upload_other_file_store(self) -> None:
         """
         Test file_stores and file_needs_upload return the correct values.
@@ -1107,26 +1103,23 @@ class WorkspaceTests(TestCase):
     def test_user_restrictions(self) -> None:
         """Test user restriction enforcement."""
         user = self.scenario.user
-        with context.disable_permission_checks():
-            wpub = self.playground.create_workspace(name="public", public=True)
-            cpub = self.playground.create_collection(
-                "test", CollectionCategory.SUITE, workspace=wpub
-            )
-            wpriv = self.playground.create_workspace(
-                name="private", public=False
-            )
-            cpriv = self.playground.create_collection(
-                "test", CollectionCategory.SUITE, workspace=wpriv
-            )
-            wstart = self.playground.create_workspace(name="start", public=True)
+        wpub = self.playground.create_workspace(name="public", public=True)
+        cpub = self.playground.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpub
+        )
+        wpriv = self.playground.create_workspace(name="private", public=False)
+        cpriv = self.playground.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpriv
+        )
+        wstart = self.playground.create_workspace(name="start", public=True)
 
-            self.playground.create_group_role(
-                wpriv, Workspace.Roles.OWNER, users=[user]
-            )
+        self.playground.create_group_role(
+            wpriv, Workspace.Roles.OWNER, users=[user]
+        )
 
-            other_user = User.objects.create_user(
-                username="other", email="other@example.org"
-            )
+        other_user = User.objects.create_user(
+            username="other", email="other@example.org"
+        )
 
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=user)
@@ -1603,11 +1596,10 @@ class WorkspaceRoleTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        with context.disable_permission_checks():
-            cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
-            cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
-            cls.group1 = cls.playground.create_group("Group1")
-            cls.group2 = cls.playground.create_group("Group2")
+        cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
+        cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
+        cls.group1 = cls.playground.create_group("Group1")
+        cls.group2 = cls.playground.create_group("Group2")
 
     def test_str(self) -> None:
         """Test stringification."""

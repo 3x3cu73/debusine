@@ -438,9 +438,8 @@ class PermissionsTests(TestCase):
 
     def test_get_resource_scope(self) -> None:
         """Test get_resource_scope."""
-        with context.disable_permission_checks():
-            workspace = self.playground.get_default_workspace()
-            artifact, _ = self.playground.create_artifact(create_files=False)
+        workspace = self.playground.get_default_workspace()
+        artifact, _ = self.playground.create_artifact(create_files=False)
 
         self.assertIsNone(get_resource_scope(self.user))
         self.assertEqual(get_resource_scope(self.group), self.scope)
@@ -453,9 +452,8 @@ class PermissionsTests(TestCase):
 
     def test_get_resource_workspace(self) -> None:
         """Test get_resource_workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.get_default_workspace()
-            artifact, _ = self.playground.create_artifact(create_files=False)
+        workspace = self.playground.get_default_workspace()
+        artifact, _ = self.playground.create_artifact(create_files=False)
 
         self.assertIsNone(get_resource_workspace(self.user))
         self.assertIsNone(get_resource_workspace(self.group))
