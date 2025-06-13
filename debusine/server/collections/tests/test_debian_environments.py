@@ -13,7 +13,6 @@ import datetime
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     DebianEnvironmentsManager,
@@ -55,7 +54,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianEnvironmentsManager(collection)
 
-    @context.disable_permission_checks()
     def test_do_add_artifact(self) -> None:
         """Test do_add_artifact adds the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
@@ -73,7 +71,6 @@ class DebianEnvironmentsManagerTests(TestCase):
             collection_item.data, {**data, "variant": None, "backend": None}
         )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
         data = {"codename": "bookworm", "architecture": "amd64"}
@@ -93,7 +90,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         ):
             self.manager.add_artifact(artifact_2, user=self.user)
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_override_codename(self) -> None:
         """`do_add_artifact` can be told to override the codename."""
         artifact, _ = self.playground.create_artifact(
@@ -118,7 +114,6 @@ class DebianEnvironmentsManagerTests(TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_variant(self) -> None:
         """`do_add_artifact` can be told to set a variant name."""
         artifact, _ = self.playground.create_artifact(
@@ -145,7 +140,6 @@ class DebianEnvironmentsManagerTests(TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_backend(self) -> None:
         """`do_add_artifact` can be told to set a backend name."""
         artifact, _ = self.playground.create_artifact(
@@ -170,7 +164,6 @@ class DebianEnvironmentsManagerTests(TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_replace(self) -> None:
         """do_add_artifact can replace an existing artifact."""
         workflow = self.playground.create_workflow()
@@ -199,7 +192,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         data = {"codename": "bookworm", "architecture": "amd64"}
@@ -215,7 +207,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
         self.assertEqual(collection_item.artifact, artifact)
 
-    @context.disable_permission_checks()
     def test_do_remove_artifact(self) -> None:
         """Test do_remove_artifact removes the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
@@ -238,7 +229,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item.removed_by_user, self.user)
         self.assertIsInstance(collection_item.removed_at, datetime.datetime)
 
-    @context.disable_permission_checks()
     def test_do_remove_collection_raise_item_removal_error(self) -> None:
         """
         Test do_remove_collection raise ItemRemovalError.
@@ -300,7 +290,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         )
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
-    @context.disable_permission_checks()
     def test_lookup_return_matching_collection_item(self) -> None:
         """Test lookup return artifacts."""
         artifact_1, _ = self.playground.create_artifact(
