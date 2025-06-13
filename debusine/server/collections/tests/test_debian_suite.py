@@ -16,7 +16,6 @@ from typing import ClassVar
 from django.contrib.auth import get_user_model
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -155,7 +154,6 @@ class DebianSuiteManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
 
-    @context.disable_permission_checks()
     def test_add_source_package(self) -> None:
         """`add_source_package` adds a source package to the suite."""
         source_package_artifact = self.create_source_package(
@@ -259,7 +257,6 @@ class DebianSuiteManagerTests(TestCase):
                 ],
             )
 
-    @context.disable_permission_checks()
     def test_add_source_package_wrong_category(self) -> None:
         """`add_source_package` requires `debian:source-package` artifacts."""
         artifact, _ = self.playground.create_artifact(
@@ -275,7 +272,6 @@ class DebianSuiteManagerTests(TestCase):
                 artifact, user=self.user, component="main", section="devel"
             )
 
-    @context.disable_permission_checks()
     def test_add_source_package_replace(self) -> None:
         """`add_source_package` can replace an existing artifact."""
         self.collection.data["may_reuse_versions"] = True
@@ -307,7 +303,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, source_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    @context.disable_permission_checks()
     def test_add_source_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent source package is allowed."""
         source_package_artifact = self.create_source_package(
@@ -325,7 +320,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.name, "hello_1.0")
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
-    @context.disable_permission_checks()
     def test_add_binary_package(self) -> None:
         """`add_binary_package` adds a binary package to the suite."""
         binary_package_artifact = self.create_binary_package(
@@ -451,7 +445,6 @@ class DebianSuiteManagerTests(TestCase):
                 ],
             )
 
-    @context.disable_permission_checks()
     def test_add_binary_package_wrong_category(self) -> None:
         """`add_binary_package` requires `debian:binary-package` artifacts."""
         artifact, _ = self.playground.create_artifact(
@@ -471,7 +464,6 @@ class DebianSuiteManagerTests(TestCase):
                 priority="optional",
             )
 
-    @context.disable_permission_checks()
     def test_add_binary_package_replace(self) -> None:
         """`add_binary_package` can replace an existing artifact."""
         self.collection.data["may_reuse_versions"] = True
@@ -515,7 +507,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, binary_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    @context.disable_permission_checks()
     def test_add_binary_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent binary package is allowed."""
         binary_package_artifact = self.create_binary_package(
@@ -539,7 +530,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.name, "libhello1_1:1.0_amd64")
         self.assertEqual(collection_item.artifact, binary_package_artifact)
 
-    @context.disable_permission_checks()
     def test_add_repository_index(self) -> None:
         """``add_repository_index`` adds a repository index to the suite."""
         packages_artifact = self.create_repository_index("Packages.xz")
@@ -558,7 +548,6 @@ class DebianSuiteManagerTests(TestCase):
         )
         self.assert_collection_has_constraints(self.collection, [])
 
-    @context.disable_permission_checks()
     def test_add_repository_index_wrong_category(self) -> None:
         """``add_repository_index``  requires ``debian:repository-index``."""
         artifact, _ = self.playground.create_artifact(
@@ -574,7 +563,6 @@ class DebianSuiteManagerTests(TestCase):
                 artifact, user=self.user, path="Release"
             )
 
-    @context.disable_permission_checks()
     def test_add_repository_index_replace(self) -> None:
         """``add_repository_index`` can replace an existing artifact."""
         packages_artifact = self.create_repository_index("Packages.xz")
@@ -601,7 +589,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, packages_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_source_package_requires_component(self) -> None:
         """`do_add_artifact` requires `component` for source packages."""
         source_package_artifact = self.create_source_package("hello", "1.0", [])
@@ -615,7 +602,6 @@ class DebianSuiteManagerTests(TestCase):
                 source_package_artifact, user=self.user
             )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_source_package_requires_section(self) -> None:
         """`do_add_artifact` requires `section` for source packages."""
         source_package_artifact = self.create_source_package("hello", "1.0", [])
@@ -630,7 +616,6 @@ class DebianSuiteManagerTests(TestCase):
                 variables={"component": "main"},
             )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_binary_package_requires_component(self) -> None:
         """`do_add_artifact` requires `component` for binary packages."""
         binary_package_artifact = self.create_binary_package(
@@ -646,7 +631,6 @@ class DebianSuiteManagerTests(TestCase):
                 binary_package_artifact, user=self.user
             )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_binary_package_requires_section(self) -> None:
         """`do_add_artifact` requires `section` for binary packages."""
         binary_package_artifact = self.create_binary_package(
@@ -663,7 +647,6 @@ class DebianSuiteManagerTests(TestCase):
                 variables={"component": "main"},
             )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_binary_package_requires_priority(self) -> None:
         """`do_add_artifact` requires `priority` for binary packages."""
         binary_package_artifact = self.create_binary_package(
@@ -681,7 +664,6 @@ class DebianSuiteManagerTests(TestCase):
                 variables={"component": "main", "section": "devel"},
             )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_overlapping_files_same_contents(self) -> None:
         """`do_add_artifact` allows same paths with same contents."""
         source_package_artifacts: list[Artifact] = []
@@ -741,7 +723,6 @@ class DebianSuiteManagerTests(TestCase):
             ],
         )
 
-    @context.disable_permission_checks()
     def test_do_add_artifact_overlapping_files_different_contents(self) -> None:
         """`do_add_artifact` forbids same paths with different contents."""
         source_package_artifacts: list[Artifact] = []
@@ -775,7 +756,6 @@ class DebianSuiteManagerTests(TestCase):
                 section="devel",
             )
 
-    @context.disable_permission_checks()
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the artifact."""
         source_package_artifact = self.create_source_package(
@@ -824,7 +804,6 @@ class DebianSuiteManagerTests(TestCase):
             ],
         )
 
-    @context.disable_permission_checks()
     def test_do_remove_artifact_reuse_versions(self) -> None:
         """If `may_reuse_versions=True`, versions may be reused."""
         self.collection.data["may_reuse_versions"] = True
@@ -865,7 +844,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertIsNone(self.manager.lookup("index:missing"))
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
-    @context.disable_permission_checks()
     def test_lookup_source(self) -> None:
         """`lookup` returns a matching source package item."""
         items: list[CollectionItem] = []
@@ -927,7 +905,6 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(self.manager.lookup("name:base-files_1.0"), items[2])
         self.assertIsNone(self.manager.lookup("name:hello_1.2"))
 
-    @context.disable_permission_checks()
     def test_lookup_binary(self) -> None:
         """`lookup` returns a matching binary package item."""
         items: list[CollectionItem] = []
@@ -1021,7 +998,6 @@ class DebianSuiteManagerTests(TestCase):
         )
         self.assertIsNone(self.manager.lookup("name:libhello1_1.2_amd64"))
 
-    @context.disable_permission_checks()
     def test_lookup_repository_index(self) -> None:
         """``lookup`` returns a matching repository index."""
         items: list[CollectionItem] = []

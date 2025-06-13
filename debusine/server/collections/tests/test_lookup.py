@@ -23,7 +23,6 @@ from debusine.artifacts.models import (
     DebusinePromise,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -214,7 +213,6 @@ class LookupSingleTests(LookupMixin, TestCase):
         with self.assertRaisesRegex(LookupError, "Empty lookup"):
             lookup_single("", default_workspace(), user=AnonymousUser())
 
-    @context.disable_permission_checks()
     def test_specific_artifact(self) -> None:
         """`nnn@artifacts` finds a specific artifact."""
         artifacts = [self.playground.create_artifact()[0] for _ in range(3)]
@@ -224,7 +222,6 @@ class LookupSingleTests(LookupMixin, TestCase):
             with self.subTest(lookup=lookup):
                 self.assert_lookup_equal(lookup, artifact)
 
-    @context.disable_permission_checks()
     def test_specific_artifact_integer(self) -> None:
         """Integer lookups find a specific artifact."""
         artifacts = [self.playground.create_artifact()[0] for _ in range(3)]
@@ -247,19 +244,18 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
-        with context.disable_permission_checks():
-            private_workspaces = []
-            for i in range(2):
-                workspace = self.playground.create_workspace(name=f"private{i}")
-                self.owners.assign_role(workspace, "owner")
-                private_workspaces.append(workspace)
-            public_workspace = self.playground.create_workspace(
-                name="public", public=True
-            )
-            artifacts = [
-                self.playground.create_artifact(workspace=workspace)[0]
-                for workspace in private_workspaces + [public_workspace]
-            ]
+        private_workspaces = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            self.owners.assign_role(workspace, "owner")
+            private_workspaces.append(workspace)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
+        artifacts = [
+            self.playground.create_artifact(workspace=workspace)[0]
+            for workspace in private_workspaces + [public_workspace]
+        ]
 
         for artifact, workspace, visible in (
             (artifacts[0], private_workspaces[0], True),
@@ -321,15 +317,14 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
-        with context.disable_permission_checks():
-            private_workspaces = []
-            for i in range(2):
-                workspace = self.playground.create_workspace(name=f"private{i}")
-                self.owners.assign_role(workspace, "owner")
-                private_workspaces.append(workspace)
-            public_workspace = self.playground.create_workspace(
-                name="public", public=True
-            )
+        private_workspaces = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            self.owners.assign_role(workspace, "owner")
+            private_workspaces.append(workspace)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         collections = [
             self.playground.create_collection(
                 str(i), CollectionCategory.TEST, workspace=workspace
@@ -364,21 +359,18 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
-        with context.disable_permission_checks():
-            wpublic = self.playground.create_workspace(
-                name="public", public=True
-            )
-            cpublic = self.playground.create_collection(
-                "test", CollectionCategory.TEST, workspace=wpublic
-            )
-            wprivate = self.playground.create_workspace(
-                name="private", public=False
-            )
-            self.owners.assign_role(wprivate, "owner")
-            cprivate = self.playground.create_collection(
-                "test", CollectionCategory.TEST, workspace=wprivate
-            )
-            wstart = self.playground.create_workspace(name="start", public=True)
+        wpublic = self.playground.create_workspace(name="public", public=True)
+        cpublic = self.playground.create_collection(
+            "test", CollectionCategory.TEST, workspace=wpublic
+        )
+        wprivate = self.playground.create_workspace(
+            name="private", public=False
+        )
+        self.owners.assign_role(wprivate, "owner")
+        cprivate = self.playground.create_collection(
+            "test", CollectionCategory.TEST, workspace=wprivate
+        )
+        wstart = self.playground.create_workspace(name="start", public=True)
 
         lookup = f"test@{CollectionCategory.TEST}"
 
@@ -433,14 +425,11 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_internal_collection(self) -> None:
         """`internal@collections` works in a workflow context."""
-        with context.disable_permission_checks():
-            template = WorkflowTemplate.objects.create(
-                name="test", workspace=default_workspace(), task_name="noop"
-            )
-            workflow_root = self.playground.create_workflow(
-                template, task_data={}
-            )
-            self.playground.create_collection("test", CollectionCategory.TEST)
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow_root = self.playground.create_workflow(template, task_data={})
+        self.playground.create_collection("test", CollectionCategory.TEST)
 
         assert workflow_root.internal_collection is not None
         self.assert_lookup_equal(
@@ -463,15 +452,14 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_explicit_category_restricts_workspace(self) -> None:
         """Collection lookups require the given workspace or a public one."""
-        with context.disable_permission_checks():
-            private_workspaces: list[Workspace] = []
-            for i in range(2):
-                workspace = self.playground.create_workspace(name=f"private{i}")
-                self.owners.assign_role(workspace, "owner")
-                private_workspaces.append(workspace)
-            public_workspace = self.playground.create_workspace(
-                name="public", public=True
-            )
+        private_workspaces: list[Workspace] = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            self.owners.assign_role(workspace, "owner")
+            private_workspaces.append(workspace)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         collections = [
             self.playground.create_collection(
                 workspace.name, CollectionCategory.TEST, workspace=workspace
@@ -525,7 +513,6 @@ class LookupSingleTests(LookupMixin, TestCase):
         ):
             lookup_single("debian", default_workspace(), user=self.user)
 
-    @context.disable_permission_checks()
     def test_collection_member(self) -> None:
         """Looking up collection members works."""
         self.playground.create_collection("bullseye", CollectionCategory.SUITE)
@@ -563,7 +550,6 @@ class LookupSingleTests(LookupMixin, TestCase):
                 user=self.user,
             )
 
-    @context.disable_permission_checks()
     def test_no_lookup_through_artifact(self) -> None:
         """Lookup segments cannot continue after an artifact."""
         suite = self.playground.create_collection(
@@ -588,7 +574,6 @@ class LookupSingleTests(LookupMixin, TestCase):
                 user=self.user,
             )
 
-    @context.disable_permission_checks()
     def test_expect_type(self) -> None:
         """`expect_type` requires the result to be of that type."""
         collection = self.playground.create_collection(
@@ -679,7 +664,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 **kwargs,
             )
 
-    @context.disable_permission_checks()
     def test_not_collection(self) -> None:
         """The `collection` key does not identify a collection."""
         artifact = self.playground.create_artifact()[0]
@@ -696,7 +680,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 user=AnonymousUser(),
             )
 
-    @context.disable_permission_checks()
     def test_child_type_bare(self) -> None:
         """Restrict to bare items."""
         collection = self.playground.create_collection(
@@ -719,7 +702,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (bare1, bare2),
         )
 
-    @context.disable_permission_checks()
     def test_child_type_artifact(self) -> None:
         """Restrict to artifacts."""
         bookworm = self.playground.create_collection(
@@ -774,7 +756,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             {"collection": "bookworm@debian:suite"}, items[:2]
         )
 
-    @context.disable_permission_checks()
     def test_child_type_collection(self) -> None:
         """Restrict to collections."""
         collection = self.playground.create_collection(
@@ -797,7 +778,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (collection1, collection2),
         )
 
-    @context.disable_permission_checks()
     def test_child_type_any(self) -> None:
         """Don't restrict by child type."""
         collection = self.playground.create_collection(
@@ -865,7 +845,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
                             expect_type=expect_type,
                         )
 
-    @context.disable_permission_checks()
     def test_category(self) -> None:
         """Restrict by category."""
         bookworm = self.playground.create_collection(
@@ -911,7 +890,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             items[2:],
         )
 
-    @context.disable_permission_checks()
     def test_name_matcher(self) -> None:
         """Restrict by name."""
         collection = self.playground.create_collection(
@@ -951,7 +929,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             items[:2],
         )
 
-    @context.disable_permission_checks()
     def test_data_matchers(self) -> None:
         """Restrict by data."""
         collection = self.playground.create_collection(
@@ -1010,7 +987,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (items[2],),
         )
 
-    @context.disable_permission_checks()
     def test_lookup_filters(self) -> None:
         """Restrict by custom lookup filter."""
         collection = self.playground.create_collection(
@@ -1072,7 +1048,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 workflow_root=workflow_root,
             )
 
-    @context.disable_permission_checks()
     def test_alternatives(self) -> None:
         """The list syntax allows specifying several lookups at once."""
         trixie = self.playground.create_collection(
@@ -1137,7 +1112,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             expect_type=LookupChildType.ARTIFACT,
         )
 
-    @context.disable_permission_checks()
     def test_artifact_expired(self) -> None:
         """If one artifact has expired, `lookup_multiple` raises LookupError."""
         artifacts = [self.playground.create_artifact()[0] for _ in range(3)]
@@ -1150,7 +1124,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             expect_type=LookupChildType.ARTIFACT,
         )
 
-    @context.disable_permission_checks()
     def test_collection_removed(self) -> None:
         """If one collection is gone, `lookup_multiple` raises LookupError."""
         collections = [
@@ -1178,7 +1151,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
             f"hidden",
         )
 
-    @context.disable_permission_checks()
     def test_query_count(self) -> None:
         """`lookup_multiple` makes a constant number of DB queries."""
         collection = self.playground.create_collection(
