@@ -16,7 +16,6 @@ import yaml
 from django.core.management import CommandError
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     WorkRequest,
@@ -35,7 +34,6 @@ class CreateWorkflowCommandTests(TestCase):
     template: ClassVar[WorkflowTemplate]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()

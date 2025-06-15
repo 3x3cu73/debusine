@@ -22,7 +22,6 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.db.context import context
 from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
@@ -68,7 +67,6 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()

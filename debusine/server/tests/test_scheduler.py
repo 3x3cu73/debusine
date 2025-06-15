@@ -27,7 +27,6 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.assets import KeyPurpose
-from debusine.db.context import context
 from debusine.db.models import (
     TaskDatabase,
     Token,
@@ -742,10 +741,9 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     )
     async def test_schedule_from_work_request_changed(self) -> None:
         """End to end: from WorkRequest.save(), notification to schedule()."""
-        with context.disable_permission_checks():
-            work_request_1 = await database_sync_to_async(
-                self.create_sample_sbuild_work_request
-            )()
+        work_request_1 = await database_sync_to_async(
+            self.create_sample_sbuild_work_request
+        )()
 
         self.assertIsNone(work_request_1.worker)
 
@@ -798,10 +796,9 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         """End to end: from Worker.save() to schedule_for_worker()."""
         await database_sync_to_async(self.worker.mark_disconnected)()
 
-        with context.disable_permission_checks():
-            work_request_1 = await database_sync_to_async(
-                self.create_sample_sbuild_work_request
-            )()
+        work_request_1 = await database_sync_to_async(
+            self.create_sample_sbuild_work_request
+        )()
 
         # The Worker is not connected: the work_request_1.worker is None
         self.assertIsNone(work_request_1.worker)
@@ -821,8 +818,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_worker_is_locked(self) -> None:
         """schedule_for_worker() fails when it fails to lock the Worker."""
-        with context.disable_permission_checks():
-            self.create_sample_sbuild_work_request()
+        self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: Worker.objects.select_for_update().get(id=self.worker.id)
@@ -837,8 +833,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_work_request_is_locked(self) -> None:
         """schedule_for_worker() fails when it fails to lock the WorkRequest."""
-        with context.disable_permission_checks():
-            work_request = self.create_sample_sbuild_work_request()
+        work_request = self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: WorkRequest.objects.select_for_update().get(
@@ -872,15 +867,14 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_server_task(self) -> None:
         """schedule_for_worker() dispatches server tasks to Celery."""
-        with context.disable_permission_checks():
-            worker = Worker.objects.get_or_create_celery()
-            worker.dynamic_metadata = {
-                "system:worker_type": WorkerType.CELERY,
-                "server:servernoop:version": ServerNoop.TASK_VERSION,
-            }
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.SERVER, task_name="servernoop"
-            )
+        worker = Worker.objects.get_or_create_celery()
+        worker.dynamic_metadata = {
+            "system:worker_type": WorkerType.CELERY,
+            "server:servernoop:version": ServerNoop.TASK_VERSION,
+        }
+        work_request = self.playground.create_work_request(
+            task_type=TaskTypes.SERVER, task_name="servernoop"
+        )
 
         with mock.patch(
             "debusine.server.scheduler.run_server_task.apply_async"
@@ -895,8 +889,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     def test_workflow_callbacks(self) -> None:
         """schedule() dispatches workflow callbacks to Celery."""
         WorkRequest.objects.all().delete()
-        with context.disable_permission_checks():
-            parent = self.playground.create_workflow()
+        parent = self.playground.create_workflow()
         parent.mark_running()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -918,8 +911,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     def test_workflows(self) -> None:
         """schedule() dispatches workflows to Celery."""
         WorkRequest.objects.all().delete()
-        with context.disable_permission_checks():
-            wr = self.playground.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"
@@ -934,13 +926,11 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
     def test_sub_workflow(self) -> None:
         """schedule() orchestrates pending sub-workflows via their root."""
-        with context.disable_permission_checks():
-            root_wr = self.playground.create_workflow(task_name="noop")
-            sub_wr = self.playground.create_workflow(parent=root_wr)
-            # Mark the root workflow running, to simulate the situation
-            # where it can only do part of its work and has to be called
-            # back later.
-            root_wr.mark_running()
+        root_wr = self.playground.create_workflow(task_name="noop")
+        sub_wr = self.playground.create_workflow(parent=root_wr)
+        # Mark the root workflow running, to simulate the situation where it
+        # can only do part of its work and has to be called back later.
+        root_wr.mark_running()
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async",
@@ -957,9 +947,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
     def test_groups_workflows_by_root(self) -> None:
         """schedule() groups pending workflows by their root workflow."""
-        with context.disable_permission_checks():
-            root_wr = self.playground.create_workflow(task_name="noop")
-            sub_wr = self.playground.create_workflow(parent=root_wr)
+        root_wr = self.playground.create_workflow(task_name="noop")
+        sub_wr = self.playground.create_workflow(parent=root_wr)
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"

@@ -13,7 +13,6 @@ import re
 from typing import ClassVar, cast
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.context import context
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -96,7 +95,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         del self.task.derived_collection
         self.assertEqual(self.task.derived_collection, self.derived_collection)
 
-    @context.disable_permission_checks()
     def test_find_relevant_base_items(self) -> None:
         """Only active items in the correct base collection are relevant."""
         collection_items = [
@@ -120,7 +118,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             ordered=False,
         )
 
-    @context.disable_permission_checks()
     def test_find_relevant_derived_items(self) -> None:
         """Only active items in the correct derived collection are relevant."""
         source_package_items = [
@@ -151,7 +148,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             ordered=False,
         )
 
-    @context.disable_permission_checks()
     def test_find_expected_derived_items(self) -> None:
         """
         Derived item names are mapped to sets of base item IDs.
@@ -200,7 +196,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_categorize_derived_items(self) -> None:
         """Items are categorized into add/replace/remove."""
         source_package_items = [
@@ -249,7 +244,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             ],
         )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_source_only(self) -> None:
         """Make a child work request with no binary packages."""
         source_package_item = self.create_source_package_item(
@@ -291,7 +285,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             ],
         )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_with_binaries(self) -> None:
         """Make a child work request with binary packages."""
         source_package_item = self.create_source_package_item(
@@ -343,7 +336,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             ],
         )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_with_only_binaries(self) -> None:
         """Make a child work request with binary packages but no sources."""
         binary_package_items = [
@@ -403,7 +395,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 base_item_ids=set(), child_task_data=None, force=False
             )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_with_multiple_sources(self) -> None:
         """`make_child_work_request` raises ValueError: multiple sources."""
         source_package_items = [
@@ -427,7 +418,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 force=False,
             )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_extra_task_data(self) -> None:
         """A child work request can be supplied with extra task data."""
         source_package_item = self.create_source_package_item(
@@ -468,7 +458,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_make_child_work_request_force(self) -> None:
         """`force=True` is needed if a matching work request already exists."""
         source_package_item = self.create_source_package_item(
@@ -517,7 +506,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
         )
 
-    @context.disable_permission_checks()
     def test_execute(self) -> None:
         """The task plans and executes the required changes."""
         source_package_items = [

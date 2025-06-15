@@ -30,7 +30,6 @@ from debusine.assets.models import (
     AWSProviderAccountCredentials,
     AWSProviderAccountData,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -75,13 +74,12 @@ class VacuumStorageTestMixin(BaseDjangoTestCase):
         )
         settings.DEBUSINE_STORE_DIRECTORY = self.debusine_store_directory
 
-        with context.disable_permission_checks():
-            # Use the default FileStore using a new base_directory
-            self.file_store = FileStore.default()
-            self.file_store.configuration["base_directory"] = (
-                settings.DEBUSINE_STORE_DIRECTORY
-            )
-            self.file_store.save()
+        # Use the default FileStore using a new base_directory
+        self.file_store = FileStore.default()
+        self.file_store.configuration["base_directory"] = (
+            settings.DEBUSINE_STORE_DIRECTORY
+        )
+        self.file_store.save()
 
         # Use a new directory for the uploads
         self.debusine_upload_directory = str(self.create_temporary_directory())
@@ -287,15 +285,14 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
         Also test that is not finding a file part of an artifact.
         """
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                paths=["README"], create_files=True
-            )
+        artifact, _ = self.playground.create_artifact(
+            paths=["README"], create_files=True
+        )
 
-            orphan_file = self.create_temporary_file(
-                directory=self.debusine_store_directory
-            )
-            self._set_modified_time_two_days_ago(orphan_file)
+        orphan_file = self.create_temporary_file(
+            directory=self.debusine_store_directory
+        )
+        self._set_modified_time_two_days_ago(orphan_file)
 
         stdout, stderr, exitcode = call_command(
             "vacuum_storage", "--dry-run", verbosity=2
@@ -332,16 +329,15 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
         Also test that file part of an artifact is not deleted.
         """
-        with context.disable_permission_checks():
-            path_in_artifact = "README"
-            artifact, _ = self.playground.create_artifact(
-                paths=[path_in_artifact], create_files=True
-            )
+        path_in_artifact = "README"
+        artifact, _ = self.playground.create_artifact(
+            paths=[path_in_artifact], create_files=True
+        )
 
-            temporary_file = self.create_temporary_file(
-                directory=self.debusine_store_directory
-            )
-            self._set_modified_time_two_days_ago(temporary_file)
+        temporary_file = self.create_temporary_file(
+            directory=self.debusine_store_directory
+        )
+        self._set_modified_time_two_days_ago(temporary_file)
         stdout, stderr, exitcode = call_command("vacuum_storage")
 
         # The file was deleted
@@ -368,12 +364,11 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
     def test_delete_empty_directory_dry_run(self) -> None:
         """Report delete an empty directory (but dry-run: does not delete)."""
-        with context.disable_permission_checks():
-            empty_directory = self.create_temporary_directory(
-                directory=self.debusine_store_directory
-            )
-            self._set_modified_time_two_days_ago(empty_directory)
-            self.playground.create_artifact(paths=["README"], create_files=True)
+        empty_directory = self.create_temporary_directory(
+            directory=self.debusine_store_directory
+        )
+        self._set_modified_time_two_days_ago(empty_directory)
+        self.playground.create_artifact(paths=["README"], create_files=True)
 
         stdout, stderr, exitcode = call_command(
             "vacuum_storage", "--dry-run", verbosity=2
@@ -397,17 +392,16 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
     def test_delete_empty_directory(self) -> None:
         """Delete an empty directory (and leave a non-empty directory)."""
-        with context.disable_permission_checks():
-            empty_dir = self.create_temporary_directory(
-                directory=self.debusine_store_directory
-            )
-            self._set_modified_time_two_days_ago(empty_dir)
-            path_in_artifact = "README"
-            artifact, _ = self.playground.create_artifact(
-                paths=[path_in_artifact],
-                create_files=True,
-                skip_add_files_in_store=False,
-            )
+        empty_dir = self.create_temporary_directory(
+            directory=self.debusine_store_directory
+        )
+        self._set_modified_time_two_days_ago(empty_dir)
+        path_in_artifact = "README"
+        artifact, _ = self.playground.create_artifact(
+            paths=[path_in_artifact],
+            create_files=True,
+            skip_add_files_in_store=False,
+        )
 
         stdout, stderr, exitcode = call_command("vacuum_storage")
 
@@ -1926,16 +1920,15 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
     def test_file_in_upload_db_missing_from_disk(self) -> None:
         """File is referenced by the DB but not in disk for uploads."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                paths=["README"], create_files=True
-            )
-            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+        artifact, _ = self.playground.create_artifact(
+            paths=["README"], create_files=True
+        )
+        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
-            file_path = "missing-file"
-            FileUpload.objects.create(
-                file_in_artifact=file_in_artifact, path=file_path
-            )
+        file_path = "missing-file"
+        FileUpload.objects.create(
+            file_in_artifact=file_in_artifact, path=file_path
+        )
 
         stdout, stderr, exitcode = call_command("vacuum_storage")
 

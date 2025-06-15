@@ -173,7 +173,6 @@ class TestCaseTests(TestCase):
 
     playground_memory_file_store = False
 
-    @context.disable_permission_checks()
     def test_create_artifact_relation_default_type(self) -> None:
         """create_artifact_relation() create artifact with type=RELATED_TO."""
         artifact, _ = self.playground.create_artifact()
@@ -190,7 +189,6 @@ class TestCaseTests(TestCase):
             ArtifactRelation.Relations.RELATES_TO,
         )
 
-    @context.disable_permission_checks()
     def test_create_artifact_relation_specific_type(self) -> None:
         """create_artifact_relation() create artifact with given type."""
         artifact, _ = self.playground.create_artifact()
@@ -206,14 +204,12 @@ class TestCaseTests(TestCase):
         self.assertEqual(created_artifact_relation.target, target)
         self.assertEqual(created_artifact_relation.type, relation_type)
 
-    @context.disable_permission_checks()
     def test_create_artifact_default_expire_date(self) -> None:
         """create_artifact() set expire_at to None by default."""
         artifact, _ = self.playground.create_artifact()
         artifact.refresh_from_db()
         self.assertIsNone(artifact.expire_at)
 
-    @context.disable_permission_checks()
     def test_create_artifact_expire_date(self) -> None:
         """create_artifact() set expire_at use correct expire_at.."""
         now = timezone.now()
@@ -223,7 +219,6 @@ class TestCaseTests(TestCase):
         artifact.refresh_from_db()
         self.assertEqual(artifact.expire_at, now)
 
-    @context.disable_permission_checks()
     def test_create_artifact_create_files(self) -> None:
         """create_artifact() returns an Artifact and create files."""
         paths = ["src/a", "b"]
@@ -246,7 +241,6 @@ class TestCaseTests(TestCase):
                 local_path.read_bytes(), files_contents[file_in_artifact.path]
             )
 
-    @context.disable_permission_checks()
     def test_create_artifact_do_not_create_files(self) -> None:
         """create_artifact() returns an Artifact and does not create files."""
         artifact, _ = self.playground.create_artifact(
@@ -459,11 +453,8 @@ class TestCaseTests(TestCase):
         """Test _test_check_predicate."""
         context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
-        with context.disable_permission_checks():
-            public = self.playground.get_default_workspace()
-            private = self.playground.create_workspace(
-                name="private", public=False
-            )
+        public = self.playground.get_default_workspace()
+        private = self.playground.create_workspace(name="private", public=False)
         self.assertPermission(
             "can_display",
             users=self.playground.get_default_user(),
@@ -475,11 +466,8 @@ class TestCaseTests(TestCase):
         """Test passing collections to assertPermission."""
         context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
-        with context.disable_permission_checks():
-            public = self.playground.get_default_workspace()
-            private = self.playground.create_workspace(
-                name="private", public=False
-            )
+        public = self.playground.get_default_workspace()
+        private = self.playground.create_workspace(name="private", public=False)
         self.assertPermission(
             "can_display",
             users=[self.playground.get_default_user()],
@@ -491,11 +479,8 @@ class TestCaseTests(TestCase):
         """Test assertPermission failure reporting."""
         context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
-        with context.disable_permission_checks():
-            public = self.playground.get_default_workspace()
-            private = self.playground.create_workspace(
-                name="private", public=False
-            )
+        public = self.playground.get_default_workspace()
+        private = self.playground.create_workspace(name="private", public=False)
 
         with self.assertRaises(self.failureException) as exc:
             self.assertPermission(

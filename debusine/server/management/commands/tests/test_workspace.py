@@ -20,7 +20,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     SINGLETON_COLLECTION_CATEGORIES,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     ArtifactRelation,
     Scope,
@@ -345,7 +344,6 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         self.assertEqual(data, expected_data[0:-1])
         # fmt: on
 
-    @context.disable_permission_checks()
     def create_workspace_for_delete(self) -> Workspace:
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
