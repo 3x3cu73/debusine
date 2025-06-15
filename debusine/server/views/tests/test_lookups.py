@@ -16,7 +16,6 @@ from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
-from debusine.db.context import context
 from debusine.db.models import CollectionItem, WorkRequest, Worker, Workspace
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.rest import IsWorkerAuthenticated
@@ -32,7 +31,6 @@ class LookupSingleViewTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -142,10 +140,7 @@ class LookupSingleViewTests(TestCase):
 
     def test_success_string(self) -> None:
         """A string lookup succeeds and returns an artifact ID."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_artifact(
-                workspace=self.workspace
-            )[0]
+        artifact = self.playground.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(
             f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
@@ -164,10 +159,7 @@ class LookupSingleViewTests(TestCase):
 
     def test_success_integer(self) -> None:
         """An integer lookup succeeds and returns an artifact ID."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_artifact(
-                workspace=self.workspace
-            )[0]
+        artifact = self.playground.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
@@ -213,9 +205,8 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_workspace(self) -> None:
         """The item must be in a visible workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
-            artifact = self.playground.create_artifact(workspace=workspace)[0]
+        workspace = self.playground.create_workspace(name="test")
+        artifact = self.playground.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
@@ -229,10 +220,7 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_type(self) -> None:
         """The item must be of the correct type."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_artifact(
-                workspace=self.workspace
-            )[0]
+        artifact = self.playground.create_artifact(workspace=self.workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.COLLECTION)
@@ -289,7 +277,6 @@ class LookupMultipleViewTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -397,28 +384,25 @@ class LookupMultipleViewTests(TestCase):
 
     def test_success(self) -> None:
         """The lookup succeeds and returns an artifact ID."""
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "collection", CollectionCategory.TEST, workspace=self.workspace
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST, workspace=self.workspace
+        )
+        artifacts = [
+            self.playground.create_artifact(category=ArtifactCategory.TEST)[0]
+            for _ in range(2)
+        ]
+        collection_items = [
+            CollectionItem.objects.create(
+                parent_collection=collection,
+                name=f"artifact{i}",
+                child_type=CollectionItem.Types.ARTIFACT,
+                category=ArtifactCategory.TEST,
+                artifact=artifact,
+                data={},
+                created_by_user=self.playground.get_default_user(),
             )
-            artifacts = [
-                self.playground.create_artifact(category=ArtifactCategory.TEST)[
-                    0
-                ]
-                for _ in range(2)
-            ]
-            collection_items = [
-                CollectionItem.objects.create(
-                    parent_collection=collection,
-                    name=f"artifact{i}",
-                    child_type=CollectionItem.Types.ARTIFACT,
-                    category=ArtifactCategory.TEST,
-                    artifact=artifact,
-                    data={},
-                    created_by_user=self.playground.get_default_user(),
-                )
-                for i, artifact in enumerate(artifacts)
-            ]
+            for i, artifact in enumerate(artifacts)
+        ]
 
         response = self.post_lookup(
             {"collection": f"collection@{CollectionCategory.TEST}"},
@@ -443,28 +427,25 @@ class LookupMultipleViewTests(TestCase):
 
     def test_normalized(self) -> None:
         """The view accepts fully-normalized lookups."""
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "collection", CollectionCategory.TEST, workspace=self.workspace
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST, workspace=self.workspace
+        )
+        artifacts = [
+            self.playground.create_artifact(category=ArtifactCategory.TEST)[0]
+            for _ in range(2)
+        ]
+        collection_items = [
+            CollectionItem.objects.create(
+                parent_collection=collection,
+                name=f"artifact{i}",
+                child_type=CollectionItem.Types.ARTIFACT,
+                category=ArtifactCategory.TEST,
+                artifact=artifact,
+                data={},
+                created_by_user=self.playground.get_default_user(),
             )
-            artifacts = [
-                self.playground.create_artifact(category=ArtifactCategory.TEST)[
-                    0
-                ]
-                for _ in range(2)
-            ]
-            collection_items = [
-                CollectionItem.objects.create(
-                    parent_collection=collection,
-                    name=f"artifact{i}",
-                    child_type=CollectionItem.Types.ARTIFACT,
-                    category=ArtifactCategory.TEST,
-                    artifact=artifact,
-                    data={},
-                    created_by_user=self.playground.get_default_user(),
-                )
-                for i, artifact in enumerate(artifacts)
-            ]
+            for i, artifact in enumerate(artifacts)
+        ]
 
         lookup = LookupMultiple.parse_obj(
             {"collection": f"collection@{CollectionCategory.TEST}"}
@@ -549,8 +530,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_workspace(self) -> None:
         """The item must be in a visible workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test")
         self.playground.create_collection(
             "collection", CollectionCategory.TEST, workspace=workspace
         )
@@ -572,10 +552,9 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_type(self) -> None:
         """The lookup must be of the correct type."""
-        with context.disable_permission_checks():
-            self.playground.create_collection(
-                "collection", CollectionCategory.TEST, workspace=self.workspace
-            )
+        self.playground.create_collection(
+            "collection", CollectionCategory.TEST, workspace=self.workspace
+        )
 
         response = self.post_lookup(
             {
@@ -596,22 +575,21 @@ class LookupMultipleViewTests(TestCase):
 
     def test_default_category(self) -> None:
         """The client can request a default category."""
-        with context.disable_permission_checks():
-            collection = self.playground.create_collection(
-                "collection", CollectionCategory.TEST, workspace=self.workspace
-            )
-            artifact = self.playground.create_artifact(
-                category=ArtifactCategory.TEST
-            )[0]
-            collection_item = CollectionItem.objects.create(
-                parent_collection=collection,
-                name="artifact",
-                child_type=CollectionItem.Types.ARTIFACT,
-                category=ArtifactCategory.TEST,
-                artifact=artifact,
-                data={},
-                created_by_user=self.playground.get_default_user(),
-            )
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST, workspace=self.workspace
+        )
+        artifact = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )[0]
+        collection_item = CollectionItem.objects.create(
+            parent_collection=collection,
+            name="artifact",
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=ArtifactCategory.TEST,
+            artifact=artifact,
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
 
         response = self.post_lookup(
             {"collection": "collection"}, LookupChildType.ARTIFACT

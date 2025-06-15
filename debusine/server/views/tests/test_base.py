@@ -212,9 +212,8 @@ class TestBaseAPIView(TestCase):
         """Test the set_current_workspace method."""
         workspace: Workspace | str
         error: str | None
-        with context.disable_permission_checks():
-            workspace = self.playground.get_default_workspace()
-            private_workspace = self.playground.create_workspace(name="private")
+        workspace = self.playground.get_default_workspace()
+        private_workspace = self.playground.create_workspace(name="private")
         scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
         context.set_scope(scope)
