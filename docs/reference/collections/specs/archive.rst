@@ -46,7 +46,8 @@ collection and arranging for the :ref:`update_suites
     ``VERSION``.
   * ``binary-version:NAME_VERSION_ARCHITECTURE``: the set of binary packages
     on ``ARCHITECTURE`` whose ``srcpkg_name`` property is ``NAME`` and whose
-    ``version`` property is ``VERSION``.
+    ``version`` property is ``VERSION`` (also including ``Architecture:
+    all`` binary packages if ``ARCHITECTURE`` is not ``all``).
   * ``index:PATH``: the current index file at ``PATH`` relative to the root
     of the archive
 

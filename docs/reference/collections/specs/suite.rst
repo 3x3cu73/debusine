@@ -73,9 +73,12 @@ archive. Its ``name`` is the name of the suite.
   * ``source-version:NAME_VERSION``: the source package named ``NAME`` at
     ``VERSION``.
   * ``binary:NAME_ARCHITECTURE`` the current version of the binary package
-    named ``NAME`` on ``ARCHITECTURE``.
+    named ``NAME`` on ``ARCHITECTURE`` (also including ``Architecture: all``
+    binary packages if ``ARCHITECTURE`` is not ``all``).
   * ``binary-version:NAME_VERSION_ARCHITECTURE`` the binary package named
-    ``NAME`` at ``VERSION`` on ``ARCHITECTURE``.
+    ``NAME`` at ``VERSION`` on ``ARCHITECTURE`` (also including
+    ``Architecture: all`` binary packages if ``ARCHITECTURE`` is not
+    ``all``).
   * ``index:PATH``: the current index file at ``PATH`` relative to the root
     of the suite's directory in ``dists``
 

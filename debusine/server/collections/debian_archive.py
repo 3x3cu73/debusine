@@ -236,7 +236,7 @@ class DebianArchiveManager(CollectionManagerInterface):
             ).filter(
                 category=ArtifactCategory.BINARY_PACKAGE,
                 package=m.group(1),
-                architecture=m.group(2),
+                architecture__in={m.group(2), "all"},
             )
         elif m := re.match(r"^binary-version:(.+?)_(.+?)_(.+)$", query):
             qs = qs.annotate(
@@ -247,7 +247,7 @@ class DebianArchiveManager(CollectionManagerInterface):
                 category=ArtifactCategory.BINARY_PACKAGE,
                 package=m.group(1),
                 version=m.group(2),
-                architecture=m.group(3),
+                architecture__in={m.group(3), "all"},
             )
         elif m := re.match(r"^index:dists/([^/]+)/(.+)$", query):
             qs = qs.annotate(path=KT("data__path")).filter(
