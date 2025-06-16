@@ -225,37 +225,14 @@ class PiupartsWorkflowData(BaseWorkflowData):
     extra_repositories: list[ExtraRepository] | None = None
 
 
-class AutopkgtestWorkflowData(BaseWorkflowData):
-    """`autopkgtest` workflow data."""
+class RegressionTrackingWorkflowData(BaseWorkflowData):
+    """Common data for workflows that handle regression tracking."""
 
     prefix: str = ""
-
-    source_artifact: LookupSingle
-    binary_artifacts: LookupMultiple
-    context_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
-    )
 
     qa_suite: LookupSingle | None = None
     reference_qa_results: LookupSingle | None = None
     update_qa_results: bool = False
-
-    vendor: str
-    codename: str
-    backend: BackendType = BackendType.AUTO
-    architectures: list[str] = pydantic.Field(default_factory=list)
-    arch_all_host_architecture: str = "amd64"
-    extra_repositories: list[ExtraRepository] | None = None
-
-    include_tests: list[str] = pydantic.Field(default_factory=list)
-    exclude_tests: list[str] = pydantic.Field(default_factory=list)
-    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
-    extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
-    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
-    fail_on: AutopkgtestFailOn = pydantic.Field(
-        default_factory=AutopkgtestFailOn
-    )
-    timeout: AutopkgtestTimeout | None = None
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -276,10 +253,8 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
         return values
 
 
-class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
-    """`reverse_dependencies_autopkgtest` workflow data."""
-
-    prefix: str = ""
+class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
+    """`autopkgtest` workflow data."""
 
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
@@ -287,9 +262,38 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
         default_factory=empty_lookup_multiple
     )
 
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = pydantic.Field(default_factory=list)
+    arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
+
+    include_tests: list[str] = pydantic.Field(default_factory=list)
+    exclude_tests: list[str] = pydantic.Field(default_factory=list)
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+    extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
+    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
+    fail_on: AutopkgtestFailOn = pydantic.Field(
+        default_factory=AutopkgtestFailOn
+    )
+    timeout: AutopkgtestTimeout | None = None
+
+
+class ReverseDependenciesAutopkgtestWorkflowData(
+    RegressionTrackingWorkflowData
+):
+    """`reverse_dependencies_autopkgtest` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+
+    # RegressionTrackingWorkflowData declares this as optional, but it's
+    # required here.
     qa_suite: LookupSingle
-    reference_qa_results: LookupSingle | None = None
-    update_qa_results: bool = False
 
     vendor: str
     codename: str
@@ -301,22 +305,6 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     extra_repositories: list[ExtraRepository] | None = None
 
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
-
-    @pydantic.root_validator(allow_reuse=True)
-    @classmethod
-    def check_qa_results_consistency(
-        cls, values: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Check consistency of regression-tracking options."""
-        if (
-            values.get("update_qa_results")
-            and values.get("reference_qa_results") is None
-        ):
-            raise ValueError(
-                '"reference_qa_results" is required if '
-                '"update_qa_results" is set'
-            )
-        return values
 
 
 class LintianWorkflowData(BaseWorkflowData):
