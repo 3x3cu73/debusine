@@ -279,12 +279,17 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
 class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     """`reverse_dependencies_autopkgtest` workflow data."""
 
+    prefix: str = ""
+
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
     context_artifacts: LookupMultiple = pydantic.Field(
         default_factory=empty_lookup_multiple
     )
+
     qa_suite: LookupSingle
+    reference_qa_results: LookupSingle | None = None
+    update_qa_results: bool = False
 
     vendor: str
     codename: str
@@ -296,6 +301,22 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     extra_repositories: list[ExtraRepository] | None = None
 
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_qa_results_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of regression-tracking options."""
+        if (
+            values.get("update_qa_results")
+            and values.get("reference_qa_results") is None
+        ):
+            raise ValueError(
+                '"reference_qa_results" is required if '
+                '"update_qa_results" is set'
+            )
+        return values
 
 
 class LintianWorkflowData(BaseWorkflowData):

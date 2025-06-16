@@ -15,6 +15,7 @@ from debusine.server.workflows.models import (
     ExperimentWorkspaceData,
     PackagePublishWorkflowData,
     QAWorkflowData,
+    ReverseDependenciesAutopkgtestWorkflowData,
     SbuildWorkflowData,
 )
 from debusine.tasks.models import (
@@ -104,6 +105,42 @@ class AutopkgtestWorkflowDataTests(TestCase):
                 codename="sid",
                 qa_suite="sid@debian:suite",
                 update_qa_results=True,
+            )
+
+
+class ReverseDependenciesAutopkgtestWorkflowDataTests(TestCase):
+    """Tests for :py:class:`ReverseDependenciesAutopkgtestWorkflowData`."""
+
+    def test_qa_results_consistency(self) -> None:
+        """Test validation of regression-tracking options."""
+        ReverseDependenciesAutopkgtestWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            qa_suite="sid@debian:suite",
+            vendor="debian",
+            codename="sid",
+        )
+        ReverseDependenciesAutopkgtestWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            qa_suite="sid@debian:suite",
+            reference_qa_results="sid@debian:qa-results",
+            update_qa_results=True,
+            vendor="debian",
+            codename="sid",
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"reference_qa_results" is required if "update_qa_results" is set',
+        ):
+            ReverseDependenciesAutopkgtestWorkflowData(
+                source_artifact=1,
+                binary_artifacts=LookupMultiple.parse_obj([2]),
+                qa_suite="sid@debian:suite",
+                update_qa_results=True,
+                vendor="debian",
+                codename="sid",
             )
 
 

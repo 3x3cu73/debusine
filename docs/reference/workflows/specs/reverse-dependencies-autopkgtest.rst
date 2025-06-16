@@ -8,6 +8,9 @@ package in a suite.
 
 * ``task_data``:
 
+  * ``prefix`` (string, optional): prefix this string to the item names
+    provided in the internal collection
+
   * ``source_artifact`` (:ref:`lookup-single`, required): the source package
     whose reverse-dependencies should be tested
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
@@ -18,8 +21,18 @@ package in a suite.
     ``debian:binary-package``, ``debian:binary-packages``, or
     ``debian:upload`` artifacts that should additionally be used to satisfy
     dependencies of tests
+
   * ``qa_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
-    collection to search for reverse-dependencies
+    collection to search for reverse-dependencies, and (if
+    ``update_qa_results`` is True) the ``debian:suite`` collection that
+    reference tests are being run against to detect regressions
+  * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
+    ``update_qa_results`` is True): the collection of category
+    :ref:`debian:qa-results <collection-qa-results>` that contains the
+    reference results of QA tasks to use to detect regressions
+  * ``update_qa_results`` (boolean, defaults to False): when set to True,
+    the workflow runs QA tasks and updates the collection passed in
+    ``reference_qa_results`` with the results.
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
@@ -61,13 +74,15 @@ where all the following conditions hold:
 It then creates an :ref:`autopkgtest sub-workflow <workflow-autopkgtest>`
 for each one, with task data as follows:
 
-* ``prefix``: ``{source_artifact.name}_{source_artifact.version}|``
+* ``prefix``: ``{prefix}{source_artifact.name}_{source_artifact.version}|``
+  (i.e. append another segment to this workflow's own ``prefix``)
 * ``source_artifact``: the source package to test
 * ``binary_artifacts``: the binary packages built from that source package
 * ``context_artifacts``: ``{binary_artifacts}`` (the binary packages whose
   reverse-dependencies are being tested) plus ``{context_artifacts}`` (any
   other binary packages used to satisfy dependencies of tests)
-* ``vendor``, ``codename``, ``backend``, ``architectures``,
+* ``qa_suite``, ``reference_qa_results``, ``update_qa_results``, ``vendor``,
+  ``codename``, ``backend``, ``architectures``,
   ``arch_all_host_architecture``, ``debug_level``: copied from workflow task
   data parameters of the same names
 
