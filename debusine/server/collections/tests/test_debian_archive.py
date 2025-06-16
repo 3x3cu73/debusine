@@ -483,6 +483,17 @@ class DebianArchiveManagerTests(TestCase):
             self.manager.lookup("binary-version:libhello1_1.0_s390x"), items[1]
         )
         self.assertEqual(
+            self.manager.lookup("binary-version:libhello-doc_1.0_all"), items[2]
+        )
+        self.assertEqual(
+            self.manager.lookup("binary-version:libhello-doc_1.0_amd64"),
+            items[2],
+        )
+        self.assertEqual(
+            self.manager.lookup("binary-version:libhello-doc_1.0_s390x"),
+            items[2],
+        )
+        self.assertEqual(
             self.manager.lookup("binary-version:libhello1_1.1_amd64"), items[3]
         )
         self.assertIsNone(
