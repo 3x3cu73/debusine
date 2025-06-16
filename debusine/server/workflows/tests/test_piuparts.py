@@ -40,6 +40,7 @@ class PiupartsWorkflowTests(TestCase):
     ) -> PiupartsWorkflow:
         """Create a piuparts workflow."""
         task_data = {
+            "source_artifact": 1,
             "binary_artifacts": [39, 46, 53],
             "vendor": "debian",
             "codename": "bookworm",
@@ -55,6 +56,9 @@ class PiupartsWorkflowTests(TestCase):
         """Test populate."""
         # Expected architectures as per intersection of architectures of
         # binary_artifacts and requested architectures
+        source = self.playground.create_source_artifact(
+            name="hello", version="1.0.0"
+        )
         binaries_all = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0.0", "1.0.0", "all"
         )
@@ -70,6 +74,7 @@ class PiupartsWorkflowTests(TestCase):
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
+                "source_artifact": source.id,
                 "binary_artifacts": [
                     binaries_all.id,
                     binaries_amd64.id,
@@ -165,6 +170,7 @@ class PiupartsWorkflowTests(TestCase):
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
+                "source_artifact": source.id,
                 "binary_artifacts": [
                     binaries_all.id,
                     binaries_amd64.id,
@@ -232,6 +238,7 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(repo["suite"], "experimental")
 
     def test_compute_dynamic_data_binary_package(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
@@ -240,6 +247,7 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
@@ -253,6 +261,7 @@ class PiupartsWorkflowTests(TestCase):
         )
 
     def test_compute_dynamic_data_binary_packages(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_minimal_binary_packages_artifact(
                 srcpkg_name="hello"
@@ -261,6 +270,7 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
@@ -274,6 +284,7 @@ class PiupartsWorkflowTests(TestCase):
         )
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_1 = (
             self.playground.create_minimal_binary_packages_artifact(
                 srcpkg_name="hello"
@@ -288,6 +299,7 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [binary_artifact_1.id, binary_artifact_2.id]
                 ),
@@ -303,12 +315,14 @@ class PiupartsWorkflowTests(TestCase):
         )
 
     def test_compute_dynamic_data_collection_raise_error(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_debian_environments_collection()
         )
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [f"{binary_artifact.id}@collections"]
                 ),
@@ -390,6 +404,7 @@ class PiupartsWorkflowTests(TestCase):
                         task_type=TaskTypes.WORKFLOW,
                         task_name="piuparts",
                         task_data=PiupartsWorkflowData(
+                            source_artifact=source_artifact.id,
                             binary_artifacts=LookupMultiple.parse_obj(
                                 [
                                     "internal@collections/name:build-amd64",

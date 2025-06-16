@@ -214,6 +214,7 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
 class PiupartsWorkflowData(BaseWorkflowData):
     """`piuparts` workflow data."""
 
+    source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
 
     vendor: str

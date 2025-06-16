@@ -135,6 +135,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
         if self.data.enable_piuparts:
             self._populate_piuparts(
+                source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
@@ -261,6 +262,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     def _populate_piuparts(
         self,
         *,
+        source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         vendor: str,
         codename: str,
@@ -270,6 +272,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         arch_all_host_architecture: str,
     ) -> None:
         data = PiupartsWorkflowData(
+            source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
             vendor=vendor,
             codename=codename,

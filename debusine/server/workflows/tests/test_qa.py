@@ -382,6 +382,7 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
                 "extra_repositories": [
                     {
