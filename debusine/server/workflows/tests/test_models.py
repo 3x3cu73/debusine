@@ -16,6 +16,7 @@ from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     DebianPipelineWorkflowData,
     ExperimentWorkspaceData,
+    LintianWorkflowData,
     PackagePublishWorkflowData,
     QAWorkflowData,
     RegressionTrackingWorkflowData,
@@ -141,6 +142,22 @@ class ReverseDependenciesAutopkgtestWorkflowDataTests(
         }
         data.update(kwargs)
         return ReverseDependenciesAutopkgtestWorkflowData(**data)
+
+
+class LintianWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[LintianWorkflowData]
+):
+    """Tests for :py:class:`LintianWorkflowData`."""
+
+    def make_data(self, **kwargs: Any) -> LintianWorkflowData:
+        """Make a `LintianWorkflowData`."""
+        return LintianWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
 
 
 class QAWorkflowDataTests(TestCase):

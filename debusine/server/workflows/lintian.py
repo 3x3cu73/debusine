@@ -8,13 +8,24 @@
 # contained in the LICENSE file.
 
 """lintian workflow."""
-from debusine.db.models import WorkRequest
-from debusine.server.workflows import Workflow, workflow_utils
+
+from typing import Any
+
+from debian.debian_support import Version
+from django.utils import timezone
+
+from debusine.artifacts import LintianArtifact
+from debusine.artifacts.models import ArtifactCategory
+from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     LintianWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.regression_tracking import (
+    RegressionTrackingWorkflow,
+)
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
     LintianData,
@@ -27,10 +38,53 @@ from debusine.tasks.models import (
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
+class LintianWorkflow(
+    RegressionTrackingWorkflow[LintianWorkflowData, BaseDynamicTaskData]
+):
     """Lintian workflow."""
 
     TASK_NAME = "lintian"
+
+    def _has_current_reference_qa_result(self, architecture: str) -> bool:
+        """
+        Return True iff we have a current reference QA result.
+
+        A lintian analysis is outdated if:
+
+        * either the underlying source or binary packages are outdated (i.e.
+          have different version numbers) compared to what's available in
+          the ``debian:suite`` collection
+        * or the lintian version used to perform the analysis is older than
+          the version available in the ``debian:suite`` collection
+
+        Otherwise, it is current.
+        """
+        # This method is only called when update_qa_results is True, in
+        # which case these are checked by a model validator.
+        assert self.qa_suite is not None
+        assert self.reference_qa_results is not None
+
+        source_data = workflow_utils.source_package_data(self)
+        latest_result = self.reference_qa_results.manager.lookup(
+            f"latest:lintian_{source_data.name}_{architecture}"
+        )
+        reference_lintian = self.qa_suite.manager.lookup(
+            f"binary:lintian_{architecture}"
+        )
+        return (
+            latest_result is not None
+            and latest_result.artifact is not None
+            and latest_result.data["version"] == source_data.version
+            and (
+                reference_lintian is None
+                or Version(
+                    LintianArtifact.create_data(
+                        latest_result.artifact.data
+                    ).summary.lintian_version
+                )
+                >= Version(reference_lintian.data["version"])
+            )
+        )
 
     def populate(self) -> None:
         """Create work requests."""
@@ -90,8 +144,20 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
         fail_on_severity: LintianFailOnSeverity,
         architecture: str,
         target_distribution: str,
-    ) -> WorkRequest:
+    ) -> None:
         """Create work request for Lintian for a specific architecture."""
+        if (
+            self.data.update_qa_results
+            and self._has_current_reference_qa_result(architecture)
+        ):
+            return
+
+        workflow_data_kwargs: dict[str, Any] = {}
+        if self.data.update_qa_results:
+            # When updating reference results for regression tracking, task
+            # failures never cause the parent workflow or dependent tasks to
+            # fail.
+            workflow_data_kwargs["allow_failure"] = True
         wr = self.work_request_ensure_child(
             task_name="lintian",
             task_data=LintianData(
@@ -111,12 +177,33 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Lintian for {architecture}",
                 step=f"lintian-{architecture}",
+                **workflow_data_kwargs,
             ),
         )
         self.requires_artifact(wr, source_artifact)
         self.requires_artifact(wr, binary_artifacts)
 
-        return wr
+        if self.data.update_qa_results:
+            # Checked by a model validator.
+            assert self.data.reference_qa_results is not None
+
+            # Record results in the reference collection.
+            source_data = workflow_utils.source_package_data(self)
+            action = ActionUpdateCollectionWithArtifacts(
+                collection=self.data.reference_qa_results,
+                variables={
+                    "package": source_data.name,
+                    "version": source_data.version,
+                    "architecture": architecture,
+                    "timestamp": int(
+                        (self.qa_suite_changed or timezone.now()).timestamp()
+                    ),
+                    "work_request_id": wr.id,
+                },
+                artifact_filters={"category": ArtifactCategory.LINTIAN},
+            )
+            wr.add_event_reaction("on_success", action)
+            wr.add_event_reaction("on_failure", action)
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
