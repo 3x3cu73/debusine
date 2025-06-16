@@ -121,7 +121,6 @@ class WorkRequestSerializerTests(TestCase):
             },
         )
 
-    @context.disable_permission_checks()
     def test_serialize_include_artifact_ids_created_by_work_request(
         self,
     ) -> None:
@@ -482,7 +481,6 @@ class ArtifactSerializerResponseTests(TestCase):
     files: ClassVar[dict[str, bytes]]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test."""
         super().setUpTestData()
