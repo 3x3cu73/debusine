@@ -8,12 +8,24 @@
 # contained in the LICENSE file.
 
 """Unit tests for the lintian workflow."""
+
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.workflows import LintianWorkflow
+from django.utils import timezone
+
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianLintian,
+    DebianLintianSummary,
+    TaskTypes,
+)
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
+from debusine.server.collections import DebianSuiteManager
+from debusine.server.collections.lookup import lookup_single
+from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -50,7 +62,7 @@ class LintianWorkflowTests(TestCase):
     def create_lintian_workflow(
         self,
         *,
-        extra_task_data: dict[str, Any],
+        extra_task_data: dict[str, Any] | None = None,
     ) -> LintianWorkflow:
         """Create a lintian workflow."""
         task_data = {
@@ -62,9 +74,10 @@ class LintianWorkflowTests(TestCase):
             "vendor": "debian",
             "codename": "bookworm",
         }
-        task_data.update(extra_task_data)
+        if extra_task_data is not None:
+            task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="lintian", task_data=task_data
+            task_name="lintian", task_data=task_data, validate=False
         )
         return LintianWorkflow(wr)
 
@@ -125,27 +138,242 @@ class LintianWorkflowTests(TestCase):
 
         return root
 
-    def create_binary_package(
-        self, srcpkg_name: str, srcpkg_version: str, architecture: str
-    ) -> Artifact:
-        """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {"Architecture": architecture},
-                "deb_control_files": [],
+    def add_lintian_binary(self, suite: Collection, version: str) -> None:
+        """Add a lintian binary package to a suite."""
+        artifact = self.playground.create_minimal_binary_package_artifact(
+            "lintian", version, "lintian", version, "all"
+        )
+        DebianSuiteManager(suite).add_binary_package(
+            artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+            priority="optional",
+        )
+
+    def add_qa_result(
+        self,
+        qa_results: Collection,
+        package: str,
+        version: str,
+        architecture: str,
+        lintian_version: str,
+    ) -> None:
+        """Add a lintian result to a ``debian:qa-results`` collection."""
+        qa_results.manager.add_artifact(
+            self.playground.create_artifact(
+                category=ArtifactCategory.LINTIAN,
+                data=DebianLintian(
+                    summary=DebianLintianSummary(
+                        tags_count_by_severity={},
+                        package_filename={},
+                        tags_found=[],
+                        overridden_tags_found=[],
+                        lintian_version=lintian_version,
+                        distribution="debian:sid",
+                    )
+                ),
+            )[0],
+            user=self.playground.get_default_user(),
+            variables={
+                "package": package,
+                "version": version,
+                "architecture": architecture,
+                "timestamp": int(timezone.now().timestamp()),
+                "work_request_id": self.playground.create_work_request(
+                    task_name="lintian", result=WorkRequest.Results.SUCCESS
+                ).id,
             },
         )
-        return artifact
+
+    def test_validate_input(self) -> None:
+        """validate_input passes a valid case."""
+        w = self.create_lintian_workflow()
+
+        w.validate_input()
+
+    def test_validate_input_bad_qa_suite(self) -> None:
+        """validate_input raises errors in looking up a suite."""
+        w = self.create_lintian_workflow(
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"}
+        )
+
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            "'nonexistent@debian:suite' does not exist or is hidden",
+        ):
+            w.validate_input()
+
+    def test_validate_input_bad_reference_qa_results(self) -> None:
+        """validate_input raises errors in looking up reference QA results."""
+        w = self.create_lintian_workflow(
+            extra_task_data={
+                "reference_qa_results": "nonexistent@debian:qa-results"
+            }
+        )
+
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            "'nonexistent@debian:qa-results' does not exist or is hidden",
+        ):
+            w.validate_input()
+
+    def test_has_current_reference_qa_result_no_match(self) -> None:
+        """_has_current_reference_qa_result: no matching result."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "other", "1.0-1", "amd64", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertFalse(
+            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_different_version(self) -> None:
+        """_has_current_reference_qa_result: result for different version."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertFalse(
+            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_old_lintian_version(self) -> None:
+        """_has_current_reference_qa_result: run with old lintian version."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.15.0")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertFalse(
+            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_no_lintian_version(self) -> None:
+        """_has_current_reference_qa_result: no reference lintian version."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertTrue(
+            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_current(self) -> None:
+        """_has_current_reference_qa_result: current result."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertTrue(
+            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+        )
 
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         architectures = ["amd64", "i386", "all"]
-
-        self.create_binary_package("hello", "1.0.0", "arm64")
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
@@ -227,7 +455,11 @@ class LintianWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_without_architectures(self) -> None:
         """Test populate with only arch-indep packages."""
-        binary_artifact = self.create_binary_package("hello", "1.0.0", "all")
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "hello", "1.0.0", "all"
+            )
+        )
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
@@ -270,7 +502,11 @@ class LintianWorkflowTests(TestCase):
         self,
     ) -> None:
         """Workflow honours `arch_all_host_architecture`."""
-        binary_artifact = self.create_binary_package("hello", "1.0.0", "all")
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "hello", "1.0.0", "all"
+            )
+        )
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
@@ -314,8 +550,6 @@ class LintianWorkflowTests(TestCase):
         """The workflow accepts debian:upload source artifacts."""
         architectures = ["amd64", "i386", "all"]
         upload_artifacts = self.playground.create_upload_artifacts()
-
-        self.create_binary_package("hello", "1.0.0", "arm64")
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
@@ -397,9 +631,200 @@ class LintianWorkflowTests(TestCase):
             )
 
     @preserve_task_registry()
+    def test_populate_has_current_reference_qa_result(self) -> None:
+        """The workflow does nothing with a current reference QA result."""
+        trixie_suite = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
+        trixie_qa_results = self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(trixie_suite, "2.116.3")
+
+        architectures = ["amd64", "i386", "all"]
+        for architecture in architectures:
+            self.add_qa_result(
+                trixie_qa_results,
+                "hello",
+                self.source_artifact.data["version"],
+                architecture,
+                "2.116.3",
+            )
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+                qa_suite=f"trixie@{CollectionCategory.SUITE}",
+                reference_qa_results=f"trixie@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+            architectures=architectures,
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertQuerySetEqual(workflow.children.all(), [])
+
+    @preserve_task_registry()
+    def test_populate_no_previous_reference_qa_result(self) -> None:
+        """The workflow produces a reference QA result if there is none."""
+        trixie_suite = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
+        self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(trixie_suite, "2.116.3")
+
+        architectures = ["amd64", "i386", "all"]
+
+        source_item = DebianSuiteManager(trixie_suite).add_source_package(
+            self.source_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+        )
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+                qa_suite=f"trixie@{CollectionCategory.SUITE}",
+                reference_qa_results=f"trixie@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+            architectures=architectures,
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        lintians = workflow.children.filter(task_name="lintian")
+
+        # architecture "all" does not have a lintian job
+        self.assertEqual(lintians.count(), len(architectures) - 1)
+
+        for architecture in architectures:
+            if architecture == "all":
+                continue
+
+            lintian = lintians.get(
+                workflow_data_json__step=f"lintian-{architecture}"
+            )
+
+            self.assertEqual(
+                lintian.task_data,
+                {
+                    "backend": Lintian.DEFAULT_BACKEND,
+                    "environment": "debian/match:codename=trixie",
+                    "exclude_tags": [],
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
+                    "host_architecture": architecture,
+                    "include_tags": [],
+                    "input": {
+                        "binary_artifacts": sorted(
+                            [
+                                f"internal@collections/name:build-{arch}"
+                                for arch in (architecture, "all")
+                            ]
+                        ),
+                        "source_artifact": self.source_artifact.id,
+                    },
+                    "output": {},
+                    "target_distribution": "debian:trixie",
+                },
+            )
+
+            self.assertEqual(
+                lintian.workflow_data_json,
+                {
+                    "allow_failure": True,
+                    "display_name": f"Lintian for {architecture}",
+                    "step": f"lintian-{architecture}",
+                },
+            )
+
+            self.assertQuerySetEqual(
+                lintian.dependencies.all(),
+                set(
+                    WorkRequest.objects.filter(
+                        task_name="sbuild",
+                        task_data__host_architecture__in=(architecture, "all"),
+                    )
+                ),
+                ordered=False,
+            )
+
+            qa_result_action = {
+                "action": "update-collection-with-artifacts",
+                "collection": f"trixie@{CollectionCategory.QA_RESULTS}",
+                "name_template": None,
+                "variables": {
+                    "package": "hello",
+                    "version": self.source_artifact.data["version"],
+                    "architecture": architecture,
+                    "timestamp": int(source_item.created_at.timestamp()),
+                    "work_request_id": lintian.id,
+                },
+                "artifact_filters": {"category": ArtifactCategory.LINTIAN},
+            }
+            self.assertEqual(
+                lintian.event_reactions_json,
+                {
+                    "on_creation": [],
+                    "on_failure": [qa_result_action],
+                    "on_success": [qa_result_action],
+                    "on_unblock": [],
+                },
+            )
+
+            # Completing the work request stores the QA result.
+            self.assertTrue(lintian.mark_pending())
+            result, _ = self.playground.create_artifact(
+                category=ArtifactCategory.LINTIAN, work_request=lintian
+            )
+            self.assertTrue(lintian.mark_completed(WorkRequest.Results.SUCCESS))
+            self.assertEqual(
+                lookup_single(
+                    f"trixie@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:lintian_hello_{architecture}",
+                    lintian.workspace,
+                    user=lintian.created_by,
+                    expect_type=LookupChildType.ARTIFACT,
+                ).artifact,
+                result,
+            )
+
+    @preserve_task_registry()
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        binary = self.create_binary_package("hello", "1.0.0", "all")
+        binary = self.playground.create_minimal_binary_package_artifact(
+            "hello", "1.0.0", "hello", "1.0.0", "all"
+        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",

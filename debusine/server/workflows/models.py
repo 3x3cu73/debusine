@@ -308,7 +308,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
 
 
-class LintianWorkflowData(BaseWorkflowData):
+class LintianWorkflowData(RegressionTrackingWorkflowData):
     """`lintian` workflow data."""
 
     source_artifact: LookupSingle
