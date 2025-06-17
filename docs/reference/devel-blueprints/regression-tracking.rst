@@ -133,7 +133,7 @@ with all the common per-item data described above. The collection contains
 items for all architectures (but not for the source).
 
 A piuparts analysis is outdated if the underlying binary packages are
-outdated (i.e. have smaller version numbers) compared to what's available
+outdated (i.e. have different version numbers) compared to what's available
 in the ``debian:suite`` collection.
 
 .. note::

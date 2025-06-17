@@ -211,21 +211,6 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     sbuild_backend: BackendType = BackendType.AUTO
 
 
-class PiupartsWorkflowData(BaseWorkflowData):
-    """`piuparts` workflow data."""
-
-    source_artifact: LookupSingle
-    binary_artifacts: LookupMultiple
-
-    vendor: str
-    codename: str
-    architectures: list[str] | None = None
-    backend: BackendType = BackendType.AUTO
-    environment: LookupSingle | None = None
-    arch_all_host_architecture: str = "amd64"
-    extra_repositories: list[ExtraRepository] | None = None
-
-
 class RegressionTrackingWorkflowData(BaseWorkflowData):
     """Common data for workflows that handle regression tracking."""
 
@@ -252,6 +237,21 @@ class RegressionTrackingWorkflowData(BaseWorkflowData):
                     '"update_qa_results" is set'
                 )
         return values
+
+
+class PiupartsWorkflowData(RegressionTrackingWorkflowData):
+    """`piuparts` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str] | None = None
+    backend: BackendType = BackendType.AUTO
+    environment: LookupSingle | None = None
+    arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
 
 class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
