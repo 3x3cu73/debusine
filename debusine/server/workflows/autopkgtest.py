@@ -14,19 +14,18 @@ from datetime import timezone as tz
 from functools import cached_property
 from typing import Any
 
-from django.db.models import Max
-from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import lookup_single
+from debusine.db.models import WorkRequest
 from debusine.server.workflows import workflow_utils
-from debusine.server.workflows.base import Workflow, WorkflowValidationError
+from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     WorkRequestWorkflowData,
+)
+from debusine.server.workflows.regression_tracking import (
+    RegressionTrackingWorkflow,
 )
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
@@ -39,7 +38,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class AutopkgtestWorkflow(
-    Workflow[AutopkgtestWorkflowData, BaseDynamicTaskData]
+    RegressionTrackingWorkflow[AutopkgtestWorkflowData, BaseDynamicTaskData]
 ):
     """Run autopkgtests for a single source on a set of architectures."""
 
@@ -50,47 +49,6 @@ class AutopkgtestWorkflow(
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
-
-    @cached_property
-    def qa_suite(self) -> Collection | None:
-        """Suite that we are tracking regressions against, if configured."""
-        if self.data.qa_suite is None:
-            return None
-        return lookup_single(
-            self.data.qa_suite,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        ).collection
-
-    @cached_property
-    def qa_suite_changed(self) -> datetime | None:
-        """The latest time the ``qa_suite`` collection was changed."""
-        # This method is only called when update_qa_results is True, in
-        # which case this is checked by a model validator.
-        assert self.qa_suite is not None
-
-        changed = CollectionItem.objects.filter(
-            parent_collection=self.qa_suite
-        ).aggregate(changed=Greatest(Max("created_at"), Max("removed_at")))[
-            "changed"
-        ]
-        assert isinstance(changed, (datetime, type(None)))
-        return changed
-
-    @cached_property
-    def reference_qa_results(self) -> Collection | None:
-        """Collection of reference results of QA tasks, if configured."""
-        if self.data.reference_qa_results is None:
-            return None
-        return lookup_single(
-            self.data.reference_qa_results,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        ).collection
 
     @cached_property
     def architectures(self) -> set[str]:
@@ -121,13 +79,7 @@ class AutopkgtestWorkflow(
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
-        # Validate that we can look up self.data.qa_suite and
-        # self.data.reference_qa_results.
-        try:
-            self.qa_suite
-            self.reference_qa_results
-        except LookupError as e:
-            raise WorkflowValidationError(str(e)) from e
+        super().validate_input()
         # binary_artifacts is validated by accessing self.architectures.
         self.architectures
 

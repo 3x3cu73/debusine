@@ -42,15 +42,14 @@ from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import workflow_utils
-from debusine.server.workflows.base import (
-    Workflow,
-    WorkflowValidationError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
     WorkRequestWorkflowData,
+)
+from debusine.server.workflows.regression_tracking import (
+    RegressionTrackingWorkflow,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -157,7 +156,9 @@ def _lookup_multiple_to_list(
 
 
 class ReverseDependenciesAutopkgtestWorkflow(
-    Workflow[ReverseDependenciesAutopkgtestWorkflowData, BaseDynamicTaskData]
+    RegressionTrackingWorkflow[
+        ReverseDependenciesAutopkgtestWorkflowData, BaseDynamicTaskData
+    ]
 ):
     """Run autopkgtest for all the reverse-deps of a package in a suite."""
 
@@ -172,21 +173,11 @@ class ReverseDependenciesAutopkgtestWorkflow(
     @cached_property
     def qa_suite(self) -> Collection:
         """The collection to search for reverse-dependencies."""
-        return lookup_single(
-            self.data.qa_suite,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        ).collection
-
-    def validate_input(self) -> None:
-        """Thorough validation of input data."""
-        # Validate that we can look up self.data.qa_suite.
-        try:
-            self.qa_suite
-        except LookupError as e:
-            raise WorkflowValidationError(str(e)) from e
+        qa_suite = super().qa_suite
+        # This is optional for regression-tracking workflows in general, but
+        # the data model for this workflow declares it as required.
+        assert qa_suite is not None
+        return qa_suite
 
     def get_binary_names(self) -> set[str]:
         """Return names of binary artifacts whose rdeps we want to test."""
@@ -406,12 +397,15 @@ class ReverseDependenciesAutopkgtestWorkflow(
             task_type=TaskTypes.WORKFLOW,
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
-                prefix=f"{source.name}_{source.version}|",
+                prefix=f"{self.data.prefix}{source.name}_{source.version}|",
                 source_artifact=source.to_lookup(),
                 binary_artifacts=LookupMultiple.parse_obj(
                     sorted([binary.to_lookup() for binary in binaries])
                 ),
                 context_artifacts=context_lookup,
+                qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.backend,

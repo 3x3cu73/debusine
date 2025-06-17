@@ -1,1 +1,1 @@
-:ref:`autopkgtest <workflow-autopkgtest>`: Support updating a :ref:`debian:qa-results <collection-qa-results>` collection with reference QA results.
+:ref:`autopkgtest <workflow-autopkgtest>`, :ref:`reverse_dependencies_autopkgtest <workflow-reverse-dependencies-autopkgtest>`: Support updating a :ref:`debian:qa-results <collection-qa-results>` collection with reference QA results.

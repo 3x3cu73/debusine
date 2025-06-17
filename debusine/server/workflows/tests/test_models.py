@@ -9,12 +9,17 @@
 
 """Unit tests for workflow models."""
 
+from abc import ABCMeta, abstractmethod
+from typing import Any, Generic, TypeVar
+
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     DebianPipelineWorkflowData,
     ExperimentWorkspaceData,
     PackagePublishWorkflowData,
     QAWorkflowData,
+    RegressionTrackingWorkflowData,
+    ReverseDependenciesAutopkgtestWorkflowData,
     SbuildWorkflowData,
 )
 from debusine.tasks.models import (
@@ -62,49 +67,80 @@ class SbuildWorkflowDataTests(TestCase):
             )
 
 
-class AutopkgtestWorkflowDataTests(TestCase):
-    """Tests for :py:class:`AutopkgtestWorkflowData`."""
+WD = TypeVar("WD", bound=RegressionTrackingWorkflowData)
+
+
+class RegressionTrackingWorkflowDataTests(
+    TestCase, Generic[WD], metaclass=ABCMeta
+):
+    """Common tests for models that handle regression tracking."""
+
+    qa_suite_always_required = False
+
+    @abstractmethod
+    def make_data(self, **kwargs: Any) -> WD:
+        """Make a data model of the appropriate type."""
 
     def test_qa_results_consistency(self) -> None:
         """Test validation of regression-tracking options."""
-        AutopkgtestWorkflowData(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
-            vendor="debian",
-            codename="sid",
-        )
-        AutopkgtestWorkflowData(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
-            vendor="debian",
-            codename="sid",
+        self.make_data()
+        self.make_data(
             qa_suite="sid@debian:suite",
             reference_qa_results="sid@debian:qa-results",
             update_qa_results=True,
         )
 
-        with self.assertRaisesRegex(
-            ValueError, '"qa_suite" is required if "update_qa_results" is set'
-        ):
-            AutopkgtestWorkflowData(
-                source_artifact=1,
-                binary_artifacts=LookupMultiple.parse_obj([2]),
-                vendor="debian",
-                codename="sid",
-                update_qa_results=True,
-            )
+        if not self.qa_suite_always_required:
+            with self.assertRaisesRegex(
+                ValueError,
+                '"qa_suite" is required if "update_qa_results" is set',
+            ):
+                self.make_data(update_qa_results=True)
         with self.assertRaisesRegex(
             ValueError,
             '"reference_qa_results" is required if "update_qa_results" is set',
         ):
-            AutopkgtestWorkflowData(
-                source_artifact=1,
-                binary_artifacts=LookupMultiple.parse_obj([2]),
-                vendor="debian",
-                codename="sid",
-                qa_suite="sid@debian:suite",
-                update_qa_results=True,
-            )
+            self.make_data(qa_suite="sid@debian:suite", update_qa_results=True)
+
+
+class AutopkgtestWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[AutopkgtestWorkflowData]
+):
+    """Tests for :py:class:`AutopkgtestWorkflowData`."""
+
+    def make_data(self, **kwargs: Any) -> AutopkgtestWorkflowData:
+        """Make an `AutopkgtestWorkflowData`."""
+        return AutopkgtestWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
+
+
+class ReverseDependenciesAutopkgtestWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[
+        ReverseDependenciesAutopkgtestWorkflowData
+    ]
+):
+    """Tests for :py:class:`ReverseDependenciesAutopkgtestWorkflowData`."""
+
+    qa_suite_always_required = True
+
+    def make_data(
+        self, **kwargs: Any
+    ) -> ReverseDependenciesAutopkgtestWorkflowData:
+        """Make a `ReverseDependenciesAutopkgtestWorkflowData`."""
+        data: dict[str, Any] = {
+            "source_artifact": 1,
+            "binary_artifacts": LookupMultiple.parse_obj([2]),
+            "qa_suite": "sid@debian:suite",
+            "vendor": "debian",
+            "codename": "sid",
+        }
+        data.update(kwargs)
+        return ReverseDependenciesAutopkgtestWorkflowData(**data)
 
 
 class QAWorkflowDataTests(TestCase):
@@ -210,3 +246,7 @@ class ExperimentWorkspaceDataTests(TestCase):
                 ),
             ):
                 ExperimentWorkspaceData(experiment_name="test-test")
+
+
+# Avoid running tests from common base class.
+del RegressionTrackingWorkflowDataTests
