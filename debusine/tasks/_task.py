@@ -9,13 +9,14 @@
 r"""
 Collection of tasks.
 
-The debusine.tasks module hierarchy hosts a collection of :class:`BaseTask`
-that are used by workers to fulfill
-:class:`debusine.db.models.WorkRequest`\ s sent by the debusine scheduler.
+The debusine.tasks module hierarchy hosts a collection of
+:py:class:`BaseTask` that are used by workers to fulfill
+:py:class:`debusine.db.models.WorkRequest`\ s sent by the debusine
+scheduler.
 
 Creating a new task requires adding a new file containing a class inheriting
-from the :class:`BaseTask` or :class:`RunCommandTask` base class. The name
-of the class must be unique among all child classes.
+from the :py:class:`BaseTask` or :py:class:`RunCommandTask` base class. The
+name of the class must be unique among all child classes.
 
 A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
@@ -147,7 +148,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
     :py:meth:`can_run_on` that is executed on the scheduler).
 
     Most concrete task implementations should inherit from
-    :class:`RunCommandTask` instead.
+    :py:class:`RunCommandTask` instead.
     """
 
     #: Class used as the in-memory representation of task data.
@@ -229,8 +230,8 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # BaseTask generic data
         self._configure(task_data, dynamic_task_data)
 
-        #: A :class:`logging.Logger` instance that can be used in child classes
-        #: when you override methods to implement the task.
+        #: A :py:class:`logging.Logger` instance that can be used in child
+        #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
         # Task is aborted: the task does not need to be executed, and can be
@@ -668,7 +669,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
     r"""
-    A :class:`BaseTask` that runs on an external worker.
+    A :py:class:`BaseTask` that runs on an external worker.
 
     Concrete subclasses must implement:
 
@@ -1041,7 +1042,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
     Concrete subclasses must implement ``fetch_input()``,
     ``configure_for_execution()``, ``run()``,
     ``check_directory_for_consistency_errors()``, and
-    ``upload_artifacts()``, as documented by :class:`BaseExternalTask`.
+    ``upload_artifacts()``, as documented by :py:class:`BaseExternalTask`.
     """
 
     DEFAULT_BACKEND = BackendType.UNSHARE
@@ -1184,7 +1185,7 @@ class RunCommandTask(
     BaseExternalTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta
 ):
     r"""
-    A :class:`BaseTask` that can execute commands and upload artifacts.
+    A :py:class:`BaseTask` that can execute commands and upload artifacts.
 
     Concrete subclasses must implement:
 
@@ -1194,7 +1195,7 @@ class RunCommandTask(
 
     They must also implement ``configure_for_execution()``,
     ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
-    ``upload_artifacts()``, as documented by :class:`BaseTaskWithExecutor`.
+    ``upload_artifacts()``, as documented by :py:class:`BaseTaskWithExecutor`.
     (They do not need to implement ``run()``, but may do so if they need to
     run multiple commands rather than just one.)
 

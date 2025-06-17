@@ -78,7 +78,7 @@ repos:
         pass_filenames: false
         additional_dependencies:
           # Unfortunately we have to duplicate the relevant parts of
-          # .[server,signing,tests] here; see
+          # .[docs,server,signing,tests] here; see
           # https://github.com/pre-commit/pre-commit/issues/730.
           - aiohttp
           - boto3
@@ -119,6 +119,7 @@ repos:
           - requests-toolbelt
           - responses!=0.25.5
           - rich
+          - Sphinx
           - tenacity
           # Dependencies specific to mypy.
           - boto3-stubs[boto3,ec2,s3]
