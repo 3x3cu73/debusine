@@ -377,10 +377,21 @@ class Target(NamedTuple):
         path = path.absolute()
         relpath = path.relative_to(top_srcdir)
         modname = relpath.as_posix().replace("/", ".")
+        include = f"{relpath}/*"
+
+        if relpath.name == "templatetags":
+            # Add "include" for coverage (since it's not a subdirectory
+            # of the directory where the code under test is)
+            templatetags_tests = relpath.parent / "templatetags_tests"
+            include += f",{templatetags_tests}/*"
+
+            # Fix "modname": the runner needs it to find the tests
+            modname = modname.replace(".templatetags", ".templatetags_tests")
+
         return Target(
             relpath=relpath,
             modname=modname,
-            include=f"{relpath}/*",
+            include=include,
             runner=cls.get_runner(options, modname),
         )
 
@@ -393,6 +404,15 @@ class Target(NamedTuple):
         relpath = path.relative_to(top_srcdir)
         name = relpath.name.removesuffix(".py")
         testfile = path.parent / "tests" / f"test_{name}.py"
+
+        if relpath.parent.name == "templatetags":
+            # Tests for templatetags live in a different directory
+            # (not a subdirectory of the templatetags/ but in its
+            # parent directory in "templatetags_tests/")
+            testfile = (
+                path.parent.parent / "templatetags_tests" / f"test_{name}.py"
+            )
+
         testfile_relpath = testfile.relative_to(top_srcdir)
         if not testfile.exists():
             raise Fail(
