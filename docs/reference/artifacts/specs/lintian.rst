@@ -1,4 +1,4 @@
-.. _artifact-lintian:
+.. artifact:: debian:lintian
 
 Category ``debian:lintian``
 ===========================
@@ -87,6 +87,7 @@ Category ``debian:lintian``
 
 * Relationships:
 
-  * ``relates-to``: the corresponding artifacts that have been analyzed. They
-    can be of type ``debian:source-package``, ``debian:binary-package``,
-    ``debian:binary-packages``, or ``debian:upload``.
+  * ``relates-to``: the corresponding artifacts that have been analyzed.
+    They can be of type :artifact:`debian:source-package`,
+    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
+    or :artifact:`debian:upload`.

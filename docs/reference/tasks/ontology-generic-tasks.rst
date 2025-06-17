@@ -70,16 +70,16 @@ The ``task_data`` associated to this task can contain the following keys:
 
   * ``extra_binary_artifacts``: (:ref:`lookup-multiple`, optional). List of
     artifacts.  If provided these binary package artifacts
-    (``debian:binary-package``, ``debian:binary-packages``, or
-    ``debian:upload``) are downloaded and made available to apt when
-    installing build-dependencies.
+    (:artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
+    or :artifact:`debian:upload`) are downloaded and made available to apt
+    when installing build-dependencies.
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required):
-  artifact of category ``debian:system-tarball`` or ``debian:system-image``
+  :artifact:`debian:system-tarball` or :artifact:`debian:system-image`
   artifact, depending on the backend type. ``QEMU`` and ``INCUS_VM`` require
-  a ``debian:system-image`` artifact, while the other backends require a
-  ``debian:system-tarball``.
+  a :artifact:`debian:system-image` artifact, while the other backends
+  require a :artifact:`debian:system-tarball`.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
   Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``, and
@@ -139,7 +139,7 @@ Task ``SystemBootstrap``
 
 A generic task to represent the bootstrapping of a Debian system out
 of an APT repository. The end result of such a task is to generate
-an artifact of category ``debian:system-tarball``.
+a :artifact:`debian:system-tarball` artifact.
 
 The ``task_data`` associated to this task can contain the following keys:
 
@@ -207,9 +207,9 @@ Task ``SystemImageBuild``
 
 This generic task is an extension of the :ref:`SystemBootstrap
 <system-bootstrap-task>` generic task: it should generate a disk image
-artifact complying with the :ref:`debian:system-image
-<artifact-system-image>` definition. That disk image contains a Debian-based
-system matching the description provided by the SystemBootstrap interface.
+artifact complying with the :artifact:`debian:system-image` definition. That
+disk image contains a Debian-based system matching the description provided
+by the SystemBootstrap interface.
 
 The following additional keys are supported:
 

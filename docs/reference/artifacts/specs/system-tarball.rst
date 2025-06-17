@@ -1,4 +1,4 @@
-.. _artifact-system-tarball:
+.. artifact:: debian:system-tarball
 
 Category ``debian:system-tarball``
 ==================================

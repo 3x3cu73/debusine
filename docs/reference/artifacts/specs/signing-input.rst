@@ -1,4 +1,4 @@
-.. _artifact-signing-input:
+.. artifact:: debusine:signing-input
 
 Category ``debusine:signing-input``
 ===================================

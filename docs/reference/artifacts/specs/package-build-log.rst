@@ -1,5 +1,5 @@
+.. artifact:: debian:package-build-log
 .. _bare-data-package-build-log:
-.. _artifact-package-build-log:
 
 Category ``debian:package-build-log``
 =====================================
@@ -22,7 +22,7 @@ for traceability and for diagnostic purposes.
 
 * Relationships:
 
-  * relates-to: one (or more) ``debian:binary-package`` and/or
-    ``debian:binary-packages`` built
-  * relates-to: the corresponding ``debian:source-package`` (if built from a
-    source package)
+  * relates-to: one (or more) :artifact:`debian:binary-package` and/or
+    :artifact:`debian:binary-packages` built
+  * relates-to: the corresponding :artifact:`debian:source-package` (if
+    built from a source package)

@@ -3,8 +3,8 @@
 Workflow ``update_environments``
 ================================
 
-This workflow schedules work requests to build :ref:`tarballs
-<artifact-system-tarball>` and :ref:`images <artifact-system-image>`, and
+This workflow schedules work requests to build :artifact:`tarballs
+<debian:system-tarball>` and :artifact:`images <debian:system-image>`, and
 adds them to a :ref:`debian:environments collection
 <collection-environments>`.
 
@@ -48,8 +48,8 @@ for each combination of the codename (including any matching entries from
 ``codename_aliases``), variant (``variants``, or ``[null]`` if
 missing/empty), and backend (``backends``, or ``[null]`` if missing/empty).
 ``{vendor}`` is the ``vendor`` from the workflow's task data, and
-``{category}`` is ``debian:system-tarball`` for ``mmdebstrap`` tasks and
-``debian:system-image`` for ``simplesystemimagebuild`` tasks:
+``{category}`` is :artifact:`debian:system-tarball` for ``mmdebstrap`` tasks
+and :artifact:`debian:system-image` for ``simplesystemimagebuild`` tasks:
 
 .. code-block:: yaml
 

@@ -37,10 +37,9 @@ archive. Its ``name`` is the name of the suite.
 
 * Valid items:
 
-  * ``debian:source-package`` artifacts (see :ref:`artifact-source-package`)
-  * ``debian:binary-package`` artifacts (see :ref:`artifact-binary-package`)
-  * ``debian:repository-index`` artifacts (see
-    :ref:`artifact-repository-index`)
+  * :artifact:`debian:source-package` artifacts
+  * :artifact:`debian:binary-package` artifacts
+  * :artifact:`debian:repository-index` artifacts
 
 * Per-item data:
 

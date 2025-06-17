@@ -1,11 +1,11 @@
-.. _artifact-source-package:
+.. artifact:: debian:source-package
 
 Category ``debian:source-package``
 ==================================
 
 This artifact represents a set of files that can be extracted in some
 way to provide a file hierarchy containing source code that can be built
-into ``debian:binary-package`` artifact(s).
+into :artifact:`debian:binary-package` artifact(s).
 
 * Data:
 
@@ -23,5 +23,5 @@ into ``debian:binary-package`` artifact(s).
 
   * built-using: in the case of a source package that was :ref:`assembled
     automatically <task-assemble-signed-source>` after signing files, the
-    :ref:`debian:binary-package <artifact-binary-package>` artifacts that
-    contain the corresponding unsigned files
+    :artifact:`debian:binary-package` artifacts that contain the
+    corresponding unsigned files

@@ -24,10 +24,9 @@ that case even if the work request itself would not ordinarily be visible.
    It may be surprising that this rule is "any of the artifacts produced by
    the work request" rather than "all of the artifacts produced by the work
    request"; but there isn't usually anywhere useful to copy
-   :ref:`debusine:work-request-debug-logs
-   <artifact-work-request-debug-logs>` artifacts to, and making only some of
-   the artifacts produced by a work request public seems unlikely to be a
-   realistic unembargoing use case.
+   :artifact:`debusine:work-request-debug-logs` artifacts to, and making
+   only some of the artifacts produced by a work request public seems
+   unlikely to be a realistic unembargoing use case.
 
 While build logs may expose additional information not in the output
 artifacts (such as build-dependencies where security updates are also being
@@ -68,11 +67,11 @@ Workflow definition
 * ``task_data``:
 
   * ``source_artifact`` (:ref:`lookup-single`, optional): a
-    ``debian:source-package`` or ``debian:upload`` artifact representing the
-    source package (the former is used when the workflow is started based on
-    a ``.dsc`` rather than a ``.changes``)
+    :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
+    representing the source package (the former is used when the workflow is
+    started based on a ``.dsc`` rather than a ``.changes``)
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    ``debian:upload`` artifacts representing the binary packages
+    :artifact:`debian:upload` artifacts representing the binary packages
   * ``target_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
     collection to publish packages to
   * ``unembargo`` (boolean, defaults to False): if True, allow publishing

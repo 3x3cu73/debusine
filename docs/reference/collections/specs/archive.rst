@@ -30,8 +30,7 @@ collection and arranging for the :ref:`update_suites
 * Valid items:
 
   * ``debian:suite`` collections (see :ref:`collection-suite`)
-  * ``debian:repository-index`` artifacts (see
-    :ref:`artifact-repository-index`)
+  * :artifact:`debian:repository-index` artifacts
 
 * Per-item data:
 

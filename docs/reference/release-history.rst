@@ -31,7 +31,7 @@ Web UI
 Features
 ^^^^^^^^
 
-- Add a :ref:`debdiff <artifact-debdiff>` artifact view. (`#714
+- Add a :artifact:`debdiff <debian:debdiff>` artifact view. (`#714
   <https://salsa.debian.org/freexian-team/debusine/-/issues/714>`__)
 - Added list and detail views for WorkerPool. (`#733
   <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
@@ -106,8 +106,8 @@ Bug Fixes
   handling of multiple signing templates for a single architecture.
 
   :ref:`make_signed_source <workflow-make-signed-source>`: Provide
-  :ref:`debian:upload <artifact-upload>` artifacts as ``signed-source-*``
-  outputs, not :ref:`debian:source-package <artifact-source-package>`.
+  :artifact:`debian:upload` artifacts as ``signed-source-*`` outputs, not
+  :artifact:`debian:source-package`.
 
   :ref:`debian_pipeline <workflow-debian-pipeline>`: Upload signed source
   packages and their binaries if necessary. (`#796
@@ -448,8 +448,8 @@ Bug Fixes
   ``input.extra_binary_artifacts``. (`#727
   <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
 - :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`lintian <workflow-lintian>`:
-  Handle :ref:`debian:upload <artifact-upload>` source artifacts without
-  original upstream source. (`#744
+  Handle :artifact:`debian:upload` source artifacts without original
+  upstream source. (`#744
   <https://salsa.debian.org/freexian-team/debusine/-/issues/744>`__)
 
 
@@ -457,8 +457,8 @@ Documentation
 ^^^^^^^^^^^^^
 
 - :ref:`make_signed_source <workflow-make-signed-source>`: No longer document
-  :ref:`debian:binary-packages <artifact-binary-packages>` artifacts as being
-  accepted in ``binary_artifacts``; they never worked. (`#747
+  :artifact:`debian:binary-packages` artifacts as being accepted in
+  ``binary_artifacts``; they never worked. (`#747
   <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
 
 
@@ -468,7 +468,7 @@ Tasks
 Features
 ^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Accept ``debian:upload`` artifacts in
+- :ref:`Sbuild <task-sbuild>`: Accept :artifact:`debian:upload` artifacts in
   ``input.extra_binary_artifacts``. (`#727
   <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
 
@@ -477,9 +477,9 @@ Bug Fixes
 ^^^^^^^^^
 
 - :ref:`ExtractForSigning <task-extract-for-signing>`: If given
-  :ref:`debian:upload <artifact-upload>` artifacts in ``binary_artifacts``,
-  follow ``extends`` relationships to find the underlying
-  :ref:`debian:binary-package <artifact-binary-package>` artifacts. (`#747
+  :artifact:`debian:upload` artifacts in ``binary_artifacts``, follow
+  ``extends`` relationships to find the underlying
+  :artifact:`debian:binary-package` artifacts. (`#747
   <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
 - Handle errors while fetching task input more gracefully. (`#763
   <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
@@ -792,8 +792,8 @@ Bug Fixes
 ^^^^^^^^^
 
 - :ref:`make_signed_source <workflow-make-signed-source>`: Fix passing of
-  ``debusine:signing-input`` artifacts between workflow steps. (`#689
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/689>`__)
+  :artifact:`debusine:signing-input` artifacts between workflow steps.
+  (`#689 <https://salsa.debian.org/freexian-team/debusine/-/issues/689>`__)
 - Fix handling of dependencies between workflows.  In most cases workflows
   themselves shouldn't have dependencies, but the :ref:`sbuild
   <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source
@@ -984,8 +984,8 @@ Features
 - :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`qa <workflow-qa>`,
   :ref:`reverse_dependencies_autopkgtest
   <workflow-reverse-dependencies-autopkgtest>`, :ref:`sbuild
-  <workflow-sbuild>`: Support ``debian:upload`` artifacts as input. (`#590
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/590>`__)
+  <workflow-sbuild>`: Support :artifact:`debian:upload` artifacts as input.
+  (`#590 <https://salsa.debian.org/freexian-team/debusine/-/issues/590>`__)
 - :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
   <workflow-piuparts>`, :ref:`reverse_dependencies_autopkgtest
   <workflow-reverse-dependencies-autopkgtest>`, :ref:`qa <workflow-qa>`,
@@ -1483,8 +1483,7 @@ Server
 Web UI
 ~~~~~~
 
-* Improve label for :ref:`debian:binary-package artifacts
-  <artifact-binary-package>`.
+* Improve label for :artifact:`debian:binary-package` artifacts.
 * Show "Waiting for signature" card on blocked :ref:`task-external-debsign`
   requests.
 * Show forward and reverse-extends artifact relations.
@@ -1507,8 +1506,8 @@ Worker
 
   * Support ``build_profiles``.
   * Don't permit architecture-independent binary-only NMUs.
-  * Fix ``architecture`` field of created :ref:`debian:binary-packages
-    artifacts <artifact-binary-packages>`.
+  * Fix ``architecture`` field of created :artifact:`debian:binary-packages`
+    artifacts.
   * Export ``DEB_BUILD_OPTIONS`` for ``nocheck`` and ``nodoc`` profiles.
   * Set a default maintainer for binary-only NMUs.
 
@@ -1613,8 +1612,7 @@ Worker
 * Add :ref:`task-assemble-signed-source`.
 * :ref:`task-sbuild`:
 
-  * Create a :ref:`debusine-signing-input artifact
-    <artifact-signing-input>`.
+  * Create a :artifact:`debusine:signing-input` artifact.
   * Ignore ``dose-debcheck`` decoding errors.
   * Support building binary-only NMUs.
   * Skip ``dose-debcheck`` extraction on success.
@@ -1927,7 +1925,7 @@ Documentation
 Quality
 ~~~~~~~
 
-* Validate the summary in ``debian:lintian`` artifacts.
+* Validate the summary in :artifact:`debian:lintian` artifacts.
 * Drop compatibility with Debian bullseye; Debusine now requires Python >=
   3.11.
 * Enforce pydantic models for ``WorkRequest.workflow_data`` and
@@ -2080,7 +2078,7 @@ Documentation
 ~~~~~~~~~~~~~
 
 * Drop the "slug" field and the "repository" type.
-* Document ``debian:package-build-log`` artifact in ontology.
+* Document :artifact:`debian:package-build-log` artifact in ontology.
 * Document using ``local.py`` to change settings.
 * Create an overview document with an elevator-pitch-style introduction.
 * Add initial design for ``autopkgtest`` and ``lintian`` tasks.

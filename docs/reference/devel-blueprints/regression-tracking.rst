@@ -98,9 +98,8 @@ substituting values from the per-item data described below.
 Specification for ``lintian``
 -----------------------------
 
-The collection item is a ``debian:lintian`` artifact (see
-:ref:`artifact-lintian`). The collection contains items for the source and
-for all architectures.
+The collection item is a :artifact:`debian:lintian` artifact. The collection
+contains items for the source and for all architectures.
 
 A lintian analysis is outdated if:
 
@@ -113,9 +112,8 @@ A lintian analysis is outdated if:
 Specification for ``autopkgtest``
 ---------------------------------
 
-The collection item is a ``debian:autopkgtest`` artifact (see
-:ref:`artifact-autopkgtest`). The collection contains items for all
-architectures (but not for the source).
+The collection item is a :artifact:`debian:autopkgtest` artifact. The
+collection contains items for all architectures (but not for the source).
 
 An autopkgtest analysis is outdated if:
 
@@ -150,15 +148,14 @@ in the ``debian:suite`` collection.
 Specification for ``blhc``
 --------------------------
 
-The collection item is a ``debian:blhc`` artifact (see
-:ref:`artifact-blhc`). The collection contains items for all
-architectures (but not for the source).
+The collection item is a :artifact:`debian:blhc` artifact. The collection
+contains items for all architectures (but not for the source).
 
 A blhc analysis is outdated if the underlying source package is
 outdated (i.e. has a smaller version number) compared to what's available
 in the ``debian:suite`` collection. The comparison needs to be
 performed based on the metadata of the linked
-``debian:package-build-logs`` artifact.
+:artifact:`debian:package-build-log` artifact.
 
 Specification for ``debdiff``
 -----------------------------
@@ -242,9 +239,10 @@ task data:
 Changes to the ``qa`` workflow
 ------------------------------
 
-The workflow is modified to also accept multiple ``debian:binary-package``
-as input in ``binary_artifacts``. This will require ensuring that
-the sub-workflows are able to accept a similar input.
+The workflow is modified to also accept multiple
+:artifact:`debian:binary-package` artifacts as input in
+``binary_artifacts``. This will require ensuring that the sub-workflows are
+able to accept a similar input.
 
 The workflow is expanded with new parameters:
 

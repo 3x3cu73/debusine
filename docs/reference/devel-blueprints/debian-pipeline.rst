@@ -19,8 +19,8 @@ The ``task_data`` for this task may contain the following keys:
 * ``suite`` (:ref:`lookup-single`, required): the ``debian:suite``
   collection to check installability against
 * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-  ``debian:binary-package``, ``debian:binary-packages``, or
-  ``debian:upload`` artifacts to check
+  :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`, or
+  :artifact:`debian:upload` artifacts to check
 
 .. todo::
 
