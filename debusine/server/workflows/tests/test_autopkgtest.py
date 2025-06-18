@@ -553,6 +553,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 self.assertEqual(
                     child.event_reactions_json,
                     {
+                        "on_assignment": [],
                         "on_creation": [],
                         "on_failure": [],
                         "on_success": [
@@ -726,6 +727,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 self.assertEqual(
                     child.event_reactions_json,
                     {
+                        "on_assignment": [],
                         "on_creation": [],
                         "on_failure": [],
                         "on_success": [
@@ -910,6 +912,7 @@ class AutopkgtestWorkflowTests(TestCase):
         self.assertEqual(
             child.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [qa_result_action],
                 "on_success": [

@@ -789,6 +789,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             self.assertEqual(
                 grandchild.event_reactions_json,
                 {
+                    "on_assignment": [],
                     "on_creation": [],
                     "on_failure": [],
                     "on_success": [
@@ -940,6 +941,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         self.assertEqual(
             grandchild.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [qa_result_action],
                 "on_success": [

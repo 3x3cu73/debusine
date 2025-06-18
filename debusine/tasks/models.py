@@ -521,6 +521,7 @@ class EventReactions(BaseTaskDataModel):
 
     on_creation: list[EventReaction] = []
     on_unblock: list[EventReaction] = []
+    on_assignment: list[EventReaction] = []
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 

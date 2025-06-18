@@ -3756,7 +3756,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             def get_event_reactions(
                 self,
                 event_name: Literal[
-                    "on_creation", "on_unblock", "on_success", "on_failure"
+                    "on_creation",
+                    "on_unblock",
+                    "on_assignment",
+                    "on_success",
+                    "on_failure",
                 ],
             ) -> list[EventReaction]:
                 """Return event reactions for this task."""

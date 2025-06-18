@@ -652,7 +652,11 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
     def get_event_reactions(
         self,
         event_name: Literal[  # noqa: U100
-            "on_creation", "on_unblock", "on_success", "on_failure"
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
         ],
     ) -> list[EventReaction]:
         """

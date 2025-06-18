@@ -11,6 +11,8 @@ below for details. The supported events are the following:
 
 * ``on_creation``: event triggered when the work request is created
 * ``on_unblock``: event triggered when the work request is unblocked
+* ``on_assignment``: event triggered when the work request is assigned to a
+  worker
 * ``on_success``: event triggered when the work request completes
   successfully
 * ``on_failure``: event triggered when the work request fails or errors

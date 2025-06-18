@@ -1160,7 +1160,11 @@ class WorkRequest(models.Model):
     def add_event_reaction(
         self,
         event_name: Literal[
-            "on_creation", "on_unblock", "on_success", "on_failure"
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
         ],
         action: EventReaction,
     ) -> None:
@@ -1740,7 +1744,11 @@ class WorkRequest(models.Model):
     def process_event_reactions(
         self,
         event_name: Literal[
-            "on_creation", "on_unblock", "on_success", "on_failure"
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
         ],
     ) -> None:
         """Process list of actions to perform."""
@@ -1763,7 +1771,11 @@ class WorkRequest(models.Model):
     def get_triggered_actions(
         self,
         event_name: Literal[
-            "on_creation", "on_unblock", "on_success", "on_failure"
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
         ],
     ) -> dict[str, list[EventReaction]]:
         """
@@ -2292,6 +2304,7 @@ class WorkRequest(models.Model):
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)
+        self.process_event_reactions("on_assignment")
 
     def de_assign_worker(self) -> bool:
         """
