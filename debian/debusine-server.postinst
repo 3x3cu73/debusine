@@ -74,6 +74,7 @@ case "$1" in
 
 	if [ "$RET" = "nginx" ] && [ -d /etc/nginx/sites-enabled ]; then
 		ln -s /usr/share/doc/debusine-server/examples/nginx-vhost.conf /etc/nginx/sites-enabled/debusine-server || true
+		ln -s /usr/share/doc/debusine-server/examples/nginx-vhost-deb.conf /etc/nginx/sites-enabled/debusine-server || true
 
 		db_input high debusine-server/nginx-choice || true
 
