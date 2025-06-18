@@ -952,6 +952,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             },
         )
 
+    def test_format_output_data_with_skip_reason(self) -> None:
+        output_data = OutputData(skip_reason="Boring")
+
+        self.assertEqual(
+            WorkRequestDetailView._format_output_data(output_data),
+            {"Runtime statistics": {}, "Errors": [], "Skipped": "Boring"},
+        )
+
     def test_dependencies_empty(self) -> None:
         """Test when there are no dependencies."""
         response = self.client.get(self.work_request.get_absolute_url())

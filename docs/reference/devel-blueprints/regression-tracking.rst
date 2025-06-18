@@ -278,48 +278,25 @@ During orchestration, the workflow compares the data available in the
 the submitted ``source_artifact`` and ``binary_artifacts``.
 
 When a missing or outdated QA result is detected, it schedules the
-appropriate QA task (with an event reaction to update the
-:collection:`debian:qa-results` collection) and it creates a corresponding
-promise in the internal collection (the name of the promise is the prefix
-followed by the expected name of the collection entry).
+appropriate QA task, and it creates a corresponding promise in the internal
+collection (the name of the promise is the prefix followed by the expected
+name of the collection entry).  The QA task has the following event
+reactions:
+
+* ``on_assignment``: an action to :ref:`skip the work request
+  <action-skip-if-lookup-result-changed>` if the latest relevant item in the
+  :collection:`debian:qa-results` collection has changed since the work
+  request has created; this avoids wasting resources if multiple parallel
+  workflows trigger an update of the same QA results
+* ``on_success``: an action to add the result to the
+  :collection:`debian:qa-results` collection
+* ``on_failure``: same as ``on_success``
 
 Note that when ``enable_reverse_dependencies_autopkgtest`` is set to True,
 it must also update the autopkgtest results of the reverse dependencies
 and thus compute the same list of packages as the
 ``reverse_dependencies_autopkgtest`` workflow (using the same
 ``qa_suite`` collection).
-
-.. note::
-
-   If multiple parallel workflows trigger the update of the same QA
-   results, we will waste resources to compute those multiple times. In
-   order to avoid this, we can imagine some mechanisn to detect when such
-   work requests become obsolete.
-
-   The suggestion is to create a new ``on_assign`` event processed
-   in ``work_request.assign_worker()`` where we could hook a new event
-   reaction ``skip_if_collection_item_changed``. That event reaction would
-   be fed:
-
-   * a single lookup that is expected to return the QA result stored in
-     the qa-results collection
-   * the resulting collection item ID that was used as basis at
-     orchestration time
-   * the name of the associated promise
-
-   When the event reaction is processed, it performs the lookup. If the
-   obtained collection item ID matches the one that was supplied, then the
-   event reaction does nothing and the worker assignment finishes
-   normally. On the other hand, if the obtained collection item ID differs
-   from the one that was supplied, it means that newer data has been
-   stored since the work request has been scheduled. In this situation, we
-   assume that we can avoid running the work request and that we can rely
-   on the newer data. The work request is marked as successfully
-   completed, but a warning is added in ``output_data`` to explain that
-   the work request has been skipped due to the newer data. The promise in
-   the internal collection is replaced by the artifact retrieved from the
-   collection. And the event reaction finishes by raising some specific
-   exception that cancels the worker assignment process.
 
 Behavior with ``enable_regression_tracking`` set to True
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -85,6 +85,7 @@ from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
+    ActionSkipIfLookupResultChanged,
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
@@ -129,6 +130,10 @@ class CannotUnblock(Exception):
 
 class InternalTaskError(Exception):
     """Exception raised when trying to instantiate an internal task."""
+
+
+class SkipWorkRequest(Exception):
+    """Exception raised when a work request should be skipped."""
 
 
 class WorkRequestRetryReason(Enum):
@@ -1735,6 +1740,8 @@ class WorkRequest(models.Model):
                 self.process_event_reactions("on_success")
             case self.Results.FAILURE | self.Results.ERROR:
                 self.process_event_reactions("on_failure")
+            case self.Results.SKIPPED:
+                pass
             case _ as unreachable:
                 assert_never(unreachable)
         if self.parent is not None:
@@ -1753,6 +1760,9 @@ class WorkRequest(models.Model):
     ) -> None:
         """Process list of actions to perform."""
         actions = self.get_triggered_actions(event_name)
+        self.process_skip_if_lookup_result_changed(
+            actions[ActionTypes.SKIP_IF_LOOKUP_RESULT_CHANGED]
+        )
         if event_name in {"on_success", "on_failure"}:
             notifications.notify_work_request_completed(
                 self, actions[ActionTypes.SEND_NOTIFICATION]
@@ -1798,6 +1808,78 @@ class WorkRequest(models.Model):
             action_type = action.action
             actions[action_type].append(action)
         return actions
+
+    def process_skip_if_lookup_result_changed(
+        self, actions: list[EventReaction]
+    ) -> None:
+        """Skip this work request if the result of a lookup has changed."""
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_single
+
+        workflow_root = self.get_workflow_root()
+        should_skip = False
+        for skip in actions:
+            assert isinstance(skip, ActionSkipIfLookupResultChanged)
+            try:
+                result = lookup_single(
+                    skip.lookup,
+                    self.workspace,
+                    user=self.created_by,
+                    workflow_root=workflow_root,
+                )
+            except KeyError:
+                result = None
+            except LookupError as e:
+                logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
+                continue
+
+            new_collection_item_id = (
+                None
+                if result is None or result.collection_item is None
+                else result.collection_item.id
+            )
+            if new_collection_item_id == skip.collection_item_id:
+                continue
+
+            # Mark ourselves as complete, with a note about why.
+            should_skip = True
+            self.mark_completed(
+                WorkRequest.Results.SKIPPED,
+                output_data=OutputData(
+                    skip_reason=f"Result of lookup {skip.lookup!r} changed"
+                ),
+            )
+
+            if (
+                skip.promise_name is not None
+                and workflow_root is not None
+                and result is not None
+                and result.collection_item is not None
+            ):
+                assert workflow_root.internal_collection is not None
+
+                # Use the lookup result to resolve the promise.
+                if result.artifact is not None:
+                    workflow_root.internal_collection.manager.add_artifact(
+                        result.artifact,
+                        user=self.created_by,
+                        workflow=self.parent,
+                        variables=result.collection_item.data,
+                        name=skip.promise_name,
+                        replace=True,
+                    )
+                else:
+                    workflow_root.internal_collection.manager.add_bare_data(
+                        BareDataCategory(result.collection_item.category),
+                        user=self.created_by,
+                        workflow=self.parent,
+                        data=result.collection_item.data,
+                        name=skip.promise_name,
+                        replace=True,
+                    )
+
+        if should_skip:
+            raise SkipWorkRequest
 
     def process_update_collection_with_artifacts(
         self, actions: list[EventReaction]
@@ -2087,7 +2169,12 @@ class WorkRequest(models.Model):
         if (
             self.children.filter(superseded__isnull=True)
             .exclude(
-                Q(result=WorkRequest.Results.SUCCESS)
+                Q(
+                    result__in={
+                        WorkRequest.Results.SUCCESS,
+                        WorkRequest.Results.SKIPPED,
+                    }
+                )
                 | Q(workflow_data_json__contains={"allow_failure": True})
             )
             .exists()
@@ -2120,7 +2207,7 @@ class WorkRequest(models.Model):
         s = WorkRequest.Statuses
         allow_failure = self.workflow_data and self.workflow_data.allow_failure
 
-        if self.result == r.SUCCESS or allow_failure:
+        if self.result in {r.SUCCESS, r.SKIPPED} or allow_failure:
             # lookup work requests that depend on the completed work
             # request and unblock them if no other work request is
             # blocking them

@@ -43,6 +43,7 @@ from debusine.artifacts.models import (
     RuntimeStatistics,
     TaskTypes,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
@@ -66,6 +67,7 @@ from debusine.db.models.work_requests import (
     DeleteUnused,
     InternalTaskError,
     MAX_AUTOMATIC_RETRIES,
+    SkipWorkRequest,
     WorkRequestRetryReason,
     WorkRequestRoleBase,
     WorkRequestRoles,
@@ -77,6 +79,7 @@ from debusine.server.collections import CollectionManagerInterface
 from debusine.server.collections.debusine_task_configuration import (
     DebusineTaskConfigurationManager,
 )
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
@@ -96,6 +99,7 @@ from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
     ActionSendNotification,
+    ActionSkipIfLookupResultChanged,
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
@@ -3281,16 +3285,19 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
 
     def test_maybe_finish_workflow_all_succeeded(self) -> None:
-        """All children succeeded: COMPLETED/SUCCESS."""
+        """All children succeeded: COMPLETED/SUCCESS or COMPLETED/SKIPPED."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child("noop") for _ in range(3)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
 
-        for child in children:
-            child.refresh_from_db()
-            self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+        children[0].refresh_from_db()
+        children[0].mark_completed(WorkRequest.Results.SUCCESS)
+        children[1].refresh_from_db()
+        children[1].mark_completed(WorkRequest.Results.SUCCESS)
+        children[2].refresh_from_db()
+        children[2].mark_completed(WorkRequest.Results.SKIPPED)
 
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
@@ -3299,7 +3306,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertLess(workflow.completed_at, timezone.now())
 
     def test_maybe_finish_workflow_allow_failure(self) -> None:
-        """Some children failed but are allowed to fail: COMPLETED/SUCCESS."""
+        """Some children failed but are allowed to fail."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
         children = [
@@ -3309,7 +3316,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
                     allow_failure=True, display_name="test", step="test"
                 ),
             )
-            for _ in range(2)
+            for _ in range(3)
         ]
         workflow.mark_running()
         workflow.unblock_workflow_children()
@@ -3318,6 +3325,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         children[0].mark_completed(WorkRequest.Results.FAILURE)
         children[1].refresh_from_db()
         children[1].mark_completed(WorkRequest.Results.SUCCESS)
+        children[2].refresh_from_db()
+        children[2].mark_completed(WorkRequest.Results.SKIPPED)
 
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
@@ -3618,6 +3627,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
+    def test_dependencies_skipped_only_dep(self) -> None:
+        """Skipped result, with nothing else to do, gets rdep pending."""
+        rdep = self.create_rdep()
+        self.work_request.mark_completed(WorkRequest.Results.SKIPPED)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
     def test_dependencies_failure_allow_failure(self) -> None:
         """Failure result, with allow_failure, gets rdep pending."""
         rdep = self.create_rdep()
@@ -3805,6 +3821,193 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
                     ActionSendNotification(channel="admin-team"),
                 ],
             },
+        )
+
+    def test_skip_if_lookup_result_changed_with_no_change(self) -> None:
+        """Don't skip work request if lookup result did not change."""
+        workflow = self.playground.create_workflow()
+        wr = workflow.create_child(
+            task_name="noop", status=WorkRequest.Statuses.PENDING
+        )
+        self.playground.create_collection("test", CollectionCategory.TEST)
+        lookup = f"test@{CollectionCategory.TEST}/name:foo"
+        action = ActionSkipIfLookupResultChanged.parse_obj(
+            {"lookup": lookup, "collection_item_id": None}
+        )
+        wr.event_reactions = EventReactions(on_assignment=[action])
+        wr.save()
+        worker = self.playground.create_worker()
+
+        # No exception is raised.
+        wr.assign_worker(worker)
+
+    def test_skip_if_lookup_result_changed_with_change(self) -> None:
+        """Skip work request if lookup result changed."""
+        workflow = self.playground.create_workflow()
+        wr = workflow.create_child(
+            task_name="noop", status=WorkRequest.Statuses.PENDING
+        )
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        lookup = f"test@{CollectionCategory.TEST}/name:foo"
+        action = ActionSkipIfLookupResultChanged.parse_obj(
+            {"lookup": lookup, "collection_item_id": None}
+        )
+        wr.event_reactions = EventReactions(on_assignment=[action])
+        wr.save()
+        CollectionItem.objects.create_from_artifact(
+            self.playground.create_artifact()[0],
+            parent_collection=collection,
+            name="foo",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+        worker = self.playground.create_worker()
+
+        with self.assertRaises(SkipWorkRequest):
+            wr.assign_worker(worker)
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
+        )
+
+    def test_skip_if_lookup_result_changed_invalid_lookup(self) -> None:
+        """Log an error and don't skip work request if the lookup is invalid."""
+        workflow = self.playground.create_workflow()
+        wr = workflow.create_child(
+            task_name="noop", status=WorkRequest.Statuses.PENDING
+        )
+        self.playground.create_collection("test", CollectionCategory.TEST)
+        action = ActionSkipIfLookupResultChanged.parse_obj(
+            {"lookup": "", "collection_item_id": None}
+        )
+        wr.event_reactions = EventReactions(on_assignment=[action])
+        wr.save()
+        worker = self.playground.create_worker()
+
+        # No exception is raised.
+        with self.assertLogsContains(
+            f"Empty lookup in WorkRequest {wr}",
+            logger="debusine.db.models.work_requests",
+            level=logging.ERROR,
+        ):
+            wr.assign_worker(worker)
+
+    def test_skip_if_lookup_result_changed_resolves_promise_artifact(
+        self,
+    ) -> None:
+        """Skip if lookup result changed: resolve promise with artifact."""
+        workflow = self.playground.create_workflow()
+        wr = workflow.create_child(
+            task_name="noop", status=WorkRequest.Statuses.PENDING
+        )
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        artifact_1, _ = self.playground.create_artifact()
+        item_1 = CollectionItem.objects.create_from_artifact(
+            artifact_1,
+            parent_collection=collection,
+            name="foo",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+        lookup = f"test@{CollectionCategory.TEST}/name:foo"
+        action = ActionSkipIfLookupResultChanged.parse_obj(
+            {
+                "lookup": lookup,
+                "collection_item_id": item_1.id,
+                "promise_name": "expected",
+            }
+        )
+        wr.event_reactions = EventReactions(on_assignment=[action])
+        wr.save()
+        artifact_2, _ = self.playground.create_artifact()
+        item_1.removed_at = timezone.now()
+        item_1.save()
+        CollectionItem.objects.create_from_artifact(
+            artifact_2,
+            parent_collection=collection,
+            name="foo",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+        worker = self.playground.create_worker()
+
+        with self.assertRaises(SkipWorkRequest):
+            wr.assign_worker(worker)
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
+        )
+        self.assertEqual(
+            lookup_single(
+                "internal@collections/name:expected",
+                wr.workspace,
+                user=wr.created_by,
+                workflow_root=workflow,
+                expect_type=LookupChildType.ARTIFACT,
+            ).artifact,
+            artifact_2,
+        )
+
+    def test_skip_if_lookup_result_changed_resolves_promise_bare_data(
+        self,
+    ) -> None:
+        """Skip if lookup result changed: resolve promise with bare data."""
+        workflow = self.playground.create_workflow()
+        wr = workflow.create_child(
+            task_name="noop", status=WorkRequest.Statuses.PENDING
+        )
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        item_1 = self.playground.create_bare_data_item(collection, "foo")
+        lookup = f"test@{CollectionCategory.TEST}/name:foo"
+        action = ActionSkipIfLookupResultChanged.parse_obj(
+            {
+                "lookup": lookup,
+                "collection_item_id": item_1.id,
+                "promise_name": "expected",
+            }
+        )
+        wr.event_reactions = EventReactions(on_assignment=[action])
+        wr.save()
+        item_1.removed_at = timezone.now()
+        item_1.save()
+        item_2 = self.playground.create_bare_data_item(
+            collection, "foo", data={"foo": "bar"}
+        )
+        worker = self.playground.create_worker()
+
+        with self.assertRaises(SkipWorkRequest):
+            wr.assign_worker(worker)
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
+        )
+        self.assertEqual(
+            lookup_single(
+                "internal@collections/name:expected",
+                wr.workspace,
+                user=wr.created_by,
+                workflow_root=workflow,
+                expect_type=LookupChildType.BARE,
+            ).collection_item.data,
+            item_2.data,
         )
 
     def test_update_collection_with_artifacts(self) -> None:

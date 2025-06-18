@@ -430,11 +430,25 @@ class NotificationDataEmail(BaseTaskDataModel):
 class ActionTypes(StrEnum):
     """Possible values for EventReaction actions."""
 
+    SKIP_IF_LOOKUP_RESULT_CHANGED = "skip-if-lookup-result-changed"
     SEND_NOTIFICATION = "send-notification"
     UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
     UPDATE_COLLECTION_WITH_DATA = "update-collection-with-data"
     RETRY_WITH_DELAYS = "retry-with-delays"
     RECORD_IN_TASK_HISTORY = "record-in-task-history"
+
+
+class ActionSkipIfLookupResultChanged(BaseTaskDataModel):
+    """Action for skipping a work request if a lookup result changed."""
+
+    action: Literal[ActionTypes.SKIP_IF_LOOKUP_RESULT_CHANGED] = (
+        ActionTypes.SKIP_IF_LOOKUP_RESULT_CHANGED
+    )
+    # Deliberately not LookupSingle; this must be able to return a
+    # collection item, so integer lookups are never valid.
+    lookup: str
+    collection_item_id: int | None
+    promise_name: str | None = None
 
 
 class ActionSendNotification(BaseTaskDataModel):
@@ -506,6 +520,7 @@ class ActionRecordInTaskHistory(BaseTaskDataModel):
 
 EventReaction = Annotated[
     Union[
+        ActionSkipIfLookupResultChanged,
         ActionSendNotification,
         ActionUpdateCollectionWithArtifacts,
         ActionUpdateCollectionWithData,
@@ -608,6 +623,7 @@ class OutputData(BaseTaskDataModel):
 
     runtime_statistics: RuntimeStatistics | None = None
     errors: list[OutputDataError] | None = None
+    skip_reason: str | None = None
 
 
 class NoopData(BaseTaskData):

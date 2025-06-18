@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, Worker
+from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
@@ -108,6 +109,12 @@ def _assign_work_request_to_worker(
     with work_request.scheduling_disabled():
         try:
             work_request.assign_worker(worker)
+        except SkipWorkRequest:
+            logger.debug(
+                "Skipping work request %s due to on_assignment action",
+                work_request,
+            )
+            return None
         except Exception as exc:
             raise AssignToWorkerError(
                 f"Failed to compute dynamic data: {exc}", "dynamic-data-failed"

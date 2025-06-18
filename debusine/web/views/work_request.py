@@ -289,10 +289,13 @@ class WorkRequestDetailView(
             for error in output_data.errors:
                 errors.append({"message": error.message, "code": error.code})
 
-        return {
+        formatted = {
             "Runtime statistics": runtime_statistics,
             "Errors": errors,
         }
+        if output_data.skip_reason is not None:
+            formatted["Skipped"] = output_data.skip_reason
+        return formatted
 
 
 class WorkRequestPlugin(abc.ABC):
