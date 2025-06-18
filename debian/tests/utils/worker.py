@@ -10,6 +10,7 @@
 
 import logging
 import shutil
+import socket
 from pathlib import Path
 
 from utils import common
@@ -45,10 +46,19 @@ class Worker:
         cls.CONFIG_DIRECTORY.mkdir(parents=True)
         shutil.chown(cls.CONFIG_DIRECTORY, 'debusine-worker')
 
-        shutil.copy(
-            '/usr/share/doc/debusine-worker/examples/config.ini',
-            cls.CONFIG_DIRECTORY,
-        )
+        with (
+            open(
+                "/usr/share/doc/debusine-worker/examples/config.ini"
+            ) as orig_config_file,
+            open(cls.CONFIG_DIRECTORY / "config.ini", "w") as config_file,
+        ):
+            for line in orig_config_file:
+                if line.startswith("api-url = "):
+                    config_file.write(
+                        f"api-url = https://{socket.getfqdn()}/api\n"
+                    )
+                else:
+                    config_file.write(line)
         common.run(['systemctl', 'start', 'debusine-worker'])
 
         cls.wait_for_token_file()
