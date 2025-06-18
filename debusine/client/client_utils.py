@@ -74,6 +74,22 @@ def write_and_hash(
     return stats
 
 
+def copy_file(
+    source: Path,
+    destination: Path,
+    hashes: Iterable[str] = SOURCE_PACKAGE_HASHES,
+) -> DownloadedFileStats:
+    """
+    Copy source into destination.
+
+    Return all the hashes specified and size, as a dict.
+    """
+    with source.open("rb") as f:
+        return write_and_hash(
+            iter(partial(f.read, 1024 * 1024), b""), destination, hashes
+        )
+
+
 def download_file(
     url: str,
     destination: Path,
