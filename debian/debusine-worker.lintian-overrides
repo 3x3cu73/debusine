@@ -1,4 +1,0 @@
-# This script is temporarily vendored from debvm, and in any case in the
-# context of an mmdebstrap hook it's probably tolerable for it to read
-# /var/lib/dpkg/arch.
-debusine-worker: uses-dpkg-database-directly [usr/share/debusine-worker/customize-kernel.sh]
