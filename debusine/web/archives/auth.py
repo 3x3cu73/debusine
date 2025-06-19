@@ -22,9 +22,17 @@ class ArchiveAuthentication(BasicAuthentication):
 
     www_authenticate_realm = "archives"
 
+    @property
+    def _archive_fqdns(self) -> list[str]:
+        """Hosts used for serving archives."""
+        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
+            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        else:
+            return [settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN]
+
     def authenticate(self, request: Request) -> tuple[User, None] | None:
         """Only use this authentication scheme for archive requests."""
-        if request.get_host() != settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN:
+        if request.get_host() not in self._archive_fqdns:
             return None
         return super().authenticate(request)
 

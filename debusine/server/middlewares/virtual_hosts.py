@@ -24,9 +24,17 @@ class VirtualHostMiddleware:
         """Middleware API entry point."""
         self.get_response = get_response
 
+    @property
+    def _archive_fqdns(self) -> list[str]:
+        """Hosts used for serving archives."""
+        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
+            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        else:
+            return [settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN]
+
     def __call__(self, request: HttpRequest) -> HttpResponse:
         """Middleware entry point."""
         host = request.get_host()
-        if host == settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN:
+        if host in self._archive_fqdns:
             setattr(request, "urlconf", "debusine.web.archives.urls")
         return self.get_response(request)

@@ -426,7 +426,7 @@ DEBUSINE_FQDN: str = socket.getfqdn()
 
 # The fully qualified domain name for Debian-format archives hosted by this
 # deployment
-DEBUSINE_DEBIAN_ARCHIVE_FQDN: str = f"deb.{DEBUSINE_FQDN}"
+DEBUSINE_DEBIAN_ARCHIVE_FQDN: str | list[str] = f"deb.{DEBUSINE_FQDN}"
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
@@ -462,9 +462,13 @@ DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
 _COMPUTE_DEFAULT_SETTINGS = (
     (
         'ALLOWED_HOSTS',
-        lambda t: [
-            t['DEBUSINE_FQDN'],
-            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'],
+        lambda t: [t['DEBUSINE_FQDN']]
+        + (
+            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']
+            if isinstance(t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'], list)
+            else [t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']]
+        )
+        + [
             'localhost',
             '127.0.0.1',
         ],

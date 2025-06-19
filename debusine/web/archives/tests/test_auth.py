@@ -67,6 +67,20 @@ class ArchiveAuthenticationTests(TestCase):
             )
         )
 
+    @override_settings(
+        ALLOWED_HOSTS=["*"],
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
+    )
+    def test_not_any_of_debian_archive_fqdn(self) -> None:
+        token = self.playground.create_user_token()
+        self.assertIsNone(
+            self.authenticate(
+                host="deb.example.net",
+                username=self.playground.default_username,
+                password=token,
+            )
+        )
+
     def test_no_authorization_header(self) -> None:
         self.assertIsNone(self.authenticate())
 
@@ -144,6 +158,21 @@ class ArchiveAuthenticationTests(TestCase):
         self.assertEqual(
             self.authenticate(
                 username=self.playground.default_username, password=token
+            ),
+            (token.user, None),
+        )
+
+    @override_settings(
+        ALLOWED_HOSTS=["*"],
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
+    )
+    def test_any_of_debian_archive_fqdn(self) -> None:
+        token = self.playground.create_user_token()
+        self.assertEqual(
+            self.authenticate(
+                host="deb.example.org",
+                username=self.playground.default_username,
+                password=token,
             ),
             (token.user, None),
         )

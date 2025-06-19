@@ -31,8 +31,28 @@ class VirtualHostMiddlewareTests(TestCase):
             getattr(request, "urlconf"), "debusine.web.archives.urls"
         )
 
+    @override_settings(
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"]
+    )
+    def test_any_of_debian_archive_fqdn(self) -> None:
+        wrapped_view = VirtualHostMiddleware(lambda _: HttpResponse())
+        request = RequestFactory().get("/", HTTP_HOST="deb.example.org")
+        wrapped_view(request)
+        self.assertEqual(
+            getattr(request, "urlconf"), "debusine.web.archives.urls"
+        )
+
     def test_other_fqdn(self) -> None:
         wrapped_view = VirtualHostMiddleware(lambda _: HttpResponse())
         request = RequestFactory().get("/", HTTP_HOST=settings.DEBUSINE_FQDN)
+        wrapped_view(request)
+        self.assertIsNone(getattr(request, "urlconf", None))
+
+    @override_settings(
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"]
+    )
+    def test_not_any_of_debian_archive_fqdn(self) -> None:
+        wrapped_view = VirtualHostMiddleware(lambda _: HttpResponse())
+        request = RequestFactory().get("/", HTTP_HOST="deb.example.net")
         wrapped_view(request)
         self.assertIsNone(getattr(request, "urlconf", None))
