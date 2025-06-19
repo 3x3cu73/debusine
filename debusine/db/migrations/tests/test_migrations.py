@@ -3172,9 +3172,16 @@ class MigrationTests(TestCase):
         )
         self.assertQuerySetEqual(
             new_archive.child_items.values_list(
-                "name", "category", "collection__name"
+                "name", "parent_category", "category", "collection__name"
             ),
-            [("bookworm", CollectionCategory.SUITE, "bookworm")],
+            [
+                (
+                    "bookworm",
+                    CollectionCategory.ARCHIVE,
+                    CollectionCategory.SUITE,
+                    "bookworm",
+                )
+            ],
         )
 
         executor.loader.build_graph()
