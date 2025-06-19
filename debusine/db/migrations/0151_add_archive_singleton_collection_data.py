@@ -42,6 +42,7 @@ def create_archive(
     ):
         CollectionItem.objects.create(
             parent_collection=archive,
+            parent_category=archive.category,
             name=suite.name,
             collection=suite,
             child_type=_CollectionItemTypes.COLLECTION,
