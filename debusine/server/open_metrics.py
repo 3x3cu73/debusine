@@ -12,6 +12,7 @@
 import asyncio
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
+from functools import cache
 from itertools import product
 from typing import Any, cast
 
@@ -117,6 +118,9 @@ class DebusineCollector(Collector):
         else:
             self.ready = False
 
+        self._scopes.cache_clear()
+        self._worker_pools.cache_clear()
+
         yield self.count_by_category(
             Artifact, categories=LocalArtifact.artifact_categories()
         )
@@ -137,13 +141,15 @@ class DebusineCollector(Collector):
         yield self.count_workspaces()
         yield from self.measure_file_stores()
 
+    @cache
     def _scopes(self) -> Sequence[str]:
         """Return all known scope names."""
-        return [name for name, in Scope.objects.values_list("name")]
+        return list(Scope.objects.values_list("name", flat=True))
 
+    @cache
     def _worker_pools(self, include_null: bool = False) -> Sequence[str]:
         """Return all known worker pool names."""
-        names = [name for name, in WorkerPool.objects.values_list("name")]
+        names = list(WorkerPool.objects.values_list("name", flat=True))
         if include_null:
             names.append("")
         return names
