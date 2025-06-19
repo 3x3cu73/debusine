@@ -1,0 +1,1 @@
+A local copy of the ``.changes`` file can be passed to ``provide-signature`` for signing and uploading.
