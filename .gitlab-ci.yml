@@ -182,7 +182,6 @@ autopkgtest:
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
