@@ -57,6 +57,17 @@ class LookupResult:
     collection: Collection | None = None
 
 
+class LookupResultBare(LookupResult):
+    """
+    A collection item lookup containing bare data.
+
+    Used to assist type annotations.
+    """
+
+    result_type: Literal[CollectionItem.Types.BARE]
+    collection_item: CollectionItem
+
+
 class LookupResultArtifact(LookupResult):
     """
     A collection item lookup containing an artifact.
@@ -143,6 +154,18 @@ def _lookup_single_first(
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
         raise KeyError(f"{lookup!r} does not exist or is hidden")
+
+
+@overload
+def lookup_single(
+    lookup: LookupSingle,
+    workspace: Workspace,
+    *,
+    user: User | AnonymousUser,
+    default_category: CollectionCategory | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: Literal[LookupChildType.BARE],
+) -> LookupResultBare: ...
 
 
 @overload

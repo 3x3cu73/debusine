@@ -18,6 +18,7 @@ from debusine.server.workflows.models import (
     ExperimentWorkspaceData,
     LintianWorkflowData,
     PackagePublishWorkflowData,
+    PiupartsWorkflowData,
     QAWorkflowData,
     RegressionTrackingWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
@@ -102,6 +103,22 @@ class RegressionTrackingWorkflowDataTests(
             '"reference_qa_results" is required if "update_qa_results" is set',
         ):
             self.make_data(qa_suite="sid@debian:suite", update_qa_results=True)
+
+
+class PiupartsWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[PiupartsWorkflowData]
+):
+    """Tests for :py:class:`PiupartsWorkflowData`."""
+
+    def make_data(self, **kwargs: Any) -> PiupartsWorkflowData:
+        """Make a `PiupartsWorkflowData`."""
+        return PiupartsWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
 
 
 class AutopkgtestWorkflowDataTests(
