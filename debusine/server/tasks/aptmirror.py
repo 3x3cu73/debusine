@@ -171,15 +171,16 @@ class APTMirror(
                 env=self.make_apt_environment(temp_path),
             ).stdout
         ):
+            component = paragraph.get("Component", "main")
             with open(paragraph["Filename"]) as f:
                 for source in Sources.iter_paragraphs(f):
                     name = "{Package}_{Version}".format(**source)
                     if name in indexes:
                         raise InconsistentMirrorError(
                             f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {paragraph['Component']}"
+                            f"{indexes[name][1]} and {component}"
                         )
-                    indexes.setdefault(name, (source, paragraph["Component"]))
+                    indexes.setdefault(name, (source, component))
 
         # Source packages from the local collection
         items: dict[str, tuple[Artifact, dict[str, str]]] = {}
@@ -384,15 +385,15 @@ class APTMirror(
                 env=self.make_apt_environment(temp_path),
             ).stdout
         ):
+            component = paragraph.get("Component", "main")
             with open(paragraph["Filename"]) as f:
                 for binary in Packages.iter_paragraphs(f):
                     name = "{Package}_{Version}_{Architecture}".format(**binary)
                     if name in indexes:
-                        if indexes[name][1] != paragraph["Component"]:
+                        if indexes[name][1] != component:
                             raise InconsistentMirrorError(
                                 f"{name} found in multiple components: "
-                                f"{indexes[name][1]} and "
-                                f"{paragraph['Component']}"
+                                f"{indexes[name][1]} and {component}"
                             )
                         elif indexes[name][0] != binary:
                             raise InconsistentMirrorError(
@@ -402,7 +403,7 @@ class APTMirror(
                                 + "\n\n"
                                 + binary.dump()
                             )
-                    indexes[name] = (binary, paragraph["Component"])
+                    indexes[name] = (binary, component)
 
         # Binary packages from the local collection
         items: dict[str, tuple[Artifact, dict[str, str]]] = {}

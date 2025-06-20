@@ -291,6 +291,88 @@ class IntegrationTaskAPTMirrorTests(
             deb_data,
         )
 
+    def test_flat(self) -> None:
+        """Import and serve packages from a flat format."""
+        suite_name = "sid-flat"
+        self.create_suite(suite_name)
+        self.add_suite_to_archive(suite_name)
+
+        private_key, public_key = gpg_generate("test")
+
+        with (
+            self.apt_indexes("sid") as apt_path,
+            self._temporary_directory() as temp_path,
+        ):
+            subprocess.run(
+                ["apt-get", "source", "--download-only", "debusine"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )
+            subprocess.run(
+                ["apt-get", "download", "python3-debusine"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )
+            override_path = temp_path / "override"
+            override_path.write_text("python3-debusine optional python\n")
+            override_path.with_suffix(".src").write_text("debusine misc\n")
+            self.make_packages(
+                temp_path, temp_path / "Packages", ".", override_path
+            )
+            self.make_sources(
+                temp_path, temp_path / "Sources", ".", override_path
+            )
+            self.make_release(temp_path / "Release", suite_name)
+            self.gpg_sign(
+                private_key, temp_path / "Release", temp_path / "InRelease"
+            )
+            [dsc_name] = [
+                p.name for p in temp_path.iterdir() if p.suffix == ".dsc"
+            ]
+            dsc_data = (temp_path / dsc_name).read_bytes()
+            [deb_name] = [
+                p.name for p in temp_path.iterdir() if p.suffix == ".deb"
+            ]
+            deb_data = (temp_path / deb_name).read_bytes()
+            host, port = self.serve_archive(temp_path)
+
+            result = DebusineServer.execute_command(
+                "create_work_request",
+                "--created-by",
+                "test-user",
+                "server",
+                "aptmirror",
+                stdin=yaml.safe_dump(
+                    {
+                        "collection": suite_name,
+                        "url": f"http://{host}:{port}/",
+                        "suite": "./",
+                        "architectures": [self.architecture],
+                        "signing_key": public_key.decode(),
+                    }
+                ),
+            )
+            self.assertEqual(result.returncode, 0)
+            self.wait_and_assert_result(
+                yaml.safe_load(result.stdout)["work_request_id"]
+            )
+
+        archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
+        self.assertEqual(
+            requests.get(
+                f"{archive_url}/pool/main/d/debusine/{dsc_name}"
+            ).content,
+            dsc_data,
+        )
+        self.assertEqual(
+            requests.get(
+                f"{archive_url}/pool/main/d/debusine/{deb_name}"
+            ).content,
+            deb_data,
+        )
+
 
 if __name__ == '__main__':
     launch_tests("Task aptmirror integration tests for debusine")
