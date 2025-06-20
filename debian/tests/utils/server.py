@@ -55,6 +55,11 @@ class DebusineServer:
         cmd = ["debusine-admin"] + [command] + [*args]
         result = common.run_as(user, cmd, stdin=stdin)
 
+        if result.stdout:
+            logger.info("stdout: %s", result.stdout)
+        if result.stderr:
+            logger.info("stderr: %s", result.stderr)
+
         return result
 
     @classmethod
