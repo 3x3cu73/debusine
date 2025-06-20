@@ -23,7 +23,14 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    CollectionItem,
+    TaskDatabase,
+    WorkRequest,
+)
+from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import (
@@ -43,6 +50,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     ExtraRepository,
     LookupMultiple,
+    OutputData,
     SbuildData,
     SbuildInput,
 )
@@ -117,9 +125,9 @@ class AutopkgtestWorkflowTests(TestCase):
         architecture: str,
         *,
         timestamp: datetime | None = None,
-    ) -> None:
+    ) -> CollectionItem:
         """Add an autopkgtest result to a ``debian:qa-results`` collection."""
-        qa_results.manager.add_artifact(
+        return qa_results.manager.add_artifact(
             self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST
             )[0],
@@ -832,12 +840,21 @@ class AutopkgtestWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(wr.children.all(), [])
 
-    def test_populate_no_previous_reference_qa_result(self) -> None:
-        """The workflow produces a reference QA result if there is none."""
+    def test_populate_previous_reference_qa_result_too_old(self) -> None:
+        """The workflow produces a reference QA result if it is outdated."""
         sid_suite = self.playground.create_collection(
             "sid", CollectionCategory.SUITE
         )
-        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        old_qa_result = self.add_qa_result(
+            sid_qa_results,
+            "hello",
+            "1.0-1",
+            "amd64",
+            timestamp=timezone.now() - timedelta(days=31),
+        )
 
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
@@ -912,7 +929,17 @@ class AutopkgtestWorkflowTests(TestCase):
         self.assertEqual(
             child.event_reactions_json,
             {
-                "on_assignment": [],
+                "on_assignment": [
+                    {
+                        "action": "skip-if-lookup-result-changed",
+                        "lookup": (
+                            f"sid@{CollectionCategory.QA_RESULTS}/"
+                            f"latest:autopkgtest_hello_amd64"
+                        ),
+                        "collection_item_id": old_qa_result.id,
+                        "promise_name": "reference-qa-result|autopkgtest-amd64",
+                    }
+                ],
                 "on_creation": [],
                 "on_failure": [qa_result_action],
                 "on_success": [
@@ -948,6 +975,74 @@ class AutopkgtestWorkflowTests(TestCase):
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact,
             result,
+        )
+
+    def test_populate_reference_qa_result_backs_off(self) -> None:
+        """Reference tasks are skipped if another workflow got there first."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.playground.create_debian_environment(
+            codename="sid", variant="autopkgtest"
+        )
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="autopkgtest",
+            task_data=AutopkgtestWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        AutopkgtestWorkflow(wr).populate()
+
+        racing_qa_result = self.add_qa_result(
+            sid_qa_results, "hello", "1.0-1", "amd64"
+        )
+        [child] = wr.children.all()
+        self.assertTrue(child.mark_pending())
+
+        with self.assertRaises(SkipWorkRequest):
+            child.assign_worker(self.playground.create_worker())
+
+        self.assertEqual(child.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(child.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            child.output_data,
+            OutputData(
+                skip_reason=(
+                    f"Result of lookup "
+                    f"'sid@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:autopkgtest_hello_amd64' changed"
+                )
+            ),
+        )
+        self.assertEqual(
+            lookup_single(
+                f"sid@{CollectionCategory.QA_RESULTS}/"
+                f"latest:autopkgtest_hello_amd64",
+                child.workspace,
+                user=child.created_by,
+                expect_type=LookupChildType.ARTIFACT,
+            ).collection_item,
+            racing_qa_result,
         )
 
     def test_compute_dynamic_data(self) -> None:

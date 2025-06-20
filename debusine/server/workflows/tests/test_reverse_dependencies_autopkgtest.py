@@ -941,7 +941,19 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         self.assertEqual(
             grandchild.event_reactions_json,
             {
-                "on_assignment": [],
+                "on_assignment": [
+                    {
+                        "action": "skip-if-lookup-result-changed",
+                        "lookup": (
+                            f"sid@{CollectionCategory.QA_RESULTS}/"
+                            f"latest:autopkgtest_depends_amd64"
+                        ),
+                        "collection_item_id": None,
+                        "promise_name": (
+                            "reference-qa-result|depends_1.0|autopkgtest-amd64"
+                        ),
+                    }
+                ],
                 "on_creation": [],
                 "on_failure": [qa_result_action],
                 "on_success": [

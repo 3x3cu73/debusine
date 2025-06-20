@@ -178,8 +178,14 @@ class PiupartsWorkflow(
                 # Checked by a model validator.
                 assert self.data.reference_qa_results is not None
 
-                # Record results in the reference collection.
                 source_data = workflow_utils.source_package_data(self)
+
+                # Back off if another workflow gets there first.
+                self.skip_if_qa_result_changed(
+                    wr, package=source_data.name, architecture=architecture
+                )
+
+                # Record results in the reference collection.
                 action = ActionUpdateCollectionWithData(
                     collection=self.data.reference_qa_results,
                     category=BareDataCategory.QA_RESULT,

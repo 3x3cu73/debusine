@@ -18,11 +18,14 @@ from django.db.models import Max
 from django.db.models.functions import Greatest
 
 from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, CollectionItem
+from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import RegressionTrackingWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData
+from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    BaseDynamicTaskData,
+)
 
 WD = TypeVar("WD", bound=RegressionTrackingWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
@@ -81,3 +84,34 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
             self.reference_qa_results
         except LookupError as e:
             raise WorkflowValidationError(str(e)) from e
+
+    def skip_if_qa_result_changed(
+        self,
+        work_request: WorkRequest,
+        *,
+        package: str,
+        architecture: str,
+        promise_name: str | None = None,
+    ) -> None:
+        """Skip this work request if another workflow won the race."""
+        lookup = (
+            f"{self.data.reference_qa_results}/"
+            f"latest:{work_request.task_name}_{package}_{architecture}"
+        )
+        try:
+            item = lookup_single(
+                lookup,
+                self.workspace,
+                user=self.work_request.created_by,
+                workflow_root=self.work_request.get_workflow_root(),
+            ).collection_item
+        except KeyError:
+            item = None
+        work_request.add_event_reaction(
+            "on_assignment",
+            ActionSkipIfLookupResultChanged(
+                lookup=lookup,
+                collection_item_id=None if item is None else item.id,
+                promise_name=promise_name,
+            ),
+        )
