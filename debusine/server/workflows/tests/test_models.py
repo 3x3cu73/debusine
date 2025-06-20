@@ -177,22 +177,23 @@ class LintianWorkflowDataTests(
         )
 
 
-class QAWorkflowDataTests(TestCase):
+class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
     """Tests for :py:class:`QAWorkflowData`."""
+
+    def make_data(self, **kwargs: Any) -> QAWorkflowData:
+        """Make a `QAWorkflowData`."""
+        return QAWorkflowData(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
 
     def test_reverse_dependencies_autopkgtest_consistency(self) -> None:
         """Test reverse-dependencies-autopkgtest validation."""
-        QAWorkflowData(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
-            vendor="debian",
-            codename="sid",
-        )
-        QAWorkflowData(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
-            vendor="debian",
-            codename="sid",
+        self.make_data()
+        self.make_data(
             qa_suite="sid@debian:suite",
             enable_reverse_dependencies_autopkgtest=True,
         )
@@ -202,13 +203,7 @@ class QAWorkflowDataTests(TestCase):
             '"qa_suite" is required if '
             '"enable_reverse_dependencies_autopkgtest" is set',
         ):
-            QAWorkflowData(
-                source_artifact=1,
-                binary_artifacts=LookupMultiple.parse_obj([2]),
-                vendor="debian",
-                codename="sid",
-                enable_reverse_dependencies_autopkgtest=True,
-            )
+            self.make_data(enable_reverse_dependencies_autopkgtest=True)
 
 
 class DebianPipelineWorkflowDataTests(TestCase):
