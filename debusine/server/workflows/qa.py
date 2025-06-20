@@ -10,13 +10,8 @@
 """qa workflow."""
 
 from debusine.artifacts.models import TaskTypes
-from debusine.client.models import LookupChildType
-from debusine.server.collections.lookup import lookup_single
-from debusine.server.workflows import Workflow, workflow_utils
-from debusine.server.workflows.base import (
-    WorkflowValidationError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows import workflow_utils
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     LintianWorkflowData,
@@ -24,6 +19,9 @@ from debusine.server.workflows.models import (
     QAWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
     WorkRequestWorkflowData,
+)
+from debusine.server.workflows.regression_tracking import (
+    RegressionTrackingWorkflow,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -35,24 +33,12 @@ from debusine.tasks.models import (
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
+class QAWorkflow(
+    RegressionTrackingWorkflow[QAWorkflowData, BaseDynamicTaskData]
+):
     """QA workflow."""
 
     TASK_NAME = "qa"
-
-    def validate_input(self) -> None:
-        """Thorough validation of input data."""
-        if self.data.qa_suite is not None:
-            try:
-                lookup_single(
-                    self.data.qa_suite,
-                    self.workspace,
-                    user=self.work_request.created_by,
-                    workflow_root=self.work_request.get_workflow_root(),
-                    expect_type=LookupChildType.COLLECTION,
-                ).collection
-            except LookupError as e:
-                raise WorkflowValidationError(str(e)) from e
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
@@ -97,8 +83,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
         if self.data.enable_autopkgtest:
             self._populate_autopkgtest(
+                prefix=self.data.prefix,
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
+                qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
@@ -111,9 +101,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             # QAWorkflowData.check_reverse_dependencies_autopkgtest_consistency.
             assert self.data.qa_suite is not None
             self._populate_reverse_dependencies_autopkgtest(
+                prefix=self.data.prefix,
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
                 qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
@@ -123,8 +116,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
         if self.data.enable_lintian:
             self._populate_lintian(
+                prefix=self.data.prefix,
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
+                qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.lintian_backend,
@@ -135,8 +132,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
         if self.data.enable_piuparts:
             self._populate_piuparts(
+                prefix=self.data.prefix,
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
+                qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
@@ -148,8 +149,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     def _populate_autopkgtest(
         self,
         *,
+        prefix: str,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
+        qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None,
+        update_qa_results: bool,
         vendor: str,
         codename: str,
         backend: BackendType,
@@ -161,8 +166,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             task_name="autopkgtest",
             task_type=TaskTypes.WORKFLOW,
             task_data=AutopkgtestWorkflowData(
+                prefix=prefix,
                 source_artifact=source_artifact,
                 binary_artifacts=binary_artifacts,
+                qa_suite=qa_suite,
+                reference_qa_results=reference_qa_results,
+                update_qa_results=update_qa_results,
                 vendor=vendor,
                 codename=codename,
                 backend=backend,
@@ -185,9 +194,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     def _populate_reverse_dependencies_autopkgtest(
         self,
         *,
+        prefix: str,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         qa_suite: LookupSingle,
+        reference_qa_results: LookupSingle | None,
+        update_qa_results: bool,
         vendor: str,
         codename: str,
         backend: BackendType,
@@ -199,9 +211,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             task_name="reverse_dependencies_autopkgtest",
             task_type=TaskTypes.WORKFLOW,
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
+                prefix=prefix,
                 source_artifact=source_artifact,
                 binary_artifacts=binary_artifacts,
                 qa_suite=qa_suite,
+                reference_qa_results=reference_qa_results,
+                update_qa_results=update_qa_results,
                 vendor=vendor,
                 codename=codename,
                 backend=backend,
@@ -224,8 +239,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     def _populate_lintian(
         self,
         *,
+        prefix: str,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
+        qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None,
+        update_qa_results: bool,
         vendor: str,
         codename: str,
         backend: BackendType,
@@ -238,8 +257,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             task_name="lintian",
             task_type=TaskTypes.WORKFLOW,
             task_data=LintianWorkflowData(
+                prefix=prefix,
                 source_artifact=source_artifact,
                 binary_artifacts=binary_artifacts,
+                qa_suite=qa_suite,
+                reference_qa_results=reference_qa_results,
+                update_qa_results=update_qa_results,
                 vendor=vendor,
                 codename=codename,
                 backend=backend,
@@ -262,8 +285,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
     def _populate_piuparts(
         self,
         *,
+        prefix: str,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
+        qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None,
+        update_qa_results: bool,
         vendor: str,
         codename: str,
         architectures: list[str],
@@ -272,8 +299,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         arch_all_host_architecture: str,
     ) -> None:
         data = PiupartsWorkflowData(
+            prefix=prefix,
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
+            qa_suite=qa_suite,
+            reference_qa_results=reference_qa_results,
+            update_qa_results=update_qa_results,
             vendor=vendor,
             codename=codename,
             architectures=architectures,

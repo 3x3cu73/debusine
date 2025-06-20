@@ -5,12 +5,26 @@ Workflow ``qa``
 
 * ``task_data``:
 
+  * ``prefix`` (string, optional): prefix this string to the item names
+    provided in the internal collection
+
   * ``source_artifact`` (:ref:`lookup-single`, required): the
     ``debian:source-package`` or ``debian:upload`` artifact representing the
     source package to test
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-package``, ``debian:binary-packages``, or
     ``debian:upload`` artifacts representing the binary packages to test
+
+  * ``qa_suite`` (:ref:`lookup-single`, optional unless
+    ``update_qa_results`` is True): the ``debian:suite`` collection that
+    reference tests are being run against to detect regressions
+  * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
+    ``update_qa_results`` is True): the collection of category
+    :ref:`debian:qa-results <collection-qa-results>` that contains the
+    reference results of QA tasks to use to detect regressions
+  * ``update_qa_results`` (boolean, defaults to False): when set to True,
+    the workflow runs QA tasks and updates the collection passed in
+    ``reference_qa_results`` with the results.
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests

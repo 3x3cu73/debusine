@@ -327,7 +327,7 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
 
 
-class QAWorkflowData(BaseWorkflowData):
+class QAWorkflowData(RegressionTrackingWorkflowData):
     """`qa` workflow data."""
 
     source_artifact: LookupSingle
@@ -342,8 +342,6 @@ class QAWorkflowData(BaseWorkflowData):
     architectures_denylist: list[str] | None = None
 
     arch_all_host_architecture: str = "amd64"
-
-    qa_suite: LookupSingle | None = None
 
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO

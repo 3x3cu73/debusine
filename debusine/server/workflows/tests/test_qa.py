@@ -282,7 +282,11 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
+                "prefix": "",
+                "qa_suite": None,
+                "reference_qa_results": None,
                 "source_artifact": source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
                 "extra_repositories": [
                     {
@@ -340,7 +344,11 @@ class QAWorkflowTests(TestCase):
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
                 "fail_on_severity": LintianFailOnSeverity.ERROR,
+                "prefix": "",
+                "qa_suite": None,
+                "reference_qa_results": None,
                 "source_artifact": source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -382,7 +390,11 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
+                "prefix": "",
+                "qa_suite": None,
+                "reference_qa_results": None,
                 "source_artifact": source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
                 "extra_repositories": [
                     {
@@ -560,9 +572,12 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             rdep_autopkgtest.task_data,
             {
+                "prefix": "",
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": None,
+                "update_qa_results": False,
                 "vendor": "debian",
                 "codename": "bookworm",
                 "backend": BackendType.AUTO,
@@ -608,6 +623,262 @@ class QAWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
+    def test_populate_update_qa_results(self) -> None:
+        """Populate can update QA results."""
+        architectures = ["amd64"]
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        assert isinstance(sid.manager, DebianSuiteManager)
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.QA_RESULTS
+        )
+        dep_source_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="depends",
+                version="1",
+                type="dpkg",
+                dsc_fields={
+                    "Package": "depends",
+                    "Version": "1",
+                    "Testsuite": "autopkgtest",
+                },
+            ),
+        )
+        sid.manager.add_source_package(
+            dep_source_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+        )
+        dep_binary_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="depends",
+                srcpkg_version="1",
+                deb_fields={
+                    "Package": "depends",
+                    "Version": "1",
+                    "Architecture": "all",
+                    "Depends": "hello",
+                },
+                deb_control_files=[],
+            ),
+        )
+        sid.manager.add_binary_package(
+            dep_binary_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+            priority="optional",
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "prefix": "reference-qa-result|",
+                "source_artifact": source_artifact.id,
+                # This would normally be the corresponding binary artifacts
+                # in qa_suite, but that doesn't really matter for testing
+                # purposes.
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "architectures": ["amd64"],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+                "enable_reverse_dependencies_autopkgtest": True,
+            },
+            architectures=architectures,
+        )
+
+        autopkgtest = workflow.children.get(
+            task_name="autopkgtest", task_type=TaskTypes.WORKFLOW
+        )
+
+        assert workflow.parent is not None
+        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            autopkgtest.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["amd64"],
+                "backend": BackendType.AUTO,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "codename": "bookworm",
+                "prefix": "reference-qa-result|",
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "source_artifact": source_artifact.id,
+                "update_qa_results": True,
+                "vendor": "debian",
+                "extra_repositories": None,
+            },
+        )
+        self.assertEqual(
+            autopkgtest.workflow_data_json,
+            {"display_name": "autopkgtest", "step": "autopkgtest"},
+        )
+        self.assertQuerySetEqual(autopkgtest.dependencies.all(), [])
+
+        # AutopkgtestWorkflow.populate() was called and created its tasks.
+        self.assertQuerySetEqual(
+            autopkgtest.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                )
+            ],
+        )
+
+        rdep_autopkgtest = workflow.children.get(
+            task_name="reverse_dependencies_autopkgtest",
+            task_type=TaskTypes.WORKFLOW,
+        )
+
+        assert workflow.parent is not None
+        self.assertEqual(rdep_autopkgtest.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            rdep_autopkgtest.task_data,
+            {
+                "prefix": "reference-qa-result|",
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "backend": BackendType.AUTO,
+                "architectures": ["amd64"],
+                "arch_all_host_architecture": "amd64",
+                "extra_repositories": None,
+            },
+        )
+        self.assertEqual(
+            rdep_autopkgtest.workflow_data_json,
+            {
+                "display_name": "autopkgtests of reverse-dependencies",
+                "step": "reverse-dependencies-autopkgtest",
+            },
+        )
+        self.assertQuerySetEqual(rdep_autopkgtest.dependencies.all(), [])
+
+        # ReverseDependenciesAutopkgtestWorkflow.populate() was called and
+        # created its sub-workflow.
+        sub_autopkgtest = rdep_autopkgtest.children.get()
+        self.assertEqual(sub_autopkgtest.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            sub_autopkgtest.task_data["source_artifact"],
+            "sid@debian:suite/source-version:depends_1",
+        )
+        self.assertQuerySetEqual(
+            sub_autopkgtest.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.WORKER,
+                    "autopkgtest",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                )
+            ],
+        )
+
+        lintian = workflow.children.get(
+            task_name="lintian", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.assertEqual(lintian.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            lintian.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["amd64"],
+                "backend": BackendType.AUTO,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "codename": "bookworm",
+                "fail_on_severity": LintianFailOnSeverity.ERROR,
+                "prefix": "reference-qa-result|",
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "source_artifact": source_artifact.id,
+                "update_qa_results": True,
+                "vendor": "debian",
+            },
+        )
+        self.assertEqual(
+            lintian.workflow_data_json,
+            {"display_name": "lintian", "step": "lintian"},
+        )
+        self.assertQuerySetEqual(lintian.dependencies.all(), [])
+
+        # LintianWorkflow.populate() was called and created its tasks.
+        self.assertQuerySetEqual(
+            lintian.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.WORKER,
+                    "lintian",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                )
+            ],
+        )
+
+        piuparts = workflow.children.get(
+            task_name="piuparts", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.assertEqual(piuparts.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            piuparts.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["amd64"],
+                "backend": BackendType.AUTO,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "codename": "bookworm",
+                "prefix": "reference-qa-result|",
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "source_artifact": source_artifact.id,
+                "update_qa_results": True,
+                "vendor": "debian",
+                "extra_repositories": None,
+            },
+        )
+
+        self.assertEqual(
+            piuparts.workflow_data_json,
+            {"display_name": "piuparts", "step": "piuparts"},
+        )
+        self.assertQuerySetEqual(piuparts.dependencies.all(), [])
+
+    @preserve_task_registry()
     def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -646,7 +917,11 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_i386.id}@artifacts"],
                 "codename": "bookworm",
+                "prefix": "",
+                "qa_suite": None,
+                "reference_qa_results": None,
                 "source_artifact": source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
                 "extra_repositories": None,
             },
@@ -692,7 +967,11 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_amd.id}@artifacts"],
                 "codename": "bookworm",
+                "prefix": "",
+                "qa_suite": None,
+                "reference_qa_results": None,
                 "source_artifact": source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
                 "extra_repositories": None,
             },
