@@ -73,7 +73,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         """
         chroot_source = self._chroot_sources_file
         cmd = [
-            "/usr/share/debusine-worker/debefivm-create",
+            "debefivm-create",
             f"--architecture={self.data.bootstrap_options.architecture}",
             f"--release={self.data.bootstrap_repositories[0].suite}",
             f"--rootsize={self.data.disk_image.partitions[0].size}G",

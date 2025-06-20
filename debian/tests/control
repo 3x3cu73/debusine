@@ -72,7 +72,7 @@ Depends:
  debusine-client,
  debusine-server,
  debusine-worker,
- debvm,
+ debvm (>= 0.4.4~),
  dosfstools,
  e2fsprogs,
  fdisk,

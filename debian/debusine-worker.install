@@ -1,6 +1,1 @@
 usr/bin/debusine-worker
-bin/debefivm-create /usr/share/debusine-worker
-bin/debefivm-ukify /usr/share/debusine-worker
-bin/customize-delete-rootpw.sh /usr/share/debusine-worker
-bin/customize-kernel.sh /usr/share/debusine-worker
-bin/customize-resolved.sh /usr/share/debusine-worker

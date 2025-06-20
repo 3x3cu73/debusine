@@ -298,7 +298,7 @@ class SimpleSystemImageBuildTests(
     def test_cmdline(self) -> None:
         """Command line has minimum options."""
         expected = [
-            "/usr/share/debusine-worker/debefivm-create",
+            "debefivm-create",
             "--architecture=amd64",
             "--release=stable",
             "--rootsize=2G",
@@ -333,7 +333,7 @@ class SimpleSystemImageBuildTests(
         var_lib_dpkg = shlex.quote(self.task._VAR_LIB_DPKG)
 
         expected = [
-            '/usr/share/debusine-worker/debefivm-create',
+            'debefivm-create',
             '--architecture=amd64',
             '--release=stable',
             '--rootsize=2G',

@@ -30,7 +30,7 @@ image: 'debian:bookworm-backports'
   - useradd -m debusine-test
   - "chown -R debusine-test: ."
   - $DROP_PRIVS env NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
-  - ci/pin-django-from-bookworm-backports.sh
+  - ci/pin-bookworm-backports.sh
   - apt-get update
 
 .before-test: &before-test
@@ -177,12 +177,12 @@ autopkgtest:
   parallel:
     matrix:
       - SALSA_CI_AUTOPKGTEST_ARGS:
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-generic"
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-signing"
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-generic"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
@@ -205,9 +205,9 @@ autopkgtest-trixie:
 piuparts:
   extends: .test-piuparts
   before_script:
-    - ci/pin-django-from-bookworm-backports.sh
+    - ci/pin-bookworm-backports.sh
   variables:
-    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-django-from-bookworm-backports.sh
+    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-bookworm-backports.sh
 
 aptly:
   extends: .publish-aptly
