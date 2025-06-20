@@ -8,3 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for debusine templatetags."""
+
+# It's not in templatetags/tests to avoid Django loading the tests
+# (and its dependencies) during the "manage.py migration" and other
+# operations
