@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
 from textwrap import dedent
-from typing import Any
+from typing import Any, IO
 from unittest.mock import MagicMock, patch
 
 from debian.deb822 import Packages, Sources
@@ -199,6 +199,38 @@ class APTMirrorTests(TestCase):
                 ),
                 "SHA256": hashlib.sha256(deb_contents).hexdigest(),
             }
+        )
+
+    def write_sample_sources_file(
+        self, temp_path: Path, sources_file: IO[str], source_names: list[str]
+    ) -> None:
+        """Write a sample ``Sources`` file."""
+        sources_file.write(
+            "".join(
+                self.write_sample_source_package(
+                    temp_path, source_name, "1.0"
+                ).dump()
+                + "\n"
+                for source_name in source_names
+            )
+        )
+
+    def write_sample_packages_file(
+        self,
+        temp_path: Path,
+        packages_file: IO[str],
+        binary_names: list[str],
+        architecture: str = "all",
+    ) -> None:
+        """Write a sample ``Packages`` file."""
+        packages_file.write(
+            "".join(
+                self.write_sample_binary_package(
+                    temp_path, binary_name, "1.0", architecture
+                ).dump()
+                + "\n"
+                for binary_name in binary_names
+            )
         )
 
     @contextmanager
@@ -1381,18 +1413,10 @@ class APTMirrorTests(TestCase):
         """
         temp_path = self.create_temporary_directory()
         with open(temp_path / "Sources", "w") as sources:
-            sources.write(
-                self.write_sample_source_package(
-                    temp_path, "hello", "1.0"
-                ).dump()
-                + "\n"
-            )
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
         with open(temp_path / "Packages", "w") as packages:
-            packages.write(
-                self.write_sample_binary_package(
-                    temp_path, "hello", "1.0", "amd64"
-                ).dump()
-                + "\n"
+            self.write_sample_packages_file(
+                temp_path, packages, ["hello"], architecture="amd64"
             )
 
         collection = self.create_suite_collection("bookworm")
