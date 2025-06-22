@@ -57,6 +57,9 @@ class TestCase(unittest.TestCase):
     _initial_cls_precious_globals: ClassVar[dict[str, Any]]
     _initial_self_precious_globals: dict[str, Any]
 
+    # The unittest defaults mostly just get in the way of debugging.
+    maxDiff = None
+
     @classmethod
     def get_precious_globals(cls) -> dict[str, Any]:
         """Collect global values that tests should not change."""
