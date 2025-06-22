@@ -235,7 +235,7 @@ class APTMirrorTests(TestCase):
 
     @contextmanager
     def patch_run_indextargets(
-        self, paths_and_components: list[tuple[Path, str]]
+        self, targets: list[dict[str, str]]
     ) -> Generator[MagicMock, None, None]:
         """Temporarily patch the output of `apt-get indextargets`."""
 
@@ -245,8 +245,11 @@ class APTMirrorTests(TestCase):
                 returncode=0,
                 stdout=(
                     "".join(
-                        f"Filename: {path}\nComponent: {component}\n\n"
-                        for path, component in paths_and_components
+                        "".join(
+                            f"{key}: {value}\n" for key, value in target.items()
+                        )
+                        + "\n"
+                        for target in targets
                     )
                 ),
                 stderr="",
@@ -522,7 +525,16 @@ class APTMirrorTests(TestCase):
                     + "\n"
                 )
 
-        with self.patch_run_indextargets([(sources_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_sources(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Sources")
@@ -600,7 +612,16 @@ class APTMirrorTests(TestCase):
                 + "\n"
             )
 
-        with self.patch_run_indextargets([(sources_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_sources(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Sources")
@@ -639,7 +660,16 @@ class APTMirrorTests(TestCase):
 
         (sources_path := temp_path / "Sources").touch()
 
-        with self.patch_run_indextargets([(sources_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_sources(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Sources")
@@ -653,12 +683,22 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        paths_and_components = [
-            (temp_path / "main_Sources", "main"),
-            (temp_path / "contrib_Sources", "contrib"),
+        targets = [
+            {
+                "MetaKey": "main/source/Sources",
+                "Filename": str(temp_path / "main_Sources"),
+                "Component": "main",
+                "Identifier": "Sources",
+            },
+            {
+                "MetaKey": "contrib/source/Sources",
+                "Filename": str(temp_path / "contrib_Sources"),
+                "Component": "contrib",
+                "Identifier": "Sources",
+            },
         ]
-        for path, _ in paths_and_components:
-            with open(path, "w") as sources:
+        for target in targets:
+            with open(target["Filename"], "w") as sources:
                 sources.write(
                     self.write_sample_source_package(
                         temp_path, "pkg1", "1.0"
@@ -666,7 +706,7 @@ class APTMirrorTests(TestCase):
                     + "\n"
                 )
 
-        with self.patch_run_indextargets(paths_and_components):
+        with self.patch_run_indextargets(targets):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0 found in multiple components: main and contrib",
@@ -848,7 +888,16 @@ class APTMirrorTests(TestCase):
                     + "\n"
                 )
 
-        with self.patch_run_indextargets([(packages_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Packages",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_binaries(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
@@ -873,18 +922,28 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        paths_and_components = [
-            (temp_path / "main_Packages_amd64", "main"),
-            (temp_path / "main_Packages_s390x", "main"),
+        targets = [
+            {
+                "MetaKey": "main/binary-amd64/Packages",
+                "Filename": str(temp_path / "main_amd64_Packages"),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+            {
+                "MetaKey": "main/binary-s390x/Packages",
+                "Filename": str(temp_path / "main_s390x_Packages"),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
         ]
         package_entry = self.write_sample_binary_package(
             temp_path, "pkg1", "1.0", "all"
         )
-        for path, _ in paths_and_components:
-            with open(path, "w") as packages:
+        for target in targets:
+            with open(target["Filename"], "w") as packages:
                 packages.write(package_entry.dump() + "\n")
 
-        with self.patch_run_indextargets(paths_and_components) as mock_run:
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_binaries(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
@@ -952,7 +1011,16 @@ class APTMirrorTests(TestCase):
                 + "\n"
             )
 
-        with self.patch_run_indextargets([(packages_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Packages",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_binaries(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
@@ -995,7 +1063,16 @@ class APTMirrorTests(TestCase):
 
         (packages_path := temp_path / "Packages").touch()
 
-        with self.patch_run_indextargets([(packages_path, "main")]) as mock_run:
+        targets = [
+            {
+                "MetaKey": "Packages",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
             plan = task.plan_binaries(temp_path)
 
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
@@ -1009,9 +1086,19 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        paths_and_components = [
-            (temp_path / "main_Packages_amd64", "main"),
-            (temp_path / "main_Packages_s390x", "main"),
+        targets = [
+            {
+                "MetaKey": "main/binary-amd64/Packages",
+                "Filename": str(temp_path / "main_amd64_Packages"),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+            {
+                "MetaKey": "main/binary-s390x/Packages",
+                "Filename": str(temp_path / "main_s390x_Packages"),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
         ]
         amd64_entry = self.write_sample_binary_package(
             temp_path, "pkg1", "1.0", "all"
@@ -1019,12 +1106,12 @@ class APTMirrorTests(TestCase):
         s390x_entry = self.write_sample_binary_package(
             temp_path, "pkg1", "1.0", "all", srcpkg_version="1:1.0"
         )
-        with open(paths_and_components[0][0], "w") as packages:
+        with open(targets[0]["Filename"], "w") as packages:
             packages.write(amd64_entry.dump() + "\n")
-        with open(paths_and_components[1][0], "w") as packages:
+        with open(targets[1]["Filename"], "w") as packages:
             packages.write(s390x_entry.dump() + "\n")
 
-        with self.patch_run_indextargets(paths_and_components):
+        with self.patch_run_indextargets(targets):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0_all mismatch.  Conflicting Packages entries:\n\n"
@@ -1041,12 +1128,22 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        paths_and_components = [
-            (temp_path / "main_Packages", "main"),
-            (temp_path / "contrib_Packages", "contrib"),
+        targets = [
+            {
+                "MetaKey": "main/binary-amd64/Packages",
+                "Filename": str(temp_path / "main_Packages"),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+            {
+                "MetaKey": "contrib/binary-amd64/Packages",
+                "Filename": str(temp_path / "contrib_Packages"),
+                "Component": "contrib",
+                "Identifier": "Packages",
+            },
         ]
-        for path, _ in paths_and_components:
-            with open(path, "w") as packages:
+        for target in targets:
+            with open(target["Filename"], "w") as packages:
                 packages.write(
                     self.write_sample_binary_package(
                         temp_path, "pkg1", "1.0", "amd64"
@@ -1054,7 +1151,7 @@ class APTMirrorTests(TestCase):
                     + "\n"
                 )
 
-        with self.patch_run_indextargets(paths_and_components):
+        with self.patch_run_indextargets(targets):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0_amd64 found in multiple components: "
@@ -1448,16 +1545,20 @@ class APTMirrorTests(TestCase):
                 case ["apt-get", "indextargets", "Identifier: Sources"]:
                     stdout = dedent(
                         f"""\
+                        MetaKey: main/source/Sources
                         Filename: {apt_lists_path}/Sources
                         Component: main
+                        Identifier: Sources
 
                         """
                     )
                 case ["apt-get", "indextargets", "Identifier: Packages"]:
                     stdout = dedent(
                         f"""\
+                        MetaKey: main/binary-amd64/Packages
                         Filename: {apt_lists_path}/Packages
                         Component: main
+                        Identifier: Packages
 
                         """
                     )
