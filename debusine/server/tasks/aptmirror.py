@@ -91,6 +91,20 @@ def _run_and_log_errors(
         raise
 
 
+class _StringWithFilenoHack(str):
+    """
+    A string with a useless ``fileno`` method.
+
+    This works around https://bugs.debian.org/1086512.  Once Debusine can
+    require python-debian >= 1.0.0 (which is in trixie), we can just pass
+    filenames directly to ``iter_paragraphs`` rather than having to wrap
+    them in this class.
+    """
+
+    def fileno(self) -> int:
+        return -1
+
+
 class APTMirror(
     BaseServerTask[APTMirrorData, BaseDynamicTaskData],
     DefaultDynamicData[APTMirrorData],
@@ -172,15 +186,16 @@ class APTMirror(
             ).stdout
         ):
             component = paragraph.get("Component", "main")
-            with open(paragraph["Filename"]) as f:
-                for source in Sources.iter_paragraphs(f):
-                    name = "{Package}_{Version}".format(**source)
-                    if name in indexes:
-                        raise InconsistentMirrorError(
-                            f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {component}"
-                        )
-                    indexes.setdefault(name, (source, component))
+            for source in Sources.iter_paragraphs(
+                _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
+            ):
+                name = "{Package}_{Version}".format(**source)
+                if name in indexes:
+                    raise InconsistentMirrorError(
+                        f"{name} found in multiple components: "
+                        f"{indexes[name][1]} and {component}"
+                    )
+                indexes.setdefault(name, (source, component))
 
         # Source packages from the local collection
         items: dict[str, tuple[Artifact, dict[str, str]]] = {}
@@ -386,24 +401,25 @@ class APTMirror(
             ).stdout
         ):
             component = paragraph.get("Component", "main")
-            with open(paragraph["Filename"]) as f:
-                for binary in Packages.iter_paragraphs(f):
-                    name = "{Package}_{Version}_{Architecture}".format(**binary)
-                    if name in indexes:
-                        if indexes[name][1] != component:
-                            raise InconsistentMirrorError(
-                                f"{name} found in multiple components: "
-                                f"{indexes[name][1]} and {component}"
-                            )
-                        elif indexes[name][0] != binary:
-                            raise InconsistentMirrorError(
-                                f"{name} mismatch.  Conflicting Packages "
-                                f"entries:\n\n"
-                                + indexes[name][0].dump()
-                                + "\n\n"
-                                + binary.dump()
-                            )
-                    indexes[name] = (binary, component)
+            for binary in Packages.iter_paragraphs(
+                _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
+            ):
+                name = "{Package}_{Version}_{Architecture}".format(**binary)
+                if name in indexes:
+                    if indexes[name][1] != component:
+                        raise InconsistentMirrorError(
+                            f"{name} found in multiple components: "
+                            f"{indexes[name][1]} and {component}"
+                        )
+                    elif indexes[name][0] != binary:
+                        raise InconsistentMirrorError(
+                            f"{name} mismatch.  Conflicting Packages "
+                            f"entries:\n\n"
+                            + indexes[name][0].dump()
+                            + "\n\n"
+                            + binary.dump()
+                        )
+                indexes[name] = (binary, component)
 
         # Binary packages from the local collection
         items: dict[str, tuple[Artifact, dict[str, str]]] = {}
