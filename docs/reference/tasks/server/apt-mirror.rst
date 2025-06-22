@@ -5,8 +5,10 @@ APTMirror task
 
 This is a :ref:`server-side task <explanation-tasks>` that updates an
 existing :collection:`debian:suite` collection to reflect the state of an
-external APT suite. It creates source and binary package artifacts as
-required.
+external APT suite.  It creates :artifact:`source <debian:source-package>`
+and :artifact:`binary <debian:binary-package>` package artifacts as
+required, as well as :artifact:`repository indexes
+<debian:repository-index>`.
 
 The ``task_data`` for this task may contain the following keys:
 

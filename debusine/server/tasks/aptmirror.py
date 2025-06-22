@@ -16,17 +16,20 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
-from textwrap import dedent
 from typing import Generic, TypeVar
 
 from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
 from django_pglocks import advisory_lock
 
-from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
+from debusine.artifacts.local_artifact import (
+    BinaryPackage,
+    RepositoryIndex,
+    SourcePackage,
+)
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
@@ -40,6 +43,7 @@ from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import DefaultDynamicData, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
+from debusine.utils import calculate_hash
 
 T = TypeVar("T", bound=Deb822)
 
@@ -138,6 +142,16 @@ class APTMirror(
         env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
         return env
 
+    def write_apt_config(
+        self, path: Path, options: list[tuple[str, str | None]]
+    ) -> None:
+        """Write APT configuration options out to a file."""
+        apt_config = [
+            f'#clear {key};' if value is None else f'{key} "{value}";'
+            for key, value in options
+        ]
+        path.write_text("\n".join(apt_config) + "\n")
+
     def fetch_indexes(self, temp_path: Path) -> None:
         """Fetch indexes for this suite."""
         (temp_path / "etc/apt/apt.conf.d").mkdir(parents=True)
@@ -145,15 +159,46 @@ class APTMirror(
         (temp_path / "etc/apt/sources.list.d").mkdir(parents=True)
         (temp_path / "var/lib/apt/lists/partial").mkdir(parents=True)
 
-        (temp_path / "etc/apt/apt.conf").write_text(
-            dedent(
-                f"""\
-                APT::Architecture "{self.data.architectures[0]}";
-                APT::Architectures "{",".join(self.data.architectures)}";
-                Dir "{temp_path}";
-                """
-            )
-        )
+        apt_config: list[tuple[str, str | None]] = [
+            ("APT::Architecture", self.data.architectures[0]),
+            ("APT::Architectures", ",".join(self.data.architectures)),
+            ("Dir", str(temp_path)),
+            ("Acquire::IndexTargets", None),
+        ]
+
+        # Configure APT to avoid recompressing/uncompressing index files.
+        # This involves quite a lot of work
+        # (https://bugs.debian.org/1108032).
+        compress_exts = (".xz", ".gz", "")
+        for index_type, identifier, meta_prefix in (
+            ("deb", "Packages", "$(COMPONENT)/binary-$(ARCHITECTURE)/"),
+            ("deb-src", "Sources", "$(COMPONENT)/source/"),
+        ):
+            for i, compress_ext in enumerate(compress_exts):
+                filename = f"{identifier}{compress_ext}"
+                prefix = f"Acquire::IndexTargets::{index_type}::{filename}"
+                apt_config += [
+                    (f"{prefix}::MetaKey", f"{meta_prefix}{filename}"),
+                    (f"{prefix}::flatMetaKey", filename),
+                    (f"{prefix}::ShortDescription", filename),
+                    (
+                        f"{prefix}::Description",
+                        f"$(RELEASE)/{meta_prefix}{filename}",
+                    ),
+                    (f"{prefix}::flatDescription", f"$(RELEASE) {filename}"),
+                    (f"{prefix}::Identifier", identifier),
+                    (f"{prefix}::Optional", "0"),
+                ]
+                if i > 0:
+                    apt_config.append(
+                        (
+                            f"{prefix}::Fallback-Of",
+                            f"{identifier}{compress_exts[i - 1]}",
+                        )
+                    )
+
+        apt_config_path = temp_path / "etc/apt/apt.conf"
+        self.write_apt_config(apt_config_path, apt_config)
 
         source = {
             "Types": "deb deb-src",
@@ -175,16 +220,32 @@ class APTMirror(
             ["apt-get", "update"], env=self.make_apt_environment(temp_path)
         )
 
+    def get_indextargets(
+        self, temp_path: Path, identifier: str | None = None
+    ) -> Generator[Deb822, None, None]:
+        """Yield relevant index targets according to APT."""
+        args = ["apt-get", "indextargets"]
+        if identifier is not None:
+            args.append(f"Identifier: {identifier}")
+        for paragraph in Deb822.iter_paragraphs(
+            _run_and_log_errors(
+                args, env=self.make_apt_environment(temp_path)
+            ).stdout
+        ):
+            meta_key = PurePath(paragraph["MetaKey"])
+            filename = Path(paragraph["Filename"])
+            if filename.name != meta_key.name and not filename.name.endswith(
+                f"_{meta_key.name}"
+            ):
+                # Ignore superfluous targets generated by Fallback-Of.
+                continue
+            yield paragraph
+
     def plan_sources(self, temp_path: Path) -> Plan[Sources]:
         """Plan the update of all source packages in the collection."""
         # Source packages from the remote collection
         indexes: dict[str, tuple[Sources, str]] = {}
-        for paragraph in Deb822.iter_paragraphs(
-            _run_and_log_errors(
-                ["apt-get", "indextargets", "Identifier: Sources"],
-                env=self.make_apt_environment(temp_path),
-            ).stdout
-        ):
+        for paragraph in self.get_indextargets(temp_path, "Sources"):
             component = paragraph.get("Component", "main")
             for source in Sources.iter_paragraphs(
                 _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
@@ -394,12 +455,7 @@ class APTMirror(
         """Plan the update of all binary packages in the collection."""
         # Binary packages from the remote collection
         indexes: dict[str, tuple[Packages, str]] = {}
-        for paragraph in Deb822.iter_paragraphs(
-            _run_and_log_errors(
-                ["apt-get", "indextargets", "Identifier: Packages"],
-                env=self.make_apt_environment(temp_path),
-            ).stdout
-        ):
+        for paragraph in self.get_indextargets(temp_path, "Packages"):
             component = paragraph.get("Component", "main")
             for binary in Packages.iter_paragraphs(
                 _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
@@ -504,6 +560,144 @@ class APTMirror(
             for remove in plan.remove:
                 self.collection_manager.remove_artifact(remove)
 
+    def plan_indexes(self, temp_path: Path) -> Plan[Deb822]:
+        """Plan the update of all indexes in the collection."""
+        # We have to import this late, as otherwise mypy_django_plugin tries
+        # to import it during early initialization and fails (since we can't
+        # install it from PyPI and so it isn't present in mypy's virtual
+        # environment).
+        import apt_pkg
+
+        # We don't mirror indexes for suites in the flat repository format,
+        # because we don't currently have a reasonable way to serve them:
+        # debusine.web.archives assumes a pooled layout, and we can't freely
+        # convert between them because the Release file must agree with the
+        # layout we serve.
+        if self.data.suite.endswith("/"):
+            return Plan[Deb822]()
+
+        indexes: dict[str, tuple[Deb822, str]] = {}
+        for paragraph in self.get_indextargets(temp_path):
+            component = paragraph.get("Component", "main")
+            if paragraph["Identifier"] in {"Packages", "Sources"}:
+                name = f"index:{paragraph['MetaKey']}"
+                indexes.setdefault(name, (paragraph, component))
+
+        try:
+            os.environ["APT_CONFIG"] = self.make_apt_environment(temp_path)[
+                "APT_CONFIG"
+            ]
+            apt_pkg.init_config()
+            lists_path = Path(apt_pkg.config.find_dir("Dir::State::lists"))
+            source_list = apt_pkg.SourceList()
+            source_list.read_main_list()
+            assert len(source_list.list) == 1
+            base_uri = source_list.list[0].uri
+        finally:
+            del os.environ["APT_CONFIG"]
+
+        for release_name in ("Release", "Release.gpg", "InRelease"):
+            release_path = lists_path / (
+                apt_pkg.uri_to_filename(base_uri)
+                + f"dists_{self.data.suite}_{release_name}"
+            )
+            if release_path.exists():
+                indexes[f"index:{release_name}"] = (
+                    Deb822(
+                        {"MetaKey": release_name, "Filename": str(release_path)}
+                    ),
+                    "",
+                )
+
+        # Repository index files from the local collection
+        items: dict[str, tuple[Artifact, dict[str, str]]] = {}
+        for item in (
+            CollectionItem.objects.active()
+            .filter(
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.ARTIFACT,
+                category=ArtifactCategory.REPOSITORY_INDEX,
+            )
+            .only("name", "data", "artifact")
+            .prefetch_related("artifact__fileinartifact_set__file")
+        ):
+            artifact = item.artifact
+            assert artifact is not None
+            items[item.name] = (
+                artifact,
+                {
+                    file_in_artifact.path: file_in_artifact.file.sha256.hex()
+                    for file_in_artifact in artifact.fileinartifact_set.all()
+                },
+            )
+
+        plan = Plan[Deb822]()
+
+        for name, (paragraph, component) in sorted(indexes.items()):
+            rel_path = paragraph["MetaKey"]
+            index_path = Path(paragraph["Filename"])
+            index_checksums = {
+                PurePath(rel_path).name: (
+                    calculate_hash(index_path, "sha256").hex()
+                )
+            }
+            if name in items:
+                artifact, item_checksums = items[name]
+                if index_checksums != item_checksums:
+                    plan.replace.append(
+                        PlanReplace[Deb822](
+                            name=rel_path,
+                            contents=paragraph,
+                            component=component,
+                            artifact=artifact,
+                        )
+                    )
+            else:
+                plan.add.append(
+                    PlanAdd[Deb822](
+                        name=rel_path, contents=paragraph, component=component
+                    )
+                )
+
+        for name in sorted(items.keys() - indexes.keys()):
+            artifact, _ = items[name]
+            plan.remove.append(artifact)
+
+        return plan
+
+    def add_index(self, *, name: str, paragraph: Deb822) -> None:
+        """Add an index to the collection."""
+        assert self.work_request is not None
+        assert self.workspace is not None
+        index = RepositoryIndex.create(
+            file=Path(paragraph["Filename"]), override_name=PurePath(name).name
+        )
+        index_artifact = Artifact.objects.create_from_local_artifact(
+            index, self.workspace, created_by_work_request=self.work_request
+        )
+        self.collection_manager.add_repository_index(
+            index_artifact, user=self.work_request.created_by, path=name
+        )
+
+    def update_indexes(self, plan: Plan[Deb822]) -> None:
+        """
+        Update all repository indexes in the collection.
+
+        Indexes are normally relatively small compared to packages and have
+        already been downloaded by apt, so it does this in a single
+        transaction.
+        """
+        with transaction.atomic():
+            for add in plan.add:
+                self.add_index(name=add.name, paragraph=add.contents)
+
+            for replace in plan.replace:
+                self.collection_manager.remove_artifact(replace.artifact)
+                self.add_index(name=replace.name, paragraph=replace.contents)
+
+            for remove in plan.remove:
+                self.collection_manager.remove_artifact(remove)
+
     def _execute(self) -> bool:
         """Execute the task."""
         with advisory_lock(
@@ -535,6 +729,7 @@ class APTMirror(
                 self.fetch_indexes(temp_path)
                 self.update_sources(temp_path, self.plan_sources(temp_path))
                 self.update_binaries(temp_path, self.plan_binaries(temp_path))
+                self.update_indexes(self.plan_indexes(temp_path))
             return True
 
     def get_label(self) -> str:

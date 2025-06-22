@@ -902,8 +902,8 @@ class RepositoryIndex(LocalArtifact[data_models.EmptyArtifactData]):
     )
 
     @classmethod
-    def create(cls, *, file: Path) -> Self:
+    def create(cls, *, file: Path, override_name: str | None = None) -> Self:
         """Return a RepositoryIndex."""
         artifact = cls(category=cls._category)
-        artifact.add_local_file(file)
+        artifact.add_local_file(file, override_name=override_name)
         return artifact

@@ -11,6 +11,7 @@
 
 """Debusine integration tests for APT mirroring."""
 
+import lzma
 import socket
 import subprocess
 import unittest
@@ -108,7 +109,7 @@ class IntegrationTaskAPTMirrorTests(
         from_directory: str,
         override_path: Path,
     ) -> None:
-        """Generate a ``Packages`` file."""
+        """Generate ``Packages`` and ``Packages.xz`` files."""
         packages_data = subprocess.run(
             ["apt-ftparchive", "packages", from_directory, override_path],
             stdout=subprocess.PIPE,
@@ -117,6 +118,10 @@ class IntegrationTaskAPTMirrorTests(
         ).stdout
         with open(packages_path, mode="wb") as packages_file:
             packages_file.write(packages_data)
+        with lzma.open(
+            packages_path.with_suffix(".xz"), mode="wb", format=lzma.FORMAT_XZ
+        ) as packages_xz_file:
+            packages_xz_file.write(packages_data)
 
     def make_sources(
         self,
@@ -125,7 +130,7 @@ class IntegrationTaskAPTMirrorTests(
         from_directory: str,
         override_path: Path,
     ) -> None:
-        """Generate a ``Sources`` file."""
+        """Generate ``Sources`` and ``Sources.xz`` files."""
         sources_data = subprocess.run(
             ["apt-ftparchive", "sources", from_directory, override_path],
             stdout=subprocess.PIPE,
@@ -134,6 +139,10 @@ class IntegrationTaskAPTMirrorTests(
         ).stdout
         with open(sources_path, mode="wb") as sources_file:
             sources_file.write(sources_data)
+        with lzma.open(
+            sources_path.with_suffix(".xz"), mode="wb", format=lzma.FORMAT_XZ
+        ) as sources_xz_file:
+            sources_xz_file.write(sources_data)
 
     def make_release(self, release_path: Path, suite_name: str) -> None:
         """Generate a ``Release`` file."""
@@ -242,6 +251,8 @@ class IntegrationTaskAPTMirrorTests(
                 temp_path, suite_source_path / "Sources", "pool", override_path
             )
             self.make_release(suite_path / "Release", suite_name)
+            (suite_binary_path / "Packages").unlink()
+            (suite_source_path / "Sources").unlink()
             self.gpg_sign(
                 private_key, suite_path / "Release", suite_path / "InRelease"
             )
@@ -278,18 +289,26 @@ class IntegrationTaskAPTMirrorTests(
             )
 
         archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
-        self.assertEqual(
-            requests.get(
-                f"{archive_url}/pool/main/d/debusine/{dsc_name}"
-            ).content,
-            dsc_data,
-        )
-        self.assertEqual(
-            requests.get(
-                f"{archive_url}/pool/main/d/debusine/{deb_name}"
-            ).content,
-            deb_data,
-        )
+        with (
+            self.apt_indexes(
+                suite_name, url=archive_url, signed_by=public_key.decode()
+            ) as apt_path,
+            self._temporary_directory() as temp_path,
+        ):
+            subprocess.run(
+                ["apt-get", "source", "--download-only", "debusine"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )
+            self.assertEqual((temp_path / dsc_name).read_bytes(), dsc_data)
+            subprocess.run(
+                ["apt-get", "download", "python3-debusine"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )
+            self.assertEqual((temp_path / deb_name).read_bytes(), deb_data)
 
     def test_flat(self) -> None:
         """Import and serve packages from a flat format."""
@@ -325,6 +344,8 @@ class IntegrationTaskAPTMirrorTests(
                 temp_path, temp_path / "Sources", ".", override_path
             )
             self.make_release(temp_path / "Release", suite_name)
+            (temp_path / "Packages").unlink()
+            (temp_path / "Sources").unlink()
             self.gpg_sign(
                 private_key, temp_path / "Release", temp_path / "InRelease"
             )
@@ -359,6 +380,9 @@ class IntegrationTaskAPTMirrorTests(
                 yaml.safe_load(result.stdout)["work_request_id"]
             )
 
+        # We don't mirror indexes for flat repositories, but we can at least
+        # fetch the packages directly (even though doing so via the pooled
+        # layout doesn't really make sense).
         archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
         self.assertEqual(
             requests.get(

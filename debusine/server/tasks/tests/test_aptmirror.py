@@ -9,20 +9,22 @@
 
 """Unit tests for the APTMirror task."""
 
+import gzip
 import hashlib
 import logging
+import lzma
 import os
 import re
 import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess
 from textwrap import dedent
 from typing import Any, IO
 from unittest.mock import MagicMock, patch
 
-from debian.deb822 import Packages, Sources
+from debian.deb822 import Deb822, Packages, Release, Sources
 from django.db import connection, connections
 from django_pglocks import advisory_lock
 
@@ -119,6 +121,18 @@ class APTMirrorTests(TestCase):
                 "deb_control_files": [],
             },
             paths=paths,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return artifact
+
+    def create_repository_index_artifact(
+        self, path: str, contents: bytes
+    ) -> Artifact:
+        """Create a minimal `debian:repository-index` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            paths={path: contents},
             create_files=True,
             skip_add_files_in_store=True,
         )
@@ -259,13 +273,19 @@ class APTMirrorTests(TestCase):
             yield mock_run
 
     def assert_ran_indextargets(
-        self, mock_run: MagicMock, temp_path: Path, identifier: str
+        self,
+        mock_run: MagicMock,
+        temp_path: Path,
+        identifier: str | None = None,
     ) -> None:
         """Assert that the test ran `apt-get indextargets`."""
+        expected_args = ["apt-get", "indextargets"]
+        if identifier is not None:
+            expected_args.append(f"Identifier: {identifier}")
         expected_env = os.environ.copy()
         expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
         mock_run.assert_called_with(
-            ["apt-get", "indextargets", f"Identifier: {identifier}"],
+            expected_args,
             cwd=None,
             env=expected_env,
             text=True,
@@ -406,7 +426,54 @@ class APTMirrorTests(TestCase):
                 APT::Architecture "amd64";
                 APT::Architectures "amd64";
                 Dir "{temp_path}";
-                """
+                #clear Acquire::IndexTargets;
+                Acquire::IndexTargets::deb::Packages.xz::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.xz";
+                Acquire::IndexTargets::deb::Packages.xz::flatMetaKey "Packages.xz";
+                Acquire::IndexTargets::deb::Packages.xz::ShortDescription "Packages.xz";
+                Acquire::IndexTargets::deb::Packages.xz::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.xz";
+                Acquire::IndexTargets::deb::Packages.xz::flatDescription "$(RELEASE) Packages.xz";
+                Acquire::IndexTargets::deb::Packages.xz::Identifier "Packages";
+                Acquire::IndexTargets::deb::Packages.xz::Optional "0";
+                Acquire::IndexTargets::deb::Packages.gz::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.gz";
+                Acquire::IndexTargets::deb::Packages.gz::flatMetaKey "Packages.gz";
+                Acquire::IndexTargets::deb::Packages.gz::ShortDescription "Packages.gz";
+                Acquire::IndexTargets::deb::Packages.gz::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.gz";
+                Acquire::IndexTargets::deb::Packages.gz::flatDescription "$(RELEASE) Packages.gz";
+                Acquire::IndexTargets::deb::Packages.gz::Identifier "Packages";
+                Acquire::IndexTargets::deb::Packages.gz::Optional "0";
+                Acquire::IndexTargets::deb::Packages.gz::Fallback-Of "Packages.xz";
+                Acquire::IndexTargets::deb::Packages::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages";
+                Acquire::IndexTargets::deb::Packages::flatMetaKey "Packages";
+                Acquire::IndexTargets::deb::Packages::ShortDescription "Packages";
+                Acquire::IndexTargets::deb::Packages::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages";
+                Acquire::IndexTargets::deb::Packages::flatDescription "$(RELEASE) Packages";
+                Acquire::IndexTargets::deb::Packages::Identifier "Packages";
+                Acquire::IndexTargets::deb::Packages::Optional "0";
+                Acquire::IndexTargets::deb::Packages::Fallback-Of "Packages.gz";
+                Acquire::IndexTargets::deb-src::Sources.xz::MetaKey "$(COMPONENT)/source/Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources.xz::flatMetaKey "Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources.xz::ShortDescription "Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources.xz::Description "$(RELEASE)/$(COMPONENT)/source/Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources.xz::flatDescription "$(RELEASE) Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources.xz::Identifier "Sources";
+                Acquire::IndexTargets::deb-src::Sources.xz::Optional "0";
+                Acquire::IndexTargets::deb-src::Sources.gz::MetaKey "$(COMPONENT)/source/Sources.gz";
+                Acquire::IndexTargets::deb-src::Sources.gz::flatMetaKey "Sources.gz";
+                Acquire::IndexTargets::deb-src::Sources.gz::ShortDescription "Sources.gz";
+                Acquire::IndexTargets::deb-src::Sources.gz::Description "$(RELEASE)/$(COMPONENT)/source/Sources.gz";
+                Acquire::IndexTargets::deb-src::Sources.gz::flatDescription "$(RELEASE) Sources.gz";
+                Acquire::IndexTargets::deb-src::Sources.gz::Identifier "Sources";
+                Acquire::IndexTargets::deb-src::Sources.gz::Optional "0";
+                Acquire::IndexTargets::deb-src::Sources.gz::Fallback-Of "Sources.xz";
+                Acquire::IndexTargets::deb-src::Sources::MetaKey "$(COMPONENT)/source/Sources";
+                Acquire::IndexTargets::deb-src::Sources::flatMetaKey "Sources";
+                Acquire::IndexTargets::deb-src::Sources::ShortDescription "Sources";
+                Acquire::IndexTargets::deb-src::Sources::Description "$(RELEASE)/$(COMPONENT)/source/Sources";
+                Acquire::IndexTargets::deb-src::Sources::flatDescription "$(RELEASE) Sources";
+                Acquire::IndexTargets::deb-src::Sources::Identifier "Sources";
+                Acquire::IndexTargets::deb-src::Sources::Optional "0";
+                Acquire::IndexTargets::deb-src::Sources::Fallback-Of "Sources.gz";
+                """  # noqa: E501
             ),
         )
         self.assertEqual(
@@ -1501,6 +1568,402 @@ class APTMirrorTests(TestCase):
             {"to-replace_1.0_amd64.deb": to_replace_deb_contents},
         )
 
+    def test_plan_indexes_add(self) -> None:
+        """``plan_indexes`` plans to add indexes to the collection."""
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+
+        with patch("subprocess.run"):
+            task.fetch_indexes(temp_path)
+
+        lists_path = temp_path / "var/lib/apt/lists"
+        prefix = "deb.debian.org_debian_dists_bookworm"
+        sources_path = lists_path / f"{prefix}_main_source_Sources.xz"
+        with lzma.open(sources_path, "wt", format=lzma.FORMAT_XZ) as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages.xz"
+        with lzma.open(packages_path, "wt", format=lzma.FORMAT_XZ) as packages:
+            self.write_sample_packages_file(temp_path, packages, ["hello"])
+        release_path = lists_path / f"{prefix}_Release"
+        with open(release_path, "w") as release:
+            release.write(Release({"Suite": "example"}).dump() + "\n")
+        contents_path = lists_path / f"{prefix}_main_Contents-amd64"
+
+        targets = [
+            {
+                "MetaKey": "main/source/Sources.xz",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            },
+            {
+                "MetaKey": "main/source/Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            },
+            {
+                "MetaKey": "main/binary-amd64/Packages.xz",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+            {
+                "MetaKey": "main/binary-amd64/Packages",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+            {
+                "MetaKey": "main/Contents-amd64",
+                "Filename": str(contents_path),
+                "Component": "main",
+                "Identifier": "Contents-deb",
+            },
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
+            plan = task.plan_indexes(temp_path)
+
+        self.assert_ran_indextargets(mock_run, temp_path)
+        self.assertEqual(len(plan.add), 3)
+        self.assertEqual(plan.add[0].name, "Release")
+        self.assertEqual(plan.add[0].contents["Filename"], str(release_path))
+        self.assertEqual(plan.add[0].component, "")
+        self.assertEqual(plan.add[1].name, "main/binary-amd64/Packages.xz")
+        self.assertEqual(plan.add[1].contents["Filename"], str(packages_path))
+        self.assertEqual(plan.add[1].component, "main")
+        self.assertEqual(plan.add[2].name, "main/source/Sources.xz")
+        self.assertEqual(plan.add[2].contents["Filename"], str(sources_path))
+        self.assertEqual(plan.add[2].component, "main")
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(plan.remove, [])
+
+    def test_plan_indexes_add_flat(self) -> None:
+        """``plan_indexes`` handles flat repositories."""
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://example.org/flat", suite="./"
+        )
+
+        with patch("subprocess.run"):
+            task.fetch_indexes(temp_path)
+
+        lists_path = temp_path / "var/lib/apt/lists"
+        prefix = "example.org_flat_."
+        sources_path = lists_path / f"{prefix}_Sources.gz"
+        with gzip.open(sources_path, "wt") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        packages_path = lists_path / f"{prefix}_Packages.gz"
+        with gzip.open(packages_path, "wt") as packages:
+            self.write_sample_packages_file(temp_path, packages, ["hello"])
+        release_path = lists_path / f"{prefix}_Release"
+        with open(release_path, "w") as release:
+            release.write(Release({"Suite": "example"}).dump() + "\n")
+
+        plan = task.plan_indexes(temp_path)
+
+        self.assertEqual(plan.add, [])
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(plan.remove, [])
+
+    def test_plan_indexes_replace(self) -> None:
+        """``plan_indexes`` plans to replace indexes in the collection."""
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        manager = DebianSuiteManager(collection)
+        work_request = self.playground.create_work_request()
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        with patch("subprocess.run"):
+            task.fetch_indexes(temp_path)
+
+        lists_path = temp_path / "var/lib/apt/lists"
+        prefix = "deb.debian.org_debian_dists_bookworm"
+        sources_path = lists_path / f"{prefix}_main_source_Sources"
+        with open(sources_path, "w") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages"
+        with open(packages_path, "w") as packages:
+            self.write_sample_packages_file(temp_path, packages, ["hello"])
+        release_path = lists_path / f"{prefix}_Release"
+        with open(release_path, "w") as release:
+            release.write(Release({"Suite": "example"}).dump() + "\n")
+
+        repository_index_artifacts = {
+            path: self.create_repository_index_artifact(
+                PurePath(path).name, contents
+            )
+            for path, contents in (
+                ("main/source/Sources", sources_path.read_bytes()),
+                ("main/binary-amd64/Packages", b"old Packages"),
+                ("Release", b"old Release"),
+            )
+        }
+        for (
+            path,
+            repository_index_artifact,
+        ) in repository_index_artifacts.items():
+            manager.add_repository_index(
+                repository_index_artifact,
+                user=work_request.created_by,
+                path=path,
+            )
+
+        targets = [
+            {
+                "MetaKey": "main/source/Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            },
+            {
+                "MetaKey": "main/binary-amd64/Packages",
+                "Filename": str(packages_path),
+                "Component": "main",
+                "Identifier": "Packages",
+            },
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
+            plan = task.plan_indexes(temp_path)
+
+        self.assert_ran_indextargets(mock_run, temp_path)
+        self.assertEqual(plan.add, [])
+        self.assertEqual(len(plan.replace), 2)
+        self.assertEqual(plan.replace[0].name, "Release")
+        self.assertEqual(
+            plan.replace[0].contents["Filename"], str(release_path)
+        )
+        self.assertEqual(plan.replace[0].component, "")
+        self.assertEqual(
+            plan.replace[0].artifact, repository_index_artifacts["Release"]
+        )
+        self.assertEqual(plan.replace[1].name, "main/binary-amd64/Packages")
+        self.assertEqual(
+            plan.replace[1].contents["Filename"], str(packages_path)
+        )
+        self.assertEqual(plan.replace[1].component, "main")
+        self.assertEqual(
+            plan.replace[1].artifact,
+            repository_index_artifacts["main/binary-amd64/Packages"],
+        )
+        self.assertEqual(plan.remove, [])
+
+    def test_plan_indexes_remove(self) -> None:
+        """``plan_indexes`` plans to remove indexes from the collection."""
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        manager = DebianSuiteManager(collection)
+        work_request = self.playground.create_work_request()
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        with patch("subprocess.run"):
+            task.fetch_indexes(temp_path)
+
+        lists_path = temp_path / "var/lib/apt/lists"
+        prefix = "deb.debian.org_debian_dists_bookworm"
+        sources_path = lists_path / f"{prefix}_main_source_Sources"
+        with open(sources_path, "w") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages"
+        with open(packages_path, "w") as packages:
+            self.write_sample_packages_file(temp_path, packages, ["hello"])
+        release_path = lists_path / f"{prefix}_Release"
+        with open(release_path, "w") as release:
+            release.write(Release({"Suite": "example"}).dump() + "\n")
+
+        repository_index_artifacts = {
+            path: self.create_repository_index_artifact(
+                PurePath(path).name, contents
+            )
+            for path, contents in (
+                ("main/source/Sources", sources_path.read_bytes()),
+                ("main/binary-amd64/Packages", packages_path.read_bytes()),
+                ("Release", release_path.read_bytes()),
+            )
+        }
+        for (
+            path,
+            repository_index_artifact,
+        ) in repository_index_artifacts.items():
+            manager.add_repository_index(
+                repository_index_artifact,
+                user=work_request.created_by,
+                path=path,
+            )
+
+        targets = [
+            {
+                "MetaKey": "main/source/Sources",
+                "Filename": str(sources_path),
+                "Component": "main",
+                "Identifier": "Sources",
+            }
+        ]
+
+        with self.patch_run_indextargets(targets) as mock_run:
+            plan = task.plan_indexes(temp_path)
+
+        self.assert_ran_indextargets(mock_run, temp_path)
+        self.assertEqual(plan.add, [])
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(
+            plan.remove,
+            [repository_index_artifacts["main/binary-amd64/Packages"]],
+        )
+
+    def test_add_index(self) -> None:
+        """``add_index`` adds a repository index."""
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        prefix = "deb.debian.org_debian_dists_bookworm"
+        sources_path = temp_path / f"{prefix}_main_source_Sources.xz"
+        with lzma.open(sources_path, "wt") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+
+        work_request.set_current()
+        task.add_index(
+            name="main/source/Sources.xz",
+            paragraph=Deb822(
+                {
+                    "MetaKey": "main/source/Sources",
+                    "Filename": str(sources_path),
+                }
+            ),
+        )
+
+        sources_item = DebianSuiteManager(collection).lookup(
+            "index:main/source/Sources.xz"
+        )
+        assert sources_item is not None
+        assert sources_item.artifact is not None
+        self.assert_artifact_matches(
+            sources_item.artifact,
+            ArtifactCategory.REPOSITORY_INDEX,
+            work_request.workspace,
+            {},
+            {"Sources.xz": sources_path.read_bytes()},
+        )
+        self.assertEqual(sources_item.created_by_user, work_request.created_by)
+        self.assertEqual(sources_item.data["path"], "main/source/Sources.xz")
+
+    def test_update_indexes(self) -> None:
+        """``update_indexes`` executes a plan to update repository indexes."""
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        manager = DebianSuiteManager(collection)
+        work_request = self.playground.create_work_request(
+            assign_contributor_role=True
+        )
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        with patch("subprocess.run"):
+            task.fetch_indexes(temp_path)
+
+        lists_path = temp_path / "var/lib/apt/lists"
+        prefix = "deb.debian.org_debian_dists_bookworm"
+        main_sources_path = lists_path / f"{prefix}_main_source_Sources"
+        with open(main_sources_path, "w") as main_sources:
+            self.write_sample_sources_file(temp_path, main_sources, ["hello"])
+        contrib_sources_path = lists_path / f"{prefix}_contrib_source_Sources"
+        with open(contrib_sources_path, "w") as contrib_sources:
+            self.write_sample_sources_file(
+                temp_path, contrib_sources, ["contrib-hello"]
+            )
+        release_path = lists_path / f"{prefix}_Release"
+        with open(release_path, "w") as release:
+            release.write(Release({"Suite": "example"}).dump() + "\n")
+
+        repository_index_artifacts = {
+            path: self.create_repository_index_artifact(
+                PurePath(path).name, contents
+            )
+            for path, contents in (
+                ("main/source/Sources", main_sources_path.read_bytes()),
+                ("non-free/source/Sources", b"old non-free Sources"),
+                ("Release", b"old Release"),
+            )
+        }
+        for (
+            path,
+            repository_index_artifact,
+        ) in repository_index_artifacts.items():
+            manager.add_repository_index(
+                repository_index_artifact,
+                user=work_request.created_by,
+                path=path,
+            )
+
+        plan = Plan[Deb822](
+            add=[
+                PlanAdd[Deb822](
+                    name="contrib/source/Sources",
+                    contents=Deb822(
+                        {
+                            "MetaKey": "contrib/source/Sources",
+                            "Filename": str(contrib_sources_path),
+                        }
+                    ),
+                    component="contrib",
+                )
+            ],
+            replace=[
+                PlanReplace[Deb822](
+                    name="Release",
+                    contents=Deb822(
+                        {"MetaKey": "Release", "Filename": str(release_path)}
+                    ),
+                    component="",
+                    artifact=repository_index_artifacts["Release"],
+                )
+            ],
+            remove=[repository_index_artifacts["non-free/source/Sources"]],
+        )
+
+        work_request.set_current()
+        task.update_indexes(plan)
+
+        active_items = {
+            item.name: item
+            for item in collection.child_items.all()
+            if item.removed_at is None
+        }
+        self.assertEqual(
+            active_items.keys(),
+            {
+                "index:main/source/Sources",
+                "index:contrib/source/Sources",
+                "index:Release",
+            },
+        )
+        assert active_items["index:main/source/Sources"].artifact is not None
+        self.assert_artifact_files_match(
+            active_items["index:main/source/Sources"].artifact,
+            {"Sources": main_sources_path.read_bytes()},
+        )
+        assert active_items["index:contrib/source/Sources"].artifact is not None
+        self.assert_artifact_files_match(
+            active_items["index:contrib/source/Sources"].artifact,
+            {"Sources": contrib_sources_path.read_bytes()},
+        )
+        assert active_items["index:Release"].artifact is not None
+        self.assert_artifact_files_match(
+            active_items["index:Release"].artifact,
+            {"Release": release_path.read_bytes()},
+        )
+
     def test_execute(self) -> None:
         """
         Executing the task runs through the full sequence.
@@ -1537,16 +2000,24 @@ class APTMirrorTests(TestCase):
                 Path(env["APT_CONFIG"]).parent.parent.parent
                 / "var/lib/apt/lists"
             )
+            prefix = "deb.debian.org_debian_dists_bookworm"
+            sources_path = apt_lists_path / f"{prefix}_main_source_Sources"
+            packages_path = (
+                apt_lists_path / f"{prefix}_main_binary-amd64_Packages"
+            )
             stdout = ""
             match args:
                 case ["apt-get", "update"]:
-                    for name in ("Sources", "Packages"):
-                        shutil.copy(temp_path / name, apt_lists_path / name)
+                    shutil.copy(temp_path / "Sources", sources_path)
+                    shutil.copy(temp_path / "Packages", packages_path)
+                    (apt_lists_path / f"{prefix}_Release").write_text(
+                        "Suite: bookworm\n"
+                    )
                 case ["apt-get", "indextargets", "Identifier: Sources"]:
                     stdout = dedent(
                         f"""\
                         MetaKey: main/source/Sources
-                        Filename: {apt_lists_path}/Sources
+                        Filename: {sources_path}
                         Component: main
                         Identifier: Sources
 
@@ -1556,7 +2027,22 @@ class APTMirrorTests(TestCase):
                     stdout = dedent(
                         f"""\
                         MetaKey: main/binary-amd64/Packages
-                        Filename: {apt_lists_path}/Packages
+                        Filename: {packages_path}
+                        Component: main
+                        Identifier: Packages
+
+                        """
+                    )
+                case ["apt-get", "indextargets"]:
+                    stdout = dedent(
+                        f"""\
+                        MetaKey: main/source/Sources
+                        Filename: {sources_path}
+                        Component: main
+                        Identifier: Sources
+
+                        MetaKey: main/binary-amd64/Packages
+                        Filename: {packages_path}
                         Component: main
                         Identifier: Packages
 
@@ -1602,7 +2088,13 @@ class APTMirrorTests(TestCase):
 
         self.assertQuerySetEqual(
             collection.child_items.values_list("name", flat=True),
-            ["hello_1.0", "hello_1.0_amd64"],
+            [
+                "hello_1.0",
+                "hello_1.0_amd64",
+                "index:Release",
+                "index:main/binary-amd64/Packages",
+                "index:main/source/Sources",
+            ],
             ordered=False,
         )
 
