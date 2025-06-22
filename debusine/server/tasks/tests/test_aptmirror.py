@@ -496,10 +496,10 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path, "Sources")
         self.assertEqual(len(plan.add), 2)
         self.assertEqual(plan.add[0].name, "pkg1_1.0")
-        self.assertEqual(plan.add[0].package["Package"], "pkg1")
+        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
         self.assertEqual(plan.add[0].component, "main")
         self.assertEqual(plan.add[1].name, "pkg2_2.0")
-        self.assertEqual(plan.add[1].package["Package"], "pkg2")
+        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
         self.assertEqual(plan.add[1].component, "main")
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
@@ -575,7 +575,7 @@ class APTMirrorTests(TestCase):
         self.assertEqual(plan.add, [])
         self.assertEqual(len(plan.replace), 1)
         self.assertEqual(plan.replace[0].name, "pkg1_1.0")
-        self.assertEqual(plan.replace[0].package["Package"], "pkg1")
+        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
         self.assertEqual(plan.replace[0].component, "main")
         self.assertEqual(plan.replace[0].artifact, source_package_artifacts[0])
         self.assertEqual(plan.remove, [])
@@ -748,13 +748,13 @@ class APTMirrorTests(TestCase):
         plan = Plan[Sources](
             add=[
                 PlanAdd[Sources](
-                    name="to-add", package=to_add_entry, component="main"
+                    name="to-add", contents=to_add_entry, component="main"
                 )
             ],
             replace=[
                 PlanReplace[Sources](
                     name="to-replace",
-                    package=to_replace_entry,
+                    contents=to_replace_entry,
                     component="main",
                     artifact=source_package_artifacts[0],
                 )
@@ -822,10 +822,10 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(len(plan.add), 2)
         self.assertEqual(plan.add[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.add[0].package["Package"], "pkg1")
+        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
         self.assertEqual(plan.add[0].component, "main")
         self.assertEqual(plan.add[1].name, "pkg2_2.0_amd64")
-        self.assertEqual(plan.add[1].package["Package"], "pkg2")
+        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
         self.assertEqual(plan.add[1].component, "main")
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
@@ -858,7 +858,7 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(len(plan.add), 1)
         self.assertEqual(plan.add[0].name, "pkg1_1.0_all")
-        self.assertEqual(plan.add[0].package["Package"], "pkg1")
+        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
         self.assertEqual(plan.add[0].component, "main")
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
@@ -927,7 +927,7 @@ class APTMirrorTests(TestCase):
         self.assertEqual(plan.add, [])
         self.assertEqual(len(plan.replace), 1)
         self.assertEqual(plan.replace[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.replace[0].package["Package"], "pkg1")
+        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
         self.assertEqual(plan.replace[0].component, "main")
         self.assertEqual(plan.replace[0].artifact, binary_package_artifacts[0])
         self.assertEqual(plan.remove, [])
@@ -1326,13 +1326,13 @@ class APTMirrorTests(TestCase):
         plan = Plan[Packages](
             add=[
                 PlanAdd[Packages](
-                    name="to-add", package=to_add_entry, component="main"
+                    name="to-add", contents=to_add_entry, component="main"
                 )
             ],
             replace=[
                 PlanReplace[Packages](
                     name="to-replace",
-                    package=to_replace_entry,
+                    contents=to_replace_entry,
                     component="main",
                     artifact=binary_package_artifacts[0],
                 )

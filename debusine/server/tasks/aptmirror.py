@@ -46,23 +46,23 @@ T = TypeVar("T", bound=Deb822)
 
 @dataclass
 class PlanAdd(Generic[T]):
-    """A plan for adding a single package in a collection."""
+    """A plan for adding a single item to a collection."""
 
     name: str
-    package: T
+    contents: T
     component: str
 
 
 @dataclass
 class PlanReplace(PlanAdd[T]):
-    """A plan for replacing a single package in a collection."""
+    """A plan for replacing a single item in a collection."""
 
     artifact: Artifact
 
 
 @dataclass
 class Plan(Generic[T]):
-    """A plan for updating packages in a collection."""
+    """A plan for updating items in a collection."""
 
     add: list[PlanAdd[T]] = field(default_factory=list)
     replace: list[PlanReplace[T]] = field(default_factory=list)
@@ -217,7 +217,7 @@ class APTMirror(
                     plan.replace.append(
                         PlanReplace[Sources](
                             name=name,
-                            package=source,
+                            contents=source,
                             component=component,
                             artifact=artifact,
                         )
@@ -225,7 +225,7 @@ class APTMirror(
             else:
                 plan.add.append(
                     PlanAdd[Sources](
-                        name=name, package=source, component=component
+                        name=name, contents=source, component=component
                     )
                 )
 
@@ -293,7 +293,7 @@ class APTMirror(
                 self.add_source(
                     temp_path,
                     name=add.name,
-                    source=add.package,
+                    source=add.contents,
                     component=add.component,
                 )
 
@@ -303,7 +303,7 @@ class APTMirror(
                 self.add_source(
                     temp_path,
                     name=replace.name,
-                    source=replace.package,
+                    source=replace.contents,
                     component=replace.component,
                 )
 
@@ -439,7 +439,7 @@ class APTMirror(
                     plan.replace.append(
                         PlanReplace[Packages](
                             name=name,
-                            package=binary,
+                            contents=binary,
                             component=component,
                             artifact=artifact,
                         )
@@ -447,7 +447,7 @@ class APTMirror(
             else:
                 plan.add.append(
                     PlanAdd[Packages](
-                        name=name, package=binary, component=component
+                        name=name, contents=binary, component=component
                     )
                 )
 
@@ -470,7 +470,7 @@ class APTMirror(
                 self.add_binary(
                     temp_path,
                     name=add.name,
-                    binary=add.package,
+                    binary=add.contents,
                     component=add.component,
                 )
 
@@ -480,7 +480,7 @@ class APTMirror(
                 self.add_binary(
                     temp_path,
                     name=replace.name,
-                    binary=replace.package,
+                    binary=replace.contents,
                     component=replace.component,
                 )
 
