@@ -11,11 +11,11 @@ and some binary packages.
 * ``task_data``:
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-package`` or ``debian:upload`` artifacts representing
-    the binary packages to sign
+    :artifact:`debian:binary-package` or :artifact:`debian:upload` artifacts
+    representing the binary packages to sign
   * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-package`` artifacts representing
-    the binary packages to sign
+    :artifact:`debian:binary-package` artifacts representing the binary
+    packages to sign
 
   * ``vendor`` (string, required): the distribution vendor on which to sign
   * ``codename`` (string, required): the distribution codename on which to
@@ -87,10 +87,10 @@ for use by later tasks:
   * ``architectures``: if ``{architectures}`` is set, then
     ``{architectures}`` plus ``all``
 
-The workflow adds event reactions that cause the ``debian:upload`` artifacts
-in the output for each architecture and signing template name to be provided
-as ``signed-source-{architecture}-{signing_template_name}`` in the
-workflow's internal collection.
+The workflow adds event reactions that cause the :artifact:`debian:upload`
+artifacts in the output for each architecture and signing template name to
+be provided as ``signed-source-{architecture}-{signing_template_name}`` in
+the workflow's internal collection.
 
 .. todo::
 

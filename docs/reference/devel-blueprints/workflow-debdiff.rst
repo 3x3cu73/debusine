@@ -17,17 +17,17 @@ in the ``original`` collection with a compatible architecture.
 
 * ``task_data``:
 
-  * ``source_artifact`` (:ref:`lookup-single`, required): the artifact of
-    category ``debian:source-package`` to use as the `new` version in the
-    comparison; it will be compared to the `original` source package found
-    in ``original`` collection. ``source_artifact`` is also used to identify
-    binary packages built by the original source, allowing the workflow to
-    detect removed binaries.
+  * ``source_artifact`` (:ref:`lookup-single`, required): the
+    :artifact:`debian:source-package` artifact to use as the `new` version
+    in the comparison; it will be compared to the `original` source package
+    found in ``original`` collection. ``source_artifact`` is also used to
+    identify binary packages built by the original source, allowing the
+    workflow to detect removed binaries.
 
-  * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): the artifacts
-    of category ``debian:upload`` or ``debian:binary-package`` to use
-    as the `new` versions in the comparisons; each will be compared to the
-    corresponding `original` package (with a compatible architecture)
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): the
+    :artifact:`debian:upload` or :artifact:`debian:binary-package` artifacts
+    to use as the `new` versions in the comparisons; each will be compared
+    to the corresponding `original` package (with a compatible architecture)
     found in ``original`` collection.
 
   * ``original`` (:ref:`lookup-single`, required): collection of category

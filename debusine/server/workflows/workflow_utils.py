@@ -61,8 +61,8 @@ def source_package(workflow: "Workflow[Any, Any]") -> Artifact:
     ``workflow.data.input.source_artifact``, otherwise
     ``workflow.data.source_artifact``.
 
-    If the source artifact is a :ref:`debian:upload <artifact-upload>`,
-    returns its :ref:`debian:source-package <artifact-source-package>`.
+    If the source artifact is a :artifact:`debian:upload`, returns its
+    :artifact:`debian:source-package`.
     """
     if hasattr(workflow.data, "input"):
         lookup = workflow.data.input.source_artifact
@@ -228,7 +228,7 @@ def locate_debian_source_package(
     """
     Accept a debian:upload or debian:source-package in a workflow.
 
-    Resolve to the :ref:`debian:source-package <artifact-source-package>`.
+    Resolve to the :artifact:`debian:source-package`.
     """
     BaseTask.ensure_artifact_categories(
         configuration_key=configuration_key,
@@ -278,11 +278,9 @@ def locate_debian_source_package_lookup(
     """
     Return a lookup to a debian:source-package.
 
-    If the specified lookup returns a :ref:`debian:source-package
-    <artifact-source-package>`, return it.  If it returns a
-    :ref:`debian:upload <artifact-upload>`, find the related
-    :ref:`debian:source-package <artifact-source-package>` and return a
-    lookup to it.
+    If the specified lookup returns a :artifact:`debian:source-package`,
+    return it.  If it returns a :artifact:`debian:upload`, find the related
+    :artifact:`debian:source-package` and return a lookup to it.
     """
     artifact = lookup_single(
         lookup,

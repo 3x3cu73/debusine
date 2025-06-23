@@ -11,13 +11,13 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``input`` (required): a dictionary describing the input data
 
   * ``source_artifacts`` (optional): a list with two elements (original, new).
-    Each element is a :ref:`lookup-single` pointing to an artifact of
-    category ``debian:source-package``.
+    Each element is a :ref:`lookup-single` pointing to a
+    :artifact:`debian:source-package` artifact.
   * ``binary_artifacts`` (optional): a list with two elements (original, new).
-    Each element is a :ref:`lookup-multiple` pointing to artifacts of
-    category ``debian:upload`` or ``debian:binary-package``. If the lookup
-    returns multiple artifacts, they must be of category
-    ``debian:binary-package``.
+    Each element is a :ref:`lookup-multiple` pointing to
+    :artifact:`debian:upload` or :artifact:`debian:binary-package`
+    artifacts. If the lookup returns multiple artifacts, they must be of
+    category :artifact:`debian:binary-package`.
 
 The task computes dynamic metadata as:
 
@@ -39,6 +39,7 @@ The task computes dynamic metadata as:
 * ``host_architecture`` (required): the architecture that we want to run
   ``debdiff``.
 
-The ``debdiff`` output will be provided as a new artifact of category ``debian:debdiff``, described in the :ref:`artifacts reference <artifact-debdiff>`.
+The ``debdiff`` output will be provided as a new :artifact:`debian:debdiff`
+artifact.
 
 The task returns success if ``debdiff`` returns an exit code of 0 or 1, and failure otherwise.

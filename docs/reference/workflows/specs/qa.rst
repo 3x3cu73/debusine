@@ -9,11 +9,12 @@ Workflow ``qa``
     provided in the internal collection
 
   * ``source_artifact`` (:ref:`lookup-single`, required): the
-    ``debian:source-package`` or ``debian:upload`` artifact representing the
-    source package to test
+    :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
+    representing the source package to test
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    ``debian:binary-package``, ``debian:binary-packages``, or
-    ``debian:upload`` artifacts representing the binary packages to test
+    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
+    or :artifact:`debian:upload` artifacts representing the binary packages
+    to test
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` is True): the ``debian:suite`` collection that

@@ -135,6 +135,7 @@ debusine-signing = "debusine.__main__:main"
 mypy_path = ["debian/tests"]
 packages = [
     "debusine",
+    "docs._ext",
     "utils",
 ]
 modules = [

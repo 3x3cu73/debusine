@@ -1,4 +1,4 @@
-.. _artifact-autopkgtest:
+.. artifact:: debian:autopkgtest
 
 Category ``debian:autopkgtest``
 ===============================

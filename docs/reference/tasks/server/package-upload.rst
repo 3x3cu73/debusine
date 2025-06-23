@@ -14,7 +14,7 @@ The ``task_data`` for this task may contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data:
 
-  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
+  * ``upload`` (:ref:`lookup-single`, required): a :artifact:`debian:upload`
     artifact
 
 * ``target`` (required): the upload queue, as an ``ftp://`` or

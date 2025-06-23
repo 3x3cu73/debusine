@@ -9,21 +9,21 @@ queue.  It is normally expected to be used as a sub-workflow.
 * ``task_data``:
 
   * ``source_artifact`` (:ref:`lookup-single`, optional): a
-    ``debian:source-package`` or ``debian:upload`` artifact representing the
-    source package (the former is used when the workflow is started based on
-    a ``.dsc`` rather than a ``.changes``)
+    :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
+    representing the source package (the former is used when the workflow is
+    started based on a ``.dsc`` rather than a ``.changes``)
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    ``debian:upload`` artifacts representing the binary packages
+    :artifact:`debian:upload` artifacts representing the binary packages
   * ``merge_uploads`` (boolean, defaults to False): if True, merge the
     uploads and create a single ``PackageUpload`` task to upload them all
     together; if False, create a separate ``PackageUpload`` task for each
     upload
   * ``since_version`` (string, optional): passed to
     :ref:`task-make-source-package-upload` if ``source_artifact`` is a
-    ``debian:source-package``
+    :artifact:`debian:source-package`
   * ``target_distribution`` (string, optional): passed to
     :ref:`task-make-source-package-upload` if ``source_artifact`` is a
-    ``debian:source-package``
+    :artifact:`debian:source-package`
   * ``key`` (string, optional): the fingerprint to sign uploads with, which
     must have purpose ``openpgp``
   * ``binary_key`` (string, optional): the fingerprint to sign binary
@@ -51,7 +51,7 @@ The workflow creates the following tasks, each of which has a dependency on
 the previous one in sequence, using event reactions to store output in the
 workflow's internal collection for use by later tasks:
 
-* if ``source_artifact`` is a ``debian:source-package`` artifact: a
+* if ``source_artifact`` is a :artifact:`debian:source-package` artifact: a
   :ref:`task-make-source-package-upload` (with ``since_version`` and
   ``target_distribution``) to build a corresponding ``.changes`` file
   Uses ``vendor`` and ``codename`` to construct the environment lookup.

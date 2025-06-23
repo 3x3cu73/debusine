@@ -15,33 +15,34 @@ Currently unsupported ``PackageBuild`` task keys:
 
 Output artifacts and relationships:
 
-a. ``debian:package-build-log``: sbuild output
+a. :artifact:`debian:package-build-log`: sbuild output
 
    * relates-to: ``source_artifact``
    * relates-to: ``b``, ``c``
 
-b. ``debian:binary-package``: one for each binary package (``*.deb``) built
-   from the source package
+b. :artifact:`debian:binary-package`: one for each binary package
+   (``*.deb``) built from the source package
 
    * relates-to: ``source_artifact``
 
-c. ``debian:binary-packages``: the binary packages (``*.deb``) built
+c. :artifact:`debian:binary-packages`: the binary packages (``*.deb``) built
    from the source package, grouped into a single artifact
 
    * relates-to: ``source_artifact``
 
-d. ``debian:upload``: ``c`` plus the right administrative files
+d. :artifact:`debian:upload`: ``c`` plus the right administrative files
    (``.changes``, ``.buildinfo``) necessary for its binary upload
 
    * extends: ``b``, ``c``
    * relates-to: ``b``, ``c``
 
-e. ``debusine:signing-input``: the ``.changes`` file ready for signing if
-   required
+e. :artifact:`debusine:signing-input`: the ``.changes`` file ready for
+   signing if required
 
    * relates-to: ``d``
 
-f. ``debusine:work-request-debug-logs``: debusine-specific worker logs
+f. :artifact:`debusine:work-request-debug-logs`: debusine-specific worker
+   logs
 
    * relates-to: ``source_artifact``
 

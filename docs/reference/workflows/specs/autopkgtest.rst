@@ -78,8 +78,8 @@ or ``input.context_artifacts`` may result in :ref:`promises
 dependencies.  Binary promises must include an ``architecture`` field in
 their data.
 
-Each work request provides its ``debian:autopkgtest`` artifact as output in
-the internal collection, using the item name
+Each work request provides its :artifact:`debian:autopkgtest` artifact as
+output in the internal collection, using the item name
 ``{prefix}autopkgtest-{architecture}``.
 
 .. todo::

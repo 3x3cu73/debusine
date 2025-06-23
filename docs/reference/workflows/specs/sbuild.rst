@@ -12,9 +12,9 @@ This workflow takes a source package and creates sbuild work requests (see
     the internal collection
 
   * ``input`` (required): see :ref:`package-build-task`.
-    ``source_artifact`` may be a ``debian:source-package`` or a
-    ``debian:upload``.  This workflow cannot be populated until this is a
-    real artifact, not merely a promise.
+    ``source_artifact`` may be a :artifact:`debian:source-package` or a
+    :artifact:`debian:upload`.  This workflow cannot be populated until this
+    is a real artifact, not merely a promise.
   * ``target_distribution`` (required string): ``vendor:codename`` to specify
     the environment to use for building. It will be used to determine
     ``distribution`` or ``environment``, depending on ``backend``.
@@ -58,8 +58,8 @@ The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
 distribution/environment, and that suite provides one.
 
-The workflow adds event reactions that cause the ``debian:upload`` artifact
-in the output for each architecture to be provided as
+The workflow adds event reactions that cause the :artifact:`debian:upload`
+artifact in the output for each architecture to be provided as
 ``{prefix}build-{architecture}`` in the workflow's internal collection.
 
 If the workspace has a :ref:`debian:package-build-logs collection
@@ -75,7 +75,7 @@ dependency-wait failures.  Note that this currently retries any failure, not
 just dependency-waits; this may change in future.
 
 If ``signing_template_names`` exists, then the workflow adds event reactions
-that cause the corresponding ``debian:binary-package`` artifacts in the
-output for each architecture to be provided as
+that cause the corresponding :artifact:`debian:binary-package` artifacts in
+the output for each architecture to be provided as
 ``{prefix}signing-template-{architecture}-{binary_package_name}`` in the
 workflow's internal collection.

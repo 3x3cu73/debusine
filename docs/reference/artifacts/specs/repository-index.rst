@@ -1,4 +1,4 @@
-.. _artifact-repository-index:
+.. artifact:: debian:repository-index
 
 Category ``debian:repository-index``
 ====================================

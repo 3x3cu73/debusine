@@ -13,8 +13,8 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 * ``task_data``:
 
   * ``source_artifact`` (:ref:`lookup-single`, required): the
-    ``debian:source-package`` or ``debian:upload`` artifact representing the
-    source package to test
+    :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
+    representing the source package to test
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
@@ -115,13 +115,13 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     them all together; if False, create a separate PackageUpload task for
     each source and binary upload
   * ``upload_since_version`` (string, optional): if ``source_artifact`` is a
-    ``debian:source-package``, include changelog information from all
-    versions strictly later than this version in the ``.changes`` file; the
-    default is to include only the topmost changelog entry
+    :artifact:`debian:source-package`, include changelog information from
+    all versions strictly later than this version in the ``.changes`` file;
+    the default is to include only the topmost changelog entry
   * ``upload_target_distribution`` (string, optional): if
-    ``source_artifact`` is a ``debian:source-package``, override the target
-    ``Distribution`` field in the ``.changes`` file to this value; the
-    default is to use the distribution from the topmost changelog entry
+    ``source_artifact`` is a :artifact:`debian:source-package`, override the
+    target ``Distribution`` field in the ``.changes`` file to this value;
+    the default is to use the distribution from the topmost changelog entry
   * ``upload_target`` (string, defaults to
     ``ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/``): the upload
     queue, as an ``ftp://`` or ``sftp://`` URL

@@ -9,8 +9,8 @@ source package on a set of architectures.
 * ``task_data``:
 
   * ``source_artifact`` (:ref:`lookup-single`, required): the
-    ``debian:source-package`` or ``debian:upload`` artifact that built the
-    binaries to be tested
+    :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
+    that built the binaries to be tested
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
     :ref:`task-piuparts`
 

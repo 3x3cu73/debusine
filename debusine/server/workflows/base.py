@@ -83,7 +83,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
 
-    This is the base API for running :class:`WorkflowInstance` logic.
+    This is the base API for running :py:class:`WorkflowInstance` logic.
     """
 
     TASK_TYPE = TaskTypes.WORKFLOW

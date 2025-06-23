@@ -44,10 +44,9 @@ There are three tasks for this (:ref:`ExtractForSigning
 <task-extract-for-signing>`, :ref:`Sign <task-sign>`, and
 :ref:`AssembleSignedSource <task-assemble-signed-source>`), an asset
 (:ref:`debusine:signing-key <asset-signing-key>`), two artifact
-categories to mediate these tasks (:ref:`debusine:signing-input
-<artifact-signing-input>`, and :ref:`debusine:signing-output
-<artifact-signing-output>`), and a :ref:`make_signed_source workflow
-<workflow-make-signed-source>` to tie everything together.
+categories to mediate these tasks (:artifact:`debusine:signing-input` and
+:artifact:`debusine:signing-output`), and a :ref:`make_signed_source
+workflow <workflow-make-signed-source>` to tie everything together.
 
 The signing service may be used for purposes other than UEFI Secure Boot.
 For example, the :ref:`task-debsign` allows signing a package upload using
