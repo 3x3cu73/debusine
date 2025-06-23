@@ -12,6 +12,8 @@
 """Debusine integration tests for APT mirroring."""
 
 import lzma
+import os
+import re
 import socket
 import subprocess
 import unittest
@@ -108,13 +110,15 @@ class IntegrationTaskAPTMirrorTests(
         packages_path: Path,
         from_directory: str,
         override_path: Path,
+        architecture: str | None = None,
     ) -> None:
         """Generate ``Packages`` and ``Packages.xz`` files."""
+        args = ["apt-ftparchive"]
+        if architecture is not None:
+            args += ["-a", architecture]
+        args += ["packages", from_directory, override_path]
         packages_data = subprocess.run(
-            ["apt-ftparchive", "packages", from_directory, override_path],
-            stdout=subprocess.PIPE,
-            cwd=temp_path,
-            check=True,
+            args, stdout=subprocess.PIPE, cwd=temp_path, check=True
         ).stdout
         with open(packages_path, mode="wb") as packages_file:
             packages_file.write(packages_data)
@@ -219,51 +223,74 @@ class IntegrationTaskAPTMirrorTests(
         private_key, public_key = gpg_generate("test")
 
         with (
-            self.apt_indexes("sid") as apt_path,
+            self.apt_indexes(
+                "sid", architectures=["amd64", "s390x"]
+            ) as apt_path,
             self._temporary_directory() as temp_path,
         ):
             debusine_path = temp_path / "pool/main/d/debusine"
             debusine_path.mkdir(parents=True)
+            hello_path = temp_path / "pool/main/h/hello"
+            hello_path.mkdir(parents=True)
             subprocess.run(
                 ["apt-get", "source", "--download-only", "debusine"],
                 cwd=debusine_path,
                 env=self.make_apt_environment(apt_path),
                 check=True,
             )
-            subprocess.run(
-                ["apt-get", "download", "python3-debusine"],
-                cwd=debusine_path,
-                env=self.make_apt_environment(apt_path),
-                check=True,
-            )
+            for package, parent_path in (
+                ("python3-debusine", debusine_path),
+                ("hello:amd64", hello_path),
+                ("hello:s390x", hello_path),
+            ):
+                subprocess.run(
+                    ["apt-get", "download", package],
+                    cwd=parent_path,
+                    env=self.make_apt_environment(apt_path),
+                    check=True,
+                )
             suite_path = temp_path / f"dists/{suite_name}"
-            suite_binary_path = suite_path / f"main/binary-{self.architecture}"
+            suite_binary_amd64_path = suite_path / "main/binary-amd64"
+            suite_binary_s390x_path = suite_path / "main/binary-s390x"
             suite_source_path = suite_path / "main/source"
-            suite_binary_path.mkdir(parents=True)
+            suite_binary_amd64_path.mkdir(parents=True)
+            suite_binary_s390x_path.mkdir(parents=True)
             suite_source_path.mkdir(parents=True)
             override_path = suite_path / "override"
-            override_path.write_text("python3-debusine optional python\n")
-            override_path.with_suffix(".src").write_text("debusine misc\n")
-            self.make_packages(
-                temp_path, suite_binary_path / "Packages", "pool", override_path
+            override_path.write_text(
+                "hello optional devel\npython3-debusine optional python\n"
             )
+            override_path.with_suffix(".src").write_text("debusine misc\n")
+            for path, architecture in (
+                (suite_binary_amd64_path, "amd64"),
+                (suite_binary_s390x_path, "s390x"),
+            ):
+                self.make_packages(
+                    temp_path,
+                    path / "Packages",
+                    "pool",
+                    override_path,
+                    architecture=architecture,
+                )
             self.make_sources(
                 temp_path, suite_source_path / "Sources", "pool", override_path
             )
             self.make_release(suite_path / "Release", suite_name)
-            (suite_binary_path / "Packages").unlink()
+            (suite_binary_amd64_path / "Packages").unlink()
             (suite_source_path / "Sources").unlink()
             self.gpg_sign(
                 private_key, suite_path / "Release", suite_path / "InRelease"
             )
-            [dsc_name] = [
-                p.name for p in debusine_path.iterdir() if p.suffix == ".dsc"
-            ]
-            dsc_data = (debusine_path / dsc_name).read_bytes()
-            [deb_name] = [
-                p.name for p in debusine_path.iterdir() if p.suffix == ".deb"
-            ]
-            deb_data = (debusine_path / deb_name).read_bytes()
+            pool_files = {
+                # Strip the version.  This isn't quite accurate, but it's
+                # fine as long as we only care about .dsc and .deb files.
+                re.sub(r"_[^_]+([_.])", r"\1", filename): (
+                    filename,
+                    Path(dirpath, filename).read_bytes(),
+                )
+                for dirpath, _, filenames in os.walk(temp_path / "pool")
+                for filename in filenames
+            }
             host, port = self.serve_archive(temp_path)
 
             result = DebusineServer.execute_command(
@@ -278,7 +305,7 @@ class IntegrationTaskAPTMirrorTests(
                         "url": f"http://{host}:{port}/",
                         "suite": suite_name,
                         "components": ["main"],
-                        "architectures": [self.architecture],
+                        "architectures": ["amd64", "s390x"],
                         "signing_key": public_key.decode(),
                     }
                 ),
@@ -291,7 +318,10 @@ class IntegrationTaskAPTMirrorTests(
         archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
         with (
             self.apt_indexes(
-                suite_name, url=archive_url, signed_by=public_key.decode()
+                suite_name,
+                url=archive_url,
+                signed_by=public_key.decode(),
+                architectures=["amd64", "s390x"],
             ) as apt_path,
             self._temporary_directory() as temp_path,
         ):
@@ -301,14 +331,28 @@ class IntegrationTaskAPTMirrorTests(
                 env=self.make_apt_environment(apt_path),
                 check=True,
             )
-            self.assertEqual((temp_path / dsc_name).read_bytes(), dsc_data)
-            subprocess.run(
-                ["apt-get", "download", "python3-debusine"],
-                cwd=temp_path,
-                env=self.make_apt_environment(apt_path),
-                check=True,
+            self.assertEqual(
+                (temp_path / pool_files["debusine.dsc"][0]).read_bytes(),
+                pool_files["debusine.dsc"][1],
             )
-            self.assertEqual((temp_path / deb_name).read_bytes(), deb_data)
+            for package, architecture in (
+                ("python3-debusine", "all"),
+                ("hello", "amd64"),
+                ("hello", "s390x"),
+            ):
+                subprocess.run(
+                    ["apt-get", "download", f"{package}:{architecture}"],
+                    cwd=temp_path,
+                    env=self.make_apt_environment(apt_path),
+                    check=True,
+                )
+                self.assertEqual(
+                    (
+                        temp_path
+                        / pool_files[f"{package}_{architecture}.deb"][0]
+                    ).read_bytes(),
+                    pool_files[f"{package}_{architecture}.deb"][1],
+                )
 
     def test_flat(self) -> None:
         """Import and serve packages from a flat format."""

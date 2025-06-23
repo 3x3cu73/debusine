@@ -15,6 +15,7 @@ import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import requests
@@ -50,14 +51,30 @@ class IntegrationTestHelpersMixin(TestCase):
         suite_name: str,
         url: str = "https://deb.debian.org/debian",
         signed_by: str = "/usr/share/keyrings/debian-archive-keyring.gpg",
+        architectures: list[str] | None = None,
     ) -> Generator[Path, None, None]:
         """Fetch APT indexes for a suite."""
+        if architectures is None:
+            architectures = [
+                subprocess.check_output(
+                    ["dpkg", "--print-architecture"], text=True
+                ).strip()
+            ]
+
         with cls._temporary_directory() as apt_path:
             (apt_path / "etc/apt/apt.conf.d").mkdir(parents=True)
             (apt_path / "etc/apt/preferences.d").mkdir(parents=True)
             (apt_path / "etc/apt/sources.list.d").mkdir(parents=True)
             (apt_path / "var/lib/apt/lists/partial").mkdir(parents=True)
-            (apt_path / "etc/apt/apt.conf").write_text(f'Dir "{apt_path}";\n')
+            (apt_path / "etc/apt/apt.conf").write_text(
+                dedent(
+                    f"""\
+                    APT::Architecture "{architectures[0]}";
+                    APT::Architectures "{','.join(architectures)}";
+                    Dir "{apt_path}";
+                    """
+                )
+            )
             if "\n" in signed_by:
                 # A multi-line Signed-By is an embedded public key.
                 signed_by = "\n" + "\n".join(
