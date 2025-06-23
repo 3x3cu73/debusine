@@ -31,9 +31,10 @@ The ``task_data`` associated to this task can contain the following keys:
   testing, eg. testing i386 packages in an amd64 system).
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): :artifact:`debian:system-tarball` or
-  :artifact:`debian:system-image` artifact (as appropriate for the selected
-  backend) that will be used to run the tests.
+  :collection:`debian:environments`, required):
+  :artifact:`debian:system-tarball` or :artifact:`debian:system-image`
+  artifact (as appropriate for the selected backend) that will be used to
+  run the tests.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend.

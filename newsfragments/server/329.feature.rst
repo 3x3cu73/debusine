@@ -1,1 +1,1 @@
-Implement :ref:`debian:archive <collection-archive>` collection.
+Implement :collection:`debian:archive` collection.

@@ -1,3 +1,3 @@
-Add :artifact:`debian:repository-index` artifacts, and allow adding them to :ref:`debian:suite <collection-suite>` collections.
+Add :artifact:`debian:repository-index` artifacts, and allow adding them to :collection:`debian:suite` collections.
 
 Add a :ref:`GenerateSuiteIndexes <task-generate-suite-indexes>` task to generate ``Packages``, ``Sources``, and ``Release`` files for a suite.

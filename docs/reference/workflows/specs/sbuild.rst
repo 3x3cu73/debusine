@@ -55,16 +55,15 @@ extended with overlay repositories (e.g. ``experimental``) if
 ``target_distribution`` is a known overlay.
 
 The workflow may also apply a denylist of architectures if it finds a
-``debian:suite`` collection corresponding to the build
+:collection:`debian:suite` collection corresponding to the build
 distribution/environment, and that suite provides one.
 
 The workflow adds event reactions that cause the :artifact:`debian:upload`
 artifact in the output for each architecture to be provided as
 ``{prefix}build-{architecture}`` in the workflow's internal collection.
 
-If the workspace has a :ref:`debian:package-build-logs collection
-<collection-package-build-logs>`, then the workflow adds
-:ref:`action-update-collection-with-data` and
+If the workspace has a :collection:`debian:package-build-logs` collection,
+then the workflow adds :ref:`action-update-collection-with-data` and
 :ref:`action-update-collection-with-artifacts` event reactions to each
 sbuild work request to record their build logs there.
 

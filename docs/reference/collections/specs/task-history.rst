@@ -1,4 +1,4 @@
-.. _collection-task-history:
+.. collection:: debusine:task-history
 
 Category ``debusine:task-history``
 ----------------------------------

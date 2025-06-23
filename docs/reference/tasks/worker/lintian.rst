@@ -31,9 +31,9 @@ The task computes dynamic metadata as:
    be emitted when lintian has access to all of them at the same time.
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): :artifact:`debian:system-tarball`
-  artifact that will be used to run lintian. Must have ``lintian``
-  installed.
+  :collection:`debian:environments`, required):
+  :artifact:`debian:system-tarball` artifact that will be used to run
+  lintian. Must have ``lintian`` installed.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend.

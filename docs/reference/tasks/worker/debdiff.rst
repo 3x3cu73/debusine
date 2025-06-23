@@ -33,8 +33,8 @@ The task computes dynamic metadata as:
   If an unsupported flag is passed then the request will fail.
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): artifact that will be used to run
-  ``debdiff`` (it will be installed if necessary).
+  :collection:`debian:environments`, required): artifact that will be used
+  to run ``debdiff`` (it will be installed if necessary).
 
 * ``host_architecture`` (required): the architecture that we want to run
   ``debdiff``.

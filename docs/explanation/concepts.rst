@@ -75,15 +75,15 @@ metadata, etc. See the :ref:`reference <collection-reference>`.
 A collection is meant to represent things like this:
 
 * A suite in the Debian archive (e.g. "Debian bookworm"): the
-  ``debian:suite`` collection is a collection of
+  :collection:`debian:suite` collection is a collection of
   :artifact:`debian:source-package` and :artifact:`debian:binary-package`
   artifacts.
 * A Debian archive (a.k.a. repository) that contains multiple suites:
-  the ``debian:archive`` collection is a collection of ``debian:suite``
-  collections
-* Build chroots for all Debian suites: the
-  ``debian:environments`` collection stores
-  :artifact:`debian:system-tarball` artifacts for multiple Debian suites
+  the :collection:`debian:archive` collection is a collection of
+  :collection:`debian:suite` collections
+* Build chroots for all Debian suites: the :collection:`debian:environments`
+  collection stores :artifact:`debian:system-tarball` artifacts for multiple
+  Debian suites
 * The results of a lintian analysis or autopkgtests runs across all the
   packages in a target suite
 * Extracted ``.desktop`` files for each package name in a suite

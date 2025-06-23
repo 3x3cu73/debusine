@@ -496,8 +496,8 @@ Server
 Features
 ^^^^^^^^
 
-- Automatically add task runs to the appropriate :ref:`debusine:task-history
-  collection <collection-task-history>`. (`#510
+- Automatically add task runs to the appropriate
+  :collection:`debusine:task-history` collection. (`#510
   <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
 - Support Hetzner Object Storage.
   Support worker pools on Hetzner Cloud. (`#543
@@ -567,8 +567,8 @@ Workflows
 Features
 ^^^^^^^^
 
-- :ref:`package_publish <workflow-package-publish>`: Copy :ref:`task-history
-  <collection-task-history>` items from the same workflow. (`#510
+- :ref:`package_publish <workflow-package-publish>`: Copy
+  :collection:`debusine:task-history` items from the same workflow. (`#510
   <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
 
 
@@ -647,8 +647,8 @@ Features
 
 - Implement :ref:`task configuration mechanism <task-configuration>`. (`#508
   <https://salsa.debian.org/freexian-team/debusine/-/issues/508>`__)
-- Implement :ref:`debusine:task-history collection <collection-task-history>`.
-  (`#510 <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Implement :collection:`debusine:task-history` collection. (`#510
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
 - Add API: ``1.0/asset/`` to create and list :ref:`assets`.
   Add API:
   ``1.0/asset/<str:asset_category>/<str:asset_slug>/<str:permission_name>`` to
@@ -1372,8 +1372,8 @@ Server
 * Add :ref:`qa workflow <workflow-qa>`.
 * Implement ``signing_template_names`` in :ref:`sbuild workflow
   <workflow-sbuild>`.
-* Add ``same_work_request`` lookup filter to :ref:`debian:package-build-logs
-  collection <collection-package-build-logs>`.
+* Add ``same_work_request`` lookup filter to
+  :collection:`debian:package-build-logs` collection.
 * Add :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.
 * Add :ref:`task-copy-collection-items`.
 
@@ -1567,10 +1567,9 @@ Server
 * Mark retried work requests as blocked if necessary.
 * Add an API endpoint to review manual unblocks.
 * Unassign pending or running work requests when disabling a worker.
-* Fix ineffective ``debian:environments`` uniqueness constraint.
+* Fix ineffective :collection:`debian:environments` uniqueness constraint.
 * Adjust the :ref:`sbuild workflow <workflow-sbuild>` to allow storing build
-  logs in a new :ref:`debian:package-build-logs collection
-  <collection-package-build-logs>`.
+  logs in a new :collection:`debian:package-build-logs` collection.
 * Default to a five-second timeout when sending email, to avoid hangs if the
   local mail transport agent is broken.
 * Don't buffer output to log files.
@@ -1816,11 +1815,11 @@ Server
 ~~~~~~
 
 * Add infrastructure for collections.
-* Implement ``debian:environments`` collection.
-* Implement ``debian:suite-lintian`` collection.
+* Implement :collection:`debian:environments` collection.
+* Implement :collection:`debian:suite-lintian` collection.
 * Add ``debusine-admin create_collection`` command.
 * Store tokens only in a hashed form.
-* Implement ``debian:suite`` collection.
+* Implement :collection:`debian:suite` collection.
 * Move the scheduler to a dedicated Celery worker.
 * Generalize work request notifications into event reactions.
 * Implement basic building blocks of workflows.
@@ -1836,8 +1835,9 @@ Server
 * Implement collection item lookup syntax and semantics.
 * Implement ``aptmirror`` server task.
 * Implement ``updatesuitelintiancollection`` task to update a
-  ``debian:suite-lintian`` collection from ``debian:suite``.
-* Implement ``debusine:workflow-internal`` collection.
+  :collection:`debian:suite-lintian` collection from
+  :collection:`debian:suite`.
+* Implement :collection:`debusine:workflow-internal` collection.
 * Add ``debusine-admin create_work_request`` command.
 * Implement ``sbuild`` and ``update_environments`` workflows.
 * Add a ``_system`` user for use by scripts.

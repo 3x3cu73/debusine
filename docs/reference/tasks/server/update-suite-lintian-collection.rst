@@ -4,9 +4,8 @@ UpdateSuiteLintianCollection task
 ---------------------------------
 
 This task implements the :ref:`update-derived-collection-task` interface,
-updating a derived :ref:`debian:suite-lintian collection
-<collection-suite-lintian>` from a base :ref:`debian-suite collection
-<collection-suite>`.
+updating a derived :collection:`debian:suite-lintian` collection from a base
+:collection:`debian:suite` collection.
 
 All active items in both collections are considered relevant.
 

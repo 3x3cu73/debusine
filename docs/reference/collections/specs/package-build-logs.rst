@@ -1,4 +1,4 @@
-.. _collection-package-build-logs:
+.. collection:: debian:package-build-logs
 
 Category ``debian:package-build-logs``
 --------------------------------------

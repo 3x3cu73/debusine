@@ -45,12 +45,12 @@ Task data key names are used in ``pydantic`` models, and must therefore be
 should be used).
 
 Many tasks look up their execution environment from a
-:ref:`debian:environments collection <collection-environments>`.  These
-lookups have ``architecture``, ``format``, and ``backend`` filters
-automatically added to them based on the task data's ``host_architecture``
-and ``backend`` fields, and they will automatically try
-``variant={task_name}`` followed by ``variant=``, so it is normally only
-necessary to specify ``codename`` (e.g. ``debian/match:codename=bookworm``).
+:collection:`debian:environments` collection.  These lookups have
+``architecture``, ``format``, and ``backend`` filters automatically added to
+them based on the task data's ``host_architecture`` and ``backend`` fields,
+and they will automatically try ``variant={task_name}`` followed by
+``variant=``, so it is normally only necessary to specify ``codename`` (e.g.
+``debian/match:codename=bookworm``).
 
 .. _package-build-task:
 
@@ -75,7 +75,7 @@ The ``task_data`` associated to this task can contain the following keys:
     when installing build-dependencies.
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required):
+  :collection:`debian:environments`, required):
   :artifact:`debian:system-tarball` or :artifact:`debian:system-image`
   artifact, depending on the backend type. ``QEMU`` and ``INCUS_VM`` require
   a :artifact:`debian:system-image` artifact, while the other backends

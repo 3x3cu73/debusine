@@ -1,4 +1,4 @@
-.. _collection-task-configuration:
+.. collection:: debusine:task-configuration
 
 Category ``debusine:task-configuration``
 ----------------------------------------

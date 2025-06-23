@@ -38,8 +38,8 @@ Various :ref:`worker tasks <explanation-tasks>` require build environments,
 which are created using the :ref:`update_environments
 <workflow-update-environments>` workflow.
 
-Start by creating a :ref:`debian:environments <collection-environments>`
-collection on your server:
+Start by creating a :collection:`debian:environments` collection on your
+server:
 
 .. code-block:: console
 
@@ -81,13 +81,13 @@ running:
     END
 
 Once this workflow finishes (which will take a few minutes), you should have
-a ``debian:environments`` collection populated with some useful base
-tarballs for ``trixie/amd64`` that can be used with the ``unshare`` backend:
-a default variant containing only essential and required packages, and an
-``sbuild`` variant that also contains build-essential packages.  These can
-be :ref:`looked up by name <lookup-syntax>`.  If you wish, you can vary the
-``targets`` dictionary to build different environments, or automate this
-workflow to run regularly.
+a :collection:`debian:environments` collection populated with some useful
+base tarballs for ``trixie/amd64`` that can be used with the ``unshare``
+backend: a default variant containing only essential and required packages,
+and an ``sbuild`` variant that also contains build-essential packages.
+These can be :ref:`looked up by name <lookup-syntax>`.  If you wish, you can
+vary the ``targets`` dictionary to build different environments, or automate
+this workflow to run regularly.
 
 Set up the Debian pipeline
 ==========================
