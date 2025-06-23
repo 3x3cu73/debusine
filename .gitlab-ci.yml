@@ -182,7 +182,7 @@ autopkgtest:
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-aptmirror"
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
@@ -196,6 +196,7 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-task-signing"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
           - "--test-name=integration-tests-task-simplesystemimagebuild"
+          - "--test-name=integration-tests-task-aptmirror"
   allow_failure: true
   rules:
     - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/

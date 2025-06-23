@@ -115,6 +115,22 @@ Depends:
  uidmap,
 Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
 
+Tests: integration-tests-task-aptmirror
+Depends:
+ ca-certificates,
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ nginx,
+ postgresql,
+ python3-gpg,
+ python3-lxml,
+ python3-responses,
+ redis-server,
+ ssl-cert,
+ sudo,
+Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
+
 Tests: integration-tests-generic
 Depends:
  ca-certificates,
