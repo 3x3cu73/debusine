@@ -53,18 +53,48 @@ class ArtifactDirective(ObjectDescription[str]):
         domain.add_artifact(sig)
 
 
+class CollectionDirective(ObjectDescription[str]):
+    """A custom directive describing a collection."""
+
+    has_content = True
+    required_arguments = 1
+
+    def handle_signature(
+        self, sig: str, signode: addnodes.desc_signature  # noqa: U100
+    ) -> str:
+        """Parse a signature and return a value that identifies the object."""
+        signode += addnodes.desc_name(text=sig)
+        return sig
+
+    def add_target_and_index(
+        self, name: str, sig: str, signode: addnodes.desc_signature
+    ) -> None:
+        """Add cross-reference IDs and entries to the index."""
+        node_id = f"collection-{name}"
+        signode["ids"].append(node_id)
+        self.indexnode["entries"].append(
+            ("single", f"{name} (collection category)", node_id, "", None)
+        )
+        domain = self.env.get_domain("debusine")
+        assert isinstance(domain, DebusineDomain)
+        domain.add_collection(sig)
+
+
 class DebusineDomain(Domain):
     """A domain containing Debusine building blocks."""
 
     name = "debusine"
     object_types = {
         "artifact": ObjType("artifact", "artifact"),
+        "collection": ObjType("collection", "collection"),
     }
     roles = {
         "artifact": XRefRole(innernodeclass=nodes.inline),
+        "collection": XRefRole(innernodeclass=nodes.inline),
     }
     directives = {
         "artifact": ArtifactDirective,
+        "collection": CollectionDirective,
     }
     initial_data = {
         "objects": {},
@@ -99,7 +129,7 @@ class DebusineDomain(Domain):
                     todocname,
                     node_id,
                     contnode,
-                    f"{target} artifact",
+                    f"{target} {objtype}",
                 )
         logger.warning(
             "undefined %s: %r",
@@ -116,6 +146,13 @@ class DebusineDomain(Domain):
         self.data["objects"][("artifact", signature)] = (
             self.env.docname,
             f"artifact-{signature}",
+        )
+
+    def add_collection(self, signature: str) -> None:
+        """Add a new collection to the domain."""
+        self.data["objects"][("collection", signature)] = (
+            self.env.docname,
+            f"collection-{signature}",
         )
 
 
