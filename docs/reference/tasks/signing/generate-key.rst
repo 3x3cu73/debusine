@@ -1,4 +1,4 @@
-.. _task-generate-key:
+.. task:: GenerateKey
 
 GenerateKey task
 ----------------

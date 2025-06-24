@@ -12,7 +12,7 @@ source package on a set of architectures.
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     that built the binaries to be tested
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
-    :ref:`task-piuparts`
+    :task:`Piuparts`
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` is True): the :collection:`debian:suite`
@@ -30,9 +30,9 @@ source package on a set of architectures.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``backend`` (string, optional): see :ref:`task-piuparts`
+  * ``backend`` (string, optional): see :task:`Piuparts`
   * ``environment`` (string, optional): the environment to run piuparts in
-  * ``extra_repositories`` (optional): see :ref:`task-piuparts`
+  * ``extra_repositories`` (optional): see :task:`Piuparts`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
@@ -51,7 +51,7 @@ If only ``Architecture: all`` binary packages are provided in
 ``binary_artifacts``, then ``piuparts`` will be run once for arch-all on
 ``{arch_all_host_architecture}``.
 
-The workflow creates a :ref:`task-piuparts` for each concrete architecture,
+The workflow creates a :task:`Piuparts` task for each concrete architecture,
 with task data:
 
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are

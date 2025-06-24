@@ -1,10 +1,10 @@
-.. _task-update-suite-lintian-collection:
+.. task:: UpdateSuiteLintianCollection
 
 UpdateSuiteLintianCollection task
 ---------------------------------
 
-This task implements the :ref:`update-derived-collection-task` interface,
-updating a derived :collection:`debian:suite-lintian` collection from a base
+This task implements the :task:`UpdateDerivedCollection` interface, updating
+a derived :collection:`debian:suite-lintian` collection from a base
 :collection:`debian:suite` collection.
 
 All active items in both collections are considered relevant.
@@ -25,9 +25,9 @@ following values of ``architecture``:
 * each architecture where another base :artifact:`debian:binary-package`
   artifact exists for the same source package name and version
 
-The child work requests are for :ref:`Lintian tasks <task-lintian>`, with
-the following ``task_data`` in addition to anything specified in
-this task's ``child_task_data``:
+The child work requests are for :task:`Lintian` tasks, with the following
+``task_data`` in addition to anything specified in this task's
+``child_task_data``:
 
 * ``input``:
 

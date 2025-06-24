@@ -41,10 +41,10 @@ Bug Fixes
 - Redesigned table filtering. (:issue:`475`)
 - Search collection page: fix "str failed to render" error in table headers.
   (:issue:`799`)
-- :ref:`Autopkgtest <task-autopkgtest>`: Render extra repositories as deb822
-  sources. (:issue:`828`)
+- :task:`Autopkgtest`: Render extra repositories as deb822 sources.
+  (:issue:`828`)
 - Change the default tab in the artifact view to "Files". (:issue:`848`)
-- :ref:`Autopkgtest <task-autopkgtest>`: Fix the "Distribution" field.
+- :task:`Autopkgtest`: Fix the "Distribution" field.
 
 
 Miscellaneous
@@ -111,16 +111,15 @@ Tasks
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`lintian <task-lintian>`: Use ``lintian --print-version`` to extract
-  the version. (:issue:`609`)
-- Fix a variety of bugs in :ref:`task-simplesystemimagebuild` image builds,
-  that broke use with the ``incus-vm`` and ``qemu`` executors.
+- :task:`Lintian`: Use ``lintian --print-version`` to extract the version.
+  (:issue:`609`)
+- Fix a variety of bugs in :task:`SimpleSystemImageBuild` image builds, that
+  broke use with the ``incus-vm`` and ``qemu`` executors.
   Only require the ``python3-minimal`` package to be installed for the ``qemu``
   executor. (:issue:`664`)
-- :ref:`DebDiff <task-debdiff>`: Install ``diffstat`` package, to make the
-  ``--diffstat`` flag work. (:issue:`748`)
-- :ref:`DebDiff <task-debdiff>`: Create ``relates-to`` relations to binary
-  artifacts.
+- :task:`DebDiff`: Install ``diffstat`` package, to make the ``--diffstat``
+  flag work. (:issue:`748`)
+- :task:`DebDiff`: Create ``relates-to`` relations to binary artifacts.
 
 
 Worker
@@ -168,8 +167,8 @@ Bug Fixes
 - Rename ``debusine-server-artifacts-cleanup.{service,timer}`` to
   ``debusine-server-delete-expired.{service,timer}``, to better reflect the
   function of those units. (:issue:`636`)
-- :ref:`APTMirror <task-apt-mirror>`: Ensure that only one mirroring task for a
-  given collection runs at once. (:issue:`694`)
+- :task:`APTMirror`: Ensure that only one mirroring task for a given
+  collection runs at once. (:issue:`694`)
 - Don't set the Celery worker's concurrency to 1 in the database when starting
   the scheduler or provisioner service. (:issue:`751`)
 - Record errors from server tasks in ``WorkRequest.output_data``.
@@ -280,16 +279,16 @@ Tasks
 Features
 ^^^^^^^^
 
-- :ref:`MergeUploads <task-merge-uploads>`: Reimplement ``mergechanges`` in
-  Python, for efficiency and to avoid problems with buggy versions of ``mawk``
-  in some old Debian releases. (:issue:`512`)
+- :task:`MergeUploads`: Reimplement ``mergechanges`` in Python, for
+  efficiency and to avoid problems with buggy versions of ``mawk`` in some
+  old Debian releases. (:issue:`512`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`ExtractForSigning <task-extract-for-signing>`: Tolerate overlap between
-  template and binary artifacts. (:issue:`763`)
+- :task:`ExtractForSigning`: Tolerate overlap between template and binary
+  artifacts. (:issue:`763`)
 
 
 Signing
@@ -327,8 +326,8 @@ Server
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`CreateExperimentWorkspace <task-create-experiment-workspace>`: Redefine
-  ``expiration_delay`` as a number of days rather than a duration.
+- :task:`CreateExperimentWorkspace`: Redefine ``expiration_delay`` as a
+  number of days rather than a duration.
 - Use Debusine permissions for managing workflow templates.  If you previously
   granted yourself the ``add_workflowtemplate`` permission, see the
   :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
@@ -425,17 +424,16 @@ Tasks
 Features
 ^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Accept :artifact:`debian:upload` artifacts in
+- :task:`Sbuild`: Accept :artifact:`debian:upload` artifacts in
   ``input.extra_binary_artifacts``. (:issue:`727`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`ExtractForSigning <task-extract-for-signing>`: If given
-  :artifact:`debian:upload` artifacts in ``binary_artifacts``, follow
-  ``extends`` relationships to find the underlying
-  :artifact:`debian:binary-package` artifacts. (:issue:`747`)
+- :task:`ExtractForSigning`: If given :artifact:`debian:upload` artifacts in
+  ``binary_artifacts``, follow ``extends`` relationships to find the
+  underlying :artifact:`debian:binary-package` artifacts. (:issue:`747`)
 - Handle errors while fetching task input more gracefully. (:issue:`763`)
 
 
@@ -483,7 +481,7 @@ Documentation
 ^^^^^^^^^^^^^
 
 - Document file stores. (:issue:`541`)
-- Document :ref:`task-create-experiment-workspace`. (:issue:`542`)
+- Document :task:`CreateExperimentWorkspace` task. (:issue:`542`)
 
 
 Web UI
@@ -528,9 +526,8 @@ Tasks
 Features
 ^^^^^^^^
 
-- :ref:`MmDebstrap <task-mmdebstrap>`, :ref:`SimpleSystemImageBuild
-  <task-simplesystemimagebuild>`: Support reading keyrings from
-  ``/usr/local/share/keyrings/``. (:issue:`739`)
+- :task:`MmDebstrap`, :task:`SimpleSystemImageBuild`: Support reading
+  keyrings from ``/usr/local/share/keyrings/``. (:issue:`739`)
 
 
 Worker
@@ -713,8 +710,8 @@ Bug Fixes
   <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source
   <workflow-make-signed-source>` is an exception. (:issue:`690`)
 - :ref:`make_signed_source <workflow-make-signed-source>`: Pass all outputs
-  from the :ref:`task-sign` through to the :ref:`task-assemble-signed-source`,
-  not just one of them. (:issue:`692`)
+  from the :task:`Sign` task through to the :task:`AssembleSignedSource`
+  task, not just one of them. (:issue:`692`)
 - :ref:`make_signed_source <workflow-make-signed-source>`: Fix orchestration of
   :ref:`sbuild <workflow-sbuild>` sub-workflow. (:issue:`695`)
 
@@ -725,7 +722,7 @@ Tasks
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Remove ``schroot`` support. (:issue:`660`)
+- :task:`Sbuild`: Remove ``schroot`` support. (:issue:`660`)
 
 
 Features
@@ -739,8 +736,8 @@ Bug Fixes
 ^^^^^^^^^
 
 - Fix accidental leakage of keyring and customization script names between
-  :ref:`task-mmdebstrap` instances on the same worker, leading to task failure.
-  (:issue:`686`)
+  :task:`MmDebstrap` task instances on the same worker, leading to task
+  failure. (:issue:`686`)
 
 
 Worker
@@ -765,12 +762,12 @@ Signing
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`task-generate-key`: The result is now a ``debusine:signing-key``
+- :task:`GenerateKey`: The result is now a ``debusine:signing-key``
   :ref:`asset <assets>` rather than an :ref:`artifact <artifact-reference>`.
-  :ref:`task-debsign`, :ref:`task-sign`: The ``key`` parameter is now the key's
+  :task:`Debsign`, :task:`Sign`: The ``key`` parameter is now the key's
   fingerprint, rather than an asset lookup.
-  :ref:`task-sign`, :ref:`task-debsign`: The ``signer`` role is required on
-  signing key assets, by the work request creator. (:issue:`576`)
+  :task:`Sign`, :task:`Debsign`: The ``signer`` role is required on signing
+  key assets, by the work request creator. (:issue:`576`)
 
 
 Features
@@ -778,7 +775,7 @@ Features
 
 - Allow recording username and resource data in the signing service audit log.
   Record the username and resource description in the audit log, in the
-  :ref:`task-sign` and :ref:`task-debsign`. (:issue:`576`)
+  :task:`Sign` and :task:`Debsign` tasks. (:issue:`576`)
 
 
 General
@@ -901,26 +898,24 @@ Tasks
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`Autopkgtest <task-autopkgtest>`: Replace the ``extra_apt_sources``
-  property with ``extra_repositories``, following the same syntax as
-  :ref:`Sbuild <task-sbuild>`. (:issue:`622`)
+- :task:`Autopkgtest`: Replace the ``extra_apt_sources`` property with
+  ``extra_repositories``, following the same syntax as :task:`Sbuild`.
+  (:issue:`622`)
 
 
 Features
 ^^^^^^^^
 
 - Gather runtime statistics from executors. (:issue:`510`)
-- :ref:`Piuparts <task-piuparts>`: Add support for ``extra_repositories``.
-  (:issue:`622`)
-- :ref:`SimpleSystemImageBuild <task-simplesystemimagebuild>`: Switch from
-  debos to debefivm-create for VM image creation. This also drops support for
-  the Debian Jessie release.
+- :task:`Piuparts`: Add support for ``extra_repositories``. (:issue:`622`)
+- :task:`SimpleSystemImageBuild`: Switch from debos to debefivm-create for
+  VM image creation. This also drops support for the Debian Jessie release.
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`Piuparts <task-piuparts>`: Compress processed base tarball for pre-1.3
+- :task:`Piuparts`: Compress processed base tarball for pre-1.3
   compatibility. (:issue:`638`)
 
 
@@ -993,8 +988,8 @@ Bug Fixes
 - Enable Django's ``ATOMIC_REQUESTS`` setting, avoiding a class of mistakes
   where views forget to wrap their changes in a transaction.
 - Implement ``add_to_group`` option in signon providers.
-- Link externally-signed artifacts to the :ref:`ExternalDebsign
-  <task-external-debsign>` work request.
+- Link externally-signed artifacts to the :task:`ExternalDebsign` work
+  request.
 
 
 Miscellaneous
@@ -1042,7 +1037,7 @@ Bug Fixes
 - Silence unnecessary logging when viewing invalid work requests.
   (:issue:`588`)
 - Log out via ``POST`` rather than ``GET``. (:issue:`646`)
-- :ref:`task-external-debsign`: Fix "Waiting for signature" card.
+- :task:`ExternalDebsign`: Fix "Waiting for signature" card.
 - Consider task type when selecting work request view plugins.
 - Fix "Last Seen" and "Status" for Celery workers.
 - List workflow templates in workspace detail view.
@@ -1114,28 +1109,26 @@ Tasks
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Stop running ``lintian``; it's now
-  straightforward to run both ``sbuild`` and ``lintian`` in sequence using the
+- :task:`Sbuild`: Stop running ``lintian``; it's now straightforward to run
+  both ``sbuild`` and ``lintian`` in sequence using the
   :ref:`debian_pipeline workflow <workflow-debian-pipeline>`. (:issue:`260`)
 
 
 Features
 ^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Implement ``extra_repositories``. (:issue:`622`)
-- :ref:`Lintian <task-lintian>`, :ref:`Piuparts <task-piuparts>`: Capture
-  ``apt-get`` output.
+- :task:`Sbuild`: Implement ``extra_repositories``. (:issue:`622`)
+- :task:`Lintian`, :task:`Piuparts`: Capture ``apt-get`` output.
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Don't count it as a success if the host
-  architecture is not supported by the source package. (:issue:`592`)
-- :ref:`Sbuild <task-sbuild>`: Drop the redundant ``--no-clean`` argument.
-  (:issue:`603`)
-- :ref:`Piuparts <task-piuparts>`: Handle ``piuparts`` being in either
-  ``/usr/sbin`` or ``/usr/bin``.
+- :task:`Sbuild`: Don't count it as a success if the host architecture is
+  not supported by the source package. (:issue:`592`)
+- :task:`Sbuild`: Drop the redundant ``--no-clean`` argument. (:issue:`603`)
+- :task:`Piuparts`: Handle ``piuparts`` being in either ``/usr/sbin`` or
+  ``/usr/bin``.
 - Wait for Incus instances to boot systemd.
 
 
@@ -1233,7 +1226,7 @@ Server
 * Add ``same_work_request`` lookup filter to
   :collection:`debian:package-build-logs` collection.
 * Add :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.
-* Add :ref:`task-copy-collection-items`.
+* Add :task:`CopyCollectionItems` task.
 
 Web UI
 ~~~~~~
@@ -1252,29 +1245,29 @@ Client
 Worker
 ~~~~~~
 
-* :ref:`SystemBootstrap task <system-bootstrap-task>`:
+* :task:`SystemBootstrap`:
 
   * Allow keyring URLs starting with ``file:///usr/share/keyrings/``.
   * Write non-ASCII-armored keyrings to ``.gpg`` rather than ``.asc``.
 
-* :ref:`task-sbuild`:
+* :task:`Sbuild`:
 
   * Relax ``binnmu_maintainer`` validation in dynamic data to avoid failures
     if ``DEBUSINE_FQDN`` is under a non-email-suitable domain.
   * Drop unnecessary ``sbuild:host_architecture`` from dynamic metadata.
 
-* Add :ref:`task-debdiff`.
+* Add :task:`DebDiff` task.
 
 Signing
 ~~~~~~~
 
-* :ref:`task-sign`:
+* :task:`Sign`:
 
   * Fail if signing failed.
   * Use detached signatures when signing UEFI files.
   * Take multiple unsigned artifacts and sign them all with the same key.
 
-* Register :ref:`task-debsign`, which previously existed but was unusable.
+* Register :task:`Debsign` task, which previously existed but was unusable.
 
 Documentation
 ~~~~~~~~~~~~~
@@ -1316,8 +1309,8 @@ Server
 
 * Tighten up handling of creating artifacts with files that already exist.
 * Add ``Wait`` task type.
-* Add :ref:`task-delay`.
-* Add :ref:`task-external-debsign` and a corresponding API view to allow a
+* Add :task:`Delay` task.
+* Add :task:`ExternalDebsign` task and a corresponding API view to allow a
   client to provide a signature to it.
 * Add a system for coordinating multiple sub-workflows within a higher-level
   workflow.
@@ -1335,14 +1328,14 @@ Server
     dependency-wait failures.
 
 * Let ``nginx`` gzip-compress text responses.
-* Add :ref:`task-package-upload`.
+* Add :task:`PackageUpload` task.
 * Add :ref:`package_upload workflow <workflow-package-upload>`.
 
 Web UI
 ~~~~~~
 
 * Improve label for :artifact:`debian:binary-package` artifacts.
-* Show "Waiting for signature" card on blocked :ref:`task-external-debsign`
+* Show "Waiting for signature" card on blocked :task:`ExternalDebsign`
   requests.
 * Show forward and reverse-extends artifact relations.
 
@@ -1358,9 +1351,9 @@ Client
 Worker
 ~~~~~~
 
-* Add :ref:`task-make-source-package-upload`.
-* Add :ref:`task-merge-uploads`.
-* :ref:`task-sbuild`:
+* Add :task:`MakeSourcePackageUpload` task.
+* Add :task:`MergeUploads` task.
+* :task:`Sbuild`:
 
   * Support ``build_profiles``.
   * Don't permit architecture-independent binary-only NMUs.
@@ -1369,9 +1362,9 @@ Worker
   * Export ``DEB_BUILD_OPTIONS`` for ``nocheck`` and ``nodoc`` profiles.
   * Set a default maintainer for binary-only NMUs.
 
-* Apply some environment constraints to the :ref:`task-piuparts`'s
+* Apply some environment constraints to the :task:`Piuparts` task's
   ``base_tgz`` lookup.
-* Register :ref:`task-extract-for-signing`, which previously existed but was
+* Register :task:`ExtractForSigning` task, which previously existed but was
   unusable.
 * Fix ``unshare`` executor compatibility with Debian environments from
   before the start of the ``/usr`` merge.
@@ -1382,7 +1375,7 @@ Worker
 Signing
 ~~~~~~~
 
-* Add :ref:`task-debsign`.
+* Add :task:`Debsign` task.
 
 Documentation
 ~~~~~~~~~~~~~
@@ -1465,9 +1458,9 @@ Worker
 ~~~~~~
 
 * Make ``arch-test`` a dependency rather than an optional feature.
-* Add :ref:`task-extract-for-signing`.
-* Add :ref:`task-assemble-signed-source`.
-* :ref:`task-sbuild`:
+* Add :task:`ExtractForSigning` task.
+* Add :task:`AssembleSignedSource` task.
+* :task:`Sbuild`:
 
   * Create a :artifact:`debusine:signing-input` artifact.
   * Ignore ``dose-debcheck`` decoding errors.

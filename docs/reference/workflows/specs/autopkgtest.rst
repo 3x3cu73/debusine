@@ -12,11 +12,11 @@ architectures.
     provided in the internal collection
 
   * ``source_artifact`` (:ref:`lookup-single`, required): see
-    :ref:`task-autopkgtest`
+    :task:`Autopkgtest`
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
-    :ref:`task-autopkgtest`
+    :task:`Autopkgtest`
   * ``context_artifacts`` (:ref:`lookup-multiple`, optional): see
-    :ref:`task-autopkgtest`
+    :task:`Autopkgtest`
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` is True): the :collection:`debian:suite`
@@ -34,8 +34,8 @@ architectures.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``backend`` (string, optional): see :ref:`task-autopkgtest`
-  * ``extra_repositories`` (optional): see :ref:`task-autopkgtest`
+  * ``backend`` (string, optional): see :task:`Autopkgtest`
+  * ``extra_repositories`` (optional): see :task:`Autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
@@ -43,7 +43,7 @@ architectures.
 
   * ``include_tests``, ``exclude_tests``, ``debug_level``,
     ``extra_environment``, ``needs_internet``, ``fail_on``, ``timeout``: see
-    :ref:`task-autopkgtest`
+    :task:`Autopkgtest`
 
 The workflow computes dynamic metadata as:
 
@@ -55,8 +55,8 @@ Tests will be run on the intersection of the provided list of architectures
 ``Architecture: all`` binary packages are provided in ``binary_artifacts``,
 then tests are run on ``{arch_all_host_architecture}``.
 
-The workflow creates an :ref:`task-autopkgtest` for each concrete
-architecture, with task data:
+The workflow creates an :task:`Autopkgtest` for each concrete architecture,
+with task data:
 
 * ``input.source_artifact``: ``{source_artifact}``
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are

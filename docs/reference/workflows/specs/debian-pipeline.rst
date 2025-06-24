@@ -20,7 +20,7 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``extra_repositories`` (optional): see the :ref:`package-build-task`
+  * ``extra_repositories`` (optional): see :task:`PackageBuild`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
 
@@ -41,7 +41,7 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     signing templates by the :ref:`make_signed_source sub-workflow
     <workflow-make-signed-source>`
 
-  * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
+  * ``sbuild_backend`` (string, optional): see :task:`PackageBuild`
   * ``sbuild_environment_variant`` (string, optional): variant of the
     environment to build on, e.g. ``buildd``
 
@@ -61,19 +61,19 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 
   * ``enable_autopkgtest`` (boolean, defaults to True): whether to include
     autopkgtest tasks
-  * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
+  * ``autopkgtest_backend`` (string, optional): see :task:`Autopkgtest`
 
   * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
     False): whether to include autopkgtest tasks for reverse-dependencies
 
   * ``enable_lintian`` (boolean, defaults to True): whether to include
     lintian tasks
-  * ``lintian_backend`` (string, optional): see :ref:`task-lintian`
-  * ``lintian_fail_on_severity`` (string, optional): see :ref:`task-lintian`
+  * ``lintian_backend`` (string, optional): see :task:`Lintian`
+  * ``lintian_fail_on_severity`` (string, optional): see :task:`Lintian`
 
   * ``enable_piuparts`` (boolean, defaults to True): whether to include
     piuparts tasks
-  * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+  * ``piuparts_backend`` (string, optional): see :task:`Piuparts`
   * ``piuparts_environment`` (string, optional): the environment to run
     piuparts in
 
@@ -86,7 +86,7 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     sign the contents of builds and make a signed source package
   * ``make_signed_source_purpose`` (string, required only if
     ``enable_make_signed_source`` is True): the purpose of the key to sign
-    with; see :ref:`task-sign`
+    with; see :task:`Sign`
   * ``make_signed_source_key`` (string, required only if
     ``enable_make_signed_source`` is True): the fingerprint to sign
     with; must match ``purpose``
@@ -163,7 +163,7 @@ based on its own task data:
     architecture
   * ``architectures``: the effective set of architectures
 
-* if ``enable_confirmation`` is set, a :ref:`task-confirm`
+* if ``enable_confirmation`` is set, a :task:`Confirm`
 
 * if ``enable_make_signed_source`` and ``signing_template_names`` are set, a
   :ref:`make_signed_source sub-workflow <workflow-make-signed-source>`, with
@@ -212,14 +212,14 @@ based on its own task data:
 
 The first work request for each architecture in the :ref:`make_signed_source
 sub-workflow <workflow-make-signed-source>` and the first work request in
-the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
+the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
 
 .. todo::
     Not implemented: `enable_debdiff`, ``enable_check_installability``,
     ``check_installability_suite`` and ``enable_confirmation``.
-    See the relevant blueprints for :ref:`task installability <task-check-installability>`,
+    See the relevant blueprints for :task:`task installability <CheckInstallability>`,
     :ref:`reverse dependencies autopkgtest <workflow-reverse-dependencies-autopkgtest>` or
-    :ref:`enable confirmation <task-confirm>`.
+    :task:`enable confirmation <Confirm>`.
 
 .. todo::
 

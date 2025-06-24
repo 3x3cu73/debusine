@@ -52,7 +52,7 @@ and they will automatically try ``variant={task_name}`` followed by
 ``variant=``, so it is normally only necessary to specify ``codename`` (e.g.
 ``debian/match:codename=bookworm``).
 
-.. _package-build-task:
+.. task:: PackageBuild
 
 Task ``PackageBuild``
 ---------------------
@@ -132,7 +132,7 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``aspcud_criteria`` (optional): Optimization criteria for the
   ``aspcud`` ``build_dep_resolver``.
 
-.. _system-bootstrap-task:
+.. task:: SystemBootstrap
 
 Task ``SystemBootstrap``
 ------------------------
@@ -200,16 +200,16 @@ tarball/image:
   as the image has to be bootable and configure networking with
   systemd-networkd.
 
-.. _system-image-build-task:
+.. task:: SystemImageBuild
 
 Task ``SystemImageBuild``
 -------------------------
 
-This generic task is an extension of the :ref:`SystemBootstrap
-<system-bootstrap-task>` generic task: it should generate a disk image
-artifact complying with the :artifact:`debian:system-image` definition. That
-disk image contains a Debian-based system matching the description provided
-by the SystemBootstrap interface.
+This generic task is an extension of the :task:`SystemBootstrap` generic
+task: it should generate a disk image artifact complying with the
+:artifact:`debian:system-image` definition. That disk image contains a
+Debian-based system matching the description provided by the SystemBootstrap
+interface.
 
 The following additional keys are supported:
 
@@ -244,10 +244,10 @@ Some executor backends require specific packages to be installed in the
 tarball/image or specific customization:
 
 * ``incus-vm``: Requires: A kernel and bootloader, which the
-  :ref:`task-simplesystemimagebuild` will install.
+  :task:`SimpleSystemImageBuild` task will install.
   Also: ``python3`` and
   ``customization_script: /usr/share/autopkgtest/setup-commands/setup-testbed``
   to support the ``autopkgtest-virt-incus`` driver used by ``sbuild``
   and ``autopkgtest``.
 * ``qemu``: Requires: A kernel and bootloader, which the
-  :ref:`task-simplesystemimagebuild` will install.
+  :task:`SimpleSystemImageBuild` task will install.

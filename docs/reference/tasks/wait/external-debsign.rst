@@ -1,4 +1,4 @@
-.. _task-external-debsign:
+.. task:: ExternalDebsign
 
 ExternalDebsign task
 --------------------

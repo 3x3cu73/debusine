@@ -9,9 +9,9 @@ binaries on a set of architectures.
 * ``task_data``:
 
   * ``source_artifact`` (:ref:`lookup-single`, required): see
-    :ref:`task-lintian`
+    :task:`Lintian`
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
-    :ref:`task-lintian`
+    :task:`Lintian`
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` is True): the :collection:`debian:suite`
@@ -29,14 +29,14 @@ binaries on a set of architectures.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``backend`` (string, optional): see :ref:`task-lintian`
+  * ``backend`` (string, optional): see :task:`Lintian`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
-    see :ref:`task-lintian`
+    see :task:`Lintian`
 
 The workflow computes dynamic metadata as:
 
@@ -50,8 +50,8 @@ together for the best test coverage.  If only ``Architecture: all`` binary
 packages are provided in ``binary_artifacts``, then Lintian will be run once
 for source + arch-all.
 
-The workflow creates a :ref:`task-lintian` for each concrete architecture,
-with task data:
+The workflow creates a :task:`Lintian` for each concrete architecture, with
+task data:
 
 * ``input.source_artifact``: ``{source_artifact}``
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are

@@ -39,8 +39,8 @@ package in a suite.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``backend`` (string, optional): see :ref:`task-autopkgtest`
-  * ``extra_repositories`` (optional): see :ref:`task-autopkgtest`
+  * ``backend`` (string, optional): see :task:`Autopkgtest`
+  * ``extra_repositories`` (optional): see :task:`Autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
@@ -50,7 +50,7 @@ package in a suite.
   * ``packages_denylist`` (list of strings, optional): skip tests of
     packages from this list
 
-  * ``debug_level``: see :ref:`task-autopkgtest`
+  * ``debug_level``: see :task:`Autopkgtest`
 
 The workflow computes dynamic metadata as:
 

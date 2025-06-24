@@ -1,4 +1,4 @@
-.. _task-package-upload:
+.. task:: PackageUpload
 
 PackageUpload task
 ------------------

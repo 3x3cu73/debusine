@@ -1,1 +1,1 @@
-:ref:`Lintian <task-lintian>`: Change default value of ``fail_on_severity`` to ``error``.
+:task:`Lintian`: Change default value of ``fail_on_severity`` to ``error``.

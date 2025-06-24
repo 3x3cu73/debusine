@@ -1,1 +1,1 @@
-Fix an ``AssertionError`` in the :ref:`piuparts <task-piuparts>` task, when using :artifact:`debian:binary-packages` as input.
+Fix an ``AssertionError`` in the :task:`Piuparts` task, when using :artifact:`debian:binary-packages` as input.

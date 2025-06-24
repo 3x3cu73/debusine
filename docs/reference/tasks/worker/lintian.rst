@@ -1,4 +1,4 @@
-.. _task-lintian:
+.. task:: Lintian
 
 Lintian task
 ------------

@@ -1,1 +1,1 @@
-Ensure that a ``/var/lib/dpkg/available`` file exists when running the :ref:`piuparts task <task-piuparts>`.
+Ensure that a ``/var/lib/dpkg/available`` file exists when running the :task:`Piuparts` task.

@@ -1,4 +1,4 @@
-.. _task-autopkgtest:
+.. task:: Autopkgtest
 
 Autopkgtest task
 ----------------
@@ -53,7 +53,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by the same dictionary as the
-  ``extra_repositories`` option in the :ref:`package-build-task`.
+  ``extra_repositories`` option in the :task:`PackageBuild` task.
 
 * ``use_packages_from_base_repository`` (optional, defaults to False): if
   True, then we pass ``--apt-default-release=$DISTRIBUTION`` with the name

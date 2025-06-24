@@ -32,7 +32,7 @@ Workflow ``qa``
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
-  * ``extra_repositories`` (optional): see the :ref:`package-build-task`
+  * ``extra_repositories`` (optional): see :task:`PackageBuild`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
 
@@ -64,19 +64,19 @@ Workflow ``qa``
 
   * ``enable_autopkgtest`` (boolean, defaults to True): whether to include
     autopkgtest tasks
-  * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
+  * ``autopkgtest_backend`` (string, optional): see :task:`Autopkgtest`
 
   * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
     False): whether to include autopkgtest tasks for reverse-dependencies
 
   * ``enable_lintian`` (boolean, defaults to True): whether to include
     lintian tasks
-  * ``lintian_backend`` (string, optional): see :ref:`task-lintian`
-  * ``lintian_fail_on_severity`` (string, optional): see :ref:`task-lintian`
+  * ``lintian_backend`` (string, optional): see :task:`Lintian`
+  * ``lintian_fail_on_severity`` (string, optional): see :task:`Lintian`
 
   * ``enable_piuparts`` (boolean, defaults to True): whether to include
     piuparts tasks
-  * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+  * ``piuparts_backend`` (string, optional): see :task:`Piuparts`
   * ``piuparts_environment`` (string, optional): the environment to run
     piuparts in
 
@@ -100,7 +100,7 @@ The workflow creates sub-workflows and tasks as follows, with substitutions
 based on its own task data:
 
 * if ``enable_check_installability`` is set, a single
-  :ref:`task-check-installability`, with task data:
+  :task:`CheckInstallability`, with task data:
 
   * ``suite``: ``{check_installability_suite}``
   * ``binary_artifacts``: the subset of the lookup in this workflow's

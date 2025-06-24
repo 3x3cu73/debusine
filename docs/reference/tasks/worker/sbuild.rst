@@ -1,13 +1,13 @@
-.. _task-sbuild:
+.. task:: Sbuild
 
 Sbuild task
 -----------
 
 Regarding inputs, the ``sbuild`` task is compatible with the ontology
-defined for :ref:`package-build-task` even though it implements only
-a subset of the possible options at this time.
+defined for :task:`PackageBuild` even though it implements only a subset of
+the possible options at this time.
 
-Currently unsupported ``PackageBuild`` task keys:
+Currently unsupported :task:`PackageBuild` task keys:
 
 * ``build_architecture``
 * ``build_options``

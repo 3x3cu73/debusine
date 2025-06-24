@@ -160,7 +160,7 @@ performed based on the metadata of the linked
 Specification for ``debdiff``
 -----------------------------
 
-The ``debdiff`` QA task does not contribute any item to the
+The :task:`DebDiff` QA task does not contribute any item to the
 ``debian:qa-results`` because it does not provide any validation
 of a single target artifact.
 
@@ -228,10 +228,9 @@ so that they are not executed before completion of the ``qa`` workflow
 and are effectively aborted if anything fails.
 
 With the ``confirm`` policy, the ``qa`` workflow is scheduled with
-``workflow_data.allow_failure: true`` and a new :ref:`Confirm
-WAIT task <task-confirm>` is scheduled in between the ``qa`` workflow and
-the remaining parts of the workflow. That confirm task has the following
-task data:
+``workflow_data.allow_failure: true`` and a new :task:`Confirm WAIT task
+<Confirm>` is scheduled in between the ``qa`` workflow and the remaining
+parts of the workflow. That confirm task has the following task data:
 
 * ``auto_confirm_if_no_failure: true``
 * ``confirm_label: "Continue the workflow despite QA failures"``
@@ -367,8 +366,8 @@ The :collection:`debian:suite-lintian` collection is removed since the
 :collection:`debian:qa-results` collection is effectively a superset of that
 collection.
 
-Therefore the ``UpdateDerivedCollection`` and
-``UpdateSuiteLintianCollection`` server tasks are removed too.
+Therefore the :task:`UpdateDerivedCollection` and
+:task:`UpdateSuiteLintianCollection` server tasks are removed too.
 
 Implementation of QA results regression analysis
 ================================================

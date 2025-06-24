@@ -16,5 +16,5 @@ them up to date:
   * ``derived_from``: a list of the internal collection item IDs from which
     this item was derived
 
-Implementations of the :ref:`update-derived-collection-task` use this
+Implementations of the :task:`UpdateDerivedCollection` task use this
 information to keep such derived collections up to date.
