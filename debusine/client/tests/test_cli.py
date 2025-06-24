@@ -310,6 +310,46 @@ class CliTests(BaseCliTests):
         debusine = cli._build_debusine_object()
         self.assertEqual(debusine.scope, "altscope")
 
+    def test_no_server_found_by_fqdn_and_scope(self) -> None:
+        """Cli fails if no matching server is found by FQDN/scope."""
+        cli = self.create_cli(
+            [
+                "--server",
+                "nonexistent.example.org/scope",
+                "show-work-request",
+                "10",
+            ]
+        )
+        cli._parse_args()
+
+        stderr, stdout = self.capture_output(
+            cli._build_debusine_object, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr,
+            "No Debusine client configuration for "
+            "'nonexistent.example.org/scope'; "
+            "run 'debusine setup' to configure it\n",
+        )
+
+    def test_no_server_found_by_name(self) -> None:
+        """Cli fails if no matching server is found by name."""
+        cli = self.create_cli(
+            ["--server", "nonexistent", "show-work-request", "10"]
+        )
+        cli._parse_args()
+
+        stderr, stdout = self.capture_output(
+            cli._build_debusine_object, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr,
+            "No Debusine client configuration for 'nonexistent'; "
+            "run 'debusine setup' to configure it\n",
+        )
+
     def test_build_debusine_object_logging_warning(self) -> None:
         """Cli with --silent create and pass logger level WARNING."""
         cli = self.create_cli(["--silent", "show-work-request", "10"])
