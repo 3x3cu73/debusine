@@ -143,7 +143,7 @@ unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev devscripts dput-ng
+    - apt-get install -y arch-test devscripts dpkg-dev dput-ng graphviz make openssl postgresql postgresql-client python3-gpg python3-venv redis-server sbsigntool sensible-utils
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,client,signing,tests] coverage
