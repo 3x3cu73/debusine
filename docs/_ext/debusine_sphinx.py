@@ -70,6 +70,13 @@ class AssetDirective(BuildingBlockDirective):
     block_description = "asset category"
 
 
+class BareDataDirective(BuildingBlockDirective):
+    """A custom directive describing bare data."""
+
+    block_type = "bare-data"
+    block_description = "bare data category"
+
+
 class CollectionDirective(BuildingBlockDirective):
     """A custom directive describing a collection."""
 
@@ -99,6 +106,7 @@ class DebusineDomain(Domain):
     object_types = {
         "artifact": ObjType("artifact", "artifact"),
         "asset": ObjType("asset", "asset"),
+        "bare-data": ObjType("bare data", "bare-data"),
         "collection": ObjType("collection", "collection"),
         "task": ObjType("task", "task"),
         "workflow": ObjType("workflow", "workflow"),
@@ -106,6 +114,7 @@ class DebusineDomain(Domain):
     roles = {
         "artifact": XRefRole(innernodeclass=nodes.inline),
         "asset": XRefRole(innernodeclass=nodes.inline),
+        "bare-data": XRefRole(innernodeclass=nodes.inline),
         "collection": XRefRole(innernodeclass=nodes.inline),
         "task": XRefRole(innernodeclass=nodes.inline),
         "workflow": XRefRole(innernodeclass=nodes.inline),
@@ -113,6 +122,7 @@ class DebusineDomain(Domain):
     directives = {
         "artifact": ArtifactDirective,
         "asset": AssetDirective,
+        "bare-data": BareDataDirective,
         "collection": CollectionDirective,
         "task": TaskDirective,
         "workflow": WorkflowDirective,
