@@ -14,8 +14,8 @@ The ``task_data`` for this task may contain the following keys:
 * ``unsigned`` (:ref:`lookup-single`, required): the
   :artifact:`debian:upload` artifact whose contents should be signed
 * ``key`` (string, required): the fingerprint of the
-  :ref:`debusine:signing-key <asset-signing-key>` asset to sign the
-  upload with, which must have purpose ``openpgp``
+  :asset:`debusine:signing-key` asset to sign the upload with, which must
+  have purpose ``openpgp``
 
 The output will be provided as a :artifact:`debian:upload` artifact, with
 ``relates-to`` relations to the unsigned artifact.

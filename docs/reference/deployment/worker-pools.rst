@@ -20,9 +20,8 @@ Pydantic):
 * ``name`` (string): the name of the pool
 
 * ``provider_account`` (foreign key to ``Asset``): a
-  :ref:`debusine:cloud-provider-account asset
-  <asset-cloud-provider-account>` with details of the provider account to
-  use for this pool
+  :asset:`debusine:cloud-provider-account` asset with details of the
+  provider account to use for this pool
 
 * ``enabled`` (boolean, defaults to True): if True, this pool is available
   for creating instances

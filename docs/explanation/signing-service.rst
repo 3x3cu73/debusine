@@ -41,8 +41,8 @@ listed above, unpacking binary packages and building source packages must
 always be run on an external worker within some kind of container.
 
 There are three tasks for this (:task:`ExtractForSigning`, :task:`Sign`, and
-:task:`AssembleSignedSource`), an asset (:ref:`debusine:signing-key
-<asset-signing-key>`), two artifact categories to mediate these tasks
+:task:`AssembleSignedSource`), an asset (:asset:`debusine:signing-key`), two
+artifact categories to mediate these tasks
 (:artifact:`debusine:signing-input` and
 :artifact:`debusine:signing-output`), and a :workflow:`make_signed_source`
 workflow to tie everything together.

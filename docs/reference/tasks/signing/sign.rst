@@ -15,8 +15,7 @@ The ``task_data`` for this task may contain the following keys:
   :artifact:`debusine:signing-input` artifacts whose contents should be
   signed
 * ``key`` (string, required): the fingerprint of a
-  :ref:`debusine:signing-key <asset-signing-key>` asset to sign with;
-  must match ``purpose``
+  :asset:`debusine:signing-key` asset to sign with; must match ``purpose``
 
 The output will be provided as :artifact:`debusine:signing-output`
 artifacts, each of which is related to the corresponding
