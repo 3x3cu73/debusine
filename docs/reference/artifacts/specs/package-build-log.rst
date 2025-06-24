@@ -1,5 +1,5 @@
 .. artifact:: debian:package-build-log
-.. _bare-data-package-build-log:
+.. bare-data:: debian:package-build-log
 
 Category ``debian:package-build-log``
 =====================================

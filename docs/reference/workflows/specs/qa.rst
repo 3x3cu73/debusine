@@ -91,8 +91,8 @@ The workflow computes dynamic metadata as:
   :method: debusine.server.workflows.qa::QAWorkflow.build_dynamic_data
 
 Any of the lookups in ``source_artifact`` or ``binary_artifacts`` may result
-in :ref:`promises <bare-data-promise>`, and in that case the workflow adds
-corresponding dependencies.  Binary promises must include an
+in :bare-data:`promises <debusine:promise>`, and in that case the workflow
+adds corresponding dependencies.  Binary promises must include an
 ``architecture`` field in their data.
 
 The effective set of architectures is ``{architectures}`` (defaulting to all

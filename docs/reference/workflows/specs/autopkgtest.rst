@@ -74,8 +74,8 @@ with task data:
   copied from workflow task data parameters of the same names
 
 Any of the lookups in ``input.source_artifact``, ``input.binary_artifacts``,
-or ``input.context_artifacts`` may result in :ref:`promises
-<bare-data-promise>`, and in that case the workflow adds corresponding
+or ``input.context_artifacts`` may result in :bare-data:`promises
+<debusine:promise>`, and in that case the workflow adds corresponding
 dependencies.  Binary promises must include an ``architecture`` field in
 their data.
 

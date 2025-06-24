@@ -34,7 +34,7 @@ The workflow computes dynamic metadata as:
   :method: debusine.server.workflows.make_signed_source::MakeSignedSourceWorkflow.build_dynamic_data
 
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
-may result in :ref:`promises <bare-data-promise>`, and in that case the
+may result in :bare-data:`promises <debusine:promise>`, and in that case the
 workflow adds corresponding dependencies.  Promises must include an
 ``architecture`` field in their data, and signing template promises must
 also include a ``binary_package_name`` field.
