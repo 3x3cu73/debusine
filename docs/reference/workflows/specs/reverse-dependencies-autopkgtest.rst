@@ -22,14 +22,15 @@ package in a suite.
     or :artifact:`debian:upload` artifacts that should additionally be used
     to satisfy dependencies of tests
 
-  * ``qa_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
-    collection to search for reverse-dependencies, and (if
-    ``update_qa_results`` is True) the ``debian:suite`` collection that
-    reference tests are being run against to detect regressions
+  * ``qa_suite`` (:ref:`lookup-single`, required): the
+    :collection:`debian:suite` collection to search for
+    reverse-dependencies, and (if ``update_qa_results`` is True) the
+    :collection:`debian:suite` collection that reference tests are being run
+    against to detect regressions
   * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the collection of category
-    :ref:`debian:qa-results <collection-qa-results>` that contains the
-    reference results of QA tasks to use to detect regressions
+    ``update_qa_results`` is True): the :collection:`debian:qa-results`
+    collection that contains the reference results of QA tasks to use to
+    detect regressions
   * ``update_qa_results`` (boolean, defaults to False): when set to True,
     the workflow runs QA tasks and updates the collection passed in
     ``reference_qa_results`` with the results.

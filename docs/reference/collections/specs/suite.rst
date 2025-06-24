@@ -1,4 +1,4 @@
-.. _collection-suite:
+.. collection:: debian:suite
 
 Category ``debian:suite``
 -------------------------

@@ -18,9 +18,9 @@ common field in task data is ``environment``, specifying a tarball or image
 that the task should use as its base execution environment.  A single lookup
 that finds a bookworm image might be ``debian/match:codename=bookworm``.
 This finds the ``debian`` collection (which in context is interpreted to be
-of the category ``debian:environments``) and asks it to run the ``match``
-lookup for ``codename=bookworm``; the collection then returns a suitable
-artifact.
+of the category :collection:`debian:environments`) and asks it to run the
+``match`` lookup for ``codename=bookworm``; the collection then returns a
+suitable artifact.
 
 Some lookups resolve to multiple artifacts or collections, based on filters
 applied to the items in a collection: these are called "multiple lookups".
@@ -36,8 +36,8 @@ the binary packages produced by the ``glibc`` source package in Debian's
    category: debian:binary-package
    data__srcpkg_name: glibc
 
-This finds the ``trixie`` collection of category ``debian:suite`` and then
-applies the given filters to all the items of that collection.
+This finds the ``trixie`` collection of category :collection:`debian:suite`
+and then applies the given filters to all the items of that collection.
 
 In some cases, lookups may resolve to :ref:`promises <bare-data-promise>`
 rather than to real artifacts.  These allow workflows to refer to artifacts

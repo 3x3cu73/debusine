@@ -4,13 +4,12 @@ GenerateSuiteIndexes task
 -------------------------
 
 This server task generates ``Packages``, ``Sources``, and ``Release`` files
-(and their variants) for a :ref:`debian:suite <collection-suite>`
-collection.
+(and their variants) for a :collection:`debian:suite` collection.
 
 The ``task_data`` for this task contains the following keys:
 
 * ``suite_collection`` (:ref:`lookup-single`, required): the
-  :ref:`debian:suite <collection-suite>` collection to operate on
+  :collection:`debian:suite` collection to operate on
 * ``generate_at`` (datetime, required): generate indexes for packages that
   were in the suite at this timestamp
 

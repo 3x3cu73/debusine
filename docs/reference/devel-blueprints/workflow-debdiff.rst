@@ -30,8 +30,9 @@ in the ``original`` collection with a compatible architecture.
     to the corresponding `original` package (with a compatible architecture)
     found in ``original`` collection.
 
-  * ``original`` (:ref:`lookup-single`, required): collection of category
-    ``debian:suite`` where to lookup the original packages
+  * ``original`` (:ref:`lookup-single`, required):
+    :collection:`debian:suite` collection in which to look up the original
+    packages
 
   * ``extra_flags`` (optional): a list of command-line flags to be passed
     to each scheduled DebDiff task (see :ref:`task-debdiff` for details)

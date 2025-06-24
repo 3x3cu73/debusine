@@ -1,1 +1,1 @@
-Extend ``binary`` and ``binary-version`` lookups on :ref:`debian:archive <collection-archive>` and :ref:`debian:suite <collection:suite>` collections to include ``Architecture: all`` packages for concrete architecture names.
+Extend ``binary`` and ``binary-version`` lookups on :collection:`debian:archive` and :collection:`debian:suite` collections to include ``Architecture: all`` packages for concrete architecture names.

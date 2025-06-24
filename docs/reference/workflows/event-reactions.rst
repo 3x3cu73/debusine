@@ -150,18 +150,18 @@ does nothing.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 This action is meant to be used as an event reaction to store the current
-task run in a :ref:`debusine:task-history <collection-task-history>`
-collection. The following fields are supported:
+task run in a :collection:`debusine:task-history` collection. The following
+fields are supported:
 
 * ``subject`` (optional, defaults to value stored in dynamic_data): the
   subject string used to record the statistics
 * ``context`` (optional, defaults to value stored in dynamic_data): the
   *runtime context* string used to record the statistics
 
-When the action is executed, it looks up the :ref:`debusine:task-history
-<collection-task-history>` singleton collection corresponding to the work
-request's workspace, and adds a new entry to it.  If there is no such
-collection, it does nothing.
+When the action is executed, it looks up the
+:collection:`debusine:task-history` singleton collection corresponding to
+the work request's workspace, and adds a new entry to it.  If there is no
+such collection, it does nothing.
 
 .. note::
 

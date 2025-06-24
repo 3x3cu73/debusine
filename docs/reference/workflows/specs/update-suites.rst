@@ -40,8 +40,8 @@ mechanism where changes to a collection can trigger a workflow.
     needed to sign ``Release`` files, and will need to be integrated into
     this task.  That will probably involve creating a new sub-workflow that
     can deal with generating and signing indexes for a single suite.  Once
-    :ref:`archives <collection-archive>` have been implemented, we may also
-    want to group all the updates for suites in a given archive under a
+    :collection:`archives <debian:archive>` have been implemented, we may
+    also want to group all the updates for suites in a given archive under a
     single sub-workflow.
 
 .. todo::

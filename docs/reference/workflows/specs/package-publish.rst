@@ -72,8 +72,8 @@ Workflow definition
     started based on a ``.dsc`` rather than a ``.changes``)
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
     :artifact:`debian:upload` artifacts representing the binary packages
-  * ``target_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
-    collection to publish packages to
+  * ``target_suite`` (:ref:`lookup-single`, required): the
+    :collection:`debian:suite` collection to publish packages to
   * ``unembargo`` (boolean, defaults to False): if True, allow publishing
     artifacts from private workspaces to public suites
   * ``replace`` (boolean, defaults to False): if True, replace existing
@@ -82,8 +82,8 @@ Workflow definition
     adding items to the target suite collection; if a given source or binary
     artifact came from a collection, then this is merged into the per-item
     data from the corresponding collection item, with the values given here
-    taking priority in cases of conflict; see :ref:`debian:suite
-    <collection-suite>` for the available variable names
+    taking priority in cases of conflict; see :collection:`debian:suite` for
+    the available variable names
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -111,9 +111,8 @@ Any of the lookups in ``source_items`` may result in :ref:`promises
 dependencies.
 
 If ``binary_artifacts`` is set and the source and target workspaces have
-different instances of the :ref:`debian:package-build-logs
-<collection-package-build-logs>` collection, then the workflow also adds an
-entry to ``copies`` as follows:
+different instances of the :collection:`debian:package-build-logs`
+collection, then the workflow also adds an entry to ``copies`` as follows:
 
 * ``source_items``:
 
@@ -127,9 +126,8 @@ entry to ``copies`` as follows:
 * ``replace``: ``{replace}``
 
 If ``binary_artifacts`` is set and the source and target workspaces have
-different instances of the :ref:`debusine:task-history
-<collection-task-history>` collection, then the workflow also adds an entry
-to ``copies`` as follows:
+different instances of the :collection:`debusine:task-history` collection,
+then the workflow also adds an entry to ``copies`` as follows:
 
 * ``source_items``:
 

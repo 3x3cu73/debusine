@@ -24,9 +24,9 @@ The ``task_data`` for this task may contain the following keys:
   default is to use the distribution from the topmost changelog entry
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): :artifact:`debian:system-tarball`
-  artifact that will be used to run ``dpkg-source`` and
-  ``dpkg-genchanges`` using the ``unshare`` backend.
+  :collection:`debian:environments`, required):
+  :artifact:`debian:system-tarball` artifact that will be used to run
+  ``dpkg-source`` and ``dpkg-genchanges`` using the ``unshare`` backend.
 
 The task computes dynamic metadata as:
 

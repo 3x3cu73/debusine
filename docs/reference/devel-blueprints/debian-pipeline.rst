@@ -16,7 +16,7 @@ the installability regression tests performed by `britney
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``suite`` (:ref:`lookup-single`, required): the ``debian:suite``
+* ``suite`` (:ref:`lookup-single`, required): the :collection:`debian:suite`
   collection to check installability against
 * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
   :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`, or

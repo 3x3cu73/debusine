@@ -1,4 +1,4 @@
-.. _collection-archive:
+.. collection:: debian:archive
 
 Category ``debian:archive``
 ---------------------------
@@ -29,7 +29,7 @@ collection and arranging for the :ref:`update_suites
 
 * Valid items:
 
-  * ``debian:suite`` collections (see :ref:`collection-suite`)
+  * :collection:`debian:suite` collections
   * :artifact:`debian:repository-index` artifacts
 
 * Per-item data:

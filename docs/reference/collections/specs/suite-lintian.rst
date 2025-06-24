@@ -1,11 +1,11 @@
-.. _collection-suite-lintian:
+.. collection:: debian:suite-lintian
 
 Category ``debian:suite-lintian``
 ---------------------------------
 
 This :ref:`derived collection <collection-derived>` represents a group of
-:artifact:`debian:lintian` artifacts for packages in a :ref:`debian:suite
-collection <collection-suite>`.
+:artifact:`debian:lintian` artifacts for packages in a
+:collection:`debian:suite` collection.
 
 Lintian analysis tasks are performed on combinations of source and binary
 packages together, since that provides the best test coverage.  The

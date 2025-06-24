@@ -20,9 +20,9 @@ The ``task_data`` for this task may contain the following keys:
     used to find the packages referred to by the template's ``files.json``
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): :artifact:`debian:system-tarball`
-  artifact that will be used to unpack binary packages using the ``unshare``
-  backend
+  :collection:`debian:environments`, required):
+  :artifact:`debian:system-tarball` artifact that will be used to unpack
+  binary packages using the ``unshare`` backend
 
 The task computes dynamic metadata as:
 

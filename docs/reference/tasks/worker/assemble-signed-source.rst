@@ -10,9 +10,10 @@ resulting source package.
 The ``task_data`` for this task may contain the following keys:
 
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``, required): :artifact:`debian:system-tarball`
-  artifact that will be used to pack the source package using the
-  ``unshare`` backend.  ``dpkg-dev`` will be installed there if necessary.
+  :collection:`debian:environments`, required):
+  :artifact:`debian:system-tarball` artifact that will be used to pack the
+  source package using the ``unshare`` backend.  ``dpkg-dev`` will be
+  installed there if necessary.
 * ``template`` (:ref:`lookup-single`, required): a
   :artifact:`debian:binary-package` artifact containing a `source template
   <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`_

@@ -6,8 +6,8 @@ Package repositories
 
 Debusine is in the process of gaining the ability to host package
 repositories.  These work by including the necessary index files in
-:ref:`debian:suite <collection-suite>` collections.  When the packages in a
-suite changes, the :ref:`update_suites <workflow-update-suites>` workflow
+:collection:`debian:suite` collections.  When the packages in a suite
+changes, the :ref:`update_suites <workflow-update-suites>` workflow
 generates updated indexes for it.  Debusine can serve all the relevant files
 in an `APT-compatible layout
 <https://wiki.debian.org/DebianRepository/Format>`__.
@@ -44,12 +44,13 @@ management software, uploads of packages without overrides go into the
 ``NEW`` queue for manual review.
 
 Review workflows of this kind are not yet in scope, but we already have
-per-item data for component, section, and priority in the :ref:`debian:suite
-<collection-suite>` collection which represent the common set of overrides
-and are considered when generating ``Packages`` and ``Sources`` files.
-Debian also publishes override summaries in an ``indices`` directory; we
-treat these as just another kind of repository index file, although they are
-stored at the archive level rather than at the suite level.
+per-item data for component, section, and priority in the
+:collection:`debian:suite` collection which represent the common set of
+overrides and are considered when generating ``Packages`` and ``Sources``
+files.  Debian also publishes override summaries in an ``indices``
+directory; we treat these as just another kind of repository index file,
+although they are stored at the archive level rather than at the suite
+level.
 
 Access views
 ============

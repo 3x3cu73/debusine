@@ -35,7 +35,7 @@ Other considerations:
   the ``qa`` workflow has no impact on the ``package_upload`` workflow for
   example)
 
-.. _collection-qa-results:
+.. collection:: debian:qa-results
 
 About the ``debian:qa-results`` collection category
 ===================================================
@@ -55,8 +55,8 @@ substituting values from the per-item data described below.
 * Data:
 
   * ``suite_collection`` (:ref:`lookup-single`, required): the
-    ``debian:suite`` collection for which the collection is storing
-    the QA results.
+    :collection:`debian:suite` collection for which the collection is
+    storing the QA results.
   * ``old_items_to_keep``: number of old items to keep. Defaults to 5.
     For each task/package/architecture combination, the collection always
     keeps the given number of most recent entries (based on the
@@ -105,9 +105,9 @@ A lintian analysis is outdated if:
 
 * either the underlying source or binary packages are outdated (i.e. have
   different version numbers) compared to what's available in the
-  ``debian:suite`` collection
+  :collection:`debian:suite` collection
 * or the lintian version used to perform the analysis is older than the
-  version available in the ``debian:suite`` collection
+  version available in the :collection:`debian:suite` collection
 
 Specification for ``autopkgtest``
 ---------------------------------
@@ -119,9 +119,9 @@ An autopkgtest analysis is outdated if:
 
 * either the underlying source or binary packages are outdated (i.e. have
   different version numbers) compared to what's available in the
-  ``debian:suite`` collection
+  :collection:`debian:suite` collection
 * or the timestamp of the analysis is older than 30 days compared
-  to the ``Date`` timestamp of the ``debian:suite`` collection
+  to the ``Date`` timestamp of the :collection:`debian:suite` collection
 
 Specification for ``piuparts``
 ------------------------------
@@ -132,7 +132,7 @@ items for all architectures (but not for the source).
 
 A piuparts analysis is outdated if the underlying binary packages are
 outdated (i.e. have different version numbers) compared to what's available
-in the ``debian:suite`` collection.
+in the :collection:`debian:suite` collection.
 
 .. note::
 
@@ -153,7 +153,7 @@ contains items for all architectures (but not for the source).
 
 A blhc analysis is outdated if the underlying source package is
 outdated (i.e. has a smaller version number) compared to what's available
-in the ``debian:suite`` collection. The comparison needs to be
+in the :collection:`debian:suite` collection. The comparison needs to be
 performed based on the metadata of the linked
 :artifact:`debian:package-build-log` artifact.
 
@@ -180,9 +180,9 @@ The workflow is expanded with new parameters:
 * ``enable_regression_tracking`` (boolean, defaults to False): configure the QA
   workflow to detect and display regressions in QA results.
 * ``regression_tracking_qa_results`` (:ref:`lookup-single`, required if
-  ``enable_regression_tracking`` is True): the ``debian:qa-results`` collection
-  that contains the reference results of QA tasks to use to detect
-  regressions.
+  ``enable_regression_tracking`` is True): the
+  :collection:`debian:qa-results` collection that contains the reference
+  results of QA tasks to use to detect regressions.
 * ``qa_failure_policy`` (string, default value ``ignore``). The policy to apply
   when the ``qa`` workflow failed. Allowed values are ``ignore``,
   ``fail``, ``confirm``.
@@ -191,9 +191,9 @@ The parameter ``reverse_dependencies_autopkgtest_suite`` is renamed
 into ``qa_suite`` and becomes required if either
 ``enable_regression_tracking`` or
 ``enable_reverse_dependencies_autopkgtest`` is True. It refers to
-a ``debian:suite`` collection which can be used to schedule reverse
-dependencies autopkgtest and/or generate the reference QA results that
-are needed to detect regressions.
+a :collection:`debian:suite` collection which can be used to schedule
+reverse dependencies autopkgtest and/or generate the reference QA results
+that are needed to detect regressions.
 
 When ``enable_regression_tracking`` is set
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -212,8 +212,8 @@ When ``enable_regression_tracking`` is set
   * ``update_qa_results`` set to True
   * ``prefix`` set to ``reference-qa-result|``
   * ``source_artifact`` and ``binary_artifacts`` pointing to the
-    corresponding artifacts in the ``debian:suite`` collection listed
-    by ``qa_suite``
+    corresponding artifacts in the :collection:`debian:suite` collection
+    listed by ``qa_suite``
   * ``fail_on`` set to ``never``
 
 Handling of ``qa_failure_policy``
@@ -249,8 +249,8 @@ The workflow is expanded with new parameters:
 * ``enable_regression_tracking`` (defaults to False): configure the QA
   workflow to detect and display regressions in QA results.
 * ``reference_qa_results`` (:ref:`lookup-single`, optional): the
-  collection of category ``debian:qa-results`` that contains the reference
-  results of QA tasks to use to detect regressions.
+  collection of category :collection:`debian:qa-results` that contains the
+  reference results of QA tasks to use to detect regressions.
 * ``update_qa_results`` (boolean, defaults to False): when set to True,
   the workflow runs QA tasks and updates the collection passed in
   ``reference_qa_results`` with the results.
@@ -270,18 +270,18 @@ Behavior with ``update_qa_results`` set to True
 
 When ``update_qa_results`` is set to True, the goal of the workflow
 is modified: its only purpose is to provide reference results to
-be stored in a ``debian:qa-results`` collection. Task failures are
+be stored in a :collection:`debian:qa-results` collection. Task failures are
 never fatal for the parent workflow or for dependent tasks.
 
 During orchestration, the workflow compares the data available in the
-``debian:qa-results`` collection together with information about
+:collection:`debian:qa-results` collection together with information about
 the submitted ``source_artifact`` and ``binary_artifacts``.
 
 When a missing or outdated QA result is detected, it schedules the
 appropriate QA task (with an event reaction to update the
-``debian:qa-results`` collection) and it creates a corresponding promise
-in the internal collection (the name of the promise is the prefix followed
-by the expected name of the collection entry).
+:collection:`debian:qa-results` collection) and it creates a corresponding
+promise in the internal collection (the name of the promise is the prefix
+followed by the expected name of the collection entry).
 
 Note that when ``enable_reverse_dependencies_autopkgtest`` is set to True,
 it must also update the autopkgtest results of the reverse dependencies
@@ -386,8 +386,8 @@ otherwise.
 Various removals
 ----------------
 
-The ``debian:suite-lintian`` collection is removed since the
-``debian:qa-results`` collection is effectively a superset of that
+The :collection:`debian:suite-lintian` collection is removed since the
+:collection:`debian:qa-results` collection is effectively a superset of that
 collection.
 
 Therefore the ``UpdateDerivedCollection`` and
@@ -517,7 +517,8 @@ For piuparts and blhc
 
 The provided metadata do not allow for deep comparisons, so the comparison
 is based on the ``result`` of the corresponding WorkRequest (which is
-duplicated in the per-item data of the ``debian:qa-results`` collection).
+duplicated in the per-item data of the :collection:`debian:qa-results`
+collection).
 
 The algorithm is the following::
 

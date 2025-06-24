@@ -668,7 +668,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         )
 
         # Root work requests need an internal collection
-        # (:ref:`collection-workflow-internal`)
+        # (:collection:`debusine:workflow-internal`)
         if parent is None:
             work_request.internal_collection = Collection.objects.create(
                 name=f"workflow-{work_request.id}",

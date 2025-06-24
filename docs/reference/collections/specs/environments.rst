@@ -1,4 +1,4 @@
-.. _collection-environments:
+.. collection:: debian:environments
 
 Category ``debian:environments``
 --------------------------------

@@ -47,14 +47,14 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
     ``enable_reverse_dependencies_autopkgtest`` is True): the
-    ``debian:suite`` collection to search for reverse-dependencies; once we
-    have a good way to look up the primary suite for a vendor and codename,
-    this could default to doing so
+    :collection:`debian:suite` collection to search for
+    reverse-dependencies; once we have a good way to look up the primary
+    suite for a vendor and codename, this could default to doing so
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
   * ``check_installability_suite`` (:ref:`lookup-single`, required if
-    ``enable_check_installability`` is True): the ``debian:suite``
+    ``enable_check_installability`` is True): the :collection:`debian:suite`
     collection to check installability against; once we have a good way to
     look up the primary suite for a vendor and codename, this could default
     to doing so
@@ -223,12 +223,13 @@ the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
 
 .. todo::
 
-    There should also be an option to add the results to a debian:suite
-    collection rather than uploading it to an external queue.  However, this
-    isn't very useful until Debusine has its own repository hosting, and
-    once it does, we'll need to be able to apply consistency checks to
-    uploads rather than just adding them to suites in an unconstrained way.
-    This will probably involve a new workflow yet to be designed.
+    There should also be an option to add the results to a
+    :collection:`debian:suite` collection rather than uploading it to an
+    external queue.  However, this isn't very useful until Debusine has its
+    own repository hosting, and once it does, we'll need to be able to apply
+    consistency checks to uploads rather than just adding them to suites in
+    an unconstrained way.  This will probably involve a new workflow yet to
+    be designed.
 
 .. todo::
 

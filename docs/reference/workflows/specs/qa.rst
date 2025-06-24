@@ -17,12 +17,13 @@ Workflow ``qa``
     to test
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the ``debian:suite`` collection that
-    reference tests are being run against to detect regressions
+    ``update_qa_results`` is True): the :collection:`debian:suite`
+    collection that reference tests are being run against to detect
+    regressions
   * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the collection of category
-    :ref:`debian:qa-results <collection-qa-results>` that contains the
-    reference results of QA tasks to use to detect regressions
+    ``update_qa_results`` is True): the :collection:`debian:qa-results`
+    collection that contains the reference results of QA tasks to use to
+    detect regressions
   * ``update_qa_results`` (boolean, defaults to False): when set to True,
     the workflow runs QA tasks and updates the collection passed in
     ``reference_qa_results`` with the results.
@@ -49,17 +50,17 @@ Workflow ``qa``
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
     ``enable_reverse_dependencies_autopkgtest`` is True): the
-    ``debian:suite`` collection to search for reverse-dependencies; once we
-    have a good way to look up the primary suite for a vendor and codename,
-    this could default to doing so
+    :collection:`debian:suite` collection to search for
+    reverse-dependencies; once we have a good way to look up the primary
+    suite for a vendor and codename, this could default to doing so
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
   * ``check_installability_suite`` (:ref:`lookup-single`, required if
-    ``enable_check_installability`` is True): the ``debian:suite``
-    collection to check installability against; once we have a good way to
-    look up the primary suite for a vendor and codename, this could default
-    to doing so
+    ``enable_check_installability`` is True): the
+    :collection:`debian:suite` collection to check installability against;
+    once we have a good way to look up the primary suite for a vendor and
+    codename, this could default to doing so
 
   * ``enable_autopkgtest`` (boolean, defaults to True): whether to include
     autopkgtest tasks

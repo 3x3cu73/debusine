@@ -5,13 +5,12 @@ Workflow ``update_environments``
 
 This workflow schedules work requests to build :artifact:`tarballs
 <debian:system-tarball>` and :artifact:`images <debian:system-image>`, and
-adds them to a :ref:`debian:environments collection
-<collection-environments>`.
+adds them to a :collection:`debian:environments` collection.
 
 * ``task_data``:
 
   * ``vendor`` (required): the name of the distribution vendor, used to look
-    up the target ``debian:environments`` collection
+    up the target :collection:`debian:environments` collection
   * ``targets`` (required): a list of dictionaries as follows:
 
     * ``codenames`` (required): the codename of an environment to build, or
