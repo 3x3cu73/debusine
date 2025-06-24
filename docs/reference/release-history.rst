@@ -596,7 +596,7 @@ Features
 - Generalize sweeps by ``debusine-admin vacuum_storage`` over files in local
   storage to be able to handle other backends. (:issue:`684`)
 - Add ``debusine-admin asset create`` command.
-  Add an S3 file backend.
+  Add an :file-backend:`S3` file backend.
   Add ``--provider-account`` option to ``debusine-admin file_store create``, to
   allow linking file stores to cloud provider accounts. (:issue:`685`)
 - Add :asset:`debusine:cloud-provider-account` asset. (:issue:`696`)
@@ -1844,7 +1844,8 @@ Server
 * Add ``debusine-admin info`` command to help with setting up deployments.
 * Add daily artifact cleanup timer.
 * Use pydantic models for artifact data.
-* Add remote, read-only file storage backend for external Debian archives.
+* Add remote, read-only file storage backend for :file-backend:`external
+  Debian archives <ExternalDebianSuite>`.
 
 Web UI
 ~~~~~~

@@ -1,4 +1,4 @@
-.. _file-backend-s3:
+.. file-backend:: S3
 
 S3 file backend
 ===============
