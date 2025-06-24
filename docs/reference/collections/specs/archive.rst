@@ -14,8 +14,8 @@ workspace can be served from ``/debian/base``, rather than something like
 
 To simplify management, all workspaces have an archive collection by
 default.  Serving a suite requires adding it to its workspace's archive
-collection and arranging for the :ref:`update_suites
-<workflow-update-suites>` workflow to be run in its workspace.
+collection and arranging for the :workflow:`update_suites` workflow to be
+run in its workspace.
 
 * Variables when adding items: none
 

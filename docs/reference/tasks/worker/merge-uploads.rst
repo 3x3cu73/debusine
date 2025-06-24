@@ -22,4 +22,4 @@ The task computes dynamic metadata as:
 The output is a :artifact:`debian:upload` artifact with ``extends``
 relationships to each of the input upload artifacts.
 
-Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+Used by the :workflow:`package_upload` workflow.

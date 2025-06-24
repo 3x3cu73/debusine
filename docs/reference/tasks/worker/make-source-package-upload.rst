@@ -37,4 +37,4 @@ The output is a :artifact:`debian:upload` artifact, with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to
 match the behaviour of ``debusine import-debian-artifact``).
 
-Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+Used by the :workflow:`package_upload` workflow.

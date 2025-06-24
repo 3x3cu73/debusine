@@ -1,4 +1,4 @@
-.. _workflow-qa:
+.. workflow:: qa
 
 Workflow ``qa``
 ===============
@@ -111,8 +111,8 @@ based on its own task data:
   * ``binary_artifacts``: the subset of the lookup in this workflow's
     ``binary_artifacts`` for each available architecture
 
-* if ``enable_autopkgtest`` is set, an :ref:`autopkgtest sub-workflow
-  <workflow-autopkgtest>`, with task data:
+* if ``enable_autopkgtest`` is set, an :workflow:`autopkgtest` sub-workflow,
+  with task data:
 
   * ``source_artifact``: ``{source_artifact}``
   * ``binary_artifacts``: the subset of the lookup in this workflow's
@@ -125,8 +125,7 @@ based on its own task data:
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 * if ``enable_reverse_dependencies_autopkgtest`` is set, a
-  :ref:`reverse_dependencies_autopkgtest sub-workflow
-  <workflow-reverse-dependencies-autopkgtest>`, with task data:
+  :workflow:`reverse_dependencies_autopkgtest` sub-workflow, with task data:
 
   * ``source_artifact``: ``{source_artifact}``
   * ``binary_artifacts``: the subset of the lookup in this workflow's
@@ -139,8 +138,8 @@ based on its own task data:
   * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
-* if ``enable_lintian`` is set, a :ref:`lintian sub-workflow
-  <workflow-lintian>`, with task data:
+* if ``enable_lintian`` is set, a :workflow:`lintian` sub-workflow, with
+  task data:
 
   * ``source_artifact``: ``{source_artifact}``
   * ``binary_artifacts``: the subset of the lookup in this workflow's
@@ -153,8 +152,8 @@ based on its own task data:
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``fail_on_severity``: ``{lintian_fail_on_severity}``
 
-* if ``enable_piuparts`` is set, a :ref:`piuparts sub-workflow
-  <workflow-piuparts>`, with task data:
+* if ``enable_piuparts`` is set, a :workflow:`piuparts` sub-workflow, with
+  task data:
 
   * ``binary_artifacts``: the subset of the lookup in this workflow's
     ``binary_artifacts`` for each of ``all`` and the concrete architecture

@@ -28,4 +28,4 @@ The implementation should take care to use a suitable connection
 timeout.  An SSH private key should be provided in the ``~/.ssh/``
 directory of the user running Debusine.
 
-Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+Used by the :workflow:`package_upload` workflow.

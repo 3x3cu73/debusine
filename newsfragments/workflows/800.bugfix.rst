@@ -1,1 +1,1 @@
-Make the :ref:`package_upload <workflow-package-upload>` workflow idempotent.
+Make the :workflow:`package_upload` workflow idempotent.

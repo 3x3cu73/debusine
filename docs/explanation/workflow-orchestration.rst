@@ -45,11 +45,10 @@ Sub-workflows
 -------------
 
 Advanced workflows can be created by combining multiple limited-purpose
-workflows: for example, the :ref:`reverse_dependencies_autopkgtest
-<workflow-reverse-dependencies-autopkgtest>` workflow figures out which
-source packages need to have tests run for them, but creates instances of
-the :ref:`autopkgtest <workflow-autopkgtest>` workflow to schedule tests for
-each individual source package.
+workflows: for example, the :workflow:`reverse_dependencies_autopkgtest`
+workflow figures out which source packages need to have tests run for them,
+but creates instances of the :workflow:`autopkgtest` workflow to schedule
+tests for each individual source package.
 
 Sub-workflows are integrated in the general graph of their parent workflow
 as work requests of type ``workflow``.  From a user interface perspective,

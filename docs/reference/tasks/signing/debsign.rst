@@ -20,4 +20,4 @@ The ``task_data`` for this task may contain the following keys:
 The output will be provided as a :artifact:`debian:upload` artifact, with
 ``relates-to`` relations to the unsigned artifact.
 
-Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+Used by the :workflow:`package_upload` workflow.

@@ -1,4 +1,4 @@
-.. _workflow-update-environments:
+.. workflow:: update_environments
 
 Workflow ``update_environments``
 ================================

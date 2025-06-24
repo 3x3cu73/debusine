@@ -1,4 +1,4 @@
-.. _workflow-package-upload:
+.. workflow:: package_upload
 
 Workflow ``package_upload``
 ===========================

@@ -1,1 +1,1 @@
-In the `sbuild <workflow-sbuild>` workflow, configure the same ASPCUD criteria as Debian's buildd would use, when targeting ``experimental``.
+In the :workflow:`sbuild` workflow, configure the same ASPCUD criteria as Debian's buildd would use, when targeting ``experimental``.

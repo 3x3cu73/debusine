@@ -2,7 +2,7 @@
 Debian pipeline
 ===============
 
-See the currently-implemented parts of :ref:`debian-pipeline <workflow-debian-pipeline>`.
+See the currently-implemented parts of :workflow:`debian_pipeline`.
 
 .. task:: CheckInstallability
 

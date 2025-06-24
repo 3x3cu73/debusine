@@ -1,4 +1,4 @@
-.. _workflow-create-experiment-workspace:
+.. workflow:: create_experiment_workspace
 
 Workflow ``create_experiment_workspace``
 ========================================

@@ -45,8 +45,8 @@ that may not yet exist, but that are expected to be provided by other tasks
 or workflows.  In conjunction with the internal collection associated with
 all workflows, this can be used to plug multiple sub-workflows together into
 more complex "pipelines".  For example, under a single root workflow, an
-:ref:`autopkgtest <workflow-autopkgtest>` sub-workflow that wants to consume
-the output of an :ref:`sbuild <workflow-sbuild>` sub-workflow might use:
+:workflow:`autopkgtest` sub-workflow that wants to consume the output of an
+:workflow:`sbuild` sub-workflow might use:
 
 .. code-block:: yaml
 

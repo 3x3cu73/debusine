@@ -1,1 +1,1 @@
-Add :ref:`debdiff <workflow-debdiff>` workflow and integrate it into :ref:`debian-pipeline <workflow-debian-pipeline>`.
+Add :workflow:`debdiff` workflow and integrate it into :workflow:`debian_pipeline`.

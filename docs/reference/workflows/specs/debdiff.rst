@@ -1,4 +1,4 @@
-.. _workflow-debdiff:
+.. workflow:: debdiff
 
 Workflow ``debdiff``
 ====================

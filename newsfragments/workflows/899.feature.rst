@@ -1,1 +1,1 @@
-:ref:`update_environments <workflow-update-environments>`: Accept ``null`` as an element in a ``targets.variants`` list; this may be useful to indicate that an environment may be used as a generic environment for any task while also being the most suitable environment for particular variants.
+:workflow:`update_environments`: Accept ``null`` as an element in a ``targets.variants`` list; this may be useful to indicate that an environment may be used as a generic environment for any task while also being the most suitable environment for particular variants.

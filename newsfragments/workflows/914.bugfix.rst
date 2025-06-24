@@ -1,1 +1,1 @@
-:ref:`package_upload <workflow-package-upload>`: Avoid confusion between the output of different :task:`MergeUploads` tasks.
+:workflow:`package_upload`: Avoid confusion between the output of different :task:`MergeUploads` tasks.
