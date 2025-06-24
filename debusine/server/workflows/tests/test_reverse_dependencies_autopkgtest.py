@@ -759,7 +759,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                             f"source-version:{source}"
                         ),
                         "binary_artifacts": [
-                            f"{self.sid.id}@collections/name:{source}_all"
+                            f"sid@{CollectionCategory.SUITE}/name:{source}_all"
                         ],
                         "context_artifacts": [
                             f"internal@collections/"
@@ -904,7 +904,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         f"source-version:depends_1.0"
                     ),
                     "binary_artifacts": [
-                        f"{self.sid.id}@collections/name:depends_1.0_all"
+                        f"sid@{CollectionCategory.SUITE}/name:depends_1.0_all"
                     ],
                     "context_artifacts": [
                         f"internal@collections/" f"name:build-{architecture}"

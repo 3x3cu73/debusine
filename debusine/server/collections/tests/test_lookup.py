@@ -140,6 +140,7 @@ class LookupMixin(TestCase):
     @staticmethod
     def make_result(
         obj: Artifact | Collection | CollectionItem,
+        parent_collection_lookup: LookupSingle | None = None,
     ) -> LookupResult:
         """Make a LookupResult from an underlying object."""
         match obj:
@@ -154,6 +155,10 @@ class LookupMixin(TestCase):
             case CollectionItem():
                 return LookupResult(
                     result_type=CollectionItem.Types(obj.child_type),
+                    parent_collection_lookup=(
+                        parent_collection_lookup
+                        or f"{obj.parent_collection.id}@collections"
+                    ),
                     collection_item=obj,
                     artifact=obj.artifact,
                     collection=obj.collection,
@@ -172,6 +177,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         *,
         user: User | bool | AnonymousUser = True,
         workspace: Workspace | None = None,
+        parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
@@ -184,7 +190,9 @@ class LookupSingleTests(LookupMixin, TestCase):
             lookup_single(
                 lookup, workspace or default_workspace(), user=user, **kwargs
             ),
-            self.make_result(expected),
+            self.make_result(
+                expected, parent_collection_lookup=parent_collection_lookup
+            ),
         )
 
     def assert_lookup_fails(
@@ -539,8 +547,16 @@ class LookupSingleTests(LookupMixin, TestCase):
                 )
             )
 
-        self.assert_lookup_equal("bookworm@debian:suite/source:src1", items[0])
-        self.assert_lookup_equal("bookworm@debian:suite/src2_2.0", items[1])
+        self.assert_lookup_equal(
+            "bookworm@debian:suite/source:src1",
+            items[0],
+            parent_collection_lookup="bookworm@debian:suite",
+        )
+        self.assert_lookup_equal(
+            "bookworm@debian:suite/src2_2.0",
+            items[1],
+            parent_collection_lookup="bookworm@debian:suite",
+        )
         with self.assertRaisesRegex(
             KeyError, "'bullseye@debian:suite' has no item 'source:src1'"
         ):
@@ -579,6 +595,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.WORKFLOW_INTERNAL
         )
+        collection_lookup = f"collection@{CollectionCategory.WORKFLOW_INTERNAL}"
         bare_item = self.playground.create_bare_data_item(collection, "bare")
         artifact_item = self.create_artifact_item(collection, "artifact")
         collection_item = self.create_collection_item(
@@ -599,11 +616,14 @@ class LookupSingleTests(LookupMixin, TestCase):
             ("sub-collection", LookupChildType.COLLECTION, collection_item),
             ("sub-collection", LookupChildType.ANY, collection_item),
         ):
-            lookup = f"collection@{CollectionCategory.WORKFLOW_INTERNAL}/{name}"
+            lookup = f"{collection_lookup}/{name}"
             with self.subTest(lookup=lookup, expect_type=expect_type):
                 if expected is not None:
                     self.assert_lookup_equal(
-                        lookup, expected, expect_type=expect_type
+                        lookup,
+                        expected,
+                        expect_type=expect_type,
+                        parent_collection_lookup=collection_lookup,
                     )
                 else:
                     with self.assertRaisesRegex(
@@ -634,6 +654,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
         workspace: Workspace | None = None,
+        parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
@@ -644,7 +665,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 user=self.user,
                 **kwargs,
             ),
-            tuple(self.make_result(item) for item in expected),
+            tuple(
+                self.make_result(
+                    item, parent_collection_lookup=parent_collection_lookup
+                )
+                for item in expected
+            ),
         )
 
     def assert_lookup_fails(
@@ -685,6 +711,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         other_collection = self.playground.create_collection(
             "other-collection", CollectionCategory.TEST
         )
@@ -695,11 +722,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.playground.create_bare_data_item(other_collection, "bare3")
 
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "child_type": "bare",
-            },
+            {"collection": collection_lookup, "child_type": "bare"},
             (bare1, bare2),
+            parent_collection_lookup=collection_lookup,
         )
 
     def test_child_type_artifact(self) -> None:
@@ -744,6 +769,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite", "child_type": "artifact"},
             items[:2],
+            parent_collection_lookup="bookworm@debian:suite",
         )
         self.assert_lookup_equal(
             {
@@ -751,9 +777,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "child_type": "artifact-or-promise",
             },
             [bare2] + items[:2],
+            parent_collection_lookup="bookworm@debian:suite",
         )
         self.assert_lookup_equal(
-            {"collection": "bookworm@debian:suite"}, items[:2]
+            {"collection": "bookworm@debian:suite"},
+            items[:2],
+            parent_collection_lookup="bookworm@debian:suite",
         )
 
     def test_child_type_collection(self) -> None:
@@ -761,6 +790,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         other_collection = self.playground.create_collection(
             "other-collection", CollectionCategory.TEST
         )
@@ -771,11 +801,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.create_collection_item(other_collection, "collection3")
 
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "child_type": "collection",
-            },
+            {"collection": collection_lookup, "child_type": "collection"},
             (collection1, collection2),
+            parent_collection_lookup=collection_lookup,
         )
 
     def test_child_type_any(self) -> None:
@@ -783,6 +811,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         bare = self.playground.create_bare_data_item(collection, "bare")
         artifact = self.create_artifact_item(collection, "artifact")
         sub_collection = self.create_collection_item(
@@ -790,11 +819,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
 
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "child_type": "any",
-            },
+            {"collection": collection_lookup, "child_type": "any"},
             (bare, artifact, sub_collection),
+            parent_collection_lookup=collection_lookup,
         )
 
     def test_expect_type(self) -> None:
@@ -881,6 +908,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "category": ArtifactCategory.SOURCE_PACKAGE,
             },
             items[:2],
+            parent_collection_lookup="bookworm@debian:suite",
         )
         self.assert_lookup_equal(
             {
@@ -888,6 +916,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "category": ArtifactCategory.BINARY_PACKAGE,
             },
             items[2:],
+            parent_collection_lookup="bookworm@debian:suite",
         )
 
     def test_name_matcher(self) -> None:
@@ -895,38 +924,31 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         items = [
             self.create_artifact_item(collection, name)
             for name in ("foo", "foobar", "rebar")
         ]
 
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "name": "foo",
-            },
+            {"collection": collection_lookup, "name": "foo"},
             (items[0],),
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "name__startswith": "foo",
-            },
+            {"collection": collection_lookup, "name__startswith": "foo"},
             items[:2],
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "name__endswith": "bar",
-            },
+            {"collection": collection_lookup, "name__endswith": "bar"},
             items[1:],
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "name__contains": "oo",
-            },
+            {"collection": collection_lookup, "name__contains": "oo"},
             items[:2],
+            parent_collection_lookup=collection_lookup,
         )
 
     def test_data_matchers(self) -> None:
@@ -934,6 +956,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         item_specs: list[tuple[str, dict[str, Any]]] = [
             ("foo", {"package": "foo"}),
             ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
@@ -945,46 +968,37 @@ class LookupMultipleTests(LookupMixin, TestCase):
         ]
 
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "data__package": "foo",
-            },
+            {"collection": collection_lookup, "data__package": "foo"},
             (items[0],),
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
             {
-                "collection": f"collection@{CollectionCategory.TEST}",
+                "collection": collection_lookup,
                 "data__package__startswith": "foo",
             },
             items[:2],
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "data__package__endswith": "bar",
-            },
+            {"collection": collection_lookup, "data__package__endswith": "bar"},
             items[1:],
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "data__package__contains": "oo",
-            },
+            {"collection": collection_lookup, "data__package__contains": "oo"},
             items[:2],
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "data__version": "1.0",
-            },
+            {"collection": collection_lookup, "data__version": "1.0"},
             (items[1],),
+            parent_collection_lookup=collection_lookup,
         )
         self.assert_lookup_equal(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "data__some_id": 123,
-            },
+            {"collection": collection_lookup, "data__some_id": 123},
             (items[2],),
+            parent_collection_lookup=collection_lookup,
         )
 
     def test_lookup_filters(self) -> None:
@@ -992,6 +1006,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         item_specs: list[tuple[str, dict[str, Any]]] = [
             ("foo", {"package": "foo"}),
             ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
@@ -1017,11 +1032,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
             TestManager, "do_lookup_filter", side_effect=do_lookup_filter
         ) as mock_do_lookup_filter:
             self.assert_lookup_equal(
-                {
-                    "collection": f"collection@{CollectionCategory.TEST}",
-                    "lookup__test": "foo",
-                },
+                {"collection": collection_lookup, "lookup__test": "foo"},
                 (items[0],),
+                parent_collection_lookup=collection_lookup,
             )
             mock_do_lookup_filter.assert_called_once_with(
                 "test",
@@ -1033,12 +1046,10 @@ class LookupMultipleTests(LookupMixin, TestCase):
             mock_do_lookup_filter.reset_mock()
 
             self.assert_lookup_equal(
-                {
-                    "collection": f"collection@{CollectionCategory.TEST}",
-                    "lookup__test": "foobar",
-                },
+                {"collection": collection_lookup, "lookup__test": "foobar"},
                 (items[1],),
                 workflow_root=workflow_root,
+                parent_collection_lookup=collection_lookup,
             )
             mock_do_lookup_filter.assert_called_once_with(
                 "test",
@@ -1110,6 +1121,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
             ],
             default_category=CollectionCategory.SUITE,
             expect_type=LookupChildType.ARTIFACT,
+            parent_collection_lookup=f"trixie@{CollectionCategory.SUITE}",
         )
 
     def test_artifact_expired(self) -> None:
@@ -1156,6 +1168,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
         artifact_items = [
             self.create_artifact_item(collection, f"artifact{i}")
             for i in range(10)
@@ -1172,16 +1185,18 @@ class LookupMultipleTests(LookupMixin, TestCase):
         # 3. list the set of collection items.
         with self.assertNumQueries(3):
             self.assert_lookup_equal(
-                {"collection": f"collection@{CollectionCategory.TEST}"},
+                {"collection": collection_lookup},
                 artifact_items,
+                parent_collection_lookup=collection_lookup,
             )
         with self.assertNumQueries(3):
             self.assert_lookup_equal(
                 {
-                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "collection": collection_lookup,
                     "child_type": "collection",
                 },
                 collection_items,
+                parent_collection_lookup=collection_lookup,
             )
 
 
@@ -1193,6 +1208,7 @@ class ReconstructLookupTests(LookupMixin, TestCase):
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
+        collection_lookup = f"test@{CollectionCategory.TEST}"
         item_bare = self.playground.create_bare_data_item(collection, "bare")
         item_artifact = self.create_artifact_item(collection, "artifact")
         item_collection = self.create_collection_item(collection, "collection")
@@ -1204,40 +1220,21 @@ class ReconstructLookupTests(LookupMixin, TestCase):
             (item_collection, "collection"),
         ):
             self.assertEqual(
-                reconstruct_lookup(self.make_result(item)),
-                f"{collection.id}@collections/name:{name}",
+                reconstruct_lookup(
+                    self.make_result(
+                        item, parent_collection_lookup=collection_lookup
+                    )
+                ),
+                f"{collection_lookup}/name:{name}",
             )
             self.assertEqual(
                 reconstruct_lookup(
-                    self.make_result(item), workflow_root=workflow
+                    self.make_result(
+                        item, parent_collection_lookup=collection_lookup
+                    ),
+                    workflow_root=workflow,
                 ),
-                f"{collection.id}@collections/name:{name}",
-            )
-
-    def test_collection_item_internal_collection(self) -> None:
-        """Collection items in the internal collection are handled specially."""
-        workflow = self.playground.create_workflow()
-        assert workflow.internal_collection is not None
-        item_bare = self.playground.create_bare_data_item(
-            workflow.internal_collection, "bare"
-        )
-        item_artifact = self.create_artifact_item(
-            workflow.internal_collection, "artifact"
-        )
-        item_collection = self.create_collection_item(
-            workflow.internal_collection, "collection"
-        )
-
-        for item, name in (
-            (item_bare, "bare"),
-            (item_artifact, "artifact"),
-            (item_collection, "collection"),
-        ):
-            self.assertEqual(
-                reconstruct_lookup(
-                    self.make_result(item), workflow_root=workflow
-                ),
-                f"internal@collections/name:{name}",
+                f"{collection_lookup}/name:{name}",
             )
 
     def test_artifact(self) -> None:
