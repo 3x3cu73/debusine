@@ -1593,3 +1593,22 @@ class RepositoryIndexTests(TestCase):
                 data=data_models.EmptyArtifactData(),
             ),
         )
+
+    def test_create_override_name(self) -> None:
+        """Override the file name when creating a RepositoryIndex."""
+        directory = self.create_temporary_directory()
+        (
+            release := directory / "deb.debian.org_debian_dists_sid_Release"
+        ).write_text("A Release file\n")
+
+        artifact = RepositoryIndex.create(file=release, override_name="Release")
+
+        artifact.validate_model()
+        self.assertEqual(
+            artifact,
+            RepositoryIndex(
+                category=RepositoryIndex._category,
+                files={"Release": release},
+                data=data_models.EmptyArtifactData(),
+            ),
+        )
