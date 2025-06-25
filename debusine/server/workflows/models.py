@@ -29,6 +29,7 @@ from debusine.tasks.models import (
     AutopkgtestTimeout,
     BackendType,
     BaseTaskData,
+    DebDiffFlags,
     ExtraRepository,
     LintianFailOnSeverity,
     LintianOutput,
@@ -325,6 +326,21 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
     include_tags: list[str] = pydantic.Field(default_factory=list)
     exclude_tags: list[str] = pydantic.Field(default_factory=list)
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
+
+
+class DebDiffWorkflowData(BaseWorkflowData):
+    """`debdiff` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    original: LookupSingle
+    extra_flags: list[DebDiffFlags] = pydantic.Field(default_factory=list)
+
+    vendor: str
+    codename: str
+
+    arch_all_host_architecture: str = "amd64"
 
 
 class QAWorkflowData(RegressionTrackingWorkflowData):

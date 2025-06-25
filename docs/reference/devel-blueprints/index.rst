@@ -20,6 +20,5 @@ Development blueprints
     dynamic-compute
     experiment-workspaces
     roles-permissions-on-groups
-    workflow-debdiff
     page-title-refactoring
     server-metrics
