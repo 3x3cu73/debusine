@@ -240,6 +240,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             make_source.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [],
                 "on_success": [
@@ -525,6 +526,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             signer.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [],
                 "on_success": [
@@ -618,6 +620,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             signer.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [],
                 "on_success": [
@@ -690,6 +693,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             source_signer.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [],
                 "on_success": [
@@ -727,6 +731,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             binary_signer.event_reactions_json,
             {
+                "on_assignment": [],
                 "on_creation": [],
                 "on_failure": [],
                 "on_success": [

@@ -22,7 +22,14 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    CollectionItem,
+    TaskDatabase,
+    WorkRequest,
+)
+from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
@@ -39,6 +46,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     LintianFailOnSeverity,
     LookupMultiple,
+    OutputData,
     SbuildData,
     SbuildInput,
 )
@@ -158,9 +166,9 @@ class LintianWorkflowTests(TestCase):
         version: str,
         architecture: str,
         lintian_version: str,
-    ) -> None:
+    ) -> CollectionItem:
         """Add a lintian result to a ``debian:qa-results`` collection."""
-        qa_results.manager.add_artifact(
+        return qa_results.manager.add_artifact(
             self.playground.create_artifact(
                 category=ArtifactCategory.LINTIAN,
                 data=DebianLintian(
@@ -795,6 +803,17 @@ class LintianWorkflowTests(TestCase):
             self.assertEqual(
                 lintian.event_reactions_json,
                 {
+                    "on_assignment": [
+                        {
+                            "action": "skip-if-lookup-result-changed",
+                            "lookup": (
+                                f"trixie@{CollectionCategory.QA_RESULTS}/"
+                                f"latest:lintian_hello_{architecture}"
+                            ),
+                            "collection_item_id": None,
+                            "promise_name": None,
+                        }
+                    ],
                     "on_creation": [],
                     "on_failure": [qa_result_action],
                     "on_success": [qa_result_action],
@@ -818,6 +837,76 @@ class LintianWorkflowTests(TestCase):
                 ).artifact,
                 result,
             )
+
+    def test_populate_reference_qa_result_backs_off(self) -> None:
+        """Reference tasks are skipped if another workflow got there first."""
+        trixie_suite = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
+        trixie_qa_results = self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(trixie_suite, "2.116.3")
+        self.playground.create_debian_environment(
+            codename="trixie", variant="lintian"
+        )
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+                qa_suite=f"trixie@{CollectionCategory.SUITE}",
+                reference_qa_results=f"trixie@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        LintianWorkflow(wr).populate()
+
+        racing_qa_result = self.add_qa_result(
+            trixie_qa_results, "hello", "1.0-1", "amd64", "2.116.3"
+        )
+        [child] = wr.children.all()
+        self.assertTrue(child.mark_pending())
+
+        with self.assertRaises(SkipWorkRequest):
+            child.assign_worker(self.playground.create_worker())
+
+        self.assertEqual(child.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(child.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            child.output_data,
+            OutputData(
+                skip_reason=(
+                    f"Result of lookup "
+                    f"'trixie@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:lintian_hello_amd64' changed"
+                )
+            ),
+        )
+        self.assertEqual(
+            lookup_single(
+                f"trixie@{CollectionCategory.QA_RESULTS}/"
+                f"latest:lintian_hello_amd64",
+                child.workspace,
+                user=child.created_by,
+                expect_type=LookupChildType.ARTIFACT,
+            ).collection_item,
+            racing_qa_result,
+        )
 
     @preserve_task_registry()
     def test_orchestrate_idempotent(self) -> None:

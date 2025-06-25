@@ -238,6 +238,8 @@ def create_work_request_status(work_request: WorkRequest) -> SidebarItem:
             result_bg = "warning"
         case WorkRequest.Results.ERROR:
             result_bg = "danger"
+        case WorkRequest.Results.SKIPPED:
+            result_bg = "light"
         case _ as unreachable:  # noqa: F841
             result_bg = "info"
 

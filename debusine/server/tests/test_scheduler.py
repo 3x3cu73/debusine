@@ -28,6 +28,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
+    CollectionItem,
     TaskDatabase,
     Token,
     WorkRequest,
@@ -48,8 +49,10 @@ from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
     BaseDynamicTaskData,
     BaseTaskData,
+    EventReactions,
     LintianData,
     LintianInput,
     LookupSingle,
@@ -423,6 +426,48 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         result = schedule_for_worker(self.worker)
 
         self.assertIsNone(result)
+
+    def test_skips_work_request_if_lookup_result_changed(self) -> None:
+        """Skip work request if an action requests it."""
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        lookup = f"test@{CollectionCategory.TEST}/name:foo"
+        work_request = self.create_sample_sbuild_work_request()
+        work_request.event_reactions = EventReactions(
+            on_assignment=[
+                ActionSkipIfLookupResultChanged(
+                    lookup=lookup, collection_item_id=None
+                )
+            ]
+        )
+        work_request.save()
+        CollectionItem.objects.create_from_artifact(
+            self.playground.create_artifact()[0],
+            parent_collection=collection,
+            name="foo",
+            data={},
+            created_by_user=self.playground.get_default_user(),
+        )
+
+        with self.assertLogs(
+            "debusine.server.scheduler", level=logging.DEBUG
+        ) as log:
+            result = schedule_for_worker(self.worker)
+        work_request.refresh_from_db()
+
+        self.assertIn(
+            f"DEBUG:debusine.server.scheduler:"
+            f"Skipping work request {work_request} due to on_assignment action",
+            log.output,
+        )
+        self.assertIsNone(result)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            work_request.output_data,
+            OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
+        )
 
     def test_with_pending_unassigned_work_request(self) -> None:
         """schedule_for_worker() picks up the pending work request."""

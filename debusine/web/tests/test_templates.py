@@ -32,6 +32,9 @@ def _html_work_request_result(result: str) -> str:
         case "error":
             text_bg = "text-bg-danger"
             text = "Error"
+        case "skipped":
+            text_bg = "text-bg-light"
+            text = "Skipped"
         case _ as unreachable:
             raise AssertionError(f"unsupported result {unreachable}")
 
@@ -102,8 +105,8 @@ class WorkRequestResultTests(TestCase):
         self.template = get_template("web/_work_request-result.html")
 
     def test_work_request_results(self) -> None:
-        """Test rendering for success, failure and error results."""
-        for result in ["success", "failure", "error"]:
+        """Test rendering for possible results."""
+        for result in ["success", "failure", "error", "skipped"]:
             with self.subTest(result=result):
                 rendered_template = self.template.render({"result": result})
                 self.assertHTMLEqual(
@@ -138,6 +141,7 @@ class WorkRequestResultSmallTests(TestCase):
             wr.SUCCESS: _render("text-bg-success", "Success", "S"),
             wr.FAILURE: _render("text-bg-warning", "Failure", "F"),
             wr.ERROR: _render("text-bg-danger", "Error", "E"),
+            wr.SKIPPED: _render("text-bg-light", "Skipped", "s"),
             "unknown-result": "unknown-result",
         }
 

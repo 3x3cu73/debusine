@@ -293,6 +293,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 extract_for_signing.event_reactions_json,
                 {
+                    "on_assignment": [],
                     "on_creation": [],
                     "on_failure": [],
                     "on_success": [
@@ -349,6 +350,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 sign.event_reactions_json,
                 {
+                    "on_assignment": [],
                     "on_creation": [],
                     "on_failure": [],
                     "on_success": [
@@ -412,6 +414,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             self.assertEqual(
                 assemble_signed_source.event_reactions_json,
                 {
+                    "on_assignment": [],
                     "on_creation": [],
                     "on_failure": [],
                     "on_success": [

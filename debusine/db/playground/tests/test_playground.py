@@ -1108,6 +1108,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 "on_creation": [],
                 "on_unblock": [],
+                "on_assignment": [],
                 "on_success": [
                     {
                         "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,

@@ -41,6 +41,7 @@ class WorkRequestResults(DjangoChoicesEnum):
     SUCCESS = "success"
     FAILURE = "failure"
     ERROR = "error"
+    SKIPPED = "skipped"
 
     @enum.property
     def label(self) -> str:

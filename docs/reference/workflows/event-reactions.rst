@@ -11,6 +11,8 @@ below for details. The supported events are the following:
 
 * ``on_creation``: event triggered when the work request is created
 * ``on_unblock``: event triggered when the work request is unblocked
+* ``on_assignment``: event triggered when the work request is assigned to a
+  worker
 * ``on_success``: event triggered when the work request completes
   successfully
 * ``on_failure``: event triggered when the work request fails or errors
@@ -18,6 +20,27 @@ below for details. The supported events are the following:
 
 Supported actions
 ~~~~~~~~~~~~~~~~~
+
+.. _action-skip-if-lookup-result-changed:
+
+``skip-if-lookup-result-changed``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Skip this work request if the result of a lookup has changed since the work
+request was created.  This is intended for use in ``on_assignment`` events,
+and can be used when a workflow anticipates that multiple instances of
+itself may race to update the same piece of information in a collection.
+
+If a work request is skipped, the ``skip_reason`` field in its output data
+is set with a suitable explanation.
+
+* ``lookup`` (:ref:`lookup-single`, required): lookup to perform; this must
+  be within a collection, not just a bare artifact or collection ID
+* ``collection_item_id`` (integer, optional): the collection item ID
+  resulting from the lookup when the work request was created, or None if
+  the lookup did not return a result
+* ``promise_name`` (string, optional): if set, the promise in the current
+  workflow's internal collection to update with the result of the lookup
 
 .. _action-send-notification:
 

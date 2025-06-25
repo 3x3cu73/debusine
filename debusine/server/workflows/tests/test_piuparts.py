@@ -20,7 +20,13 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, TaskDatabase, WorkRequest
+from debusine.db.models import (
+    Collection,
+    CollectionItem,
+    TaskDatabase,
+    WorkRequest,
+)
+from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import WorkflowValidationError
@@ -35,6 +41,7 @@ from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
+    OutputData,
     SbuildData,
     SbuildInput,
 )
@@ -70,9 +77,9 @@ class PiupartsWorkflowTests(TestCase):
         package: str,
         version: str,
         architecture: str,
-    ) -> None:
+    ) -> CollectionItem:
         """Add a piuparts result to a ``debian:qa-results`` collection."""
-        qa_results.manager.add_bare_data(
+        return qa_results.manager.add_bare_data(
             BareDataCategory.QA_RESULT,
             user=self.playground.get_default_user(),
             data={
@@ -510,6 +517,17 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             child.event_reactions_json,
             {
+                "on_assignment": [
+                    {
+                        "action": "skip-if-lookup-result-changed",
+                        "lookup": (
+                            f"sid@{CollectionCategory.QA_RESULTS}/"
+                            f"latest:piuparts_hello_amd64"
+                        ),
+                        "collection_item_id": None,
+                        "promise_name": None,
+                    }
+                ],
                 "on_creation": [],
                 "on_failure": [qa_result_action],
                 "on_success": [qa_result_action],
@@ -533,6 +551,73 @@ class PiupartsWorkflowTests(TestCase):
                 "task_name": "piuparts",
                 "result": WorkRequest.Results.SUCCESS,
             },
+        )
+
+    def test_populate_reference_qa_result_backs_off(self) -> None:
+        """Reference tasks are skipped if another workflow got there first."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.playground.create_debian_environment(
+            codename="sid", variant="piuparts"
+        )
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        PiupartsWorkflow(wr).populate()
+
+        racing_qa_result = self.add_qa_result(
+            sid_qa_results, "hello", "1.0-1", "amd64"
+        )
+        [child] = wr.children.all()
+        self.assertTrue(child.mark_pending())
+
+        with self.assertRaises(SkipWorkRequest):
+            child.assign_worker(self.playground.create_worker())
+
+        self.assertEqual(child.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(child.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            child.output_data,
+            OutputData(
+                skip_reason=(
+                    f"Result of lookup "
+                    f"'sid@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:piuparts_hello_amd64' changed"
+                )
+            ),
+        )
+        self.assertEqual(
+            lookup_single(
+                f"sid@{CollectionCategory.QA_RESULTS}/"
+                f"latest:piuparts_hello_amd64",
+                child.workspace,
+                user=child.created_by,
+                expect_type=LookupChildType.BARE,
+            ).collection_item,
+            racing_qa_result,
         )
 
     def test_compute_dynamic_data_binary_package(self) -> None:

@@ -818,6 +818,7 @@ class WorkflowFilterFormTests(TestCase):
             [
                 ("error", "Error"),
                 ("failure", "Failure"),
+                ("skipped", "Skipped"),
                 ("success", "Success"),
             ],
         )

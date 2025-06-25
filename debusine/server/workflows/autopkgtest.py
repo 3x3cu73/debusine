@@ -189,6 +189,7 @@ class AutopkgtestWorkflow(
         self.requires_artifact(wr, source_artifact)
         self.requires_artifact(wr, filtered_binary_artifacts)
         self.requires_artifact(wr, filtered_context_artifacts)
+        promise_name = f"{self.data.prefix}autopkgtest-{architecture}"
         self.provides_artifact(
             wr,
             ArtifactCategory.AUTOPKGTEST,
@@ -199,8 +200,17 @@ class AutopkgtestWorkflow(
             # Checked by a model validator.
             assert self.data.reference_qa_results is not None
 
-            # Record results in the reference collection.
             source_data = workflow_utils.source_package_data(self)
+
+            # Back off if another workflow gets there first.
+            self.skip_if_qa_result_changed(
+                wr,
+                package=source_data.name,
+                architecture=architecture,
+                promise_name=promise_name,
+            )
+
+            # Record results in the reference collection.
             action = ActionUpdateCollectionWithArtifacts(
                 collection=self.data.reference_qa_results,
                 variables={

@@ -155,6 +155,17 @@ class TestSidebar(TestCase):
             ' <span class="badge text-bg-warning">Failure</span>',
         )
 
+        wr.status, wr.result = (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Results.SKIPPED,
+        )
+        el = sidebar.create_work_request_status(wr)
+        self.assertEqual(
+            el.value,
+            '<span class="badge text-bg-primary">Completed</span>'
+            ' <span class="badge text-bg-light">Skipped</span>',
+        )
+
         # This case does not make sense but it must be rendered somewhat
         wr.status, wr.result = (
             WorkRequest.Statuses.ABORTED,
