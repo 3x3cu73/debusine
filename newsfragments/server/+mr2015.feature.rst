@@ -1,0 +1,1 @@
+Improve reconstruction of lookups by preserving the original spelling of the parent collection.

@@ -41,6 +41,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.collection = self.workspace.get_singleton_collection(
             user=self.user, category=CollectionCategory.PACKAGE_BUILD_LOGS
         )
+        self.collection_lookup = f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
         self.manager = DebianPackageBuildLogsManager(collection=self.collection)
 
     def test_do_add_bare_data_no_data(self) -> None:
@@ -535,7 +536,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "lookup__same_work_request": subordinate_lookup,
                     }
                 ),
@@ -546,6 +547,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
                     artifact=build_logs[0],
                 )
@@ -615,7 +617,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "lookup__same_work_request": subordinate_lookup,
                     }
                 ),
@@ -626,6 +628,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                     artifact=build_log,
                 )

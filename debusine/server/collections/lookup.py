@@ -32,6 +32,7 @@ from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
     LookupSingle,
+    build_lookup_string_segments,
     parse_lookup_string_segments,
 )
 
@@ -52,6 +53,7 @@ class LookupResult:
     """
 
     result_type: CollectionItem.Types
+    parent_collection_lookup: LookupSingle | None = None
     collection_item: CollectionItem | None = None
     artifact: Artifact | None = None
     collection: Collection | None = None
@@ -65,6 +67,7 @@ class LookupResultBare(LookupResult):
     """
 
     result_type: Literal[CollectionItem.Types.BARE]
+    parent_collection_lookup: LookupSingle
     collection_item: CollectionItem
 
 
@@ -90,12 +93,49 @@ class LookupResultCollection(LookupResult):
     collection: Collection
 
 
+def _normalize_lookup_segments(
+    lookup: LookupSingle,
+    default_category: CollectionCategory | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
+) -> list[str]:
+    """Normalize a single lookup into a list of segments."""
+    if isinstance(lookup, int):
+        if expect_type in (
+            LookupChildType.ARTIFACT,
+            LookupChildType.ARTIFACT_OR_PROMISE,
+        ):
+            lookup = f"{lookup}@artifacts"
+        elif expect_type == LookupChildType.COLLECTION:
+            lookup = f"{lookup}@collections"
+        else:
+            raise LookupError(
+                "Integer lookups only work in contexts that expect an "
+                "artifact or a collection"
+            )
+
+    if not lookup:
+        raise LookupError("Empty lookup")
+
+    segments = parse_lookup_string_segments(lookup)
+
+    first_segment = segments[0]
+    if "@" not in first_segment:
+        if default_category is not None:
+            first_segment = f"{first_segment}@{default_category}"
+        else:
+            raise LookupError(
+                f"{first_segment!r} does not specify a category and the "
+                f"context does not supply a default"
+            )
+
+    return [first_segment, *segments[1:]]
+
+
 def _lookup_single_first(
     lookup: str,
     workspace: Workspace,
     *,
     user: User | AnonymousUser,
-    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
 ) -> LookupResult:
     """
@@ -136,16 +176,10 @@ def _lookup_single_first(
                     )
                 name = f"workflow-{workflow_root.id}"
                 category = str(CollectionCategory.WORKFLOW_INTERNAL)
-            elif "@" in lookup:
-                name, category = lookup.rsplit("@", 1)
-            elif default_category is not None:
-                name = lookup
-                category = default_category
             else:
-                raise LookupError(
-                    f"{lookup!r} does not specify a category and the context "
-                    f"does not supply a default"
-                )
+                # Ensured by lookup_single.
+                assert "@" in lookup
+                name, category = lookup.rsplit("@", 1)
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
                 collection=workspace.get_collection(
@@ -221,38 +255,19 @@ def lookup_single(
     :raises KeyError: if the lookup does not resolve to an item.
     :raises LookupError: if the lookup is invalid in some way.
     """
-    if isinstance(lookup, int):
-        if expect_type in (
-            LookupChildType.ARTIFACT,
-            LookupChildType.ARTIFACT_OR_PROMISE,
-        ):
-            lookup = f"{lookup}@artifacts"
-        elif expect_type == LookupChildType.COLLECTION:
-            lookup = f"{lookup}@collections"
-        else:
-            raise LookupError(
-                "Integer lookups only work in contexts that expect an "
-                "artifact or a collection"
-            )
-
-    if not lookup:
-        raise LookupError("Empty lookup")
-
-    segments = parse_lookup_string_segments(lookup)
+    segments = _normalize_lookup_segments(
+        lookup, default_category=default_category, expect_type=expect_type
+    )
 
     # Look up the first segment as a collection by name and category.
     result = _lookup_single_first(
-        segments[0],
-        workspace,
-        user=user,
-        default_category=default_category,
-        workflow_root=workflow_root,
+        segments[0], workspace, user=user, workflow_root=workflow_root
     )
     container: Collection | None = None
 
     # Resolve each subsequent segment by calling `lookup`.
     for i, segment in enumerate(segments[1:], start=1):
-        container_name = "/".join(segments[:i])
+        container_name = build_lookup_string_segments(*segments[:i])
         if result.result_type != CollectionItem.Types.COLLECTION:
             raise LookupError(
                 f"{container_name!r} is of type"
@@ -268,6 +283,7 @@ def lookup_single(
             raise KeyError(f"{container_name!r} has no item {segment!r}")
         result = LookupResult(
             result_type=CollectionItem.Types(item.child_type),
+            parent_collection_lookup=container_name,
             collection_item=item,
             artifact=item.artifact,
             collection=item.collection,
@@ -326,6 +342,15 @@ def _lookup_dict(
             f"Only lookups for type {expect_type.name.lower()!r} are allowed "
             f"here"
         )
+
+    parent_collection_segments = _normalize_lookup_segments(
+        lookup.collection,
+        default_category=default_category,
+        expect_type=LookupChildType.COLLECTION,
+    )
+    parent_collection_lookup = build_lookup_string_segments(
+        *parent_collection_segments
+    )
 
     # Find the containing collection.
     collection = lookup_single(
@@ -388,6 +413,7 @@ def _lookup_dict(
     return [
         LookupResult(
             result_type=CollectionItem.Types(item.child_type),
+            parent_collection_lookup=parent_collection_lookup,
             collection_item=item,
             artifact=item.artifact,
             collection=item.collection,
@@ -505,11 +531,14 @@ def reconstruct_lookup(
     Otherwise, it will resolve to the same artifact or collection, providing
     that it still exists.
     """
-    if (item := result.collection_item) is not None:
-        collection_lookup = _reconstruct_collection_lookup(
-            item.parent_collection_id, workflow_root=workflow_root
+    if (
+        result.parent_collection_lookup is not None
+        and result.collection_item is not None
+    ):
+        return (
+            f"{result.parent_collection_lookup}/"
+            f"name:{result.collection_item.name}"
         )
-        return f"{collection_lookup}/name:{item.name}"
     elif result.artifact is not None:
         return f"{result.artifact.id}@artifacts"
     else:

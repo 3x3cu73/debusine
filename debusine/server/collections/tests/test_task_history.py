@@ -43,6 +43,7 @@ class TaskHistoryManagerTests(TestCase):
     scenario = scenarios.DefaultContext()
     workflow: WorkRequest
     collection: Collection
+    collection_lookup: str
     manager: TaskHistoryManager
 
     @classmethod
@@ -53,6 +54,7 @@ class TaskHistoryManagerTests(TestCase):
         cls.collection = cls.scenario.workspace.get_singleton_collection(
             user=cls.scenario.user, category=CollectionCategory.TASK_HISTORY
         )
+        cls.collection_lookup = f"_@{CollectionCategory.TASK_HISTORY}"
         cls.manager = TaskHistoryManager(collection=cls.collection)
 
     def create_historical_task_run(
@@ -651,7 +653,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_work_request": subordinate_lookup,
                     }
@@ -663,6 +665,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
                 )
             ],
@@ -715,7 +718,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_work_request": subordinate_lookup,
                     }
@@ -726,7 +729,9 @@ class TaskHistoryManagerTests(TestCase):
             ),
             [
                 LookupResult(
-                    result_type=CollectionItem.Types.BARE, collection_item=item
+                    result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
+                    collection_item=item,
                 )
                 for item in items[:2]
             ],
@@ -766,7 +771,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_workflow": subordinate_lookup,
                     }
@@ -778,6 +783,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                 )
                 for item in items[:2]
@@ -827,7 +833,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_workflow": subordinate_lookup,
                     }
@@ -839,6 +845,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                 )
                 for item in items[:4]
