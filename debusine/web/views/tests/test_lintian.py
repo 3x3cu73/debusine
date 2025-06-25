@@ -90,6 +90,7 @@ class LintianViewTests(TestCase):
         cls.package_binary_file_2 = "libhello_2.10-3.deb"
 
         summary_binary_package = DebianLintian(
+            architecture="all",
             summary=DebianLintianSummary(
                 package_filename={
                     "hello": cls.package_binary_file_1,
@@ -100,7 +101,7 @@ class LintianViewTests(TestCase):
                 lintian_version="2.116.3",
                 distribution="debian/bookworm",
                 tags_count_by_severity={},
-            )
+            ),
         ).dict()
 
         cls.binary_artifact, _ = cls.playground.create_artifact(
@@ -114,6 +115,7 @@ class LintianViewTests(TestCase):
         cls.binary_artifact.save()
 
         summary_source_package = DebianLintian(
+            architecture="source",
             summary=DebianLintianSummary(
                 package_filename={
                     "hello": cls.package_source_file,
@@ -123,7 +125,7 @@ class LintianViewTests(TestCase):
                 lintian_version="2.116.3",
                 distribution="debian/bookworm",
                 tags_count_by_severity={},
-            )
+            ),
         ).dict()
 
         cls.source_artifact, _ = cls.playground.create_artifact(

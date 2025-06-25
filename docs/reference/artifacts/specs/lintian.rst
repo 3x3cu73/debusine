@@ -13,6 +13,11 @@ Category ``debian:lintian``
 
 * Data:
 
+  * ``architecture``: ``source`` for a source package analysis, ``all`` for
+    a binary-all analysis, or the architecture of the relevant binary
+    package artifacts for a binary-any analysis (the task analyzes all its
+    artifacts together, but then creates a separate ``debian:lintian``
+    artifact for each architecture)
   * ``summary``: a duplicate of the ``summary`` key in ``analysis.json``
 
 * ``analysis.json`` structure:
