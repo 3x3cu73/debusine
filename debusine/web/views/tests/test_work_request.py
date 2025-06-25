@@ -513,6 +513,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             create_files=True,
             category=LintianArtifact._category,
             data={
+                "architecture": "source",
                 "summary": {
                     "package_filename": {"hello": "hello.dsc"},
                     "tags_count_by_severity": {},

@@ -623,10 +623,13 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
         cls,
         analysis: Path,
         lintian_output: Path,
+        architecture: str,
         summary: data_models.DebianLintianSummary,
     ) -> Self:
         """Return a LintianArtifact with the files set."""
-        data = data_models.DebianLintian(summary=summary)
+        data = data_models.DebianLintian(
+            architecture=architecture, summary=summary
+        )
 
         artifact = cls(category=cls._category, data=data)
 

@@ -646,6 +646,10 @@ class DebianLintianSummary(BaseArtifactDataModel):
 class DebianLintian(ArtifactData):
     """Data for debian:lintian artifacts."""
 
+    # TODO: Once old artifacts created without it have expired, this should
+    # become required.  (It isn't possible to set it in a data migration in
+    # all cases.)
+    architecture: str | None = None
     summary: DebianLintianSummary
 
     def get_label(self) -> str:

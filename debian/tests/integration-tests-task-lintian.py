@@ -15,6 +15,7 @@ Test Lintian task.
 """
 
 import logging
+import subprocess
 import textwrap
 import unittest
 
@@ -57,6 +58,10 @@ class IntegrationTaskLintianTests(
             f"are run",
         )
 
+        self.architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
+
     def test_lintian_input_source_artifact(self) -> None:
         """Create lintian job: input is "hello" source package."""
         with self.apt_indexes("bookworm") as apt_path:
@@ -89,19 +94,22 @@ class IntegrationTaskLintianTests(
             "show-work-request", work_request_id
         )
 
-        debian_lintian_artifacts = 0
+        debian_lintian_artifacts: list[str] = []
 
         for artifact in show_work_request["artifacts"]:
             if artifact["category"] == ArtifactCategory.LINTIAN:
-                debian_lintian_artifacts += 1
+                debian_lintian_artifacts.append(
+                    artifact["data"]["architecture"]
+                )
 
                 # Expected analysis.json and lintian.txt
                 self.assertCountEqual(
                     artifact["files"].keys(), ["analysis.json", "lintian.txt"]
                 )
 
-        # 3 artifacts: for source, binary_any, binary_all
-        self.assertEqual(debian_lintian_artifacts, 3)
+        self.assertCountEqual(
+            debian_lintian_artifacts, ["source", self.architecture]
+        )
 
 
 if __name__ == '__main__':

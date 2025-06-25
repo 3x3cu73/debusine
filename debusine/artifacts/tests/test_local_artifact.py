@@ -964,12 +964,18 @@ class LintianTests(TestCase):
         )
 
         package = LintianArtifact.create(
-            lintian_output=output, analysis=analysis, summary=self.summary
+            lintian_output=output,
+            analysis=analysis,
+            architecture="i386",
+            summary=self.summary,
         )
 
         self.assertEqual(package._category, LintianArtifact._category)
         self.assertEqual(
-            package.data, data_models.DebianLintian(summary=self.summary)
+            package.data,
+            data_models.DebianLintian(
+                architecture="i386", summary=self.summary
+            ),
         )
         self.assertEqual(
             package.files,
@@ -1023,7 +1029,10 @@ class LintianTests(TestCase):
             suffix=".json", contents=self.analysis_content
         )
         artifact = LintianArtifact.create(
-            lintian_output=output, analysis=analysis, summary=self.summary
+            lintian_output=output,
+            analysis=analysis,
+            architecture="source",
+            summary=self.summary,
         )
 
         # This is to verify that serialize_local_artifact() is not returning

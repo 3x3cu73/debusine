@@ -522,6 +522,7 @@ class DebianLintianTest(TestCase):
 
         def make_lintian(**kwargs: str) -> data_models.DebianLintian:
             return data_models.DebianLintian(
+                architecture="amd64",
                 summary=data_models.DebianLintianSummary(
                     tags_count_by_severity={},
                     package_filename=kwargs,
@@ -529,7 +530,7 @@ class DebianLintianTest(TestCase):
                     overridden_tags_found=[],
                     lintian_version="1.0",
                     distribution="bookworm",
-                )
+                ),
             )
 
         self.assertEqual(make_lintian().get_label(), "lintian (empty)")

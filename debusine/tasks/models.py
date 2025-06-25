@@ -12,7 +12,7 @@
 import re
 from collections.abc import Iterator
 from datetime import datetime
-from enum import Enum, StrEnum, auto
+from enum import StrEnum
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypeAlias, Union
@@ -55,14 +55,6 @@ class AutopkgtestNeedsInternet(StrEnum):
     RUN = "run"
     TRY = "try"
     SKIP = "skip"
-
-
-class LintianPackageType(Enum):
-    """Possible package types."""
-
-    SOURCE = auto()
-    BINARY_ALL = auto()
-    BINARY_ANY = auto()
 
 
 class LintianFailOnSeverity(StrEnum):

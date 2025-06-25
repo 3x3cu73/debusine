@@ -164,6 +164,7 @@ class LintianWorkflowTests(TestCase):
             self.playground.create_artifact(
                 category=ArtifactCategory.LINTIAN,
                 data=DebianLintian(
+                    architecture=architecture,
                     summary=DebianLintianSummary(
                         tags_count_by_severity={},
                         package_filename={},
@@ -171,7 +172,7 @@ class LintianWorkflowTests(TestCase):
                         overridden_tags_found=[],
                         lintian_version=lintian_version,
                         distribution="debian:sid",
-                    )
+                    ),
                 ),
             )[0],
             user=self.playground.get_default_user(),
