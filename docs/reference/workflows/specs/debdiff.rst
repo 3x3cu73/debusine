@@ -37,6 +37,15 @@ in the ``original`` collection with a compatible architecture.
   * ``extra_flags`` (optional): a list of command-line flags to be passed
     to each scheduled DebDiff task (see :ref:`task-debdiff` for details)
 
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for source packages or binary
+    packages with ``Architecture: all``.
+
+  * ``vendor`` (string, required): the distribution vendor, used to build
+    ``environment`` for :ref:`task-debdiff`
+  * ``codename`` (string, required): the distribution codename, used to build
+    ``environment`` for part of :ref:`task-debdiff`
+
 The workflow computes dynamic metadata as:
 
   * ``subject``: package name of ``source_artifact``.

@@ -64,7 +64,7 @@ class DebianPipelineWorkflow(
                     user=self.work_request.created_by,
                     workflow_root=self.work_request.get_workflow_root(),
                     expect_type=LookupChildType.COLLECTION,
-                ).collection
+                )
             except LookupError as e:
                 raise WorkflowValidationError(str(e)) from e
 
