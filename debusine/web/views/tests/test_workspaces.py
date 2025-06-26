@@ -221,7 +221,12 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             workflow_templates.tbody.tr[0].td[0].a.attrib["href"],
             template.get_absolute_url(),
         )
-        self.assertEqual(workflow_templates.tbody.tr[0].td[1], "noop")
+        self.assertEqual(workflow_templates.tbody.tr[0].td[1].a, "noop")
+        self.assertEqual(
+            workflow_templates.tbody.tr[0].td[1].a.attrib["href"],
+            "https://freexian-team.pages.debian.net/debusine/"
+            "reference/workflows/specs/noop.html",
+        )
 
     def test_detail_workflowtemplate_links(self) -> None:
         """Test links to workflow tables."""
