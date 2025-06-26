@@ -142,8 +142,8 @@ in the :collection:`debian:suite` collection.
    we will likely compare based on the source version documented in the
    per-item data.
 
-   Filed https://salsa.debian.org/freexian-team/debusine/-/issues/805 to
-   think about introducing a proper artifact at some point.
+   Filed :issue:`805` to think about introducing a proper artifact at some
+   point.
 
 Specification for ``blhc``
 --------------------------

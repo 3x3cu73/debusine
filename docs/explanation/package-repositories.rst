@@ -113,9 +113,8 @@ time.
 
 .. todo::
 
-    Once we've defined how `repository signing
-    <https://salsa.debian.org/freexian-team/debusine/-/issues/756>`__ works,
-    we should also publish each repository's public keys in some standard
+    Once we've defined how :issue:`repository signing <756>` works, we
+    should also publish each repository's public keys in some standard
     location.
 
 Authentication and authorization

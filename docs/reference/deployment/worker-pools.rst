@@ -30,10 +30,8 @@ Pydantic):
 * ``architectures`` (array of strings): the task architectures supported by
   workers in this pool
 
-* ``tags`` (array of strings): the `worker tags
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/326>`__
-  supported by workers in this pool (note that worker tags are not fully
-  implemented yet)
+* ``tags`` (array of strings): the :issue:`worker tags <326>` supported by
+  workers in this pool (note that worker tags are not fully implemented yet)
 
 * ``specifications`` (JSON): public information indicating the type of
   instances to create, in a provider-dependent format (see below)

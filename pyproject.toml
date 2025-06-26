@@ -300,7 +300,7 @@ ignore_names = [
 directory = "newsfragments"
 filename = "docs/reference/release-history.rst"
 template = "newsfragments/release-history-template.rst"
-issue_format = "`#{issue} <https://salsa.debian.org/freexian-team/debusine/-/issues/{issue}>`__"
+issue_format = ":issue:`{issue}`"
 underlines = ["-", "~", "^"]
 wrap = true
 

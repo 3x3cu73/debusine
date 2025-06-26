@@ -233,7 +233,6 @@ the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
 
 .. todo::
 
-    The pipeline should also include the ability to schedule a `debdiff
-    against a baseline suite
-    <https://salsa.debian.org/freexian-team/debusine/-/issues/398>`_ (either
-    directly or in a sub-workflow).
+    The pipeline should also include the ability to schedule a
+    :issue:`debdiff against a baseline suite <398>` (either directly or in a
+    sub-workflow).
