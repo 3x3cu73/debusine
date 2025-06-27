@@ -3435,7 +3435,7 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                     "task-config-pull",
                     "--workdir",
                     self.workdir.as_posix(),
-                    "workspace",
+                    "--workspace=workspace",
                 ]
             )
             cli.execute()
@@ -3453,7 +3453,7 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                     "task-config-pull",
                     "--workdir",
                     self.workdir.as_posix(),
-                    "workspace",
+                    "--workspace=workspace",
                     "collection",
                 ]
             )
@@ -3488,7 +3488,12 @@ class CliTaskConfigPullPushTests(BaseCliTests):
         server_repo.add(self.template)
         self.mock_fetch(repo=server_repo)
         cli = self.create_cli(
-            ["task-config-pull", "System", "--workdir", self.workdir.as_posix()]
+            [
+                "task-config-pull",
+                "--workspace=System",
+                "--workdir",
+                self.workdir.as_posix(),
+            ]
         )
         with self.assertLogs("debusine.client.tests") as log:
             stderr, stdout = self.capture_output(cli.execute)

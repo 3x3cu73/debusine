@@ -424,9 +424,8 @@ class Cli:
             " or update a local checkout",
         )
         task_config_pull.add_argument(
-            "workspace",
+            "--workspace",
             type=str,
-            nargs="?",
             help="workspace name"
             " (not needed to refresh an existing checkout)",
         )
