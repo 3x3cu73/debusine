@@ -291,7 +291,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         for cur_root, dirs, files in os.walk(root):
 
             for name in files:
-                if not name.endswith((".yml", ".yaml")):
+                if not name.endswith(".yaml"):
                     continue
                 path = Path(os.path.join(cur_root, name))
                 relpath = path.relative_to(root)
@@ -356,7 +356,7 @@ class GitTaskConfigurationRepository(LocalTaskConfigurationRepository):
         for line in res.stdout.splitlines():
             if line.endswith("/"):
                 return True
-            elif line.endswith((".yaml", ".yml")):
+            elif line.endswith(".yaml"):
                 return True
             elif line[3:] == "MANIFEST":
                 return True

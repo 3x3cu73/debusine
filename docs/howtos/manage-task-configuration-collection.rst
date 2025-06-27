@@ -47,8 +47,8 @@ Git and non-git
 
 If the local checkout is in git:
 
-* Push and pull refuse to work if there are uncommitted changes to ``.yaml`` or
-  ``.yml`` files.
+* Push and pull refuse to work if there are uncommitted changes to ``.yaml``
+  files.
 * If an entry has been deleted on the server, it will also be deleted locally.
 * Push will refuse to work if the server contents were pushed from git, and
   their commit hash is not an ancestor of the local git commit
