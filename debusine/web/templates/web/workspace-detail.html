@@ -56,11 +56,14 @@
                     </thead>
                     <tbody>
                         {% for t in workflow_templates %}
+                            {% ui t as t_ui %}
                             <tr>
                                 <td>
                                     <a href="{{ t.get_absolute_url }}">{{ t.name }}</a>
                                 </td>
-                                <td>{{ t.task_name }}</td>
+                                <td>
+                                    <a href="{{ t_ui.get_help_url }}">{{ t.task_name }}</a>
+                                </td>
                                 <td>
                                     <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?filter-statuses=running__any&amp;filter-workflow_templates={{ t.name }}">{{ t.running_workflows }}</a>
                                 </td>

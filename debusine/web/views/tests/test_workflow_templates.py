@@ -64,6 +64,12 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             f"(type {self.template.task_name}, "
             f"priority {self.template.priority})",
         )
+        self.assertEqual(div.div.a, self.template.task_name)
+        self.assertEqual(
+            div.div.a.attrib["href"],
+            f"https://freexian-team.pages.debian.net/debusine/"
+            f"reference/workflows/specs/{self.template.task_name}.html",
+        )
 
     def test_namespaced_by_workspace(self) -> None:
         # Create another workflow template with the same name, in a

@@ -11,12 +11,27 @@
 
 from functools import cached_property
 
-from debusine.db.models import WorkRequest, work_requests
+from debusine.db.models import WorkRequest, WorkflowTemplate, work_requests
+from debusine.web.helps import DOCS_BASE_URL
 from debusine.web.views.ui.base import UI
 
 
+class WorkflowTemplateUIHelper(UI[WorkflowTemplate]):
+    """UI helpers for WorkflowTemplate instances."""
+
+    def get_help_url(self) -> str:
+        """Return a URL to the appropriate workflow documentation."""
+        # We could avoid hardcoding this URL structure by using Sphinx to
+        # fetch and parse the intersphinx inventory.  However, Sphinx seems
+        # like too heavy a dependency to pull in just for this.
+        return (
+            f"{DOCS_BASE_URL}/reference/workflows/specs/"
+            f"{self.instance.task_name.replace('_', '-')}.html"
+        )
+
+
 class WorkRequestUIHelper(UI[WorkRequest]):
-    """UI helpers work WorkRequest instances."""
+    """UI helpers for WorkRequest instances."""
 
     @cached_property
     def workflow_flattened(self) -> list[WorkRequest]:
