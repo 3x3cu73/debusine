@@ -79,8 +79,8 @@ that do not match those requirements. Typically small workers are not able
 to build some heavy packages. Or some packages require a GPU for their
 tests.
 
-The current plan to address this is to implement a `tag-based
-approach <https://salsa.debian.org/freexian-team/debusine/-/issues/326>`__.
+The current plan to address this is to implement a :issue:`tag-based
+approach <326>`.
 
 To complement this, we need some way to define some specific requirements
 while submitting the worker tasks. The proposal is to add a new

@@ -33,4 +33,4 @@ Category ``debian:autopkgtest``
 
 * Relationships:
 
-  * None currently (see `#806 <https://salsa.debian.org/freexian-team/debusine/-/issues/806>`_).
+  * None currently (see :issue:`806`).

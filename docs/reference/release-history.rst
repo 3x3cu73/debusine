@@ -17,11 +17,9 @@ Server
 Bug Fixes
 ^^^^^^^^^
 
-- Set ``Vary: Cookie, Token`` on all HTTP responses. (`#761
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/761>`__)
+- Set ``Vary: Cookie, Token`` on all HTTP responses. (:issue:`761`)
 - Return multiple lookup results in a predictable order, to make it easier for
-  workflows to be idempotent. (`#796
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/796>`__)
+  workflows to be idempotent. (:issue:`796`)
 - Fix regression in ``update_workflows`` Celery task.
 
 
@@ -31,10 +29,8 @@ Web UI
 Features
 ^^^^^^^^
 
-- Add a :artifact:`debdiff <debian:debdiff>` artifact view. (`#714
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/714>`__)
-- Added list and detail views for WorkerPool. (`#733
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
+- Add a :artifact:`debdiff <debian:debdiff>` artifact view. (:issue:`714`)
+- Added list and detail views for WorkerPool. (:issue:`733`)
 - Add number of files in the "Files" tab of the artifact view.
 - Redesigned table sorting and header rendering.
 
@@ -42,23 +38,19 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Redesigned table filtering. (`#475
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/475>`__)
+- Redesigned table filtering. (:issue:`475`)
 - Search collection page: fix "str failed to render" error in table headers.
-  (`#799 <https://salsa.debian.org/freexian-team/debusine/-/issues/799>`__)
+  (:issue:`799`)
 - :ref:`Autopkgtest <task-autopkgtest>`: Render extra repositories as deb822
-  sources. (`#828
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/828>`__)
-- Change the default tab in the artifact view to "Files". (`#848
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/848>`__)
+  sources. (:issue:`828`)
+- Change the default tab in the artifact view to "Files". (:issue:`848`)
 - :ref:`Autopkgtest <task-autopkgtest>`: Fix the "Distribution" field.
 
 
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#420 <https://salsa.debian.org/freexian-team/debusine/-/issues/420>`__,
-  `#814 <https://salsa.debian.org/freexian-team/debusine/-/issues/814>`__
+- :issue:`420`, :issue:`814`
 
 
 Client
@@ -67,17 +59,16 @@ Client
 Features
 ^^^^^^^^
 
-- ``debusine setup``: Manage the default server setting. (`#780
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/780>`__)
+- ``debusine setup``: Manage the default server setting. (:issue:`780`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Wrap Debusine errors so that they're shown cleanly by ``dput-ng``. (`#827
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/827>`__)
-- Improve logging while uploading individual files to artifacts. (`#839
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/839>`__)
+- Wrap Debusine errors so that they're shown cleanly by ``dput-ng``.
+  (:issue:`827`)
+- Improve logging while uploading individual files to artifacts.
+  (:issue:`839`)
 - Fix handling of responses without ``Content-Type``.
 
 
@@ -90,8 +81,8 @@ Features
 - Allow overriding the ``environment`` in the :ref:`piuparts workflow
   <workflow-piuparts>`.
   Allow overriding the ``piuparts_environment`` in the :ref:`qa <workflow-qa>`
-  and :ref:`debian-pipeline <workflow-debian-pipeline>` workflows. (`#638
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/638>`__)
+  and :ref:`debian-pipeline <workflow-debian-pipeline>` workflows.
+  (:issue:`638`)
 
 
 Bug Fixes
@@ -100,8 +91,7 @@ Bug Fixes
 - In :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
   <workflow-piuparts>` and :ref:`sbuild <workflow-sbuild>` workflows, extend
   children's ``extra_repositories`` with overlay repositories (e.g.
-  ``experimental``) if ``codename`` is a known overlay. (`#780
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/780>`__)
+  ``experimental``) if ``codename`` is a known overlay. (:issue:`780`)
 - :ref:`make_signed_source <workflow-make-signed-source>`: Disambiguate
   handling of multiple signing templates for a single architecture.
 
@@ -110,11 +100,9 @@ Bug Fixes
   :artifact:`debian:source-package`.
 
   :ref:`debian_pipeline <workflow-debian-pipeline>`: Upload signed source
-  packages and their binaries if necessary. (`#796
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/796>`__)
+  packages and their binaries if necessary. (:issue:`796`)
 - :ref:`sbuild <workflow-sbuild>`: Improve workflow orchestration error when
-  no environments were found.  (`#830
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/830>`__)
+  no environments were found.  (:issue:`830`)
 
 
 Tasks
@@ -124,16 +112,13 @@ Bug Fixes
 ^^^^^^^^^
 
 - :ref:`lintian <task-lintian>`: Use ``lintian --print-version`` to extract
-  the version. (`#609
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/609>`__)
+  the version. (:issue:`609`)
 - Fix a variety of bugs in :ref:`task-simplesystemimagebuild` image builds,
   that broke use with the ``incus-vm`` and ``qemu`` executors.
   Only require the ``python3-minimal`` package to be installed for the ``qemu``
-  executor. (`#664
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/664>`__)
+  executor. (:issue:`664`)
 - :ref:`DebDiff <task-debdiff>`: Install ``diffstat`` package, to make the
-  ``--diffstat`` flag work. (`#748
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/748>`__)
+  ``--diffstat`` flag work. (:issue:`748`)
 - :ref:`DebDiff <task-debdiff>`: Create ``relates-to`` relations to binary
   artifacts.
 
@@ -145,8 +130,7 @@ Bug Fixes
 ^^^^^^^^^
 
 - Incus LXC instances now wait for ``systemd-networkd`` to declare the network
-  online, before running autopkgtests. (`#812
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/812>`__)
+  online, before running autopkgtests. (:issue:`812`)
 
 
 General
@@ -155,10 +139,8 @@ General
 Documentation
 ^^^^^^^^^^^^^
 
-- Add new project management practices page. (`#784
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/784>`__)
-- Update playground setup advice. (`#797
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/797>`__)
+- Add new project management practices page. (:issue:`784`)
+- Update playground setup advice. (:issue:`797`)
 - Update the introduction with more recent content.
 
 
@@ -174,32 +156,27 @@ Features
 ^^^^^^^^
 
 - Delete artifacts that were created more than a day ago and are still
-  incomplete. (`#667
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
+  incomplete. (:issue:`667`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Don't create a workflow if its input validation fails. (`#432
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/432>`__)
+- Don't create a workflow if its input validation fails. (:issue:`432`)
 - Only retry work requests up to three times in a row due to worker failures.
-  (`#477 <https://salsa.debian.org/freexian-team/debusine/-/issues/477>`__)
+  (:issue:`477`)
 - Rename ``debusine-server-artifacts-cleanup.{service,timer}`` to
   ``debusine-server-delete-expired.{service,timer}``, to better reflect the
-  function of those units. (`#636
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/636>`__)
+  function of those units. (:issue:`636`)
 - :ref:`APTMirror <task-apt-mirror>`: Ensure that only one mirroring task for a
-  given collection runs at once. (`#694
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/694>`__)
+  given collection runs at once. (:issue:`694`)
 - Don't set the Celery worker's concurrency to 1 in the database when starting
-  the scheduler or provisioner service. (`#751
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/751>`__)
-- Record errors from server tasks in ``WorkRequest.output_data``. (`#785
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/785>`__)
+  the scheduler or provisioner service. (:issue:`751`)
+- Record errors from server tasks in ``WorkRequest.output_data``.
+  (:issue:`785`)
 - Optimize computing the runtime status of large workflows.
-  Batch expensive workflow updates and defer them to a Celery task. (`#786
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/786>`__)
+  Batch expensive workflow updates and defer them to a Celery task.
+  (:issue:`786`)
 
 
 Documentation
@@ -220,36 +197,31 @@ Incompatible Changes
   becomes ``…/<artifact_id>/raw/<path>``.
 
 ``<scope>/<workspace>/artifact/<artifact_id>/file/<file_in_artifact_id>/<path>``
-  becomes ``…/<artifact_id>/file/<path>``. (`#621
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+  becomes ``…/<artifact_id>/file/<path>``. (:issue:`621`)
 
 
 Features
 ^^^^^^^^
 
 - Better usability for the token generation UI: copy token to clipboard, show a
-  config snippet with the token. (`#421
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/421>`__)
+  config snippet with the token. (:issue:`421`)
 - Downloading an artifact without the archive= query parameter autodetects the
   file type.
 
   This means that a download will by default produce a tarball only if the
   artifact contains more than one file. One can explicitly add
-  ``?archive=tar.gz`` to force always returning a tarball. (`#621
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
-- Add view raw and download buttons to all file display widgets. (`#621
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/621>`__)
+  ``?archive=tar.gz`` to force always returning a tarball. (:issue:`621`)
+- Add view raw and download buttons to all file display widgets.
+  (:issue:`621`)
 - Add an indication to ``/-/status/workers/`` showing each worker's pool.
   Exclude inactive pool workers from ``/-/status/workers/``.
-  Add worker details page. (`#733
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/733>`__)
+  Add worker details page. (:issue:`733`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Work requests now show validation/configuration errors. (`#651
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+- Work requests now show validation/configuration errors. (:issue:`651`)
 
 
 Client
@@ -274,8 +246,8 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Fix file uploads if ``api-url`` is configured with a trailing slash. (`#793
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/793>`__)
+- Fix file uploads if ``api-url`` is configured with a trailing slash.
+  (:issue:`793`)
 
 
 Workflows
@@ -284,20 +256,17 @@ Workflows
 Features
 ^^^^^^^^
 
-- Restrict starting workflows to workspace contributors. (`#625
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/625>`__)
+- Restrict starting workflows to workspace contributors. (:issue:`625`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Record errors from ``Workflow.ensure_dynamic_data``. (`#589
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/589>`__)
+- Record errors from ``Workflow.ensure_dynamic_data``. (:issue:`589`)
 - Record orchestrator errors in ``WorkRequest.output_data``.
   :ref:`reverse_dependencies_autopkgtest
   <workflow-reverse-dependencies-autopkgtest>`: Validate ``suite_collection``
-  parameter. (`#651
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/651>`__)
+  parameter. (:issue:`651`)
 - Use ``|`` instead of ``/`` as a collection item prefix separator in
   workflows, since ``/`` is used to separate lookup string segments.
   :ref:`reverse_dependencies_autopkgtest
@@ -313,16 +282,14 @@ Features
 
 - :ref:`MergeUploads <task-merge-uploads>`: Reimplement ``mergechanges`` in
   Python, for efficiency and to avoid problems with buggy versions of ``mawk``
-  in some old Debian releases. (`#512
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/512>`__)
+  in some old Debian releases. (:issue:`512`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
 - :ref:`ExtractForSigning <task-extract-for-signing>`: Tolerate overlap between
-  template and binary artifacts. (`#763
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
+  template and binary artifacts. (:issue:`763`)
 
 
 Signing
@@ -331,8 +298,7 @@ Signing
 Documentation
 ^^^^^^^^^^^^^
 
-- Document how to find generated signing keys. (`#771
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/771>`__)
+- Document how to find generated signing keys. (:issue:`771`)
 
 
 General
@@ -341,14 +307,13 @@ General
 Documentation
 ^^^^^^^^^^^^^
 
-- Rework :ref:`tutorial-getting-started` to create a workflow. (`#764
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/764>`__)
+- Rework :ref:`tutorial-getting-started` to create a workflow. (:issue:`764`)
 
 
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#743 <https://salsa.debian.org/freexian-team/debusine/-/issues/743>`__
+- :issue:`743`
 
 
 .. _release-0.10.0:
@@ -374,25 +339,22 @@ Features
 ^^^^^^^^
 
 - Store worker pool statistics on task completion and worker shutdown.
-  Implement provisioning of pool workers. (`#721
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/721>`__)
+  Implement provisioning of pool workers. (:issue:`721`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Retry any running work requests when terminating pool workers. (`#731
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/731>`__)
+- Retry any running work requests when terminating pool workers.
+  (:issue:`731`)
 - Limit status views of running external tasks (``/api/1.0/service-status/``
-  and ``/-/status/queue/``) to worker tasks. (`#750
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/750>`__)
+  and ``/-/status/queue/``) to worker tasks. (:issue:`750`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
-- Document cloud worker pools and storage. (`#735
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/735>`__)
+- Document cloud worker pools and storage. (:issue:`735`)
 
 
 Web UI
@@ -401,8 +363,7 @@ Web UI
 Features
 ^^^^^^^^
 
-- Add an audit log for group-related changes. (`#734
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/734>`__)
+- Add an audit log for group-related changes. (:issue:`734`)
 
 
 Bug Fixes
@@ -417,17 +378,16 @@ Client
 Features
 ^^^^^^^^
 
-- Add ``debusine setup`` for editing server configuration interactively. (`#711
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/711>`__)
-- Add ``dput-ng`` integration. (`#713
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/713>`__)
+- Add ``debusine setup`` for editing server configuration interactively.
+  (:issue:`711`)
+- Add ``dput-ng`` integration. (:issue:`713`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
 - ``debusine provide-signature``: Always pass ``--re-sign`` to ``debsign``.
-  (`#713 <https://salsa.debian.org/freexian-team/debusine/-/issues/713>`__)
+  (:issue:`713`)
 
 
 Workflows
@@ -445,12 +405,10 @@ Bug Fixes
 
 - :ref:`make_signed_source <workflow-make-signed-source>`: Pass unsigned binary
   artifacts to :ref:`sbuild <workflow-sbuild>` sub-workflow via
-  ``input.extra_binary_artifacts``. (`#727
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
+  ``input.extra_binary_artifacts``. (:issue:`727`)
 - :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`lintian <workflow-lintian>`:
   Handle :artifact:`debian:upload` source artifacts without original
-  upstream source. (`#744
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/744>`__)
+  upstream source. (:issue:`744`)
 
 
 Documentation
@@ -458,8 +416,7 @@ Documentation
 
 - :ref:`make_signed_source <workflow-make-signed-source>`: No longer document
   :artifact:`debian:binary-packages` artifacts as being accepted in
-  ``binary_artifacts``; they never worked. (`#747
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
+  ``binary_artifacts``; they never worked. (:issue:`747`)
 
 
 Tasks
@@ -469,8 +426,7 @@ Features
 ^^^^^^^^
 
 - :ref:`Sbuild <task-sbuild>`: Accept :artifact:`debian:upload` artifacts in
-  ``input.extra_binary_artifacts``. (`#727
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/727>`__)
+  ``input.extra_binary_artifacts``. (:issue:`727`)
 
 
 Bug Fixes
@@ -479,10 +435,8 @@ Bug Fixes
 - :ref:`ExtractForSigning <task-extract-for-signing>`: If given
   :artifact:`debian:upload` artifacts in ``binary_artifacts``, follow
   ``extends`` relationships to find the underlying
-  :artifact:`debian:binary-package` artifacts. (`#747
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/747>`__)
-- Handle errors while fetching task input more gracefully. (`#763
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/763>`__)
+  :artifact:`debian:binary-package` artifacts. (:issue:`747`)
+- Handle errors while fetching task input more gracefully. (:issue:`763`)
 
 
 .. _release-0.9.1:
@@ -497,49 +451,39 @@ Features
 ^^^^^^^^
 
 - Automatically add task runs to the appropriate
-  :collection:`debusine:task-history` collection. (`#510
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+  :collection:`debusine:task-history` collection. (:issue:`510`)
 - Support Hetzner Object Storage.
-  Support worker pools on Hetzner Cloud. (`#543
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/543>`__)
+  Support worker pools on Hetzner Cloud. (:issue:`543`)
 - Accept scope prefixes in ``debusine-admin create_collection --workspace`` and
-  ``debusine-admin create_work_request --workspace``. (`#608
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/608>`__)
+  ``debusine-admin create_work_request --workspace``. (:issue:`608`)
 - Implement ``populate`` and ``drain`` storage policies in ``debusine-admin
   vacuum_storage``.
   Implement store-level ``soft_max_size`` and ``max_size`` limits in
-  ``debusine-admin vacuum_storage``. (`#684
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+  ``debusine-admin vacuum_storage``. (:issue:`684`)
 - :ref:`debusine:cloud-provider-account asset <asset-cloud-provider-account>`:
   Add optional ``configuration.s3_endpoint_url`` for the ``aws`` provider type.
-  (`#685 <https://salsa.debian.org/freexian-team/debusine/-/issues/685>`__)
-- Add roles to group memberships. (`#697
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/697>`__)
+  (:issue:`685`)
+- Add roles to group memberships. (:issue:`697`)
 - Add ``debusine-admin worker_pool`` command.
   Add internal per-provider API for launching and terminating dynamic workers.
-  (`#720 <https://salsa.debian.org/freexian-team/debusine/-/issues/720>`__)
-- Support worker pools on AWS EC2. (`#722
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/722>`__)
+  (:issue:`720`)
+- Support worker pools on AWS EC2. (:issue:`722`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
 - Add a ``DEBUSINE_DEFAULT_WORKSPACE`` Django setting, for use if the default
-  workspace has been renamed to something other than "System". (`#571
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/571>`__)
+  workspace has been renamed to something other than "System". (:issue:`571`)
 - Only upload to write-only stores when applying the ``populate`` storage
-  policy in ``debusine-admin vacuum_storage``, not elsewhere. (`#684
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+  policy in ``debusine-admin vacuum_storage``, not elsewhere. (:issue:`684`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
-- Document file stores. (`#541
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
-- Document :ref:`task-create-experiment-workspace`. (`#542
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+- Document file stores. (:issue:`541`)
+- Document :ref:`task-create-experiment-workspace`. (:issue:`542`)
 
 
 Web UI
@@ -549,16 +493,14 @@ Features
 ^^^^^^^^
 
 - Add web UI for group management: list groups, add/remove users, change user
-  roles. (`#542
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+  roles. (:issue:`542`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
 - Do not show "Plumbing" in the navigation bar if the view is not
-  workspace-aware. (`#675
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/675>`__)
+  workspace-aware. (:issue:`675`)
 
 
 Workflows
@@ -568,18 +510,16 @@ Features
 ^^^^^^^^
 
 - :ref:`package_publish <workflow-package-publish>`: Copy
-  :collection:`debusine:task-history` items from the same workflow. (`#510
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+  :collection:`debusine:task-history` items from the same workflow.
+  (:issue:`510`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
 - Document :ref:`create_experiment_workspace
-  <workflow-create-experiment-workspace>`. (`#542
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
-- Document how to implement a new workflow. (`#693
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/693>`__)
+  <workflow-create-experiment-workspace>`. (:issue:`542`)
+- Document how to implement a new workflow. (:issue:`693`)
 
 
 Tasks
@@ -590,8 +530,7 @@ Features
 
 - :ref:`MmDebstrap <task-mmdebstrap>`, :ref:`SimpleSystemImageBuild
   <task-simplesystemimagebuild>`: Support reading keyrings from
-  ``/usr/local/share/keyrings/``. (`#739
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/739>`__)
+  ``/usr/local/share/keyrings/``. (:issue:`739`)
 
 
 Worker
@@ -602,8 +541,7 @@ Features
 
 - Add worker activation tokens, which can be used to auto-enable pool workers
   when they start without needing to expose worker tokens in ``cloud-init``
-  user-data. (`#732
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/732>`__)
+  user-data. (:issue:`732`)
 
 
 General
@@ -612,7 +550,7 @@ General
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#729 <https://salsa.debian.org/freexian-team/debusine/-/issues/729>`__
+- :issue:`729`
 
 
 .. _release-0.9.0:
@@ -631,30 +569,27 @@ Incompatible Changes
   ``debusine-admin workspace define`` and ``debusine-admin workspace list`` (as
   well as the deprecated ``debusine-admin create_workspace``, ``debusine-admin
   manage_workspace``, and ``debusine-admin list_workspaces`` commands) no
-  longer handle file stores. (`#682
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/682>`__)
+  longer handle file stores. (:issue:`682`)
 - Rename ``debusine-admin create_file_store`` command to ``debusine-admin
   file_store create``.  (The old name is still present, but is deprecated.)
-  (`#683 <https://salsa.debian.org/freexian-team/debusine/-/issues/683>`__)
+  (:issue:`683`)
 - Rename ``debusine-admin monthly_cleanup`` to ``debusine-admin
   vacuum_storage``, and run it daily.  Rename the associated ``systemd`` units
-  similarly. (`#684
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+  similarly. (:issue:`684`)
 
 
 Features
 ^^^^^^^^
 
-- Implement :ref:`task configuration mechanism <task-configuration>`. (`#508
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/508>`__)
-- Implement :collection:`debusine:task-history` collection. (`#510
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Implement :ref:`task configuration mechanism <task-configuration>`.
+  (:issue:`508`)
+- Implement :collection:`debusine:task-history` collection. (:issue:`510`)
 - Add API: ``1.0/asset/`` to create and list :ref:`assets`.
   Add API:
   ``1.0/asset/<str:asset_category>/<str:asset_slug>/<str:permission_name>`` to
   check permissions on :ref:`assets`.
   Add ``debusine-admin asset`` management command to manage asset permissions.
-  (`#576 <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  (:issue:`576`)
 - Add ``debusine-admin scope add_file_store``, ``debusine-admin scope
   edit_file_store``, and ``debusine-admin scope remove_file_store`` commands.
   Add an ``instance_wide`` field to file stores, defaulting to True, which can
@@ -663,25 +598,19 @@ Features
   be used by a single scope.
   Add ``soft_max_size`` and ``max_size`` fields to file stores, which can be
   configured using the ``--soft-max-size`` and ``--max-size`` options to
-  ``debusine-admin file_store create``. (`#682
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/682>`__)
+  ``debusine-admin file_store create``. (:issue:`682`)
 - Add ``debusine-admin scope show`` command.
   Add ``debusine-admin file_store delete`` command.
-  Make ``debusine-admin file_store create`` idempotent. (`#683
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/683>`__)
+  Make ``debusine-admin file_store create`` idempotent. (:issue:`683`)
 - Generalize sweeps by ``debusine-admin vacuum_storage`` over files in local
-  storage to be able to handle other backends. (`#684
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+  storage to be able to handle other backends. (:issue:`684`)
 - Add ``debusine-admin asset create`` command.
   Add an S3 file backend.
   Add ``--provider-account`` option to ``debusine-admin file_store create``, to
-  allow linking file stores to cloud provider accounts. (`#685
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/685>`__)
+  allow linking file stores to cloud provider accounts. (:issue:`685`)
 - Add :ref:`debusine:cloud-provider-account assets
-  <asset-cloud-provider-account>`. (`#696
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/696>`__)
-- Implement ephemeral groups. (`#697
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/697>`__)
+  <asset-cloud-provider-account>`. (:issue:`696`)
+- Implement ephemeral groups. (:issue:`697`)
 - Add a plugin for the Munin monitoring server.
   If run on the server, it should be able to automatically configure itself.
   It provides three graphs.
@@ -695,8 +624,7 @@ Bug Fixes
 - Deal with expired work requests without an internal collection that are
   referenced by build logs.
   Fix deleting expired work requests with child work requests referenced by
-  build logs. (`#635
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/635>`__)
+  build logs. (:issue:`635`)
 - Explicitly depend on ``libjs-select2.js`` in the ``debusine-server`` package.
 - Set current context when running server tasks.
 
@@ -704,22 +632,17 @@ Bug Fixes
 Documentation
 ^^^^^^^^^^^^^
 
-- Add blueprint for dynamic cloud compute scaling. (`#538
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/538>`__)
-- Add blueprint for dynamic cloud storage scaling. (`#539
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/539>`__)
-- Split artifacts documentation by category. (`#541
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
+- Add blueprint for dynamic cloud compute scaling. (:issue:`538`)
+- Add blueprint for dynamic cloud storage scaling. (:issue:`539`)
+- Split artifacts documentation by category. (:issue:`541`)
 - Add blueprint for cloning workspaces for experiments.
-  Add blueprint for granting ``ADMIN`` roles on groups to users. (`#542
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+  Add blueprint for granting ``ADMIN`` roles on groups to users. (:issue:`542`)
 
 
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#666 <https://salsa.debian.org/freexian-team/debusine/-/issues/666>`__,
-  `#704 <https://salsa.debian.org/freexian-team/debusine/-/issues/704>`__
+- :issue:`666`, :issue:`704`
 
 
 Web UI
@@ -729,11 +652,9 @@ Features
 ^^^^^^^^
 
 - Workspaces can now be set to expire. Owners can configure this and other
-  attributes in the web UI. (`#698
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/698>`__)
+  attributes in the web UI. (:issue:`698`)
 - Display configured task data (see :ref:`task-configuration`) in views that
-  display work requests. (`#707
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/707>`__)
+  display work requests. (:issue:`707`)
 - ``/{scope}/{workspace}/workflow/``: Add ``label`` tag to "With failed work
   requests", to allow enabling/disabling the checkbox by clicking on the text.
 
@@ -741,14 +662,10 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Fix collection item detail URLs to allow slashes in names. (`#676
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/676>`__)
-- Handle empty Lintian artifacts. (`#677
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/677>`__)
-- Filter workflow template detail view to the current workspace. (`#680
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/680>`__)
-- Preserve redirect URL on login. (`#717
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/717>`__)
+- Fix collection item detail URLs to allow slashes in names. (:issue:`676`)
+- Handle empty Lintian artifacts. (:issue:`677`)
+- Filter workflow template detail view to the current workspace. (:issue:`680`)
+- Preserve redirect URL on login. (:issue:`717`)
 - Fix title of homepage and scope pages.
 
 
@@ -762,7 +679,7 @@ Features
   :ref:`assets`.
   Add ``create-asset`` and ``list-assets`` commands to create and list assets.
   Add ``asset_permission_check`` method to check permissions on :ref:`assets`.
-  (`#576 <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  (:issue:`576`)
 
 
 Workflows
@@ -775,17 +692,14 @@ Incompatible Changes
   <workflow-make-signed-source>`, :ref:`package_upload
   <workflow-package-upload>`: Signing keys are now specified by fingerprint,
   rather than a lookup for an asset.
-  Remove the ``debian:suite-signing-keys`` collection. (`#576
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  Remove the ``debian:suite-signing-keys`` collection. (:issue:`576`)
 
 
 Features
 ^^^^^^^^
 
-- Add ``subject`` to dynamic data for all workflows. (`#679
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/679>`__)
-- Add workflow to create an experiment workspace. (`#699
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/699>`__)
+- Add ``subject`` to dynamic data for all workflows. (:issue:`679`)
+- Add workflow to create an experiment workspace. (:issue:`699`)
 
 
 Bug Fixes
@@ -793,19 +707,16 @@ Bug Fixes
 
 - :ref:`make_signed_source <workflow-make-signed-source>`: Fix passing of
   :artifact:`debusine:signing-input` artifacts between workflow steps.
-  (`#689 <https://salsa.debian.org/freexian-team/debusine/-/issues/689>`__)
+  (:issue:`689`)
 - Fix handling of dependencies between workflows.  In most cases workflows
   themselves shouldn't have dependencies, but the :ref:`sbuild
   <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source
-  <workflow-make-signed-source>` is an exception. (`#690
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/690>`__)
+  <workflow-make-signed-source>` is an exception. (:issue:`690`)
 - :ref:`make_signed_source <workflow-make-signed-source>`: Pass all outputs
   from the :ref:`task-sign` through to the :ref:`task-assemble-signed-source`,
-  not just one of them. (`#692
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/692>`__)
+  not just one of them. (:issue:`692`)
 - :ref:`make_signed_source <workflow-make-signed-source>`: Fix orchestration of
-  :ref:`sbuild <workflow-sbuild>` sub-workflow. (`#695
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/695>`__)
+  :ref:`sbuild <workflow-sbuild>` sub-workflow. (:issue:`695`)
 
 
 Tasks
@@ -814,16 +725,14 @@ Tasks
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Remove ``schroot`` support. (`#660
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/660>`__)
+- :ref:`Sbuild <task-sbuild>`: Remove ``schroot`` support. (:issue:`660`)
 
 
 Features
 ^^^^^^^^
 
 - Add ``subject``, ``configuration_context``, and ``runtime_context`` to
-  dynamic data for all worker tasks. (`#679
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/679>`__)
+  dynamic data for all worker tasks. (:issue:`679`)
 
 
 Bug Fixes
@@ -831,7 +740,7 @@ Bug Fixes
 
 - Fix accidental leakage of keyring and customization script names between
   :ref:`task-mmdebstrap` instances on the same worker, leading to task failure.
-  (`#686 <https://salsa.debian.org/freexian-team/debusine/-/issues/686>`__)
+  (:issue:`686`)
 
 
 Worker
@@ -840,8 +749,7 @@ Worker
 Features
 ^^^^^^^^
 
-- Record runtime statistics for tasks. (`#510
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Record runtime statistics for tasks. (:issue:`510`)
 - Log task stages to a work request debug log as well.
 
 
@@ -862,8 +770,7 @@ Incompatible Changes
   :ref:`task-debsign`, :ref:`task-sign`: The ``key`` parameter is now the key's
   fingerprint, rather than an asset lookup.
   :ref:`task-sign`, :ref:`task-debsign`: The ``signer`` role is required on
-  signing key assets, by the work request creator. (`#576
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  signing key assets, by the work request creator. (:issue:`576`)
 
 
 Features
@@ -871,8 +778,7 @@ Features
 
 - Allow recording username and resource data in the signing service audit log.
   Record the username and resource description in the audit log, in the
-  :ref:`task-sign` and :ref:`task-debsign`. (`#576
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  :ref:`task-sign` and :ref:`task-debsign`. (:issue:`576`)
 
 
 General
@@ -890,8 +796,7 @@ Incompatible Changes
   artifacts with category ``debusine:signing-key``, and remove them after
   confirming that they have been migrated to assets. This will require removing
   any related artifact relations first. Audit query: ``SELECT * FROM
-  db_artifact WHERE category='debusine:signing-key';`` (`#576
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+  db_artifact WHERE category='debusine:signing-key';`` (:issue:`576`)
 
 
 .. _release-0.8.1:
@@ -908,29 +813,25 @@ Features
 - New view with list of workflows (``/<scope>/<workspace>/workflow/``). List
   workflow templates with stats in the workspace view
   (``/<scope></workspace>/``), new view with specific template information
-  (``/<scope>/<workspace>/workflow-template/<workflow-template>/``). (`#400
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/400>`__)
+  (``/<scope>/<workspace>/workflow-template/<workflow-template>/``).
+  (:issue:`400`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Use an in-memory channel layer for tests, rather than Redis. (`#617
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/617>`__)
+- Use an in-memory channel layer for tests, rather than Redis. (:issue:`617`)
 - Fix cleanup of expired work requests referenced by internal collections.
-  (`#644 <https://salsa.debian.org/freexian-team/debusine/-/issues/644>`__)
+  (:issue:`644`)
 - Retry any work requests that a worker is currently running when it asks for a
-  new work request. (`#667
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
-- Fix tests with python-debian >= 0.1.50. (`#672
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/672>`__)
+  new work request. (:issue:`667`)
+- Fix tests with python-debian >= 0.1.50. (:issue:`672`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
-- Split collections documentation by category. (`#541
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
+- Split collections documentation by category. (:issue:`541`)
 
 
 Web UI
@@ -940,19 +841,16 @@ Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
 - Reorganize ``/-/user/`` URLs to contain the user name, and move the logout
-  view to ``/-/logout/``. (`#649
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/649>`__)
+  view to ``/-/logout/``. (:issue:`649`)
 - Remove ``/view/`` from workspace view path (``/<scope>/<workspace>/view/``).
 
 
 Features
 ^^^^^^^^
 
-- Add workflows split-button pulldown to base template. (`#620
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/620>`__)
+- Add workflows split-button pulldown to base template. (:issue:`620`)
 - For workflows that need input, link to the first work request that needs
-  input. (`#674
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/674>`__)
+  input. (:issue:`674`)
 - Add a user detail view.
 - Extend workspace detail view to show figures about workflows.
 - Use `select2 <https://select2.org/>`__ for the multiple choice fields on the
@@ -963,16 +861,13 @@ Bug Fixes
 ^^^^^^^^^
 
 - Hide collections with the category ``workflow-internal`` from the navbar
-  collections dropdown. (`#639
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/639>`__)
+  collections dropdown. (:issue:`639`)
 - Return 404 when trying to view incomplete files, rather than logging a noisy
   traceback.
   Don't link to incomplete files, and mark them as "(incomplete)".
   Mark artifacts as incomplete in artifact lists if any of their files are
-  incomplete. (`#667
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
-- Fix ordering of workers list by "Last seen". (`#669
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/669>`__)
+  incomplete. (:issue:`667`)
+- Fix ordering of workers list by "Last seen". (:issue:`669`)
 
 
 Workflows
@@ -985,21 +880,19 @@ Features
   :ref:`reverse_dependencies_autopkgtest
   <workflow-reverse-dependencies-autopkgtest>`, :ref:`sbuild
   <workflow-sbuild>`: Support :artifact:`debian:upload` artifacts as input.
-  (`#590 <https://salsa.debian.org/freexian-team/debusine/-/issues/590>`__)
+  (:issue:`590`)
 - :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
   <workflow-piuparts>`, :ref:`reverse_dependencies_autopkgtest
   <workflow-reverse-dependencies-autopkgtest>`, :ref:`qa <workflow-qa>`,
   :ref:`debian_pipeline <workflow-debian-pipeline>`: Add support for
-  ``extra_repositories``. (`#622
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+  ``extra_repositories``. (:issue:`622`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
 - Fix looking up the architecture from a lookup that returns an artifact from a
-  collection. (`#661
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/661>`__)
+  collection. (:issue:`661`)
 
 
 Tasks
@@ -1010,17 +903,15 @@ Incompatible Changes
 
 - :ref:`Autopkgtest <task-autopkgtest>`: Replace the ``extra_apt_sources``
   property with ``extra_repositories``, following the same syntax as
-  :ref:`Sbuild <task-sbuild>`. (`#622
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+  :ref:`Sbuild <task-sbuild>`. (:issue:`622`)
 
 
 Features
 ^^^^^^^^
 
-- Gather runtime statistics from executors. (`#510
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Gather runtime statistics from executors. (:issue:`510`)
 - :ref:`Piuparts <task-piuparts>`: Add support for ``extra_repositories``.
-  (`#622 <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+  (:issue:`622`)
 - :ref:`SimpleSystemImageBuild <task-simplesystemimagebuild>`: Switch from
   debos to debefivm-create for VM image creation. This also drops support for
   the Debian Jessie release.
@@ -1030,8 +921,7 @@ Bug Fixes
 ^^^^^^^^^
 
 - :ref:`Piuparts <task-piuparts>`: Compress processed base tarball for pre-1.3
-  compatibility. (`#638
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/638>`__)
+  compatibility. (:issue:`638`)
 
 
 General
@@ -1040,8 +930,7 @@ General
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#648 <https://salsa.debian.org/freexian-team/debusine/-/issues/648>`__,
-  `#670 <https://salsa.debian.org/freexian-team/debusine/-/issues/670>`__
+- :issue:`648`, :issue:`670`
 
 
 .. _release-0.8.0:
@@ -1055,20 +944,17 @@ Server
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- Refactor tabular output to also allow machine-readable YAML. (`#247
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/247>`__)
+- Refactor tabular output to also allow machine-readable YAML. (:issue:`247`)
 - Add permission checks to all API views that accept user authentication.
-  (`#568 <https://salsa.debian.org/freexian-team/debusine/-/issues/568>`__)
-- Enforce permissions when creating artifacts. (`#614
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/614>`__)
+  (:issue:`568`)
+- Enforce permissions when creating artifacts. (:issue:`614`)
 - Deprecate ``debusine-admin create_workspace``, ``delete_workspace``,
   ``list_workspace`` and ``manage_workspace`` in favor of
   ``debusine-admin workspace <subcommand>``.
   ``debusine-admin workspace create`` creates workspaces with a default
   30-days expiration delay (instead of no expiration by default for
   ``create_workspace``), and requires an existing owner group to be
-  specified. (`#640
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/640>`__)
+  specified. (:issue:`640`)
 - Enforce permissions when retrying work requests.
 
 
@@ -1076,39 +962,32 @@ Features
 ^^^^^^^^
 
 - ``debusine-admin create_workspace``: Assign an owners group, controlled by
-  the ``--with-owners-group`` option. (`#527
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/527>`__)
-- Add infrastructure to help enforcing permissions in views. (`#598
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/598>`__)
+  the ``--with-owners-group`` option. (:issue:`527`)
+- Add infrastructure to help enforcing permissions in views. (:issue:`598`)
 - Record information about any originating workflow template in work requests,
   and add a cached human-readable summary of their most important parameters.
-  (`#618 <https://salsa.debian.org/freexian-team/debusine/-/issues/618>`__)
+  (:issue:`618`)
 - Implement ``debusine-admin group list`` and ``debusine-admin group members``.
-  (`#623 <https://salsa.debian.org/freexian-team/debusine/-/issues/623>`__)
+  (:issue:`623`)
 - Add a contributor role for workspaces; contributors can display the workspace
-  and create artifacts in it. (`#625
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/625>`__)
+  and create artifacts in it. (:issue:`625`)
 - Introduce new ``debusine-admin workspace`` subcommand, regrouping and
   expanding the existing ``*_workspace``. See :ref:`debusine-admin
-  workspace <debusine-admin-cli-workspace>`. (`#640
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/640>`__)
+  workspace <debusine-admin-cli-workspace>`. (:issue:`640`)
 - Allow bare artifact IDs in workflow input.
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- Validate new scope, user, collection, and notification channel names. (`#551
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/551>`__)
-- Allow creating workflows using scoped workspace names. (`#570
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/570>`__)
+- Validate new scope, user, collection, and notification channel names.
+  (:issue:`551`)
+- Allow creating workflows using scoped workspace names. (:issue:`570`)
 - Report workflow validation errors directly to the client on creation, rather
-  than leaving unvalidated workflows lying around in error states. (`#633
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/633>`__)
-- Set up permissions context when running server tasks. (`#642
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/642>`__)
-- Port to Django 5.1. (`#646
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/646>`__)
+  than leaving unvalidated workflows lying around in error states.
+  (:issue:`633`)
+- Set up permissions context when running server tasks. (:issue:`642`)
+- Port to Django 5.1. (:issue:`646`)
 - Check work request status when running Celery tasks, to guard against
   mistakes elsewhere.
 - Enable Django's ``ATOMIC_REQUESTS`` setting, avoiding a class of mistakes
@@ -1121,8 +1000,7 @@ Bug Fixes
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#626 <https://salsa.debian.org/freexian-team/debusine/-/issues/626>`__,
-  `#643 <https://salsa.debian.org/freexian-team/debusine/-/issues/643>`__
+- :issue:`626`, :issue:`643`
 
 
 Web UI
@@ -1132,38 +1010,28 @@ Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
 - Drop workspaces from homepage; they are now visible on scope pages instead.
-  (`#554 <https://salsa.debian.org/freexian-team/debusine/-/issues/554>`__)
-- Move ``/api-auth/`` views to ``/api/auth/``. (`#581
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/581>`__)
+  (:issue:`554`)
+- Move ``/api-auth/`` views to ``/api/auth/``. (:issue:`581`)
 - Move ``admin``, ``task-status``, ``user``, and ``workers`` views to unscoped
-  URLs. (`#582
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/582>`__)
-- Move account-related views to unscoped URLs. (`#583
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/583>`__)
-- Move work request URLs under workspaces. (`#584
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/584>`__)
-- Move artifact URLs under workspaces. (`#585
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/585>`__)
+  URLs. (:issue:`582`)
+- Move account-related views to unscoped URLs. (:issue:`583`)
+- Move work request URLs under workspaces. (:issue:`584`)
+- Move artifact URLs under workspaces. (:issue:`585`)
 
 
 Features
 ^^^^^^^^
 
-- Set the current workspace in views that use it. (`#395
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/395>`__)
+- Set the current workspace in views that use it. (:issue:`395`)
 - Move "Workers" and "Task status" from the navigation bar to the footer.
   Add a per-scope landing page.
   Add a "Collections" menu in workspaces.
-  Add view to list and filter workflows. (`#557
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/557>`__)
-- Show current and other workspaces in base template. (`#624
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/624>`__)
-- Merge workspace list into scope detail view. (`#629
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/629>`__)
+  Add view to list and filter workflows. (:issue:`557`)
+- Show current and other workspaces in base template. (:issue:`624`)
+- Merge workspace list into scope detail view. (:issue:`629`)
 - Show the current scope as the "brand", with an optional label and icon.
-  (`#630 <https://salsa.debian.org/freexian-team/debusine/-/issues/630>`__)
-- Display git-based version information in footer. (`#631
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/631>`__)
+  (:issue:`630`)
+- Display git-based version information in footer. (:issue:`631`)
 - Show results in workflow views.
 - Show workflow details open by default.
 
@@ -1171,10 +1039,9 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Silence unnecessary logging when viewing invalid work requests. (`#588
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/588>`__)
-- Log out via ``POST`` rather than ``GET``. (`#646
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/646>`__)
+- Silence unnecessary logging when viewing invalid work requests.
+  (:issue:`588`)
+- Log out via ``POST`` rather than ``GET``. (:issue:`646`)
 - :ref:`task-external-debsign`: Fix "Waiting for signature" card.
 - Consider task type when selecting work request view plugins.
 - Fix "Last Seen" and "Status" for Celery workers.
@@ -1185,14 +1052,13 @@ Documentation
 ^^^^^^^^^^^^^
 
 - Document scope as required in client configuration, and simplify example if
-  there is only one. (`#613
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/613>`__)
+  there is only one. (:issue:`613`)
 
 
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#645 <https://salsa.debian.org/freexian-team/debusine/-/issues/645>`__
+- :issue:`645`
 
 
 Client
@@ -1201,8 +1067,7 @@ Client
 Documentation
 ^^^^^^^^^^^^^
 
-- Add documentation for the client configuration file. (`#613
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/613>`__)
+- Add documentation for the client configuration file. (:issue:`613`)
 
 
 Workflows
@@ -1211,16 +1076,14 @@ Workflows
 Features
 ^^^^^^^^
 
-- Add :ref:`package_publish <workflow-package-publish>` workflow. (`#396
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/396>`__)
+- Add :ref:`package_publish <workflow-package-publish>` workflow.
+  (:issue:`396`)
 - Add :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>` workflow. (`#397
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/397>`__)
+  <workflow-reverse-dependencies-autopkgtest>` workflow. (:issue:`397`)
 - :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`sbuild <workflow-sbuild>`:
-  Implement ``arch_all_host_architecture``. (`#574
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/574>`__)
-- :ref:`sbuild <workflow-sbuild>`: Implement ``extra_repositories``. (`#622
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+  Implement ``arch_all_host_architecture``. (:issue:`574`)
+- :ref:`sbuild <workflow-sbuild>`: Implement ``extra_repositories``.
+  (:issue:`622`)
 - :ref:`package_upload <workflow-package-upload>`: Support uploading to delayed
   queues.
 
@@ -1253,15 +1116,13 @@ Incompatible Changes
 
 - :ref:`Sbuild <task-sbuild>`: Stop running ``lintian``; it's now
   straightforward to run both ``sbuild`` and ``lintian`` in sequence using the
-  :ref:`debian_pipeline workflow <workflow-debian-pipeline>`. (`#260
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/260>`__)
+  :ref:`debian_pipeline workflow <workflow-debian-pipeline>`. (:issue:`260`)
 
 
 Features
 ^^^^^^^^
 
-- :ref:`Sbuild <task-sbuild>`: Implement ``extra_repositories``. (`#622
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+- :ref:`Sbuild <task-sbuild>`: Implement ``extra_repositories``. (:issue:`622`)
 - :ref:`Lintian <task-lintian>`, :ref:`Piuparts <task-piuparts>`: Capture
   ``apt-get`` output.
 
@@ -1270,10 +1131,9 @@ Bug Fixes
 ^^^^^^^^^
 
 - :ref:`Sbuild <task-sbuild>`: Don't count it as a success if the host
-  architecture is not supported by the source package. (`#592
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/592>`__)
+  architecture is not supported by the source package. (:issue:`592`)
 - :ref:`Sbuild <task-sbuild>`: Drop the redundant ``--no-clean`` argument.
-  (`#603 <https://salsa.debian.org/freexian-team/debusine/-/issues/603>`__)
+  (:issue:`603`)
 - :ref:`Piuparts <task-piuparts>`: Handle ``piuparts`` being in either
   ``/usr/sbin`` or ``/usr/bin``.
 - Wait for Incus instances to boot systemd.
@@ -1288,7 +1148,7 @@ Documentation
 Miscellaneous
 ^^^^^^^^^^^^^
 
-- `#652 <https://salsa.debian.org/freexian-team/debusine/-/issues/652>`__
+- :issue:`652`
 
 
 Signing
@@ -1297,8 +1157,7 @@ Signing
 Documentation
 ^^^^^^^^^^^^^
 
-- Add blueprint for restricting use of signing keys. (`#576
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+- Add blueprint for restricting use of signing keys. (:issue:`576`)
 
 
 General
@@ -1313,8 +1172,7 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Ensure consistent ``LANG`` settings in systemd services. (`#494
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/494>`__)
+- Ensure consistent ``LANG`` settings in systemd services. (:issue:`494`)
 - Reset failed ``*-migrate`` services in integration tests.
 
 

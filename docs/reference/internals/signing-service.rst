@@ -68,8 +68,7 @@ Key Creation:
 * Sysadmins can generate keys in Debusine.
 * In the future, we expect key generation (of some sort, but it may as
   well be HSM) to be a routine part of creating a workspace that holds a
-  repository. Probably delegated by a workflow, once `#634
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/634>`_ has
+  repository. Probably delegated by a workflow, once :issue:`634` has
   landed.
 
 :ref:`assets`:
@@ -108,8 +107,7 @@ Signing:
 * In the future, once we have more comprehensive permissions for
   workflows, we may grant permission to execute a ``Sign`` task if the
   workflow was created and blessed by a user who has permission to use a
-  given signing key. See `#634
-  <https://salsa.debian.org/freexian-team/debusine/-/issues/634>`_.
+  given signing key. See :issue:`634`.
 
 Automated Signing:
 

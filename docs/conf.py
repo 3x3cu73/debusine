@@ -52,6 +52,7 @@ release = ''
 extensions = [
     'debusine_sphinx',
     'sphinx.ext.autodoc',
+    'sphinx.ext.extlinks',
     'sphinx.ext.intersphinx',
     'sphinx.ext.todo',
     'sphinx.ext.coverage',
@@ -259,6 +260,18 @@ linkcheck_request_headers = {
     "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
     "https://docs.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
     "https://www.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
+}
+
+# -- Options for extlinks extension ------------------------------------------
+extlinks = {
+    "issue": (
+        "https://salsa.debian.org/freexian-team/debusine/-/issues/%s",
+        "#%s",
+    ),
+    "mr": (
+        "https://salsa.debian.org/freexian-team/debusine/-/merge_requests/%s",
+        "!%s",
+    ),
 }
 
 

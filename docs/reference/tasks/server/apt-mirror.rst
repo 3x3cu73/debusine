@@ -51,5 +51,4 @@ that point in time.
    general: tasks need to see a coherent state, and simple updates to
    collections can be done in a database transaction, but some longer update
    tasks where using a single database transaction is impractical may need
-   more careful handling.  See discussion in `!517
-   <https://salsa.debian.org/freexian-team/debusine/-/merge_requests/517>`_.
+   more careful handling.  See discussion in :mr:`517`.
