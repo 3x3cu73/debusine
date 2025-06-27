@@ -22,6 +22,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import DebusineTaskConfiguration
 from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
 from debusine.utils import calculate_hash
 
@@ -442,6 +443,30 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         if token is not None and not re_token.match(token):
             raise ValueError("Token is malformed")
         return token
+
+
+class TaskConfigurationCollection(StrictBaseModel):
+    """Response fragment identifying a TaskConfiguration collection."""
+
+    id: int
+    name: str
+    data: dict[str, Any]
+
+
+class TaskConfigurationCollectionContents(StrictBaseModel):
+    """Bundle together a TaskConfiguration collection and its items."""
+
+    collection: TaskConfigurationCollection
+    items: list[DebusineTaskConfiguration]
+
+
+class TaskConfigurationCollectionUpdateResults(StrictBaseModel):
+    """Results of a task configuration collection update."""
+
+    added: int
+    updated: int
+    removed: int
+    unchanged: int
 
 
 def model_to_json_serializable_dict(

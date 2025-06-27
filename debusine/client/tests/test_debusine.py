@@ -43,7 +43,9 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianUpload,
+    DebusineTaskConfiguration,
     EmptyArtifactData,
+    TaskTypes,
 )
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.debusine import Debusine, serialize_local_artifact
@@ -65,10 +67,16 @@ from debusine.client.models import (
     RelationType,
     RelationsResponse,
     StrMaxLength255,
+    TaskConfigurationCollection,
+    TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
+)
+from debusine.client.task_configuration import (
+    InvalidRepository,
+    LocalTaskConfigurationRepository,
 )
 from debusine.client.tests import server
 from debusine.client.tests.server import DebusineAioHTTPTestCase
@@ -1602,6 +1610,147 @@ class DebusineTests(TestCase):
 
         self.assertEqual(r.content, body)
         self.assertEqual(r.request.headers["Token"], self.debusine.token)
+
+    @responses.activate
+    def test_fetch_task_configuration_collection_empty(self) -> None:
+        """Querying /task-configuration/ returns an empty collection."""
+        responses.add(
+            responses.GET,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json={
+                "collection": {"id": 1, "name": "default", "data": {}},
+                "items": [],
+            },
+        )
+        repository = self.debusine.fetch_task_configuration_collection(
+            workspace="System", name="default"
+        )
+        self.assertEqual(repository.entries, {})
+
+    @responses.activate
+    def test_fetch_task_configuration_collection(self) -> None:
+        config = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop", comment="noop"
+        )
+        template = DebusineTaskConfiguration(
+            template="template", comment="template"
+        )
+        responses.add(
+            responses.GET,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json={
+                "collection": {"id": 1, "name": "default", "data": {}},
+                "items": [config.dict(), template.dict()],
+            },
+        )
+        repository = self.debusine.fetch_task_configuration_collection(
+            workspace="System", name="default"
+        )
+        self.assertCountEqual(repository.entries.values(), [config, template])
+
+    @responses.activate
+    def test_push_task_configuration_collection_without_manifest(self) -> None:
+        repo = LocalTaskConfigurationRepository(
+            self.create_temporary_directory()
+        )
+        with self.assertRaisesRegex(
+            InvalidRepository, "repository has no manifest"
+        ):
+            self.debusine.push_task_configuration_collection(
+                repo=repo, dry_run=False
+            )
+
+    @responses.activate
+    def test_push_task_configuration_collection_empty(self) -> None:
+        result = TaskConfigurationCollectionUpdateResults(
+            added=1, removed=2, updated=3, unchanged=5
+        )
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json=result.dict(),
+        )
+        repo = LocalTaskConfigurationRepository(
+            self.create_temporary_directory()
+        )
+        repo.manifest = repo.Manifest(
+            workspace="System",
+            collection=TaskConfigurationCollection(
+                id=1, name="default", data={}
+            ),
+        )
+        result = self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=False
+        )
+        self.assertIsInstance(result, TaskConfigurationCollectionUpdateResults)
+        self.assertEqual(result.added, 1)
+        self.assertEqual(result.removed, 2)
+        self.assertEqual(result.updated, 3)
+
+    @responses.activate
+    def test_push_task_configuration_collection(self) -> None:
+        config = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop", comment="noop"
+        )
+        template = DebusineTaskConfiguration(
+            template="template", comment="template"
+        )
+        result = TaskConfigurationCollectionUpdateResults(
+            added=2, removed=3, updated=4, unchanged=5
+        )
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/task-configuration/System/default/",
+            json=result.dict(),
+        )
+        repo = LocalTaskConfigurationRepository(
+            self.create_temporary_directory()
+        )
+        repo.manifest = repo.Manifest(
+            workspace="System",
+            collection=TaskConfigurationCollection(
+                id=1, name="default", data={}
+            ),
+        )
+        repo.add(config, Path("config.yaml"))
+        repo.add(template, Path("template.yaml"))
+        result = self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=False
+        )
+        self.assertIsInstance(result, TaskConfigurationCollectionUpdateResults)
+        self.assertEqual(result.added, 2)
+        self.assertEqual(result.removed, 3)
+        self.assertEqual(result.updated, 4)
+
+    @responses.activate
+    def test_push_task_configuration_dry_run(self) -> None:
+        url = f"{self.debusine.api_url}/task-configuration/System/default/"
+        result = TaskConfigurationCollectionUpdateResults(
+            added=2, removed=3, updated=4, unchanged=5
+        )
+        responses.add(responses.POST, url, json=result.dict())
+        repo = LocalTaskConfigurationRepository(
+            self.create_temporary_directory()
+        )
+        repo.manifest = repo.Manifest(
+            workspace="System",
+            collection=TaskConfigurationCollection(
+                id=1, name="default", data={}
+            ),
+        )
+
+        self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=False
+        )
+        self.debusine.push_task_configuration_collection(
+            repo=repo, dry_run=True
+        )
+
+        responses.assert_call_count(url, 2)
+        assert responses.calls[0].request.body is not None
+        self.assertFalse(json.loads(responses.calls[0].request.body)["dry_run"])
+        assert responses.calls[1].request.body is not None
+        self.assertTrue(json.loads(responses.calls[1].request.body)["dry_run"])
 
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
