@@ -1,0 +1,1 @@
+Moved OIDC validation to code. Provider.restrict is still supported, but deprecated: use settings.SIGNON_CLASS instead, see the DebusineSignon class.
