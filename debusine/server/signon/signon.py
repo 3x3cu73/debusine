@@ -11,6 +11,7 @@
 """Logic to authenticate a request using signon Providers."""
 import functools
 import logging
+import warnings
 from collections.abc import Iterable, Sequence
 
 import django.http
@@ -111,29 +112,36 @@ class Signon:
 
         :return: a list of error messages, or an empty list if validation passed
         """
-        # TODO: temporary assertion until this is refactored further: we
-        # currently only user GitlabProvider as OIDC authentication provider
-        assert isinstance(provider, providers.GitlabProvider)
         res = []
-
-        for restriction in provider.restrict:
-            if restriction == "email-verified":
-                # Work only with verified emails
-                if not identity.claims.get("email_verified", False):
-                    res.append(
-                        f"identity {identity} does not have a verified email"
-                    )
-            elif restriction.startswith("group:"):
-                group_name = restriction[6:]
-                if group_name not in identity.claims.get("groups_direct", ()):
-                    res.append(
-                        f"identity {identity} is not in group {group_name}"
-                    )
-            else:
-                raise ImproperlyConfigured(
-                    f"unsupported signon restriction: {restriction!r}"
+        if isinstance(provider, providers.OIDCProvider):
+            if provider.restrict:
+                warnings.warn(
+                    "validation via 'restrict' will be removed"
+                    " in favour of code in SIGNON_CLASS",
+                    DeprecationWarning,
                 )
-
+            if isinstance(provider, providers.GitlabProvider):
+                for restriction in provider.restrict:
+                    if restriction == "email-verified":
+                        # Work only with verified emails
+                        if not identity.claims.get("email_verified", False):
+                            res.append(
+                                f"identity {identity}"
+                                " does not have a verified email"
+                            )
+                    elif restriction.startswith("group:"):
+                        group_name = restriction[6:]
+                        if group_name not in identity.claims.get(
+                            "groups_direct", ()
+                        ):
+                            res.append(
+                                f"identity {identity}"
+                                f" is not in group {group_name}"
+                            )
+                    else:
+                        raise ImproperlyConfigured(
+                            f"unsupported signon restriction: {restriction!r}"
+                        )
         return res
 
     def identity_bind_to_current_user(self, identity: Identity) -> None:

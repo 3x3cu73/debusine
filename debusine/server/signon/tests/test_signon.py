@@ -646,6 +646,51 @@ class TestAuthentication(TestCase):
             ],
         )
 
+    def test_validate_not_oidc(self) -> None:
+        assert isinstance(self.request, RequestSignonProtocol)
+        identity = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            },
+            issuer="debsso",
+        )
+        provider = self.request.signon.get_provider_for_identity(identity)
+        assert provider is not None
+        self.assertEqual(
+            self.request.signon.validate_claims(provider, identity), []
+        )
+
+    def test_validate_not_gitlab(self) -> None:
+        assert isinstance(self.request, RequestSignonProtocol)
+        url = "https://salsa.debian.org"
+        provider = providers.OIDCProvider(
+            name="oidc",
+            label="OIDC",
+            icon="signon/gitlabian.svg",
+            client_id="123client_id",
+            client_secret="123client_secret",
+            url_issuer=url,
+            url_authorize=f"{url}/oauth/authorize",
+            url_token=f"{url}/oauth/token",
+            url_userinfo=f"{url}/oauth/userinfo",
+            url_jwks=f"{url}/oauth/discovery/keys",
+            scope=("openid", "profile", "email"),
+        )
+        self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
+        identity = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            },
+            issuer="oidc",
+        )
+        self.assertEqual(
+            self.request.signon.validate_claims(provider, identity), []
+        )
+
     def test_validate_email_verified(self) -> None:
         """email-verified validates as intended."""
         ident = self.make_identity(

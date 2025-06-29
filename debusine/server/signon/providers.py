@@ -43,6 +43,7 @@ All listed restrictions must be met (i.e. they are AND-ed together).
 
 import functools
 import json
+import warnings
 from collections.abc import Collection
 from typing import Any, TYPE_CHECKING
 
@@ -365,6 +366,12 @@ class OIDCProvider(Provider):
         else:
             self.scope = list(scope)
         self.restrict: Collection[str] = tuple(restrict)
+        if self.restrict:
+            warnings.warn(
+                "validation via 'restrict' will be removed"
+                " in favour of code in SIGNON_CLASS",
+                DeprecationWarning,
+            )
 
 
 class GitlabProvider(OIDCProvider):

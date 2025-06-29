@@ -11,6 +11,7 @@
 from django.core.exceptions import ImproperlyConfigured
 
 from debusine.db.models import Group, Identity, User
+from debusine.server.signon import providers
 from debusine.server.signon.signon import Signon
 
 
@@ -34,6 +35,52 @@ class DebusineSignon(Signon):
         ]
     """
 
+    def validate_claims(
+        self, provider: providers.Provider, identity: "Identity"
+    ) -> list[str]:
+        """
+        Check if the claims in identity are acceptable.
+
+        :return: a list of error messages, or an empty list if validation passed
+        """
+        res = []
+        if not isinstance(provider, providers.GitlabProvider):
+            res.append(
+                "unsupported validation of logins from"
+                f" {provider.name!r} provider:"
+                f" {provider.__class__.__name__} is not supported"
+            )
+            return res
+
+        # Work only with verified emails
+        if not identity.claims.get("email_verified", False):
+            res.append(f"identity {identity} does not have a verified email")
+            return res
+
+        # Delegate to provider-specific methods
+        provider_validator = getattr(
+            self, f"validate_claims_{provider.name}", None
+        )
+        if provider_validator is None:
+            res.append(f"provider {provider.name!r} is not supported")
+            return res
+        res += provider_validator(identity)
+
+        return res
+
+    def validate_claims_salsa(self, identity: Identity) -> list[str]:
+        """Validate claims from the salsa provider."""
+        res = []
+
+        # TODO: call out to nm.debian.org to add status to claims["nm_status"]
+
+        # Require the Debian group
+        if "debian" not in identity.claims.get("groups_direct", ()):
+            res.append(f"identity {identity} is not in group 'debian'")
+        return res
+
+    # TODO: validate_claims support for debusine.freexian.com
+
     def create_user_from_identity(self, identity: Identity) -> User | None:
         """Allow to auto-add new users to Debusine groups."""
         user = super().create_user_from_identity(identity)
@@ -44,14 +91,23 @@ class DebusineSignon(Signon):
         if provider is None:
             return user
 
-        if add_to_group := provider.options.get("add_to_group", None):
-            try:
-                group = Group.objects.from_scoped_name(add_to_group)
-            except Group.DoesNotExist:
-                raise ImproperlyConfigured(
-                    f"Signon provider {provider.name!r} adds"
-                    f" to missing group {add_to_group!r}"
-                )
-            group.users.add(user)
+        # Delegate to provider-specific methods
+        setup_user = getattr(self, f"setup_user_from_{provider.name}", None)
+        if setup_user is not None:
+            setup_user(user, identity)
 
         return user
+
+    def setup_user_from_salsa(self, user: User, identity: Identity) -> None:
+        """Set up users from the salsa provider."""
+        if "debian" in identity.claims.get("groups_direct", ()):
+            self._add_to_group(user, "debian/Debian")
+
+    # TODO: setup_user support for debusine.freexian.com
+
+    def _add_to_group(self, user: User, scoped_name: str) -> None:
+        try:
+            group = Group.objects.from_scoped_name(scoped_name)
+        except Group.DoesNotExist:
+            raise ImproperlyConfigured(f"Group {scoped_name!r} not found")
+        group.users.add(user)
