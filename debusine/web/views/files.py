@@ -314,13 +314,6 @@ class FileDownloadMixin(View):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        try:
-            content_range = parse_range_header(self.request.headers)
-        except ValueError as exc:
-            # It returns ProblemResponse because ranges are not used
-            # by end users directly
-            return ProblemResponse(str(exc))
-
         scope = file_in_artifact.artifact.workspace.scope
         file_backend = scope.download_file_backend(file_in_artifact.file)
         entry = file_backend.get_entry(file_in_artifact.file)
@@ -335,7 +328,18 @@ class FileDownloadMixin(View):
 
         with entry.get_stream() as file:
             file_size = file_in_artifact.file.size
+            try:
+                content_range = parse_range_header(
+                    self.request.headers, file_size
+                )
+            except ValueError as exc:
+                # It returns ProblemResponse because ranges are not used
+                # by end users directly
+                return ProblemResponse(str(exc))
+
             status_code: int
+            start: int | None
+            end: int | None
             if content_range is None:
                 # Whole file
                 status_code = status.HTTP_200_OK

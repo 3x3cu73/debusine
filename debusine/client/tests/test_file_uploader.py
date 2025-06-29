@@ -334,8 +334,8 @@ class FileUploaderTests(TestCase):
         )
 
         self.assertEqual(
-            FileUploader._parse_range_or_raise_exception(response),
-            parse_range_header(response.headers),
+            FileUploader._parse_range_or_raise_exception(response, 20),
+            parse_range_header(response.headers, 20),
         )
 
     def test_parse_range_or_raise_exception_exception_no_header(self) -> None:
@@ -354,7 +354,7 @@ class FileUploaderTests(TestCase):
             f"^Required range header not in response or invalid for: {method} "
             f"{url} content-range header: None$",
         ):
-            FileUploader._parse_range_or_raise_exception(response)
+            FileUploader._parse_range_or_raise_exception(response, 20)
 
     def test_parse_range_or_raise_exception_exception_invalid_header(
         self,
@@ -374,7 +374,7 @@ class FileUploaderTests(TestCase):
             RuntimeError,
             "^Required range header not in response or invalid for: ",
         ):
-            FileUploader._parse_range_or_raise_exception(response)
+            FileUploader._parse_range_or_raise_exception(response, 20)
 
     @responses.activate
     def test_file_upload_server_does_not_return_range(self) -> None:

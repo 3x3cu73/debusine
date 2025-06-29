@@ -77,8 +77,10 @@ def _error_message_invalid_header(header_name: str, header_value: str) -> str:
     return f'Invalid {header_name} header: "{header_value}"'
 
 
+# TODO: RFC 7233 allows multiple byte-ranges separated by commas, but this
+# currently raises an error for those.
 def parse_range_header(
-    headers: Union[CaseInsensitiveDict[str], "HttpHeaders"],
+    headers: Union[CaseInsensitiveDict[str], "HttpHeaders"], file_size: int
 ) -> dict[str, int] | None:
     """Parse headers["Range"]. Return dictionary with information."""
     header_name = "Range"
@@ -87,8 +89,21 @@ def parse_range_header(
     if header_value is None:
         return None
 
-    if m := re.match("bytes=([0-9]+)-([0-9]+)", header_value):
-        return {"start": int(m.group(1)), "end": int(m.group(2))}
+    if m := re.match("^bytes=([0-9]*)-([0-9]*)$", header_value):
+        start, end = m.groups()
+        if start or end:
+            if not start:
+                # This is a suffix-byte-range-spec
+                # (https://www.rfc-editor.org/rfc/rfc7233#section-2.1), and
+                # requests the last ``end`` bytes of the representation (not
+                # from the start of the representation to the byte with
+                # offset ``end``, as one might expect).
+                start = file_size - int(end)
+                end = file_size - 1
+            elif not end:
+                # Request from ``start`` to the end of the file.
+                end = file_size - 1
+            return {"start": int(start), "end": int(end)}
 
     raise ValueError(_error_message_invalid_header(header_name, header_value))
 

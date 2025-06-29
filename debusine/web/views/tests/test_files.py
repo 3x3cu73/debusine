@@ -280,7 +280,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
     def get_stream_response(
         self,
         file_in_artifact: FileInArtifact,
-        range_header: tuple[int, int] | str | None = None,
+        range_header: tuple[int | None, int | None] | str | None = None,
         download: bool = True,
     ) -> HttpResponseBase:
         """Instantiate the view and get a streaming file response."""
@@ -290,6 +290,10 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             case str():
                 headers["Range"] = range_header
             case [range_start, range_end]:
+                if range_start is None:
+                    range_start = ""
+                if range_end is None:
+                    range_end = ""
                 headers["Range"] = f"bytes={range_start}-{range_end}"
         if headers:
             request.headers = cast(
@@ -403,9 +407,37 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         )
         self.assertFileResponse(response, self.file, start, end)
 
+    def test_get_file_range_no_end_position(self) -> None:
+        """Server handles ``Range`` with no end position."""
+        start, end = 5, len(self.contents["file.md"]) - 1
+        response = self.get_stream_response(
+            self.file, range_header=(start, None)
+        )
+        self.assertFileResponse(response, self.file, start, end)
+
+    def test_get_file_range_suffix(self) -> None:
+        """Server handles ``Range`` with a suffix byte-range request."""
+        suffix_length = 10
+        end = len(self.contents["file.md"]) - 1
+        start = end - suffix_length + 1
+        response = self.get_stream_response(
+            self.file, range_header=(None, suffix_length)
+        )
+        self.assertFileResponse(response, self.file, start, end)
+
     def test_get_file_content_range_invalid(self) -> None:
         """Get return an error: Range header was invalid."""
         invalid_range_header = "invalid-range"
+        response = self.get_stream_response(
+            self.file, range_header=invalid_range_header
+        )
+        self.assertResponseProblem(
+            response, f'Invalid Range header: "{invalid_range_header}"'
+        )
+
+    def test_get_file_content_range_no_positions(self) -> None:
+        """Get return an error: Range header contains neither start nor end."""
+        invalid_range_header = "bytes=-"
         response = self.get_stream_response(
             self.file, range_header=invalid_range_header
         )
