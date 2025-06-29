@@ -26,6 +26,7 @@ class TestDebusineSignon(TestCase):
 
     scope: ClassVar[Scope]
     debian_group: ClassVar[Group]
+    elts_group: ClassVar[Group]
     identity: ClassVar[Identity]
 
     @classmethod
@@ -33,9 +34,13 @@ class TestDebusineSignon(TestCase):
         """Set up common test data."""
         super().setUpTestData()
         debian_scope = cls.playground.get_or_create_scope("debian")
+        freexian_scope = cls.playground.get_or_create_scope("freexian")
         cls.scope = cls.playground.get_default_scope()
         cls.debian_group = cls.playground.create_group(
             name="Debian", scope=debian_scope
+        )
+        cls.elts_group = cls.playground.create_group(
+            name="elts-contributors", scope=freexian_scope
         )
         cls.identity = Identity.objects.create(
             issuer="test",
@@ -114,8 +119,27 @@ class TestDebusineSignon(TestCase):
             signon.validate_claims(self.provider, self.identity), []
         )
 
-    # TODO: test validation claims for debusine.freexian.com
-    # TODO: test validation claims for debusine.freexian.com
+    def test_validate_claims_gitlab_not_contributor(self) -> None:
+        self.setup_provider("gitlab")
+        signon = DebusineSignon(self.request)
+        self.assertEqual(
+            signon.validate_claims(self.provider, self.identity),
+            [
+                "identity gitlab:test@debian.org is not in group"
+                " 'freexian/teams/lts-contributors'"
+            ],
+        )
+
+    def test_validate_claims__gitlab_contributor(self) -> None:
+        self.identity.claims["groups_direct"] = [
+            "freexian/teams/lts-contributors"
+        ]
+        self.identity.save()
+        self.setup_provider("gitlab")
+        signon = DebusineSignon(self.request)
+        self.assertEqual(
+            signon.validate_claims(self.provider, self.identity), []
+        )
 
     def test_create_user_unknown_provider(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")
@@ -142,6 +166,24 @@ class TestDebusineSignon(TestCase):
         self.assertQuerySetEqual(
             user.debusine_groups.all(), [self.debian_group]
         )
+
+    def test_create_user_gitlab_not_contributor(self) -> None:
+        self.setup_provider("gitlab")
+        signon = DebusineSignon(self.request)
+        user = signon.create_user_from_identity(self.identity)
+        assert user is not None
+        self.assertQuerySetEqual(user.debusine_groups.all(), [])
+
+    def test_create_user_gitlab_contributor(self) -> None:
+        self.identity.claims["groups_direct"] = [
+            "freexian/teams/lts-contributors"
+        ]
+        self.identity.save()
+        self.setup_provider("gitlab")
+        signon = DebusineSignon(self.request)
+        user = signon.create_user_from_identity(self.identity)
+        assert user is not None
+        self.assertQuerySetEqual(user.debusine_groups.all(), [self.elts_group])
 
     def test_create_user_no_user(self) -> None:
         """Test when Signon.create_user_from_identity fails."""

@@ -79,7 +79,19 @@ class DebusineSignon(Signon):
             res.append(f"identity {identity} is not in group 'debian'")
         return res
 
-    # TODO: validate_claims support for debusine.freexian.com
+    def validate_claims_gitlab(self, identity: Identity) -> list[str]:
+        """Validate claims from the gitlab provider."""
+        res = []
+
+        # Require the Debian group
+        if "freexian/teams/lts-contributors" not in identity.claims.get(
+            "groups_direct", ()
+        ):
+            res.append(
+                f"identity {identity} is not in group"
+                " 'freexian/teams/lts-contributors'"
+            )
+        return res
 
     def create_user_from_identity(self, identity: Identity) -> User | None:
         """Allow to auto-add new users to Debusine groups."""
@@ -103,7 +115,12 @@ class DebusineSignon(Signon):
         if "debian" in identity.claims.get("groups_direct", ()):
             self._add_to_group(user, "debian/Debian")
 
-    # TODO: setup_user support for debusine.freexian.com
+    def setup_user_from_gitlab(self, user: User, identity: Identity) -> None:
+        """Set up users from the gitlab provider."""
+        if "freexian/teams/lts-contributors" in identity.claims.get(
+            "groups_direct", ()
+        ):
+            self._add_to_group(user, "freexian/elts-contributors")
 
     def _add_to_group(self, user: User, scoped_name: str) -> None:
         try:
