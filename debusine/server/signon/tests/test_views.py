@@ -390,7 +390,7 @@ class SalsaSignonViews(TestCase):
         with (
             self.setup_mock_auth(identity=ident, profile="profile_url"),
             mock.patch(
-                "debusine.server.signon.signon.Signon._map_identity_to_user",
+                "debusine.server.signon.signon.Signon.identity_create_user",
                 side_effect=MapIdentityFailed("test message"),
             ),
         ):
