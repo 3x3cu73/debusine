@@ -146,9 +146,7 @@ class FileUploaderTests(TestCase):
         """Set up responses for a file partially uploaded."""
         file_size = len(self.file_content)
 
-        self.add_partial_response(
-            status_code_file_status, f"0-{uploaded_size}/{file_size}"
-        )
+        self.add_partial_response(status_code_file_status, f"0-{uploaded_size}")
 
         responses.add(
             responses.PUT,
@@ -332,7 +330,7 @@ class FileUploaderTests(TestCase):
     def test_parse_range_or_raise_exception_return_range(self) -> None:
         """Return the range (range is in the header and well formatted)."""
         response = mock.create_autospec(
-            spec=requests.models.Response, headers={"Range": "bytes=0-20/20"}
+            spec=requests.models.Response, headers={"Range": "bytes=0-20"}
         )
 
         self.assertEqual(
