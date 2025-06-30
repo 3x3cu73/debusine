@@ -89,7 +89,7 @@
                             Parent: <a href="{{ work_request.parent.get_absolute_url }}">{{ work_request.parent.workflow_display_name }}</a>
                         </li>
                     {% endif %}
-                    {% if work_request.children.all %}
+                    {% if work_request.children.visible_in_workflow %}
                         <li>{% include "web/_work_request-descendants.html" %}</li>
                     {% endif %}
                 </ul>

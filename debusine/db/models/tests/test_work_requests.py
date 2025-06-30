@@ -2172,6 +2172,9 @@ class WorkRequestTests(TestCase):
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         child2 = self.workflow.create_child("noop")
+        child3 = WorkRequest.objects.create_workflow_callback(
+            parent=self.workflow, step="invisible", visible=False
+        )
         worker = self.playground.create_worker()
         grandchild1.assign_worker(worker)
         context.set_scope(self.scenario.scope)
@@ -2186,6 +2189,7 @@ class WorkRequestTests(TestCase):
             grandchild1,
             grandchild2,
             child2,
+            child3,
         ):
             work_request.refresh_from_db()
             self.assertEqual(work_request.aborted_by, self.scenario.user)
@@ -2727,14 +2731,22 @@ class WorkRequestTests(TestCase):
         child_2 = self.workflow.create_child(
             task_type=TaskTypes.WORKFLOW, task_name="noop"
         )
-        child_3 = child_2.create_child(task_name="noop")
+        child_3 = WorkRequest.objects.create_workflow_callback(
+            parent=self.workflow, step="invisible", visible=False
+        )
+        child_4 = child_2.create_child(task_name="noop")
 
         self.assertQuerySetEqual(
-            workflow_flattened(self.workflow), [child_1, child_3], ordered=False
+            workflow_flattened(self.workflow), [child_1, child_4], ordered=False
         )
         self.assertQuerySetEqual(
             workflow_flattened(self.workflow, include_workflows=True),
-            [self.workflow, child_1, child_2, child_3],
+            [self.workflow, child_1, child_2, child_4],
+            ordered=False,
+        )
+        self.assertQuerySetEqual(
+            workflow_flattened(self.workflow, include_invisible=True),
+            [child_1, child_3, child_4],
             ordered=False,
         )
         self.assertQuerySetEqual(workflow_flattened(child_1), [child_1])
