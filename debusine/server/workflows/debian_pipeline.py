@@ -130,6 +130,7 @@ class DebianPipelineWorkflow(
             or self.data.enable_reverse_dependencies_autopkgtest
             or self.data.enable_lintian
             or self.data.enable_piuparts
+            or self.data.enable_debdiff
         ):
             self._populate_qa(
                 source_artifact=self.data.source_artifact,
@@ -150,6 +151,7 @@ class DebianPipelineWorkflow(
                 enable_piuparts=self.data.enable_piuparts,
                 piuparts_backend=self.data.piuparts_backend,
                 piuparts_environment=self.data.piuparts_environment,
+                enable_debdiff=self.data.enable_debdiff,
             )
 
         if (
@@ -259,6 +261,7 @@ class DebianPipelineWorkflow(
         enable_piuparts: bool,
         piuparts_backend: BackendType,
         piuparts_environment: LookupSingle | None,
+        enable_debdiff: bool,
     ) -> None:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
@@ -280,6 +283,7 @@ class DebianPipelineWorkflow(
             lintian_fail_on_severity=lintian_fail_on_severity,
             enable_piuparts=enable_piuparts,
             piuparts_backend=piuparts_backend,
+            enable_debdiff=enable_debdiff,
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment

@@ -11,6 +11,8 @@
 from collections.abc import Sequence
 from typing import Any
 
+from django.test import override_settings
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -20,6 +22,7 @@ from debusine.artifacts.models import (
 )
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.debian_suite import DebianSuiteManager
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     QAWorkflow,
     WorkflowValidationError,
@@ -30,6 +33,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     QAWorkflowData,
     SbuildWorkflowData,
+    WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks import TaskConfigError
@@ -73,6 +77,7 @@ class QAWorkflowTests(TestCase):
         extra_data: dict[str, Any],
         *,
         architectures: Sequence[str] | None = None,
+        sbuild_workflow_source_artifact: Artifact | None = None,
     ) -> WorkRequest:
         """Create a QAWorkflow and call orchestrate_workflow."""
 
@@ -83,11 +88,16 @@ class QAWorkflowTests(TestCase):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
+                source_artifact_id = (
+                    sbuild_workflow_source_artifact.id
+                    if sbuild_workflow_source_artifact is not None
+                    else 20
+                )
                 sbuild = self.work_request.create_child(
                     task_type=TaskTypes.WORKFLOW,
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(source_artifact=20),
+                        input=SbuildInput(source_artifact=source_artifact_id),
                         target_distribution="debian:sid",
                         architectures=list(architectures or ["all"]),
                     ),
@@ -98,7 +108,9 @@ class QAWorkflowTests(TestCase):
                         child = sbuild.create_child(
                             task_name="sbuild",
                             task_data=SbuildData(
-                                input=SbuildInput(source_artifact=20),
+                                input=SbuildInput(
+                                    source_artifact=source_artifact_id
+                                ),
                                 host_architecture=arch,
                                 environment="debian/match:codename=sid",
                             ),
@@ -106,7 +118,7 @@ class QAWorkflowTests(TestCase):
 
                         self.provides_artifact(
                             child,
-                            ArtifactCategory.BINARY_PACKAGE,
+                            ArtifactCategory.UPLOAD,
                             f"build-{arch}",
                             data={
                                 "binary_names": ["hello"],
@@ -116,18 +128,22 @@ class QAWorkflowTests(TestCase):
                         )
 
                 data = {
-                    "source_artifact": 20,
+                    "source_artifact": source_artifact_id,
                     "binary_artifacts": [30, 31],
                     "vendor": "debian",
                     "codename": "bookworm",
                 }
 
-                qa = self.work_request.create_child(
+                qa = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
                     task_name="qa",
-                    task_data={**data, **extra_data},
+                    task_data=QAWorkflowData(**{**data, **extra_data}),
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="DebDiff workflow", step="debdiff-workflow"
+                    ),
                 )
                 QAWorkflow(qa).populate()
+                self.work_request.mark_running()
 
         root = self.playground.create_workflow(task_name="examplepipeline")
 
@@ -1018,6 +1034,156 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(piuparts.task_data["backend"], BackendType.INCUS_LXC)
         self.assertEqual(
             piuparts.task_data["environment"], "debian/match:codename=trixie"
+        )
+
+    @preserve_task_registry()
+    def test_populate_debdiff(self) -> None:
+        """Populate creates a debdiff workflow."""
+        self.playground.create_collection(
+            name="bookworm",
+            category=CollectionCategory.SUITE,
+        )
+        trixie = self.playground.create_collection(
+            name="trixie",
+            category=CollectionCategory.SUITE,
+        )
+        origin_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0.0-1"
+        )
+        debian_suite_manager = DebianSuiteManager(trixie)
+        debian_suite_manager.add_source_package(
+            origin_source_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+        )
+        origin_binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0.0-1",
+                version="1.0.0-1",
+                architecture="amd64",
+            )
+        )
+        debian_suite_manager.add_binary_package(
+            origin_binary_artifact,
+            user=self.playground.get_default_user(),
+            component="main",
+            section="devel",
+            priority="optional",
+        )
+
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        workflow = self.orchestrate(
+            architectures=["amd64"],
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                "architectures": ["amd64"],
+                "enable_autopkgtest": False,
+                "enable_lintian": False,
+                "enable_piuparts": False,
+                "enable_debdiff": True,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "qa_suite": "trixie@debian:suite",
+            },
+            sbuild_workflow_source_artifact=source_artifact,
+        )
+        workflow.mark_running()
+
+        assert workflow.parent is not None
+        sbuild_workflow = workflow.parent.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertTrue(sbuild_workflow.mark_running())
+
+        sbuild_worker_amd64 = sbuild_workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKER
+        )
+        self.assertTrue(sbuild_worker_amd64.mark_pending())
+
+        debdiff_workflow = workflow.children.get(
+            task_name="debdiff", task_type=TaskTypes.WORKFLOW
+        )
+
+        # No children and blocked: it needs the binary artifacts to be able
+        # to create the debdiff tasks
+        self.assertEqual(debdiff_workflow.children.count(), 0)
+        self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.BLOCKED)
+        self.assertQuerySetEqual(
+            debdiff_workflow.dependencies.all(), [sbuild_worker_amd64]
+        )
+
+        # Create build artifacts and complete sbuild to unblock the debdiff
+        # workflow.
+        self.playground.create_upload_artifacts(
+            src_name="hello",
+            version="1.1.0-1",
+            binary=True,
+            source=False,
+            bin_architecture="amd64",
+            workspace=sbuild_worker_amd64.workspace,
+            work_request=sbuild_worker_amd64,
+        )
+
+        sbuild_worker_amd64.refresh_from_db()
+        self.assertTrue(
+            sbuild_worker_amd64.mark_completed(WorkRequest.Results.SUCCESS)
+        )
+
+        debdiff_workflow.refresh_from_db()
+        self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.PENDING)
+        with self.captureOnCommitCallbacks() as on_commit:
+            self.assertIn(workflow.parent, schedule())
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            for callback in on_commit:
+                callback()
+
+        debdiff_workflow.refresh_from_db()
+        self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.RUNNING)
+        [debdiff_source_work_request, debdiff_binary_work_request] = (
+            debdiff_workflow.children.order_by("id")
+        )
+
+        self.assertEqual(debdiff_source_work_request.task_name, "debdiff")
+        self.assertEqual(
+            debdiff_source_work_request.workflow_data_json,
+            {
+                "display_name": "DebDiff for source package",
+                "step": "debdiff-source",
+            },
+        )
+        self.assertEqual(
+            debdiff_source_work_request.task_data,
+            {
+                "environment": "debian/match:codename=bookworm",
+                "extra_flags": [],
+                "host_architecture": "amd64",
+                "input": {
+                    "source_artifacts": [
+                        "trixie@debian:suite/name:hello_1.0.0-1",
+                        source_artifact.id,
+                    ]
+                },
+            },
+        )
+
+        self.assertEqual(
+            debdiff_binary_work_request.task_data,
+            {
+                "environment": "debian/match:codename=bookworm",
+                "extra_flags": [],
+                "host_architecture": "amd64",
+                "input": {
+                    "binary_artifacts": [
+                        ["trixie@debian:suite/name:hello_1.0.0-1_amd64"],
+                        ["internal@collections/name:build-amd64"],
+                    ]
+                },
+            },
         )
 
     def test_get_label(self) -> None:

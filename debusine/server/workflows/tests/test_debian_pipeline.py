@@ -357,6 +357,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_lintian": True,
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -397,6 +398,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_lintian": True,
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -438,6 +440,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_lintian": False,
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -479,6 +482,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_lintian": False,
                 "enable_piuparts": True,
                 "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -486,6 +490,65 @@ class DebianPipelineWorkflowTests(TestCase):
                 "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
+        )
+
+    def test_populate_qa_debdiff(self) -> None:
+        """Test populate create qa: debdiff enabled."""
+        trixie = self.playground.create_collection(
+            name="trixie",
+            category=CollectionCategory.SUITE,
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_debdiff": True,
+                "qa_suite": "trixie@debian:suite",
+            }
+        )
+
+        qa = workflow.children.get(task_name="qa", task_type=TaskTypes.WORKFLOW)
+
+        self.assertEqual(
+            qa.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["amd64"],
+                "autopkgtest_backend": BackendType.AUTO,
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "codename": "bookworm",
+                "extra_repositories": None,
+                "enable_autopkgtest": False,
+                "enable_lintian": False,
+                "enable_piuparts": False,
+                "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": True,
+                "lintian_backend": BackendType.AUTO,
+                "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
+                "piuparts_backend": BackendType.AUTO,
+                "qa_suite": str(trixie),
+                "source_artifact": self.source_artifact.id,
+                "vendor": "debian",
+            },
+        )
+
+        self.assertEqual(qa.status, WorkRequest.Statuses.RUNNING)
+
+        self.assertEqual(
+            qa.children.filter(
+                task_name="debdiff", task_type=TaskTypes.WORKFLOW
+            ).count(),
+            1,
         )
 
     def test_populate_qa_piuparts_configuration(self) -> None:
@@ -522,6 +585,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_lintian": False,
                 "enable_piuparts": True,
                 "enable_reverse_dependencies_autopkgtest": False,
+                "enable_debdiff": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,
