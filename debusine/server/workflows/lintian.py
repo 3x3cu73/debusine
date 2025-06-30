@@ -98,9 +98,39 @@ class LintianWorkflow(
         if architectures != {"all"}:
             architectures = architectures - {"all"}
 
+        # Pick a preferred architecture to produce the common source and
+        # binary-all analysis artifacts, to avoid redundancy.  Note that we
+        # still pass source and binary-all artifacts to all child work
+        # requests so that `lintian` has the best tag coverage available.
+        source_all_analysis_architecture: str | None = None
+        if "all" in architectures:
+            source_all_analysis_architecture = "all"
+        elif self.data.arch_all_host_architecture in architectures:
+            source_all_analysis_architecture = (
+                self.data.arch_all_host_architecture
+            )
+        elif architectures:
+            # Alphabetical sorting doesn't necessarily produce good results
+            # here, but this is already a last-ditch fallback case so we
+            # don't worry about it too much.  If it turns out to be wrong,
+            # it's probably best to just set `arch_all_host_architecture`.
+            source_all_analysis_architecture = sorted(architectures)[0]
+
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
         for arch in architectures:
+            output = self.data.output.copy()
+            if arch != source_all_analysis_architecture:
+                output.source_analysis = False
+                output.binary_all_analysis = False
+
+            if (
+                not output.source_analysis
+                and not output.binary_all_analysis
+                and not output.binary_any_analysis
+            ):
+                continue
+
             source_artifact = (
                 workflow_utils.locate_debian_source_package_lookup(
                     self, "source_artifact", self.data.source_artifact
@@ -115,7 +145,7 @@ class LintianWorkflow(
             self._populate_lintian(
                 source_artifact=source_artifact,
                 binary_artifacts=filtered_binary_artifacts,
-                output=self.data.output,
+                output=output,
                 host_architecture=(
                     self.data.arch_all_host_architecture
                     if arch == "all"
@@ -200,7 +230,10 @@ class LintianWorkflow(
                 variables={
                     "package": source_data.name,
                     "version": source_data.version,
-                    "architecture": architecture,
+                    # While this field is technically optional at the
+                    # moment, it will be present in any newly-created
+                    # artifacts.
+                    "$architecture": "architecture",
                     "timestamp": int(
                         (self.qa_suite_changed or timezone.now()).timestamp()
                     ),

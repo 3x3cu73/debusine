@@ -44,6 +44,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     LintianFailOnSeverity,
+    LintianOutput,
     LookupMultiple,
     OutputData,
     SbuildData,
@@ -438,7 +439,11 @@ class LintianWorkflowTests(TestCase):
                         ),
                         "source_artifact": self.source_artifact.id,
                     },
-                    "output": {},
+                    "output": (
+                        {"source_analysis": False, "binary_all_analysis": False}
+                        if architecture != "amd64"
+                        else {}
+                    ),
                     "target_distribution": "debian:trixie",
                 },
             )
@@ -461,6 +466,27 @@ class LintianWorkflowTests(TestCase):
                 ),
                 ordered=False,
             )
+
+    @preserve_task_registry()
+    def test_populate_source_only(self) -> None:
+        """Test populate with no binary artifacts."""
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="trixie",
+            ),
+            architectures=("all",),
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertFalse(workflow.children.filter(task_name="lintian").exists())
 
     @preserve_task_registry()
     def test_populate_without_architectures(self) -> None:
@@ -556,6 +582,186 @@ class LintianWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
+    def test_populate_mixed_without_arch_all_host_architecture(self) -> None:
+        """Mixed all/any binaries but without the usual arch-all arch."""
+        binary_artifacts = {
+            "all": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "hello", "1.0.0", "all"
+            ),
+            "i386": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "libhello1", "1.0.0", "i386"
+            ),
+        }
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [binary_artifacts["all"].id, binary_artifacts["i386"].id]
+                ),
+                vendor="debian",
+                codename="trixie",
+                arch_all_host_architecture="amd64",
+            ),
+            architectures=("all", "i386"),
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertQuerySetEqual(
+            workflow.children.filter(task_name="lintian")
+            .order_by("task_data__host_architecture")
+            .values_list("task_data", flat=True),
+            [
+                {
+                    "backend": BackendType.UNSHARE,
+                    "environment": "debian/match:codename=trixie",
+                    "exclude_tags": [],
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
+                    "host_architecture": "i386",
+                    "include_tags": [],
+                    "input": {
+                        "binary_artifacts": [
+                            f"{binary_artifacts['all'].id}@artifacts",
+                            f"{binary_artifacts['i386'].id}@artifacts",
+                        ],
+                        "source_artifact": self.source_artifact.id,
+                    },
+                    "output": {},
+                    "target_distribution": "debian:trixie",
+                }
+            ],
+        )
+
+    @preserve_task_registry()
+    def test_populate_arch_dep_without_arch_all_host_architecture(self) -> None:
+        """``Architecture: any`` binaries without the usual arch-all arch."""
+        binary_artifacts = {
+            "i386": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "libhello1", "1.0.0", "i386"
+            ),
+            "s390x": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "libhello1", "1.0.0", "s390x"
+            ),
+        }
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [binary_artifacts["i386"].id, binary_artifacts["s390x"].id]
+                ),
+                vendor="debian",
+                codename="trixie",
+                arch_all_host_architecture="amd64",
+            ),
+            architectures=("i386", "s390x"),
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertQuerySetEqual(
+            workflow.children.filter(task_name="lintian")
+            .order_by("task_data__host_architecture")
+            .values_list("task_data", flat=True),
+            [
+                {
+                    "backend": BackendType.UNSHARE,
+                    "environment": "debian/match:codename=trixie",
+                    "exclude_tags": [],
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
+                    "host_architecture": architecture,
+                    "include_tags": [],
+                    "input": {
+                        "binary_artifacts": [
+                            f"{binary_artifacts[architecture].id}@artifacts"
+                        ],
+                        "source_artifact": self.source_artifact.id,
+                    },
+                    "output": (
+                        {"source_analysis": False, "binary_all_analysis": False}
+                        if architecture != "i386"
+                        else {}
+                    ),
+                    "target_distribution": "debian:trixie",
+                }
+                for architecture in ("i386", "s390x")
+            ],
+        )
+
+    @preserve_task_registry()
+    def test_populate_no_binary_any_analysis(self) -> None:
+        """Disabling binary-any analysis skips no-op work requests."""
+        binary_artifacts = {
+            "all": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "hello", "1.0.0", "all"
+            ),
+            "amd64": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "libhello1", "1.0.0", "amd64"
+            ),
+            "i386": self.playground.create_minimal_binary_package_artifact(
+                "hello", "1.0.0", "libhello1", "1.0.0", "i386"
+            ),
+        }
+
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        binary_artifacts["all"].id,
+                        binary_artifacts["amd64"].id,
+                        binary_artifacts["i386"].id,
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+                arch_all_host_architecture="amd64",
+                output=LintianOutput(binary_any_analysis=False),
+            ),
+            architectures=("all", "amd64", "i386"),
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertQuerySetEqual(
+            workflow.children.filter(task_name="lintian")
+            .order_by("task_data__host_architecture")
+            .values_list("task_data", flat=True),
+            [
+                {
+                    "backend": BackendType.UNSHARE,
+                    "environment": "debian/match:codename=trixie",
+                    "exclude_tags": [],
+                    "fail_on_severity": LintianFailOnSeverity.ERROR,
+                    "host_architecture": "amd64",
+                    "include_tags": [],
+                    "input": {
+                        "binary_artifacts": [
+                            f"{binary_artifacts['all'].id}@artifacts",
+                            f"{binary_artifacts['amd64'].id}@artifacts",
+                        ],
+                        "source_artifact": self.source_artifact.id,
+                    },
+                    "output": {"binary_any_analysis": False},
+                    "target_distribution": "debian:trixie",
+                }
+            ],
+        )
+
+    @preserve_task_registry()
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload source artifacts."""
         architectures = ["amd64", "i386", "all"]
@@ -616,7 +822,11 @@ class LintianWorkflowTests(TestCase):
                             f"{upload_artifacts.source.id}@artifacts"
                         ),
                     },
-                    "output": {},
+                    "output": (
+                        {"source_analysis": False, "binary_all_analysis": False}
+                        if architecture != "amd64"
+                        else {}
+                    ),
                     "target_distribution": "debian:trixie",
                 },
             )
@@ -737,6 +947,7 @@ class LintianWorkflowTests(TestCase):
         # architecture "all" does not have a lintian job
         self.assertEqual(lintians.count(), len(architectures) - 1)
 
+        results: dict[str, Artifact] = {}
         for architecture in architectures:
             if architecture == "all":
                 continue
@@ -763,7 +974,11 @@ class LintianWorkflowTests(TestCase):
                         ),
                         "source_artifact": self.source_artifact.id,
                     },
-                    "output": {},
+                    "output": (
+                        {"source_analysis": False, "binary_all_analysis": False}
+                        if architecture != "amd64"
+                        else {}
+                    ),
                     "target_distribution": "debian:trixie",
                 },
             )
@@ -795,7 +1010,7 @@ class LintianWorkflowTests(TestCase):
                 "variables": {
                     "package": "hello",
                     "version": self.source_artifact.data["version"],
-                    "architecture": architecture,
+                    "$architecture": "architecture",
                     "timestamp": int(source_item.created_at.timestamp()),
                     "work_request_id": lintian.id,
                 },
@@ -821,10 +1036,22 @@ class LintianWorkflowTests(TestCase):
 
             # Completing the work request stores the QA result.
             self.assertTrue(lintian.mark_pending())
-            result, _ = self.playground.create_artifact(
-                category=ArtifactCategory.LINTIAN, work_request=lintian
+            artifact_architectures = (
+                ["source", "all", architecture]
+                if architecture == "amd64"
+                else [architecture]
             )
+            for artifact_architecture in artifact_architectures:
+                results[artifact_architecture] = (
+                    self.playground.create_artifact(
+                        category=ArtifactCategory.LINTIAN,
+                        data={"architecture": artifact_architecture},
+                        work_request=lintian,
+                    )[0]
+                )
             self.assertTrue(lintian.mark_completed(WorkRequest.Results.SUCCESS))
+
+        for architecture, result in results.items():
             self.assertEqual(
                 lookup_single(
                     f"trixie@{CollectionCategory.QA_RESULTS}/"
