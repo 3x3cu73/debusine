@@ -12,8 +12,10 @@
 from typing import Any, ClassVar
 from unittest import mock
 
+import responses
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory, override_settings
+from rest_framework import status
 
 from debusine.db.models import Group, Identity, Scope, User
 from debusine.server.signon import providers
@@ -314,3 +316,75 @@ class TestDebusineSignon(TestCase):
             ImproperlyConfigured, "Group 'debusine/missing' not found"
         ):
             signon.create_user_from_identity(self.identity)
+
+    @responses.activate
+    def test_fetch_nm_claims_user_not_found(self) -> None:
+        responses.add(
+            responses.GET,
+            "https://nm.debian.org/api/salsa_status/123",
+            json={},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+        signon = DebusineSignon(self.request)
+        with self.assertLogs("debusine.server.signon") as log:
+            self.assertEqual(signon.fetch_nm_claims(123), {})
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                "https://nm.debian.org/api/salsa_status/123:"
+                " user is not known in nm.debian.org"
+            ],
+        )
+
+    @responses.activate
+    def test_fetch_nm_claims_missing_status(self) -> None:
+        responses.add(
+            responses.GET,
+            "https://nm.debian.org/api/salsa_status/123",
+            json={},
+        )
+        signon = DebusineSignon(self.request)
+        with self.assertLogs("debusine.server.signon") as log:
+            self.assertEqual(signon.fetch_nm_claims(123), {})
+
+        self.assertEqual(
+            log.output,
+            [
+                "WARNING:debusine.server.signon:"
+                "https://nm.debian.org/api/salsa_status/123:"
+                " user record has no 'status' information"
+            ],
+        )
+
+    @responses.activate
+    def test_fetch_nm_claims_error(self) -> None:
+        responses.add(
+            responses.GET,
+            "https://nm.debian.org/api/salsa_status/123",
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+        signon = DebusineSignon(self.request)
+        with self.assertLogs("debusine.server.signon") as log:
+            self.assertEqual(signon.fetch_nm_claims(123), {})
+
+        self.assertEqual(
+            log.output,
+            [
+                "WARNING:debusine.server.signon:"
+                "https://nm.debian.org/api/salsa_status/123:"
+                " cannot fetch user information: 500 (Internal Server Error)"
+            ],
+        )
+
+    @responses.activate
+    def test_fetch_nm_claims(self) -> None:
+        responses.add(
+            responses.GET,
+            "https://nm.debian.org/api/salsa_status/123",
+            json={"status": "dm"},
+        )
+        signon = DebusineSignon(self.request)
+        with self.assertNoLogs("debusine.server.signon"):
+            self.assertEqual(signon.fetch_nm_claims(123), {"nm_status": "dm"})
