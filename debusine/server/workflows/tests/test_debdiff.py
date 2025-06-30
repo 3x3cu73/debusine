@@ -14,6 +14,7 @@ from unittest.mock import call, patch
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    BareDataCategory,
     CollectionCategory,
     TaskTypes,
 )
@@ -818,6 +819,30 @@ class DebDiffWorkflowTests(TestCase):
             DebDiffWorkflow._package_arch_pairs(lookup_result),
             [("hello", "arm64")],
         )
+
+    def test_package_arch_pairs_artifact_raise_value_error(self) -> None:
+        self.playground.create_bare_data_item(
+            self.debian_collection,
+            "build-amd64",
+            category=BareDataCategory.PROMISE,
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+            },
+        )
+
+        lookup_result = lookup_single(
+            f"{self.debian_collection}/name:build-amd64",
+            self.workspace,
+            user=self.playground.get_default_user(),
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            r"^DebDiffWorkflow requires binary artifacts \(not promises\)$",
+        ):
+            DebDiffWorkflow._package_arch_pairs(lookup_result)
 
     def test_package_arch_pairs_artifact_unsupported_category(self) -> None:
         artifact = self.playground.create_source_artifact()

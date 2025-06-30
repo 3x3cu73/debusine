@@ -10,10 +10,12 @@
 """qa workflow."""
 
 from debusine.artifacts.models import TaskTypes
+from debusine.db.models import WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    DebDiffWorkflowData,
     LintianWorkflowData,
     PiupartsWorkflowData,
     QAWorkflowData,
@@ -144,6 +146,18 @@ class QAWorkflow(
                 backend=self.data.piuparts_backend,
                 environment=self.data.piuparts_environment,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+            )
+
+        if self.data.enable_debdiff:
+            # Checked by
+            # QAWorkflowData.enable_debdiff_consistency.
+            assert self.data.qa_suite is not None
+            self._populate_debdiff(
+                source_artifact=self.data.source_artifact,
+                binary_artifacts=self.data.binary_artifacts,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                original=self.data.qa_suite,
             )
 
     def _populate_autopkgtest(
@@ -328,6 +342,42 @@ class QAWorkflow(
         # itself doesn't need that in order to populate itself.
         wr.mark_running()
         orchestrate_workflow(wr)
+
+    def _populate_debdiff(
+        self,
+        *,
+        vendor: str,
+        codename: str,
+        source_artifact: LookupSingle,
+        binary_artifacts: LookupMultiple,
+        original: LookupSingle,
+    ) -> None:
+        data = DebDiffWorkflowData(
+            original=original,
+            source_artifact=source_artifact,
+            binary_artifacts=binary_artifacts,
+            vendor=vendor,
+            codename=codename,
+        )
+
+        wr = self.work_request_ensure_child(
+            task_name="debdiff",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=data,
+            workflow_data=WorkRequestWorkflowData(
+                display_name="DebDiff",
+                step="debdiff",
+            ),
+        )
+
+        # Do not mark as running: the status is BLOCKED because the
+        # binary_artifacts do not exist yet and DebDiffWorkflow needs
+        # the binary artifacts in order to create the tasks
+        self.requires_artifact(wr, binary_artifacts)
+
+        if wr.status == WorkRequest.Statuses.PENDING:
+            wr.mark_running()
+            orchestrate_workflow(wr)
 
     def get_label(self) -> str:
         """Return the task label."""

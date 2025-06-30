@@ -80,6 +80,11 @@ Workflow ``qa``
   * ``piuparts_environment`` (string, optional): the environment to run
     piuparts in
 
+  * ``enable_debdiff`` (boolean, defaults to False): whether to include
+    debdiff tasks for source and binary packages. Compares the supplied source
+    package and the binary packages against the packages available in the
+    distribution identified by ``qa_suite``. 
+
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::

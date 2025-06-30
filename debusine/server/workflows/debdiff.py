@@ -227,7 +227,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             lookup,
             self.workspace,
             user=self.work_request.created_by,
-            expect_type=LookupChildType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             default_category=CollectionCategory.SUITE,
         )
 
@@ -290,7 +290,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         lookup_result: LookupResult,
     ) -> list[tuple[PackageName, Architecture]]:
         """Return pairs of package names and architectures for a lookup."""
-        assert lookup_result.artifact is not None
+        if lookup_result.artifact is None:
+            raise ValueError(
+                "DebDiffWorkflow requires binary artifacts (not promises)"
+            )
+
         match lookup_result.artifact.category:
             case ArtifactCategory.BINARY_PACKAGE:
                 architecture = Architecture(
@@ -334,7 +338,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=workflow_root,
-            expect_type=LookupChildType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
         packages_by_name_arch: defaultdict[
             PackageName, dict[Architecture, LookupSingle]

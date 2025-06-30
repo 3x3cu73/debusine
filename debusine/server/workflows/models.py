@@ -374,6 +374,8 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
     piuparts_backend: BackendType = BackendType.AUTO
     piuparts_environment: LookupSingle | None = None
 
+    enable_debdiff: bool = False
+
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
     def check_reverse_dependencies_autopkgtest_consistency(
@@ -387,6 +389,18 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
             raise ValueError(
                 '"qa_suite" is required if '
                 '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def enable_debdiff_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of enable_debdiff options."""
+        if values.get("enable_debdiff") and values.get("qa_suite") is None:
+            raise ValueError(
+                '"qa_suite" is required if "enable_debdiff" is set'
             )
         return values
 
@@ -427,6 +441,8 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     piuparts_backend: BackendType = BackendType.AUTO
     piuparts_environment: LookupSingle | None = None
 
+    enable_debdiff: bool = False
+
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None
     make_signed_source_key: str | None = None
@@ -459,6 +475,18 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
             raise ValueError(
                 '"qa_suite" is required if '
                 '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def enable_debdiff_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of enable_debdiff options."""
+        if values.get("enable_debdiff") and values.get("qa_suite") is None:
+            raise ValueError(
+                '"qa_suite" is required if "enable_debdiff" is set'
             )
         return values
 

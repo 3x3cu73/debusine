@@ -77,10 +77,10 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
   * ``piuparts_environment`` (string, optional): the environment to run
     piuparts in
 
-  * ``enable_debdiff`` (boolean, defaults to False): whether to generate
+  * ``enable_debdiff`` (boolean, defaults to False): whether to include
     debdiff for source and binary packages, comparing the supplied source
     package and the built binary packages against the packages available in the
-    distribution identified by ``vendor`` and ``codename``.
+    distribution identified by ``qa_suite``.
 
   * ``enable_make_signed_source`` (boolean, defaults to False): whether to
     sign the contents of builds and make a signed source package
@@ -154,9 +154,9 @@ based on its own task data:
   * ``signing_template_names``: ``{signing_template_names}``, if set
 
 * if any of ``enable_check_installability``, ``enable_autopkgtest``,
-  ``enable_lintian``, and ``enable_piuparts`` are True, a :ref:`qa
-  sub-workflow <workflow-qa>`, with task data copied from the items of the
-  same name in this workflow's task data, plus:
+  ``enable_lintian``, ``enable_piuparts`` and ``enable_debdiff`` are True,
+  a :ref:`qa sub-workflow <workflow-qa>`, with task data copied from the
+  items of the same name in this workflow's task data, plus:
 
   * ``binary_artifacts``:
     ``internal@collections/name:build-{architecture}``, for each available
@@ -215,7 +215,7 @@ sub-workflow <workflow-make-signed-source>` and the first work request in
 the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
 
 .. todo::
-    Not implemented: `enable_debdiff`, ``enable_check_installability``,
+    Not implemented: ``enable_check_installability``,
     ``check_installability_suite`` and ``enable_confirmation``.
     See the relevant blueprints for :task:`task installability <CheckInstallability>`,
     :ref:`reverse dependencies autopkgtest <workflow-reverse-dependencies-autopkgtest>` or

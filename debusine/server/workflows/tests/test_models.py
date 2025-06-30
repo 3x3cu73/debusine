@@ -205,6 +205,19 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
         ):
             self.make_data(enable_reverse_dependencies_autopkgtest=True)
 
+    def test_enable_debdiff_consistency(self) -> None:
+        """Test enable_debdiff_consistency validation."""
+        self.make_data()
+        self.make_data(qa_suite="sid@debian:suite", enable_debdiff=True)
+
+        self.make_data()
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"qa_suite" is required if "enable_debdiff" is set',
+        ):
+            self.make_data(enable_debdiff=True)
+
 
 class DebianPipelineWorkflowDataTests(TestCase):
     """Tests for :py:class:`DebianPipelineWorkflowData`."""
@@ -232,6 +245,23 @@ class DebianPipelineWorkflowDataTests(TestCase):
                 vendor="debian",
                 codename="sid",
                 enable_reverse_dependencies_autopkgtest=True,
+            )
+
+    def test_enable_debdiff_consistency(self) -> None:
+        """Test enable_debdiff validator."""
+        DebianPipelineWorkflowData(
+            source_artifact=1, vendor="debian", codename="sid"
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"qa_suite" is required if "enable_debdiff" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                enable_debdiff=True,
+                vendor="debian",
+                codename="sid",
             )
 
 
