@@ -146,7 +146,7 @@ class TestDebusineSignon(TestCase):
         signon = DebusineSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
-            ["identity salsa:123 is not in group 'debian'"],
+            ["identity salsa:123 is not DD or DM"],
         )
         self.identity.refresh_from_db()
         self.assertNotIn("nm_status", self.identity.claims)
@@ -162,6 +162,39 @@ class TestDebusineSignon(TestCase):
         )
         self.identity.refresh_from_db()
         self.assertEqual(self.identity.claims["nm_status"], "dd")
+
+    @nm_status("dm")
+    def test_validate_claims_salsa_dm(self) -> None:
+        self.setup_provider("salsa")
+        signon = DebusineSignon(self.request)
+        self.assertEqual(
+            signon.validate_claims(self.provider, self.identity), []
+        )
+        self.identity.refresh_from_db()
+        self.assertEqual(self.identity.claims["nm_status"], "dm")
+
+    @nm_status("dm_ga")
+    def test_validate_claims_salsa_dm_ga(self) -> None:
+        """Log in a DM with guest account."""
+        self.setup_provider("salsa")
+        signon = DebusineSignon(self.request)
+        self.assertEqual(
+            signon.validate_claims(self.provider, self.identity), []
+        )
+        self.identity.refresh_from_db()
+        self.assertEqual(self.identity.claims["nm_status"], "dm_ga")
+
+    @nm_status("dd_r")
+    def test_validate_claims_salsa_dd_r(self) -> None:
+        """Removed DDs are not allowed."""
+        self.setup_provider("salsa")
+        signon = DebusineSignon(self.request)
+        self.assertEqual(
+            signon.validate_claims(self.provider, self.identity),
+            ["identity salsa:123 is not DD or DM"],
+        )
+        self.identity.refresh_from_db()
+        self.assertEqual(self.identity.claims["nm_status"], "dd_r")
 
     @nm_not_called()
     def test_validate_claims_gitlab_not_contributor(self) -> None:

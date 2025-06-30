@@ -104,17 +104,25 @@ class DebusineSignon(Signon):
 
     def validate_claims_salsa(self, identity: Identity) -> list[str]:
         """Validate claims from the salsa provider."""
-        res = []
+        res: list[str] = []
 
         # Call out to nm.debian.org to add claims["nm_status"]
         if nm_claims := self.fetch_nm_claims(int(identity.subject)):
             identity.claims.update(nm_claims)
             identity.save()
 
-        # Require the Debian group
-        if "debian" not in identity.claims.get("groups_direct", ()):
-            res.append(f"identity {identity} is not in group 'debian'")
-        return res
+        if "debian" in identity.claims.get("groups_direct", ()):
+            # Allow if in the Debian group.
+            # We could check nm_status here, but checking groups_direct allows
+            # creating accounts for DDs even if nm.debian.org is having
+            # troubles
+            return res
+        elif identity.claims.get("nm_status") in ("dm", "dm_ga"):
+            # Allow if a DM / DM with guest account
+            return res
+        else:
+            res.append(f"identity {identity} is not DD or DM")
+            return res
 
     def validate_claims_gitlab(self, identity: Identity) -> list[str]:
         """Validate claims from the gitlab provider."""
