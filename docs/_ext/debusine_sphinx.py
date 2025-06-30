@@ -81,6 +81,7 @@ class DebusineDomain(Domain):
     """A domain containing Debusine building blocks."""
 
     name = "debusine"
+    label = "Debusine"
     object_types = {
         "artifact": ObjType("artifact", "artifact"),
         "collection": ObjType("collection", "collection"),
