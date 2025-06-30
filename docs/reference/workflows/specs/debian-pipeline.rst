@@ -1,4 +1,4 @@
-.. _workflow-debian-pipeline:
+.. workflow:: debian_pipeline
 
 Workflow ``debian_pipeline``
 ============================
@@ -8,7 +8,7 @@ run to build and test an upload to Debian, similar to the `Salsa CI pipeline
 more distribution-wide testing and the ability to handle the task of
 performing the upload.
 
-This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
+This builds on the existing :workflow:`sbuild` workflow.
 
 * ``task_data``:
 
@@ -38,8 +38,7 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
 
   * ``signing_template_names`` (dictionary, optional): mapping from
     architecture to list of names of binary packages that should be used as
-    signing templates by the :ref:`make_signed_source sub-workflow
-    <workflow-make-signed-source>`
+    signing templates by the :workflow:`make_signed_source` sub-workflow
 
   * ``sbuild_backend`` (string, optional): see :task:`PackageBuild`
   * ``sbuild_environment_variant`` (string, optional): variant of the
@@ -143,7 +142,7 @@ architectures supported by this Debusine instance and the
 The workflow creates sub-workflows and tasks as follows, with substitutions
 based on its own task data:
 
-* an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
+* an :workflow:`sbuild` sub-workflow, with task data:
 
   * ``input.source_artifact``: ``{source_artifact}``
   * ``target_distribution``: ``{vendor}:{codename}``
@@ -155,8 +154,8 @@ based on its own task data:
 
 * if any of ``enable_check_installability``, ``enable_autopkgtest``,
   ``enable_lintian``, ``enable_piuparts`` and ``enable_debdiff`` are True,
-  a :ref:`qa sub-workflow <workflow-qa>`, with task data copied from the
-  items of the same name in this workflow's task data, plus:
+  a :workflow:`qa` sub-workflow, with task data copied from the items of the
+  same name in this workflow's task data, plus:
 
   * ``binary_artifacts``:
     ``internal@collections/name:build-{architecture}``, for each available
@@ -166,8 +165,7 @@ based on its own task data:
 * if ``enable_confirmation`` is set, a :task:`Confirm`
 
 * if ``enable_make_signed_source`` and ``signing_template_names`` are set, a
-  :ref:`make_signed_source sub-workflow <workflow-make-signed-source>`, with
-  task data:
+  :workflow:`make_signed_source` sub-workflow, with task data:
 
   * ``binary_artifacts``:
     ``internal@collections/name:build-{architecture}``, for each available
@@ -183,12 +181,11 @@ based on its own task data:
   * ``key``: ``{make_signed_source_key}``
   * ``sbuild_backend``: ``{sbuild_backend}``
 
-* if ``enable_upload`` is set, a :ref:`package_upload sub-workflow
-  <workflow-package-upload>` for each source package being uploaded (at
-  least the top-level ``source_artifact``, but also each assembled signed
-  source package from the :ref:`make_signed_source sub-workflow
-  <workflow-make-signed-source>` if one exists), configured to require a
-  signature from the developer, with task data:
+* if ``enable_upload`` is set, a :workflow:`package_upload` sub-workflow for
+  each source package being uploaded (at least the top-level
+  ``source_artifact``, but also each assembled signed source package from
+  the :workflow:`make_signed_source` sub-workflow if one exists), configured
+  to require a signature from the developer, with task data:
 
   * ``source_artifact``: the source artifact to upload (or unset if this
     upload is for the top-level source artifact and
@@ -210,15 +207,15 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
-The first work request for each architecture in the :ref:`make_signed_source
-sub-workflow <workflow-make-signed-source>` and the first work request in
+The first work request for each architecture in the
+:workflow:`make_signed_source` sub-workflow and the first work request in
 the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
 
 .. todo::
     Not implemented: ``enable_check_installability``,
     ``check_installability_suite`` and ``enable_confirmation``.
     See the relevant blueprints for :task:`task installability <CheckInstallability>`,
-    :ref:`reverse dependencies autopkgtest <workflow-reverse-dependencies-autopkgtest>` or
+    :workflow:`reverse_dependencies_autopkgtest` or
     :task:`enable confirmation <Confirm>`.
 
 .. todo::

@@ -77,6 +77,13 @@ class TaskDirective(BuildingBlockDirective):
     block_description = "task name"
 
 
+class WorkflowDirective(BuildingBlockDirective):
+    """A custom directive describing a workflow."""
+
+    block_type = "workflow"
+    block_description = "workflow name"
+
+
 class DebusineDomain(Domain):
     """A domain containing Debusine building blocks."""
 
@@ -86,16 +93,19 @@ class DebusineDomain(Domain):
         "artifact": ObjType("artifact", "artifact"),
         "collection": ObjType("collection", "collection"),
         "task": ObjType("task", "task"),
+        "workflow": ObjType("workflow", "workflow"),
     }
     roles = {
         "artifact": XRefRole(innernodeclass=nodes.inline),
         "collection": XRefRole(innernodeclass=nodes.inline),
         "task": XRefRole(innernodeclass=nodes.inline),
+        "workflow": XRefRole(innernodeclass=nodes.inline),
     }
     directives = {
         "artifact": ArtifactDirective,
         "collection": CollectionDirective,
         "task": TaskDirective,
+        "workflow": WorkflowDirective,
     }
     initial_data = {
         "objects": {},

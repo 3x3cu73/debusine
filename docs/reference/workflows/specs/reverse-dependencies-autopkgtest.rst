@@ -1,4 +1,4 @@
-.. _workflow-reverse-dependencies-autopkgtest:
+.. workflow:: reverse_dependencies_autopkgtest
 
 Workflow ``reverse_dependencies_autopkgtest``
 =============================================
@@ -72,8 +72,8 @@ where all the following conditions hold:
 * its ``Testsuite`` field has an item either equal to ``autopkgtest`` or
   starting with ``autopkgtest-pkg``
 
-It then creates an :ref:`autopkgtest sub-workflow <workflow-autopkgtest>`
-for each one, with task data as follows:
+It then creates an :workflow:`autopkgtest` sub-workflow for each one, with
+task data as follows:
 
 * ``prefix``: ``{prefix}{source_artifact.name}_{source_artifact.version}|``
   (i.e. append another segment to this workflow's own ``prefix``)

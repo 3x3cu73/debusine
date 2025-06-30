@@ -1,4 +1,4 @@
-.. _workflow-piuparts:
+.. workflow:: piuparts
 
 Workflow ``piuparts``
 =====================

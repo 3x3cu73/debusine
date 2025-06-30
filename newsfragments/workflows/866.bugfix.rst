@@ -1,1 +1,1 @@
-:ref:`lintian <workflow-lintian>`: Constrain child work requests to run on an architecture matching the binaries.
+:workflow:`lintian`: Constrain child work requests to run on an architecture matching the binaries.

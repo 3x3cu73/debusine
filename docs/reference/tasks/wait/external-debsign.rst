@@ -29,4 +29,4 @@ have the public key available.  It remains the responsibility of
 whatever would normally verify the signature (e.g. an external upload
 queue) to do so.
 
-Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+Used by the :workflow:`package_upload` workflow.

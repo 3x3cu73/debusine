@@ -35,8 +35,7 @@ Create a build environment
 ==========================
 
 Various :ref:`worker tasks <explanation-tasks>` require build environments,
-which are created using the :ref:`update_environments
-<workflow-update-environments>` workflow.
+which are created using the :workflow:`update_environments` workflow.
 
 Start by creating a :collection:`debian:environments` collection on your
 server:
@@ -92,11 +91,10 @@ this workflow to run regularly.
 Set up the Debian pipeline
 ==========================
 
-The :ref:`debian_pipeline <workflow-debian-pipeline>` workflow is a powerful
-tool that coordinates all the steps typically involved in building and
-testing an upload to Debian; it also has options to run tests on other
-packages that depend on your package, and perform the upload for you at the
-end.
+The :workflow:`debian_pipeline` workflow is a powerful tool that coordinates
+all the steps typically involved in building and testing an upload to
+Debian; it also has options to run tests on other packages that depend on
+your package, and perform the upload for you at the end.
 
 On your client, create a suitable workflow template:
 

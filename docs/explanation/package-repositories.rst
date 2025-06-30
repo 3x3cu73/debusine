@@ -7,10 +7,9 @@ Package repositories
 Debusine is in the process of gaining the ability to host package
 repositories.  These work by including the necessary index files in
 :collection:`debian:suite` collections.  When the packages in a suite
-changes, the :ref:`update_suites <workflow-update-suites>` workflow
-generates updated indexes for it.  Debusine can serve all the relevant files
-in an `APT-compatible layout
-<https://wiki.debian.org/DebianRepository/Format>`__.
+changes, the :workflow:`update_suites` workflow generates updated indexes
+for it.  Debusine can serve all the relevant files in an `APT-compatible
+layout <https://wiki.debian.org/DebianRepository/Format>`__.
 
 Snapshots
 =========

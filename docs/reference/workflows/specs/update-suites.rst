@@ -1,4 +1,4 @@
-.. _workflow-update-suites:
+.. workflow:: update_suites
 
 Workflow ``update_suites``
 ==========================

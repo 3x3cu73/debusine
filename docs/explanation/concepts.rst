@@ -244,7 +244,7 @@ Here are some examples of possible workflows:
    { sbuild on all architectures supported in the target distribution }
    → add source and binary packages to target distribution.
 
-   See :ref:`sbuild workflow <workflow-sbuild>`.
+   See :workflow:`sbuild` workflow.
 
  * Package review: it would take a source package and associated binary
    packages and a target distribution, and the workflow would control

@@ -78,31 +78,29 @@ Workflows
 Features
 ^^^^^^^^
 
-- Allow overriding the ``environment`` in the :ref:`piuparts workflow
-  <workflow-piuparts>`.
-  Allow overriding the ``piuparts_environment`` in the :ref:`qa <workflow-qa>`
-  and :ref:`debian-pipeline <workflow-debian-pipeline>` workflows.
-  (:issue:`638`)
+- Allow overriding the ``environment`` in the :workflow:`piuparts` workflow.
+  Allow overriding the ``piuparts_environment`` in the :workflow:`qa` and
+  :workflow:`debian_pipeline` workflows. (:issue:`638`)
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- In :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
-  <workflow-piuparts>` and :ref:`sbuild <workflow-sbuild>` workflows, extend
-  children's ``extra_repositories`` with overlay repositories (e.g.
-  ``experimental``) if ``codename`` is a known overlay. (:issue:`780`)
-- :ref:`make_signed_source <workflow-make-signed-source>`: Disambiguate
-  handling of multiple signing templates for a single architecture.
+- In the :workflow:`autopkgtest`, :workflow:`piuparts` and
+  :workflow:`sbuild` workflows, extend children's ``extra_repositories``
+  with overlay repositories (e.g. ``experimental``) if ``codename`` is a
+  known overlay. (:issue:`780`)
+- :workflow:`make_signed_source`: Disambiguate handling of multiple signing
+  templates for a single architecture.
 
-  :ref:`make_signed_source <workflow-make-signed-source>`: Provide
-  :artifact:`debian:upload` artifacts as ``signed-source-*`` outputs, not
+  :workflow:`make_signed_source`: Provide :artifact:`debian:upload`
+  artifacts as ``signed-source-*`` outputs, not
   :artifact:`debian:source-package`.
 
-  :ref:`debian_pipeline <workflow-debian-pipeline>`: Upload signed source
-  packages and their binaries if necessary. (:issue:`796`)
-- :ref:`sbuild <workflow-sbuild>`: Improve workflow orchestration error when
-  no environments were found.  (:issue:`830`)
+  :workflow:`debian_pipeline`: Upload signed source packages and their
+  binaries if necessary. (:issue:`796`)
+- :workflow:`sbuild`: Improve workflow orchestration error when no
+  environments were found.  (:issue:`830`)
 
 
 Tasks
@@ -263,14 +261,12 @@ Bug Fixes
 
 - Record errors from ``Workflow.ensure_dynamic_data``. (:issue:`589`)
 - Record orchestrator errors in ``WorkRequest.output_data``.
-  :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>`: Validate ``suite_collection``
-  parameter. (:issue:`651`)
+  :workflow:`reverse_dependencies_autopkgtest`: Validate
+  ``suite_collection`` parameter. (:issue:`651`)
 - Use ``|`` instead of ``/`` as a collection item prefix separator in
   workflows, since ``/`` is used to separate lookup string segments.
-  :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>`: Fix orchestration failure for
-  source package versions containing a colon.
+  :workflow:`reverse_dependencies_autopkgtest`: Fix orchestration failure
+  for source package versions containing a colon.
 
 
 Tasks
@@ -395,25 +391,25 @@ Workflows
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`create_experiment_workspace <workflow-create-experiment-workspace>`:
-  Redefine ``expiration_delay`` as a number of days rather than a duration.
+- :workflow:`create_experiment_workspace`: Redefine ``expiration_delay`` as
+  a number of days rather than a duration.
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`make_signed_source <workflow-make-signed-source>`: Pass unsigned binary
-  artifacts to :ref:`sbuild <workflow-sbuild>` sub-workflow via
-  ``input.extra_binary_artifacts``. (:issue:`727`)
-- :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`lintian <workflow-lintian>`:
-  Handle :artifact:`debian:upload` source artifacts without original
-  upstream source. (:issue:`744`)
+- :workflow:`make_signed_source`: Pass unsigned binary artifacts to
+  :workflow:`sbuild` sub-workflow via ``input.extra_binary_artifacts``.
+  (:issue:`727`)
+- :workflow:`autopkgtest`, :workflow:`lintian`: Handle
+  :artifact:`debian:upload` source artifacts without original upstream
+  source. (:issue:`744`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
-- :ref:`make_signed_source <workflow-make-signed-source>`: No longer document
+- :workflow:`make_signed_source`: No longer document
   :artifact:`debian:binary-packages` artifacts as being accepted in
   ``binary_artifacts``; they never worked. (:issue:`747`)
 
@@ -507,16 +503,14 @@ Workflows
 Features
 ^^^^^^^^
 
-- :ref:`package_publish <workflow-package-publish>`: Copy
-  :collection:`debusine:task-history` items from the same workflow.
-  (:issue:`510`)
+- :workflow:`package_publish`: Copy :collection:`debusine:task-history`
+  items from the same workflow. (:issue:`510`)
 
 
 Documentation
 ^^^^^^^^^^^^^
 
-- Document :ref:`create_experiment_workspace
-  <workflow-create-experiment-workspace>`. (:issue:`542`)
+- Document :workflow:`create_experiment_workspace`. (:issue:`542`)
 - Document how to implement a new workflow. (:issue:`693`)
 
 
@@ -685,9 +679,8 @@ Workflows
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`make_signed_source
-  <workflow-make-signed-source>`, :ref:`package_upload
-  <workflow-package-upload>`: Signing keys are now specified by fingerprint,
+- :workflow:`debian_pipeline`, :workflow:`make_signed_source`,
+  :workflow:`package_upload`: Signing keys are now specified by fingerprint,
   rather than a lookup for an asset.
   Remove the ``debian:suite-signing-keys`` collection. (:issue:`576`)
 
@@ -702,18 +695,18 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`make_signed_source <workflow-make-signed-source>`: Fix passing of
+- :workflow:`make_signed_source`: Fix passing of
   :artifact:`debusine:signing-input` artifacts between workflow steps.
   (:issue:`689`)
 - Fix handling of dependencies between workflows.  In most cases workflows
-  themselves shouldn't have dependencies, but the :ref:`sbuild
-  <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source
-  <workflow-make-signed-source>` is an exception. (:issue:`690`)
-- :ref:`make_signed_source <workflow-make-signed-source>`: Pass all outputs
-  from the :task:`Sign` task through to the :task:`AssembleSignedSource`
-  task, not just one of them. (:issue:`692`)
-- :ref:`make_signed_source <workflow-make-signed-source>`: Fix orchestration of
-  :ref:`sbuild <workflow-sbuild>` sub-workflow. (:issue:`695`)
+  themselves shouldn't have dependencies, but the :workflow:`sbuild`
+  sub-workflow created by :workflow:`make_signed_source` is an exception.
+  (:issue:`690`)
+- :workflow:`make_signed_source`: Pass all outputs from the :task:`Sign`
+  task through to the :task:`AssembleSignedSource` task, not just one of
+  them. (:issue:`692`)
+- :workflow:`make_signed_source`: Fix orchestration of :workflow:`sbuild`
+  sub-workflow. (:issue:`695`)
 
 
 Tasks
@@ -873,16 +866,13 @@ Workflows
 Features
 ^^^^^^^^
 
-- :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`qa <workflow-qa>`,
-  :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>`, :ref:`sbuild
-  <workflow-sbuild>`: Support :artifact:`debian:upload` artifacts as input.
-  (:issue:`590`)
-- :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
-  <workflow-piuparts>`, :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>`, :ref:`qa <workflow-qa>`,
-  :ref:`debian_pipeline <workflow-debian-pipeline>`: Add support for
-  ``extra_repositories``. (:issue:`622`)
+- :workflow:`debian_pipeline`, :workflow:`qa`,
+  :workflow:`reverse_dependencies_autopkgtest`, :workflow:`sbuild`: Support
+  :artifact:`debian:upload` artifacts as input. (:issue:`590`)
+- :workflow:`autopkgtest`, :workflow:`piuparts`,
+  :workflow:`reverse_dependencies_autopkgtest`, :workflow:`qa`,
+  :workflow:`debian_pipeline`: Add support for ``extra_repositories``.
+  (:issue:`622`)
 
 
 Bug Fixes
@@ -1071,28 +1061,23 @@ Workflows
 Features
 ^^^^^^^^
 
-- Add :ref:`package_publish <workflow-package-publish>` workflow.
-  (:issue:`396`)
-- Add :ref:`reverse_dependencies_autopkgtest
-  <workflow-reverse-dependencies-autopkgtest>` workflow. (:issue:`397`)
-- :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`sbuild <workflow-sbuild>`:
-  Implement ``arch_all_host_architecture``. (:issue:`574`)
-- :ref:`sbuild <workflow-sbuild>`: Implement ``extra_repositories``.
-  (:issue:`622`)
-- :ref:`package_upload <workflow-package-upload>`: Support uploading to delayed
-  queues.
+- Add :workflow:`package_publish` workflow. (:issue:`396`)
+- Add :workflow:`reverse_dependencies_autopkgtest` workflow. (:issue:`397`)
+- :workflow:`autopkgtest`, :workflow:`sbuild`: Implement
+  ``arch_all_host_architecture``. (:issue:`574`)
+- :workflow:`sbuild`: Implement ``extra_repositories``. (:issue:`622`)
+- :workflow:`package_upload`: Support uploading to delayed queues.
 
 
 Bug Fixes
 ^^^^^^^^^
 
-- :ref:`debian_pipeline <workflow-debian-pipeline>`: Handle some ``build-*``
-  promises being missing.
-- :ref:`make_signed_source <workflow-make-signed-source>`, :ref:`package_upload
-  <workflow-package-upload>`: Fix invalid creation of some child work requests.
-  Add validation to catch such problems in future.
-- :ref:`package_upload <workflow-package-upload>`: Set correct task type for
-  ``ExternalDebsign``.
+- :workflow:`debian_pipeline`: Handle some ``build-*`` promises being
+  missing.
+- :workflow:`make_signed_source`, :workflow:`package_upload`: Fix invalid
+  creation of some child work requests. Add validation to catch such
+  problems in future.
+- :workflow:`package_upload`: Set correct task type for ``ExternalDebsign``.
 - Fix work request statuses in several workflows.
 - Mark empty workflows as completed.
 
@@ -1111,7 +1096,7 @@ Incompatible Changes
 
 - :task:`Sbuild`: Stop running ``lintian``; it's now straightforward to run
   both ``sbuild`` and ``lintian`` in sequence using the
-  :ref:`debian_pipeline workflow <workflow-debian-pipeline>`. (:issue:`260`)
+  :workflow:`debian_pipeline` workflow. (:issue:`260`)
 
 
 Features
@@ -1202,7 +1187,7 @@ Server
 * Implement an admin role for scopes.
 * Validate group names.
 * Add ``debusine-admin group`` management command.
-* Add :ref:`make_signed_source workflow <workflow-make-signed-source>`.
+* Add :workflow:`make_signed_source` workflow.
 * Add API for monitoring worker status.
 * Add roles for workspaces.
 * Handle scopes in workspace management commands.
@@ -1215,17 +1200,16 @@ Server
 * Improve command-line handling of constraint violations.
 * Add :ref:`singleton collections <collection-singleton>`.
 * Add permission for creating workspaces.
-* Add :ref:`lintian workflow <workflow-lintian>`.
+* Add :workflow:`lintian` workflow.
 * Fix ``debusine-admin create_workspace --default-expiration-delay``
   command-line parsing.
 * Support lookups that match items of multiple types.
-* Add :ref:`piuparts workflow <workflow-piuparts>`.
-* Add :ref:`qa workflow <workflow-qa>`.
-* Implement ``signing_template_names`` in :ref:`sbuild workflow
-  <workflow-sbuild>`.
+* Add :workflow:`piuparts` workflow.
+* Add :workflow:`qa` workflow.
+* Implement ``signing_template_names`` in :workflow:`sbuild` workflow.
 * Add ``same_work_request`` lookup filter to
   :collection:`debian:package-build-logs` collection.
-* Add :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.
+* Add :workflow:`debian_pipeline` workflow.
 * Add :task:`CopyCollectionItems` task.
 
 Web UI
@@ -1317,11 +1301,11 @@ Server
 * Introduce :ref:`scopes <explanation-scopes>`.
 * Introduce a basic application context.
 * Run workflow orchestrators via Celery.
-* Add :ref:`autopkgtest workflow <workflow-autopkgtest>`.
+* Add :workflow:`autopkgtest` workflow.
 * Add ``debusine-admin scope`` command.
 * Add :ref:`action-retry-with-delays` action for use in ``on_failure`` event
   reactions.
-* :ref:`sbuild workflow <workflow-sbuild>`:
+* :workflow:`sbuild` workflow:
 
   * Support build profiles.
   * Add ``retry_delays``, which can be used for simplistic retries of
@@ -1329,7 +1313,7 @@ Server
 
 * Let ``nginx`` gzip-compress text responses.
 * Add :task:`PackageUpload` task.
-* Add :ref:`package_upload workflow <workflow-package-upload>`.
+* Add :workflow:`package_upload` workflow.
 
 Web UI
 ~~~~~~
@@ -1419,8 +1403,8 @@ Server
 * Add an API endpoint to review manual unblocks.
 * Unassign pending or running work requests when disabling a worker.
 * Fix ineffective :collection:`debian:environments` uniqueness constraint.
-* Adjust the :ref:`sbuild workflow <workflow-sbuild>` to allow storing build
-  logs in a new :collection:`debian:package-build-logs` collection.
+* Adjust the :workflow:`sbuild` workflow to allow storing build logs in a
+  new :collection:`debian:package-build-logs` collection.
 * Default to a five-second timeout when sending email, to avoid hangs if the
   local mail transport agent is broken.
 * Don't buffer output to log files.

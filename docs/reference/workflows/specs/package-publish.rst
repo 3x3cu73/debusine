@@ -1,4 +1,4 @@
-.. _workflow-package-publish:
+.. workflow:: package_publish
 
 Workflow ``package_publish``
 ============================

@@ -151,9 +151,9 @@ signature" work request in your workflow, and run the ``debusine
 provide-signature`` command it shows you.  After that, Debusine will upload
 the package to Debian for you.
 
-You can explore the :ref:`available debian_pipeline parameters
-<workflow-debian-pipeline>` and try passing them to ``debusine
-create-workflow`` to run your workflow in different ways.
+You can explore the available :workflow:`debian_pipeline` parameters and try
+passing them to ``debusine create-workflow`` to run your workflow in
+different ways.
 
 Examine work requests and artifacts
 -----------------------------------

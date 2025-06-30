@@ -1,4 +1,4 @@
-.. _workflow-lintian:
+.. workflow:: lintian
 
 Workflow ``lintian``
 ====================

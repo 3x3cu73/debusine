@@ -1,4 +1,4 @@
-.. _workflow-autopkgtest:
+.. workflow:: autopkgtest
 
 Workflow ``autopkgtest``
 ========================

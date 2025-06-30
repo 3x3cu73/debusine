@@ -1,4 +1,4 @@
-.. _workflow-make-signed-source:
+.. workflow:: make_signed_source
 
 Workflow ``make_signed_source``
 ===============================
@@ -74,7 +74,7 @@ for use by later tasks:
   * ``signed``: the output of the previous task, from the workflow's
     internal collection
 
-* an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
+* an :workflow:`sbuild` sub-workflow, with task data:
 
   * ``prefix``: ``signed-source-{architecture}-{signing_template_name}|``
   * ``input.source_artifact``: the output of the previous task, from the

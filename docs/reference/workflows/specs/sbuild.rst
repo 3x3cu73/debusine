@@ -1,4 +1,4 @@
-.. _workflow-sbuild:
+.. workflow:: sbuild
 
 Workflow ``sbuild``
 ===================
