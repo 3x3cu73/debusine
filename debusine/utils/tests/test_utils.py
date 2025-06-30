@@ -65,25 +65,36 @@ class TestUtilsTests(TestCase):
 
     def test_parse_range_header_no_header(self) -> None:
         """parse_range_header return None: no "Range" header."""
-        self.assertIsNone(parse_range_header(CaseInsensitiveDict({})))
+        self.assertIsNone(parse_range_header(CaseInsensitiveDict({}), 30))
 
     def test_parse_range_header_invalid_header(self) -> None:
         """parse_range_header raise ValueError: invalid header."""
         invalid_header = "invalid-header"
         error = f'Invalid Range header: "{invalid_header}"'
         with self.assertRaisesRegex(ValueError, error):
-            parse_range_header(CaseInsensitiveDict({"Range": invalid_header}))
+            parse_range_header(
+                CaseInsensitiveDict({"Range": invalid_header}), 30
+            )
+
+    def test_parse_range_header_no_positions(self) -> None:
+        """parse_range_header raise ValueError: neither start nor end."""
+        invalid_header = "bytes=-"
+        error = f'Invalid Range header: "{invalid_header}"'
+        with self.assertRaisesRegex(ValueError, error):
+            parse_range_header(
+                CaseInsensitiveDict({"Range": invalid_header}), 30
+            )
 
     def test_parse_range_header(self) -> None:
         """parse_range_header return dictionary with start and end."""
-        start = 10
-        end = 24
-        range_header = f"bytes={start}-{end}"
-        headers = CaseInsensitiveDict({"Range": range_header})
-
-        self.assertEqual(
-            parse_range_header(headers), {"start": start, "end": end}
-        )
+        for range_header, expected in (
+            ("bytes=10-24", {"start": 10, "end": 24}),
+            ("bytes=10-", {"start": 10, "end": 29}),
+            ("bytes=-10", {"start": 20, "end": 29}),
+        ):
+            with self.subTest(range_header=range_header):
+                headers = CaseInsensitiveDict({"Range": range_header})
+                self.assertEqual(parse_range_header(headers, 30), expected)
 
     def test_parse_content_range_header_no_header(self) -> None:
         """parse_content_range_header return None: no "Content-Range"."""
