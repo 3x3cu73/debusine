@@ -9,6 +9,8 @@
 
 """Test the Debusine extensions to Signon."""
 
+import contextlib
+from collections.abc import Generator
 from typing import Any, ClassVar
 from unittest import mock
 
@@ -21,6 +23,34 @@ from debusine.db.models import Group, Identity, Scope, User
 from debusine.server.signon import providers
 from debusine.server.signon.debusine import DebusineSignon
 from debusine.test.django import TestCase
+
+
+@contextlib.contextmanager
+def nm_status(status: str | None = None) -> Generator[None, None, None]:
+    """
+    Mock fetch_nm_claims.
+
+    :param status: status to return from nm, or None for empty claims
+    """
+    return_value = {}
+    if status is not None:
+        return_value["nm_status"] = status
+    with mock.patch(
+        "debusine.server.signon.debusine.DebusineSignon.fetch_nm_claims",
+        return_value=return_value,
+    ) as fetch_nm_claims:
+        yield
+    fetch_nm_claims.assert_called()
+
+
+@contextlib.contextmanager
+def nm_not_called() -> Generator[None, None, None]:
+    """Ensure fetch_nm_claims is not called."""
+    with mock.patch(
+        "debusine.server.signon.debusine.DebusineSignon.fetch_nm_claims",
+        return_value=AssertionError("fetch_nm_claims unexpectedly called"),
+    ):
+        yield
 
 
 class TestDebusineSignon(TestCase):
@@ -46,8 +76,9 @@ class TestDebusineSignon(TestCase):
         )
         cls.identity = Identity.objects.create(
             issuer="test",
-            subject="test@debian.org",
+            subject="123",
             claims={
+                "sub": 123,
                 "name": "Test User",
                 "email": "test@debian.org",
                 "email_verified": True,
@@ -76,6 +107,7 @@ class TestDebusineSignon(TestCase):
         self.identity.issuer = name
         self.identity.save()
 
+    @nm_not_called()
     def test_validate_claims_non_gitlab(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")
         self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
@@ -88,6 +120,7 @@ class TestDebusineSignon(TestCase):
             ],
         )
 
+    @nm_not_called()
     def test_validate_claims_email_not_verified(self) -> None:
         self.identity.claims["email_verified"] = False
         self.identity.save()
@@ -98,6 +131,7 @@ class TestDebusineSignon(TestCase):
             [f"identity {self.identity} does not have a verified email"],
         )
 
+    @nm_not_called()
     def test_validate_claims_unknown_provider(self) -> None:
         self.setup_provider("unknown")
         signon = DebusineSignon(self.request)
@@ -106,14 +140,18 @@ class TestDebusineSignon(TestCase):
             ["provider 'unknown' is not supported"],
         )
 
+    @nm_status()
     def test_validate_claims_salsa_not_dd(self) -> None:
         self.setup_provider("salsa")
         signon = DebusineSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
-            ["identity salsa:test@debian.org is not in group 'debian'"],
+            ["identity salsa:123 is not in group 'debian'"],
         )
+        self.identity.refresh_from_db()
+        self.assertNotIn("nm_status", self.identity.claims)
 
+    @nm_status("dd")
     def test_validate_claims_salsa_dd(self) -> None:
         self.identity.claims["groups_direct"] = ["debian"]
         self.identity.save()
@@ -122,19 +160,23 @@ class TestDebusineSignon(TestCase):
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity), []
         )
+        self.identity.refresh_from_db()
+        self.assertEqual(self.identity.claims["nm_status"], "dd")
 
+    @nm_not_called()
     def test_validate_claims_gitlab_not_contributor(self) -> None:
         self.setup_provider("gitlab")
         signon = DebusineSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
             [
-                "identity gitlab:test@debian.org is not in group"
+                "identity gitlab:123 is not in group"
                 " 'freexian/teams/lts-contributors'"
             ],
         )
 
-    def test_validate_claims__gitlab_contributor(self) -> None:
+    @nm_not_called()
+    def test_validate_claims_gitlab_contributor(self) -> None:
         self.identity.claims["groups_direct"] = [
             "freexian/teams/lts-contributors"
         ]
@@ -145,6 +187,7 @@ class TestDebusineSignon(TestCase):
             signon.validate_claims(self.provider, self.identity), []
         )
 
+    @nm_not_called()
     def test_create_user_add_to_group_legacy_string(self) -> None:
         self.setup_provider("test", add_to_group="debian/Debian")
         signon = DebusineSignon(self.request)
@@ -174,6 +217,7 @@ class TestDebusineSignon(TestCase):
                     self.identity.save()
                     user.delete()
 
+    @nm_not_called()
     def test_create_user_add_to_group(self) -> None:
         self.setup_provider(
             "test",
@@ -213,6 +257,7 @@ class TestDebusineSignon(TestCase):
                     self.identity.save()
                     user.delete()
 
+    @nm_not_called()
     def test_create_user_add_to_missing_group(self) -> None:
         self.setup_provider(
             "test",
@@ -228,6 +273,7 @@ class TestDebusineSignon(TestCase):
         ):
             signon.create_user_from_identity(self.identity)
 
+    @nm_not_called()
     def test_create_user_unknown_provider(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")
         self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
@@ -236,6 +282,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
 
+    @nm_not_called()
     def test_create_user_salsa_not_dd(self) -> None:
         self.setup_provider("salsa")
         signon = DebusineSignon(self.request)
@@ -243,6 +290,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
 
+    @nm_not_called()
     def test_create_user_salsa_dd(self) -> None:
         self.identity.claims["groups_direct"] = ["debian"]
         self.identity.save()
@@ -254,6 +302,7 @@ class TestDebusineSignon(TestCase):
             user.debusine_groups.all(), [self.debian_group]
         )
 
+    @nm_not_called()
     def test_create_user_gitlab_not_contributor(self) -> None:
         self.setup_provider("gitlab")
         signon = DebusineSignon(self.request)
@@ -261,6 +310,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
 
+    @nm_not_called()
     def test_create_user_gitlab_contributor(self) -> None:
         self.identity.claims["groups_direct"] = [
             "freexian/teams/lts-contributors"
@@ -272,6 +322,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [self.elts_group])
 
+    @nm_not_called()
     def test_create_user_no_user(self) -> None:
         """Test when Signon.create_user_from_identity fails."""
         with mock.patch(
@@ -282,6 +333,7 @@ class TestDebusineSignon(TestCase):
             user = signon.create_user_from_identity(self.identity)
         self.assertIsNone(user)
 
+    @nm_not_called()
     def test_create_user_no_provider(self) -> None:
         """Test when the identity has no provider."""
         with (
@@ -296,6 +348,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
 
+    @nm_not_called()
     def test_create_user_unsupported_provider(self) -> None:
         self.setup_provider("unknown")
         signon = DebusineSignon(self.request)
@@ -303,6 +356,7 @@ class TestDebusineSignon(TestCase):
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
 
+    @nm_not_called()
     def test_create_user_missing_group(self) -> None:
         class _Signon(DebusineSignon):
             def setup_user_from_test(

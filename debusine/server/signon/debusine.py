@@ -106,7 +106,10 @@ class DebusineSignon(Signon):
         """Validate claims from the salsa provider."""
         res = []
 
-        # TODO: call out to nm.debian.org to add status to claims["nm_status"]
+        # Call out to nm.debian.org to add claims["nm_status"]
+        if nm_claims := self.fetch_nm_claims(int(identity.subject)):
+            identity.claims.update(nm_claims)
+            identity.save()
 
         # Require the Debian group
         if "debian" not in identity.claims.get("groups_direct", ()):
