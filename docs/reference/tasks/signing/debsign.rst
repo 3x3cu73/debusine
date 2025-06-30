@@ -1,11 +1,11 @@
-.. _task-debsign:
+.. task:: Debsign
 
 Debsign task
 ------------
 
 This is a :ref:`signing task <task-type-signing>` that signs a
 :artifact:`debian:upload` artifact on a signing worker.  It is separate from
-the :ref:`task-sign` because signing uploads is a customized operation
+the :task:`Sign` task because signing uploads is a customized operation
 involving signing multiple files and possibly updating checksums in the
 ``.changes`` file to match the signed versions of other files.
 

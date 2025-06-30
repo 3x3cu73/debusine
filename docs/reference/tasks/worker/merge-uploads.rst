@@ -1,4 +1,4 @@
-.. _task-merge-uploads:
+.. task:: MergeUploads
 
 MergeUploads task
 -----------------

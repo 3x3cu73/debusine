@@ -1,1 +1,1 @@
-:ref:`Piuparts <task-piuparts>`: Process base tarball in Python rather than using ``mmtarfilter``, which wasn't available until Debian 10 (buster).
+:task:`Piuparts`: Process base tarball in Python rather than using ``mmtarfilter``, which wasn't available until Debian 10 (buster).

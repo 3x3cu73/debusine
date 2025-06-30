@@ -1,4 +1,4 @@
-.. _task-make-source-package-upload:
+.. task:: MakeSourcePackageUpload
 
 MakeSourcePackageUpload task
 ----------------------------

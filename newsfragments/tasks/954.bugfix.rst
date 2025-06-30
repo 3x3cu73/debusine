@@ -1,1 +1,1 @@
-:ref:`MergeUploads <task-mergeuploads>`: Fix ineffective overlapping-files check when multiple input uploads share the same ``.changes`` file name.
+:task:`MergeUploads`: Fix ineffective overlapping-files check when multiple input uploads share the same ``.changes`` file name.

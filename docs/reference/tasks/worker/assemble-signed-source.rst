@@ -1,11 +1,11 @@
-.. _task-assemble-signed-source:
+.. task:: AssembleSignedSource
 
 AssembleSignedSource task
 -------------------------
 
 This is a worker task that takes :artifact:`debusine:signing-output`
-artifacts produced by :ref:`Sign tasks <task-sign>` and assembles the
-resulting source package.
+artifacts produced by :task:`Sign` tasks and assembles the resulting source
+package.
 
 The ``task_data`` for this task may contain the following keys:
 

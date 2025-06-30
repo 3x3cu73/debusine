@@ -149,7 +149,7 @@ events.
 
 This action is used in ``on_failure`` event reactions.  It causes the work
 request to be retried automatically with various parameters, adding a
-dependency on a newly-created :ref:`task-delay`.
+dependency on a newly-created :task:`Delay` task.
 
 The current delay scheme is limited and simplistic, but we expect that more
 complex schemes can be added as variations on the parameters to this action.
@@ -160,7 +160,7 @@ complex schemes can be added as variations on the parameters to this action.
 
 The workflow data model for work requests gains a ``retry_count`` field,
 defaulting to 0 and incrementing on each successive automatic retry.  When
-this action runs, it creates a :ref:`task-delay` with its ``delay_until``
+this action runs, it creates a :task:`Delay` task with its ``delay_until``
 field set to the current time plus the item from ``delays`` corresponding to
 the current retry count, adds a dependency from its work request to that,
 and marks its work request as blocked on that dependency.  If the retry

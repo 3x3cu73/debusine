@@ -1,4 +1,4 @@
-.. _task-piuparts:
+.. task:: Piuparts
 
 Piuparts task
 -------------
@@ -42,7 +42,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by the same dictionary as the
-  ``extra_repositories`` option in the :ref:`package-build-task`.
+  ``extra_repositories`` option in the :task:`PackageBuild` interface.
 
 The task computes dynamic metadata as:
 

@@ -96,7 +96,7 @@ The workflow computes dynamic metadata as:
 result, it must either be part of this workspace's inheritance chain, or
 else be identified by ID (``NNN`` or ``NNN@collections``).
 
-The workflow creates a :ref:`task-copy-collection-items`.  The ``copies``
+The workflow creates a :task:`CopyCollectionItems` task.  The ``copies``
 field in its task data is as follows:
 
 * ``source_items``: the union of whichever of ``{source_artifact}`` and

@@ -30,9 +30,9 @@ adds them to a :collection:`debian:environments` collection.
     * ``architectures`` (required): a list of architecture names of
       environments to build for this codename
     * ``mmdebstrap_template`` (optional): a template to use to construct
-      data for the :ref:`task-mmdebstrap`
+      data for the :task:`MmDebstrap` task
     * ``simplesystemimagebuild_template`` (optional): a template to use to
-      construct data for the :ref:`task-simplesystemimagebuild`
+      construct data for the :task:`SimpleSystemImageBuild` task
 
 For each codename in each target, the workflow creates a :ref:`group
 <workflow-group>`.  Then, for each architecture in that target, it fills in

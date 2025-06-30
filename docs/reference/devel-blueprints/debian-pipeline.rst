@@ -4,7 +4,7 @@ Debian pipeline
 
 See the currently-implemented parts of :ref:`debian-pipeline <workflow-debian-pipeline>`.
 
-.. _task-check-installability:
+.. task:: CheckInstallability
 
 CheckInstallability task
 ========================
@@ -34,7 +34,7 @@ The ``task_data`` for this task may contain the following keys:
     produced only if the task fails, containing the list of
     newly-uninstallable packages.
 
-.. _task-confirm:
+.. task:: Confirm
 
 Confirm task
 ============
@@ -72,7 +72,7 @@ Task data
 UI changes
 ----------
 
-When showing a running ``Confirm`` work request, the web UI shows
+When showing a running :task:`Confirm` work request, the web UI shows
 two buttons with the labels provided in the task data. It also shows
 a "Comment" field where the user can input some text justifying the
 choice made.
@@ -92,7 +92,7 @@ API changes
 -----------
 
 A new ``/api/1.0/work-request/<int:work_request_id>/confirm/`` POST view
-allows handling the new ``Confirm`` wait task.  The view takes two
+allows handling the new :task:`Confirm` wait task.  The view takes two
 parameters:
 
 * ``confirm`` (boolean, defaults to True): True indicates a confirmation,

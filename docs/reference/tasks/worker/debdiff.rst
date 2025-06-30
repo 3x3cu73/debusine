@@ -1,4 +1,4 @@
-.. _task-debdiff:
+.. task:: DebDiff
 
 DebDiff task
 ------------

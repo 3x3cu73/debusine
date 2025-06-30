@@ -1,4 +1,4 @@
-.. _task-apt-mirror:
+.. task:: APTMirror
 
 APTMirror task
 --------------

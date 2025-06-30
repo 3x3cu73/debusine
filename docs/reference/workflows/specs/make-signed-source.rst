@@ -23,10 +23,10 @@ and some binary packages.
   * ``architectures`` (list of strings): the list of architectures that this
     workflow is running on, plus ``all``
   * ``purpose`` (string, required): the purpose of the key to sign with; see
-    :ref:`task-sign`
+    :task:`Sign`
   * ``key`` (string, required): the fingerprint to sign with; must match
     ``purpose``
-  * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
+  * ``sbuild_backend`` (string, optional): see :task:`PackageBuild`
 
 The workflow computes dynamic metadata as:
 
@@ -50,7 +50,7 @@ own task data.  Each one has a dependency on the previous one in sequence,
 using event reactions to store output in the workflow's internal collection
 for use by later tasks:
 
-* an :ref:`task-extract-for-signing`, with task data:
+* an :task:`ExtractForSigning` task, with task data:
 
   * ``input.template_artifact``: the subset of the lookup in this workflow's
     ``signing_template_artifacts`` for the concrete architecture in question
@@ -59,14 +59,14 @@ for use by later tasks:
     in question that exist
   * ``environment``: ``{vendor}/match:codename={codename}``
 
-* a :ref:`task-sign`, with task data:
+* a :task:`Sign` task, with task data:
 
   * ``purpose``: ``{purpose}``
   * ``unsigned``: the output of the previous task, from the workflow's
     internal collection
   * ``key``: ``{key}``
 
-* an :ref:`task-assemble-signed-source`, with task data:
+* an :task:`AssembleSignedSource` task, with task data:
 
   * ``environment``: ``{vendor}/match:codename={codename}``
   * ``template``: the subset of the lookup in this workflow's

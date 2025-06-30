@@ -1,11 +1,11 @@
-.. _task-extract-for-signing:
+.. task:: ExtractForSigning
 
 ExtractForSigning task
 ----------------------
 
-This is a worker task that takes the output of the :ref:`Sbuild task
-<task-sbuild>` and extracts :artifact:`debusine:signing-input` artifacts
-from them for use by the :ref:`Sign task <task-sign>`.
+This is a worker task that takes the output of the :task:`Sbuild` task and
+extracts :artifact:`debusine:signing-input` artifacts from them for use by
+the :task:`Sign` task.
 
 The ``task_data`` for this task may contain the following keys:
 

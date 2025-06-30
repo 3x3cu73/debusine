@@ -26,75 +26,76 @@ from sphinx.util.nodes import make_refnode
 logger = logging.getLogger(__name__)
 
 
-class ArtifactDirective(ObjectDescription[str]):
+class BuildingBlockDirective(ObjectDescription[str]):
+    """A custom directive describing a Debusine building block."""
+
+    has_content = True
+    required_arguments = 1
+
+    block_type: str
+    block_description: str
+
+    def handle_signature(
+        self, sig: str, signode: addnodes.desc_signature  # noqa: U100
+    ) -> str:
+        """Parse a signature and return a value that identifies the object."""
+        signode += addnodes.desc_name(text=sig)
+        return sig
+
+    def add_target_and_index(
+        self, name: str, sig: str, signode: addnodes.desc_signature
+    ) -> None:
+        """Add cross-reference IDs and entries to the index."""
+        node_id = f"{self.block_type}-{name}"
+        signode["ids"].append(node_id)
+        self.indexnode["entries"].append(
+            ("single", f"{name} ({self.block_description})", node_id, "", None)
+        )
+        domain = self.env.get_domain("debusine")
+        assert isinstance(domain, DebusineDomain)
+        domain.add_building_block(self.block_type, sig)
+
+
+class ArtifactDirective(BuildingBlockDirective):
     """A custom directive describing an artifact."""
 
-    has_content = True
-    required_arguments = 1
-
-    def handle_signature(
-        self, sig: str, signode: addnodes.desc_signature  # noqa: U100
-    ) -> str:
-        """Parse a signature and return a value that identifies the object."""
-        signode += addnodes.desc_name(text=sig)
-        return sig
-
-    def add_target_and_index(
-        self, name: str, sig: str, signode: addnodes.desc_signature
-    ) -> None:
-        """Add cross-reference IDs and entries to the index."""
-        node_id = f"artifact-{name}"
-        signode["ids"].append(node_id)
-        self.indexnode["entries"].append(
-            ("single", f"{name} (artifact category)", node_id, "", None)
-        )
-        domain = self.env.get_domain("debusine")
-        assert isinstance(domain, DebusineDomain)
-        domain.add_artifact(sig)
+    block_type = "artifact"
+    block_description = "artifact category"
 
 
-class CollectionDirective(ObjectDescription[str]):
+class CollectionDirective(BuildingBlockDirective):
     """A custom directive describing a collection."""
 
-    has_content = True
-    required_arguments = 1
+    block_type = "collection"
+    block_description = "collection category"
 
-    def handle_signature(
-        self, sig: str, signode: addnodes.desc_signature  # noqa: U100
-    ) -> str:
-        """Parse a signature and return a value that identifies the object."""
-        signode += addnodes.desc_name(text=sig)
-        return sig
 
-    def add_target_and_index(
-        self, name: str, sig: str, signode: addnodes.desc_signature
-    ) -> None:
-        """Add cross-reference IDs and entries to the index."""
-        node_id = f"collection-{name}"
-        signode["ids"].append(node_id)
-        self.indexnode["entries"].append(
-            ("single", f"{name} (collection category)", node_id, "", None)
-        )
-        domain = self.env.get_domain("debusine")
-        assert isinstance(domain, DebusineDomain)
-        domain.add_collection(sig)
+class TaskDirective(BuildingBlockDirective):
+    """A custom directive describing a task."""
+
+    block_type = "task"
+    block_description = "task name"
 
 
 class DebusineDomain(Domain):
     """A domain containing Debusine building blocks."""
 
     name = "debusine"
+    label = "Debusine"
     object_types = {
         "artifact": ObjType("artifact", "artifact"),
         "collection": ObjType("collection", "collection"),
+        "task": ObjType("task", "task"),
     }
     roles = {
         "artifact": XRefRole(innernodeclass=nodes.inline),
         "collection": XRefRole(innernodeclass=nodes.inline),
+        "task": XRefRole(innernodeclass=nodes.inline),
     }
     directives = {
         "artifact": ArtifactDirective,
         "collection": CollectionDirective,
+        "task": TaskDirective,
     }
     initial_data = {
         "objects": {},
@@ -141,18 +142,11 @@ class DebusineDomain(Domain):
         )
         return None
 
-    def add_artifact(self, signature: str) -> None:
-        """Add a new artifact to the domain."""
-        self.data["objects"][("artifact", signature)] = (
+    def add_building_block(self, block_type: str, signature: str) -> None:
+        """Add a new building block to the domain."""
+        self.data["objects"][(block_type, signature)] = (
             self.env.docname,
-            f"artifact-{signature}",
-        )
-
-    def add_collection(self, signature: str) -> None:
-        """Add a new collection to the domain."""
-        self.data["objects"][("collection", signature)] = (
-            self.env.docname,
-            f"collection-{signature}",
+            f"{block_type}-{signature}",
         )
 
 

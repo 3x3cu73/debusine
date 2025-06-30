@@ -3,7 +3,7 @@
 Category ``debusine:signing-output``
 ====================================
 
-This artifact contains the output of a :ref:`Sign task <task-sign>`.
+This artifact contains the output of a :task:`Sign` task.
 
 * Data:
 

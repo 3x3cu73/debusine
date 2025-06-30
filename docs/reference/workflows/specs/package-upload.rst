@@ -19,10 +19,10 @@ queue.  It is normally expected to be used as a sub-workflow.
     together; if False, create a separate ``PackageUpload`` task for each
     upload
   * ``since_version`` (string, optional): passed to
-    :ref:`task-make-source-package-upload` if ``source_artifact`` is a
+    :task:`MakeSourcePackageUpload` if ``source_artifact`` is a
     :artifact:`debian:source-package`
   * ``target_distribution`` (string, optional): passed to
-    :ref:`task-make-source-package-upload` if ``source_artifact`` is a
+    :task:`MakeSourcePackageUpload` if ``source_artifact`` is a
     :artifact:`debian:source-package`
   * ``key`` (string, optional): the fingerprint to sign uploads with, which
     must have purpose ``openpgp``
@@ -36,9 +36,9 @@ queue.  It is normally expected to be used as a sub-workflow.
     upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
   * ``vendor`` (string, optional): the distribution vendor to use for running
-    :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+    :task:`MakeSourcePackageUpload` and :task:`MergeUploads`
   * ``codename`` (string, optional): the distribution codename to use for
-    running :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+    running :task:`MakeSourcePackageUpload` and :task:`MergeUploads`
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -52,23 +52,23 @@ the previous one in sequence, using event reactions to store output in the
 workflow's internal collection for use by later tasks:
 
 * if ``source_artifact`` is a :artifact:`debian:source-package` artifact: a
-  :ref:`task-make-source-package-upload` (with ``since_version`` and
-  ``target_distribution``) to build a corresponding ``.changes`` file
+  :task:`MakeSourcePackageUpload` task (with ``since_version`` and
+  ``target_distribution``) to build a corresponding ``.changes`` file.
   Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * if ``merge_uploads`` is True and there is more than one source and/or
-  binary artifact: a :ref:`task-merge-uploads` to combine them into a single
+  binary artifact: a :task:`MergeUploads` task to combine them into a single
   upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * for each upload (or for the single merged upload, if merging):
 
-  * if ``key`` is provided: a :ref:`task-debsign` to have Debusine sign the
+  * if ``key`` is provided: a :task:`Debsign` task to have Debusine sign the
     upload with the given key
   * otherwise, if ``binary_key`` is provided and the upload contains
-    binaries: a :ref:`task-debsign` to have Debusine sign the upload with
+    binaries: a :task:`Debsign` task to have Debusine sign the upload with
     the given key; if there is a separate signing task for the source
     artifact, then this has a dependency on it
-  * otherwise, if ``require_signature`` is True: an
-    :ref:`task-external-debsign` to wait until a user provides a signature,
-    which Debusine will then include with the upload
-  * finally, a :ref:`task-package-upload`, to upload the result to the given
+  * otherwise, if ``require_signature`` is True: an :task:`ExternalDebsign`
+    task to wait until a user provides a signature, which Debusine will then
+    include with the upload
+  * finally, a :task:`PackageUpload` task, to upload the result to the given
     upload queue; if there is a separate upload task for the source
     artifact, then this has a dependency on it

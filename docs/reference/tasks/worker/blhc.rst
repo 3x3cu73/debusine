@@ -1,4 +1,4 @@
-.. _task-blhc:
+.. task:: Blhc
 
 Blhc task
 ---------

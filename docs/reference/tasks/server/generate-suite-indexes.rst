@@ -1,4 +1,4 @@
-.. _task-generate-suite-indexes:
+.. task:: GenerateSuiteIndexes
 
 GenerateSuiteIndexes task
 -------------------------

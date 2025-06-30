@@ -1,1 +1,1 @@
-:ref:`Lintian <task-lintian>`: Fix incorrect parsing of tag explanations for Debian bullseye.
+:task:`Lintian`: Fix incorrect parsing of tag explanations for Debian bullseye.

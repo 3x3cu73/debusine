@@ -3,12 +3,13 @@
 Workflow ``debdiff``
 ====================
 
-This workflow schedules :ref:`DebDiff tasks <task-debdiff>` to compare packages
-from the ``original`` collection against those provided in ``source_artifact``
-and ``binary_artifacts``. A single DebDiff task is scheduled for the
-``source_artifact``, and one DebDiff task is scheduled per architecture
-present in the ``binary_artifacts``, provided a corresponding package exists
-in the ``original`` collection with a compatible architecture.
+This workflow schedules :task:`DebDiff` tasks to compare packages from the
+``original`` collection against those provided in ``source_artifact`` and
+``binary_artifacts``. A single :task:`DebDiff` task is scheduled for the
+``source_artifact``, and one :task:`DebDiff` task is scheduled per
+architecture present in the ``binary_artifacts``, provided a corresponding
+package exists in the ``original`` collection with a compatible
+architecture.
 
 .. note::
     Architectures are considered compatible when they are equal, or when one is
@@ -35,24 +36,24 @@ in the ``original`` collection with a compatible architecture.
     packages
 
   * ``extra_flags`` (optional): a list of command-line flags to be passed
-    to each scheduled DebDiff task (see :ref:`task-debdiff` for details)
+    to each scheduled :task:`DebDiff` task
 
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for source packages or binary
     packages with ``Architecture: all``.
 
   * ``vendor`` (string, required): the distribution vendor, used to build
-    ``environment`` for :ref:`task-debdiff`
+    ``environment`` for :task:`DebDiff`
   * ``codename`` (string, required): the distribution codename, used to build
-    ``environment`` for part of :ref:`task-debdiff`
+    ``environment`` for part of :task:`DebDiff`
 
 The workflow computes dynamic metadata as:
 
   * ``subject``: package name of ``source_artifact``.
 
 The workflow status will be:
-  * ``Success`` or ``Failure``: ``Failure`` if any of the DebDiff scheduled
-    tasks returned ``Failure``, otherwise ``Success``. Note that the workflow
-    will not schedule any DebDiff task if ``original`` does not contain
-    a matching package for either ``source_artifact`` or any of the
-    ``binary_artifact``.
+  * ``Success`` or ``Failure``: ``Failure`` if any of the :task:`DebDiff`
+    scheduled tasks returned ``Failure``, otherwise ``Success``. Note that
+    the workflow will not schedule any :task:`DebDiff` task if ``original``
+    does not contain a matching package for either ``source_artifact`` or
+    any of the ``binary_artifact``.

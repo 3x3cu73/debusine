@@ -20,8 +20,8 @@ The workflow operates on the workspace in which it was created.
 
 For each suite in the workspace, if any collection items have been added or
 removed since the creation timestamp of its most recent ``index:Release``
-item, it creates a :ref:`GenerateSuiteIndexes <task-generate-suite-indexes>`
-task, with task data as follows:
+item, it creates a :task:`GenerateSuiteIndexes` task, with task data as
+follows:
 
 * ``suite_collection``: the suite whose indexes should be generated
 * ``generate_at``: the transaction timestamp at which the workflow

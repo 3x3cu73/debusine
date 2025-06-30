@@ -21,7 +21,7 @@ into :artifact:`debian:binary-package` artifact(s).
   referenced in that file
 * Relationships:
 
-  * built-using: in the case of a source package that was :ref:`assembled
-    automatically <task-assemble-signed-source>` after signing files, the
+  * built-using: in the case of a source package that was :task:`assembled
+    automatically <AssembleSignedSource>` after signing files, the
     :artifact:`debian:binary-package` artifacts that contain the
     corresponding unsigned files

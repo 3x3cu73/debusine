@@ -1,4 +1,4 @@
-.. _task-sign:
+.. task:: Sign
 
 Sign task
 ---------
