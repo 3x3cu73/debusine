@@ -161,8 +161,18 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         This method is required to be idempotent: calling it multiple times
         with the same argument MUST result in the same
         :py:class:`WorkRequest` structure as calling it once.
+
+        Subclasses may provide ``callback_{step}`` methods to implement
+        workflow callbacks with the corresponding ``step`` set in their
+        workflow data.
         """
-        # Do nothing by default
+        step = work_request.workflow_data.step
+        callback_method = getattr(self, f"callback_{step}", None)
+        if callback_method is None:
+            raise NotImplementedError(
+                f"Unhandled workflow callback step: {step}"
+            )
+        callback_method()
 
     @staticmethod
     def provides_artifact(
