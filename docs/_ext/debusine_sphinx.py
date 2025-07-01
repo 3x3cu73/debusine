@@ -84,6 +84,13 @@ class CollectionDirective(BuildingBlockDirective):
     block_description = "collection category"
 
 
+class FileBackendDirective(BuildingBlockDirective):
+    """A custom directive describing a file backend."""
+
+    block_type = "file-backend"
+    block_description = "file backend"
+
+
 class TaskDirective(BuildingBlockDirective):
     """A custom directive describing a task."""
 
@@ -108,6 +115,7 @@ class DebusineDomain(Domain):
         "asset": ObjType("asset", "asset"),
         "bare-data": ObjType("bare data", "bare-data"),
         "collection": ObjType("collection", "collection"),
+        "file-backend": ObjType("file backend", "file-backend"),
         "task": ObjType("task", "task"),
         "workflow": ObjType("workflow", "workflow"),
     }
@@ -116,6 +124,7 @@ class DebusineDomain(Domain):
         "asset": XRefRole(innernodeclass=nodes.inline),
         "bare-data": XRefRole(innernodeclass=nodes.inline),
         "collection": XRefRole(innernodeclass=nodes.inline),
+        "file-backend": XRefRole(innernodeclass=nodes.inline),
         "task": XRefRole(innernodeclass=nodes.inline),
         "workflow": XRefRole(innernodeclass=nodes.inline),
     }
@@ -124,6 +133,7 @@ class DebusineDomain(Domain):
         "asset": AssetDirective,
         "bare-data": BareDataDirective,
         "collection": CollectionDirective,
+        "file-backend": FileBackendDirective,
         "task": TaskDirective,
         "workflow": WorkflowDirective,
     }

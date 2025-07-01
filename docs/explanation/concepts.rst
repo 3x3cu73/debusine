@@ -283,11 +283,11 @@ workspace, then it does not need to be reuploaded; but otherwise, it must be
 reuploaded to avoid users obtaining unauthorized access to existing file
 contents.
 
-Local storage is useful as the initial destination for uploads to Debusine,
-but it has to be backed up manually and might not scale to sufficiently
-large volumes of data.  Remote storage such as S3 is also available.  It is
-possible to serve a file from any store, with policies for which one to
-prefer for downloads and uploads.
+:file-backend:`Local` storage is useful as the initial destination for
+uploads to Debusine, but it has to be backed up manually and might not scale
+to sufficiently large volumes of data.  Remote storage such as
+:file-backend:`S3` is also available.  It is possible to serve a file from
+any store, with policies for which one to prefer for downloads and uploads.
 
 Administrators can set policies for which file stores to use at the
 :ref:`scope <explanation-scopes>` level, as well as policies for populating
