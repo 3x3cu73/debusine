@@ -454,8 +454,8 @@ Features
   vacuum_storage``.
   Implement store-level ``soft_max_size`` and ``max_size`` limits in
   ``debusine-admin vacuum_storage``. (:issue:`684`)
-- :ref:`debusine:cloud-provider-account asset <asset-cloud-provider-account>`:
-  Add optional ``configuration.s3_endpoint_url`` for the ``aws`` provider type.
+- :asset:`debusine:cloud-provider-account` asset: Add optional
+  ``configuration.s3_endpoint_url`` for the ``aws`` provider type.
   (:issue:`685`)
 - Add roles to group memberships. (:issue:`697`)
 - Add ``debusine-admin worker_pool`` command.
@@ -599,8 +599,7 @@ Features
   Add an S3 file backend.
   Add ``--provider-account`` option to ``debusine-admin file_store create``, to
   allow linking file stores to cloud provider accounts. (:issue:`685`)
-- Add :ref:`debusine:cloud-provider-account assets
-  <asset-cloud-provider-account>`. (:issue:`696`)
+- Add :asset:`debusine:cloud-provider-account` asset. (:issue:`696`)
 - Implement ephemeral groups. (:issue:`697`)
 - Add a plugin for the Munin monitoring server.
   If run on the server, it should be able to automatically configure itself.
@@ -755,7 +754,7 @@ Signing
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :task:`GenerateKey`: The result is now a ``debusine:signing-key``
+- :task:`GenerateKey`: The result is now a :asset:`debusine:signing-key`
   :ref:`asset <assets>` rather than an :ref:`artifact <artifact-reference>`.
   :task:`Debsign`, :task:`Sign`: The ``key`` parameter is now the key's
   fingerprint, rather than an asset lookup.
@@ -778,7 +777,7 @@ Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
 - Add a new primitive, :ref:`assets`, to represent objects that need
-  permissions, like :ref:`asset-signing-key`.
+  permissions, like :asset:`debusine:signing-key`.
   Existing work requests and workflows are migrated to refer to signing keys by
   fingerprint.
   Existing ``debusine:signing-key`` artifacts are migrated to assets.

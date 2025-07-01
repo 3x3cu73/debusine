@@ -4,8 +4,8 @@ S3 file backend
 ===============
 
 To use this backend, the store must have its ``provider_account`` set to
-point to :ref:`an asset storing details of an AWS account
-<asset-cloud-provider-account>`.
+point to :asset:`an asset storing details of an AWS account
+<debusine:cloud-provider-account>`.
 
 * Configuration:
 
@@ -18,8 +18,8 @@ point to :ref:`an asset storing details of an AWS account
 * Supports returning URLs: yes (returns short-lived presigned URLs)
 
 This backend also works with `Hetzner Object Storage
-<https://docs.hetzner.com/storage/object-storage/>`__: in the :ref:`account
-configuration <asset-cloud-provider-account>`, leave ``region_name`` unset
-and set ``s3_endpoint_url`` to ``https://<location
+<https://docs.hetzner.com/storage/object-storage/>`__: in the
+:asset:`account configuration <debusine:cloud-provider-account>`, leave
+``region_name`` unset and set ``s3_endpoint_url`` to ``https://<location
 code>.your-objectstorage.com/`` (e.g.
 ``https://hel1.your-objectstorage.com/`` for buckets stored in Helsinki).
