@@ -19,7 +19,7 @@ allowing to run workflows with different sets of configuration overrides.
 
 * Valid items:
 
-  * ``debusine:task-configuration`` bare data (see :ref:`bare-data-task-configuration`)
+  * :bare-data:`debusine:task-configuration` bare data
 
 * Lookup names:
 

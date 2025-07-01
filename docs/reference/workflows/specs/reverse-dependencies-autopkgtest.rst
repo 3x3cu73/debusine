@@ -88,8 +88,8 @@ task data as follows:
   data parameters of the same names
 
 Any of the lookups in ``binary_artifacts`` or ``context_artifacts`` may
-result in :ref:`promises <bare-data-promise>`, and in that case the workflow
-adds corresponding dependencies.  Binary promises must include a
+result in :bare-data:`promises <debusine:promise>`, and in that case the
+workflow adds corresponding dependencies.  Binary promises must include a
 ``binary_names`` field in their data.
 
 As usual, the workflow as a whole will succeed only if all the sub-workflows

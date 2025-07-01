@@ -1,4 +1,4 @@
-.. _bare-data-historical-task-run:
+.. bare-data:: debusine:historical-task-run
 
 Category ``debusine:historical-task-run``
 =========================================

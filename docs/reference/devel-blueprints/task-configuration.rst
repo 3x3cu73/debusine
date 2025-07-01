@@ -96,7 +96,7 @@ Other collection-specific characteristics:
 
 * Valid items:
 
-  * ``debusine:task-configuration`` bare data
+  * :bare-data:`debusine:task-configuration` bare data
 
 * Lookup names:
 
@@ -106,6 +106,8 @@ Other collection-specific characteristics:
 
   * when ``template`` is set, ``task_type``, ``task_name``, ``subject`` and
     ``context`` should be None
+
+.. bare-data:: debusine:task-configuration
 
 Bare data ``debusine:task-configuration``
 -----------------------------------------

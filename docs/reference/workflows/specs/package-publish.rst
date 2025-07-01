@@ -106,8 +106,8 @@ field in its task data is as follows:
 * ``replace``: ``{replace}``
 * ``variables``: ``{suite_variables}``
 
-Any of the lookups in ``source_items`` may result in :ref:`promises
-<bare-data-promise>`, and in that case the workflow adds corresponding
+Any of the lookups in ``source_items`` may result in :bare-data:`promises
+<debusine:promise>`, and in that case the workflow adds corresponding
 dependencies.
 
 If ``binary_artifacts`` is set and the source and target workspaces have

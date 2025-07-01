@@ -11,9 +11,8 @@ Manage task configuration for a workspace
 Pulling and pushing
 ===================
 
-Data is stored in :ref:`debusine:task-configuration <bare-data-task-configuration>`
-entries in a :collection:`debusine:task-configuration`
-collection.
+Data is stored in :bare-data:`debusine:task-configuration` entries in a
+:collection:`debusine:task-configuration` collection.
 
 Debusine allows maintaining it by checking it out to a local directory, editing
 it, and pushing it back to Debusine. If the local checkout is a git working
