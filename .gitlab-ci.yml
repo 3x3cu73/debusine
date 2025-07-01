@@ -13,7 +13,8 @@ stages:
   - deploy  # Added to deploy the pages
 
 variables:
-  DROP_PRIVS: 'setpriv --reuid=debusine-test --regid=debusine-test --init-groups --reset-env --'
+  APT_CACHE_ROOT: "$CI_PROJECT_DIR/.cache/apt"
+  DROP_PRIVS: 'setpriv --reuid=debusine-test --regid=debusine-test --init-groups --reset-env -- env MYPY_CACHE_DIR=$CI_PROJECT_DIR/.cache/mypy XDG_CACHE_HOME=$CI_PROJECT_DIR/.cache'
   RELEASE: 'bookworm-backports'
   SALSA_CI_DISABLE_BUILD_PACKAGE_ANY: 1
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
@@ -21,9 +22,15 @@ variables:
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
   SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:bookworm
+  XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm-backports'
+
+cache:
+  key: $CI_JOB_NAME
+  paths:
+    - .cache
 
 .prepare-test: &prepare-test
   - export LANG=C.UTF-8
@@ -31,7 +38,11 @@ image: 'debian:bookworm-backports'
   - "chown -R debusine-test: ."
   - $DROP_PRIVS env NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
   - ci/pin-bookworm-backports.sh
+  - $DROP_PRIVS mkdir -p "$CI_PROJECT_DIR/.cache"
+  - mkdir -p "$APT_CACHE_ROOT/lists/partial" "$APT_CACHE_ROOT/archives/partial"
+  - (echo "Dir::State::Lists \"$APT_CACHE_ROOT/lists\";"; echo "Dir::Cache::Archives \"$APT_CACHE_ROOT/archives\";") >/etc/apt/apt.conf.d/00gitlab
   - apt-get update
+  - apt-get autoclean
 
 .before-test: &before-test
   - *prepare-test

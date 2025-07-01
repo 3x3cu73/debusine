@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Generic, TypeVar
@@ -560,6 +561,22 @@ class APTMirror(
             for remove in plan.remove:
                 self.collection_manager.remove_artifact(remove)
 
+    @contextmanager
+    def apt_config(self, temp_path: Path) -> Generator[None, None, None]:
+        """Temporarily use a different APT configuration."""
+        import apt_pkg
+
+        try:
+            os.environ["APT_CONFIG"] = self.make_apt_environment(temp_path)[
+                "APT_CONFIG"
+            ]
+            for key in apt_pkg.config.keys():
+                apt_pkg.config.clear(key)
+            apt_pkg.init_config()
+            yield
+        finally:
+            del os.environ["APT_CONFIG"]
+
     def plan_indexes(self, temp_path: Path) -> Plan[Deb822]:
         """Plan the update of all indexes in the collection."""
         # We have to import this late, as otherwise mypy_django_plugin tries
@@ -583,18 +600,12 @@ class APTMirror(
                 name = f"index:{paragraph['MetaKey']}"
                 indexes.setdefault(name, (paragraph, component))
 
-        try:
-            os.environ["APT_CONFIG"] = self.make_apt_environment(temp_path)[
-                "APT_CONFIG"
-            ]
-            apt_pkg.init_config()
+        with self.apt_config(temp_path):
             lists_path = Path(apt_pkg.config.find_dir("Dir::State::lists"))
             source_list = apt_pkg.SourceList()
             source_list.read_main_list()
             assert len(source_list.list) == 1
             base_uri = source_list.list[0].uri
-        finally:
-            del os.environ["APT_CONFIG"]
 
         for release_name in ("Release", "Release.gpg", "InRelease"):
             release_path = lists_path / (
