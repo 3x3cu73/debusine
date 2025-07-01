@@ -10,6 +10,7 @@
 """Tests for utils module."""
 
 import hashlib
+import stat
 from pathlib import Path
 from unittest import mock
 
@@ -20,6 +21,7 @@ from debusine.test import TestCase
 from debusine.utils import (
     CALCULATE_HASH_CHUNK_SIZE,
     DjangoChoicesEnum,
+    atomic_writer,
     calculate_hash,
     find_file_suffixes,
     find_files_suffixes,
@@ -284,3 +286,64 @@ class TestUtilsTests(TestCase):
         self.assertEqual(
             list(TestChoices.choices), [("foo", "foo"), ("bar", "bar")]
         )
+
+    def test_atomic_writer(self) -> None:
+        """``atomic_writer`` writes to the target path."""
+        temp_dir = self.create_temporary_directory()
+        path = temp_dir / "file"
+
+        with atomic_writer(path) as fd:
+            fd.write(b"contents\n")
+            self.assertFalse(path.exists())
+            [temp_path] = temp_dir.iterdir()
+            self.assertEqual(temp_path.parent, temp_dir)
+            self.assertRegex(temp_path.name, r"^file.*\.new$")
+
+        self.assertTrue(path.exists())
+        self.assertEqual(path.read_bytes(), b"contents\n")
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(list(temp_dir.iterdir()), [path])
+
+    def test_atomic_writer_text(self) -> None:
+        """``atomic_writer`` can write to the target path as text."""
+        temp_dir = self.create_temporary_directory()
+        path = temp_dir / "file"
+
+        with atomic_writer(path, mode="w") as fd:
+            fd.write("contents\n")
+            self.assertFalse(path.exists())
+            [temp_path] = temp_dir.iterdir()
+            self.assertEqual(temp_path.parent, temp_dir)
+            self.assertRegex(temp_path.name, r"^file.*\.new$")
+
+        self.assertTrue(path.exists())
+        self.assertEqual(path.read_text(), "contents\n")
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(list(temp_dir.iterdir()), [path])
+
+    def test_atomic_writer_chmod(self) -> None:
+        """``atomic_writer`` can set the target path's permissions."""
+        temp_dir = self.create_temporary_directory()
+        path = temp_dir / "file"
+
+        with atomic_writer(path, chmod=0o644) as fd:
+            fd.write(b"contents\n")
+            self.assertFalse(path.exists())
+            [temp_path] = temp_dir.iterdir()
+            self.assertEqual(temp_path.parent, temp_dir)
+            self.assertRegex(temp_path.name, r"^file.*\.new$")
+
+        self.assertTrue(path.exists())
+        self.assertEqual(path.read_bytes(), b"contents\n")
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
+        self.assertEqual(list(temp_dir.iterdir()), [path])
+
+    def test_atomic_writer_exceptions(self) -> None:
+        """``atomic_writer`` cleans up after exceptions."""
+        temp_dir = self.create_temporary_directory()
+        path = temp_dir / "file"
+
+        with self.assertRaisesRegex(RuntimeError, "Boom"), atomic_writer(path):
+            raise RuntimeError("Boom")
+
+        self.assertEqual(list(temp_dir.iterdir()), [])
