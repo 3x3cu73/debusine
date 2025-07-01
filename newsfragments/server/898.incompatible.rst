@@ -1,1 +1,10 @@
-Moved OIDC validation to code. Provider.restrict is still supported, but deprecated: use settings.SIGNON_CLASS instead, see the DebusineSignon class.
+Moved OIDC validation to code. ``Provider.restrict`` is still supported, but
+deprecated: use ``settings.SIGNON_CLASS`` instead, see the ``DebusineSignon``
+class.
+
+The ``add_to_group`` option of ``Provider`` now requires a dict mapping GitLab
+groups to Debusine groups, instead of a string, and a string value is ignored.
+
+Site-specific code is provided to replicate existing setups for
+``debusine.debian.net`` and ``debusine.freexian.com``, and can be removed once
+both sites are migrated to using dict values for ``add_to_group``.

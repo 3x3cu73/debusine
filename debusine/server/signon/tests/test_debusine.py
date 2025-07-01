@@ -9,7 +9,7 @@
 
 """Test the Debusine extensions to Signon."""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
@@ -58,7 +58,7 @@ class TestDebusineSignon(TestCase):
         self.factory = RequestFactory()
         self.request = self.factory.get("/")
 
-    def setup_provider(self, name: str) -> None:
+    def setup_provider(self, name: str, add_to_group: Any = None) -> None:
         self.provider = providers.GitlabProvider(
             name=name,
             label=name.capitalize(),
@@ -68,6 +68,8 @@ class TestDebusineSignon(TestCase):
             url="https://salsa.debian.org",
             scope=("openid", "profile", "email"),
         )
+        if add_to_group is not None:
+            self.provider.options["add_to_group"] = add_to_group
         self.enterContext(override_settings(SIGNON_PROVIDERS=[self.provider]))
         self.identity.issuer = name
         self.identity.save()
@@ -140,6 +142,89 @@ class TestDebusineSignon(TestCase):
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity), []
         )
+
+    def test_create_user_add_to_group_legacy_string(self) -> None:
+        self.setup_provider("test", add_to_group="debian/Debian")
+        signon = DebusineSignon(self.request)
+        salsa_groups: None | list[str]
+        for salsa_groups in (
+            None,
+            [],
+            ["debian"],
+            ["freexian/teams/lts-contributors"],
+            ["debian", "freexian/teams/lts-contributors"],
+        ):
+            with self.subTest(salsa_groups=salsa_groups):
+                if salsa_groups is None:
+                    self.identity.claims.pop("groups_direct", None)
+                else:
+                    self.identity.claims["groups_direct"] = salsa_groups
+                self.identity.save()
+                user = signon.create_user_from_identity(self.identity)
+                assert user is not None
+                try:
+                    self.assertQuerySetEqual(
+                        user.debusine_groups.all(),
+                        [],
+                    )
+                finally:
+                    self.identity.user = None
+                    self.identity.save()
+                    user.delete()
+
+    def test_create_user_add_to_group(self) -> None:
+        self.setup_provider(
+            "test",
+            add_to_group={
+                "debian": "debian/Debian",
+                "freexian/teams/lts-contributors": "freexian/elts-contributors",
+            },
+        )
+        signon = DebusineSignon(self.request)
+        salsa_groups: None | list[str]
+        for salsa_groups, debusine_groups in (
+            (None, []),
+            ([], []),
+            (["debian"], [self.debian_group]),
+            (["freexian/teams/lts-contributors"], [self.elts_group]),
+            (
+                ["debian", "freexian/teams/lts-contributors"],
+                [self.debian_group, self.elts_group],
+            ),
+        ):
+            with self.subTest(salsa_groups=salsa_groups):
+                if salsa_groups is None:
+                    self.identity.claims.pop("groups_direct", None)
+                else:
+                    self.identity.claims["groups_direct"] = salsa_groups
+                self.identity.save()
+                user = signon.create_user_from_identity(self.identity)
+                assert user is not None
+                try:
+                    self.assertQuerySetEqual(
+                        user.debusine_groups.all(),
+                        debusine_groups,
+                        ordered=False,
+                    )
+                finally:
+                    self.identity.user = None
+                    self.identity.save()
+                    user.delete()
+
+    def test_create_user_add_to_missing_group(self) -> None:
+        self.setup_provider(
+            "test",
+            add_to_group={"debian": "debian/does-not-exist"},
+        )
+        signon = DebusineSignon(self.request)
+        self.identity.claims["groups_direct"] = ["debian"]
+        self.identity.save()
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            "Signon provider 'test' adds"
+            " to missing group 'debian/does-not-exist'",
+        ):
+            signon.create_user_from_identity(self.identity)
 
     def test_create_user_unknown_provider(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")

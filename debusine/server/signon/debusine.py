@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 """Debusine extensions to Signon."""
 
+import warnings
+
 from django.core.exceptions import ImproperlyConfigured
 
 from debusine.db.models import Group, Identity, User
@@ -23,13 +25,15 @@ class DebusineSignon(Signon):
 
         SIGNON_CLASS = "debusine.server.signon.debusine.DebusineSignon"
 
-    You can then set a provider to auto-addusers to group with::
+    You can then set a provider to auto-add users to Debusine groups with::
 
         SIGNON_PROVIDERS = [
             providers.ProviderClass(
                 ...,
                 options={
-                    "add_to_group": "scopename/groupname",
+                    "add_to_group": {
+                        "gitlab/group": "scopename/groupname",
+                    },
                 }
             )
         ]
@@ -103,6 +107,30 @@ class DebusineSignon(Signon):
         if provider is None:
             return user
 
+        if (
+            add_to_group := provider.options.get("add_to_group", None)
+        ) is not None:
+            if not isinstance(add_to_group, dict):
+                warnings.warn(
+                    "only dict is now supported for 'add_to_group',"
+                    " anything else is ignored. Please use a dict"
+                    " mapping gitlab groups to debusine groups",
+                    DeprecationWarning,
+                )
+            else:
+                gitlab_groups = identity.claims.get("groups_direct", ())
+                for gitlab_group, debusine_group in add_to_group.items():
+                    if gitlab_group not in gitlab_groups:
+                        continue
+                    try:
+                        group = Group.objects.from_scoped_name(debusine_group)
+                    except Group.DoesNotExist:
+                        raise ImproperlyConfigured(
+                            f"Signon provider {provider.name!r} adds"
+                            f" to missing group {debusine_group!r}"
+                        )
+                    group.users.add(user)
+
         # Delegate to provider-specific methods
         setup_user = getattr(self, f"setup_user_from_{provider.name}", None)
         if setup_user is not None:
@@ -110,11 +138,15 @@ class DebusineSignon(Signon):
 
         return user
 
+    # TODO: remove this in favour of add_to_group once the productions'
+    # configurations have been updated
     def setup_user_from_salsa(self, user: User, identity: Identity) -> None:
         """Set up users from the salsa provider."""
         if "debian" in identity.claims.get("groups_direct", ()):
             self._add_to_group(user, "debian/Debian")
 
+    # TODO: remove this in favour of add_to_group once the productions'
+    # configurations have been updated
     def setup_user_from_gitlab(self, user: User, identity: Identity) -> None:
         """Set up users from the gitlab provider."""
         if "freexian/teams/lts-contributors" in identity.claims.get(
