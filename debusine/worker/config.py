@@ -232,9 +232,10 @@ class ConfigHandler(ConfigParser):
 
     def write_token(self, token: str) -> None:
         """Write token into the token file."""
+        token_file_new = f"{self._token_file}.new"
         try:
             fd = os.open(
-                self._token_file,
+                token_file_new,
                 os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
                 mode=0o600,
             )
@@ -243,6 +244,7 @@ class ConfigHandler(ConfigParser):
 
         os.write(fd, token.encode('utf-8'))
         os.close(fd)
+        os.rename(token_file_new, self._token_file)
 
         self._token = token
 

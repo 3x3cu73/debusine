@@ -354,7 +354,7 @@ class ConfigHandlerTests(TestCase):
 
         log_message = (
             f"Cannot open token file: [Errno 2] "
-            f"No such file or directory: '{token_file}'"
+            f"No such file or directory: '{token_file}.new'"
         )
         with (
             self.assertLogsContains(log_message),
