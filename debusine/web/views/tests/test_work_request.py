@@ -577,6 +577,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
         )
+        WorkRequest.objects.create_workflow_callback(
+            parent=root, step="invisible", visible=False
+        )
         grandchildren = []
         for i in range(2):
             wr = self.playground.create_work_request(

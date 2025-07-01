@@ -403,7 +403,11 @@ class _WorkRequestStatuses(models.TextChoices):
     BLOCKED = "blocked", "Blocked"
 
 
-class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
+class WorkRequestQuerySet(
+    CTEQuerySet,  # type: ignore[misc]
+    QuerySet["WorkRequest", A],
+    Generic[A],
+):
     """Custom QuerySet for WorkRequest."""
 
     def in_current_scope(self) -> Self:
@@ -592,6 +596,16 @@ class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
             workflow_runtime_status=WorkRequest.RuntimeStatuses.NEEDS_INPUT
         )
 
+    def visible_in_workflow(self) -> "WorkRequestQuerySet[A]":
+        """Keep only work requests that should be shown in workflow views."""
+        return self.annotate(
+            visible=Coalesce(
+                F("workflow_data_json__visible"),
+                Value("true"),
+                output_field=JSONField(),
+            )
+        ).filter(visible=True)
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
@@ -607,6 +621,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         step: str,
         display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
+        visible: bool = True,
     ) -> "WorkRequest":
         """
         Create a workflow callback WorkRequest.
@@ -629,7 +644,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_data={},
             priority_base=parent.priority_effective,
             workflow_data_json=WorkRequestWorkflowData(
-                step=step, display_name=display_name or step
+                step=step, display_name=display_name or step, visible=visible
             ).dict(exclude_unset=True),
         )
 
@@ -1480,7 +1495,9 @@ class WorkRequest(models.Model):
         self._verify_abort()
 
         for work_request in WorkRequest.objects.filter(
-            id__in=workflow_flattened(self, include_workflows=True)
+            id__in=workflow_flattened(
+                self, include_workflows=True, include_invisible=True
+            )
             .filter(
                 superseded__isnull=True,
                 status__in={
@@ -2620,8 +2637,11 @@ class NotificationChannel(models.Model):
 
 
 def workflow_flattened(
-    work_request: WorkRequest, *, include_workflows: bool = False
-) -> QuerySet[WorkRequest]:
+    work_request: WorkRequest,
+    *,
+    include_workflows: bool = False,
+    include_invisible: bool = False,
+) -> WorkRequestQuerySet[WorkRequest]:
     """
     Return queryset of all the work requests that are part of the workflow.
 
@@ -2630,12 +2650,16 @@ def workflow_flattened(
     :param include_workflows: If True, include work requests of type
       workflow; otherwise, exclude them (i.e. only include leaf work
       requests).
+    :param include_invisible: If True, include work requests whose workflow
+      data field has ``visible=False`` set, indicating that the task should
+      not be shown in the visual representation of the workflow; otherwise,
+      exclude them.
     """
-    work_request_queryset = CTEQuerySet(
-        type(work_request), using=WorkRequest.objects._db
+    work_request_queryset: WorkRequestQuerySet[WorkRequest] = (
+        WorkRequestQuerySet(type(work_request), using=WorkRequest.objects._db)
     )
 
-    def workflow_flattened_cte(cte: With) -> QuerySet[WorkRequest]:
+    def workflow_flattened_cte(cte: With) -> WorkRequestQuerySet[WorkRequest]:
         recursive = (
             # .id is evasive action for problems encountered when
             # `work_request` is from a model retrieved as part of a
@@ -2648,7 +2672,7 @@ def workflow_flattened(
                 )
             )
         )
-        assert isinstance(recursive, QuerySet)
+        assert isinstance(recursive, WorkRequestQuerySet)
         return recursive
 
     cte = With.recursive(workflow_flattened_cte)
@@ -2657,7 +2681,9 @@ def workflow_flattened(
     )
     if not include_workflows:
         flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)
-    assert isinstance(flattened, QuerySet)
+    if not include_invisible:
+        flattened = flattened.visible_in_workflow()
+    assert isinstance(flattened, WorkRequestQuerySet)
     return flattened
 
 
@@ -2667,12 +2693,16 @@ def compute_workflow_last_activity(workflow: WorkRequest) -> datetime | None:
 
     This is the latest ``started_at``/``completed_at`` of its descendants.
     """
-    last_activity = workflow_flattened(workflow).aggregate(
+    last_activity = workflow_flattened(
+        workflow, include_invisible=True
+    ).aggregate(
         last_activity=Max(
             Greatest("started_at", "completed_at"),
             output_field=DateTimeField(blank=True, null=True),
         )
-    )["last_activity"]
+    )[
+        "last_activity"
+    ]
     assert last_activity is None or isinstance(last_activity, datetime)
     return last_activity
 
@@ -2688,7 +2718,7 @@ def compute_workflow_runtime_status(
     """
     assert workflow.task_type == TaskTypes.WORKFLOW
 
-    flattened = workflow_flattened(workflow)
+    flattened = workflow_flattened(workflow, include_invisible=True)
 
     if flattened.filter(
         task_type=TaskTypes.WAIT,

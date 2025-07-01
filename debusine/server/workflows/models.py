@@ -114,6 +114,10 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: The number of times this task has been retried automatically.
     retry_count: int = pydantic.Field(default=0)
 
+    #: Whether this task should be shown in the visual representation of the
+    #: workflow.
+    visible: bool = pydantic.Field(default=True, allow_mutation=False)
+
 
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
