@@ -102,7 +102,7 @@ class PackageUpload(
             # Some upload queues use the appearance of the .changes file as
             # an indication that the upload is complete, so sort it to the
             # end.
-            key=lambda path: path.name.endswith(".changes"),
+            key=lambda path: (path.name.endswith(".changes"), path),
         )
 
     def _make_target(self) -> PackageUploadTarget:
