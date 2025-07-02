@@ -10,23 +10,30 @@
 """utils module contain utilities used by different components of debusine."""
 
 import hashlib
+import os
 import re
 import shutil
+import tempfile
 from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
 from enum import StrEnum
 from enum import property as enum_property
 from pathlib import Path
 from types import GenericAlias
 from typing import (
     Any,
+    BinaryIO,
     Generic,
+    IO,
     Literal,
     TYPE_CHECKING,
+    TextIO,
     TypeVar,
     TypedDict,
     Union,
     get_args,
     get_origin,
+    overload,
 )
 
 from requests.structures import CaseInsensitiveDict
@@ -34,6 +41,7 @@ from requests.structures import CaseInsensitiveDict
 from debian import deb822
 
 if TYPE_CHECKING:
+    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
     from django.http.request import HttpHeaders
 
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
@@ -312,3 +320,47 @@ class NotSupportedError(Exception):
     """The requested function is not supported."""
 
     pass
+
+
+@overload
+@contextmanager
+def atomic_writer(
+    path: str | os.PathLike[str],
+    mode: "OpenBinaryModeWriting" = "wb",
+    chmod: int = ...,
+) -> Generator[BinaryIO]: ...
+
+
+@overload
+@contextmanager
+def atomic_writer(
+    path: str | os.PathLike[str], mode: "OpenTextModeWriting", chmod: int = ...
+) -> Generator[TextIO]: ...
+
+
+@contextmanager
+def atomic_writer(
+    path: str | os.PathLike[str],
+    mode: Union["OpenTextModeWriting", "OpenBinaryModeWriting"] = "wb",
+    chmod: int = 0o600,
+) -> Generator[IO[Any]]:
+    """
+    Atomically write to a file.
+
+    The yielded file object is a temporary file in the same directory as the
+    target path.  On exit from the context manager, it is renamed into
+    place.
+    """
+    path = Path(path)
+    with tempfile.NamedTemporaryFile(
+        mode, dir=path.parent, prefix=path.name, suffix=".new", delete=False
+    ) as temp:
+        try:
+            yield temp
+            temp.flush()
+            os.fdatasync(temp)
+            os.fchmod(temp.fileno(), chmod)
+            os.replace(temp.name, path)
+        except Exception:
+            os.unlink(temp.name)
+            raise
