@@ -22,3 +22,4 @@ Development blueprints
     roles-permissions-on-groups
     page-title-refactoring
     server-metrics
+    more-flexible-workflow-templates
