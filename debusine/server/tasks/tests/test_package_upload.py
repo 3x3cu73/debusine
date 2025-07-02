@@ -497,7 +497,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                     [f"Uploading to {self.task.data.target}\n"]
                     + [
                         f"Uploading {path.name}\n"
-                        for path in [*non_changes_paths, changes_path]
+                        for path in sorted(non_changes_paths) + [changes_path]
                     ]
                     + ["Upload succeeded\n"]
                 ),
