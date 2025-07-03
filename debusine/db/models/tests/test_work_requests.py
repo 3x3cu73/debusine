@@ -109,6 +109,7 @@ from debusine.tasks.models import (
     EventReactions,
     NoopData,
     OutputData,
+    OutputDataError,
     SbuildData,
     SbuildInput,
 )
@@ -3230,6 +3231,31 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
                 worker_pool=worker_pool
             ).values_list("worker_pool", "worker", "runtime"),
             [(worker_pool.id, worker.id, 10)],
+        )
+
+    def test_mark_completed_merges_output_data(self) -> None:
+        """mark_completed() updates any existing output data."""
+        # This particular set of data wouldn't happen (we won't record
+        # errors and then also record runtime statistics), but it's enough
+        # to test that we merge multiple output data structures.
+        self.work_request.output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=1),
+            errors=[OutputDataError(message="message", code="code")],
+        )
+
+        self.work_request.mark_completed(
+            WorkRequest.Results.FAILURE,
+            output_data=OutputData(
+                runtime_statistics=RuntimeStatistics(duration=2, cpu_time=1)
+            ),
+        )
+
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(
+                runtime_statistics=RuntimeStatistics(duration=2, cpu_time=1),
+                errors=[OutputDataError(message="message", code="code")],
+            ),
         )
 
     def test_mark_running_updates_workflow_last_activity_at(self) -> None:
