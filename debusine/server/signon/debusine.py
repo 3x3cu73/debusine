@@ -8,13 +8,19 @@
 # contained in the LICENSE file.
 """Debusine extensions to Signon."""
 
+import logging
 import warnings
+from typing import Any
 
+import requests
 from django.core.exceptions import ImproperlyConfigured
+from rest_framework import status
 
 from debusine.db.models import Group, Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.signon import Signon
+
+log = logging.getLogger("debusine.server.signon")
 
 
 class DebusineSignon(Signon):
@@ -72,16 +78,51 @@ class DebusineSignon(Signon):
 
         return res
 
+    def fetch_nm_claims(self, salsa_id: int) -> dict[str, Any]:
+        """Fetch user information from nm.debian.org."""
+        url = f"https://nm.debian.org/api/salsa_status/{salsa_id}"
+        with requests.get(url) as r:
+            match r.status_code:
+                case status.HTTP_200_OK:
+                    if nm_status := r.json().get("status"):
+                        return {"nm_status": nm_status}
+                    log.warning(
+                        "%s: user record has no 'status' information", url
+                    )
+                    return {}
+                case status.HTTP_404_NOT_FOUND:
+                    log.info("%s: user is not known in nm.debian.org", url)
+                    return {}
+                case _:
+                    log.warning(
+                        "%s: cannot fetch user information: %d (%s)",
+                        url,
+                        r.status_code,
+                        r.reason,
+                    )
+                    return {}
+
     def validate_claims_salsa(self, identity: Identity) -> list[str]:
         """Validate claims from the salsa provider."""
-        res = []
+        res: list[str] = []
 
-        # TODO: call out to nm.debian.org to add status to claims["nm_status"]
+        # Call out to nm.debian.org to add claims["nm_status"]
+        if nm_claims := self.fetch_nm_claims(int(identity.subject)):
+            identity.claims.update(nm_claims)
+            identity.save()
 
-        # Require the Debian group
-        if "debian" not in identity.claims.get("groups_direct", ()):
-            res.append(f"identity {identity} is not in group 'debian'")
-        return res
+        if "debian" in identity.claims.get("groups_direct", ()):
+            # Allow if in the Debian group.
+            # We could check nm_status here, but checking groups_direct allows
+            # creating accounts for DDs even if nm.debian.org is having
+            # troubles
+            return res
+        elif identity.claims.get("nm_status") in ("dm", "dm_ga"):
+            # Allow if a DM / DM with guest account
+            return res
+        else:
+            res.append(f"identity {identity} is not DD or DM")
+            return res
 
     def validate_claims_gitlab(self, identity: Identity) -> list[str]:
         """Validate claims from the gitlab provider."""
