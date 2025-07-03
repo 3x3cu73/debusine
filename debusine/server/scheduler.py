@@ -18,7 +18,7 @@ import django.db
 from celery import shared_task
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import DateTimeField, Q
+from django.db.models import DateTimeField, Exists, OuterRef, Q
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
 from django.db.models.signals import post_save
@@ -211,14 +211,30 @@ def schedule_internal() -> list[WorkRequest]:
     These don't require a worker, but need some kind of action from the
     scheduler.
     """
-    qs = WorkRequest.objects.pending().filter(
-        Q(
-            task_type=TaskTypes.INTERNAL,
-            task_name__in={"synchronization_point", "workflow"},
+    qs = (
+        WorkRequest.objects.pending()
+        .filter(
+            Q(
+                task_type=TaskTypes.INTERNAL,
+                task_name__in={"synchronization_point", "workflow"},
+            )
+            | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
         )
-        | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
+        # Only one workflow callback for a given workflow may run at once.
+        .exclude(
+            Q(task_type=TaskTypes.INTERNAL, task_name="workflow")
+            & Exists(
+                WorkRequest.objects.running().filter(
+                    task_type=TaskTypes.INTERNAL,
+                    task_name="workflow",
+                    parent=OuterRef("parent"),
+                )
+            )
+        )
+        .order_by("id")
     )
 
+    running_workflow_callback_parents: set[WorkRequest] = set()
     workflow_roots: set[WorkRequest] = set()
     result: list[WorkRequest] = []
     for work_request in qs:
@@ -231,6 +247,15 @@ def schedule_internal() -> list[WorkRequest]:
                 result.append(work_request)
 
             case (TaskTypes.INTERNAL, "workflow"):
+                # Only one workflow callback for a given workflow may run at
+                # once.  (This duplicates the .exclude() above, because the
+                # set of work requests that we need to skip may grow as we
+                # schedule more workflow callbacks.)
+                assert work_request.parent is not None
+                if work_request.parent in running_workflow_callback_parents:
+                    continue
+                running_workflow_callback_parents.add(work_request.parent)
+
                 # Workflow callbacks are handled by the corresponding
                 # workflow orchestrator.  This may take a while, so we
                 # delegate it to a Celery task.
