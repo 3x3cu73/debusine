@@ -17,7 +17,7 @@ from collections.abc import Iterable, Sequence
 import django.http
 from django.conf import settings
 from django.contrib import auth, messages
-from django.contrib.auth import load_backend
+from django.contrib.auth import backends, load_backend
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import (
     ImproperlyConfigured,
@@ -156,11 +156,17 @@ class Signon:
         """Log in the user already bound to the identity."""
         # Checked by activate_identity
         assert identity.user is not None
+        auth_backend_name = "debusine.server.signon.auth.SignonAuthBackend"
+        backend = auth.load_backend(auth_backend_name)
+        assert isinstance(backend, backends.ModelBackend)
+        if not backend.user_can_authenticate(identity.user):
+            raise PermissionDenied("user is not allowed to log in")
+
         log.debug("logging in user %s", identity.user)
         auth.login(
             self.request,
             identity.user,
-            backend="debusine.server.signon.auth.SignonAuthBackend",
+            backend=auth_backend_name,
         )
 
     def identity_create_user(self, identity: Identity) -> None:
