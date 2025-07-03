@@ -324,7 +324,7 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(response.wsgi_request.signon.identities, {})
 
     def test_oidc_callback_login_user_inactive(self) -> None:
-        """The OIDC callback logs in an existing bound identity."""
+        """Do not log in an inactive user."""
         self.assertEqual(Identity.objects.count(), 0)
 
         user = get_user_model().objects.create_user(

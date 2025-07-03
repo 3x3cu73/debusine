@@ -155,6 +155,10 @@ class AuthorizationMiddleware:
                         "cannot use both Django and user token authentication"
                     )
 
+                if not user.is_active:
+                    return django.http.HttpResponseForbidden(
+                        "user token has an inactive user"
+                    )
                 # We set the user in context but NOT in request.user: that is
                 # the job for rest_framework. Setting it in request.user here
                 # will trigger rest_framework's CSRF protection. See #586 for
