@@ -617,6 +617,19 @@ class OutputData(BaseTaskDataModel):
     errors: list[OutputDataError] | None = None
     skip_reason: str | None = None
 
+    def merge(self, other: "OutputData") -> "OutputData":
+        """
+        Return the combination of two ``OutputData`` objects.
+
+        Merge all the fields that were explicitly set on each model.  If a
+        field is set on both models, the values in ``other`` take
+        precedence.
+        """
+        merged = self.copy()
+        for name in other.__fields_set__:
+            setattr(merged, name, getattr(other, name))
+        return merged
+
 
 class NoopData(BaseTaskData):
     """In memory task data for the Noop task."""

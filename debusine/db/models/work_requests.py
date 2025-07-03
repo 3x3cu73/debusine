@@ -1730,7 +1730,11 @@ class WorkRequest(models.Model):
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
-        self.output_data = output_data
+        if output_data is not None:
+            if self.output_data is None:
+                self.output_data = output_data
+            else:
+                self.output_data = self.output_data.merge(output_data)
         self.save()
 
         if (
