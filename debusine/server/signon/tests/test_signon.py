@@ -12,6 +12,7 @@
 
 
 import re
+from collections.abc import Collection
 from typing import Any
 
 import django.contrib.sessions.backends.base
@@ -19,7 +20,7 @@ from django.contrib import auth
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.test import RequestFactory, TestCase, override_settings
 
 from debusine.db.models import Identity, User
@@ -86,7 +87,7 @@ class TestAuthentication(TestCase):
         setattr(self.request, "_messages", FallbackStorage(self.request))
         setattr(self.request, "signon", Signon(self.request))
 
-    def _make_identity(
+    def make_identity(
         self,
         user: User | None = None,
         issuer: str = "salsa",
@@ -102,6 +103,55 @@ class TestAuthentication(TestCase):
             subject=subject,
             claims=claims,
         )
+
+    def make_provider(
+        self, name: str = "salsa", restrict: Collection[str] = ()
+    ) -> providers.GitlabProvider:
+        """Create a provider for testing restrictions."""
+        return providers.GitlabProvider(
+            name=name,
+            label=name.capitalize(),
+            client_id="123client_id",
+            client_secret="123client_secret",
+            url=f"https://{name}.debian.org",
+            scope=("openid", "profile", "email"),
+            restrict=restrict,
+        )
+
+    def assertRestrictValidates(
+        self, identity: Identity, restrict: Collection[str]
+    ) -> None:
+        """Identity passes this restrict rule."""
+        assert isinstance(self.request, RequestSignonProtocol)
+        provider = self.make_provider(name=identity.issuer)
+        provider.restrict = restrict
+        self.assertEqual(
+            self.request.signon.validate_claims(provider, identity), []
+        )
+
+    def assertRestrictDoesNotValidate(
+        self,
+        identity: Identity,
+        restrict: Collection[str],
+        *regexps: str,
+    ) -> None:
+        """Identity does not pass this restrict rule."""
+        assert isinstance(self.request, RequestSignonProtocol)
+        provider = self.make_provider(name=identity.issuer)
+        provider.restrict = restrict
+        errors = self.request.signon.validate_claims(provider, identity)
+        self.assertNotEqual(errors, [])
+        for regexp in regexps:
+            for idx, error in enumerate(errors):
+                if re.search(regexp, error):  # pragma: no cover
+                    errors.pop(idx)
+                    break
+            else:
+                self.fail(
+                    f"error list {errors!r} did not match {regexp!r}"
+                )  # pragma: no cover
+        if errors:
+            self.fail(f"unexpected errors: {errors!r}")  # pragma: no cover
 
     def test_no_active_identities(self) -> None:
         """No active external identities leave request unauthenticated."""
@@ -119,7 +169,7 @@ class TestAuthentication(TestCase):
     def test_one_active_unbound_identity_autocreates(self) -> None:
         """One active but unbound identity tries to autocreate a user."""
         assert isinstance(self.request, RequestSignonProtocol)
-        identity = self._make_identity(
+        identity = self.make_identity(
             claims={
                 "name": "Test User",
                 "email": "test@example.org",
@@ -168,7 +218,7 @@ class TestAuthentication(TestCase):
         """One active bound identity is enough to authenticate."""
         assert isinstance(self.request, RequestSignonProtocol)
         user = get_user_model().objects.create_user("test")
-        identity = self._make_identity(user=user)
+        identity = self.make_identity(user=user)
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(identity)
 
@@ -193,8 +243,8 @@ class TestAuthentication(TestCase):
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
         )
-        ident1 = self._make_identity(user=user, issuer="debsso")
-        ident2 = self._make_identity(user=user, issuer="salsa")
+        ident1 = self.make_identity(user=user, issuer="debsso")
+        ident2 = self.make_identity(user=user, issuer="salsa")
 
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
@@ -217,8 +267,8 @@ class TestAuthentication(TestCase):
         """Adding an unbound identity raises PermissionDenied."""
         assert isinstance(self.request, RequestSignonProtocol)
         user = get_user_model().objects.create_user("test")
-        ident1 = self._make_identity(user=user, issuer="debsso")
-        ident2 = self._make_identity(issuer="salsa")
+        ident1 = self.make_identity(user=user, issuer="debsso")
+        ident2 = self.make_identity(issuer="salsa")
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
 
@@ -246,8 +296,8 @@ class TestAuthentication(TestCase):
         user2 = get_user_model().objects.create_user(
             "test2", email="test2@example.org"
         )
-        ident1 = self._make_identity(user=user1, issuer="debsso")
-        ident2 = self._make_identity(user=user2, issuer="salsa")
+        ident1 = self.make_identity(user=user1, issuer="debsso")
+        ident2 = self.make_identity(user=user2, issuer="salsa")
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
 
@@ -290,7 +340,7 @@ class TestAuthentication(TestCase):
         user = get_user_model().objects.create_user("test")
         self.request.user = user
 
-        ident = self._make_identity()
+        ident = self.make_identity()
         with self.assertLogs("debusine.server.signon") as log:
             self.request.signon.activate_identity(ident, "bind")
 
@@ -319,7 +369,7 @@ class TestAuthentication(TestCase):
             "django.contrib.auth.backends.ModelBackend"
         )
 
-        ident = self._make_identity()
+        ident = self.make_identity()
         with self.assertLogs("debusine.server.signon") as log:
             self.request.signon.activate_identity(ident, "bind")
 
@@ -344,11 +394,11 @@ class TestAuthentication(TestCase):
         """One active bound identity and one unbound, when binding, binds."""
         assert isinstance(self.request, RequestSignonProtocol)
         user = get_user_model().objects.create_user("test")
-        ident1 = self._make_identity(user=user, issuer="debsso")
+        ident1 = self.make_identity(user=user, issuer="debsso")
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
 
-        ident2 = self._make_identity(issuer="salsa")
+        ident2 = self.make_identity(issuer="salsa")
         with self.assertLogs("debusine.server.signon") as log:
             self.request.signon.activate_identity(ident2, "bind")
 
@@ -380,14 +430,14 @@ class TestAuthentication(TestCase):
         user1 = get_user_model().objects.create_user(
             "test1", email="test1@example.org"
         )
-        ident1 = self._make_identity(user=user1, issuer="debsso")
+        ident1 = self.make_identity(user=user1, issuer="debsso")
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
 
         user2 = get_user_model().objects.create_user(
             "test2", email="test2@example.org"
         )
-        ident2 = self._make_identity(user=user2, issuer="salsa")
+        ident2 = self.make_identity(user=user2, issuer="salsa")
         with self.assertLogs("debusine.server.signon") as log:
             self.request.signon.activate_identity(ident2, "bind")
 
@@ -418,7 +468,7 @@ class TestAuthentication(TestCase):
         # Log in using an external identity
         assert isinstance(self.request, RequestSignonProtocol)
         user = get_user_model().objects.create_user("test")
-        ident1 = self._make_identity(user=user)
+        ident1 = self.make_identity(user=user)
         with self.assertNoLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1)
         self.assertEqual(self.request.user, user)
@@ -442,7 +492,7 @@ class TestAuthentication(TestCase):
         )
 
         # Also activate an identity mapped to user
-        ident1 = self._make_identity(user=user)
+        ident1 = self.make_identity(user=user)
         with self.assertLogs("debusine.server.signon"):
             self.request.signon.activate_identity(ident1, "bind")
         self.assertEqual(self.request.user, user)
@@ -462,7 +512,7 @@ class TestAuthentication(TestCase):
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
         )
-        ident = self._make_identity(
+        ident = self.make_identity(
             claims={
                 "name": "Test User",
                 "email": "test@example.org",
@@ -491,7 +541,7 @@ class TestAuthentication(TestCase):
         """Do not map an identity with unverified email."""
         assert isinstance(self.request, RequestSignonProtocol)
         get_user_model().objects.create_user("test", email="test@example.org")
-        ident = self._make_identity(
+        ident = self.make_identity(
             claims={
                 "name": "Test User",
                 "email": "test@example.org",
@@ -517,7 +567,7 @@ class TestAuthentication(TestCase):
     def test_map_user_invalid_email(self) -> None:
         """Test mapping an identity with an invalid email."""
         assert isinstance(self.request, RequestSignonProtocol)
-        ident = self._make_identity(
+        ident = self.make_identity(
             claims={
                 "name": "Test User",
                 "email": "Invalid Email In Claim" * 20,
@@ -544,7 +594,7 @@ class TestAuthentication(TestCase):
     def test_auto_create_user_fails(self) -> None:
         """Do not autocreate users with unverified emails."""
         assert isinstance(self.request, RequestSignonProtocol)
-        ident = self._make_identity(
+        ident = self.make_identity(
             claims={
                 "name": "Test User",
                 "email": "test@example.org",
@@ -570,7 +620,7 @@ class TestAuthentication(TestCase):
     def test_map_identity_invalid_provider(self) -> None:
         """An invalid provider in identity fails autocreation."""
         assert isinstance(self.request, RequestSignonProtocol)
-        ident = self._make_identity(
+        ident = self.make_identity(
             issuer="invalid",
             claims={
                 "name": "Test User",
@@ -586,7 +636,7 @@ class TestAuthentication(TestCase):
                 MapIdentityFailed, r"Invalid provider 'invalid' in identity"
             ),
         ):
-            self.request.signon._map_identity_to_user(ident),
+            self.request.signon.identity_create_user(ident)
 
         self.assertEqual(
             log.output,
@@ -595,3 +645,140 @@ class TestAuthentication(TestCase):
                 f"identity {ident} has unknown issuer invalid"
             ],
         )
+
+    def test_validate_not_oidc(self) -> None:
+        assert isinstance(self.request, RequestSignonProtocol)
+        identity = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            },
+            issuer="debsso",
+        )
+        provider = self.request.signon.get_provider_for_identity(identity)
+        assert provider is not None
+        self.assertEqual(
+            self.request.signon.validate_claims(provider, identity), []
+        )
+
+    def test_validate_not_gitlab(self) -> None:
+        assert isinstance(self.request, RequestSignonProtocol)
+        url = "https://salsa.debian.org"
+        provider = providers.OIDCProvider(
+            name="oidc",
+            label="OIDC",
+            icon="signon/gitlabian.svg",
+            client_id="123client_id",
+            client_secret="123client_secret",
+            url_issuer=url,
+            url_authorize=f"{url}/oauth/authorize",
+            url_token=f"{url}/oauth/token",
+            url_userinfo=f"{url}/oauth/userinfo",
+            url_jwks=f"{url}/oauth/discovery/keys",
+            scope=("openid", "profile", "email"),
+        )
+        self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
+        identity = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            },
+            issuer="oidc",
+        )
+        self.assertEqual(
+            self.request.signon.validate_claims(provider, identity), []
+        )
+
+    def test_validate_email_verified(self) -> None:
+        """email-verified validates as intended."""
+        ident = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            }
+        )
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictDoesNotValidate(
+            ident, ["email-verified"], "does not have a verified email"
+        )
+
+        ident.claims["email_verified"] = True
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictValidates(ident, ["email-verified"])
+
+    def test_validate_group(self) -> None:
+        """group:* validates as intended."""
+        ident = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "groups_direct": ["debian"],
+            }
+        )
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictDoesNotValidate(
+            ident, ["group:admin"], "not in group admin"
+        )
+        self.assertRestrictValidates(ident, ["group:debian"])
+        self.assertRestrictDoesNotValidate(
+            ident, ["group:debian", "group:admin"], "not in group admin"
+        )
+
+        ident.claims["groups_direct"] = []
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictDoesNotValidate(
+            ident, ["group:admin"], "not in group admin"
+        )
+        self.assertRestrictDoesNotValidate(
+            ident,
+            ["group:debian", "group:admin"],
+            "not in group debian",
+            "not in group admin",
+        )
+
+        ident.claims["groups_direct"] = ["debian", "admin"]
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictValidates(ident, ["group:admin"])
+        self.assertRestrictValidates(ident, ["group:debian"])
+        self.assertRestrictValidates(ident, ["group:debian", "group:admin"])
+
+    def test_validate_combine(self) -> None:
+        """group:* and email-verified can be used together."""
+        ident = self.make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+                "groups_direct": ["debian"],
+            }
+        )
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictDoesNotValidate(
+            ident, ["email-verified"], "does not have a verified email"
+        )
+        self.assertRestrictValidates(ident, ["group:debian"])
+        self.assertRestrictDoesNotValidate(
+            ident,
+            ["email-verified", "group:debian"],
+            "does not have a verified email",
+        )
+
+        ident.claims["email_verified"] = True
+        self.assertRestrictValidates(ident, [])
+        self.assertRestrictValidates(ident, ["email-verified"])
+        self.assertRestrictValidates(ident, ["group:debian"])
+        self.assertRestrictValidates(ident, ["email-verified", "group:debian"])
+        self.assertRestrictDoesNotValidate(
+            ident, ["email-verified", "group:admin"], "not in group admin"
+        )
+
+    def test_validate_invalid_expression(self) -> None:
+        """An invalid restrict value raises ImproperlyConfigured."""
+        assert isinstance(self.request, RequestSignonProtocol)
+        provider = self.make_provider(restrict=["invalid"])
+        identity = self.make_identity()
+        with self.assertRaises(ImproperlyConfigured):
+            self.request.signon.validate_claims(provider, identity)

@@ -11,6 +11,7 @@
 """Logic to authenticate a request using signon Providers."""
 import functools
 import logging
+import warnings
 from collections.abc import Iterable, Sequence
 
 import django.http
@@ -18,7 +19,11 @@ from django.conf import settings
 from django.contrib import auth, messages
 from django.contrib.auth import load_backend
 from django.contrib.auth.hashers import make_password
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import (
+    ImproperlyConfigured,
+    PermissionDenied,
+    ValidationError,
+)
 
 from debusine.db.models import Identity, User
 from debusine.server.signon import providers
@@ -99,68 +104,73 @@ class Signon:
 
         return identities
 
-    def activate_identity(self, identity: Identity, *options: str) -> None:
-        """Activate the given identity and update authentication accordingly."""
-        if self.request.user.is_authenticated:
-            if "bind" not in options:
-                raise PermissionDenied("user is already logged in")
-            # Bind the current user to the identity
-            log.info("%s: auto associated to %s", self.request.user, identity)
-            identity.user = self.request.user
-            identity.save()
-        elif identity.user is None:
-            try:
-                user = self._map_identity_to_user(identity)
-            except MapIdentityFailed as exc:
-                messages.add_message(
-                    self.request, messages.ERROR, f"Login failed: {exc}"
-                )
-            else:
-                log.debug("logging in autocreated user %s", user)
-                self.request.user = user
-                auth.login(
-                    self.request,
-                    user,
-                    backend="debusine.server.signon.auth.SignonAuthBackend",
-                )
-        else:
-            log.debug("logging in user %s", identity.user)
-            auth.login(
-                self.request,
-                identity.user,
-                backend="debusine.server.signon.auth.SignonAuthBackend",
-            )
-
-        self.request.session[f"signon_identity_{identity.issuer}"] = identity.pk
-
-    def _remove_invalid_signon_user(self) -> None:
+    def validate_claims(
+        self, provider: providers.Provider, identity: "Identity"
+    ) -> list[str]:
         """
-        Log out an externally authenticated user.
+        Check if the claims in identity are acceptable.
 
-        This is used to invalidate credentials in case a consistency check
-        failed between active identities.
-
-        Log out only happens if the user was authenticated via SignonMiddleware
+        :return: a list of error messages, or an empty list if validation passed
         """
-        try:
-            stored_backend = load_backend(
-                self.request.session.get(auth.BACKEND_SESSION_KEY, '')
-            )
-        except ImportError:
-            # backend failed to load
-            auth.logout(self.request)
-        else:
-            if isinstance(stored_backend, SignonAuthBackend):
-                auth.logout(self.request)
+        res = []
+        if isinstance(provider, providers.OIDCProvider):
+            if provider.restrict:
+                warnings.warn(
+                    "validation via 'restrict' will be removed"
+                    " in favour of code in SIGNON_CLASS",
+                    DeprecationWarning,
+                )
+            if isinstance(provider, providers.GitlabProvider):
+                for restriction in provider.restrict:
+                    if restriction == "email-verified":
+                        # Work only with verified emails
+                        if not identity.claims.get("email_verified", False):
+                            res.append(
+                                f"identity {identity}"
+                                " does not have a verified email"
+                            )
+                    elif restriction.startswith("group:"):
+                        group_name = restriction[6:]
+                        if group_name not in identity.claims.get(
+                            "groups_direct", ()
+                        ):
+                            res.append(
+                                f"identity {identity}"
+                                f" is not in group {group_name}"
+                            )
+                    else:
+                        raise ImproperlyConfigured(
+                            f"unsupported signon restriction: {restriction!r}"
+                        )
+        return res
 
-    def _map_identity_to_user(self, identity: Identity) -> User:
-        """Lookup or create a user model from identity, and bind it to it."""
+    def identity_bind_to_current_user(self, identity: Identity) -> None:
+        """Bind the identity to the current user."""
+        # Checked by activate_identity
+        assert self.request.user.is_authenticated
+        log.info("%s: auto associated to %s", self.request.user, identity)
+        identity.user = self.request.user
+        identity.save()
+
+    def identity_login_bound_user(self, identity: Identity) -> None:
+        """Log in the user already bound to the identity."""
+        # Checked by activate_identity
+        assert identity.user is not None
+        log.debug("logging in user %s", identity.user)
+        auth.login(
+            self.request,
+            identity.user,
+            backend="debusine.server.signon.auth.SignonAuthBackend",
+        )
+
+    def identity_create_user(self, identity: Identity) -> None:
+        """Attempt to create and bind a user for the identity."""
         # Validate identity claims
         if not (provider := self.get_provider_for_identity(identity)):
             raise MapIdentityFailed(
                 f"Invalid provider {identity.issuer!r} in identity"
             )
-        if claim_errors := provider.validate_claims(identity):
+        if claim_errors := self.validate_claims(provider, identity):
             for error in claim_errors:
                 log.warning("%s", error)
             raise MapIdentityFailed(
@@ -185,7 +195,46 @@ class Signon:
         identity.user = user
         identity.save()
         log.info("%s: bound to identity %s", user, identity)
-        return user
+
+    def activate_identity(self, identity: Identity, *options: str) -> None:
+        """Activate the given identity and update authentication accordingly."""
+        if self.request.user.is_authenticated:
+            if "bind" not in options:
+                raise PermissionDenied("user is already logged in")
+            self.identity_bind_to_current_user(identity)
+        elif identity.user is None:
+            try:
+                self.identity_create_user(identity)
+            except MapIdentityFailed as exc:
+                messages.add_message(
+                    self.request, messages.ERROR, f"Login failed: {exc}"
+                )
+            else:
+                self.identity_login_bound_user(identity)
+        else:
+            self.identity_login_bound_user(identity)
+
+        self.request.session[f"signon_identity_{identity.issuer}"] = identity.pk
+
+    def _remove_invalid_signon_user(self) -> None:
+        """
+        Log out an externally authenticated user.
+
+        This is used to invalidate credentials in case a consistency check
+        failed between active identities.
+
+        Log out only happens if the user was authenticated via SignonMiddleware
+        """
+        try:
+            stored_backend = load_backend(
+                self.request.session.get(auth.BACKEND_SESSION_KEY, '')
+            )
+        except ImportError:
+            # backend failed to load
+            auth.logout(self.request)
+        else:
+            if isinstance(stored_backend, SignonAuthBackend):
+                auth.logout(self.request)
 
     def get_provider_for_identity(
         self, identity: Identity
