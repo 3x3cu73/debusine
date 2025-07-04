@@ -1,0 +1,1 @@
+Rename ``debusine-admin manage_worker`` command to ``debusine-admin worker``.  The ``--worker-type`` option, if given, must now come after the subcommand name (``enable`` or ``disable``).  The old name is still present, but is deprecated.

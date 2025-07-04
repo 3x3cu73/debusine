@@ -32,20 +32,26 @@ If a command is successful: nothing is printed and the return code is 0.
 Managing workers
 ----------------
 
-``manage_worker``
-~~~~~~~~~~~~~~~~~
+``worker``
+~~~~~~~~~~
 
-The command ``manage_worker`` has two actions: **enable** and **disable**.
+This command has several sub-commands.
 
 Workers are **disabled** by default: they do not receive any tasks to run.
 
-To enable a worker find its name or its token using the ``list_workers``
-command and then enable the worker using the ``manage_worker``. To enable
-the worker ``worker-01``:
+``worker enable``
+.................
+
+To enable a worker find its name or its token using the ``debusine-admin
+worker list`` command and then enable the worker using ``debusine-admin
+worker enable``. To enable the worker ``worker-01``:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin manage_worker enable worker-01
+  $ sudo -u debusine-server debusine-admin worker enable worker-01
+
+``worker disable``
+..................
 
 To disable a worker: use ``disable`` instead of ``enable``. When disabling
 a worker, any work requests assigned to the worker in RUNNING or PENDING status
@@ -117,7 +123,8 @@ List workers with information:
 If a worker is not connected at this time: the ``Connected`` column has ``-``.
 If it's connected: it has the time that connected.
 
-Workers can be enabled or disabled using the command ``manage_worker``.
+Workers can be enabled or disabled using the command ``debusine-admin worker
+enable`` or ``debusine-admin worker disable`` respectively.
 
 You can get a machine-readable version of this output with the ``--yaml`` option.
 

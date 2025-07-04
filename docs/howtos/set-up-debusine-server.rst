@@ -107,8 +107,8 @@ Debusine specific commands are under the ``[server]`` section::
     list_workers
     manage_notification_channel
     manage_user
-    manage_worker
     vacuum_storage
+    worker
 
 You can see the command specific help using ``--help``, for example:
 
