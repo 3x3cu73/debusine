@@ -939,8 +939,6 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
-        wr.status = WorkRequest.Statuses.PENDING
-        wr.save()
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"
@@ -952,6 +950,113 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         )
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
+
+    def test_workflow_callback_another_workflow_running(self) -> None:
+        """Callbacks for multiple workflows may run concurrently."""
+        WorkRequest.objects.all().delete()
+        workflows = [self.playground.create_workflow() for _ in range(3)]
+        for workflow in workflows:
+            workflow.mark_running()
+        wrs = [
+            WorkRequest.objects.create_workflow_callback(
+                parent=workflow, step="test"
+            )
+            for workflow in workflows[:2]
+        ]
+
+        with mock.patch(
+            "debusine.server.scheduler.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertEqual(schedule(), wrs)
+
+        self.assertEqual(mock_apply_async.call_count, 2)
+        mock_apply_async.assert_has_calls(
+            [
+                mock.call(args=(wrs[0].id,), task_id=mock.ANY),
+                mock.call(args=(wrs[1].id,), task_id=mock.ANY),
+            ]
+        )
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
+            .order_by("id")
+            .values_list("status", flat=True),
+            [WorkRequest.Statuses.RUNNING] * len(wrs),
+        )
+
+        wrs.append(
+            WorkRequest.objects.create_workflow_callback(
+                parent=workflows[-1], step="test"
+            )
+        )
+        # A running work request in the same parent workflow that isn't a
+        # workflow callback doesn't stop the workflow callback running.
+        self.playground.create_work_request(
+            parent=workflows[-1], assign_new_worker=True, mark_running=True
+        )
+
+        with mock.patch(
+            "debusine.server.scheduler.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertCountEqual(schedule(), [wrs[-1]])
+        mock_apply_async.assert_called_once_with(
+            args=(wrs[-1].id,), task_id=mock.ANY
+        )
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
+            .order_by("id")
+            .values_list("status", flat=True),
+            [WorkRequest.Statuses.RUNNING] * len(wrs),
+        )
+
+    def test_workflow_callback_same_workflow_running(self) -> None:
+        """Callbacks for the same workflow may not run concurrently."""
+        WorkRequest.objects.all().delete()
+        workflow = self.playground.create_workflow()
+        workflow.mark_running()
+        wrs = [
+            WorkRequest.objects.create_workflow_callback(
+                parent=workflow, step=f"test{i}"
+            )
+            for i in range(2)
+        ]
+
+        with mock.patch(
+            "debusine.server.scheduler.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertEqual(schedule(), [wrs[0]])
+
+        mock_apply_async.assert_called_once_with(
+            args=(wrs[0].id,), task_id=mock.ANY
+        )
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
+            .order_by("id")
+            .values_list("status", flat=True),
+            [WorkRequest.Statuses.RUNNING, WorkRequest.Statuses.PENDING],
+        )
+
+        wrs.append(
+            WorkRequest.objects.create_workflow_callback(
+                parent=workflow, step="test2"
+            )
+        )
+
+        with mock.patch(
+            "debusine.server.scheduler.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertEqual(schedule(), [])
+
+        mock_apply_async.assert_not_called()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
+            .order_by("id")
+            .values_list("status", flat=True),
+            [
+                WorkRequest.Statuses.RUNNING,
+                WorkRequest.Statuses.PENDING,
+                WorkRequest.Statuses.PENDING,
+            ],
+        )
 
     def test_workflows(self) -> None:
         """schedule() dispatches workflows to Celery."""
