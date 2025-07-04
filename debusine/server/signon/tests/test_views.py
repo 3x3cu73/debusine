@@ -285,7 +285,6 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(response.wsgi_request.user, user)
 
     def test_oidc_callback_login_twice(self) -> None:
-        """The OIDC callback logs in an existing bound identity."""
         self.assertEqual(Identity.objects.count(), 0)
 
         user = get_user_model().objects.create_user(
@@ -320,9 +319,51 @@ class SalsaSignonViews(TestCase):
         # Check that the Identity is attached to the session
         self.assertNotIn("signon_identity_salsa", self.client.session)
 
-        # The identity is activated
+        # The identity is not activated
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
+
+    def test_oidc_callback_login_user_inactive(self) -> None:
+        """Do not log in an inactive user."""
+        self.assertEqual(Identity.objects.count(), 0)
+
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org", is_active=False
+        )
+        last_used = timezone.now() - datetime.timedelta(days=1)
+        ident = self._make_identity(
+            user=user,
+            subject="123",
+            last_used=last_used,
+        )
+
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
+
+        start_time = timezone.now()
+        with self.setup_mock_auth(identity=ident, profile="profile_url"):
+            response = self.client.get(cb_url)
+
+        self.assertEqual(response.status_code, 403)
+
+        # Check that no new Identity has been created
+        self.assertEqual(Identity.objects.count(), 1)
+
+        ident.refresh_from_db()
+        # last_used has been updated
+        self.assertGreaterEqual(ident.last_used, start_time)
+        # Claims in ident have been filled
+        self.assertEqual(ident.claims, {"profile": "profile_url", "sub": "123"})
+
+        # Check that the Identity is attached to the session
+        self.assertNotIn("signon_identity_salsa", self.client.session)
+
+        # The identity is not activated
+        assert isinstance(response.wsgi_request, RequestSignonProtocol)
+        self.assertEqual(response.wsgi_request.signon.identities, {})
+
+        # The user is still marked as inactive
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
 
     def test_oidc_callback_bind(self) -> None:
         """The OIDC callback performs bind if requested."""
