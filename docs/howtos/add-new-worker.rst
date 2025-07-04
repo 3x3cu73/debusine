@@ -19,7 +19,7 @@ The Debusine admin should find the worker, for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_workers
+  $ sudo -u debusine-server debusine-admin worker list
 
 An output example::
 
@@ -70,7 +70,7 @@ material.  To avoid accidents, enabling them requires a special option:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_workers
+  $ sudo -u debusine-server debusine-admin worker list
   Name        Type      Registered                        Connected                         Token hash                                                        Enabled
   ----------  --------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
   apollo      external  2024-10-21T16:39:57.351233+00:00  -                                 568cd68b5834da9bf223c7760226ff739caf2a461dbff2b524c35da26db2f280  False

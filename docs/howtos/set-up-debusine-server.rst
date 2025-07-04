@@ -103,7 +103,6 @@ Debusine specific commands are under the ``[server]`` section::
     list_tokens
     list_users
     list_work_requests
-    list_workers
     manage_notification_channel
     manage_user
     vacuum_storage

@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.django.management.tests import call_command
+from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.server.management.commands.worker import (
     WorkerStaticMetadataEditor,
 )
@@ -28,7 +29,7 @@ from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 
 
-class WorkerCommandTests(TestCase):
+class WorkerCommandTests(TabularOutputTests, TestCase):
     """Tests for the ``worker`` command."""
 
     token: ClassVar[Token]
@@ -165,7 +166,7 @@ class WorkerCommandTests(TestCase):
         worker_name = "name-of-the-worker-does-not-exist.lan"
         expected_error = (
             f'Error: worker "{worker_name}" is not registered\n'
-            f'Use the command `debusine-admin list_workers` to list the '
+            f'Use the command `debusine-admin worker list` to list the '
             f'existing workers'
         )
 
@@ -426,3 +427,53 @@ class WorkerCommandTests(TestCase):
             "debusine: metadata set for worker-01-lan",
             stdout_text,
         )
+
+    def test_list_connected(self) -> None:
+        """
+        List worker command prints worker information.
+
+        The worker is connected.
+        """
+        self.worker.mark_connected()
+        assert self.worker.connected_at is not None
+
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command("worker", "list")
+
+        self.assertEqual(output.col(0), [self.worker.name])
+        self.assertEqual(output.col(2), [self.worker.registered_at.isoformat()])
+        self.assertEqual(output.col(3), [self.worker.connected_at.isoformat()])
+        self.assertEqual(output.col(4), [self.token.hash])
+        self.assertEqual(output.col(5), [str(self.token.enabled)])
+
+    def test_list_not_connected(self) -> None:
+        """
+        List worker command prints worker information.
+
+        The worker is not connected.
+        """
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command("worker", "list")
+
+        self.assertEqual(output.col(0), [self.worker.name])
+        self.assertEqual(output.col(2), [self.worker.registered_at.isoformat()])
+        self.assertEqual(output.col(3), ["-"])
+        self.assertEqual(output.col(4), [self.token.hash])
+        self.assertEqual(output.col(5), [str(self.token.enabled)])
+
+    def test_list_celery(self) -> None:
+        """list_workers handles Celery workers, which have no tokens."""
+        self.worker.delete()
+        worker = Worker.objects.get_or_create_celery()
+        worker.mark_connected()
+        assert worker.connected_at is not None
+
+        with self.assertPrintsTable() as output:
+            call_command("worker", "list")
+
+        self.assertEqual(output.col(0), [worker.name])
+        self.assertEqual(output.col(1), [worker.worker_type])
+        self.assertEqual(output.col(2), [worker.registered_at.isoformat()])
+        self.assertEqual(output.col(3), [worker.connected_at.isoformat()])
+        self.assertEqual(output.col(4), ["-"])
+        self.assertEqual(output.col(5), ["-"])

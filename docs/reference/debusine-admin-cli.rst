@@ -105,14 +105,14 @@ that file with ``--set``:
   $ sudo -u debusine-server debusine-admin worker edit_metadata worker-01 --set /tmp/metadata
   debusine: metadata set for debusine-internal
 
-``list_workers``
-~~~~~~~~~~~~~~~~
+``worker list``
+...............
 
 List workers with information:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_workers
+  $ sudo -u debusine-server debusine-admin worker list
              ╷          ╷                                  ╷                                  ╷                                                                  ╷
    Name      │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
   ═══════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════

@@ -23,6 +23,7 @@ from django.db import transaction
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.management_utils import Workers
 from debusine.tasks.models import WorkerType
 
 
@@ -213,6 +214,11 @@ class Command(DebusineBaseCommand):
             "worker", help="Name of the worker whose metadata should be edited"
         )
 
+        list_ = subparsers.add_parser("list", help="List workers.")
+        list_.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+
     def get_worker(self, name_or_token: str, worker_type: WorkerType) -> Worker:
         """Get a worker by name or token, checking its type."""
         worker = Worker.objects.get_worker_or_none(name_or_token)
@@ -271,7 +277,7 @@ class Command(DebusineBaseCommand):
         except Worker.DoesNotExist:
             raise CommandError(
                 f'Error: worker "{worker_name}" is not registered\n'
-                f'Use the command `debusine-admin list_workers` to list the '
+                f'Use the command `debusine-admin worker list` to list the '
                 f'existing workers',
                 returncode=3,
             )
@@ -283,6 +289,12 @@ class Command(DebusineBaseCommand):
             raise SystemExit(0)
         else:
             raise SystemExit(3)
+
+    def handle_list(self, *args: Any, **options: Any) -> NoReturn:
+        """List the workers."""
+        workers = Worker.objects.all()
+        Workers(options["yaml"]).print(workers, self.stdout)
+        raise SystemExit(0)
 
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""

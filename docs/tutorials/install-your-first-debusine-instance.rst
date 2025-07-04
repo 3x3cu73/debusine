@@ -244,7 +244,7 @@ Finally, you approve the worker on the server side:
 
 .. code-block:: console
 
-   root@debusine:~# sudo -u debusine-server debusine-admin list_workers
+   root@debusine:~# sudo -u debusine-server debusine-admin worker list
                       ╷          ╷                                  ╷                                  ╷                                                                  ╷
     Name              │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
    ═══════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
@@ -294,7 +294,7 @@ Approve the signing worker on the server side:
 
 .. code-block:: console
 
-   root@debusine:~# sudo -u debusine-server debusine-admin list_workers
+   root@debusine:~# sudo -u debusine-server debusine-admin worker list
                         ╷          ╷                                  ╷                                  ╷                                                                  ╷
     Name                │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
    ═════════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
