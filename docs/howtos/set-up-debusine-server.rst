@@ -99,7 +99,6 @@ Debusine specific commands are under the ``[server]`` section::
     delete_expired
     delete_notification_channel
     delete_tokens
-    edit_worker_metadata
     list_notification_channels
     list_tokens
     list_users

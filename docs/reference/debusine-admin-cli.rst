@@ -22,7 +22,7 @@ features by using the ``--help`` command line option:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin edit_worker_metadata --help
+  $ sudo -u debusine-server debusine-admin worker edit_metadata --help
 
 Command output
 --------------
@@ -68,17 +68,17 @@ To stop the running work requests on the worker run in the worker:
 
   $ sudo systemctl stop debusine-worker
 
-.. _debusine-admin-edit-worker-metadata:
+.. _debusine-admin-worker-edit-metadata:
 
-``edit_worker_metadata``
-~~~~~~~~~~~~~~~~~~~~~~~~
+``worker edit_metadata``
+........................
 
 A Debusine sysadmin can attach static metadata to a worker. To edit the
 worker metadata for ``worker-01`` you would run:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin edit_worker_metadata worker-01
+  $ sudo -u debusine-server debusine-admin worker edit_metadata worker-01
 
 This launches ``sensible-editor`` on a file with the current metadata.
 The worker metadata is presented (and expected to be formatted) in YAML.
@@ -102,7 +102,7 @@ that file with ``--set``:
   - amd64
   - i386
   END
-  $ sudo -u debusine-server debusine-admin edit_worker_metadata worker-01 --set /tmp/metadata
+  $ sudo -u debusine-server debusine-admin worker edit_metadata worker-01 --set /tmp/metadata
   debusine: metadata set for debusine-internal
 
 ``list_workers``
