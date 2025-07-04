@@ -98,6 +98,21 @@ class ChecksTests(TestCase):
         )
 
     @override_settings()
+    def test_check_directories_root_owned(self) -> None:
+        """_check_directories_owners should accept root-owned settings."""
+        settings.PATH_TO_DIR = self.create_temporary_directory()
+
+        patcher = mock.patch("pathlib.Path.owner", autospec=True)
+        mocked_pathlib_owner = patcher.start()
+        mocked_pathlib_owner.return_value = "root"
+        self.addCleanup(patcher.stop)
+
+        self.assertEqual(
+            checks._check_directories_owners(["PATH_TO_DIR"], missing_ok=True),
+            [],
+        )
+
+    @override_settings()
     def test_check_directories_owners_missing_optional_dirs_ok(self) -> None:
         """_check_directories_owners with optional dirs return empty list."""
         settings.PATH_TO_DIR_1 = "/does/not/exist"
