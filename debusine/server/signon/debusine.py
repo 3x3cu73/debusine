@@ -38,7 +38,11 @@ class DebusineSignon(Signon):
                 ...,
                 options={
                     "add_to_group": {
+                        # Map gitlab group names to Debusine groups
                         "gitlab/group": "scopename/groupname",
+                        # Map nm.debian.org statuses to Debusine groups
+                        "nm:dm": "scopename/groupname",
+                        "nm:dm_ga": "scopename/groupname",
                     },
                 }
             )
@@ -160,8 +164,12 @@ class DebusineSignon(Signon):
                 )
             else:
                 gitlab_groups = identity.claims.get("groups_direct", ())
-                for gitlab_group, debusine_group in add_to_group.items():
-                    if gitlab_group not in gitlab_groups:
+                nm_status = identity.claims.get("nm_status", "")
+                for remote_group, debusine_group in add_to_group.items():
+                    if remote_group.startswith("nm:"):
+                        if nm_status != remote_group[3:]:
+                            continue
+                    elif remote_group not in gitlab_groups:
                         continue
                     try:
                         group = Group.objects.from_scoped_name(debusine_group)

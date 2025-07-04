@@ -1,0 +1,1 @@
+Allow ``Provider.options['add_to_group']`` to match ``nm.debian.org`` user statuses when using an ``nm:`` prefix.

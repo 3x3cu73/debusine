@@ -58,6 +58,7 @@ class TestDebusineSignon(TestCase):
 
     scope: ClassVar[Scope]
     debian_group: ClassVar[Group]
+    dm_group: ClassVar[Group]
     elts_group: ClassVar[Group]
     identity: ClassVar[Identity]
 
@@ -70,6 +71,9 @@ class TestDebusineSignon(TestCase):
         cls.scope = cls.playground.get_default_scope()
         cls.debian_group = cls.playground.create_group(
             name="Debian", scope=debian_scope
+        )
+        cls.dm_group = cls.playground.create_group(
+            name="DM", scope=debian_scope
         )
         cls.elts_group = cls.playground.create_group(
             name="elts-contributors", scope=freexian_scope
@@ -257,25 +261,36 @@ class TestDebusineSignon(TestCase):
             add_to_group={
                 "debian": "debian/Debian",
                 "freexian/teams/lts-contributors": "freexian/elts-contributors",
+                "nm:dd": "debian/Debian",
+                "nm:dm": "debian/DM",
+                "nm:dm_ga": "debian/DM",
             },
         )
         signon = DebusineSignon(self.request)
         salsa_groups: None | list[str]
-        for salsa_groups, debusine_groups in (
-            (None, []),
-            ([], []),
-            (["debian"], [self.debian_group]),
-            (["freexian/teams/lts-contributors"], [self.elts_group]),
+        for salsa_groups, nm_status, debusine_groups in (
+            (None, None, []),
+            ([], None, []),
+            (["debian"], None, [self.debian_group]),
+            (["freexian/teams/lts-contributors"], None, [self.elts_group]),
             (
                 ["debian", "freexian/teams/lts-contributors"],
+                None,
                 [self.debian_group, self.elts_group],
             ),
+            ([], "dd", [self.debian_group]),
+            ([], "dm", [self.dm_group]),
+            ([], "dm_ga", [self.dm_group]),
+            ([], "dd_r", []),
+            (["debian"], "dd", [self.debian_group]),
         ):
-            with self.subTest(salsa_groups=salsa_groups):
+            with self.subTest(salsa_groups=salsa_groups, nm_status=nm_status):
                 if salsa_groups is None:
                     self.identity.claims.pop("groups_direct", None)
                 else:
                     self.identity.claims["groups_direct"] = salsa_groups
+                if nm_status is not None:
+                    self.identity.claims["nm_status"] = nm_status
                 self.identity.save()
                 user = signon.create_user_from_identity(self.identity)
                 assert user is not None
