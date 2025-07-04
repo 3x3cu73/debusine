@@ -649,11 +649,29 @@ class WorkspaceTests(TestCase):
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
         )
 
+    def test_get_absolute_url_different_scope(self) -> None:
+        """get_absolute_url works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        workspace = self.playground.create_workspace(scope=other_scope)
+        self.assertEqual(
+            workspace.get_absolute_url(),
+            f"/{other_scope}/{workspace.name}/",
+        )
+
     def test_get_absolute_url_configure(self) -> None:
         """Test the get_absolute_url_configure method."""
         self.assertEqual(
             self.scenario.workspace.get_absolute_url_configure(),
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/configure/",
+        )
+
+    def test_get_absolute_url_configure_different_scope(self) -> None:
+        """get_absolute_url_configure works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        workspace = self.playground.create_workspace(scope=other_scope)
+        self.assertEqual(
+            workspace.get_absolute_url_configure(),
+            f"/{other_scope}/{workspace.name}/configure/",
         )
 
     def test_is_valid_workspace_name(self) -> None:

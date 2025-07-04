@@ -529,7 +529,7 @@ class CollectionSearchViewTests(CollectionViewsTestsBase):
 
     def test_search_query_count(self) -> None:
         """Test that collection search makes a reasonable amount of queries."""
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(14):
             self.client.get(self.trixie.get_absolute_url_search())
 
 

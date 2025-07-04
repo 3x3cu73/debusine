@@ -85,7 +85,7 @@ class ArtifactDetailView(ArtifactView, DetailViewBase[Artifact]):
 
     def get_queryset(self) -> QuerySet[Artifact]:
         """Add the select_related we need to the queryset."""
-        return super().get_queryset().select_related("workspace")
+        return super().get_queryset().select_related("workspace__scope")
 
     def get_title(self) -> str:
         """Return the page title."""
@@ -212,7 +212,7 @@ class FileView(
             super()
             .get_queryset()
             .filter(artifact_id=self.kwargs["artifact_id"])
-            .select_related("artifact__workspace")
+            .select_related("artifact__workspace__scope")
         )
 
     def get_object(

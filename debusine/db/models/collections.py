@@ -204,25 +204,31 @@ class Collection(models.Model):
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the collection."""
-        return reverse(
-            "workspaces:collections:detail",
-            kwargs={
-                "wname": self.workspace.name,
-                "ccat": self.category,
-                "cname": self.name,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:collections:detail",
+                kwargs={
+                    "wname": self.workspace.name,
+                    "ccat": self.category,
+                    "cname": self.name,
+                },
+            )
 
     def get_absolute_url_search(self) -> str:
         """Return the canonical URL to search inside the collection."""
-        return reverse(
-            "workspaces:collections:search",
-            kwargs={
-                "wname": self.workspace.name,
-                "ccat": self.category,
-                "cname": self.name,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:collections:search",
+                kwargs={
+                    "wname": self.workspace.name,
+                    "ccat": self.category,
+                    "cname": self.name,
+                },
+            )
 
     @permission_check(
         "{user} cannot display collection {resource}",
@@ -499,16 +505,19 @@ class CollectionItem(models.Model):
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the item."""
-        return reverse(
-            "workspaces:collections:item_detail",
-            kwargs={
-                "wname": self.parent_collection.workspace.name,
-                "ccat": self.parent_collection.category,
-                "cname": self.parent_collection.name,
-                "iid": self.pk,
-                "iname": self.name,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.parent_collection.workspace.scope.name):
+            return reverse(
+                "workspaces:collections:item_detail",
+                kwargs={
+                    "wname": self.parent_collection.workspace.name,
+                    "ccat": self.parent_collection.category,
+                    "cname": self.parent_collection.name,
+                    "iid": self.pk,
+                    "iname": self.name,
+                },
+            )
 
     def __str__(self) -> str:
         """Return id, name, collection_id, child_type."""

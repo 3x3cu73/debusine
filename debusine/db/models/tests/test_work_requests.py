@@ -26,7 +26,6 @@ from django.core.exceptions import (
 )
 from django.db import transaction
 from django.test import override_settings
-from django.urls import reverse
 from django.utils import timezone
 
 try:
@@ -1048,6 +1047,82 @@ class WorkRequestTests(TestCase):
         self.assertEqual(
             raised.exception.message_dict,
             {"task_data": messages},
+        )
+
+    def test_get_absolute_url(self) -> None:
+        wr = self.playground.create_work_request()
+        self.assertEqual(
+            wr.get_absolute_url(),
+            f"/{wr.workspace.scope.name}/{wr.workspace.name}"
+            f"/work-request/{wr.pk}/",
+        )
+
+    def test_get_absolute_url_different_scope(self) -> None:
+        """``get_absolute_url`` works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        wr = self.playground.create_work_request(workspace=other_workspace)
+        self.assertEqual(
+            wr.get_absolute_url(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/work-request/{wr.pk}/",
+        )
+
+    def test_get_absolute_url_retry(self) -> None:
+        wr = self.playground.create_work_request()
+        self.assertEqual(
+            wr.get_absolute_url_retry(),
+            f"/{wr.workspace.scope.name}/{wr.workspace.name}"
+            f"/work-request/{wr.pk}/retry/",
+        )
+
+    def test_get_absolute_url_retry_different_scope(self) -> None:
+        """``get_absolute_url_retry`` works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        wr = self.playground.create_work_request(workspace=other_workspace)
+        self.assertEqual(
+            wr.get_absolute_url_retry(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/work-request/{wr.pk}/retry/",
+        )
+
+    def test_get_absolute_url_abort(self) -> None:
+        wr = self.playground.create_work_request()
+        self.assertEqual(
+            wr.get_absolute_url_abort(),
+            f"/{wr.workspace.scope.name}/{wr.workspace.name}"
+            f"/work-request/{wr.pk}/abort/",
+        )
+
+    def test_get_absolute_url_abort_different_scope(self) -> None:
+        """``get_absolute_url_abort`` works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        wr = self.playground.create_work_request(workspace=other_workspace)
+        self.assertEqual(
+            wr.get_absolute_url_abort(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/work-request/{wr.pk}/abort/",
+        )
+
+    def test_get_absolute_url_unblock(self) -> None:
+        wr = self.playground.create_work_request()
+        self.assertEqual(
+            wr.get_absolute_url_unblock(),
+            f"/{wr.workspace.scope.name}/{wr.workspace.name}"
+            f"/work-request/{wr.pk}/unblock/",
+        )
+
+    def test_get_absolute_url_unblock_different_scope(self) -> None:
+        """``get_absolute_url_unblock`` works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        wr = self.playground.create_work_request(workspace=other_workspace)
+        self.assertEqual(
+            wr.get_absolute_url_unblock(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/work-request/{wr.pk}/unblock/",
         )
 
     def test_clean_task_data_must_be_dict(self) -> None:
@@ -5030,13 +5105,21 @@ class WorkflowTemplateTests(TestCase):
         template = self.playground.create_workflow_template("test", "noop")
         self.assertEqual(
             template.get_absolute_url(),
-            reverse(
-                "workspaces:workflow_templates:detail",
-                kwargs={
-                    "wname": self.scenario.workspace.name,
-                    "name": template.name,
-                },
-            ),
+            f"/{self.scenario.scope.name}/{self.scenario.workspace.name}"
+            f"/workflow-template/{template.name}/",
+        )
+
+    def test_get_absolute_url_different_scope(self) -> None:
+        """get_absolute_url works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        template = self.playground.create_workflow_template(
+            "test", "noop", workspace=other_workspace
+        )
+        self.assertEqual(
+            template.get_absolute_url(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/workflow-template/{template.name}/",
         )
 
 
