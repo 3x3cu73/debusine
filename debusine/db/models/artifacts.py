@@ -339,17 +339,23 @@ class Artifact(models.Model):
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the artifact."""
-        return reverse(
-            "workspaces:artifacts:detail",
-            kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:detail",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
 
     def get_absolute_url_download(self) -> str:
         """Return the canonical URL to download the artifact."""
-        return reverse(
-            "workspaces:artifacts:download",
-            kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:download",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""
@@ -391,36 +397,45 @@ class FileInArtifact(models.Model):
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this file."""
-        return reverse(
-            "workspaces:artifacts:file-detail",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-detail",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
     def get_absolute_url_raw(self) -> str:
         """Return an absolute URL to view this file as raw."""
-        return reverse(
-            "workspaces:artifacts:file-raw",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-raw",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
     def get_absolute_url_download(self) -> str:
         """Return an absolute URL to download this file."""
-        return reverse(
-            "workspaces:artifacts:file-download",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-download",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
 
 class FileUpload(models.Model):

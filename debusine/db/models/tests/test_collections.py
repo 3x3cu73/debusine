@@ -12,12 +12,12 @@
 from datetime import datetime, timedelta
 from datetime import timezone as tz
 from typing import ClassVar
+from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.utils import IntegrityError
-from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -175,14 +175,24 @@ class CollectionTests(TestCase):
 
         self.assertEqual(
             collection.get_absolute_url(),
-            reverse(
-                "workspaces:collections:detail",
-                kwargs={
-                    "wname": self.scenario.workspace.name,
-                    "ccat": category,
-                    "cname": name,
-                },
-            ),
+            f"/{self.scenario.scope.name}/{self.scenario.workspace.name}"
+            f"/collection/{CollectionCategory.ENVIRONMENTS}/{name}/",
+        )
+
+    def test_get_absolute_url_different_scope(self) -> None:
+        """get_absolute_url works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        name = "Environments"
+        category = CollectionCategory.ENVIRONMENTS
+        collection = Collection.objects.create(
+            name=name, category=category, workspace=other_workspace
+        )
+
+        self.assertEqual(
+            collection.get_absolute_url(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/collection/{CollectionCategory.ENVIRONMENTS}/{name}/",
         )
 
     def test_get_absolute_url_search(self) -> None:
@@ -195,14 +205,24 @@ class CollectionTests(TestCase):
 
         self.assertEqual(
             collection.get_absolute_url_search(),
-            reverse(
-                "workspaces:collections:search",
-                kwargs={
-                    "wname": self.scenario.workspace.name,
-                    "ccat": category,
-                    "cname": name,
-                },
-            ),
+            f"/{self.scenario.scope.name}/{self.scenario.workspace.name}"
+            f"/collection/{CollectionCategory.ENVIRONMENTS}/{name}/search/",
+        )
+
+    def test_get_absolute_url_search_different_scope(self) -> None:
+        """get_absolute_url_search works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        name = "Environments"
+        category = CollectionCategory.ENVIRONMENTS
+        collection = Collection.objects.create(
+            name=name, category=category, workspace=other_workspace
+        )
+
+        self.assertEqual(
+            collection.get_absolute_url_search(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/collection/{CollectionCategory.ENVIRONMENTS}/{name}/search/",
         )
 
     def test_constraint_name_category_workspace(self) -> None:
@@ -1233,16 +1253,9 @@ class CollectionItemTests(TestCase):
         item_url = item.get_absolute_url()
         self.assertEqual(
             item_url,
-            reverse(
-                "workspaces:collections:item_detail",
-                kwargs={
-                    "wname": self.workspace.name,
-                    "ccat": self.collection.category,
-                    "cname": self.collection.name,
-                    "iid": item.pk,
-                    "iname": item.name,
-                },
-            ),
+            f"/{self.workspace.scope.name}/{self.workspace.name}"
+            f"/collection/{self.collection.category}/{self.collection.name}"
+            f"/item/{item.pk}/{quote(item.name)}/",
         )
         self.assertTrue(item_url.endswith("/Name%20of%20the%20item/"))
 
@@ -1259,18 +1272,34 @@ class CollectionItemTests(TestCase):
         item_url = item.get_absolute_url()
         self.assertEqual(
             item_url,
-            reverse(
-                "workspaces:collections:item_detail",
-                kwargs={
-                    "wname": self.workspace.name,
-                    "ccat": self.collection.category,
-                    "cname": self.collection.name,
-                    "iid": item.pk,
-                    "iname": item.name,
-                },
-            ),
+            f"/{self.workspace.scope.name}/{self.workspace.name}"
+            f"/collection/{self.collection.category}/{self.collection.name}"
+            f"/item/{item.pk}/some/hierarchical/name/",
         )
-        self.assertTrue(item_url.endswith("/some/hierarchical/name/"))
+
+    def test_get_absolute_url_different_scope(self) -> None:
+        """get_absolute_url works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        collection = self.playground.create_collection(
+            "Name", CollectionCategory.TEST, workspace=other_workspace
+        )
+        item = CollectionItem.objects.create(
+            name="Name of the item",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=collection,
+            created_by_user=self.user,
+        )
+
+        item_url = item.get_absolute_url()
+        self.assertEqual(
+            item_url,
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/collection/{collection.category}/{collection.name}"
+            f"/item/{item.pk}/{quote(item.name)}/",
+        )
+        self.assertTrue(item_url.endswith("/Name%20of%20the%20item/"))
 
     def test_expand_variables(self) -> None:
         """Variables are correctly expanded, with error handling."""
