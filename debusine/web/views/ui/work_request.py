@@ -9,6 +9,7 @@
 
 """UI helpers for work requests."""
 
+from collections import defaultdict
 from functools import cached_property
 
 from debusine.db.models import WorkRequest, WorkflowTemplate, work_requests
@@ -69,3 +70,20 @@ class WorkRequestUIHelper(UI[WorkRequest]):
             child.status == WorkRequest.Statuses.BLOCKED
             for child in self.workflow_flattened
         )
+
+    @cached_property
+    def workflow_children(self) -> dict[int, list[WorkRequest]]:
+        """Mapping from work request IDs to their children in this workflow."""
+        children: defaultdict[int, list[WorkRequest]] = defaultdict(list)
+        for wr in (
+            work_requests.workflow_flattened(
+                self.instance, include_workflows=True
+            )
+            .filter(parent__isnull=False)
+            .visible_in_workflow()
+            .order_by("id")
+            .select_related("workspace__scope")
+        ):
+            assert wr.parent_id is not None
+            children[wr.parent_id].append(wr)
+        return children

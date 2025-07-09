@@ -5,6 +5,7 @@
     {% include "web/_tab_selector.html" %}
 {% endblock %}
 {% block content %}
+    {% ui work_request as work_request_ui %}
     <h1 class="mb-4" title="{{ work_request.task_name }}">
         <span class="bi {% icon "work_request" %}" title="Work request"></span>
         {{ title }}
@@ -89,7 +90,7 @@
                             Parent: <a href="{{ work_request.parent.get_absolute_url }}">{{ work_request.parent.workflow_display_name }}</a>
                         </li>
                     {% endif %}
-                    {% if work_request.children.visible_in_workflow %}
+                    {% if work_request_ui.workflow_children|lookup:work_request.id %}
                         <li>{% include "web/_work_request-descendants.html" %}</li>
                     {% endif %}
                 </ul>

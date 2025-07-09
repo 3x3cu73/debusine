@@ -593,7 +593,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
 
-        response = self.client.get(root.get_absolute_url())
+        # There's still room for improvement, but the important thing is
+        # that this doesn't make a query for each child work request.
+        with self.assertNumQueries(24):
+            response = self.client.get(root.get_absolute_url())
         self.assertResponseHTML(response)
 
         def wr_url(wr: WorkRequest) -> str:
@@ -678,7 +681,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         grandchildren[0].mark_completed(WorkRequest.Results.SUCCESS)
         grandchildren[1].add_dependency(child)
 
-        response = self.client.get(child.get_absolute_url())
+        # There's still room for improvement, but the important thing is
+        # that this doesn't make a query for each child work request.
+        with self.assertNumQueries(29):
+            response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 
         def wr_url(wr: WorkRequest) -> str:
