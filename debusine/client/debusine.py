@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Coroutine, Iterable
+from collections.abc import Coroutine, Iterable, Sequence
 from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -893,7 +893,7 @@ class Debusine:
     def _on_work_request_completed(
         self,
         *,
-        command: str | os.PathLike[str],
+        command: Sequence[str | os.PathLike[str]],
         working_directory: Path,
         last_completed_at: Path | None,
         msg_content: dict[str, Any],
@@ -903,8 +903,7 @@ class Debusine:
         )
 
         # Execute the command
-        cmd = [
-            str(command),
+        cmd = list(command) + [
             str(on_work_request_completed.work_request_id),
             on_work_request_completed.result,
         ]
@@ -921,7 +920,7 @@ class Debusine:
         self,
         *,
         url: str,
-        command: str | os.PathLike[str],
+        command: Sequence[str | os.PathLike[str]],
         working_directory: Path,
         last_completed_at: Path | None,
     ) -> None:
@@ -1010,7 +1009,7 @@ class Debusine:
         *,
         workspaces: list[str] | None = None,
         last_completed_at: Path | None = None,
-        command: str,
+        command: list[str],
         working_directory: Path,
     ) -> None:
         """Execute command when a work request is completed."""

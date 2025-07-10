@@ -1859,7 +1859,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         await self.debusine._wait_and_execute(
             url=url,
             last_completed_at=None,
-            command=modified_command,
+            command=[modified_command],
             working_directory=working_directory(command),
         )
 
@@ -1873,7 +1873,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             )
 
             cmd = [
-                str(modified_command),
+                modified_command,
                 str(server.DebusineAioHTTPTestCase.WORK_REQUEST_ID + number),
                 str(server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT),
             ]
@@ -1903,7 +1903,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         await self.debusine._wait_and_execute(
             url=url,
             last_completed_at=last_completed_at,
-            command=str(command),
+            command=[command],
             working_directory=Path.cwd(),
         )
 
@@ -1959,7 +1959,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         with self.assertRaises(StopAsyncIteration):
             await self.debusine._wait_and_execute(
                 url=self.on_complete_url(),
-                command="/bin/echo",
+                command=["/bin/echo"],
                 working_directory=Path.cwd(),
                 last_completed_at=None,
             )
@@ -1974,7 +1974,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         with self.assertRaises(FileNotFoundError):
             await self.debusine._wait_and_execute(
                 url=self.on_complete_url(),
-                command="file-does-not-exist",
+                command=["file-does-not-exist"],
                 working_directory=Path.cwd(),
                 last_completed_at=None,
             )
@@ -2012,7 +2012,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
     def test_on_work_request_completed(self) -> None:
         """on_work_request_completed call _wait_and_executed. No workspaces."""
-        command = "this-is-the-command"
+        command = ["this-is-the-command"]
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 
@@ -2035,7 +2035,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
     def test_on_work_request_completed_with_workspaces(self) -> None:
         """on_work_request_completed call _wait_and_execute with workspaces."""
         workspace = "lts"
-        command = "this-is-the-command"
+        command = ["this-is-the-command"]
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 
@@ -2061,7 +2061,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
         The file in last_completed_at existed and its contents is read.
         """
-        command = "this-is-the-command"
+        command = ["this-is-the-command"]
         last_completed_at = datetime.datetime.now(datetime.UTC).isoformat()
 
         last_completed_at_file = self.create_temporary_file(
@@ -2100,7 +2100,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         last_completed_at_file = self.create_temporary_file()
         last_completed_at_file.unlink()
 
-        command = "this-is-the-command"
+        command = ["this-is-the-command"]
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 

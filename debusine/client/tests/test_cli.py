@@ -3261,6 +3261,7 @@ class CliOnWorkRequestTests(BaseCliTests):
         workspaces: list[str] | None = None,
         last_completed_at: Path | None = None,
         silent: bool | None = False,
+        extra_args: list[str] | None = None,
     ) -> None:
         """Cli call debusine.on_work_request_completed."""
         command = self.create_temporary_file()
@@ -3273,7 +3274,9 @@ class CliOnWorkRequestTests(BaseCliTests):
         if silent:
             cli_args.extend(["--silent"])
 
-        cli_args.extend(["on-work-request-completed", str(command)])
+        cli_args.extend(
+            ["on-work-request-completed", str(command), *(extra_args or [])]
+        )
 
         if workspaces:
             cli_args.extend(["--workspace", *workspaces])
@@ -3291,13 +3294,18 @@ class CliOnWorkRequestTests(BaseCliTests):
         debusine.return_value.on_work_request_completed.assert_called_with(
             workspaces=workspaces,
             last_completed_at=last_completed_at,
-            command=str(command),
+            command=[str(command), *(extra_args or [])],
             working_directory=Path.cwd(),
         )
 
     def test_debusine_on_work_request_completed(self) -> None:
         """Cli call debusine.on_work_request_completed."""
         self.debusine_on_work_request_completed_is_called(silent=True)
+
+    def test_debusine_on_work_request_completed_with_extra_args(self) -> None:
+        self.debusine_on_work_request_completed_is_called(
+            silent=True, extra_args=["foo", "bar"]
+        )
 
     def test_debusine_on_work_request_completed_with_workspace(self) -> None:
         """Cli call debusine.on_work_request_completed."""

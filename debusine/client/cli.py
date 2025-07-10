@@ -404,9 +404,11 @@ class Cli:
 
         on_work_request_completed = subparsers.add_parser(
             "on-work-request-completed",
-            help="Execute a command when a work request is completed. "
-            "Arguments to the command: WorkRequest.id and "
-            "WorkRequest.result",
+            help=(
+                "Execute a command when a work request is completed. "
+                "Arguments to the command: any additional arguments provided "
+                "here, followed by WorkRequest.id and WorkRequest.result"
+            ),
         )
         on_work_request_completed.add_argument(
             "--workspace",
@@ -427,6 +429,11 @@ class Cli:
             "command",
             type=str,
             help="Path to the command to execute",
+        )
+        on_work_request_completed.add_argument(
+            "extra_args",
+            nargs="*",
+            help="Additional arguments to pass to the command to execute",
         )
 
         task_config_pull = subparsers.add_parser(
@@ -658,7 +665,7 @@ class Cli:
                     debusine,
                     workspaces=self.args.workspace,
                     last_completed_at=self.args.last_completed_at,
-                    command=self.args.command,
+                    command=[self.args.command] + self.args.extra_args,
                 )
             case "create-workflow-template":
                 self.execute_create_workflow_template(debusine)
@@ -1302,11 +1309,11 @@ class Cli:
         *,
         workspaces: list[str],
         last_completed_at: Path | None,
-        command: str,
+        command: list[str],
     ) -> None:
-        if shutil.which(command) is None:
+        if shutil.which(command[0]) is None:
             self._fail(
-                f'Error: "{command}" does not exist or is not executable'
+                f'Error: "{command[0]}" does not exist or is not executable'
             )
 
         if last_completed_at is not None:
