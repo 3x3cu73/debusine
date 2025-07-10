@@ -17,9 +17,10 @@ reading audit logs.
 This application has a worker, reusing most of the existing
 ``debusine.worker`` code.  It sends metadata to the server indicating that
 it is a :ref:`Signing worker <explanation-workers>`, and that it requires
-HTTPS connectivity to the server.  ``debusine-admin manage_worker`` only
-manages signing workers if given the ``--worker-type signing`` option, to
-avoid enabling them by accident.
+HTTPS connectivity to the server.  ``debusine-admin worker enable`` and
+``debusine-admin worker disable`` only enable/disable signing workers if
+given the ``--worker-type signing`` option, to avoid enabling them by
+accident.
 
 :ref:`Signing tasks <task-type-signing>` are scheduled similarly to worker
 tasks, and are required to use the public API to interact with artifacts in
