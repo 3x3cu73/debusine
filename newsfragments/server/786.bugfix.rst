@@ -1,0 +1,1 @@
+Optimize ``Workspace.get_collection``, used by most lookups.
