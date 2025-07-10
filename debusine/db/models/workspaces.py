@@ -27,12 +27,16 @@ from typing import (
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 from django.db.models import (
+    BigIntegerField,
     Count,
     Exists,
     F,
+    Func,
+    IntegerField,
     Max,
     OuterRef,
     Q,
@@ -41,8 +45,10 @@ from django.db.models import (
     UniqueConstraint,
     Value,
 )
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Greatest
 from django.urls import reverse
+from django_cte import CTEQuerySet, With
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
@@ -753,7 +759,6 @@ class Workspace(models.Model):
         user: Union["User", "AnonymousUser"],
         category: str,
         name: str,
-        visited: set[int] | None = None,
     ) -> "Collection":
         """
         Lookup a collection by category and name.
@@ -764,45 +769,83 @@ class Workspace(models.Model):
         :param user: user to use for permission checking
         :param category: collection category
         :param name: collection name
-        :param visited: for internal use only: state used during graph
-                        traversal
         :raises Collection.DoesNotExist: if the collection was not found
         """
         from debusine.db.models import Collection
 
-        # Ensure that the user can access this workspace
-        if not self.can_display(user):
-            raise Collection.DoesNotExist
+        def chain_cte(cte: With) -> QuerySet[Any]:
+            """
+            Follow a workspace's inheritance chain.
 
-        # Lookup in this workspace
-        try:
-            return Collection.objects.get(
-                workspace=self, category=category, name=name
+            The ``path_order`` field allows ordering the results as for a
+            depth-first search.
+            """
+            path_order_field: ArrayField[int, int] = ArrayField(
+                IntegerField(), name="path_order"
             )
-        except Collection.DoesNotExist:
-            pass
-
-        if visited is None:
-            visited = set()
-
-        visited.add(self.pk)
-
-        # Follow the inheritance chain
-        for node in self.chain_parents.order_by("order").select_related(
-            "parent"
-        ):
-            workspace = node.parent
-            # Break inheritance loops
-            if workspace.pk in visited:
-                continue
-            try:
-                return workspace.get_collection(
-                    user=user, category=category, name=name, visited=visited
+            path_field: ArrayField[int, int] = ArrayField(
+                BigIntegerField(), name="path"
+            )
+            return (
+                Workspace.objects.filter(id=self.id)
+                .values(
+                    chain_child=F("id"),
+                    chain_parent=F("id"),
+                    path_order=RawSQL(
+                        "ARRAY[]::integer[]", (), output_field=path_order_field
+                    ),
+                    path=RawSQL(
+                        "ARRAY[db_workspace.id]", (), output_field=path_field
+                    ),
                 )
-            except Collection.DoesNotExist:
-                pass
+                .union(
+                    cte.join(WorkspaceChain, child=cte.col.chain_parent)
+                    # Break inheritance loops.
+                    .annotate(
+                        is_cycle=RawSQL(
+                            "chain.path @> ARRAY[db_workspacechain.parent_id]",
+                            (),
+                        )
+                    )
+                    .filter(is_cycle=False)
+                    .values(
+                        chain_child=F("child_id"),
+                        chain_parent=F("parent_id"),
+                        path_order=Func(
+                            cte.col.path_order,
+                            F("order"),
+                            function="array_append",
+                            output_field=path_order_field,
+                        ),
+                        path=Func(
+                            cte.col.path,
+                            F("parent_id"),
+                            function="array_append",
+                            output_field=path_field,
+                        ),
+                    ),
+                    all=True,
+                )
+            )
 
-        raise Collection.DoesNotExist
+        cte = With.recursive(chain_cte, name="chain")
+        collection = (
+            cte.join(
+                CTEQuerySet(Collection, using=Collection.objects._db),
+                workspace=cte.col.chain_parent,
+            )
+            .with_cte(cte)
+            .filter(
+                workspace__in=Workspace.objects.can_display(user),
+                category=category,
+                name=name,
+            )
+            # Select the first matching collection in depth-first search
+            # order.  This raises Collection.DoesNotExist if there is none.
+            .earliest(cte.col.path_order)
+        )
+        assert isinstance(collection, Collection)
+        return collection
 
     def get_singleton_collection(
         self, *, user: Union["User", "AnonymousUser"], category: str
