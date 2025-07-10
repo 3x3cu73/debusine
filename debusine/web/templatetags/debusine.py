@@ -11,7 +11,7 @@
 
 import logging
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, TypeVar
 
 from django import template
 from django.conf import settings
@@ -261,6 +261,17 @@ def is_list_like(value: Any) -> bool:
 def is_dict_like(value: Any) -> bool:
     """Check if a value is dict-like."""
     return isinstance(value, dict)
+
+
+_KT = TypeVar("_KT")
+_VT = TypeVar("_VT")
+
+
+# https://code.djangoproject.com/ticket/12486
+@register.filter
+def lookup(d: dict[_KT, _VT], key: _KT) -> _VT:
+    """Get a value from a dictionary."""
+    return d[key]
 
 
 @register.simple_tag(name="help")
