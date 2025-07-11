@@ -76,9 +76,6 @@ class IntegrationGenericTests(unittest.TestCase):
         """
         self._worker.set_up()
 
-        # Debusine admin enables the worker's token
-        DebusineServer.execute_command("worker", "enable", Worker.read_token())
-
         # Worker re-connect automatically
         self.assertTrue(
             DebusineServer.wait_for_worker_connected(Worker.read_token())
@@ -98,7 +95,7 @@ class IntegrationGenericTests(unittest.TestCase):
 
     def test_worker_is_not_connected(self) -> None:
         """The worker is not connected: the token is not enabled yet."""
-        self._worker.set_up()
+        self._worker.set_up(use_activation_token=False)
 
         self.assertTrue(
             DebusineServer.verify_worker(
