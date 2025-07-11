@@ -669,7 +669,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", Token.objects.create()
+            "computer.lan", token=Token.objects.create()
         )
 
         work_request_2 = self.playground.create_work_request(
@@ -683,7 +683,7 @@ class WorkRequestManagerTests(TestCase):
     def test_raise_value_error_exclude_assigned_and_worker(self) -> None:
         """WorkRequestManager.pending() raises ValueError."""
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", Token.objects.create()
+            "computer.lan", token=Token.objects.create()
         )
 
         with self.assertRaisesRegex(
@@ -3162,7 +3162,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         super().setUpTestData()
 
         cls.worker = Worker.objects.create_with_fqdn(
-            "computer.lan", Token.objects.create()
+            "computer.lan", token=Token.objects.create()
         )
         cls.work_request = cls.playground.create_work_request(
             task_name='noop',

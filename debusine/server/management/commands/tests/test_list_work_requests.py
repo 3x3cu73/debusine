@@ -46,7 +46,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     def test_list_work_requests_assigned_finished(self) -> None:
         """Test an assigned work request output."""
         worker = Worker.objects.create_with_fqdn(
-            "neptune", Token.objects.create()
+            "neptune", token=Token.objects.create()
         )
         self.work_request.worker = worker
         self.work_request.created_at = timezone.now()

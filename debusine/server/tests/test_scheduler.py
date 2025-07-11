@@ -147,7 +147,7 @@ class SchedulerTestCase(PlaygroundTestCase):
     ) -> Worker:
         """Create and return a Worker."""
         token = Token.objects.create(enabled=enabled)
-        worker = Worker.objects.create_with_fqdn('worker.lan', token)
+        worker = Worker.objects.create_with_fqdn('worker.lan', token=token)
 
         worker.dynamic_metadata = {
             "system:worker_type": worker_type,

@@ -21,7 +21,7 @@ class ListWorkersCommandTests(TabularOutputTests, TestCase):
     def test_forwards_with_deprecation_warning(self) -> None:
         """``list_workers`` forwards to ``worker list`` and warns."""
         token = Token.objects.create()
-        worker_1 = Worker.objects.create_with_fqdn('recent-ping', token)
+        worker_1 = Worker.objects.create_with_fqdn('recent-ping', token=token)
         worker_1.mark_connected()
         assert worker_1.connected_at is not None
 

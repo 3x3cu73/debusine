@@ -44,6 +44,40 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
             fqdn="worker-01.lan", token=cls.token
         )
 
+    def test_create(self) -> None:
+        """``worker create`` creates a new worker and activation token."""
+        stdout, stderr, exit_code = call_command(
+            "worker", "create", "worker.example.org"
+        )
+
+        token = Token.objects.get_token_or_none(stdout.rstrip("\n"))
+        assert token is not None
+        self.assertIsNotNone(token.activating_worker)
+        self.assertEqual(
+            token.activating_worker.worker_type, WorkerType.EXTERNAL
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_create_signing(self) -> None:
+        """``worker create`` creates a new signing worker."""
+        stdout, stderr, exit_code = call_command(
+            "worker",
+            "create",
+            "--worker-type",
+            "signing",
+            "signing.example.org",
+        )
+
+        token = Token.objects.get_token_or_none(stdout.rstrip("\n"))
+        assert token is not None
+        self.assertIsNotNone(token.activating_worker)
+        self.assertEqual(
+            token.activating_worker.worker_type, WorkerType.SIGNING
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
     def test_enable(self) -> None:
         """`worker enable <worker>` enables the worker."""
         self.assertFalse(self.token.enabled)

@@ -27,7 +27,9 @@ class EditWorkerMetadataCommandTests(TestCase):
         """Create a default Token and Worker."""
         super().setUpTestData()
         cls.token = Token.objects.create()
-        cls.worker = Worker.objects.create_with_fqdn("worker-01.lan", cls.token)
+        cls.worker = Worker.objects.create_with_fqdn(
+            "worker-01.lan", token=cls.token
+        )
 
     def test_forwards_with_deprecation_warning(self) -> None:
         """Forwards to `worker edit_metadata` and warns."""

@@ -1,0 +1,1 @@
+Add ``debusine-admin worker create`` to create a worker with an activation token, as an alternative to letting it register itself and then enabling the token separately.

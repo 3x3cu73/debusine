@@ -21,7 +21,7 @@ import yaml
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
-from debusine.db.models import WorkRequest, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.management_utils import Workers
 from debusine.tasks.models import WorkerType
@@ -172,6 +172,19 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments for the worker command."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
+        create = subparsers.add_parser(
+            "create", help="Create a worker and print its activation token."
+        )
+        create.add_argument(
+            "--worker-type",
+            choices=["external", "signing"],
+            type=WorkerType,
+            default=WorkerType.EXTERNAL,
+        )
+        create.add_argument(
+            "fqdn", help="Fully-qualified domain name of the worker"
+        )
+
         enable = subparsers.add_parser("enable", help="Enable a worker.")
         enable.add_argument(
             "--worker-type",
@@ -237,6 +250,18 @@ class Command(DebusineBaseCommand):
             )
 
         return worker
+
+    def handle_create(self, *args: Any, **options: Any) -> NoReturn:
+        """Create a worker and print its activation token."""
+        activation_token = Token.objects.create_worker_activation()
+        Worker.objects.create_with_fqdn(
+            options["fqdn"],
+            activation_token=activation_token,
+            worker_type=options["worker_type"],
+        )
+        print(activation_token.key)
+
+        raise SystemExit(0)
 
     def handle_enable(self, *args: Any, **options: Any) -> NoReturn:
         """Enable a worker."""

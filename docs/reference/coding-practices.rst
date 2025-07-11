@@ -387,7 +387,7 @@ in the ModelManager describing the operation, such as:
 
 .. code-block:: python3
 
-   Worker.objects.create_with_fqdn(fqdn, token)
+   Worker.objects.create_with_fqdn(fqdn, token=token)
 
 
 Naming fields
