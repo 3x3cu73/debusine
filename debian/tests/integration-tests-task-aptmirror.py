@@ -33,7 +33,6 @@ from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-from utils.worker import Worker
 
 
 class IntegrationTaskAPTMirrorTests(
@@ -67,8 +66,6 @@ class IntegrationTaskAPTMirrorTests(
         self.architecture = subprocess.check_output(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
-
-        self.worker = Worker()
 
     def create_suite(self, suite_name: str) -> None:
         """Create a suite collection."""

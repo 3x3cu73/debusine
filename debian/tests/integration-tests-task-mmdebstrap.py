@@ -20,7 +20,6 @@ import unittest
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-from utils.worker import Worker
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +51,6 @@ class IntegrationTaskMmDebstrapTests(
             f"{Configuration.get_base_url()}) before the integration tests "
             f"are run",
         )
-
-        self.worker = Worker()
 
     def test_mmdebstrap(self) -> None:
         """Create a workflow to run mmdebstrap."""
