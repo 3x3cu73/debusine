@@ -840,11 +840,12 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             dsc_fields={"Testsuite": "autopkgtest"},
             add_to_collection=self.sid,
         )
-        binary_item = self.create_binary_package(
+        binary_artifact = self.create_binary_package(
             source_package=depends,
             deb_fields={"Depends": "hello"},
             add_to_collection=self.sid,
         )
+        binary_item = self.sid.child_items.get(artifact=binary_artifact)
         source_artifact = self.create_source_package(
             name="hello", version="1.0", dsc_fields={"Binary": "hello"}
         )
