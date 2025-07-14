@@ -337,7 +337,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         lookups: Mapping[LookupSingle, Iterable[LookupSingle]],
     ) -> None:
         """Assert that reverse-dependencies of a workflow are correct."""
-        expected = set()
+        expected = []
         for source_lookup, binary_lookups in lookups.items():
             source = lookup_single(
                 source_lookup,
@@ -354,7 +354,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 name=source_data.name,
                 version=source_data.version,
             )
-            expected_binaries = set()
+            expected_binaries = []
             for binary_lookup in binary_lookups:
                 binary = lookup_single(
                     binary_lookup,
@@ -366,7 +366,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 ).artifact
                 binary_data = binary.create_data()
                 assert isinstance(binary_data, DebianBinaryPackage)
-                expected_binaries.add(
+                expected_binaries.append(
                     _BinaryPackage(
                         qa_suite=workflow.data.qa_suite,
                         name=binary_data.deb_fields["Package"],
@@ -374,9 +374,22 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         architecture=binary_data.deb_fields["Architecture"],
                     )
                 )
-            expected.add((expected_source, frozenset(expected_binaries)))
+            expected.append(
+                (
+                    expected_source,
+                    sorted(
+                        expected_binaries,
+                        key=lambda binary: (
+                            binary.name,
+                            binary.version,
+                            binary.architecture,
+                        ),
+                    ),
+                )
+            )
         self.assertEqual(
-            workflow.get_reverse_dependencies(), frozenset(expected)
+            workflow.get_reverse_dependencies(),
+            sorted(expected, key=lambda rdep: (rdep[0].name, rdep[0].version)),
         )
 
     def test_get_reverse_dependencies(self) -> None:

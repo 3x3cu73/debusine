@@ -212,7 +212,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     def get_reverse_dependencies(
         self,
-    ) -> frozenset[tuple[_SourcePackage, frozenset[_BinaryPackage]]]:
+    ) -> list[tuple[_SourcePackage, list[_BinaryPackage]]]:
         """
         Find source/binary packages that depend on the given package.
 
@@ -268,12 +268,16 @@ class ReverseDependenciesAutopkgtestWorkflow(
                     .annotate(
                         source_name=KT("data__srcpkg_name"),
                         source_version=KT("data__srcpkg_version"),
+                        binary_name=KT("data__package"),
+                        binary_version=KT("data__version"),
+                        architecture=KT("data__architecture"),
                     )
                     .filter(
                         source_name=OuterRef("package"),
                         source_version=OuterRef("version"),
                     )
                     .values("artifact__data")
+                    .order_by("binary_name", "binary_version", "architecture")
                 ),
             ),
             testsuite=KT("source_data__dsc_fields__Testsuite"),
@@ -322,8 +326,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
             # double-check it in Python.
             testsuite__contains="autopkgtest"
         )
+        candidates = candidates.order_by("package", "version")
 
-        revdeps: set[tuple[_SourcePackage, frozenset[_BinaryPackage]]] = set()
+        revdeps: list[tuple[_SourcePackage, list[_BinaryPackage]]] = []
         for source_data, binaries_data in candidates.values_list(
             "source_data", "binary_data"
         ).iterator():
@@ -372,15 +377,15 @@ class ReverseDependenciesAutopkgtestWorkflow(
             source = _SourcePackage.from_artifact_data(
                 self.data.qa_suite, source_data
             )
-            binaries = frozenset(
+            binaries = [
                 _BinaryPackage.from_artifact_data(
                     self.data.qa_suite, binary_data
                 )
                 for binary_data in binaries_data
-            )
-            revdeps.add((source, binaries))
+            ]
+            revdeps.append((source, binaries))
 
-        return frozenset(revdeps)
+        return revdeps
 
     def _populate_single(
         self, source: _SourcePackage, binaries: Iterable[_BinaryPackage]
