@@ -38,7 +38,7 @@ class LookupSingleViewTests(TestCase):
             name="public", public=True
         )
         cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", cls.playground.create_bare_token()
+            "worker-test", token=cls.playground.create_bare_token()
         )
         cls.work_request = cls.playground.create_work_request(
             worker=cls.worker,
@@ -93,7 +93,7 @@ class LookupSingleViewTests(TestCase):
         """The work request must be assigned to this worker."""
         assert self.worker.token is not None
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.playground.create_bare_token()
+            "another-worker-test", token=self.playground.create_bare_token()
         )
         another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
@@ -284,7 +284,7 @@ class LookupMultipleViewTests(TestCase):
             name="public", public=True
         )
         cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", cls.playground.create_bare_token()
+            "worker-test", token=cls.playground.create_bare_token()
         )
         cls.work_request = cls.playground.create_work_request(
             worker=cls.worker, task_name="noop", workspace=cls.workspace
@@ -337,7 +337,7 @@ class LookupMultipleViewTests(TestCase):
         """The work request must be assigned to this worker."""
         assert self.worker.token is not None
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.playground.create_bare_token()
+            "another-worker-test", token=self.playground.create_bare_token()
         )
         another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"

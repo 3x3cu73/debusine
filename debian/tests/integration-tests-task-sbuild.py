@@ -28,7 +28,6 @@ from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-from utils.worker import Worker
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +71,6 @@ class IntegrationTaskSbuildTests(
         self.architecture = subprocess.check_output(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
-
-        self._worker = Worker()
 
     def test_work_request_sbuild_unshare(self) -> None:
         """Create an sbuild job: use "unshare" backend."""

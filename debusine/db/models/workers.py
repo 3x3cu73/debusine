@@ -11,7 +11,15 @@
 
 import copy
 import hashlib
-from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar, cast
+from typing import (
+    Any,
+    Generic,
+    Optional,
+    TYPE_CHECKING,
+    TypeVar,
+    cast,
+    overload,
+)
 
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
@@ -148,10 +156,34 @@ class WorkerManager(models.Manager["Worker"]):
 
         return new_name
 
+    @overload
     def create_with_fqdn(
         self,
         fqdn: str,
+        *,
         token: Token,
+        activation_token: None = None,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+        worker_pool: WorkerPool | None = None,
+    ) -> "Worker": ...
+
+    @overload
+    def create_with_fqdn(
+        self,
+        fqdn: str,
+        *,
+        token: None = None,
+        activation_token: Token,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+        worker_pool: WorkerPool | None = None,
+    ) -> "Worker": ...
+
+    def create_with_fqdn(
+        self,
+        fqdn: str,
+        *,
+        token: Token | None = None,
+        activation_token: Token | None = None,
         worker_type: WorkerType = WorkerType.EXTERNAL,
         worker_pool: WorkerPool | None = None,
     ) -> "Worker":
@@ -165,6 +197,7 @@ class WorkerManager(models.Manager["Worker"]):
                     return self.create(
                         name=name,
                         token=token,
+                        activation_token=activation_token,
                         worker_type=worker_type,
                         registered_at=timezone.now(),
                         worker_pool=worker_pool,
