@@ -17,9 +17,10 @@ Workflow ``qa``
     to test
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the :collection:`debian:suite`
-    collection that reference tests are being run against to detect
-    regressions
+    ``update_qa_results`` or ``enable_debdiff`` is True): the
+    :collection:`debian:suite` collection that reference tests are being run
+    against to detect regressions or the collection to search for debdiff
+    original packages
   * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` is True): the :collection:`debian:qa-results`
     collection that contains the reference results of QA tasks to use to
