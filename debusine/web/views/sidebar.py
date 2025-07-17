@@ -209,15 +209,11 @@ def create_work_request_status(work_request: WorkRequest) -> SidebarItem:
     }
 
     match work_request.status:
-        case (
-            WorkRequest.Statuses.PENDING
-            | WorkRequest.Statuses.RUNNING
-            | WorkRequest.Statuses.BLOCKED
-        ):
+        case WorkRequest.Statuses.PENDING | WorkRequest.Statuses.RUNNING:
             status_bg = "secondary"
         case WorkRequest.Statuses.COMPLETED:
             status_bg = "primary"
-        case WorkRequest.Statuses.ABORTED:
+        case WorkRequest.Statuses.ABORTED | WorkRequest.Statuses.BLOCKED:
             status_bg = "dark"
         case _ as unreachable:  # noqa: F841
             status_bg = "info"
