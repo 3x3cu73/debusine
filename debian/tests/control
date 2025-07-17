@@ -113,7 +113,7 @@ Depends:
  ssl-cert,
  sudo,
  uidmap,
-Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
+Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
 
 Tests: integration-tests-task-aptmirror
 Depends:
