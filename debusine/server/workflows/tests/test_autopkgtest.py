@@ -9,7 +9,7 @@
 
 """Unit tests for the autopkgtest workflow."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -35,7 +35,9 @@ from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
+    SbuildWorkflow,
     WorkflowValidationError,
+    workflow_utils,
 )
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -142,6 +144,79 @@ class AutopkgtestWorkflowTests(TestCase):
                 ).id,
             },
         )
+
+    def orchestrate(
+        self,
+        task_data: AutopkgtestWorkflowData,
+        architectures: Sequence[str],
+        parent: WorkRequest | None = None,
+        pipeline_task_name: str = "examplepipeline",
+    ) -> WorkRequest:
+        """Create and orchestrate an AutopkgtestWorkflow."""
+
+        class ExamplePipeline(
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Pipeline workflow that runs sbuild and autopkgtest."""
+
+            TASK_NAME = pipeline_task_name
+
+            def populate(self) -> None:
+                """Populate the pipeline."""
+                sbuild = self.work_request.create_child(
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(
+                            source_artifact=task_data.source_artifact
+                        ),
+                        target_distribution="debian:sid",
+                        architectures=["all", *architectures],
+                    ),
+                    status=WorkRequest.Statuses.PENDING,
+                )
+                source_artifact = (
+                    workflow_utils.locate_debian_source_package_lookup(
+                        SbuildWorkflow(sbuild),
+                        "input.source_artifact",
+                        task_data.source_artifact,
+                    )
+                )
+                sbuild.mark_running()
+                for architecture in ("all", *architectures):
+                    child = sbuild.create_child(
+                        task_name="sbuild",
+                        task_data=SbuildData(
+                            input=SbuildInput(source_artifact=source_artifact),
+                            host_architecture=architecture,
+                            environment="debian/match:codename=sid",
+                        ),
+                    )
+                    self.provides_artifact(
+                        child,
+                        ArtifactCategory.UPLOAD,
+                        f"build-{architecture}",
+                        data={"architecture": architecture},
+                    )
+                sbuild.unblock_workflow_children()
+
+                autopkgtest = self.work_request.create_child(
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="autopkgtest",
+                    task_data=task_data,
+                    status=WorkRequest.Statuses.PENDING,
+                )
+                autopkgtest.mark_running()
+                AutopkgtestWorkflow(autopkgtest).populate()
+
+        root = self.playground.create_workflow(
+            task_name=pipeline_task_name, parent=parent
+        )
+
+        root.mark_running()
+        orchestrate_workflow(root)
+
+        return root
 
     def test_create_orchestrator(self) -> None:
         """An AutopkgtestWorkflow can be instantiated."""
@@ -433,350 +508,249 @@ class AutopkgtestWorkflowTests(TestCase):
             AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
         )
 
+    @preserve_task_registry()
     def test_populate(self) -> None:
         """The workflow populates child work requests."""
         architectures = ("amd64", "i386")
         source_artifact = self.playground.create_source_artifact()
 
-        with preserve_task_registry():
-
-            class ExamplePipeline(
-                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Pipeline workflow that runs sbuild and autopkgtest."""
-
-                def populate(self) -> None:
-                    """Populate the pipeline."""
-                    sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
-                        task_name="sbuild",
-                        task_data=SbuildWorkflowData(
-                            input=SbuildInput(
-                                source_artifact=source_artifact.id
-                            ),
-                            target_distribution="debian:sid",
-                            architectures=["all", *architectures],
-                        ),
+        root = self.orchestrate(
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/" f"name:build-{architecture}"
+                        for architecture in ("all", *architectures)
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[
+                    ExtraRepository.parse_obj(
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
                     )
-                    for architecture in ("all", *architectures):
-                        child = sbuild.create_child(
-                            task_name="sbuild",
-                            task_data=SbuildData(
-                                input=SbuildInput(
-                                    source_artifact=source_artifact.id
-                                ),
-                                host_architecture=architecture,
-                                environment="debian/match:codename=sid",
-                            ),
-                        )
-                        self.provides_artifact(
-                            child,
-                            ArtifactCategory.UPLOAD,
-                            f"build-{architecture}",
-                            data={"architecture": architecture},
-                        )
+                ],
+            ),
+            architectures=architectures,
+        )
 
-                    autopkgtest = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
-                        task_name="autopkgtest",
-                        task_data=AutopkgtestWorkflowData(
-                            source_artifact=source_artifact.id,
-                            binary_artifacts=LookupMultiple.parse_obj(
-                                [
-                                    f"internal@collections/"
-                                    f"name:build-{architecture}"
-                                    for architecture in ("all", *architectures)
-                                ]
-                            ),
-                            vendor="debian",
-                            codename="sid",
-                            extra_repositories=[
-                                ExtraRepository.parse_obj(
-                                    {
-                                        "url": "http://example.com/",
-                                        "suite": "bookworm",
-                                        "components": ["main"],
-                                    }
-                                )
-                            ],
+        autopkgtest = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest", parent=root
+        )
+        children = list(
+            WorkRequest.objects.filter(parent=autopkgtest).order_by(
+                "task_data__host_architecture"
+            )
+        )
+        self.assertEqual(len(children), len(architectures))
+        for child, architecture in zip(children, architectures):
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
+            self.assertEqual(child.task_type, TaskTypes.WORKER)
+            self.assertEqual(child.task_name, "autopkgtest")
+            self.assertEqual(
+                child.task_data,
+                {
+                    "input": {
+                        "source_artifact": autopkgtest.task_data[
+                            "source_artifact"
+                        ],
+                        "binary_artifacts": sorted(
+                            [
+                                f"internal@collections/"
+                                f"name:build-{architecture}",
+                                "internal@collections/name:build-all",
+                            ]
                         ),
-                    )
-                    AutopkgtestWorkflow(autopkgtest).populate()
-
-            root = self.playground.create_workflow(task_name="examplepipeline")
-
-            root.mark_running()
-            orchestrate_workflow(root)
-
-            autopkgtest = WorkRequest.objects.get(
-                task_type=TaskTypes.WORKFLOW,
-                task_name="autopkgtest",
-                parent=root,
-            )
-            children = list(
-                WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                    "task_data__host_architecture"
-                )
-            )
-            self.assertEqual(len(children), len(architectures))
-            for child, architecture in zip(children, architectures):
-                self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
-                self.assertEqual(child.task_type, TaskTypes.WORKER)
-                self.assertEqual(child.task_name, "autopkgtest")
-                self.assertEqual(
-                    child.task_data,
-                    {
-                        "input": {
-                            "source_artifact": autopkgtest.task_data[
-                                "source_artifact"
-                            ],
-                            "binary_artifacts": sorted(
-                                [
-                                    f"internal@collections/"
-                                    f"name:build-{architecture}",
-                                    "internal@collections/name:build-all",
-                                ]
-                            ),
-                            "context_artifacts": [],
-                        },
-                        "host_architecture": architecture,
-                        "environment": "debian/match:codename=sid",
-                        "extra_repositories": [
-                            {
-                                "url": "http://example.com/",
-                                "suite": "bookworm",
-                                "components": ["main"],
-                            }
-                        ],
-                        "backend": "unshare",
-                        "include_tests": [],
-                        "exclude_tests": [],
-                        "debug_level": 0,
-                        "extra_environment": {},
-                        "needs_internet": AutopkgtestNeedsInternet.RUN,
-                        "fail_on": {},
-                        "timeout": None,
+                        "context_artifacts": [],
                     },
-                )
-                self.assertEqual(
-                    child.event_reactions_json,
-                    {
-                        "on_assignment": [],
-                        "on_creation": [],
-                        "on_failure": [],
-                        "on_success": [
-                            {
-                                "action": "update-collection-with-artifacts",
-                                "collection": "internal@collections",
-                                "name_template": f"autopkgtest-{architecture}",
-                                "variables": None,
-                                "artifact_filters": {
-                                    "category": ArtifactCategory.AUTOPKGTEST
-                                },
-                            }
-                        ],
-                        "on_unblock": [],
-                    },
-                )
-                self.assertQuerySetEqual(
-                    child.dependencies.all(),
-                    list(
-                        WorkRequest.objects.filter(
-                            task_type=TaskTypes.WORKER,
-                            task_name="sbuild",
-                            task_data__host_architecture__in={
-                                architecture,
-                                "all",
+                    "host_architecture": architecture,
+                    "environment": "debian/match:codename=sid",
+                    "extra_repositories": [
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
+                    ],
+                    "backend": "unshare",
+                    "include_tests": [],
+                    "exclude_tests": [],
+                    "debug_level": 0,
+                    "extra_environment": {},
+                    "needs_internet": AutopkgtestNeedsInternet.RUN,
+                    "fail_on": {},
+                    "timeout": None,
+                },
+            )
+            self.assertEqual(
+                child.event_reactions_json,
+                {
+                    "on_assignment": [],
+                    "on_creation": [],
+                    "on_failure": [],
+                    "on_success": [
+                        {
+                            "action": "update-collection-with-artifacts",
+                            "collection": "internal@collections",
+                            "name_template": f"autopkgtest-{architecture}",
+                            "variables": None,
+                            "artifact_filters": {
+                                "category": ArtifactCategory.AUTOPKGTEST
                             },
-                        )
-                    ),
-                )
-                self.assertEqual(
-                    child.workflow_data_json,
-                    {
-                        "display_name": f"autopkgtest {architecture}",
-                        "step": f"autopkgtest-{architecture}",
-                    },
-                )
+                        }
+                    ],
+                    "on_unblock": [],
+                },
+            )
+            self.assertQuerySetEqual(
+                child.dependencies.all(),
+                list(
+                    WorkRequest.objects.filter(
+                        task_type=TaskTypes.WORKER,
+                        task_name="sbuild",
+                        task_data__host_architecture__in={architecture, "all"},
+                    )
+                ),
+            )
+            self.assertEqual(
+                child.workflow_data_json,
+                {
+                    "display_name": f"autopkgtest {architecture}",
+                    "step": f"autopkgtest-{architecture}",
+                },
+            )
 
-            # Population is idempotent.
-            AutopkgtestWorkflow(autopkgtest).populate()
-            children = list(WorkRequest.objects.filter(parent=autopkgtest))
-            self.assertEqual(len(children), len(architectures))
+        # Population is idempotent.
+        AutopkgtestWorkflow(autopkgtest).populate()
+        children = list(WorkRequest.objects.filter(parent=autopkgtest))
+        self.assertEqual(len(children), len(architectures))
 
+    @preserve_task_registry()
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload source artifacts."""
         architectures = ("amd64", "i386")
         upload_artifacts = self.playground.create_upload_artifacts()
 
-        with preserve_task_registry():
-
-            class ExamplePipeline(
-                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Pipeline workflow that runs sbuild and autopkgtest."""
-
-                def populate(self) -> None:
-                    """Populate the pipeline."""
-                    sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
-                        task_name="sbuild",
-                        task_data=SbuildWorkflowData(
-                            input=SbuildInput(
-                                source_artifact=upload_artifacts.upload.id
-                            ),
-                            target_distribution="debian:sid",
-                            architectures=["all", *architectures],
-                        ),
+        root = self.orchestrate(
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/" f"name:build-{architecture}"
+                        for architecture in ("all", *architectures)
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[
+                    ExtraRepository.parse_obj(
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
                     )
-                    for architecture in ("all", *architectures):
-                        child = sbuild.create_child(
-                            task_name="sbuild",
-                            task_data=SbuildData(
-                                input=SbuildInput(
-                                    source_artifact=(
-                                        f"{upload_artifacts.source.id}"
-                                        f"@artifacts"
-                                    )
-                                ),
-                                host_architecture=architecture,
-                                environment="debian/match:codename=sid",
-                            ),
-                        )
-                        self.provides_artifact(
-                            child,
-                            ArtifactCategory.UPLOAD,
-                            f"build-{architecture}",
-                            data={"architecture": architecture},
-                        )
+                ],
+            ),
+            architectures=architectures,
+        )
 
-                    autopkgtest = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
-                        task_name="autopkgtest",
-                        task_data=AutopkgtestWorkflowData(
-                            source_artifact=upload_artifacts.upload.id,
-                            binary_artifacts=LookupMultiple.parse_obj(
-                                [
-                                    f"internal@collections/"
-                                    f"name:build-{architecture}"
-                                    for architecture in ("all", *architectures)
-                                ]
-                            ),
-                            vendor="debian",
-                            codename="sid",
-                            extra_repositories=[
-                                ExtraRepository.parse_obj(
-                                    {
-                                        "url": "http://example.com/",
-                                        "suite": "bookworm",
-                                        "components": ["main"],
-                                    }
-                                )
-                            ],
+        autopkgtest = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="autopkgtest",
+            parent=root,
+        )
+        children = list(
+            WorkRequest.objects.filter(parent=autopkgtest).order_by(
+                "task_data__host_architecture"
+            )
+        )
+        self.assertEqual(len(children), len(architectures))
+        for child, architecture in zip(children, architectures):
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
+            self.assertEqual(child.task_type, TaskTypes.WORKER)
+            self.assertEqual(child.task_name, "autopkgtest")
+            self.assertEqual(
+                child.task_data,
+                {
+                    "input": {
+                        "source_artifact": (
+                            f"{upload_artifacts.source.id}@artifacts"
                         ),
-                    )
-                    AutopkgtestWorkflow(autopkgtest).populate()
-
-            root = self.playground.create_workflow(task_name="examplepipeline")
-
-            root.mark_running()
-            orchestrate_workflow(root)
-
-            autopkgtest = WorkRequest.objects.get(
-                task_type=TaskTypes.WORKFLOW,
-                task_name="autopkgtest",
-                parent=root,
-            )
-            children = list(
-                WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                    "task_data__host_architecture"
-                )
-            )
-            self.assertEqual(len(children), len(architectures))
-            for child, architecture in zip(children, architectures):
-                self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
-                self.assertEqual(child.task_type, TaskTypes.WORKER)
-                self.assertEqual(child.task_name, "autopkgtest")
-                self.assertEqual(
-                    child.task_data,
-                    {
-                        "input": {
-                            "source_artifact": (
-                                f"{upload_artifacts.source.id}@artifacts"
-                            ),
-                            "binary_artifacts": sorted(
-                                [
-                                    f"internal@collections/"
-                                    f"name:build-{architecture}",
-                                    "internal@collections/name:build-all",
-                                ]
-                            ),
-                            "context_artifacts": [],
-                        },
-                        "host_architecture": architecture,
-                        "environment": "debian/match:codename=sid",
-                        "extra_repositories": [
-                            {
-                                "url": "http://example.com/",
-                                "suite": "bookworm",
-                                "components": ["main"],
-                            }
-                        ],
-                        "backend": "unshare",
-                        "include_tests": [],
-                        "exclude_tests": [],
-                        "debug_level": 0,
-                        "extra_environment": {},
-                        "needs_internet": AutopkgtestNeedsInternet.RUN,
-                        "fail_on": {},
-                        "timeout": None,
+                        "binary_artifacts": sorted(
+                            [
+                                f"internal@collections/"
+                                f"name:build-{architecture}",
+                                "internal@collections/name:build-all",
+                            ]
+                        ),
+                        "context_artifacts": [],
                     },
-                )
-                self.assertEqual(
-                    child.event_reactions_json,
-                    {
-                        "on_assignment": [],
-                        "on_creation": [],
-                        "on_failure": [],
-                        "on_success": [
-                            {
-                                "action": "update-collection-with-artifacts",
-                                "collection": "internal@collections",
-                                "name_template": f"autopkgtest-{architecture}",
-                                "variables": None,
-                                "artifact_filters": {
-                                    "category": ArtifactCategory.AUTOPKGTEST
-                                },
-                            }
-                        ],
-                        "on_unblock": [],
-                    },
-                )
-                self.assertQuerySetEqual(
-                    child.dependencies.all(),
-                    list(
-                        WorkRequest.objects.filter(
-                            task_type=TaskTypes.WORKER,
-                            task_name="sbuild",
-                            task_data__host_architecture__in={
-                                architecture,
-                                "all",
+                    "host_architecture": architecture,
+                    "environment": "debian/match:codename=sid",
+                    "extra_repositories": [
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
+                    ],
+                    "backend": "unshare",
+                    "include_tests": [],
+                    "exclude_tests": [],
+                    "debug_level": 0,
+                    "extra_environment": {},
+                    "needs_internet": AutopkgtestNeedsInternet.RUN,
+                    "fail_on": {},
+                    "timeout": None,
+                },
+            )
+            self.assertEqual(
+                child.event_reactions_json,
+                {
+                    "on_assignment": [],
+                    "on_creation": [],
+                    "on_failure": [],
+                    "on_success": [
+                        {
+                            "action": "update-collection-with-artifacts",
+                            "collection": "internal@collections",
+                            "name_template": f"autopkgtest-{architecture}",
+                            "variables": None,
+                            "artifact_filters": {
+                                "category": ArtifactCategory.AUTOPKGTEST
                             },
-                        )
-                    ),
-                )
-                self.assertEqual(
-                    child.workflow_data_json,
-                    {
-                        "display_name": f"autopkgtest {architecture}",
-                        "step": f"autopkgtest-{architecture}",
-                    },
-                )
+                        }
+                    ],
+                    "on_unblock": [],
+                },
+            )
+            self.assertQuerySetEqual(
+                child.dependencies.all(),
+                list(
+                    WorkRequest.objects.filter(
+                        task_type=TaskTypes.WORKER,
+                        task_name="sbuild",
+                        task_data__host_architecture__in={architecture, "all"},
+                    )
+                ),
+            )
+            self.assertEqual(
+                child.workflow_data_json,
+                {
+                    "display_name": f"autopkgtest {architecture}",
+                    "step": f"autopkgtest-{architecture}",
+                },
+            )
 
-            # Population is idempotent.
-            AutopkgtestWorkflow(autopkgtest).populate()
-            children = list(WorkRequest.objects.filter(parent=autopkgtest))
-            self.assertEqual(len(children), len(architectures))
+        # Population is idempotent.
+        AutopkgtestWorkflow(autopkgtest).populate()
+        children = list(WorkRequest.objects.filter(parent=autopkgtest))
+        self.assertEqual(len(children), len(architectures))
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
