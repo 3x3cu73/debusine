@@ -13,6 +13,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -33,6 +34,7 @@ from debusine.db.models import (
 from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
     SbuildWorkflow,
@@ -53,6 +55,8 @@ from debusine.tasks.models import (
     ExtraRepository,
     LookupMultiple,
     OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
 )
@@ -217,6 +221,17 @@ class AutopkgtestWorkflowTests(TestCase):
         orchestrate_workflow(root)
 
         return root
+
+    def assertRunsWorkflowCallback(self, parent: WorkRequest) -> None:
+        """Assert that the scheduler runs a workflow callback."""
+        with self.captureOnCommitCallbacks() as on_commit:
+            [workflow_callback] = schedule()
+            self.assertEqual(workflow_callback.task_type, TaskTypes.INTERNAL)
+            self.assertEqual(workflow_callback.task_name, "workflow")
+            self.assertEqual(workflow_callback.parent, parent)
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            for callback in on_commit:
+                callback()
 
     def test_create_orchestrator(self) -> None:
         """An AutopkgtestWorkflow can be instantiated."""
@@ -1017,6 +1032,243 @@ class AutopkgtestWorkflowTests(TestCase):
                 expect_type=LookupChildType.ARTIFACT,
             ).collection_item,
             racing_qa_result,
+        )
+
+    @preserve_task_registry()
+    def test_callback_regression_analysis(self) -> None:
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+        architectures = [
+            "amd64",
+            "arm64",
+            "i386",
+            "ppc64el",
+            "riscv64",
+            "s390x",
+        ]
+        source_artifact = self.playground.create_source_artifact()
+
+        root = self.playground.create_workflow()
+        root.mark_running()
+        reference = self.orchestrate(
+            task_data=AutopkgtestWorkflowData(
+                prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+                architectures=architectures,
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                        if arch != "ppc64el"
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            architectures=architectures,
+            parent=root,
+            pipeline_task_name="referencepipeline",
+        )
+        new = self.orchestrate(
+            task_data=AutopkgtestWorkflowData(
+                reference_prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                enable_regression_tracking=True,
+                architectures=architectures,
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            architectures=architectures,
+            parent=root,
+        )
+
+        # Unblock the autopkgtest tasks.
+        for sbuild in reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        for sbuild in new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        reference_autopkgtest_workflow = reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        reference_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in reference_autopkgtest_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="autopkgtest"
+            )
+        }
+        reference_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.AUTOPKGTEST,
+                data={
+                    "results": {
+                        name: {"status": status}
+                        for name, status in statuses.items()
+                    },
+                    "architecture": architecture,
+                },
+                workspace=reference.workspace,
+                work_request=reference_tasks[architecture],
+            )[0]
+            for architecture, statuses in (
+                ("amd64", {"upstream": "PASS", "old": "PASS"}),
+                ("arm64", {"upstream": "PASS"}),
+                ("i386", {"upstream": "FAIL"}),
+                ("riscv64", {"upstream": "FAIL", "performance": "FAIL"}),
+                ("s390x", {"upstream": "FAIL"}),
+            )
+        }
+        new_autopkgtest_workflow = new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        new_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in new_autopkgtest_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="autopkgtest"
+            )
+        }
+        new_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.AUTOPKGTEST,
+                data={
+                    "results": {
+                        name: {"status": status}
+                        for name, status in statuses.items()
+                    },
+                    "architecture": architecture,
+                },
+                workspace=new.workspace,
+                work_request=new_tasks[architecture],
+            )[0]
+            for architecture, statuses in (
+                ("amd64", {"upstream": "PASS"}),
+                ("arm64", {"upstream": "FAIL"}),
+                ("i386", {"upstream": "PASS"}),
+                ("ppc64el", {"new": "PASS"}),
+                ("riscv64", {"upstream": "FAIL", "performance": "PASS"}),
+                ("s390x", {"upstream": "PASS", "new": "FAIL"}),
+            )
+        }
+
+        self.assertIsNone(new_autopkgtest_workflow.output_data)
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertRunsWorkflowCallback(new_autopkgtest_workflow)
+
+        new_autopkgtest_workflow.refresh_from_db()
+        assert new_autopkgtest_workflow.output_data is not None
+        self.assertEqual(
+            new_autopkgtest_workflow.output_data.regression_analysis,
+            {
+                "amd64": RegressionAnalysis(
+                    original_url=(
+                        f"/debusine/System/artifact"
+                        f"/{reference_results['amd64'].id}/"
+                    ),
+                    new_url=(
+                        f"/debusine/System/artifact"
+                        f"/{new_results['amd64'].id}/"
+                    ),
+                    status=RegressionAnalysisStatus.STABLE,
+                    details={"upstream": "stable", "old": "stable"},
+                )
+            },
+        )
+
+        for architecture, reference_result, new_result in (
+            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
+            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
+            ("ppc64el", None, WorkRequest.Results.SUCCESS),
+            (
+                "riscv64",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+            ),
+            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
+        ):
+            if reference_result is not None:
+                self.assertTrue(
+                    reference_tasks[architecture].mark_completed(
+                        reference_result
+                    )
+                )
+            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+
+        self.assertRunsWorkflowCallback(new_autopkgtest_workflow)
+
+        new_autopkgtest_workflow.refresh_from_db()
+        assert new_autopkgtest_workflow.output_data is not None
+        self.assertEqual(
+            new_autopkgtest_workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        f"/debusine/System/artifact"
+                        f"/{reference_results[architecture].id}/"
+                        if architecture != "ppc64el"
+                        else None
+                    ),
+                    new_url=(
+                        f"/debusine/System/artifact"
+                        f"/{new_results[architecture].id}/"
+                    ),
+                    status=status,
+                    details=details,
+                )
+                for architecture, status, details in (
+                    (
+                        "amd64",
+                        RegressionAnalysisStatus.STABLE,
+                        {"upstream": "stable", "old": "stable"},
+                    ),
+                    (
+                        "arm64",
+                        RegressionAnalysisStatus.REGRESSION,
+                        {"upstream": "regression"},
+                    ),
+                    (
+                        "i386",
+                        RegressionAnalysisStatus.IMPROVEMENT,
+                        {"upstream": "improvement"},
+                    ),
+                    (
+                        "ppc64el",
+                        RegressionAnalysisStatus.NO_RESULT,
+                        {"new": "stable"},
+                    ),
+                    (
+                        "riscv64",
+                        RegressionAnalysisStatus.IMPROVEMENT,
+                        {"upstream": "stable", "performance": "improvement"},
+                    ),
+                    (
+                        "s390x",
+                        RegressionAnalysisStatus.REGRESSION,
+                        {"upstream": "improvement", "new": "regression"},
+                    ),
+                )
+            },
         )
 
     def test_compute_dynamic_data(self) -> None:

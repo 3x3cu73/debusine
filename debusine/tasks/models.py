@@ -610,12 +610,32 @@ class OutputDataError(BaseTaskDataModel):
     code: str
 
 
+class RegressionAnalysisStatus(StrEnum):
+    """Possible values for ``RegressionAnalysis.status``."""
+
+    NO_RESULT = "no-result"
+    ERROR = "error"
+    IMPROVEMENT = "improvement"
+    STABLE = "stable"
+    REGRESSION = "regression"
+
+
+class RegressionAnalysis(BaseTaskDataModel):
+    """The result of a regression analysis."""
+
+    original_url: str | None = None
+    new_url: str | None = None
+    status: RegressionAnalysisStatus
+    details: dict[str, Any] | list[Any] | None = None
+
+
 class OutputData(BaseTaskDataModel):
     """Data produced when a task is completed."""
 
     runtime_statistics: RuntimeStatistics | None = None
     errors: list[OutputDataError] | None = None
     skip_reason: str | None = None
+    regression_analysis: dict[str, RegressionAnalysis] | None = None
 
     def merge(self, other: "OutputData") -> "OutputData":
         """

@@ -203,6 +203,7 @@ When ``enable_regression_tracking`` is set
   * ``enable_regression_tracking`` set to True
   * ``reference_qa_results`` set with the value of
     ``regression_tracking_qa_results``
+  * ``reference_prefix`` set to ``reference-qa-result|``
 
 * an extra ``qa`` workflow is run with:
 
@@ -255,6 +256,8 @@ The workflow is expanded with new parameters:
   ``reference_qa_results`` with the results.
 * ``prefix`` (string, optional): prefix this string to the item names
   provided in the internal collection
+* ``reference_prefix`` (string, optional unless
+  ``enable_regression_tracking`` is True)
 * ``fail_on`` (string, optional): indicate the conditions to trigger a
   failure of the whole workflow. Allowed values are ``failure``,
   ``regression``, ``never``. With ``failure``, the workflow is marked as
@@ -408,7 +411,7 @@ The regression analysis can lead to multiple results:
 * no-result: when we are lacking one of the QA results for the comparison
 * improvement: when the new QA result is "success" while the reference one
   is "failure"
-* no-regression: when the two QA results are "success"
+* stable: when the two QA results are "success"
 * regression: when the new QA result is "failure" while the reference one
   is "success"
 * error: when one of the work requests providing the required QA result

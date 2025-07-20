@@ -12,12 +12,19 @@
 from datetime import datetime, timedelta
 from datetime import timezone as tz
 from functools import cached_property
-from typing import Any
+from typing import Any, TypeAlias
 
+from django.db.models import Window
+from django.db.models.fields.json import KT
+from django.db.models.functions import Rank
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import WorkRequest
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianAutopkgtestResultStatus,
+    TaskTypes,
+)
+from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -33,6 +40,9 @@ from debusine.tasks.models import (
     AutopkgtestInput,
     BackendType,
     BaseDynamicTaskData,
+    OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -227,6 +237,26 @@ class AutopkgtestWorkflow(
             wr.add_event_reaction("on_success", action)
             wr.add_event_reaction("on_failure", action)
 
+        if self.data.enable_regression_tracking:
+            # Checked by a model validator.
+            assert self.data.reference_prefix
+
+            regression_analysis = WorkRequest.objects.create_workflow_callback(
+                parent=self.work_request,
+                step="regression-analysis",
+                display_name=f"Regression analysis for {architecture}",
+                visible=False,
+            )
+            try:
+                self.requires_artifact(
+                    regression_analysis,
+                    f"internal@collections/name:"
+                    f"{self.data.reference_prefix}autopkgtest-{architecture}",
+                )
+            except KeyError:
+                pass
+            regression_analysis.add_dependency(wr)
+
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""
         assert self.work_request is not None
@@ -247,6 +277,118 @@ class AutopkgtestWorkflow(
         if new_architectures := self.architectures - existing_architectures:
             for architecture in new_architectures:
                 self._populate_single(architecture)
+
+    @staticmethod
+    def compare_qa_results_fine_grained(
+        reference: Artifact | None, new: Artifact | None
+    ) -> dict[str, str]:
+        """Do a fine-grained comparison of two QA results."""
+        reference_results = (
+            {} if reference is None else reference.data["results"]
+        )
+        new_results = {} if new is None else new.data["results"]
+        DARS: TypeAlias = DebianAutopkgtestResultStatus
+        details = {}
+        for test_name in set(reference_results) | set(new_results):
+            match reference_results.get(test_name), new_results.get(test_name):
+                case (
+                    {"status": DARS.PASS | DARS.SKIP} | None,
+                    {"status": DARS.FAIL},
+                ):
+                    details[test_name] = "regression"
+                case (
+                    {"status": DARS.FAIL | DARS.FLAKY},
+                    {"status": DARS.PASS | DARS.SKIP} | None,
+                ):
+                    details[test_name] = "improvement"
+                case _:
+                    details[test_name] = "stable"
+        return details
+
+    def callback_regression_analysis(self) -> None:
+        """
+        Analyze regressions compared to reference results.
+
+        This is called once for each architecture, but updates the whole
+        analysis for all architectures each time.  This is partly for
+        simplicity and robustness (we don't need to work out how to combine
+        the new analysis with a previous one), and partly to make it easier
+        to handle cases where there isn't a one-to-one mapping between the
+        reference results and the new results.
+        """
+        # This workflow callback is only created when
+        # enable_regression_tracking is true, in which case this is checked
+        # by a model validator.
+        assert self.reference_qa_results is not None
+
+        source_data = workflow_utils.source_package_data(self)
+        # Select the newest result for each architecture.
+        reference_artifacts = {
+            result.data["architecture"]: result.artifact
+            for result in self.reference_qa_results.child_items.filter(
+                child_type=CollectionItem.Types.ARTIFACT,
+                artifact__isnull=False,
+                data__task_name="autopkgtest",
+                data__package=source_data.name,
+                data__version=source_data.version,
+                data__has_key="architecture",
+            )
+            .annotate(
+                rank_by_architecture=Window(
+                    Rank(),
+                    partition_by=KT("data__architecture"),
+                    order_by="-data__timestamp",
+                )
+            )
+            .filter(rank_by_architecture=1)
+            .select_related("artifact")
+        }
+        new_artifacts = {
+            artifact.data["architecture"]: artifact
+            for artifact in Artifact.objects.filter(
+                created_by_work_request__in=(
+                    self.work_request.children.unsuperseded()
+                    .terminated()
+                    .filter(task_type=TaskTypes.WORKER, task_name="autopkgtest")
+                ),
+                category=ArtifactCategory.AUTOPKGTEST,
+                data__has_key="architecture",
+            ).select_related("created_by_work_request")
+        }
+
+        output_data = self.work_request.output_data or OutputData()
+        output_data.regression_analysis = {}
+        for architecture in sorted(
+            set(reference_artifacts) | set(new_artifacts)
+        ):
+            reference = reference_artifacts.get(architecture)
+            reference_wr = (
+                None if reference is None else reference.created_by_work_request
+            )
+            new = new_artifacts.get(architecture)
+            new_wr = None if new is None else new.created_by_work_request
+
+            status = self.compare_qa_results(reference_wr, new_wr)
+            details = self.compare_qa_results_fine_grained(reference, new)
+            if status == RegressionAnalysisStatus.STABLE:
+                if "regression" in details.values():
+                    status = RegressionAnalysisStatus.REGRESSION
+                elif "improvement" in details.values():
+                    status = RegressionAnalysisStatus.IMPROVEMENT
+                else:
+                    status = RegressionAnalysisStatus.STABLE
+
+            output_data.regression_analysis[architecture] = RegressionAnalysis(
+                original_url=(
+                    None if reference is None else reference.get_absolute_url()
+                ),
+                new_url=(None if new is None else new.get_absolute_url()),
+                status=status,
+                details=details,
+            )
+
+        self.work_request.output_data = output_data
+        self.work_request.save()
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100

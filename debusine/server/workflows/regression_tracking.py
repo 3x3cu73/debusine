@@ -12,7 +12,7 @@
 from abc import ABCMeta
 from datetime import datetime
 from functools import cached_property
-from typing import TypeVar
+from typing import TypeAlias, TypeVar
 
 from django.db.models import Max
 from django.db.models.functions import Greatest
@@ -25,6 +25,7 @@ from debusine.server.workflows.models import RegressionTrackingWorkflowData
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     BaseDynamicTaskData,
+    RegressionAnalysisStatus,
 )
 
 WD = TypeVar("WD", bound=RegressionTrackingWorkflowData)
@@ -115,3 +116,53 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
                 promise_name=promise_name,
             ),
         )
+
+    @staticmethod
+    def compare_qa_results(
+        reference: WorkRequest | None, new: WorkRequest | None
+    ) -> RegressionAnalysisStatus:
+        """
+        Compare work requests providing two QA results.
+
+        Return a status depending on the two work requests:
+
+        * ``no-result``: when the comparison has not been completed yet
+          (usually because we lack one of the two required QA results)
+        * ``error``: when the comparison (or one of the required QA tasks)
+          errored out
+        * ``improvement``: when the new QA result is better than the
+          original QA result
+        * ``stable``: when the new QA result is neither better nor worse
+          than the original QA result
+        * ``regression``: when the new QA result is worse than the original
+          QA result
+
+        If the status is ``stable``, then the caller may perform a
+        finer-grained analysis.
+        """
+        # Some aliases to make the match statement more readable.
+        WR: TypeAlias = WorkRequest
+        S: TypeAlias = WorkRequest.Statuses
+        R: TypeAlias = WorkRequest.Results
+
+        match (reference, new):
+            case (None, _) | (_, None):
+                return RegressionAnalysisStatus.NO_RESULT
+            case WR(status=S.COMPLETED, result=R.SUCCESS | R.SKIPPED), WR(
+                status=S.COMPLETED, result=R.FAILURE | R.ERROR
+            ):
+                return RegressionAnalysisStatus.REGRESSION
+            case WR(status=S.COMPLETED, result=R.FAILURE | R.ERROR), WR(
+                status=S.COMPLETED, result=R.SUCCESS | R.SKIPPED
+            ):
+                return RegressionAnalysisStatus.IMPROVEMENT
+            case WR(status=S.COMPLETED, result=R.SUCCESS | R.SKIPPED), WR(
+                status=S.COMPLETED, result=R.SUCCESS | R.SKIPPED
+            ):
+                return RegressionAnalysisStatus.STABLE
+            case WR(status=S.COMPLETED, result=reference_result), WR(
+                status=S.COMPLETED, result=new_result
+            ) if (reference_result == new_result):
+                return RegressionAnalysisStatus.STABLE
+            case _:
+                return RegressionAnalysisStatus.ERROR
