@@ -23,3 +23,4 @@ Development blueprints
     page-title-refactoring
     server-metrics
     more-flexible-workflow-templates
+    sign-repository-indexes
