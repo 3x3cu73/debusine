@@ -188,6 +188,17 @@ reprotest:
   extends: .test-reprotest
   allow_failure: true
 
+lintian:
+  extends: .test-lintian
+  rules:
+    # lintian/bookworm doesn't understand bookworm-backports, lintian/trixie
+    # produces errors related to the /usr move, and there's no distinct
+    # lintian version in bookworm-backports.  As such, this is the best we
+    # can do.
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      variables:
+        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "bad-distribution-in-changes-file"
+
 autopkgtest:
   extends: .test-autopkgtest
   parallel:
