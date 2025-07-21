@@ -69,6 +69,8 @@
              role="tabpanel"
              aria-labelledby="nav-work_request-tab"
              tabindex="0">
+            <h2>Description</h2>
+            {% include description_template with data=description_data only %}
             <h2>Input artifacts</h2>
             {% if not input_artifacts %}
                 <p id="no-input-artifacts">No input artifacts.</p>

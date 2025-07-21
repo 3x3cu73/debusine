@@ -8,17 +8,17 @@
 # contained in the LICENSE file.
 
 """Tests for artifacts templatetags."""
-
-from unittest import TestCase
-
 from debusine.db.models import Artifact
 from debusine.db.models.artifacts import (
     ARTIFACT_CATEGORY_ICON_NAMES,
     ARTIFACT_CATEGORY_SHORT_NAMES,
 )
+from debusine.test.django import TestCase
 from debusine.web.templatetags.artifacts import (
     artifact_category_label,
     artifact_icon_name,
+    artifact_link,
+    artifact_links,
 )
 
 
@@ -52,3 +52,32 @@ class ArtifactTagsTests(TestCase):
             self.assertEqual(artifact_icon_name(artifact), v)
         artifact = Artifact(category="debusine:test")
         self.assertEqual(artifact_icon_name(artifact), "file")
+
+    def test_artifact_link(self) -> None:
+        artifact, _ = self.playground.create_artifact()
+
+        self.assertEqual(
+            artifact_link(artifact.id),
+            f'<a href="{artifact.get_absolute_url()}">'
+            f'{artifact.get_label()}</a>',
+        )
+
+    def test_artifact_link_deleted(self) -> None:
+        artifact, _ = self.playground.create_artifact()
+        non_existing_id = artifact.id
+        artifact.delete()
+
+        self.assertEqual(
+            artifact_link(non_existing_id), f"{non_existing_id} (deleted)"
+        )
+
+    def test_artifact_links(self) -> None:
+        artifact, _ = self.playground.create_artifact()
+        artifact2, _ = self.playground.create_artifact()
+        artifact2.delete()
+        links = artifact_links([artifact.id, artifact2.id])
+
+        self.assertEqual(
+            links,
+            f"{artifact_link(artifact.id)}, " f"{artifact_link(artifact2.id)}",
+        )

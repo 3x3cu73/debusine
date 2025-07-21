@@ -15,11 +15,12 @@ from typing import Any, TypedDict, cast
 
 from unidiff import PatchSet
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import ArtifactRelation, FileInArtifact
 from debusine.tasks import DebDiff
 from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.files import FileWidget
+from debusine.web.views.work_request import WorkRequestPlugin
 
 
 class OperationEnum(StrEnum):
@@ -314,3 +315,41 @@ class DebDiffView(ArtifactPlugin):
                     for section in DebDiffSection
                 ),
             }
+
+
+class DebDiffViewWorkRequestPlugin(WorkRequestPlugin):
+    """View for DebDiff work request."""
+
+    task_type = TaskTypes.WORKER
+    task_name = "debdiff"
+
+    def do_get_description_data(self) -> dict[str, Any]:
+        """Return data used for the description."""
+        dynamic_data = self.task.dynamic_data
+        assert dynamic_data is not None
+
+        data: dict[str, Any] = {}
+
+        if (
+            source_artifacts := dynamic_data.input_source_artifacts_ids
+        ) is not None:
+            data["source_artifact_original_id"] = source_artifacts[0]
+            data["source_artifact_new_id"] = source_artifacts[1]
+
+        if (
+            binary_artifacts := dynamic_data.input_binary_artifacts_ids
+        ) is not None:
+            data["binary_artifacts_original_ids"] = binary_artifacts[0]
+            data["binary_artifacts_new_ids"] = binary_artifacts[1]
+
+        data["environment_id"] = dynamic_data.environment_id
+        data["extra_arguments"] = self.task.data.extra_flags
+
+        return data
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Return context_data."""
+        return {
+            "description_template": "web/_debdiff-description.html",
+            "description_data": self.do_get_description_data(),
+        }

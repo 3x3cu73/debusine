@@ -34,7 +34,7 @@ from debusine.db.models.work_requests import (
     WorkRequestQuerySet,
 )
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
-from debusine.tasks import TaskConfigError
+from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import OutputData
 from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
 from debusine.web.views import sidebar, ui_shortcuts
@@ -156,6 +156,17 @@ class WorkRequestDetailView(
             for log in workflow_data.manual_unblock.log
         ]
 
+    def get_default_description(self) -> str | None:
+        """Return default description for the Task."""
+        try:
+            Task = BaseTask.class_from_name(
+                TaskTypes(self.object.task_type), self.object.task_name
+            )
+        except ValueError:
+            return None
+
+        return Task.__doc__
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view's tab."""
         context = super().get_context_data(**kwargs)
@@ -163,6 +174,13 @@ class WorkRequestDetailView(
         plugin_view = WorkRequestPlugin.plugin_for(
             self.object.task_type, self.object.task_name
         )
+
+        context["description_template"] = (
+            "web/_work_request-generic-description.html"
+        )
+        context["description_data"] = {
+            "default_description": self.get_default_description()
+        }
 
         if plugin_view is not None:
             # Add specific specialized plugin information
@@ -331,6 +349,28 @@ class WorkRequestPlugin(abc.ABC):
     ) -> type["WorkRequestPlugin"] | None:
         """Return WorkRequestPlugin for task_name or None."""
         return cls._work_request_plugins.get((task_type, task_name))
+
+    @functools.cached_property
+    def task(self) -> BaseTask[Any, Any]:
+        """Return task for the work request self.work_request."""
+        task_cls = BaseTask.class_from_name(
+            TaskTypes(self.task_type), self.task_name
+        )
+        return task_cls(
+            task_data=self.work_request.used_task_data,
+            dynamic_task_data=self.work_request.dynamic_task_data,
+        )
+
+    def get_description_data(self) -> dict[str, Any]:
+        """Return data for the description or {} if dynamic_data is None."""
+        if self.task.dynamic_data is None:
+            return {}
+
+        return self.do_get_description_data()
+
+    def do_get_description_data(self) -> dict[str, Any]:
+        """Return data used for the description."""
+        return {}
 
     def get_context_data(self) -> dict[str, Any]:
         """Must be implemented by subclasses."""

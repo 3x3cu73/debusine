@@ -8,12 +8,14 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
+import copy
 import json
 import textwrap
 from collections.abc import Iterable
 from datetime import timedelta
 from itertools import zip_longest
 from typing import Any, ClassVar, Literal
+from unittest.mock import patch
 
 import lxml
 import yaml
@@ -50,8 +52,9 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockLog,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import Lintian
+from debusine.tasks import Lintian, Noop
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     NoopData,
@@ -63,7 +66,10 @@ from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.work_request import WorkRequestDetailView
+from debusine.web.views.work_request import (
+    WorkRequestDetailView,
+    WorkRequestPlugin,
+)
 
 
 class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
@@ -197,6 +203,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             Artifact.objects.filter(
                 pk__in=self.work_request.get_task().get_input_artifacts_ids()
             ).order_by("id"),
+        )
+        self.assertEqual(
+            tree.xpath("//p[@id='generic-description']")[0],
+            "Task implementing a Debian package build with sbuild.",
         )
         self.assertArtifacts(tree, "output-artifacts", [artifact])
 
@@ -770,6 +780,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             '</td>',
         )
         self.assertTextContentEqual(tbody.tr.td[3], "LGTM")
+
+        self.assertTextContentEqual(
+            tree.xpath("//p[@id='generic-description']")[0], "-"
+        )
 
         form = tree.xpath("//form[@id='manual-unblock-form']")[0]
         self.assertEqual(
@@ -1804,3 +1818,56 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[0].notes, "Not sure")
         self.assertIsNone(manual_unblock.log[0].action)
+
+
+class WorkRequestPluginTests(TestCase):
+    """Tests for WorkRequestPlugin."""
+
+    def setUp(self) -> None:
+        super().setUp()
+
+        # Copy it to unregister the temporary NoopPlugin
+        self._work_request_plugin_orig = copy.deepcopy(
+            WorkRequestPlugin._work_request_plugins
+        )
+
+        class NoopPlugin(WorkRequestPlugin):
+            """Noop plugin."""
+
+            task_type = TaskTypes.WORKER
+            task_name = "noop"
+
+        work_request = self.playground.create_work_request(task_name="noop")
+        self.plugin = NoopPlugin(work_request)
+
+    def tearDown(self) -> None:
+        # WorkRequestPlugins as before
+        WorkRequestPlugin._work_request_plugins = self._work_request_plugin_orig
+        super().tearDown()
+
+    def test_get_description_data(self) -> None:
+        """Return value from do_get_description_data() (dynamic_data is set)."""
+        self.plugin.task.dynamic_data = BaseDynamicTaskData()
+
+        with patch.object(
+            self.plugin, "do_get_description_data", return_value="X"
+        ) as mocked:
+            self.assertEqual(self.plugin.get_description_data(), "X")
+            mocked.assert_called_once()
+
+    def test_get_description_data_dynamic_data_is_none(self) -> None:
+        """Return empty dictionary (dynamic data is None)."""
+        self.plugin.task.dynamic_data = None
+
+        with patch.object(self.plugin, "do_get_description_data") as mocked:
+            result = self.plugin.get_description_data()
+            self.assertEqual(result, {})
+            mocked.assert_not_called()
+
+    def test_do_get_description_data(self) -> None:
+        """Default implementation do_get_description_data() return {}."""
+        self.assertEqual(self.plugin.do_get_description_data(), {})
+
+    def test_task(self) -> None:
+        """WorkRequestPlugin.task return the Task."""
+        self.assertIsInstance(self.plugin.task, Noop)
