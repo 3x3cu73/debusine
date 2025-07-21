@@ -30,6 +30,8 @@ from debusine.db.models import (
 )
 from debusine.tasks import DebDiff
 from debusine.test.django import TestCase
+from debusine.web.templatetags.artifacts import artifact_link
+from debusine.web.views.debdiff import DebDiffViewWorkRequestPlugin
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -613,4 +615,96 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
         )
         self.assertTextContentEqual(
             no_changes_reported, "DebDiff did not report any differences."
+        )
+
+
+class DebDiffViewWorkRequestPluginTests(TestCase):
+    """Tests for DebDiffViewWorkRequestPlugin."""
+
+    SAMPLE_TASK_DATA = {
+        "input": {"source_artifacts": [421, 123]},
+        "host_architecture": "amd64",
+        "environment": "debian/match:codename=bookworm",
+        "extra_flags": ["--dirs", "--nocontrol"],
+    }
+
+    def test_get_context_data_no_artifacts(self) -> None:
+        work_request = self.playground.create_work_request(
+            task_name="debdiff",
+            task_data=self.SAMPLE_TASK_DATA,
+            dynamic_task_data={"environment_id": 1},
+        )
+        plugin = DebDiffViewWorkRequestPlugin(work_request)
+
+        self.assertEqual(
+            plugin.get_context_data(),
+            {
+                "description_data": {
+                    "environment_id": 1,
+                    "extra_arguments": ["--dirs", "--nocontrol"],
+                },
+                "description_template": "web/_debdiff-description.html",
+            },
+        )
+
+    def test_get_context_data(self) -> None:
+        work_request = self.playground.create_work_request(
+            task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
+        )
+        work_request.dynamic_task_data = {
+            "environment_id": 1,
+            "input_source_artifacts_ids": [2, 3],
+            "input_binary_artifacts_ids": [[4, 5], [6, 7]],
+        }
+        work_request.save()
+
+        response = self.client.get(work_request.get_absolute_url())
+
+        # Check context
+        ctx = response.context
+
+        description_data, description_template = (
+            ctx["description_data"],
+            ctx["description_template"],
+        )
+
+        self.assertEqual(
+            description_data,
+            {
+                "binary_artifacts_new_ids": [6, 7],
+                "binary_artifacts_original_ids": [4, 5],
+                "environment_id": 1,
+                "extra_arguments": ["--dirs", "--nocontrol"],
+                "source_artifact_new_id": 3,
+                "source_artifact_original_id": 2,
+            },
+        )
+
+        self.assertEqual(description_template, "web/_debdiff-description.html")
+
+        tree = self.assertResponseHTML(response)
+
+        source_artifacts = self.assertHasElement(
+            tree, "//p[@id='description-source_artifacts']"
+        )
+        self.assertTextContentEqual(
+            source_artifacts,
+            f"Compare source packages {artifact_link(2)} and "
+            f"{artifact_link(3)} with debdiff",
+        )
+
+        self.assertFalse(tree.xpath("//p[@id='description-binary_artifacts']"))
+
+        environment = self.assertHasElement(
+            tree, "//li[@id='description-executed_in_environment']"
+        )
+        self.assertTextContentEqual(
+            environment, f"Executed in environment {artifact_link(1)}"
+        )
+
+        extra_arguments = self.assertHasElement(
+            tree, "//li[@id='description-extra_arguments']"
+        )
+        self.assertTextContentEqual(
+            extra_arguments, "Extra arguments: --dirs --nocontrol"
         )
