@@ -45,10 +45,11 @@ This builds on the existing :workflow:`sbuild` workflow.
     environment to build on, e.g. ``buildd``
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
-    ``enable_reverse_dependencies_autopkgtest`` is True): the
-    :collection:`debian:suite` collection to search for
-    reverse-dependencies; once we have a good way to look up the primary
-    suite for a vendor and codename, this could default to doing so
+    ``enable_reverse_dependencies_autopkgtest`` or ``enable_debdiff`` is True):
+    the :collection:`debian:suite` collection to search for
+    reverse-dependencies or debdiff original packages. Once we have a good way
+    to look up the primary suite for a vendor and codename, this could default
+    to doing so
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
