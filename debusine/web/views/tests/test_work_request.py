@@ -195,7 +195,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[6].content, self.work_request.worker.name)
         self.assertEqual(sidebar[7].content, "0\xa0minutes")
         self.assertEqual(sidebar[8].content, "1\xa0minute")
-        self.assertEqual(sidebar[9].content, "never")
+        self.assertEqual(sidebar[9].content, "Never")
 
         self.assertArtifacts(
             tree,
