@@ -129,7 +129,7 @@
                 <div id="requires-signature" class="card mb-2">
                     <div class="card-header">Waiting for signature</div>
                     <div class="card-body">
-                        Run <code>debusine provide-signature {{ work_request.id }}</code> to sign this request.
+                        Run <code>debusine --server {{ DEBUSINE_FQDN }}/{{ scope }} provide-signature {{ work_request.id }}</code> to sign this request.
                         <form method="post" action="{{ work_request.get_absolute_url_abort }}">
                             {% csrf_token %}
                             If you do not want to sign it, you can

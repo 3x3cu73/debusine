@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 import lxml
 import yaml
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
@@ -821,7 +822,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(
             requires_signature.div[1],
             f'<div class="card-body">'
-            f'Run <code>debusine provide-signature {work_request.id}</code> '
+            f'Run <code>debusine --server '
+            f'{settings.DEBUSINE_FQDN}/{work_request.workspace.scope.name} '
+            f'provide-signature {work_request.id}</code> '
             f'to sign this request. '
             f'<form method="post"'
             f' action="{work_request.get_absolute_url_abort()}">'
