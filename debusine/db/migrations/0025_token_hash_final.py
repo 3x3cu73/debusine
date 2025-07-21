@@ -5,7 +5,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [("db", "0024_token_hash_data")]
-    replaces = [("db", "0023_token_hash")]
 
     operations = [
         migrations.AlterField(

@@ -10,7 +10,6 @@ class Migration(migrations.Migration):
             "0022_collectionitem_db_collectionitem_unique_debian_environment",
         ),
     ]
-    replaces = [("db", "0023_token_hash")]
 
     operations = [
         migrations.AddField(

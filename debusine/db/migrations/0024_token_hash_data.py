@@ -33,7 +33,6 @@ def revert_hash(
 class Migration(migrations.Migration):
 
     dependencies = [("db", "0023_token_hash_initial")]
-    replaces = [("db", "0023_token_hash")]
 
     operations = [
         migrations.RunPython(update_hash, revert_hash),
