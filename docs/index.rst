@@ -48,6 +48,7 @@ If you are new to Debusine, you will want to read
    explanation/workflow-orchestration
    explanation/signing-service
    explanation/package-repositories
+   explanation/talks
 
 .. todo::
 
