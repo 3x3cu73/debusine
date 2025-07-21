@@ -53,8 +53,10 @@
     {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
     {% else %}
-        <a class="btn btn-primary"
-           href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">Browse collection</a>
+        <p>
+            <a class="btn btn-primary"
+               href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">Browse collection</a>
+        </p>
     {% endif %}
     {% if collections %}
         <h3>Collections</h3>
@@ -116,10 +118,10 @@
             <tbody>
                 {% for i in bare %}
                     <tr>
-                        <th>
+                        <td>
                             <a href="{{ i.get_absolute_url }}">{{ i.name }}</a>
-                        </th>
-                        <th>{{ i.category }}</th>
+                        </td>
+                        <td>{{ i.category }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
