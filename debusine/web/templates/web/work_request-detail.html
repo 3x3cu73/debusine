@@ -80,18 +80,19 @@
             {% if work_request.is_workflow or work_request.is_part_of_workflow %}
                 <h2>Workflow information</h2>
                 <ul>
-                    {% with work_request_root=work_request.get_workflow_root %}
-                        {% if work_request_root != work_request %}
-                            <li>
-                                Root: <a href="{{ work_request_root.get_absolute_url }}">{{ work_request_root.workflow_display_name }}</a>
+                    {% for workflow in workflow_parents %}
+                        {% if workflow.is_workflow_root %}
+                            <li class="workflow-ancestor">
+                                <span title="Root workflow">⬆️</span>
+                                {% include "web/_work_request-workflow.html" with work_request=workflow only %}
+                            </li>
+                        {% else %}
+                            <li class="workflow-ancestor">
+                                <span title="Ancestor workflow">⬆️</span>
+                                {% include "web/_work_request-workflow.html" with work_request=workflow only %}
                             </li>
                         {% endif %}
-                    {% endwith %}
-                    {% if work_request.parent %}
-                        <li>
-                            Parent: <a href="{{ work_request.parent.get_absolute_url }}">{{ work_request.parent.workflow_display_name }}</a>
-                        </li>
-                    {% endif %}
+                    {% endfor %}
                     {% if work_request_ui.workflow_children|lookup:work_request.id %}
                         <li>{% include "web/_work_request-descendants.html" %}</li>
                     {% endif %}
