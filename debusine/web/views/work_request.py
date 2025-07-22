@@ -264,6 +264,14 @@ class WorkRequestDetailView(
             prefix="reverse_dependencies",
         ).get_paginator(per_page=10)
 
+        workflow_parents = []
+        parent = self.object.parent
+        while parent is not None:
+            workflow_parents.append(parent)
+            parent = parent.parent
+
+        context["workflow_parents"] = reversed(workflow_parents)
+
         return context
 
     @staticmethod

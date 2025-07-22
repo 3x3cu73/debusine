@@ -92,3 +92,7 @@ button.btn-link.in-running-text
     width: 1%;
     white-space: nowrap; /* Prevent wrapping */
 }
+
+.workflow-ancestor {
+    opacity: 0.6;
+}

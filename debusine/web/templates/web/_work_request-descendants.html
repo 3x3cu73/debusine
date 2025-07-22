@@ -1,6 +1,6 @@
 {% load debusine %}
 <details open>
-    <summary>{% include "web/_work_request-workflow-child.html" %}</summary>
+    <summary>{% include "web/_work_request-workflow.html" %}</summary>
     <ul>
         {# TODO: This should be batched. #}
         {% for child in work_request_ui.workflow_children|lookup:work_request.id %}
@@ -8,7 +8,7 @@
                 {% if work_request_ui.workflow_children|lookup:child.id %}
                     {% include "web/_work_request-descendants.html" with work_request=child %}
                 {% else %}
-                    {% include "web/_work_request-workflow-child.html" with work_request=child %}
+                    {% include "web/_work_request-workflow.html" with work_request=child %}
                 {% endif %}
             </li>
         {% endfor %}

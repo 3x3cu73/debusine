@@ -721,8 +721,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 f"""
                 <h2>Workflow information</h2>
                 <ul>
-                    <li>Root: {root_link}</li>
-                    <li>Parent: {root_link}</li>
+                    <li class="workflow-ancestor">
+                        <span title="Root workflow">⬆️</span>
+                        {root_link} ({pending})
+                    </li>
                     <li>
                         <details open>
                             <summary>{child_link} ({pending})</summary>
