@@ -2,6 +2,9 @@
 
 set -e
 
+# shellcheck source=/dev/null
+. /usr/share/debconf/confmodule
+
 # shellcheck disable=SC2034
 case "$1" in
 	configure)
@@ -33,8 +36,6 @@ case "$1" in
 		chown "$user:$group" "$secret_key_file"
 	fi
 
-	# shellcheck source=/dev/null
-	. /usr/share/debconf/confmodule
 	# shellcheck source=/dev/null
 	. /usr/share/dbconfig-common/dpkg/postinst.pgsql
 
