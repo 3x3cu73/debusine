@@ -23,7 +23,11 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    RuntimeStatistics,
+)
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
@@ -48,7 +52,10 @@ from debusine.db.models.workspaces import (
     is_valid_workspace_name,
 )
 from debusine.db.playground import scenarios
-from debusine.tasks.models import OutputData
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    OutputData,
+)
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -1775,3 +1782,63 @@ class WorkspaceDeleteTests(TestCase):
         self.assertFalse(
             Workspace.objects.filter(pk=experiment_workspace.pk).exists()
         )
+
+    def test_delete_cross_workspace_collection_items(self) -> None:
+        """Delete collection items referring to the workspace to be deleted."""
+        base_workspace = self.playground.create_workspace(
+            name="base", public=True
+        )
+        base_package_build_logs, _ = Collection.objects.get_or_create_singleton(
+            CollectionCategory.PACKAGE_BUILD_LOGS, base_workspace
+        )
+        experiment_workspace = self.playground.create_workspace(
+            name="experiment", public=True
+        )
+        experiment_workspace.set_inheritance([base_workspace])
+
+        workflow = self.playground.create_workflow(
+            task_name="noop", workspace=experiment_workspace
+        )
+        wr = workflow.create_child("noop", status=WorkRequest.Statuses.PENDING)
+        wr.add_event_reaction(
+            "on_success",
+            ActionUpdateCollectionWithArtifacts(
+                collection=base_package_build_logs.id,
+                variables={
+                    "work_request_id": wr.id,
+                    "vendor": "debian",
+                    "codename": "sid",
+                    "architecture": "all",
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1.0",
+                },
+                artifact_filters={
+                    "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                },
+            ),
+        )
+        wr.assign_worker(self.playground.create_worker())
+        self.assertTrue(wr.mark_running())
+        self.playground.create_artifact(
+            category=ArtifactCategory.PACKAGE_BUILD_LOG,
+            workspace=experiment_workspace,
+            work_request=wr,
+        )
+        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+        self.assertEqual(base_package_build_logs.child_items.count(), 1)
+        self.assertEqual(
+            base_package_build_logs.child_items.active().count(), 1
+        )
+        item = base_package_build_logs.child_items.get()
+        self.assertEqual(item.parent_collection.workspace, base_workspace)
+        assert item.artifact is not None
+        self.assertEqual(item.artifact.workspace, experiment_workspace)
+
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=experiment_workspace.pk)
+        )
+        operation.perform_deletions()
+        self.assertFalse(
+            Workspace.objects.filter(pk=experiment_workspace.pk).exists()
+        )
+        self.assertEqual(base_package_build_logs.child_items.count(), 0)

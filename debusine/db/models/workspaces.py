@@ -382,7 +382,9 @@ class DeleteWorkspaces:
             workspace__in=workspaces
         )
         self.collection_items = dmodels.CollectionItem.objects.filter(
-            parent_collection__workspace__in=workspaces
+            Q(parent_collection__workspace__in=workspaces)
+            | Q(artifact__workspace__in=workspaces)
+            | Q(collection__workspace__in=workspaces)
         )
         self.collections = dmodels.Collection.objects.filter(
             workspace__in=workspaces
