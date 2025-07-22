@@ -141,7 +141,9 @@ class BootstrapMixin:
 
         if isinstance(field, ChoiceField):
             bootstrap_class = "form-select"
-        elif isinstance(field, (CharField, FileField, DateTimeField)):
+        elif isinstance(
+            field, (CharField, DateTimeField, DaysField, FileField)
+        ):
             bootstrap_class = "form-control"
         elif isinstance(field, BooleanField):
             bootstrap_class = "form-check-input"
