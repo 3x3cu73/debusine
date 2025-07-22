@@ -85,7 +85,7 @@
             {% if file_count == 1 %}
                 {% widget file %}
             {% elif file_count > 1 %}
-                <table id="file-list" class="table table-sm table-hover">
+                <table id="file-list" class="table table-sm table-hover table-striped">
                     <thead>
                         <tr>
                             <th>Name</th>
@@ -126,7 +126,7 @@
              aria-labelledby="nav-metadata-tab"
              tabindex="0">
             <div class="col-9">
-                <table class="table table-hover" id="metadata-table">
+                <table class="table table-hover table-striped" id="metadata-table">
                     <colgroup>
                         <col style="width: 1%">
                         <col>
@@ -186,7 +186,7 @@
              aria-labelledby="nav-relations-tab"
              tabindex="0">
             {% if relation_count > 0 %}
-                <table id="relation-list" class="table table-sm table-hover">
+                <table id="relation-list" class="table table-sm table-hover table-striped">
                     <thead>
                         <tr>
                             <th>Relation</th>
@@ -232,7 +232,7 @@
                 {% with work_request=artifact.created_by_work_request %}
                     <h2>Work request</h2>
                     <div class="col-9">
-                        <table class="table table-hover" id="work_request-table">
+                        <table class="table table-hover table-striped" id="work_request-table">
                             <colgroup>
                                 <col style="width: 1%">
                                 <col>
@@ -289,7 +289,7 @@
                 {% if workflow %}
                     <h2>Root workflow</h2>
                     <div class="col-9">
-                        <table class="table table-hover" id="workflow-table">
+                        <table class="table table-hover table-striped" id="workflow-table">
                             <tr>
                                 <th class="text-nowrap">
                                     <span class="bi bi-hammer"></span> Workflow
