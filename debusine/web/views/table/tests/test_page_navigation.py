@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the the page navigation widget."""
+"""Tests for thepage navigation widget."""
 
 
 import lxml

@@ -211,7 +211,7 @@ class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
 
 class YamlMixin:
     """
-    Mixin that that handles fields and validate/convert from YAML to a dict.
+    Mixin that handles fields and validate/convert from YAML to a dict.
 
     Usage:
     In the class inheriting from YamlMixin:
