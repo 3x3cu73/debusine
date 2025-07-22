@@ -3,7 +3,7 @@
 {% block content %}
     <h1>{{ title }}</h1>
     <h2>Details</h2>
-    <table class="table table-hover" id="workspace-details">
+    <table class="table table-hover table-striped" id="workspace-details">
         <tbody>
             <tr id="workspace-details-public">
                 <th>Public</th>
@@ -39,7 +39,7 @@
         white-space: nowrap; /* Prevent wrapping */
     }
             </style>
-            <table class="table table-hover" id="workflow-templates-list">
+            <table class="table table-hover table-striped" id="workflow-templates-list">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -83,7 +83,7 @@
         </div>
         {% if collection_stats %}
             <h2>Collections</h2>
-            <table class="table table-hover">
+            <table class="table table-hover table-striped">
                 <thead>
                     <tr>
                         <th>Category</th>
