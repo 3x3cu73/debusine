@@ -283,9 +283,9 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
             el.td[0], worker.registered_at, anywhere=True
         )
         el = self.assertHasElement(tree, "//tr[@id='row-connected_at']")
-        self.assertTextContentEqual(el.td[0], "never")
+        self.assertTextContentEqual(el.td[0], "Never")
         el = self.assertHasElement(tree, "//tr[@id='row-instance_created_at']")
-        self.assertTextContentEqual(el.td[0], "never")
+        self.assertTextContentEqual(el.td[0], "Never")
         el = self.assertHasElement(tree, "//tr[@id='row-concurrency']")
         self.assertTextContentEqual(el.td[0], str(worker.concurrency))
 

@@ -198,7 +198,7 @@ def create_expire_at(at: datetime | None) -> SidebarItem:
             **kwargs,
         )
     else:
-        return SidebarElement(value="never", **kwargs)
+        return SidebarElement(value="Never", **kwargs)
 
 
 def create_work_request_status(work_request: WorkRequest) -> SidebarItem:
