@@ -170,7 +170,7 @@
             {% if work_request_output_data %}
                 {% include "web/_dict_to_ul.html" with dict=work_request_output_data only %}
             {% else %}
-                <p>No output data.</p>
+                <p id="output-no-output-data">No output data.</p>
             {% endif %}
         </div>
         <div class="tab-pane fade"
@@ -232,7 +232,11 @@
             <h2>Event reactions</h2>
             {% include "web/_card.html" with id="card-event_reactions" data=work_request_event_reactions_json only %}
             <h2>Output data</h2>
-            {% include "web/_card.html" with id="card-output_data" data=work_request_output_data_json only %}
+            {% if work_request_output_data %}
+                {% include "web/_card.html" with id="card-output_data" data=work_request_output_data_json only %}
+            {% else %}
+                <p id="internals-no-output-data">No output data.</p>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

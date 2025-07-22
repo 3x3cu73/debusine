@@ -481,6 +481,16 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//ul[@id='errors']"))
         self.assertNotContains(response, "<h2>Errors</h2>")
 
+        output_no_output_data = self.assertHasElement(
+            tree, "//p[@id='internals-no-output-data']"
+        )
+        self.assertTextContentEqual(output_no_output_data, "No output data.")
+
+        internals_no_output_data = self.assertHasElement(
+            tree, "//p[@id='internals-no-output-data']"
+        )
+        self.assertTextContentEqual(internals_no_output_data, "No output data.")
+
     def test_get_work_request_output_data_errors(self) -> None:
         """If the work request has output data errors, they are shown."""
         self.work_request.result = WorkRequest.Results.ERROR
