@@ -274,22 +274,12 @@ class DebianSuiteManager(CollectionManagerInterface):
             name = "index:{path}".format(**data)
 
         if replace:
-            try:
-                old_artifact = (
-                    CollectionItem.objects.active()
-                    .filter(
-                        parent_collection=self.collection,
-                        child_type=CollectionItem.Types.ARTIFACT,
-                        name=name,
-                    )
-                    .latest("created_at")
-                    .artifact
-                )
-            except CollectionItem.DoesNotExist:
-                pass
-            else:
-                assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+            self.remove_items_by_name(
+                name=name,
+                child_types=[CollectionItem.Types.ARTIFACT],
+                user=user,
+                workflow=workflow,
+            )
 
         try:
             item = CollectionItem.objects.create_from_artifact(
@@ -313,32 +303,32 @@ class DebianSuiteManager(CollectionManagerInterface):
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
-    def do_remove_artifact(
+    def do_remove_item(
         self,
-        artifact: Artifact,
+        item: CollectionItem,
         *,
         user: User | None = None,
         workflow: WorkRequest | None = None,
     ) -> None:
-        """Remove the artifact from the collection."""
-        items = (
-            CollectionItem.objects.active()
-            .select_for_update()
-            .filter(artifact=artifact, parent_collection=self.collection)
-        )
-        item_ids = {item.id for item in items.only("id")}
-        items.update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
-        if artifact.category in {
-            ArtifactCategory.SOURCE_PACKAGE,
-            ArtifactCategory.BINARY_PACKAGE,
-        } and self.collection.data.get("may_reuse_versions", False):
+        """Remove an item from the collection."""
+        item.removed_by_user = user
+        item.removed_by_workflow = workflow
+        item.removed_at = timezone.now()
+        item.save()
+        if (
+            item.artifact is not None
+            and (
+                item.artifact.category
+                in {
+                    ArtifactCategory.SOURCE_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGE,
+                }
+            )
+            and self.collection.data.get("may_reuse_versions", False)
+        ):
             # This deletes both suite and archive constraints.
             CollectionItemMatchConstraint.objects.filter(
-                collection_item_id__in=item_ids, constraint_name="pool-file"
+                collection_item_id=item.id, constraint_name="pool-file"
             ).delete()
 
     def do_lookup(self, query: str) -> CollectionItem | None:

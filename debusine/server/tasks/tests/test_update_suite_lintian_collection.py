@@ -101,8 +101,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             self.create_source_package_item(self.base_manager, package, "1.0")
             for package in ("a", "b", "c")
         ]
-        assert collection_items[2].artifact is not None
-        self.base_manager.remove_artifact(collection_items[2].artifact)
+        self.base_manager.remove_item(collection_items[2])
         other_collection = Collection.objects.create(
             name="trixie",
             category=CollectionCategory.SUITE,
@@ -130,8 +129,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
             for source_package_item in source_package_items[:3]
         ]
-        assert lintian_items[2].artifact is not None
-        self.derived_manager.remove_artifact(lintian_items[2].artifact)
+        self.derived_manager.remove_item(lintian_items[2])
         other_collection = Collection.objects.create(
             name="trixie",
             category=CollectionCategory.SUITE_LINTIAN,
@@ -211,8 +209,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
 
         for source_package_item in source_package_items[1:]:
-            assert source_package_item.artifact is not None
-            self.base_manager.remove_artifact(source_package_item.artifact)
+            self.base_manager.remove_item(source_package_item)
         new_source_package_items = [
             self.create_source_package_item(self.base_manager, package, "1.0")
             for package in ("c", "d")
@@ -521,8 +518,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
 
         for source_package_item in source_package_items[1:]:
-            assert source_package_item.artifact is not None
-            self.base_manager.remove_artifact(source_package_item.artifact)
+            self.base_manager.remove_item(source_package_item)
         new_source_package_items = [
             self.create_source_package_item(self.base_manager, package, "1.0")
             for package in ("c", "d")

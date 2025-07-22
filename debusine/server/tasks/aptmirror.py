@@ -62,7 +62,7 @@ class PlanAdd(Generic[T]):
 class PlanReplace(PlanAdd[T]):
     """A plan for replacing a single item in a collection."""
 
-    artifact: Artifact
+    item: CollectionItem
 
 
 @dataclass
@@ -71,7 +71,7 @@ class Plan(Generic[T]):
 
     add: list[PlanAdd[T]] = field(default_factory=list)
     replace: list[PlanReplace[T]] = field(default_factory=list)
-    remove: list[Artifact] = field(default_factory=list)
+    remove: list[CollectionItem] = field(default_factory=list)
 
 
 class InconsistentMirrorError(Exception):
@@ -260,7 +260,7 @@ class APTMirror(
                 indexes.setdefault(name, (source, component))
 
         # Source packages from the local collection
-        items: dict[str, tuple[Artifact, dict[str, str]]] = {}
+        items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
             CollectionItem.objects.active()
             .filter(
@@ -274,7 +274,7 @@ class APTMirror(
             artifact = item.artifact
             assert artifact is not None
             items[item.name] = (
-                artifact,
+                item,
                 {
                     file_in_artifact.path: file_in_artifact.file.sha256.hex()
                     for file_in_artifact in artifact.fileinartifact_set.all()
@@ -289,14 +289,14 @@ class APTMirror(
                 for checksum in source["Checksums-Sha256"]
             }
             if name in items:
-                artifact, item_checksums = items[name]
+                item, item_checksums = items[name]
                 if index_checksums != item_checksums:
                     plan.replace.append(
                         PlanReplace[Sources](
                             name=name,
                             contents=source,
                             component=component,
-                            artifact=artifact,
+                            item=item,
                         )
                     )
             else:
@@ -307,8 +307,8 @@ class APTMirror(
                 )
 
         for name in sorted(items.keys() - indexes.keys()):
-            artifact, _ = items[name]
-            plan.remove.append(artifact)
+            item, _ = items[name]
+            plan.remove.append(item)
 
         return plan
 
@@ -376,7 +376,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection_manager.remove_artifact(replace.artifact)
+                self.collection_manager.remove_item(replace.item)
                 self.add_source(
                     temp_path,
                     name=replace.name,
@@ -386,7 +386,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection_manager.remove_artifact(remove)
+                self.collection_manager.remove_item(remove)
 
     def add_binary(
         self,
@@ -479,7 +479,7 @@ class APTMirror(
                 indexes[name] = (binary, component)
 
         # Binary packages from the local collection
-        items: dict[str, tuple[Artifact, dict[str, str]]] = {}
+        items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
             CollectionItem.objects.active()
             .filter(
@@ -493,7 +493,7 @@ class APTMirror(
             artifact = item.artifact
             assert artifact is not None
             items[item.name] = (
-                artifact,
+                item,
                 {
                     file_in_artifact.path: file_in_artifact.file.sha256.hex()
                     for file_in_artifact in artifact.fileinartifact_set.all()
@@ -507,14 +507,14 @@ class APTMirror(
                 PurePath(binary["Filename"]).name: binary["SHA256"]
             }
             if name in items:
-                artifact, item_checksums = items[name]
+                item, item_checksums = items[name]
                 if index_checksums != item_checksums:
                     plan.replace.append(
                         PlanReplace[Packages](
                             name=name,
                             contents=binary,
                             component=component,
-                            artifact=artifact,
+                            item=item,
                         )
                     )
             else:
@@ -525,8 +525,8 @@ class APTMirror(
                 )
 
         for name in sorted(items.keys() - indexes.keys()):
-            artifact, _ = items[name]
-            plan.remove.append(artifact)
+            item, _ = items[name]
+            plan.remove.append(item)
 
         return plan
 
@@ -549,7 +549,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection_manager.remove_artifact(replace.artifact)
+                self.collection_manager.remove_item(replace.item)
                 self.add_binary(
                     temp_path,
                     name=replace.name,
@@ -559,7 +559,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection_manager.remove_artifact(remove)
+                self.collection_manager.remove_item(remove)
 
     @contextmanager
     def apt_config(self, temp_path: Path) -> Generator[None, None, None]:
@@ -621,7 +621,7 @@ class APTMirror(
                 )
 
         # Repository index files from the local collection
-        items: dict[str, tuple[Artifact, dict[str, str]]] = {}
+        items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
             CollectionItem.objects.active()
             .filter(
@@ -635,7 +635,7 @@ class APTMirror(
             artifact = item.artifact
             assert artifact is not None
             items[item.name] = (
-                artifact,
+                item,
                 {
                     file_in_artifact.path: file_in_artifact.file.sha256.hex()
                     for file_in_artifact in artifact.fileinartifact_set.all()
@@ -653,14 +653,14 @@ class APTMirror(
                 )
             }
             if name in items:
-                artifact, item_checksums = items[name]
+                item, item_checksums = items[name]
                 if index_checksums != item_checksums:
                     plan.replace.append(
                         PlanReplace[Deb822](
                             name=rel_path,
                             contents=paragraph,
                             component=component,
-                            artifact=artifact,
+                            item=item,
                         )
                     )
             else:
@@ -671,8 +671,8 @@ class APTMirror(
                 )
 
         for name in sorted(items.keys() - indexes.keys()):
-            artifact, _ = items[name]
-            plan.remove.append(artifact)
+            item, _ = items[name]
+            plan.remove.append(item)
 
         return plan
 
@@ -703,11 +703,11 @@ class APTMirror(
                 self.add_index(name=add.name, paragraph=add.contents)
 
             for replace in plan.replace:
-                self.collection_manager.remove_artifact(replace.artifact)
+                self.collection_manager.remove_item(replace.item)
                 self.add_index(name=replace.name, paragraph=replace.contents)
 
             for remove in plan.remove:
-                self.collection_manager.remove_artifact(remove)
+                self.collection_manager.remove_item(remove)
 
     def _execute(self) -> bool:
         """Execute the task."""

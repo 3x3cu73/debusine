@@ -276,34 +276,6 @@ class DebianQAResultsManagerTests(TestCase):
             items[3:],
         )
 
-    def test_remove_bare_data(self) -> None:
-        """``remove_bare_data`` removes the item."""
-        work_request = self.playground.create_work_request(
-            task_name="piuparts", result=WorkRequest.Results.SUCCESS
-        )
-        data = {
-            "package": "hello",
-            "version": "1.0-1",
-            "architecture": "amd64",
-            "timestamp": int(timezone.now().timestamp()),
-            "work_request_id": work_request.id,
-        }
-        item = self.manager.add_bare_data(
-            BareDataCategory.QA_RESULT,
-            user=self.scenario.user,
-            workflow=self.workflow,
-            data=data,
-        )
-
-        self.manager.remove_bare_data(
-            item.name, user=self.scenario.user, workflow=self.workflow
-        )
-
-        item.refresh_from_db()
-        self.assertEqual(item.removed_by_user, self.scenario.user)
-        self.assertEqual(item.removed_by_workflow, self.workflow)
-        self.assertIsNotNone(item.removed_at)
-
     def test_add_artifact_no_variables(self) -> None:
         """``add_artifact`` requires variables."""
         artifact, _ = self.playground.create_artifact(
@@ -643,8 +615,35 @@ class DebianQAResultsManagerTests(TestCase):
             items[3:],
         )
 
-    def test_remove_artifact(self) -> None:
-        """``remove_artifact`` removes the item."""
+    def test_remove_item_bare_data(self) -> None:
+        """``remove_item`` removes a bare data item."""
+        work_request = self.playground.create_work_request(
+            task_name="piuparts", result=WorkRequest.Results.SUCCESS
+        )
+        data = {
+            "package": "hello",
+            "version": "1.0-1",
+            "architecture": "amd64",
+            "timestamp": int(timezone.now().timestamp()),
+            "work_request_id": work_request.id,
+        }
+        item = self.manager.add_bare_data(
+            BareDataCategory.QA_RESULT,
+            user=self.scenario.user,
+            workflow=self.workflow,
+            data=data,
+        )
+
+        self.manager.remove_item(
+            item, user=self.scenario.user, workflow=self.workflow
+        )
+
+        self.assertEqual(item.removed_by_user, self.scenario.user)
+        self.assertEqual(item.removed_by_workflow, self.workflow)
+        self.assertIsNotNone(item.removed_at)
+
+    def test_remove_item_artifact(self) -> None:
+        """``remove_item`` removes an artifact item."""
         work_request = self.playground.create_work_request(
             task_name="autopkgtest"
         )
@@ -666,11 +665,10 @@ class DebianQAResultsManagerTests(TestCase):
             replace=True,
         )
 
-        self.manager.remove_artifact(
-            artifact, user=self.scenario.user, workflow=self.workflow
+        self.manager.remove_item(
+            item, user=self.scenario.user, workflow=self.workflow
         )
 
-        item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.scenario.user)
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)

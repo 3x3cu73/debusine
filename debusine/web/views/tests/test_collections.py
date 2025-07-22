@@ -351,7 +351,7 @@ class CollectionSearchViewTests(CollectionViewsTestsBase):
             component="main",
             section="devel",
         )
-        manager.remove_artifact(source, user=cls.scenario.user)
+        manager.remove_item(cls.items["libold0"], user=cls.scenario.user)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""

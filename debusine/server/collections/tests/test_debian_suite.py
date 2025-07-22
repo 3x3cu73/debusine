@@ -756,8 +756,8 @@ class DebianSuiteManagerTests(TestCase):
                 section="devel",
             )
 
-    def test_do_remove_artifact(self) -> None:
-        """`do_remove_artifact` removes the artifact."""
+    def test_do_remove_item_artifact(self) -> None:
+        """`do_remove_item` removes an artifact item."""
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
@@ -774,7 +774,7 @@ class DebianSuiteManagerTests(TestCase):
             component="main",
             section="devel",
         )
-        self.manager.remove_artifact(source_package_artifact, user=self.user)
+        self.manager.remove_item(collection_item, user=self.user)
 
         collection_item.refresh_from_db()
 
@@ -804,7 +804,7 @@ class DebianSuiteManagerTests(TestCase):
             ],
         )
 
-    def test_do_remove_artifact_reuse_versions(self) -> None:
+    def test_do_remove_item_artifact_reuse_versions(self) -> None:
         """If `may_reuse_versions=True`, versions may be reused."""
         self.collection.data["may_reuse_versions"] = True
         source_package_artifact = self.create_source_package(
@@ -817,7 +817,7 @@ class DebianSuiteManagerTests(TestCase):
             component="main",
             section="devel",
         )
-        self.manager.remove_artifact(source_package_artifact, user=self.user)
+        self.manager.remove_item(collection_item, user=self.user)
 
         collection_item.refresh_from_db()
 
@@ -873,7 +873,7 @@ class DebianSuiteManagerTests(TestCase):
                 section="devel",
             )
         )
-        self.manager.remove_artifact(source_package_artifact, user=self.user)
+        self.manager.remove_item(items[-1], user=self.user)
 
         # CollectionItem of type BARE should not exist in this collection
         # (the manager does not allow adding it).  Add one to ensure that it
@@ -940,7 +940,7 @@ class DebianSuiteManagerTests(TestCase):
                 priority="optional",
             )
         )
-        self.manager.remove_artifact(binary_package_artifact, user=self.user)
+        self.manager.remove_item(items[-1], user=self.user)
 
         # CollectionItem of type BARE should not exist in this collection
         # (the manager does not allow adding it).  Add one to ensure that it

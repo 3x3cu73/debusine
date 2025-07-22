@@ -632,13 +632,15 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("pkg1", "1.0"), ("pkg1", "1.1"))
         ]
-        for source_package_artifact in source_package_artifacts:
+        items = [
             manager.add_source_package(
                 source_package_artifact,
                 user=work_request.created_by,
                 component="main",
                 section="devel",
             )
+            for source_package_artifact in source_package_artifacts
+        ]
 
         sources_path = temp_path / "Sources"
         with open(sources_path, "w") as sources:
@@ -697,7 +699,7 @@ class APTMirrorTests(TestCase):
         self.assertEqual(plan.replace[0].name, "pkg1_1.0")
         self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
         self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].artifact, source_package_artifacts[0])
+        self.assertEqual(plan.replace[0].item, items[0])
         self.assertEqual(plan.remove, [])
 
     def test_plan_sources_remove(self) -> None:
@@ -717,13 +719,15 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
         ]
-        for source_package_artifact in source_package_artifacts:
+        items = [
             manager.add_source_package(
                 source_package_artifact,
                 user=work_request.created_by,
                 component="main",
                 section="devel",
             )
+            for source_package_artifact in source_package_artifacts
+        ]
 
         (sources_path := temp_path / "Sources").touch()
 
@@ -742,7 +746,7 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path, "Sources")
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
-        self.assertEqual(plan.remove, source_package_artifacts)
+        self.assertEqual(plan.remove, items)
 
     def test_plan_sources_inconsistent(self) -> None:
         """`plan_sources` fails with the same source in multiple components."""
@@ -862,13 +866,15 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("to-replace", "1.0"), ("to-remove", "1.0"))
         ]
-        for source_package_artifact in source_package_artifacts:
+        items = [
             manager.add_source_package(
                 source_package_artifact,
                 user=work_request.created_by,
                 component="main",
                 section="devel",
             )
+            for source_package_artifact in source_package_artifacts
+        ]
 
         to_add_entry = self.write_sample_source_package(
             temp_path, "to-add", "1.0"
@@ -895,10 +901,10 @@ class APTMirrorTests(TestCase):
                     name="to-replace",
                     contents=to_replace_entry,
                     component="main",
-                    artifact=source_package_artifacts[0],
+                    item=items[0],
                 )
             ],
-            remove=[source_package_artifacts[1]],
+            remove=[items[1]],
         )
 
         work_request.set_current()
@@ -1041,7 +1047,7 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("pkg1", "1.0"), ("pkg1", "1.1"))
         ]
-        for binary_package_artifact in binary_package_artifacts:
+        items = [
             manager.add_binary_package(
                 binary_package_artifact,
                 user=work_request.created_by,
@@ -1049,6 +1055,8 @@ class APTMirrorTests(TestCase):
                 section="devel",
                 priority="optional",
             )
+            for binary_package_artifact in binary_package_artifacts
+        ]
 
         packages_path = temp_path / "Packages"
         with open(packages_path, "w") as packages:
@@ -1096,7 +1104,7 @@ class APTMirrorTests(TestCase):
         self.assertEqual(plan.replace[0].name, "pkg1_1.0_amd64")
         self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
         self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].artifact, binary_package_artifacts[0])
+        self.assertEqual(plan.replace[0].item, items[0])
         self.assertEqual(plan.remove, [])
 
     def test_plan_binaries_remove(self) -> None:
@@ -1119,7 +1127,7 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
         ]
-        for binary_package_artifact in binary_package_artifacts:
+        items = [
             manager.add_binary_package(
                 binary_package_artifact,
                 user=work_request.created_by,
@@ -1127,6 +1135,8 @@ class APTMirrorTests(TestCase):
                 section="devel",
                 priority="optional",
             )
+            for binary_package_artifact in binary_package_artifacts
+        ]
 
         (packages_path := temp_path / "Packages").touch()
 
@@ -1145,7 +1155,7 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
-        self.assertEqual(plan.remove, binary_package_artifacts)
+        self.assertEqual(plan.remove, items)
 
     def test_plan_binaries_inconsistent_different_binaries(self) -> None:
         """`plan_binaries` fails with conflicting binaries."""
@@ -1500,7 +1510,7 @@ class APTMirrorTests(TestCase):
             )
             for name, version in (("to-replace", "1.0"), ("to-remove", "1.0"))
         ]
-        for binary_package_artifact in binary_package_artifacts:
+        items = [
             manager.add_binary_package(
                 binary_package_artifact,
                 user=work_request.created_by,
@@ -1508,6 +1518,8 @@ class APTMirrorTests(TestCase):
                 section="devel",
                 priority="optional",
             )
+            for binary_package_artifact in binary_package_artifacts
+        ]
 
         to_add_entry = self.write_sample_binary_package(
             temp_path, "to-add", "1.0", "amd64"
@@ -1530,10 +1542,10 @@ class APTMirrorTests(TestCase):
                     name="to-replace",
                     contents=to_replace_entry,
                     component="main",
-                    artifact=binary_package_artifacts[0],
+                    item=items[0],
                 )
             ],
-            remove=[binary_package_artifacts[1]],
+            remove=[items[1]],
         )
 
         work_request.set_current()
@@ -1703,15 +1715,17 @@ class APTMirrorTests(TestCase):
                 ("Release", b"old Release"),
             )
         }
-        for (
-            path,
-            repository_index_artifact,
-        ) in repository_index_artifacts.items():
-            manager.add_repository_index(
+        items = {
+            path: manager.add_repository_index(
                 repository_index_artifact,
                 user=work_request.created_by,
                 path=path,
             )
+            for (
+                path,
+                repository_index_artifact,
+            ) in repository_index_artifacts.items()
+        }
 
         targets = [
             {
@@ -1739,17 +1753,15 @@ class APTMirrorTests(TestCase):
             plan.replace[0].contents["Filename"], str(release_path)
         )
         self.assertEqual(plan.replace[0].component, "")
-        self.assertEqual(
-            plan.replace[0].artifact, repository_index_artifacts["Release"]
-        )
+        self.assertEqual(plan.replace[0].item, items["Release"])
         self.assertEqual(plan.replace[1].name, "main/binary-amd64/Packages")
         self.assertEqual(
             plan.replace[1].contents["Filename"], str(packages_path)
         )
         self.assertEqual(plan.replace[1].component, "main")
         self.assertEqual(
-            plan.replace[1].artifact,
-            repository_index_artifacts["main/binary-amd64/Packages"],
+            plan.replace[1].item,
+            items["main/binary-amd64/Packages"],
         )
         self.assertEqual(plan.remove, [])
 
@@ -1787,15 +1799,17 @@ class APTMirrorTests(TestCase):
                 ("Release", release_path.read_bytes()),
             )
         }
-        for (
-            path,
-            repository_index_artifact,
-        ) in repository_index_artifacts.items():
-            manager.add_repository_index(
+        items = {
+            path: manager.add_repository_index(
                 repository_index_artifact,
                 user=work_request.created_by,
                 path=path,
             )
+            for (
+                path,
+                repository_index_artifact,
+            ) in repository_index_artifacts.items()
+        }
 
         targets = [
             {
@@ -1812,10 +1826,7 @@ class APTMirrorTests(TestCase):
         self.assert_ran_indextargets(mock_run, temp_path)
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
-        self.assertEqual(
-            plan.remove,
-            [repository_index_artifacts["main/binary-amd64/Packages"]],
-        )
+        self.assertEqual(plan.remove, [items["main/binary-amd64/Packages"]])
 
     def test_add_index(self) -> None:
         """``add_index`` adds a repository index."""
@@ -1896,15 +1907,17 @@ class APTMirrorTests(TestCase):
                 ("Release", b"old Release"),
             )
         }
-        for (
-            path,
-            repository_index_artifact,
-        ) in repository_index_artifacts.items():
-            manager.add_repository_index(
+        items = {
+            path: manager.add_repository_index(
                 repository_index_artifact,
                 user=work_request.created_by,
                 path=path,
             )
+            for (
+                path,
+                repository_index_artifact,
+            ) in repository_index_artifacts.items()
+        }
 
         plan = Plan[Deb822](
             add=[
@@ -1926,10 +1939,10 @@ class APTMirrorTests(TestCase):
                         {"MetaKey": "Release", "Filename": str(release_path)}
                     ),
                     component="",
-                    artifact=repository_index_artifacts["Release"],
+                    item=items["Release"],
                 )
             ],
-            remove=[repository_index_artifacts["non-free/source/Sources"]],
+            remove=[items["non-free/source/Sources"]],
         )
 
         work_request.set_current()

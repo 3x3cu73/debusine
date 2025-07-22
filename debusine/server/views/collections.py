@@ -264,7 +264,11 @@ class TaskConfigurationCollectionView(BaseAPIView):
         assert user.is_authenticated
         if not dry_run:
             for name in removed:
-                manager.remove_bare_data(name, user=user)
+                manager.remove_items_by_name(
+                    name=name,
+                    child_types=[CollectionItem.Types.BARE],
+                    user=user,
+                )
 
         # Count updates as the number of added names that are also in removed
         updated: int = 0

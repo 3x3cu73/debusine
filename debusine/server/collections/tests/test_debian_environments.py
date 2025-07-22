@@ -17,7 +17,6 @@ from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     DebianEnvironmentsManager,
     ItemAdditionError,
-    ItemRemovalError,
 )
 from debusine.test.django import TestCase
 
@@ -207,48 +206,6 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
         self.assertEqual(collection_item.artifact, artifact)
 
-    def test_do_remove_artifact(self) -> None:
-        """Test do_remove_artifact removes the artifact."""
-        data = {"codename": "bookworm", "architecture": "amd64"}
-
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data={**data, "with_dev": True},
-        )
-
-        collection_item = self.manager.add_artifact(artifact, user=self.user)
-
-        # Test removing the artifact from the collection
-        self.manager.remove_artifact(artifact, user=self.user)
-
-        collection_item.refresh_from_db()
-
-        # The artifact is not removed yet (retention period applies)
-        self.assertEqual(collection_item.artifact, artifact)
-
-        self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime.datetime)
-
-    def test_do_remove_collection_raise_item_removal_error(self) -> None:
-        """
-        Test do_remove_collection raise ItemRemovalError.
-
-        No Collections can be added or removed in
-        debian:environments collection.
-        """
-        msg = (
-            f'^Cannot remove collections from '
-            f'"{self.manager.COLLECTION_CATEGORY}"$'
-        )
-        collection = Collection.objects.create(
-            name="Some-collection",
-            category="Some category",
-            workspace=self.workspace,
-        )
-
-        with self.assertRaisesRegex(ItemRemovalError, msg):
-            self.manager.do_remove_collection(collection, user=self.user)
-
     def test_do_add_collection_raise_item_addition_error(self) -> None:
         """
         Test do_add_collection raise ItemAdditionError.
@@ -268,6 +225,26 @@ class DebianEnvironmentsManagerTests(TestCase):
 
         with self.assertRaisesRegex(ItemAdditionError, msg):
             self.manager.do_add_collection(collection, user=self.user)
+
+    def test_do_remove_item_artifact(self) -> None:
+        """``do_remove_item`` removes an artifact item."""
+        data = {"codename": "bookworm", "architecture": "amd64"}
+
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={**data, "with_dev": True},
+        )
+
+        collection_item = self.manager.add_artifact(artifact, user=self.user)
+
+        # Test removing the artifact from the collection
+        self.manager.remove_item(collection_item, user=self.user)
+
+        # The artifact is not removed yet (retention period applies)
+        self.assertEqual(collection_item.artifact, artifact)
+
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsInstance(collection_item.removed_at, datetime.datetime)
 
     def test_lookup_not_enough_colons_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: unexpected number of colons."""

@@ -230,49 +230,71 @@ class CollectionManagerInterfaceTests(TestCase):
             replace=False,
         )
 
-    def test_remove_bare_data(self) -> None:
-        """Test remove_bare_data() call do_remove_bare_data()."""
-        self.playground.create_bare_data_item(self.collection, "test")
+    def test_remove_item_bare_data(self) -> None:
+        """remove_item() calls do_remove_item() for bare data."""
+        item = self.playground.create_bare_data_item(self.collection, "test")
 
-        with patch.object(self.manager, "do_remove_bare_data") as mocked:
-            self.manager.remove_bare_data(
-                "test", user=self.user, workflow=self.workflow
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_item(
+                item, user=self.user, workflow=self.workflow
             )
 
-        mocked.assert_called_with(
-            "test", user=self.user, workflow=self.workflow
+        mocked.assert_called_with(item, user=self.user, workflow=self.workflow)
+
+    def test_remove_item_artifact(self) -> None:
+        """remove_item() calls do_remove_item() for an artifact."""
+        artifact, _ = self.playground.create_artifact()
+        item = CollectionItem.objects.create_from_artifact(
+            artifact,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.playground.get_default_user(),
         )
 
-    def test_remove_artifact(self) -> None:
-        """Test remove_artifact() call do_remove_artifact()."""
-        artifact, _ = self.playground.create_artifact()
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_item(item, user=self.user, workflow=None)
 
-        with patch.object(self.manager, "do_remove_artifact") as mocked:
-            self.manager.remove_artifact(
-                artifact, user=self.user, workflow=None
-            )
+        mocked.assert_called_with(item, user=self.user, workflow=None)
 
-        mocked.assert_called_with(artifact, user=self.user, workflow=None)
-
-    def test_remove_collection(self) -> None:
-        """Test remove_collection() call do_remove_collection()."""
+    def test_remove_item_collection(self) -> None:
+        """remove_item() calls do_remove_item() for a collection."""
         collection = Collection.objects.create(
             name="Testing", category="Testing", workspace=self.workspace
         )
-
-        with patch.object(self.manager, "do_remove_collection") as mocked:
-            self.manager.remove_collection(
-                collection, user=self.user, workflow=self.workflow
-            )
-
-        mocked.assert_called_with(
-            collection, user=self.user, workflow=self.workflow
+        item = CollectionItem.objects.create_from_collection(
+            collection,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.playground.get_default_user(),
         )
 
-    def test_do_remove_child_types_artifact(self) -> None:
-        """Test do_remove_child_types() call do_remove_artifact()."""
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_item(
+                item, user=self.user, workflow=self.workflow
+            )
+
+        mocked.assert_called_with(item, user=self.user, workflow=self.workflow)
+
+    def test_remove_items_by_name_bare_data(self) -> None:
+        """remove_items_by_name() calls do_remove_item() for bare data."""
+        item = self.playground.create_bare_data_item(self.collection, "test")
+
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_items_by_name(
+                name="test",
+                child_types=[CollectionItem.Types.BARE],
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(item, user=self.user, workflow=self.workflow)
+
+    def test_remove_items_by_name_artifact(self) -> None:
+        """remove_items_by_name() calls do_remove_item() for an artifact."""
         artifact, _ = self.playground.create_artifact()
-        CollectionItem.objects.create(
+        item = CollectionItem.objects.create(
             name="test",
             artifact=artifact,
             parent_collection=self.collection,
@@ -280,41 +302,23 @@ class CollectionManagerInterfaceTests(TestCase):
             created_by_user=self.user,
         )
 
-        with patch.object(self.manager, "do_remove_artifact") as mocked:
-            self.manager.do_remove_child_types(
-                [CollectionItem.Types.ARTIFACT],
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_items_by_name(
                 name="test",
+                child_types=[CollectionItem.Types.ARTIFACT],
                 user=self.user,
                 workflow=self.workflow,
             )
 
-        mocked.assert_called_with(
-            artifact, user=self.user, workflow=self.workflow
-        )
+        mocked.assert_called_with(item, user=self.user, workflow=self.workflow)
 
-    def test_do_remove_child_types_bare(self) -> None:
-        """Test do_remove_child_types() call do_remove_bar_data()."""
-        self.playground.create_bare_data_item(self.collection, "test")
-
-        with patch.object(self.manager, "do_remove_bare_data") as mocked:
-            self.manager.do_remove_child_types(
-                [CollectionItem.Types.BARE],
-                name="test",
-                user=self.user,
-                workflow=self.workflow,
-            )
-
-        mocked.assert_called_with(
-            "test", user=self.user, workflow=self.workflow
-        )
-
-    def test_do_remove_child_types_collection(self) -> None:
-        """Test do_remove_child_types() call do_remove_collection()."""
+    def test_remove_items_by_name_collection(self) -> None:
+        """remove_items_by_name() calls do_remove_item() for a collection."""
         collection = self.playground.create_collection(
             name="Collection Test", category=CollectionCategory.TEST
         )
 
-        CollectionItem.objects.create(
+        item = CollectionItem.objects.create(
             name="test",
             collection=collection,
             parent_collection=self.collection,
@@ -322,17 +326,15 @@ class CollectionManagerInterfaceTests(TestCase):
             created_by_user=self.user,
         )
 
-        with patch.object(self.manager, "do_remove_collection") as mocked:
-            self.manager.do_remove_child_types(
-                [CollectionItem.Types.COLLECTION],
+        with patch.object(self.manager, "do_remove_item") as mocked:
+            self.manager.remove_items_by_name(
                 name="test",
+                child_types=[CollectionItem.Types.COLLECTION],
                 user=self.user,
                 workflow=self.workflow,
             )
 
-        mocked.assert_called_with(
-            collection, user=self.user, workflow=self.workflow
-        )
+        mocked.assert_called_with(item, user=self.user, workflow=self.workflow)
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """`lookup` raises `LookupError`: invalid format."""
