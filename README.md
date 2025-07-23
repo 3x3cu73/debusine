@@ -20,11 +20,6 @@ If you are new to Debusine, you will want to read
 Debusine](https://freexian-team.pages.debian.net/debusine/explanation/introduction.html)
 first.
 
-## Why this project?
-
-Have a look at [the dedicated page in the
-documentation](https://freexian-team.pages.debian.net/debusine/explanation/why.html).
-
 ## Documentation
 
 The [documentation](https://freexian-team.pages.debian.net/debusine/) always
