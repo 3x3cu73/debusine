@@ -29,7 +29,6 @@ from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,
     ItemAdditionError,
-    ItemRemovalError,
 )
 from debusine.test.django import TestCase
 
@@ -513,36 +512,6 @@ class DebianSuiteLintianManagerTests(TestCase):
         self.assertEqual(collection_item.name, "hello_1.0_source")
         self.assertEqual(collection_item.artifact, lintian_artifact)
 
-    def test_do_remove_artifact(self) -> None:
-        """`do_remove_artifact` removes the artifact."""
-        source_package_artifact = self.create_source_package("hello", "1.0")
-        summary = {
-            **self.basic_summary,
-            "package_filename": {"hello": "hello_1.0.dsc"},
-        }
-        lintian_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.LINTIAN,
-            data={"architecture": "source", "summary": summary},
-        )
-        self.playground.create_artifact_relation(
-            lintian_artifact, source_package_artifact
-        )
-
-        collection_item = self.manager.add_artifact(
-            lintian_artifact, user=self.user
-        )
-
-        # Test removing the artifact from the collection
-        self.manager.remove_artifact(lintian_artifact, user=self.user)
-
-        collection_item.refresh_from_db()
-
-        # The artifact is not removed yet (retention period applies)
-        self.assertEqual(collection_item.artifact, lintian_artifact)
-
-        self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
-
     def test_do_add_collection_raise_item_addition_error(self) -> None:
         """
         `do_add_collection` raises `ItemAdditionError`.
@@ -562,25 +531,33 @@ class DebianSuiteLintianManagerTests(TestCase):
         with self.assertRaisesRegex(ItemAdditionError, msg):
             self.manager.do_add_collection(collection, user=self.user)
 
-    def test_do_remove_collection_raise_item_removal_error(self) -> None:
-        """
-        `do_remove_collection` raises `ItemRemovalError`.
-
-        No Collections can be removed from the debian:suite-lintian
-        collection.
-        """
-        msg = (
-            f'^Cannot remove collections from '
-            f'"{self.manager.COLLECTION_CATEGORY}"$'
+    def test_do_remove_item_artifact(self) -> None:
+        """`do_remove_item` removes an artifact item."""
+        source_package_artifact = self.create_source_package("hello", "1.0")
+        summary = {
+            **self.basic_summary,
+            "package_filename": {"hello": "hello_1.0.dsc"},
+        }
+        lintian_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.LINTIAN,
+            data={"architecture": "source", "summary": summary},
         )
-        collection = Collection.objects.create(
-            name="Some-collection",
-            category="Some category",
-            workspace=self.workspace,
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
         )
 
-        with self.assertRaisesRegex(ItemRemovalError, msg):
-            self.manager.do_remove_collection(collection, user=self.user)
+        collection_item = self.manager.add_artifact(
+            lintian_artifact, user=self.user
+        )
+
+        # Test removing the artifact from the collection
+        self.manager.remove_item(collection_item, user=self.user)
+
+        # The artifact is not removed yet (retention period applies)
+        self.assertEqual(collection_item.artifact, lintian_artifact)
+
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsInstance(collection_item.removed_at, datetime)
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """`lookup` raises `LookupError`: invalid format."""

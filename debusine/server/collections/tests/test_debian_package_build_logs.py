@@ -171,33 +171,6 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item.child_type, CollectionItem.Types.BARE)
         self.assertEqual(item.data, data)
 
-    def test_do_remove_bare_data(self) -> None:
-        """`do_remove_bare_data` removes the item."""
-        data = {
-            "work_request_id": 1,
-            "vendor": "debian",
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "srcpkg_name": "hello",
-            "srcpkg_version": "1.0-1",
-        }
-        item = self.manager.add_bare_data(
-            BareDataCategory.PACKAGE_BUILD_LOG,
-            user=self.user,
-            workflow=self.workflow,
-            data=data,
-            replace=True,
-        )
-
-        self.manager.remove_bare_data(
-            item.name, user=self.user, workflow=self.workflow
-        )
-
-        item.refresh_from_db()
-        self.assertEqual(item.removed_by_user, self.user)
-        self.assertEqual(item.removed_by_workflow, self.workflow)
-        self.assertIsNotNone(item.removed_at)
-
     def test_do_add_artifact_no_variables(self) -> None:
         """`do_add_artifact` requires variables."""
         artifact, _ = self.playground.create_artifact(
@@ -439,8 +412,32 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item.artifact, artifact)
         self.assertEqual(item.data, data)
 
-    def test_do_remove_artifact(self) -> None:
-        """`do_remove_artifact` removes the item."""
+    def test_do_remove_item_bare_data(self) -> None:
+        """`do_remove_item` removes a bare data item."""
+        data = {
+            "work_request_id": 1,
+            "vendor": "debian",
+            "codename": "bookworm",
+            "architecture": "amd64",
+            "srcpkg_name": "hello",
+            "srcpkg_version": "1.0-1",
+        }
+        item = self.manager.add_bare_data(
+            BareDataCategory.PACKAGE_BUILD_LOG,
+            user=self.user,
+            workflow=self.workflow,
+            data=data,
+            replace=True,
+        )
+
+        self.manager.remove_item(item, user=self.user, workflow=self.workflow)
+
+        self.assertEqual(item.removed_by_user, self.user)
+        self.assertEqual(item.removed_by_workflow, self.workflow)
+        self.assertIsNotNone(item.removed_at)
+
+    def test_do_remove_item_artifact(self) -> None:
+        """`do_remove_item` removes an artifact item."""
         work_request = self.playground.create_work_request()
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
@@ -461,11 +458,8 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             replace=True,
         )
 
-        self.manager.remove_artifact(
-            artifact, user=self.user, workflow=self.workflow
-        )
+        self.manager.remove_item(item, user=self.user, workflow=self.workflow)
 
-        item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.user)
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)

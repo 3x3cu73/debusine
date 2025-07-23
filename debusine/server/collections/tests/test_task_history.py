@@ -438,17 +438,16 @@ class TaskHistoryManagerTests(TestCase):
             items[3:],
         )
 
-    def test_remove_bare_data(self) -> None:
-        """`remove_bare_data` removes the item."""
+    def test_remove_item_bare_data(self) -> None:
+        """`remove_item` removes a bare data item."""
         item = self.create_historical_task_run(
             TaskTypes.WORKER, "sbuild", "base-files", "sid/amd64", 1
         )
 
-        self.manager.remove_bare_data(
-            item.name, user=self.scenario.user, workflow=self.workflow
+        self.manager.remove_item(
+            item, user=self.scenario.user, workflow=self.workflow
         )
 
-        item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.scenario.user)
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)

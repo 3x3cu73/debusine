@@ -5181,7 +5181,7 @@ class DeleteUnusedTests(TestCase):
         # Make work_request_keep to be kept: referenced by a
         # CollectionItem (via created_by_workflow) and
         # WorkRequest.internal_collection != collection_1
-        collection_1.manager.add_bare_data(
+        item_1 = collection_1.manager.add_bare_data(
             name="Item-1",
             user=self.playground.get_default_user(),
             category=BareDataCategory.TEST,
@@ -5203,8 +5203,8 @@ class DeleteUnusedTests(TestCase):
 
         # work_request_keep still kept: now is referenced by a
         # CollectionItem.removed_by_workflow
-        collection_1.manager.remove_bare_data(
-            name="Item-1",
+        collection_1.manager.remove_item(
+            item=item_1,
             user=self.playground.get_default_user(),
             workflow=work_request_keep,
         )

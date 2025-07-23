@@ -64,7 +64,12 @@ class DebusineTaskConfigurationManager(CollectionManagerInterface):
         name = config.name()
 
         if replace:
-            self.remove_bare_data(name, user=user, workflow=workflow)
+            self.remove_items_by_name(
+                name=name,
+                child_types=[CollectionItem.Types.BARE],
+                user=user,
+                workflow=workflow,
+            )
 
         try:
             return CollectionItem.objects.create_from_bare_data(
@@ -78,23 +83,18 @@ class DebusineTaskConfigurationManager(CollectionManagerInterface):
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
-    def do_remove_bare_data(
+    def do_remove_item(
         self,
-        name: str,
+        item: CollectionItem,
         *,
         user: User | None = None,
         workflow: WorkRequest | None = None,
     ) -> None:
-        """Remove a bare data item from the collection."""
-        CollectionItem.objects.active().filter(
-            name=name,
-            child_type=CollectionItem.Types.BARE,
-            parent_collection=self.collection,
-        ).update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
+        """Remove an item from the collection."""
+        item.removed_by_user = user
+        item.removed_by_workflow = workflow
+        item.removed_at = timezone.now()
+        item.save()
 
 
 def lookup_config_by_name(

@@ -96,9 +96,9 @@ class DebianArchiveManager(CollectionManagerInterface):
         name = "index:{path}".format(**data)
 
         if replace:
-            self.do_remove_child_types(
-                [CollectionItem.Types.ARTIFACT],
+            self.remove_items_by_name(
                 name=name,
+                child_types=[CollectionItem.Types.ARTIFACT],
                 user=user,
                 workflow=workflow,
             )
@@ -114,22 +114,6 @@ class DebianArchiveManager(CollectionManagerInterface):
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
-
-    def do_remove_artifact(
-        self,
-        artifact: Artifact,
-        *,
-        user: User | None = None,
-        workflow: WorkRequest | None = None,
-    ) -> None:
-        """Remove the artifact from the managed collection."""
-        CollectionItem.objects.active().filter(
-            artifact=artifact, parent_collection=self.collection
-        ).update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
 
     def do_add_collection(
         self,
@@ -176,25 +160,24 @@ class DebianArchiveManager(CollectionManagerInterface):
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
-    def do_remove_collection(
+    def do_remove_item(
         self,
-        collection: Collection,
+        item: CollectionItem,
         *,
         user: User | None = None,
         workflow: WorkRequest | None = None,
     ) -> None:
-        """Remove the collection from the managed collection."""
-        CollectionItem.objects.active().filter(
-            collection=collection, parent_collection=self.collection
-        ).update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
-        if self.collection.data.get("may_reuse_versions", False):
+        """Remove an item from the managed collection."""
+        item.removed_by_user = user
+        item.removed_by_workflow = workflow
+        item.removed_at = timezone.now()
+        item.save()
+        if item.collection is not None and self.collection.data.get(
+            "may_reuse_versions", False
+        ):
             CollectionItemMatchConstraint.objects.filter(
                 collection_item_id__in=CollectionItem.objects.filter(
-                    parent_collection=collection
+                    parent_collection=item.collection
                 ),
                 constraint_name="pool-file",
             ).delete()

@@ -264,7 +264,9 @@ class DeleteExpiredArtifacts:
             return
 
         for collection_item in artifact.collection_items.all():
-            collection_item.parent_collection.manager.remove_artifact(artifact)
+            collection_item.parent_collection.manager.remove_item(
+                collection_item
+            )
             artifact.collection_items.update(artifact=None)
 
         ArtifactRelation.objects.filter(

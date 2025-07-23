@@ -126,7 +126,12 @@ class DebianQAResultsManager(CollectionManagerInterface):
         name = "_".join(name_elements)
 
         if replace:
-            self.remove_bare_data(name, user=user, workflow=workflow)
+            self.remove_items_by_name(
+                name=name,
+                child_types=[CollectionItem.Types.BARE],
+                user=user,
+                workflow=workflow,
+            )
 
         try:
             item = CollectionItem.objects.create_from_bare_data(
@@ -148,24 +153,6 @@ class DebianQAResultsManager(CollectionManagerInterface):
         self._expire(user=user, workflow=workflow, exclude={item})
 
         return item
-
-    def do_remove_bare_data(
-        self,
-        name: str,
-        *,
-        user: User | None = None,
-        workflow: WorkRequest | None = None,
-    ) -> None:
-        """Remove a bare data item from the collection."""
-        CollectionItem.objects.active().filter(
-            name=name,
-            child_type=CollectionItem.Types.BARE,
-            parent_collection=self.collection,
-        ).update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
 
     def do_add_artifact(
         self,
@@ -215,9 +202,12 @@ class DebianQAResultsManager(CollectionManagerInterface):
         name = "_".join(name_elements)
 
         if replace:
-            self.do_remove_child_types(
-                [CollectionItem.Types.BARE, CollectionItem.Types.ARTIFACT],
+            self.remove_items_by_name(
                 name=name,
+                child_types=[
+                    CollectionItem.Types.BARE,
+                    CollectionItem.Types.ARTIFACT,
+                ],
                 user=user,
                 workflow=workflow,
             )
@@ -238,21 +228,18 @@ class DebianQAResultsManager(CollectionManagerInterface):
 
         return item
 
-    def do_remove_artifact(
+    def do_remove_item(
         self,
-        artifact: Artifact,
+        item: CollectionItem,
         *,
         user: User | None = None,
         workflow: WorkRequest | None = None,
     ) -> None:
-        """Remove the artifact from the collection."""
-        CollectionItem.objects.filter(
-            artifact=artifact, parent_collection=self.collection
-        ).update(
-            removed_by_user=user,
-            removed_by_workflow=workflow,
-            removed_at=timezone.now(),
-        )
+        """Remove an item from the collection."""
+        item.removed_by_user = user
+        item.removed_by_workflow = workflow
+        item.removed_at = timezone.now()
+        item.save()
 
     def do_lookup(self, query: str) -> CollectionItem | None:
         """

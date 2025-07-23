@@ -199,20 +199,6 @@ class DebianArchiveManagerTests(TestCase):
                 readme_artifact, user=self.scenario.user
             )
 
-    def test_do_remove_artifact(self) -> None:
-        """``do_remove_artifact`` removes the artifact."""
-        readme_artifact = self.create_repository_index("README")
-        collection_item = self.manager.add_repository_index(
-            readme_artifact, user=self.scenario.user, path="README"
-        )
-
-        self.manager.remove_artifact(readme_artifact, user=self.scenario.user)
-
-        collection_item.refresh_from_db()
-        self.assertEqual(collection_item.artifact, readme_artifact)
-        self.assertEqual(collection_item.removed_by_user, self.scenario.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
-
     def test_do_add_collection(self) -> None:
         """``do_add_collection`` can add a suite to the archive."""
         suite = self.create_suite("bookworm")
@@ -287,21 +273,31 @@ class DebianArchiveManagerTests(TestCase):
         ):
             self.manager.add_collection(suites[1], user=self.scenario.user)
 
-    def test_do_remove_collection(self) -> None:
-        """``do_remove_collection`` can remove a suite from the archive."""
-        suite = self.create_suite("bookworm")
-        collection_item = self.manager.add_collection(
-            suite, user=self.scenario.user
+    def test_do_remove_item_artifact(self) -> None:
+        """``do_remove_item`` removes an artifact."""
+        readme_artifact = self.create_repository_index("README")
+        collection_item = self.manager.add_repository_index(
+            readme_artifact, user=self.scenario.user, path="README"
         )
 
-        self.manager.remove_collection(suite, user=self.scenario.user)
+        self.manager.remove_item(collection_item, user=self.scenario.user)
 
-        collection_item.refresh_from_db()
-        self.assertEqual(collection_item.collection, suite)
+        self.assertEqual(collection_item.artifact, readme_artifact)
         self.assertEqual(collection_item.removed_by_user, self.scenario.user)
         self.assertIsInstance(collection_item.removed_at, datetime)
 
-    def test_do_remove_collection_retains_suite_constraints(self) -> None:
+    def test_do_remove_item_collection(self) -> None:
+        """``do_remove_item`` can remove a suite from the archive."""
+        suite = self.create_suite("bookworm")
+        suite_item = self.manager.add_collection(suite, user=self.scenario.user)
+
+        self.manager.remove_item(suite_item, user=self.scenario.user)
+
+        self.assertEqual(suite_item.collection, suite)
+        self.assertEqual(suite_item.removed_by_user, self.scenario.user)
+        self.assertIsInstance(suite_item.removed_at, datetime)
+
+    def test_do_remove_item_collection_retains_suite_constraints(self) -> None:
         """If `may_reuse_versions=False`, versions may not be reused."""
         suite = self.create_suite("bookworm")
         source_package_artifact = self.create_source_package(
@@ -319,9 +315,9 @@ class DebianArchiveManagerTests(TestCase):
             component="main",
             section="devel",
         )
-        self.manager.add_collection(suite, user=self.scenario.user)
+        suite_item = self.manager.add_collection(suite, user=self.scenario.user)
 
-        self.manager.remove_collection(suite, user=self.scenario.user)
+        self.manager.remove_item(suite_item, user=self.scenario.user)
 
         # Since `may_reuse_versions` defaults to False, the constraints on
         # matching pool file contents are retained.
@@ -343,7 +339,7 @@ class DebianArchiveManagerTests(TestCase):
             ],
         )
 
-    def test_do_remove_collection_reuse_versions(self) -> None:
+    def test_do_remove_item_collection_reuse_versions(self) -> None:
         """If `may_reuse_versions=True`, versions may be reused."""
         self.collection.data["may_reuse_versions"] = True
         suite = self.create_suite("bookworm")
@@ -356,9 +352,9 @@ class DebianArchiveManagerTests(TestCase):
             component="main",
             section="devel",
         )
-        self.manager.add_collection(suite, user=self.scenario.user)
+        suite_item = self.manager.add_collection(suite, user=self.scenario.user)
 
-        self.manager.remove_collection(suite, user=self.scenario.user)
+        self.manager.remove_item(suite_item, user=self.scenario.user)
 
         self.assert_collection_has_constraints(self.collection, [])
 
@@ -409,8 +405,8 @@ class DebianArchiveManagerTests(TestCase):
                 section="devel",
             )
         )
-        DebianSuiteManager(suites[1]).remove_artifact(
-            source_package_artifact, user=self.scenario.user
+        DebianSuiteManager(suites[1]).remove_item(
+            items[-1], user=self.scenario.user
         )
 
         # items[0] (bookworm/hello_1.0) and items[1] (trixie/hello_1.1) both
@@ -465,8 +461,8 @@ class DebianArchiveManagerTests(TestCase):
                 priority="optional",
             )
         )
-        DebianSuiteManager(suites[1]).remove_artifact(
-            binary_package_artifact, user=self.scenario.user
+        DebianSuiteManager(suites[1]).remove_item(
+            items[-1], user=self.scenario.user
         )
 
         # items[0] (bookworm/libhello1_1.0_amd64) and items[3]
