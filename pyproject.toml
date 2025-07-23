@@ -78,6 +78,8 @@ server = [
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
   "unidiff",                        # deb: python3-unidiff
                                     # Packages not (usefully) in pypi
+                                    # deb: libjs-bootstrap5
+                                    # deb: node-popper2
                                     # deb: python3-apt
 ]
 client = [

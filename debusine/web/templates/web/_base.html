@@ -16,15 +16,17 @@
               href="{% static "web/css/debusine-code-highlight.css" %}">
         <link rel="stylesheet"
               type="text/css"
-              href="{% static "web/vendor/bootstrap/css/bootstrap.min.css" %}">
+              href="{% static "vendor/bootstrap5/css/bootstrap.min.css" %}">
+        {# Currently unpackaged: see https://forgejo.debian.net/web/bootstrap-icons/src/branch/debian/debian/TODO. #}
         <link rel="stylesheet"
-              href="{% static "web/vendor/bootstrap/css/bootstrap-icons.min.css" %}">
+              href="{% static "web/vendor/bootstrap-icons/css/bootstrap-icons.min.css" %}">
         <script type="importmap">
         {
             "imports": {
             {% block importmap %}
-                "bootstrap": "{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}",
-                "debusine": "{% static "web/js/debusine.js" %}"
+                "bootstrap": "{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}",
+                "debusine": "{% static "web/js/debusine.js" %}",
+                "popper": "{% static "vendor/popperjs2/popper.min.js" %}"
             {% endblock %}
             }
         }
@@ -263,6 +265,7 @@
         <div id="beta-stamp">BETA</div>
         {% block tail_js %}
             <script type="module">
+            import "popper";
             import "bootstrap";
 
             // Enable Toast

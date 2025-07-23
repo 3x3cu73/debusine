@@ -6,7 +6,7 @@ set -e
 # bookworm-backports. This is a no-op if bookworm-backports isn't in the APT
 # sources.
 cat >/etc/apt/preferences.d/99backports <<EOT
-Package: debvm python3-django
+Package: debvm libjs-bootstrap5 python3-django
 Pin: release n=bookworm-backports
 Pin-Priority: 900
 EOT

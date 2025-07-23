@@ -10,8 +10,8 @@ Files: debian/*
 Copyright: 2022 Raphaël Hertzog <raphael@freexian.com>
 License: GPL-3.0+
 
-Files: debusine/web/static/web/vendor/bootstrap/*
-Copyright: 2011-2023 The Bootstrap Authors (https://github.com/twbs/bootstrap/graphs/contributors)
+Files: debusine/web/static/web/vendor/bootstrap-icons/*
+Copyright: 2019-2023 The Bootstrap Authors (https://github.com/twbs/icons/graphs/contributors)
 License: Expat
 
 Files: debusine/web/static/web/css/debusine-code-highlight.css

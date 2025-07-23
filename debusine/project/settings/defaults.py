@@ -154,6 +154,11 @@ STATICFILES_FINDERS = [
 
 
 STATICFILES_DIRS = [
+    ("vendor/bootstrap5", "/usr/share/javascript/bootstrap5"),
+    # TODO: Investigate dropping this once there's a newer libjs-bootstrap5
+    # in bookworm-backports with the fix for
+    # https://bugs.debian.org/1087969, or once we upgrade to trixie.
+    ("vendor/popperjs2", "/usr/share/javascript/popperjs2"),
     ("vendor/select2.js", "/usr/share/javascript/select2.js"),
     ("vendor/jquery", "/usr/share/javascript/jquery"),
 ]
