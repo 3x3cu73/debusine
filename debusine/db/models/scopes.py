@@ -36,9 +36,6 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
-#: Name of the fallback scope used for transitioning to scoped models
-FALLBACK_SCOPE_NAME = "debusine"
-
 #: Scope names reserved for use in toplevel URL path components
 RESERVED_SCOPE_NAMES = frozenset(
     (
