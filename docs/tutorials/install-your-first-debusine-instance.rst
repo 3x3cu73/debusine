@@ -135,7 +135,8 @@ defaults.
 
    root@debusine:~# apt install \
     debusine-server debusine-worker debusine-signing \
-    python3-django/bookworm-backports postgresql redis nginx \
+    libjs-bootstrap5/bookworm-backports python3-django/bookworm-backports \
+    postgresql redis nginx \
     sbuild uidmap autopkgtest lintian piuparts mmdebstrap qemu-system \
     sbsigntool
    […]
