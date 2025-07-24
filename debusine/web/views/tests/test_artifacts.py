@@ -607,6 +607,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertTextContentEqual(
             created_by, f"Artifact created by {self.user}."
         )
+        self.assertEqual(
+            created_by.a.attrib["href"], self.user.get_absolute_url()
+        )
 
     def test_origin_work_request_no_workflow(self) -> None:
         work_request = self.playground.create_work_request(
