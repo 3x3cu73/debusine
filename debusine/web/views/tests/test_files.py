@@ -118,6 +118,12 @@ class FileUITests(TestCase):
                 "file.js", "text/javascript", files.TextFileWidget, "text/plain"
             ),
             SubTest(
+                "output.json",
+                "application/json; charset=us-ascii",
+                files.TextFileWidget,
+                "application/json; charset=us-ascii",
+            ),
+            SubTest(
                 "a.out",
                 "application/octet-stream",
                 files.BinaryFileWidget,
@@ -510,6 +516,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
     empty: ClassVar[FileInArtifact]
     large: ClassVar[FileInArtifact]
     text: ClassVar[FileInArtifact]
+    json: ClassVar[FileInArtifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -521,6 +528,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             "empty.bin": b"",
             "file.bin": bytes(range(256)),
             "largefile.bin": b"large",
+            "output.json": b'{"name": "John"}',
         }
         artifact, _ = cls.playground.create_artifact(
             paths=cls.contents,
@@ -529,29 +537,37 @@ class FileWidgetTests(ViewTestMixin, TestCase):
         cls.empty = artifact.fileinartifact_set.get(path="empty.bin")
         cls.dsc = artifact.fileinartifact_set.get(path="file.dsc")
         cls.text = artifact.fileinartifact_set.get(path="file.md")
+        cls.json = artifact.fileinartifact_set.get(path="output.json")
+        cls.json.content_type = "application/json; charset=us-ascii"
+        cls.json.save()
         cls.binary = artifact.fileinartifact_set.get(path="file.bin")
         cls.large = artifact.fileinartifact_set.get(path="largefile.bin")
         cls.large.file.size = 2**32
         cls.large.file.save()
 
-    def test_context_data_text(self) -> None:
-        """Test context for text files."""
-        file = self.text
-        context = FileWidget.create(file).get_context_data()
+    def test_context_data(self) -> None:
+        """Test context for file types that are supported."""
+        for file, expected_content in [
+            (self.text, "# Title"),
+            (self.json, "John"),
+            (self.dsc, '<span class="k">Source</span>'),
+        ]:
+            with self.subTest(file=file.path):
+                context = FileWidget.create(file).get_context_data()
 
-        file_linenumbers = context.pop("file_linenumbers")
-        self.assertIn("L1", file_linenumbers)
-        file_content = context.pop("file_content")
-        self.assertIn("# Title", file_content)
+                file_linenumbers = context.pop("file_linenumbers")
+                self.assertIn("L1", file_linenumbers)
+                file_content = context.pop("file_content")
+                self.assertIn(expected_content, file_content)
 
-        self.assertEqual(
-            context,
-            {
-                "file_in_artifact": file,
-                "file_ui": FileUI.from_file_in_artifact(file),
-                "file_contents_div_id": "file-contents",
-            },
-        )
+                self.assertEqual(
+                    context,
+                    {
+                        "file_in_artifact": file,
+                        "file_ui": FileUI.from_file_in_artifact(file),
+                        "file_contents_div_id": "file-contents",
+                    },
+                )
 
     def test_context_data_text_incomplete(self) -> None:
         """Test context for incomplete text files."""
@@ -562,25 +578,6 @@ class FileWidgetTests(ViewTestMixin, TestCase):
 
         self.assertNotIn("file_linenumbers", context)
         self.assertNotIn("file_content", context)
-
-        self.assertEqual(
-            context,
-            {
-                "file_in_artifact": file,
-                "file_ui": FileUI.from_file_in_artifact(file),
-                "file_contents_div_id": "file-contents",
-            },
-        )
-
-    def test_context_data_dsc(self) -> None:
-        """Test context for text files."""
-        file = self.dsc
-        context = FileWidget.create(file).get_context_data()
-
-        file_linenumbers = context.pop("file_linenumbers")
-        self.assertIn("L1", file_linenumbers)
-        file_content = context.pop("file_content")
-        self.assertIn('<span class="k">Source</span>', file_content)
 
         self.assertEqual(
             context,
