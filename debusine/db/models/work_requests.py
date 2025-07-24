@@ -609,6 +609,25 @@ class WorkRequestQuerySet(
             )
         ).filter(visible=True)
 
+    def unsuperseded(self) -> "WorkRequestQuerySet[A]":
+        """Keep only work requests that have not been superseded."""
+        return self.filter(superseded__isnull=True)
+
+    def terminated(self) -> "WorkRequestQuerySet[A]":
+        """
+        Keep only work requests that have terminated in some way.
+
+        Work requests that are completed or aborted will not change any more
+        (except perhaps for being retried, which will create a new work
+        request).
+        """
+        return self.filter(
+            status__in={
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.ABORTED,
+            }
+        )
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""

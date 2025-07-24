@@ -220,9 +220,11 @@ class RegressionTrackingWorkflowData(BaseWorkflowData):
     """Common data for workflows that handle regression tracking."""
 
     prefix: str = ""
+    reference_prefix: str = ""
 
     qa_suite: LookupSingle | None = None
     reference_qa_results: LookupSingle | None = None
+    enable_regression_tracking: bool = False
     update_qa_results: bool = False
 
     @pydantic.root_validator(allow_reuse=True)
@@ -231,16 +233,26 @@ class RegressionTrackingWorkflowData(BaseWorkflowData):
         cls, values: dict[str, Any]
     ) -> dict[str, Any]:
         """Check consistency of regression-tracking options."""
-        if values.get("update_qa_results"):
+        if values.get("enable_regression_tracking") or values.get(
+            "update_qa_results"
+        ):
             if values.get("qa_suite") is None:
                 raise ValueError(
-                    '"qa_suite" is required if "update_qa_results" is set'
+                    '"qa_suite" is required if "enable_regression_tracking" or '
+                    '"update_qa_results" is set'
                 )
             if values.get("reference_qa_results") is None:
                 raise ValueError(
                     '"reference_qa_results" is required if '
-                    '"update_qa_results" is set'
+                    '"enable_regression_tracking" or "update_qa_results" is set'
                 )
+        if values.get("enable_regression_tracking") and not values.get(
+            "reference_prefix"
+        ):
+            raise ValueError(
+                '"reference_prefix" is required if '
+                '"enable_regression_tracking" is set'
+            )
         return values
 
 

@@ -1016,6 +1016,37 @@ class WorkRequestManagerTests(TestCase):
         self.playground.create_workflow(template, task_data={})
         self.assertQuerySetEqual(WorkRequest.objects.needs_input(), [workflow1])
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_unsuperseded(self) -> None:
+        wr_old, wr_untouched = (
+            self.playground.create_work_request() for _ in range(2)
+        )
+        wr_old.mark_aborted()
+        wr_retried = wr_old.retry()
+
+        self.assertQuerySetEqual(
+            WorkRequest.objects.unsuperseded(),
+            [wr_untouched, wr_retried],
+            ordered=False,
+        )
+
+    def test_terminated(self) -> None:
+        wr_completed = self.playground.create_work_request(
+            status=WorkRequest.Statuses.COMPLETED
+        )
+        wr_aborted = self.playground.create_work_request(
+            status=WorkRequest.Statuses.ABORTED
+        )
+        self.playground.create_work_request(status=WorkRequest.Statuses.PENDING)
+        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_work_request(status=WorkRequest.Statuses.BLOCKED)
+
+        self.assertQuerySetEqual(
+            WorkRequest.objects.terminated(),
+            [wr_completed, wr_aborted],
+            ordered=False,
+        )
+
 
 class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""

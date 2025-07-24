@@ -87,6 +87,12 @@ class RegressionTrackingWorkflowDataTests(
         """Test validation of regression-tracking options."""
         self.make_data()
         self.make_data(
+            reference_prefix="reference-qa-result|",
+            qa_suite="sid@debian:suite",
+            reference_qa_results="sid@debian:qa-results",
+            enable_regression_tracking=True,
+        )
+        self.make_data(
             qa_suite="sid@debian:suite",
             reference_qa_results="sid@debian:qa-results",
             update_qa_results=True,
@@ -95,14 +101,40 @@ class RegressionTrackingWorkflowDataTests(
         if not self.qa_suite_always_required:
             with self.assertRaisesRegex(
                 ValueError,
-                '"qa_suite" is required if "update_qa_results" is set',
+                '"qa_suite" is required if "enable_regression_tracking" or '
+                '"update_qa_results" is set',
+            ):
+                self.make_data(enable_regression_tracking=True)
+            with self.assertRaisesRegex(
+                ValueError,
+                '"qa_suite" is required if "enable_regression_tracking" or '
+                '"update_qa_results" is set',
             ):
                 self.make_data(update_qa_results=True)
         with self.assertRaisesRegex(
             ValueError,
-            '"reference_qa_results" is required if "update_qa_results" is set',
+            '"reference_qa_results" is required if '
+            '"enable_regression_tracking" or "update_qa_results" is set',
+        ):
+            self.make_data(
+                qa_suite="sid@debian:suite", enable_regression_tracking=True
+            )
+        with self.assertRaisesRegex(
+            ValueError,
+            '"reference_qa_results" is required if '
+            '"enable_regression_tracking" or "update_qa_results" is set',
         ):
             self.make_data(qa_suite="sid@debian:suite", update_qa_results=True)
+        with self.assertRaisesRegex(
+            ValueError,
+            '"reference_prefix" is required if "enable_regression_tracking" '
+            'is set',
+        ):
+            self.make_data(
+                qa_suite="sid@debian:suite",
+                reference_qa_results="sid@debian:qa-results",
+                enable_regression_tracking=True,
+            )
 
 
 class PiupartsWorkflowDataTests(
