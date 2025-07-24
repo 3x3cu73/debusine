@@ -111,7 +111,7 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
 
     def get_title(self) -> str:
         """Return the page title."""
-        return self.object.get_full_name()
+        return self.object.get_full_name() or self.object.username
 
     def get_queryset(self) -> QuerySet[User]:
         """All workspaces for authenticated users or only public ones."""
