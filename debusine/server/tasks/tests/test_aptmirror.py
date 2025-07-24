@@ -2080,7 +2080,7 @@ class APTMirrorTests(TestCase):
             )
 
         # Pretend that a lock for another collection is held, to make sure
-        # that that doesn't interfere.
+        # that such a lock doesn't interfere.
         non_conflicting_alias = "non-conflicting-lock"
         non_conflicting_connection = connection.copy(non_conflicting_alias)
         connections[non_conflicting_alias] = non_conflicting_connection

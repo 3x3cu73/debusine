@@ -430,7 +430,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         :param obj: an instance of the model. The actual value does not matter,
                     as testing is done via mocking.
         :param name: predicate name
-        :role role: role that the predicate should check
+        :param role: role that the predicate should check
         """
         model = obj.__class__
         model_name = model.__name__
