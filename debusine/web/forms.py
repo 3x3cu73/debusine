@@ -542,6 +542,20 @@ class DaysField(IntegerField):
 class WorkspaceForm(BootstrapMixin, ModelFormBase[Workspace]):
     """Form for configuring a workspace."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Set help texts for the fields."""
+        super().__init__(*args, **kwargs)
+
+        self.fields["expiration_delay"].help_text = (
+            "If unset, workspace is permanent. Otherwise, the workspace gets "
+            "removed after the given period of inactivity (expressed as a "
+            "number of days after the completion of the last work request)"
+        )
+        self.fields["default_expiration_delay"].help_text = (
+            "Number of days that new artifacts and work requests are kept "
+            "in the workspace before being expired (0 means no expiration)"
+        )
+
     class Meta:
         model = Workspace
         fields = ["public", "expiration_delay", "default_expiration_delay"]

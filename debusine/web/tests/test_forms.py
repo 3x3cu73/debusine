@@ -869,6 +869,20 @@ class WorkspaceFormTests(TestCase):
 
     scenario = scenarios.DefaultContext(set_current=True)
 
+    def test_labels(self) -> None:
+        form = WorkspaceForm(instance=self.scenario.workspace)
+        self.assertEqual(
+            form["expiration_delay"].help_text,
+            "If unset, workspace is permanent. Otherwise, the workspace gets "
+            "removed after the given period of inactivity (expressed as a "
+            "number of days after the completion of the last work request)",
+        )
+        self.assertEqual(
+            form["default_expiration_delay"].help_text,
+            "Number of days that new artifacts and work requests are kept "
+            "in the workspace before being expired (0 means no expiration)",
+        )
+
     def test_values_from_instances(self) -> None:
         """Test form field values."""
         form = WorkspaceForm(instance=self.scenario.workspace)
