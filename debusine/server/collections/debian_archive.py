@@ -39,35 +39,6 @@ class DebianArchiveManager(CollectionManagerInterface):
     VALID_ARTIFACT_CATEGORIES = frozenset({ArtifactCategory.REPOSITORY_INDEX})
     VALID_COLLECTION_CATEGORIES = frozenset({CollectionCategory.SUITE})
 
-    def add_repository_index(
-        self,
-        artifact: Artifact,
-        *,
-        user: User,
-        path: str,
-        replace: bool = False,
-    ) -> CollectionItem:
-        """
-        Add a repository index artifact to the managed collection.
-
-        :param artifact: artifact to add
-        :param user: user adding the artifact to the collection
-        :param path: the path of the index file relative to the root of the
-          suite's directory in ``dists``
-        :param replace: if True, replace an existing repository index with
-          the same path
-        """
-        if artifact.category != ArtifactCategory.REPOSITORY_INDEX:
-            raise ItemAdditionError(
-                f'add_repository_index requires a '
-                f'{ArtifactCategory.REPOSITORY_INDEX} artifact, not '
-                f'"{artifact.category}"'
-            )
-
-        return self.do_add_artifact(
-            artifact, user=user, variables={"path": path}, replace=replace
-        )
-
     def do_add_artifact(
         self,
         artifact: Artifact,

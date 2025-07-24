@@ -33,7 +33,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
@@ -539,11 +538,10 @@ class LookupSingleTests(LookupMixin, TestCase):
             (trixie, src2),
         ):
             items.append(
-                DebianSuiteManager(suite).add_source_package(
+                suite.manager.add_artifact(
                     source_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
 
@@ -572,11 +570,10 @@ class LookupSingleTests(LookupMixin, TestCase):
             "bookworm", CollectionCategory.SUITE
         )
         source_package_artifact = self.create_source_package("src1", "1.0")
-        DebianSuiteManager(suite).add_source_package(
+        suite.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
         with self.assertRaisesRegex(
@@ -758,11 +755,10 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (trixie, src2),
         ):
             items.append(
-                DebianSuiteManager(suite).add_source_package(
+                suite.manager.add_artifact(
                     source_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
 
@@ -884,21 +880,22 @@ class LookupMultipleTests(LookupMixin, TestCase):
         items = []
         for source_package_artifact in (src1, src2):
             items.append(
-                DebianSuiteManager(bookworm).add_source_package(
+                bookworm.manager.add_artifact(
                     source_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
         for binary_package_artifact in (bin1, bin2):
             items.append(
-                DebianSuiteManager(bookworm).add_binary_package(
+                bookworm.manager.add_artifact(
                     binary_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
-                    priority="optional",
+                    variables={
+                        "component": "main",
+                        "section": "devel",
+                        "priority": "optional",
+                    },
                 )
             )
 

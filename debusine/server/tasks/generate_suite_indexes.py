@@ -377,7 +377,7 @@ class GenerateSuiteIndexes(
             self.workspace,
             created_by_work_request=self.work_request,
         )
-        # Ideally we'd use DebianSuiteManager.add_repository_index, but that
+        # Ideally we'd use DebianSuiteManager.add_artifact, but that
         # interface doesn't give us the control we need over inserting
         # snapshots into the history, and adding that control would be quite
         # complex.  This is simple enough.

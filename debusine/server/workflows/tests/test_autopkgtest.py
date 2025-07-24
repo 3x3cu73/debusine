@@ -31,7 +31,6 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
@@ -377,11 +376,10 @@ class AutopkgtestWorkflowTests(TestCase):
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
-        source_item = DebianSuiteManager(sid_suite).add_source_package(
+        source_item = sid_suite.manager.add_artifact(
             source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         source_item.created_at = now
         source_item.save()
@@ -866,11 +864,10 @@ class AutopkgtestWorkflowTests(TestCase):
                 architecture="amd64",
             )
         )
-        source_item = DebianSuiteManager(sid_suite).add_source_package(
+        source_item = sid_suite.manager.add_artifact(
             source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         wr = self.playground.create_workflow(
             task_name="autopkgtest",

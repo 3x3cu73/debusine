@@ -23,7 +23,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
-from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import (
     ReverseDependenciesAutopkgtestWorkflow,
@@ -116,12 +115,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             ),
         )
         if add_to_collection is not None:
-            assert isinstance(add_to_collection.manager, DebianSuiteManager)
-            add_to_collection.manager.add_source_package(
+            add_to_collection.manager.add_artifact(
                 artifact,
                 user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
         return artifact
 
@@ -157,13 +154,14 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             ),
         )
         if add_to_collection is not None:
-            assert isinstance(add_to_collection.manager, DebianSuiteManager)
-            add_to_collection.manager.add_binary_package(
+            add_to_collection.manager.add_artifact(
                 artifact,
                 user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
         return artifact
 

@@ -46,11 +46,10 @@ class CollectionTestMixin(TestCase):
     ) -> CollectionItem:
         """Create a minimal source package collection item."""
         user = self.playground.get_default_user()
-        return manager.add_source_package(
+        return manager.add_artifact(
             self.create_source_package(name, version),
             user=user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
     def create_binary_package(
@@ -91,14 +90,16 @@ class CollectionTestMixin(TestCase):
     ) -> CollectionItem:
         """Create a minimal source package collection item."""
         user = self.playground.get_default_user()
-        return manager.add_binary_package(
+        return manager.add_artifact(
             self.create_binary_package(
                 srcpkg_name, srcpkg_version, name, version, architecture
             ),
             user=user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
     def create_lintian_artifact(self, related_artifact: Artifact) -> Artifact:

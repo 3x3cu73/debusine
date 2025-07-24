@@ -39,7 +39,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
 )
-from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import DefaultDynamicData, TaskConfigError
@@ -131,11 +130,6 @@ class APTMirror(
                 f"Collection '{self.data.collection}' with category "
                 f"'{CollectionCategory.SUITE}' not found"
             )
-
-    @functools.cached_property
-    def collection_manager(self) -> DebianSuiteManager:
-        """The manager for the `debian:suite` collection being updated."""
-        return DebianSuiteManager(collection=self.collection)
 
     def make_apt_environment(self, temp_path: Path) -> dict[str, str]:
         """Make a suitable process environment for running apt commands."""
@@ -348,11 +342,13 @@ class APTMirror(
                 self.workspace,
                 created_by_work_request=self.work_request,
             )
-            self.collection_manager.add_source_package(
+            self.collection.manager.add_artifact(
                 source_artifact,
                 user=self.work_request.created_by,
-                component=component,
-                section=source["Section"],
+                variables={
+                    "component": component,
+                    "section": source["Section"],
+                },
             )
         finally:
             shutil.rmtree(temp_download)
@@ -376,7 +372,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection_manager.remove_item(replace.item)
+                self.collection.manager.remove_item(replace.item)
                 self.add_source(
                     temp_path,
                     name=replace.name,
@@ -386,7 +382,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection_manager.remove_item(remove)
+                self.collection.manager.remove_item(remove)
 
     def add_binary(
         self,
@@ -425,7 +421,7 @@ class APTMirror(
             )
             srcpkg_name = binary_package.data.srcpkg_name
             srcpkg_version = binary_package.data.srcpkg_version
-            source_item = self.collection_manager.lookup(
+            source_item = self.collection.manager.lookup(
                 f"source-version:{srcpkg_name}_{srcpkg_version}"
             )
             # Add a built-using relationship to the corresponding source if
@@ -442,12 +438,14 @@ class APTMirror(
                     target=source_item.artifact,
                     type=ArtifactRelation.Relations.BUILT_USING,
                 )
-            self.collection_manager.add_binary_package(
+            self.collection.manager.add_artifact(
                 binary_artifact,
                 user=self.work_request.created_by,
-                component=component,
-                section=binary["Section"],
-                priority=binary["Priority"],
+                variables={
+                    "component": component,
+                    "section": binary["Section"],
+                    "priority": binary["Priority"],
+                },
             )
         finally:
             shutil.rmtree(temp_download)
@@ -549,7 +547,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection_manager.remove_item(replace.item)
+                self.collection.manager.remove_item(replace.item)
                 self.add_binary(
                     temp_path,
                     name=replace.name,
@@ -559,7 +557,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection_manager.remove_item(remove)
+                self.collection.manager.remove_item(remove)
 
     @contextmanager
     def apt_config(self, temp_path: Path) -> Generator[None, None, None]:
@@ -686,8 +684,10 @@ class APTMirror(
         index_artifact = Artifact.objects.create_from_local_artifact(
             index, self.workspace, created_by_work_request=self.work_request
         )
-        self.collection_manager.add_repository_index(
-            index_artifact, user=self.work_request.created_by, path=name
+        self.collection.manager.add_artifact(
+            index_artifact,
+            user=self.work_request.created_by,
+            variables={"path": name},
         )
 
     def update_indexes(self, plan: Plan[Deb822]) -> None:
@@ -703,11 +703,11 @@ class APTMirror(
                 self.add_index(name=add.name, paragraph=add.contents)
 
             for replace in plan.replace:
-                self.collection_manager.remove_item(replace.item)
+                self.collection.manager.remove_item(replace.item)
                 self.add_index(name=replace.name, paragraph=replace.contents)
 
             for remove in plan.remove:
-                self.collection_manager.remove_item(remove)
+                self.collection.manager.remove_item(remove)
 
     def _execute(self) -> bool:
         """Execute the task."""

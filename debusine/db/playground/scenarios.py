@@ -39,7 +39,6 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.auth import Identity
-from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.tasks import DebDiff
 from debusine.tasks.models import WorkerType
 
@@ -491,26 +490,28 @@ class UIPlayground(DefaultContext):
             pk=work_request.task_data["input"]["source_artifact"]
         )
 
-        suite_manager = DebianSuiteManager(suite)
-
         if (
             not CollectionItem.objects.active()
             .filter(parent_collection=suite, artifact=source)
             .exists()
         ):
-            suite_manager.add_source_package(
-                source, user=self.user, component="main", section="devel"
+            suite.manager.add_artifact(
+                source,
+                user=self.user,
+                variables={"component": "main", "section": "devel"},
             )
         for binary in Artifact.objects.filter(
             created_by_work_request=work_request,
             category=ArtifactCategory.BINARY_PACKAGE,
         ):
-            suite_manager.add_binary_package(
+            suite.manager.add_artifact(
                 binary,
                 user=self.user,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
 
     def simulate_sbuild_workflow(

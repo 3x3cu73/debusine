@@ -27,7 +27,6 @@ from debusine.artifacts.models import (
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
-from debusine.server.collections import DebianSuiteManager
 from debusine.server.tasks import GenerateSuiteIndexes
 from debusine.server.tasks.generate_suite_indexes import IndexInfo
 from debusine.server.tasks.models import (
@@ -804,7 +803,6 @@ class GenerateSuiteIndexesTests(TestCase):
         """Test end-to-end execution."""
         scenario = scenarios.UIPlayground(set_current=True)
         self.playground.build_scenario(scenario, set_current=True)
-        suite_manager = DebianSuiteManager(collection=scenario.suite)
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
         dts = [
             datetime(2025, month, 1, tzinfo=timezone.utc) for month in (1, 2, 3)
@@ -812,10 +810,10 @@ class GenerateSuiteIndexesTests(TestCase):
         older_release, _ = self.playground.create_artifact(
             category=ArtifactCategory.REPOSITORY_INDEX
         )
-        older_release_item = suite_manager.add_repository_index(
+        older_release_item = scenario.suite.manager.add_artifact(
             older_release,
             user=self.playground.get_default_user(),
-            path="Release",
+            variables={"path": "Release"},
         )
         older_release_item.created_at = dts[0]
         older_release_item.removed_by_user = self.playground.get_default_user()
@@ -824,10 +822,10 @@ class GenerateSuiteIndexesTests(TestCase):
         newer_release, _ = self.playground.create_artifact(
             category=ArtifactCategory.REPOSITORY_INDEX
         )
-        newer_release_item = suite_manager.add_repository_index(
+        newer_release_item = scenario.suite.manager.add_artifact(
             newer_release,
             user=self.playground.get_default_user(),
-            path="Release",
+            variables={"path": "Release"},
         )
         newer_release_item.created_at = dts[2]
         newer_release_item.save()

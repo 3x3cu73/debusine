@@ -25,11 +25,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.collections import (
-    DebianArchiveManager,
-    DebianSuiteManager,
-    ItemAdditionError,
-)
+from debusine.server.collections import DebianSuiteManager, ItemAdditionError
 from debusine.server.collections.debian_suite import (
     make_pool_filename,
     make_source_prefix,
@@ -82,7 +78,8 @@ class DebianSuiteManagerTests(TestCase):
             workspace=cls.workspace,
         )
 
-        cls.manager = DebianSuiteManager(collection=cls.collection)
+        assert isinstance(cls.collection.manager, DebianSuiteManager)
+        cls.manager = cls.collection.manager
 
     def create_source_package(
         self, name: str, version: str, paths: list[str]
@@ -154,8 +151,8 @@ class DebianSuiteManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
 
-    def test_add_source_package(self) -> None:
-        """`add_source_package` adds a source package to the suite."""
+    def test_add_artifact_source_package(self) -> None:
+        """`add_artifact` can add a source package to the suite."""
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
@@ -166,11 +163,10 @@ class DebianSuiteManagerTests(TestCase):
             path="hello_1.0.tar.xz"
         ).file
 
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
         collection_item.refresh_from_db()
@@ -202,14 +198,12 @@ class DebianSuiteManagerTests(TestCase):
             ],
         )
 
-    def test_add_source_package_adds_archive_constraints(self) -> None:
-        """`add_source_package` adds archive constraints if relevant."""
+    def test_add_artifact_source_package_adds_archive_constraints(self) -> None:
+        """`add_artifact` adds archive constraints for source packages."""
         archive = self.workspace.get_singleton_collection(
             user=self.user, category=CollectionCategory.ARCHIVE
         )
-        DebianArchiveManager(archive).add_collection(
-            self.collection, user=self.user
-        )
+        archive.manager.add_collection(self.collection, user=self.user)
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
@@ -220,11 +214,10 @@ class DebianSuiteManagerTests(TestCase):
             path="hello_1.0.tar.xz"
         ).file
 
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
         collection_item.refresh_from_db()
@@ -257,41 +250,24 @@ class DebianSuiteManagerTests(TestCase):
                 ],
             )
 
-    def test_add_source_package_wrong_category(self) -> None:
-        """`add_source_package` requires `debian:source-package` artifacts."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE
-        )
-
-        with self.assertRaisesRegex(
-            ItemAdditionError,
-            r'^add_source_package requires a debian:source-package artifact, '
-            r'not "debian:binary-package"$',
-        ):
-            self.manager.add_source_package(
-                artifact, user=self.user, component="main", section="devel"
-            )
-
-    def test_add_source_package_replace(self) -> None:
-        """`add_source_package` can replace an existing artifact."""
+    def test_add_artifact_source_package_replace(self) -> None:
+        """`add_artifact` can replace an existing source package."""
         self.collection.data["may_reuse_versions"] = True
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         source_package_artifact2 = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
-        collection_item2 = self.manager.add_source_package(
+        collection_item2 = self.manager.add_artifact(
             source_package_artifact2,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
             replace=True,
         )
 
@@ -303,25 +279,24 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, source_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_add_source_package_replace_nonexistent(self) -> None:
+    def test_add_artifact_source_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent source package is allowed."""
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
 
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
             replace=True,
         )
 
         self.assertEqual(collection_item.name, "hello_1.0")
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
-    def test_add_binary_package(self) -> None:
-        """`add_binary_package` adds a binary package to the suite."""
+    def test_add_artifact_binary_package(self) -> None:
+        """`add_artifact` can add a binary package to the suite."""
         binary_package_artifact = self.create_binary_package(
             "hello",
             "1.0",
@@ -337,12 +312,14 @@ class DebianSuiteManagerTests(TestCase):
             path="libhello1-dbgsym_1.0_amd64.deb",
         ).file
 
-        collection_item = self.manager.add_binary_package(
+        collection_item = self.manager.add_artifact(
             binary_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         collection_item.refresh_from_db()
@@ -378,14 +355,12 @@ class DebianSuiteManagerTests(TestCase):
             ],
         )
 
-    def test_add_binary_package_adds_archive_constraints(self) -> None:
-        """`add_binary_package` adds archive constraints if relevant."""
+    def test_add_artifact_binary_package_adds_archive_constraints(self) -> None:
+        """`add_artifact` adds archive constraints for binary packages."""
         archive = self.workspace.get_singleton_collection(
             user=self.user, category=CollectionCategory.ARCHIVE
         )
-        DebianArchiveManager(archive).add_collection(
-            self.collection, user=self.user
-        )
+        archive.manager.add_collection(self.collection, user=self.user)
         binary_package_artifact = self.create_binary_package(
             "hello",
             "1.0",
@@ -401,12 +376,14 @@ class DebianSuiteManagerTests(TestCase):
             path="libhello1-dbgsym_1.0_amd64.deb",
         ).file
 
-        collection_item = self.manager.add_binary_package(
+        collection_item = self.manager.add_artifact(
             binary_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         collection_item.refresh_from_db()
@@ -445,27 +422,8 @@ class DebianSuiteManagerTests(TestCase):
                 ],
             )
 
-    def test_add_binary_package_wrong_category(self) -> None:
-        """`add_binary_package` requires `debian:binary-package` artifacts."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE
-        )
-
-        with self.assertRaisesRegex(
-            ItemAdditionError,
-            r'^add_binary_package requires a debian:binary-package artifact, '
-            r'not "debian:source-package"$',
-        ):
-            self.manager.add_binary_package(
-                artifact,
-                user=self.user,
-                component="main",
-                section="devel",
-                priority="optional",
-            )
-
-    def test_add_binary_package_replace(self) -> None:
-        """`add_binary_package` can replace an existing artifact."""
+    def test_add_artifact_binary_package_replace(self) -> None:
+        """`add_artifact` can replace an existing binary package."""
         self.collection.data["may_reuse_versions"] = True
         binary_package_artifact = self.create_binary_package(
             "hello",
@@ -475,12 +433,14 @@ class DebianSuiteManagerTests(TestCase):
             "amd64",
             ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
         )
-        collection_item = self.manager.add_binary_package(
+        collection_item = self.manager.add_artifact(
             binary_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
         binary_package_artifact2 = self.create_binary_package(
             "hello",
@@ -490,12 +450,14 @@ class DebianSuiteManagerTests(TestCase):
             "amd64",
             ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
         )
-        collection_item2 = self.manager.add_binary_package(
+        collection_item2 = self.manager.add_artifact(
             binary_package_artifact2,
             user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
             replace=True,
         )
 
@@ -507,7 +469,7 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item2.artifact, binary_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_add_binary_package_replace_nonexistent(self) -> None:
+    def test_add_artifact_binary_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent binary package is allowed."""
         binary_package_artifact = self.create_binary_package(
             "hello",
@@ -518,26 +480,28 @@ class DebianSuiteManagerTests(TestCase):
             ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
         )
 
-        collection_item = self.manager.add_binary_package(
+        collection_item = self.manager.add_artifact(
             binary_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
             replace=True,
         )
 
         self.assertEqual(collection_item.name, "libhello1_1:1.0_amd64")
         self.assertEqual(collection_item.artifact, binary_package_artifact)
 
-    def test_add_repository_index(self) -> None:
-        """``add_repository_index`` adds a repository index to the suite."""
+    def test_add_artifact_repository_index(self) -> None:
+        """``add_artifact`` can add a repository index to the suite."""
         packages_artifact = self.create_repository_index("Packages.xz")
 
-        collection_item = self.manager.add_repository_index(
+        collection_item = self.manager.add_artifact(
             packages_artifact,
             user=self.user,
-            path="main/binary-amd64/Packages.xz",
+            variables={"path": "main/binary-amd64/Packages.xz"},
         )
 
         self.assertEqual(
@@ -548,34 +512,19 @@ class DebianSuiteManagerTests(TestCase):
         )
         self.assert_collection_has_constraints(self.collection, [])
 
-    def test_add_repository_index_wrong_category(self) -> None:
-        """``add_repository_index``  requires ``debian:repository-index``."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE
-        )
-
-        with self.assertRaisesRegex(
-            ItemAdditionError,
-            r'^add_repository_index requires a debian:repository-index '
-            r'artifact, not "debian:source-package"$',
-        ):
-            self.manager.add_repository_index(
-                artifact, user=self.user, path="Release"
-            )
-
-    def test_add_repository_index_replace(self) -> None:
-        """``add_repository_index`` can replace an existing artifact."""
+    def test_add_artifact_repository_index_replace(self) -> None:
+        """``add_artifact`` can replace an existing repository index."""
         packages_artifact = self.create_repository_index("Packages.xz")
-        collection_item = self.manager.add_repository_index(
+        collection_item = self.manager.add_artifact(
             packages_artifact,
             user=self.user,
-            path="main/binary-amd64/Packages.xz",
+            variables={"path": "main/binary-amd64/Packages.xz"},
         )
         packages_artifact2 = self.create_repository_index("Packages.xz")
-        collection_item2 = self.manager.add_repository_index(
+        collection_item2 = self.manager.add_artifact(
             packages_artifact2,
             user=self.user,
-            path="main/binary-amd64/Packages.xz",
+            variables={"path": "main/binary-amd64/Packages.xz"},
             replace=True,
         )
 
@@ -684,8 +633,10 @@ class DebianSuiteManagerTests(TestCase):
             source_package_artifacts.append(artifact)
 
         collection_items = [
-            self.manager.add_source_package(
-                artifact, user=self.user, component="main", section="devel"
+            self.manager.add_artifact(
+                artifact,
+                user=self.user,
+                variables={"component": "main", "section": "devel"},
             )
             for artifact in source_package_artifacts
         ]
@@ -740,20 +691,18 @@ class DebianSuiteManagerTests(TestCase):
                 )
             source_package_artifacts.append(artifact)
 
-        self.manager.add_source_package(
+        self.manager.add_artifact(
             source_package_artifacts[0],
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         with self.assertRaisesRegex(
             ItemAdditionError, "db_collectionitemmatchconstraint_match_value"
         ):
-            self.manager.add_source_package(
+            self.manager.add_artifact(
                 source_package_artifacts[1],
                 user=self.user,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
 
     def test_do_remove_item_artifact(self) -> None:
@@ -768,11 +717,10 @@ class DebianSuiteManagerTests(TestCase):
             path="hello_1.0.tar.xz"
         ).file
 
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         self.manager.remove_item(collection_item, user=self.user)
 
@@ -811,11 +759,10 @@ class DebianSuiteManagerTests(TestCase):
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
 
-        collection_item = self.manager.add_source_package(
+        collection_item = self.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         self.manager.remove_item(collection_item, user=self.user)
 
@@ -856,21 +803,19 @@ class DebianSuiteManagerTests(TestCase):
                 name, version, []
             )
             items.append(
-                self.manager.add_source_package(
+                self.manager.add_artifact(
                     source_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
 
         source_package_artifact = self.create_source_package("hello", "1.2", [])
         items.append(
-            self.manager.add_source_package(
+            self.manager.add_artifact(
                 source_package_artifact,
                 user=self.user,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
         )
         self.manager.remove_item(items[-1], user=self.user)
@@ -919,12 +864,14 @@ class DebianSuiteManagerTests(TestCase):
                 srcpkg_name, srcpkg_version, name, version, architecture, []
             )
             items.append(
-                self.manager.add_binary_package(
+                self.manager.add_artifact(
                     binary_package_artifact,
                     user=self.user,
-                    component="main",
-                    section="devel",
-                    priority="optional",
+                    variables={
+                        "component": "main",
+                        "section": "devel",
+                        "priority": "optional",
+                    },
                 )
             )
 
@@ -932,12 +879,14 @@ class DebianSuiteManagerTests(TestCase):
             "hello", "1.2", "libhello1", "1.2", "amd64", []
         )
         items.append(
-            self.manager.add_binary_package(
+            self.manager.add_artifact(
                 binary_package_artifact,
                 user=self.user,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
         )
         self.manager.remove_item(items[-1], user=self.user)
@@ -1019,17 +968,17 @@ class DebianSuiteManagerTests(TestCase):
         ):
             index_artifact = self.create_repository_index(PurePath(path).name)
             items.append(
-                self.manager.add_repository_index(
-                    index_artifact, user=self.user, path=path
+                self.manager.add_artifact(
+                    index_artifact, user=self.user, variables={"path": path}
                 )
             )
 
         index_artifact = self.create_repository_index("Packages.xz")
         items.append(
-            self.manager.add_repository_index(
+            self.manager.add_artifact(
                 index_artifact,
                 user=self.user,
-                path="main/binary-amd64/Packages.xz",
+                variables={"path": "main/binary-amd64/Packages.xz"},
                 replace=True,
             )
         )

@@ -23,7 +23,6 @@ from rest_framework import status
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
-from debusine.server.collections import DebianArchiveManager, DebianSuiteManager
 from debusine.test.django import TestCase, TestResponseType
 
 
@@ -34,9 +33,7 @@ class ArchiveFileViewTests(TestCase, ABC):
     scenario = scenarios.DefaultContext()
 
     archive: ClassVar[Collection]
-    archive_manager: ClassVar[DebianArchiveManager]
     suites: ClassVar[dict[str, Collection]]
-    suite_managers: ClassVar[dict[str, DebianSuiteManager]]
 
     # Path used for some tests of generic behaviour in each subclass.
     example_path: str
@@ -51,21 +48,14 @@ class ArchiveFileViewTests(TestCase, ABC):
         cls.archive = cls.scenario.workspace.get_singleton_collection(
             user=cls.scenario.user, category=CollectionCategory.ARCHIVE
         )
-        archive_manager = cls.archive.manager
-        assert isinstance(archive_manager, DebianArchiveManager)
-        cls.archive_manager = archive_manager
         cls.suites = {
             name: cls.playground.create_collection(
                 name, CollectionCategory.SUITE, workspace=cls.scenario.workspace
             )
             for name in ("bookworm", "trixie")
         }
-        cls.suite_managers = {}
         for suite_name, suite in cls.suites.items():
-            cls.archive_manager.add_collection(suite, user=cls.scenario.user)
-            suite_manager = suite.manager
-            assert isinstance(suite_manager, DebianSuiteManager)
-            cls.suite_managers[suite_name] = suite_manager
+            cls.archive.manager.add_collection(suite, user=cls.scenario.user)
 
     def create_source_package(
         self, name: str, version: str, paths: list[str] | dict[str, bytes]
@@ -246,28 +236,28 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
     def test_current(self) -> None:
         old_contents = b"Old Sources file\n"
         old_sha256 = hashlib.sha256(old_contents).hexdigest()
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz", contents=old_contents),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
         new_contents = b"New Sources file\n"
         new_sha256 = hashlib.sha256(new_contents).hexdigest()
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz", contents=new_contents),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
             replace=True,
         )
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Packages.xz"),
             user=self.scenario.user,
-            path="main/binary-amd64/Packages.xz",
+            variables={"path": "main/binary-amd64/Packages.xz"},
         )
-        self.suite_managers["trixie"].add_repository_index(
+        self.suites["trixie"].manager.add_artifact(
             self.create_repository_index("Sources.xz"),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
 
         response = self.archive_file_get(
@@ -291,30 +281,30 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         ).update(created_at=one_month_ago)
         old_contents = b"Old Sources file\n"
         old_sha256 = hashlib.sha256(old_contents).hexdigest()
-        old_item = self.suite_managers["bookworm"].add_repository_index(
+        old_item = self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz", contents=old_contents),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
         old_item.created_at = one_month_ago
         old_item.save()
         new_contents = b"New Sources file\n"
         new_sha256 = hashlib.sha256(new_contents).hexdigest()
-        new_item = self.suite_managers["bookworm"].add_repository_index(
+        new_item = self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz", contents=new_contents),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
             replace=True,
         )
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Packages.xz"),
             user=self.scenario.user,
-            path="main/binary-amd64/Packages.xz",
+            variables={"path": "main/binary-amd64/Packages.xz"},
         )
-        self.suite_managers["trixie"].add_repository_index(
+        self.suites["trixie"].manager.add_artifact(
             self.create_repository_index("Sources.xz"),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
 
         for snapshot, sha256, expected_contents in (
@@ -369,30 +359,30 @@ class DistsFileViewTests(ArchiveFileViewTests):
     expect_mutable = True
 
     def test_current(self) -> None:
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index(
                 "Release", contents=b"Old Release file\n"
             ),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
         )
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index(
                 "Release", contents=b"New Release file\n"
             ),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
             replace=True,
         )
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz"),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
-        self.suite_managers["trixie"].add_repository_index(
+        self.suites["trixie"].manager.add_artifact(
             self.create_repository_index("Release"),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
         )
 
         response = self.archive_file_get(path="dists/bookworm/Release")
@@ -409,29 +399,29 @@ class DistsFileViewTests(ArchiveFileViewTests):
             category=CollectionCategory.SUITE
         ).update(created_at=one_month_ago)
         old_contents = b"Old Release file\n"
-        old_item = self.suite_managers["bookworm"].add_repository_index(
+        old_item = self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Release", contents=old_contents),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
         )
         old_item.created_at = one_month_ago
         old_item.save()
         new_contents = b"New Release file\n"
-        new_item = self.suite_managers["bookworm"].add_repository_index(
+        new_item = self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Release", contents=new_contents),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
             replace=True,
         )
-        self.suite_managers["bookworm"].add_repository_index(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_repository_index("Sources.xz"),
             user=self.scenario.user,
-            path="main/source/Sources.xz",
+            variables={"path": "main/source/Sources.xz"},
         )
-        self.suite_managers["trixie"].add_repository_index(
+        self.suites["trixie"].manager.add_artifact(
             self.create_repository_index("Release"),
             user=self.scenario.user,
-            path="Release",
+            variables={"path": "Release"},
         )
 
         for snapshot, expected_contents in (
@@ -506,15 +496,14 @@ class PoolFileViewTests(ArchiveFileViewTests):
                 ["hello_1.0.dsc", "hello_1.0.tar.xz"],
             ),
         ):
-            self.suite_managers[suite_name].add_source_package(
+            self.suites[suite_name].manager.add_artifact(
                 self.create_source_package(
                     name,
                     version,
                     {path: f"Contents of {path}".encode() for path in paths},
                 ),
                 user=self.scenario.user,
-                component=component,
-                section="devel",
+                variables={"component": component, "section": "devel"},
             )
 
         for path in (
@@ -568,7 +557,7 @@ class PoolFileViewTests(ArchiveFileViewTests):
             ("trixie", "main", "hello", "1.0", "libhello1", "1.0", "amd64"),
         ):
             deb_path = f"{name}_{version.split(':')[-1]}_{architecture}.deb"
-            self.suite_managers[suite_name].add_binary_package(
+            self.suites[suite_name].manager.add_artifact(
                 self.create_binary_package(
                     srcpkg_name,
                     srcpkg_version,
@@ -578,9 +567,11 @@ class PoolFileViewTests(ArchiveFileViewTests):
                     {deb_path: f"Contents of {deb_path}".encode()},
                 ),
                 user=self.scenario.user,
-                component=component,
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": component,
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
 
         for path in (
@@ -610,7 +601,7 @@ class PoolFileViewTests(ArchiveFileViewTests):
         items: list[CollectionItem] = []
         for version in ("1.1-1", "1.1-2", "1.1-3"):
             items.append(
-                self.suite_managers["bookworm"].add_source_package(
+                self.suites["bookworm"].manager.add_artifact(
                     self.create_source_package(
                         "hello",
                         version,
@@ -623,8 +614,7 @@ class PoolFileViewTests(ArchiveFileViewTests):
                         },
                     ),
                     user=self.scenario.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
         items[0].created_at = one_month_ago
@@ -676,20 +666,21 @@ class PoolFileViewTests(ArchiveFileViewTests):
                     )
 
     def test_wrong_component(self) -> None:
-        self.suite_managers["bookworm"].add_source_package(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
             user=self.scenario.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
-        self.suite_managers["bookworm"].add_binary_package(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_binary_package(
                 "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
             ),
             user=self.scenario.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         for name in ("hello_1.0.dsc", "hello_1.0_amd64.deb"):
@@ -704,20 +695,21 @@ class PoolFileViewTests(ArchiveFileViewTests):
             )
 
     def test_wrong_source_prefix(self) -> None:
-        self.suite_managers["bookworm"].add_source_package(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
             user=self.scenario.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
-        self.suite_managers["bookworm"].add_binary_package(
+        self.suites["bookworm"].manager.add_artifact(
             self.create_binary_package(
                 "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
             ),
             user=self.scenario.user,
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         for name in ("hello_1.0.dsc", "hello_1.0_amd64.deb"):
@@ -744,13 +736,15 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         artifact = self.create_repository_index(
             "social-contract.txt", contents=social_contract_contents
         )
-        self.archive_manager.add_repository_index(
-            artifact, user=self.scenario.user, path="doc/social-contract.txt"
+        self.archive.manager.add_artifact(
+            artifact,
+            user=self.scenario.user,
+            variables={"path": "doc/social-contract.txt"},
         )
-        self.archive_manager.add_repository_index(
+        self.archive.manager.add_artifact(
             self.create_repository_index("README"),
             user=self.scenario.user,
-            path="README",
+            variables={"path": "README"},
         )
 
         response = self.archive_file_get(path="doc/social-contract.txt")
@@ -766,10 +760,10 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         old_artifact = self.create_repository_index(
             "social-contract.txt", contents=old_social_contract_contents
         )
-        old_item = self.archive_manager.add_repository_index(
+        old_item = self.archive.manager.add_artifact(
             old_artifact,
             user=self.scenario.user,
-            path="doc/social-contract.txt",
+            variables={"path": "doc/social-contract.txt"},
         )
         old_item.created_at = (timezone.now() - timedelta(days=30)).replace(
             microsecond=0
@@ -781,10 +775,10 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         new_artifact = self.create_repository_index(
             "social-contract.txt", contents=new_social_contract_contents
         )
-        new_item = self.archive_manager.add_repository_index(
+        new_item = self.archive.manager.add_artifact(
             new_artifact,
             user=self.scenario.user,
-            path="doc/social-contract.txt",
+            variables={"path": "doc/social-contract.txt"},
             replace=True,
         )
 

@@ -27,7 +27,6 @@ from debusine.db.models import (
 )
 from debusine.server.collections import (
     DebianSuiteLintianManager,
-    DebianSuiteManager,
     ItemAdditionError,
 )
 from debusine.test.django import TestCase
@@ -424,12 +423,10 @@ class DebianSuiteLintianManagerTests(TestCase):
             category=CollectionCategory.SUITE,
             workspace=self.workspace,
         )
-        suite_manager = DebianSuiteManager(collection=suite_collection)
-        source_package_item = suite_manager.add_source_package(
+        source_package_item = suite_collection.manager.add_artifact(
             source_package_artifact,
             user=self.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         summary = {
             **self.basic_summary,
