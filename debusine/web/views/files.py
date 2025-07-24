@@ -72,8 +72,12 @@ class FileUI(NamedTuple):
         if file.content_type is not None:
             content_type = file.content_type
             main_type, _ = parse_header_parameters(content_type)
-            if main_type.startswith("text/"):
-                if main_type not in {"text/plain", "text/markdown"}:
+            if main_type.startswith("text/") or main_type == "application/json":
+                if main_type not in {
+                    "text/plain",
+                    "text/markdown",
+                    "application/json",
+                }:
                     # Serve other text types as text/plain; clients should
                     # not be allowed to tell Debusine to serve arbitrary
                     # JavaScript or similar.
@@ -94,6 +98,7 @@ class FileUI(NamedTuple):
                     # serve something like malicious images that browsers
                     # may try to interpret.
                     content_type = "application/octet-stream"
+
                 widget_class = BinaryFileWidget
         else:
             match os.path.splitext(file.path)[1]:
@@ -257,11 +262,24 @@ class TextFileWidget(FileWidget):
                     self.file_ui.pygments_lexer
                 )
             else:
+                lexer = None
                 try:
                     lexer = pygments.lexers.get_lexer_for_mimetype(
                         self.file_ui.content_type
                     )
                 except pygments.util.ClassNotFound:
+                    # Try using the main_type only
+                    main_type, _ = parse_header_parameters(
+                        self.file_ui.content_type
+                    )
+                    try:
+                        lexer = pygments.lexers.get_lexer_for_mimetype(
+                            main_type
+                        )
+                    except pygments.util.ClassNotFound:
+                        pass
+
+                if lexer is None:
                     lexer = pygments.lexers.get_lexer_for_mimetype("text/plain")
 
             formatter = LinenoHtmlFormatter(
