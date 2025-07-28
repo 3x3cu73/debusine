@@ -55,9 +55,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
         """Expire old items from the collection."""
         # For each task/package/architecture combination, keep a configured
         # number of most recent entries.  Clean up other matching items.
-        old_items = CollectionItem.objects.filter(
-            parent_collection=self.collection
-        )
+        old_items = self.collection.child_items.active()
         rank = Window(
             Rank(),
             partition_by=(
