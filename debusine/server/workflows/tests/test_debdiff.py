@@ -26,7 +26,6 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import DebDiffWorkflow, workflow_utils
 from debusine.server.workflows.base import (
@@ -198,14 +197,11 @@ class DebDiffWorkflowTests(TestCase):
           self.debian_collection
         :param extra_flags: if not None add "extra_flags" in the task data
         """
-        debian_suite = DebianSuiteManager(self.debian_collection)
-
         if add_origin_source_artifact:
-            debian_suite.add_source_package(
+            self.debian_collection.manager.add_artifact(
                 self.origin_source_artifact,
                 user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
 
         if add_origin_binary_artifacts_archs is None:
@@ -217,12 +213,14 @@ class DebDiffWorkflowTests(TestCase):
             add_new_binary_artifacts_archs = self.new_binary_artifacts.keys()
 
         for arch in add_origin_binary_artifacts_archs:
-            debian_suite.add_binary_package(
+            self.debian_collection.manager.add_artifact(
                 self.origin_binary_artifacts[Architecture(arch)],
                 user=self.playground.get_default_user(),
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
 
         binary_artifacts: list[LookupSingle] = []
@@ -287,8 +285,6 @@ class DebDiffWorkflowTests(TestCase):
 
     @preserve_task_registry()
     def test_populate(self) -> None:
-        debian_suite = DebianSuiteManager(self.debian_collection)
-
         # Add a binary package with older version: it will be discarded
         old_package_1 = self.playground.create_minimal_binary_package_artifact(
             package="libhello0",
@@ -297,12 +293,14 @@ class DebDiffWorkflowTests(TestCase):
             version="0.1.0",
             architecture="amd64",
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             old_package_1,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
         old_package_2 = self.playground.create_minimal_binary_package_artifact(
             package="libhello0",
@@ -311,12 +309,14 @@ class DebDiffWorkflowTests(TestCase):
             version="0.2.0",
             architecture="amd64",
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             old_package_2,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         # Add another binary package with same version but new architecture
@@ -329,12 +329,14 @@ class DebDiffWorkflowTests(TestCase):
                 architecture="riscv64",
             )
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             new_architecture,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         # Add a binary package that is ignored because its srcpkg_version
@@ -347,12 +349,14 @@ class DebDiffWorkflowTests(TestCase):
             version="3.0.0",
             architecture="amd64",
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             too_new,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         # Create workflow
@@ -563,27 +567,30 @@ class DebDiffWorkflowTests(TestCase):
     def test_populate_origin_binary_artifacts_only_all_arch(self) -> None:
         # Add coverage for an "all" architecture binary package in the
         # debian_collection but not in the new artifacts
-        suite_manager = DebianSuiteManager(self.debian_collection)
-        suite_manager.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             self.playground.create_minimal_binary_package_artifact(
                 package="bye", version="1.0.0", architecture="all"
             ),
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         # Add coverage for a not "all" architecture binary package in the
         # debian_collection but not in the new artifacts
-        suite_manager.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             self.playground.create_minimal_binary_package_artifact(
                 package="greeting", version="1.0.0", architecture="amd64"
             ),
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         work_request = self.create_debdiff_workflow(
@@ -685,8 +692,6 @@ class DebDiffWorkflowTests(TestCase):
     def test_populate_package_without_source_in_original(self) -> None:
         # Add a binary package that has the same name but is older
         # (to exercise returning only the newest)
-        debian_suite = DebianSuiteManager(self.debian_collection)
-
         older = self.playground.create_minimal_binary_package_artifact(
             package="hello",
             srcpkg_name="hello",
@@ -694,12 +699,14 @@ class DebDiffWorkflowTests(TestCase):
             version="0.1.0",
             architecture="amd64",
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             older,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
         even_older = self.playground.create_minimal_binary_package_artifact(
             package="hello",
@@ -708,12 +715,14 @@ class DebDiffWorkflowTests(TestCase):
             version="0.0.1",
             architecture="amd64",
         )
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             even_older,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         debdiff_workflow = self.create_debdiff_workflow(
@@ -759,13 +768,14 @@ class DebDiffWorkflowTests(TestCase):
             version="0.1.0",
             architecture="amd64",
         )
-        debian_suite = DebianSuiteManager(self.debian_collection)
-        debian_suite.add_binary_package(
+        self.debian_collection.manager.add_artifact(
             old_package,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         work_request = self.create_debdiff_workflow(

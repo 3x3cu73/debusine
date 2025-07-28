@@ -27,7 +27,6 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
@@ -462,11 +461,10 @@ class PiupartsWorkflowTests(TestCase):
                 architecture="amd64",
             )
         )
-        source_item = DebianSuiteManager(sid_suite).add_source_package(
+        source_item = sid_suite.manager.add_artifact(
             source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         wr = self.playground.create_workflow(
             task_name="piuparts",

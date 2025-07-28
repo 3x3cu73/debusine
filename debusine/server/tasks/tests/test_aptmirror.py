@@ -32,10 +32,7 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.collections.debian_suite import (
-    DebianSuiteManager,
-    make_pool_filename,
-)
+from debusine.server.collections.debian_suite import make_pool_filename
 from debusine.server.tasks import APTMirror
 from debusine.server.tasks.aptmirror import (
     InconsistentMirrorError,
@@ -619,7 +616,6 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to replace sources in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -633,11 +629,10 @@ class APTMirrorTests(TestCase):
             for name, version in (("pkg1", "1.0"), ("pkg1", "1.1"))
         ]
         items = [
-            manager.add_source_package(
+            collection.manager.add_artifact(
                 source_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
         ]
@@ -706,7 +701,6 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to remove sources from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -720,11 +714,10 @@ class APTMirrorTests(TestCase):
             for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
         ]
         items = [
-            manager.add_source_package(
+            collection.manager.add_artifact(
                 source_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
         ]
@@ -817,9 +810,7 @@ class APTMirrorTests(TestCase):
             )
 
         self.assert_downloaded_source(mock_run, temp_path, "hello", "1.0")
-        source_item = DebianSuiteManager(collection).lookup(
-            "source-version:hello_1.0"
-        )
+        source_item = collection.manager.lookup("source-version:hello_1.0")
         assert source_item is not None
         assert source_item.artifact is not None
         self.assert_artifact_matches(
@@ -851,7 +842,6 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request(
             assign_contributor_role=True
         )
@@ -867,11 +857,10 @@ class APTMirrorTests(TestCase):
             for name, version in (("to-replace", "1.0"), ("to-remove", "1.0"))
         ]
         items = [
-            manager.add_source_package(
+            collection.manager.add_artifact(
                 source_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
         ]
@@ -1031,7 +1020,6 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -1048,12 +1036,14 @@ class APTMirrorTests(TestCase):
             for name, version in (("pkg1", "1.0"), ("pkg1", "1.1"))
         ]
         items = [
-            manager.add_binary_package(
+            collection.manager.add_artifact(
                 binary_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
             for binary_package_artifact in binary_package_artifacts
         ]
@@ -1111,7 +1101,6 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to remove binaries from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -1128,12 +1117,14 @@ class APTMirrorTests(TestCase):
             for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
         ]
         items = [
-            manager.add_binary_package(
+            collection.manager.add_artifact(
                 binary_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
             for binary_package_artifact in binary_package_artifacts
         ]
@@ -1275,7 +1266,7 @@ class APTMirrorTests(TestCase):
         self.assert_downloaded_binary(
             mock_run, temp_path, "libhello1", "1.0-1", "amd64"
         )
-        binary_item = DebianSuiteManager(collection).lookup(
+        binary_item = collection.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
         assert binary_item is not None
@@ -1342,7 +1333,7 @@ class APTMirrorTests(TestCase):
         self.assert_downloaded_binary(
             mock_run, temp_path, "libhello1", "1:1.0-1", "amd64"
         )
-        binary_item = DebianSuiteManager(collection).lookup(
+        binary_item = collection.manager.lookup(
             "binary-version:libhello1_1:1.0-1_amd64"
         )
         assert binary_item is not None
@@ -1376,7 +1367,6 @@ class APTMirrorTests(TestCase):
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request(
             assign_contributor_role=True
         )
@@ -1390,11 +1380,10 @@ class APTMirrorTests(TestCase):
             for version in ("1:1.0-1", "1:1.0-2")
         ]
         for source_package_artifact in source_package_artifacts:
-            manager.add_source_package(
+            collection.manager.add_artifact(
                 source_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
 
         packages_entry = self.write_sample_binary_package(
@@ -1422,7 +1411,7 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        binary_item = DebianSuiteManager(collection).lookup(
+        binary_item = collection.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
         assert binary_item is not None
@@ -1437,7 +1426,6 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request(
             assign_contributor_role=True
         )
@@ -1447,11 +1435,10 @@ class APTMirrorTests(TestCase):
         source_package_artifact = self.create_source_package_artifact(
             name="hello", version="1:1.0-1", paths=[]
         )
-        manager.add_source_package(
+        collection.manager.add_artifact(
             source_package_artifact,
             user=work_request.created_by,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -1479,7 +1466,7 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        binary_item = DebianSuiteManager(collection).lookup(
+        binary_item = collection.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
         assert binary_item is not None
@@ -1492,7 +1479,6 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request(
             assign_contributor_role=True
         )
@@ -1511,12 +1497,14 @@ class APTMirrorTests(TestCase):
             for name, version in (("to-replace", "1.0"), ("to-remove", "1.0"))
         ]
         items = [
-            manager.add_binary_package(
+            collection.manager.add_artifact(
                 binary_package_artifact,
                 user=work_request.created_by,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
             for binary_package_artifact in binary_package_artifacts
         ]
@@ -1685,7 +1673,6 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to replace indexes in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -1716,10 +1703,10 @@ class APTMirrorTests(TestCase):
             )
         }
         items = {
-            path: manager.add_repository_index(
+            path: collection.manager.add_artifact(
                 repository_index_artifact,
                 user=work_request.created_by,
-                path=path,
+                variables={"path": path},
             )
             for (
                 path,
@@ -1769,7 +1756,6 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to remove indexes from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
@@ -1800,10 +1786,10 @@ class APTMirrorTests(TestCase):
             )
         }
         items = {
-            path: manager.add_repository_index(
+            path: collection.manager.add_artifact(
                 repository_index_artifact,
                 user=work_request.created_by,
-                path=path,
+                variables={"path": path},
             )
             for (
                 path,
@@ -1854,9 +1840,7 @@ class APTMirrorTests(TestCase):
             ),
         )
 
-        sources_item = DebianSuiteManager(collection).lookup(
-            "index:main/source/Sources.xz"
-        )
+        sources_item = collection.manager.lookup("index:main/source/Sources.xz")
         assert sources_item is not None
         assert sources_item.artifact is not None
         self.assert_artifact_matches(
@@ -1873,7 +1857,6 @@ class APTMirrorTests(TestCase):
         """``update_indexes`` executes a plan to update repository indexes."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        manager = DebianSuiteManager(collection)
         work_request = self.playground.create_work_request(
             assign_contributor_role=True
         )
@@ -1908,10 +1891,10 @@ class APTMirrorTests(TestCase):
             )
         }
         items = {
-            path: manager.add_repository_index(
+            path: collection.manager.add_artifact(
                 repository_index_artifact,
                 user=work_request.created_by,
-                path=path,
+                variables={"path": path},
             )
             for (
                 path,

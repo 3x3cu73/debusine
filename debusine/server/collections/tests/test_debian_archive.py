@@ -18,11 +18,7 @@ from django.test import override_settings
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
-from debusine.server.collections import (
-    DebianArchiveManager,
-    DebianSuiteManager,
-    ItemAdditionError,
-)
+from debusine.server.collections import DebianArchiveManager, ItemAdditionError
 from debusine.test.django import TestCase
 
 
@@ -41,7 +37,8 @@ class DebianArchiveManagerTests(TestCase):
         cls.collection = cls.scenario.workspace.get_singleton_collection(
             user=cls.scenario.user, category=CollectionCategory.ARCHIVE
         )
-        cls.manager = DebianArchiveManager(collection=cls.collection)
+        assert isinstance(cls.collection.manager, DebianArchiveManager)
+        cls.manager = cls.collection.manager
 
     def create_source_package(
         self, name: str, version: str, paths: list[str]
@@ -106,14 +103,14 @@ class DebianArchiveManagerTests(TestCase):
             name, CollectionCategory.SUITE, workspace=self.scenario.workspace
         )
 
-    def test_add_repository_index(self) -> None:
-        """``add_repository_index`` adds a repository index to the suite."""
+    def test_add_artifact_repository_index(self) -> None:
+        """``add_artifact`` can add a repository index to the suite."""
         doc_artifact = self.create_repository_index("social-contract.txt")
 
-        collection_item = self.manager.add_repository_index(
+        collection_item = self.manager.add_artifact(
             doc_artifact,
             user=self.scenario.user,
-            path="doc/social-contract.txt",
+            variables={"path": "doc/social-contract.txt"},
         )
 
         self.assertEqual(collection_item.name, "index:doc/social-contract.txt")
@@ -121,38 +118,25 @@ class DebianArchiveManagerTests(TestCase):
             collection_item.data, {"path": "doc/social-contract.txt"}
         )
 
-    def test_add_repository_index_wrong_category(self) -> None:
-        """``add_repository_index`` requires ``debian:repository-index``."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE
-        )
-
-        with self.assertRaisesRegex(
-            ItemAdditionError,
-            r'^add_repository_index requires a debian:repository-index '
-            r'artifact, not "debian:source-package"$',
-        ):
-            self.manager.add_repository_index(
-                artifact, user=self.scenario.user, path="README"
-            )
-
-    def test_add_repository_index_path_under_dists(self) -> None:
-        """``add_repository_index`` refuses paths not under ``dists/``."""
+    def test_add_artifact_repository_index_path_under_dists(self) -> None:
+        """``add_artifact`` refuses paths not under ``dists/``."""
         artifact = self.create_repository_index("foo")
 
         with self.assertRaisesRegex(
             ItemAdditionError,
             "Archive-level repository indexes may not have paths under dists/",
         ):
-            self.manager.add_repository_index(
-                artifact, user=self.scenario.user, path="dists/foo"
+            self.manager.add_artifact(
+                artifact,
+                user=self.scenario.user,
+                variables={"path": "dists/foo"},
             )
 
-    def test_add_repository_index_violates_constraint(self) -> None:
-        """``add_repository_index`` reports constraint violations."""
+    def test_add_artifact_repository_index_violates_constraint(self) -> None:
+        """``add_artifact`` reports repository index constraint violations."""
         artifacts = [self.create_repository_index("README") for _ in range(2)]
-        self.manager.add_repository_index(
-            artifacts[0], user=self.scenario.user, path="README"
+        self.manager.add_artifact(
+            artifacts[0], user=self.scenario.user, variables={"path": "README"}
         )
 
         with self.assertRaisesRegex(
@@ -160,21 +144,25 @@ class DebianArchiveManagerTests(TestCase):
             r'^duplicate key value violates unique constraint '
             r'"db_collectionitem_unique_active_name"',
         ):
-            self.manager.add_repository_index(
-                artifacts[1], user=self.scenario.user, path="README"
+            self.manager.add_artifact(
+                artifacts[1],
+                user=self.scenario.user,
+                variables={"path": "README"},
             )
 
-    def test_add_repository_index_replace(self) -> None:
-        """``add_repository_index`` can replace an existing artifact."""
+    def test_add_artifact_repository_index_replace(self) -> None:
+        """``add_artifact`` can replace an existing repository index."""
         readme_artifact = self.create_repository_index("README")
-        collection_item = self.manager.add_repository_index(
-            readme_artifact, user=self.scenario.user, path="README"
+        collection_item = self.manager.add_artifact(
+            readme_artifact,
+            user=self.scenario.user,
+            variables={"path": "README"},
         )
         readme_artifact2 = self.create_repository_index("README")
-        collection_item2 = self.manager.add_repository_index(
+        collection_item2 = self.manager.add_artifact(
             readme_artifact2,
             user=self.scenario.user,
-            path="README",
+            variables={"path": "README"},
             replace=True,
         )
 
@@ -222,11 +210,10 @@ class DebianArchiveManagerTests(TestCase):
         tar_file = source_package_artifact.fileinartifact_set.get(
             path="hello_1.0.tar.xz"
         ).file
-        suite_source_item = DebianSuiteManager(suite).add_source_package(
+        suite_source_item = suite.manager.add_artifact(
             source_package_artifact,
             user=self.scenario.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         expected_constraints = [
             {
@@ -253,7 +240,7 @@ class DebianArchiveManagerTests(TestCase):
             )
 
     def test_do_add_collection_violates_constraint(self) -> None:
-        """``add_repository_index`` reports constraint violations."""
+        """``add_collection`` reports constraint violations."""
         suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
         # do_add_collection generates the item name from the collection
         # name, so this won't happen normally, but force it so that we can
@@ -276,8 +263,10 @@ class DebianArchiveManagerTests(TestCase):
     def test_do_remove_item_artifact(self) -> None:
         """``do_remove_item`` removes an artifact."""
         readme_artifact = self.create_repository_index("README")
-        collection_item = self.manager.add_repository_index(
-            readme_artifact, user=self.scenario.user, path="README"
+        collection_item = self.manager.add_artifact(
+            readme_artifact,
+            user=self.scenario.user,
+            variables={"path": "README"},
         )
 
         self.manager.remove_item(collection_item, user=self.scenario.user)
@@ -309,11 +298,10 @@ class DebianArchiveManagerTests(TestCase):
         tar_file = source_package_artifact.fileinartifact_set.get(
             path="hello_1.0.tar.xz"
         ).file
-        suite_source_item = DebianSuiteManager(suite).add_source_package(
+        suite_source_item = suite.manager.add_artifact(
             source_package_artifact,
             user=self.scenario.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         suite_item = self.manager.add_collection(suite, user=self.scenario.user)
 
@@ -346,11 +334,10 @@ class DebianArchiveManagerTests(TestCase):
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
         )
-        DebianSuiteManager(suite).add_source_package(
+        suite.manager.add_artifact(
             source_package_artifact,
             user=self.scenario.user,
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         suite_item = self.manager.add_collection(suite, user=self.scenario.user)
 
@@ -388,26 +375,22 @@ class DebianArchiveManagerTests(TestCase):
                 name, version, []
             )
             items.append(
-                DebianSuiteManager(suite).add_source_package(
+                suite.manager.add_artifact(
                     source_package_artifact,
                     user=self.scenario.user,
-                    component="main",
-                    section="devel",
+                    variables={"component": "main", "section": "devel"},
                 )
             )
 
         source_package_artifact = self.create_source_package("hello", "1.2", [])
         items.append(
-            DebianSuiteManager(suites[1]).add_source_package(
+            suites[1].manager.add_artifact(
                 source_package_artifact,
                 user=self.scenario.user,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
         )
-        DebianSuiteManager(suites[1]).remove_item(
-            items[-1], user=self.scenario.user
-        )
+        suites[1].manager.remove_item(items[-1], user=self.scenario.user)
 
         # items[0] (bookworm/hello_1.0) and items[1] (trixie/hello_1.1) both
         # match, but items[1] has a higher version.  items[3]
@@ -440,12 +423,14 @@ class DebianArchiveManagerTests(TestCase):
                 srcpkg_name, srcpkg_version, name, version, architecture, []
             )
             items.append(
-                DebianSuiteManager(suite).add_binary_package(
+                suite.manager.add_artifact(
                     binary_package_artifact,
                     user=self.scenario.user,
-                    component="main",
-                    section="devel",
-                    priority="optional",
+                    variables={
+                        "component": "main",
+                        "section": "devel",
+                        "priority": "optional",
+                    },
                 )
             )
 
@@ -453,17 +438,17 @@ class DebianArchiveManagerTests(TestCase):
             "hello", "1.2", "libhello1", "1.2", "amd64", []
         )
         items.append(
-            DebianSuiteManager(suites[1]).add_binary_package(
+            suites[1].manager.add_artifact(
                 binary_package_artifact,
                 user=self.scenario.user,
-                component="main",
-                section="devel",
-                priority="optional",
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
             )
         )
-        DebianSuiteManager(suites[1]).remove_item(
-            items[-1], user=self.scenario.user
-        )
+        suites[1].manager.remove_item(items[-1], user=self.scenario.user)
 
         # items[0] (bookworm/libhello1_1.0_amd64) and items[3]
         # (trixie/libhello_1.1_amd64) both match, but items[3] has a higher
@@ -516,25 +501,29 @@ class DebianArchiveManagerTests(TestCase):
         ):
             index_artifact = self.create_repository_index(PurePath(path).name)
             items.append(
-                DebianSuiteManager(suite).add_repository_index(
-                    index_artifact, user=self.scenario.user, path=path
+                suite.manager.add_artifact(
+                    index_artifact,
+                    user=self.scenario.user,
+                    variables={"path": path},
                 )
             )
 
         index_artifact = self.create_repository_index("Packages.xz")
         items.append(
-            DebianSuiteManager(suites[1]).add_repository_index(
+            suites[1].manager.add_artifact(
                 index_artifact,
                 user=self.scenario.user,
-                path="main/binary-amd64/Packages.xz",
+                variables={"path": "main/binary-amd64/Packages.xz"},
                 replace=True,
             )
         )
 
         readme_artifact = self.create_repository_index("README")
         items.append(
-            self.manager.add_repository_index(
-                readme_artifact, user=self.scenario.user, path="README"
+            self.manager.add_artifact(
+                readme_artifact,
+                user=self.scenario.user,
+                variables={"path": "README"},
             )
         )
 

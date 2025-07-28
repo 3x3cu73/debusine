@@ -30,7 +30,6 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.server.collections import DebianSuiteManager
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
@@ -151,12 +150,14 @@ class LintianWorkflowTests(TestCase):
         artifact = self.playground.create_minimal_binary_package_artifact(
             "lintian", version, "lintian", version, "all"
         )
-        DebianSuiteManager(suite).add_binary_package(
+        suite.manager.add_artifact(
             artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
     def add_qa_result(
@@ -700,11 +701,10 @@ class LintianWorkflowTests(TestCase):
 
         architectures = ["amd64", "i386", "all"]
 
-        source_item = DebianSuiteManager(trixie_suite).add_source_package(
+        source_item = trixie_suite.manager.add_artifact(
             self.source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
 
         root = self.orchestrate(

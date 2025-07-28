@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     QAWorkflow,
@@ -525,7 +524,6 @@ class QAWorkflowTests(TestCase):
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
-        assert isinstance(sid.manager, DebianSuiteManager)
         dep_source_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data=DebianSourcePackage(
@@ -539,11 +537,10 @@ class QAWorkflowTests(TestCase):
                 },
             ),
         )
-        sid.manager.add_source_package(
+        sid.manager.add_artifact(
             dep_source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         dep_binary_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -559,12 +556,14 @@ class QAWorkflowTests(TestCase):
                 deb_control_files=[],
             ),
         )
-        sid.manager.add_binary_package(
+        sid.manager.add_artifact(
             dep_binary_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         workflow = self.orchestrate(
@@ -646,7 +645,6 @@ class QAWorkflowTests(TestCase):
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
-        assert isinstance(sid.manager, DebianSuiteManager)
         self.playground.create_collection(
             name="sid", category=CollectionCategory.QA_RESULTS
         )
@@ -663,11 +661,10 @@ class QAWorkflowTests(TestCase):
                 },
             ),
         )
-        sid.manager.add_source_package(
+        sid.manager.add_artifact(
             dep_source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         dep_binary_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -683,12 +680,14 @@ class QAWorkflowTests(TestCase):
                 deb_control_files=[],
             ),
         )
-        sid.manager.add_binary_package(
+        sid.manager.add_artifact(
             dep_binary_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         workflow = self.orchestrate(
@@ -1050,12 +1049,10 @@ class QAWorkflowTests(TestCase):
         origin_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0.0-1"
         )
-        debian_suite_manager = DebianSuiteManager(trixie)
-        debian_suite_manager.add_source_package(
+        trixie.manager.add_artifact(
             origin_source_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
+            variables={"component": "main", "section": "devel"},
         )
         origin_binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
@@ -1065,12 +1062,14 @@ class QAWorkflowTests(TestCase):
                 architecture="amd64",
             )
         )
-        debian_suite_manager.add_binary_package(
+        trixie.manager.add_artifact(
             origin_binary_artifact,
             user=self.playground.get_default_user(),
-            component="main",
-            section="devel",
-            priority="optional",
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
         )
 
         source_artifact = self.playground.create_source_artifact(name="hello")
