@@ -10,6 +10,7 @@
 """The collection manager for debian:environments collections."""
 
 import re
+from datetime import datetime
 from typing import Any
 
 from django.db import IntegrityError
@@ -44,6 +45,8 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
         Add the artifact into the managed collection.
@@ -106,8 +109,10 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 name=name,
                 data=data,
+                created_at=created_at,
                 created_by_user=user,
                 created_by_workflow=workflow,
+                replaced_by=replaced_by,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))

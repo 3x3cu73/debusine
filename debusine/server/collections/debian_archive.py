@@ -10,6 +10,7 @@
 """The collection manager for debian:archive collections."""
 
 import re
+from datetime import datetime
 from typing import Any
 
 from debian.debian_support import Version
@@ -48,6 +49,8 @@ class DebianArchiveManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         if "path" not in (variables or {}):
@@ -80,8 +83,10 @@ class DebianArchiveManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 name=name,
                 data=data,
+                created_at=created_at,
                 created_by_user=user,
                 created_by_workflow=workflow,
+                replaced_by=replaced_by,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
@@ -95,6 +100,8 @@ class DebianArchiveManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the collection into the managed collection."""
         try:
@@ -103,8 +110,10 @@ class DebianArchiveManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 name=collection.name,
                 data={},
+                created_at=created_at,
                 created_by_user=user,
                 created_by_workflow=workflow,
+                replaced_by=replaced_by,
             )
             # The pool/ directory is shared between suites in the same
             # archive, so we need to copy the suite-level constraints
@@ -115,18 +124,22 @@ class DebianArchiveManager(CollectionManagerInterface):
             # bulk_create doesn't support subqueries, so this needs raw SQL
             # in order to perform reasonably if the new suite already
             # contains many packages.
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    """\
-                    INSERT INTO db_collectionitemmatchconstraint
-                        (collection_id, collection_item_id, constraint_name,
-                         key, value)
-                    SELECT %s, collection_item_id, constraint_name, key, value
-                    FROM db_collectionitemmatchconstraint
-                    WHERE collection_id = %s AND constraint_name = 'pool-file'
-                    """,
-                    [self.collection.id, collection.id],
-                )
+            if item.removed_at is None:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """\
+                        INSERT INTO db_collectionitemmatchconstraint
+                            (collection_id, collection_item_id, constraint_name,
+                             key, value)
+                        SELECT
+                            %s, collection_item_id, constraint_name, key, value
+                        FROM db_collectionitemmatchconstraint
+                        WHERE
+                            collection_id = %s
+                            AND constraint_name = 'pool-file'
+                        """,
+                        [self.collection.id, collection.id],
+                    )
             return item
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))

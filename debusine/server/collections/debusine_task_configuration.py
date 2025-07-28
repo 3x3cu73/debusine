@@ -11,6 +11,7 @@
 
 import itertools
 from collections.abc import Generator, Iterable
+from datetime import datetime
 from typing import Any
 
 from django.db import IntegrityError
@@ -47,6 +48,8 @@ class DebusineTaskConfigurationManager(CollectionManagerInterface):
         data: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add bare data into the managed collection."""
         if data is None:
@@ -77,8 +80,10 @@ class DebusineTaskConfigurationManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 name=name,
                 data=data,
+                created_at=created_at,
                 created_by_user=user,
                 created_by_workflow=workflow,
+                replaced_by=replaced_by,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))

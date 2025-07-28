@@ -287,8 +287,10 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: BaseArtifactDataModel | dict[str, Any],
+        created_at: datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"],
+        replaced_by: Optional["CollectionItem"] = None,
     ) -> "CollectionItem":
         """Create a CollectionItem from bare data."""
         if isinstance(data, BaseArtifactDataModel):
@@ -299,6 +301,14 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
                 # Raise ValueError if data is not valid
                 DebusinePromise(**data)
 
+        kwargs: dict[str, Any] = {}
+        if created_at is not None:
+            kwargs["created_at"] = created_at
+        if replaced_by is not None:
+            kwargs["removed_at"] = replaced_by.created_at
+            kwargs["removed_by_user"] = replaced_by.created_by_user
+            kwargs["removed_by_workflow"] = replaced_by.created_by_workflow
+
         return CollectionItem.objects.create(
             parent_collection=parent_collection,
             name=name,
@@ -307,6 +317,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             data=data,
             created_by_user=created_by_user,
             created_by_workflow=created_by_workflow,
+            **kwargs,
         )
 
     @staticmethod
@@ -316,10 +327,20 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: dict[str, Any],
+        created_at: datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"] = None,
+        replaced_by: Optional["CollectionItem"] = None,
     ) -> "CollectionItem":
         """Create a CollectionItem from the artifact."""
+        kwargs: dict[str, Any] = {}
+        if created_at is not None:
+            kwargs["created_at"] = created_at
+        if replaced_by is not None:
+            kwargs["removed_at"] = replaced_by.created_at
+            kwargs["removed_by_user"] = replaced_by.created_by_user
+            kwargs["removed_by_workflow"] = replaced_by.created_by_workflow
+
         return CollectionItem.objects.create(
             parent_collection=parent_collection,
             name=name,
@@ -329,6 +350,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             data=data,
             created_by_user=created_by_user,
             created_by_workflow=created_by_workflow,
+            **kwargs,
         )
 
     @staticmethod
@@ -338,10 +360,20 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: dict[str, Any],
+        created_at: datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"] = None,
+        replaced_by: Optional["CollectionItem"] = None,
     ) -> "CollectionItem":
         """Create a CollectionItem from the collection."""
+        kwargs: dict[str, Any] = {}
+        if created_at is not None:
+            kwargs["created_at"] = created_at
+        if replaced_by is not None:
+            kwargs["removed_at"] = replaced_by.created_at
+            kwargs["removed_by_user"] = replaced_by.created_by_user
+            kwargs["removed_by_workflow"] = replaced_by.created_by_workflow
+
         return CollectionItem.objects.create(
             parent_collection=parent_collection,
             name=name,
@@ -351,6 +383,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             data=data,
             created_by_user=created_by_user,
             created_by_workflow=created_by_workflow,
+            **kwargs,
         )
 
     def drop_full_history(self, at: datetime) -> None:

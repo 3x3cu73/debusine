@@ -239,6 +239,52 @@ class DebianArchiveManagerTests(TestCase):
                 collection, expected_constraints
             )
 
+    def test_do_add_collection_replaced_by_ignores_suite_constraints(
+        self,
+    ) -> None:
+        new_suite = self.create_suite("bookworm")
+        new_item = self.manager.add_collection(
+            new_suite, user=self.scenario.user
+        )
+
+        old_suite = self.create_suite("bookworm-old")
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        dsc_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.dsc"
+        ).file
+        tar_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.tar.xz"
+        ).file
+        suite_source_item = old_suite.manager.add_artifact(
+            source_package_artifact,
+            user=self.scenario.user,
+            variables={"component": "main", "section": "devel"},
+        )
+        expected_constraints = [
+            {
+                "collection_item_id": suite_source_item.id,
+                "constraint_name": "pool-file",
+                "key": "pool/main/h/hello/hello_1.0.dsc",
+                "value": f"sha256:{dsc_file.hash_digest.hex()}",
+            },
+            {
+                "collection_item_id": suite_source_item.id,
+                "constraint_name": "pool-file",
+                "key": "pool/main/h/hello/hello_1.0.tar.xz",
+                "value": f"sha256:{tar_file.hash_digest.hex()}",
+            },
+        ]
+        self.assert_collection_has_constraints(old_suite, expected_constraints)
+        self.assert_collection_has_constraints(self.collection, [])
+
+        self.manager.add_collection(
+            old_suite, user=self.scenario.user, replaced_by=new_item
+        )
+
+        self.assert_collection_has_constraints(self.collection, [])
+
     def test_do_add_collection_violates_constraint(self) -> None:
         """``add_collection`` reports constraint violations."""
         suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
