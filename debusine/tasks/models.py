@@ -463,6 +463,7 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     name_template: str | None = None
     variables: dict[str, Any] | None = None
     artifact_filters: dict[str, Any]
+    created_at: datetime | None = None
 
 
 class ActionUpdateCollectionWithData(BaseTaskDataModel):
@@ -475,6 +476,7 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     category: BareDataCategory
     name_template: str | None = None
     data: dict[str, Any] | None = None
+    created_at: datetime | None = None
 
 
 class ActionRetryWithDelays(BaseTaskDataModel):

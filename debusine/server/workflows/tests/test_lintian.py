@@ -800,26 +800,23 @@ class LintianWorkflowTests(TestCase):
                     "work_request_id": lintian.id,
                 },
                 "artifact_filters": {"category": ArtifactCategory.LINTIAN},
+                "created_at": None,
             }
-            self.assertEqual(
-                lintian.event_reactions_json,
-                {
-                    "on_assignment": [
-                        {
-                            "action": "skip-if-lookup-result-changed",
-                            "lookup": (
-                                f"trixie@{CollectionCategory.QA_RESULTS}/"
-                                f"latest:lintian_hello_{architecture}"
-                            ),
-                            "collection_item_id": None,
-                            "promise_name": None,
-                        }
-                    ],
-                    "on_creation": [],
-                    "on_failure": [qa_result_action],
-                    "on_success": [qa_result_action],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                lintian,
+                on_assignment=[
+                    {
+                        "action": "skip-if-lookup-result-changed",
+                        "lookup": (
+                            f"trixie@{CollectionCategory.QA_RESULTS}/"
+                            f"latest:lintian_hello_{architecture}"
+                        ),
+                        "collection_item_id": None,
+                        "promise_name": None,
+                    }
+                ],
+                on_failure=[qa_result_action],
+                on_success=[qa_result_action],
             )
 
             # Completing the work request stores the QA result.

@@ -290,31 +290,26 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "step": f"extract-for-signing-{arch}-{template_name}",
                 },
             )
-            self.assertEqual(
-                extract_for_signing.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": "debusine:signing-input"
-                            },
-                            "collection": "internal@collections",
-                            "name_template": (
-                                "extracted-for-signing-{architecture}-"
-                                "{binary_package_name}"
-                            ),
-                            "variables": {
-                                "$binary_package_name": "binary_package_name",
-                                "architecture": arch,
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                extract_for_signing,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {
+                            "category": "debusine:signing-input"
+                        },
+                        "collection": "internal@collections",
+                        "created_at": None,
+                        "name_template": (
+                            "extracted-for-signing-{architecture}-"
+                            "{binary_package_name}"
+                        ),
+                        "variables": {
+                            "$binary_package_name": "binary_package_name",
+                            "architecture": arch,
+                        },
+                    }
+                ],
             )
 
             unsigned = LookupMultiple.parse_obj(
@@ -347,32 +342,27 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 },
             )
 
-            self.assertEqual(
-                sign.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": "debusine:signing-output"
-                            },
-                            "collection": "internal@collections",
-                            "name_template": (
-                                "signed-{architecture}-{template_name}-"
-                                "{binary_package_name}"
-                            ),
-                            "variables": {
-                                "$binary_package_name": "binary_package_name",
-                                "architecture": arch,
-                                "template_name": template_name,
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                sign,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {
+                            "category": "debusine:signing-output"
+                        },
+                        "collection": "internal@collections",
+                        "created_at": None,
+                        "name_template": (
+                            "signed-{architecture}-{template_name}-"
+                            "{binary_package_name}"
+                        ),
+                        "variables": {
+                            "$binary_package_name": "binary_package_name",
+                            "architecture": arch,
+                            "template_name": template_name,
+                        },
+                    }
+                ],
             )
 
             signed = LookupMultiple.parse_obj(
@@ -411,25 +401,20 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "step": f"assemble-signed-source-{arch}-{template_name}",
                 },
             )
-            self.assertEqual(
-                assemble_signed_source.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {"category": "debian:upload"},
-                            "collection": "internal@collections",
-                            "name_template": (
-                                f"signed-source-{arch}-{template_name}"
-                            ),
-                            "variables": None,
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                assemble_signed_source,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:upload"},
+                        "collection": "internal@collections",
+                        "created_at": None,
+                        "name_template": (
+                            f"signed-source-{arch}-{template_name}"
+                        ),
+                        "variables": None,
+                    }
+                ],
             )
 
             sbuild_workflow = sbuild_workflows.get(

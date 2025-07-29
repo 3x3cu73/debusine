@@ -1116,6 +1116,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                             "category": ArtifactCategory.UPLOAD
                         },
                         "collection": "internal@collections",
+                        "created_at": None,
                         "name_template": "build-all",
                         "variables": {
                             "architecture": "all",

@@ -348,6 +348,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                             "category": ArtifactCategory.UPLOAD
                         },
                         "collection": "internal@collections",
+                        "created_at": None,
                         "name_template": f"build-{expected_arch}",
                         "variables": {
                             "binary_names": ["hello", "hello-dev"],
@@ -535,6 +536,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
+                    "created_at": None,
                 },
             ],
             on_unblock=[],
@@ -543,6 +545,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
                     "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                     "collection": "internal@collections",
+                    "created_at": None,
                     "name_template": "build-amd64",
                     "variables": {
                         "binary_names": ["hello", "hello-dev"],
@@ -565,6 +568,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "artifact_filters": {
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
+                    "created_at": None,
                 },
             ],
             on_failure=[],
@@ -636,6 +640,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
                 "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                 "collection": "internal@collections",
+                "created_at": None,
                 "name_template": "build-amd64",
                 "variables": {
                     "binary_names": ["hello", "hello-dev"],
@@ -699,6 +704,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
                 "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                 "collection": "internal@collections",
+                "created_at": None,
                 "name_template": "build-amd64",
                 "variables": {
                     "binary_names": ["hello-unsigned"],
@@ -716,6 +722,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "data__deb_fields__Package": "hello-unsigned",
                 },
                 "collection": "internal@collections",
+                "created_at": None,
                 "name_template": "signing-template-amd64-hello-unsigned",
                 "variables": {
                     "architecture": "amd64",

@@ -509,28 +509,25 @@ class PiupartsWorkflowTests(TestCase):
             "action": "update-collection-with-data",
             "category": BareDataCategory.QA_RESULT,
             "collection": f"sid@{CollectionCategory.QA_RESULTS}",
+            "created_at": None,
             "data": qa_result_data,
             "name_template": None,
         }
-        self.assertEqual(
-            child.event_reactions_json,
-            {
-                "on_assignment": [
-                    {
-                        "action": "skip-if-lookup-result-changed",
-                        "lookup": (
-                            f"sid@{CollectionCategory.QA_RESULTS}/"
-                            f"latest:piuparts_hello_amd64"
-                        ),
-                        "collection_item_id": None,
-                        "promise_name": None,
-                    }
-                ],
-                "on_creation": [],
-                "on_failure": [qa_result_action],
-                "on_success": [qa_result_action],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            child,
+            on_assignment=[
+                {
+                    "action": "skip-if-lookup-result-changed",
+                    "lookup": (
+                        f"sid@{CollectionCategory.QA_RESULTS}/"
+                        f"latest:piuparts_hello_amd64"
+                    ),
+                    "collection_item_id": None,
+                    "promise_name": None,
+                }
+            ],
+            on_failure=[qa_result_action],
+            on_success=[qa_result_action],
         )
 
         # Completing the work request stores the QA result.

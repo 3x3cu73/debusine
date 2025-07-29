@@ -237,23 +237,18 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertEqual(make_source.parent, wr)
 
-        self.assertEqual(
-            make_source.event_reactions_json,
-            {
-                "on_assignment": [],
-                "on_creation": [],
-                "on_failure": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "name_template": "package-upload-source",
-                        "variables": None,
-                    }
-                ],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            make_source,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": "debian:upload"},
+                    "collection": "internal@collections",
+                    "created_at": None,
+                    "name_template": "package-upload-source",
+                    "variables": None,
+                }
+            ],
         )
 
         # Assert that self.requires_artifact() was called.
@@ -523,23 +518,18 @@ class PackageUploadWorkflowTests(TestCase):
             f"package-upload-signed-"
             f"internal_collections_name_package-upload-merged-{wr.id}"
         )
-        self.assertEqual(
-            signer.event_reactions_json,
-            {
-                "on_assignment": [],
-                "on_creation": [],
-                "on_failure": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "name_template": signed_name,
-                        "variables": None,
-                    }
-                ],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            signer,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": "debian:upload"},
+                    "collection": "internal@collections",
+                    "created_at": None,
+                    "name_template": signed_name,
+                    "variables": None,
+                }
+            ],
         )
 
         [uploader] = wr.children.filter(task_name="packageupload")
@@ -617,23 +607,18 @@ class PackageUploadWorkflowTests(TestCase):
             f"package-upload-signed-"
             f"internal_collections_name_package-upload-merged-{wr.id}"
         )
-        self.assertEqual(
-            signer.event_reactions_json,
-            {
-                "on_assignment": [],
-                "on_creation": [],
-                "on_failure": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "name_template": signed_name,
-                        "variables": None,
-                    }
-                ],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            signer,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": "debian:upload"},
+                    "collection": "internal@collections",
+                    "created_at": None,
+                    "name_template": signed_name,
+                    "variables": None,
+                }
+            ],
         )
 
         [uploader] = wr.children.filter(task_name="packageupload")
@@ -690,23 +675,18 @@ class PackageUploadWorkflowTests(TestCase):
             "package-upload-signed-"
             "internal_collections_name_package-upload-source"
         )
-        self.assertEqual(
-            source_signer.event_reactions_json,
-            {
-                "on_assignment": [],
-                "on_creation": [],
-                "on_failure": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "name_template": source_signed_name,
-                        "variables": None,
-                    }
-                ],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            source_signer,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": "debian:upload"},
+                    "collection": "internal@collections",
+                    "created_at": None,
+                    "name_template": source_signed_name,
+                    "variables": None,
+                }
+            ],
         )
 
         [binary_signer] = wr.children.filter(
@@ -728,23 +708,18 @@ class PackageUploadWorkflowTests(TestCase):
             binary_signer.dependencies.all(), [source_signer]
         )
         binary_signed_name = f"package-upload-signed-{binary.id}_artifacts"
-        self.assertEqual(
-            binary_signer.event_reactions_json,
-            {
-                "on_assignment": [],
-                "on_creation": [],
-                "on_failure": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "name_template": binary_signed_name,
-                        "variables": None,
-                    }
-                ],
-                "on_unblock": [],
-            },
+        self.assert_work_request_event_reactions(
+            binary_signer,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": "debian:upload"},
+                    "collection": "internal@collections",
+                    "created_at": None,
+                    "name_template": binary_signed_name,
+                    "variables": None,
+                }
+            ],
         )
 
         [source_uploader, binary_uploader] = wr.children.filter(

@@ -2004,6 +2004,7 @@ class WorkRequest(models.Model):
                         variables=expanded_variables,
                         name=item_name,
                         replace=True,
+                        created_at=update.created_at,
                     )
                 except (ItemAdditionError, ItemRemovalError):
                     logger.exception(
@@ -2058,6 +2059,7 @@ class WorkRequest(models.Model):
                     data=data,
                     name=item_name,
                     replace=True,
+                    created_at=update.created_at,
                 )
             except (ItemAdditionError, ItemRemovalError):
                 logger.exception(

@@ -599,25 +599,20 @@ class AutopkgtestWorkflowTests(TestCase):
                     "timeout": None,
                 },
             )
-            self.assertEqual(
-                child.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "collection": "internal@collections",
-                            "name_template": f"autopkgtest-{architecture}",
-                            "variables": None,
-                            "artifact_filters": {
-                                "category": ArtifactCategory.AUTOPKGTEST
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                child,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": "internal@collections",
+                        "name_template": f"autopkgtest-{architecture}",
+                        "variables": None,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.AUTOPKGTEST
+                        },
+                        "created_at": None,
+                    }
+                ],
             )
             self.assertQuerySetEqual(
                 child.dependencies.all(),
@@ -722,25 +717,20 @@ class AutopkgtestWorkflowTests(TestCase):
                     "timeout": None,
                 },
             )
-            self.assertEqual(
-                child.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "collection": "internal@collections",
-                            "name_template": f"autopkgtest-{architecture}",
-                            "variables": None,
-                            "artifact_filters": {
-                                "category": ArtifactCategory.AUTOPKGTEST
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                child,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": "internal@collections",
+                        "name_template": f"autopkgtest-{architecture}",
+                        "variables": None,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.AUTOPKGTEST
+                        },
+                        "created_at": None,
+                    }
+                ],
             )
             self.assertQuerySetEqual(
                 child.dependencies.all(),
@@ -911,39 +901,35 @@ class AutopkgtestWorkflowTests(TestCase):
                 "work_request_id": child.id,
             },
             "artifact_filters": {"category": ArtifactCategory.AUTOPKGTEST},
+            "created_at": None,
         }
-        self.assertEqual(
-            child.event_reactions_json,
-            {
-                "on_assignment": [
-                    {
-                        "action": "skip-if-lookup-result-changed",
-                        "lookup": (
-                            f"sid@{CollectionCategory.QA_RESULTS}/"
-                            f"latest:autopkgtest_hello_amd64"
-                        ),
-                        "collection_item_id": old_qa_result.id,
-                        "promise_name": "reference-qa-result|autopkgtest-amd64",
-                    }
-                ],
-                "on_creation": [],
-                "on_failure": [qa_result_action],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": (
-                            "reference-qa-result|autopkgtest-amd64"
-                        ),
-                        "variables": None,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.AUTOPKGTEST
-                        },
+        self.assert_work_request_event_reactions(
+            child,
+            on_assignment=[
+                {
+                    "action": "skip-if-lookup-result-changed",
+                    "lookup": (
+                        f"sid@{CollectionCategory.QA_RESULTS}/"
+                        f"latest:autopkgtest_hello_amd64"
+                    ),
+                    "collection_item_id": old_qa_result.id,
+                    "promise_name": "reference-qa-result|autopkgtest-amd64",
+                }
+            ],
+            on_failure=[qa_result_action],
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection": "internal@collections",
+                    "name_template": ("reference-qa-result|autopkgtest-amd64"),
+                    "variables": None,
+                    "artifact_filters": {
+                        "category": ArtifactCategory.AUTOPKGTEST
                     },
-                    qa_result_action,
-                ],
-                "on_unblock": [],
-            },
+                    "created_at": None,
+                },
+                qa_result_action,
+            ],
         )
 
         # Completing the work request stores the QA result.
