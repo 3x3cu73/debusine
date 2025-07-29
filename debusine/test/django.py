@@ -989,6 +989,7 @@ class TestCase(
         *,
         on_creation: list[dict[str, Any]] | None = None,
         on_unblock: list[dict[str, Any]] | None = None,
+        on_assignment: list[dict[str, Any]] | None = None,
         on_success: list[dict[str, Any]] | None = None,
         on_failure: list[dict[str, Any]] | None = None,
     ) -> None:
@@ -1006,6 +1007,10 @@ class TestCase(
         self.assertCountEqual(
             work_request.event_reactions_json.get("on_unblock", []),
             on_unblock or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_assignment", []),
+            on_assignment or [],
         )
         self.assertCountEqual(
             work_request.event_reactions_json.get("on_success", []),

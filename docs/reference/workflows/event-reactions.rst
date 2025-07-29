@@ -86,6 +86,8 @@ by the current work request.
   the Artifact model so that one can run
   ``work_request.artifact_set.filter(**artifact_filters)`` to
   identify the desired set of artifacts.
+* ``created_at`` (datetime, optional): if set, mark the new collection item
+  as having been created at this timestamp rather than now.
 
 .. note::
 
@@ -135,6 +137,8 @@ events.
 * ``data`` (dict, optional): data for the collection item.  This may also be
   used to compute the name for the item, either via substitution into
   ``name_template`` or by rules defined by the collection manager.
+* ``created_at`` (datetime, optional): if set, mark the new collection item
+  as having been created at this timestamp rather than now.
 
 .. note::
 

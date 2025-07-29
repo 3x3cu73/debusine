@@ -5,38 +5,6 @@ Signing repository indexes
 As part of adding :ref:`repository hosting <package-repositories>` to
 Debusine, it needs to be able to sign repository indexes.
 
-Changes to collection managers
-==============================
-
-The collection manager interface gains an optional ``created_at`` parameter
-when adding items to collections, allowing us to control the time when an
-item is considered to have been added.  This is important for repository
-indexes, since they are all considered to have been created at the time
-specified in the :task:`GenerateSuiteIndexes` task's ``generate_at``
-parameter.
-
-It also gains an optional ``replaced_by`` parameter, defaulting to the
-next-most-recently-created collection item with the same name, if any.  If
-``replaced_by`` is set either explicitly or implicitly, then the collection
-manager sets the new item's ``removed_at``, ``removed_by_user``, and
-``removed_by_workflow`` fields to the replacing item's corresponding
-``created_*`` fields.  It is an error for ``replaced_by`` to have a creation
-date older than the new item's ``created_at``.
-
-These changes allow retroactively inserting items into the history of a
-collection, which we can use for backfilling snapshots.  The
-:task:`GenerateSuiteIndexes` task already supports this, but to make the
-same arrangements work properly for signed index files we need to push them
-down to a lower level.
-
-Changes to event reactions
-==========================
-
-The :ref:`action-update-collection-with-artifacts` action (and, for
-symmetry, the :ref:`action-update-collection-with-data` action) gains an
-optional ``created_at`` parameter, which is passed when adding the new
-collection item.
-
 Changes to :collection:`debian:archive` collection
 ==================================================
 

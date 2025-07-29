@@ -156,6 +156,7 @@ class WorkflowTests(TestCase):
                     **artifact_filters,
                     "category": category,
                 },
+                "created_at": None,
             }
         ]
         self.assert_work_request_event_reactions(child, on_success=on_success)

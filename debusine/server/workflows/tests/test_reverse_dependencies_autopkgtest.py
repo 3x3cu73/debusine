@@ -797,25 +797,20 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                     "timeout": None,
                 },
             )
-            self.assertEqual(
-                grandchild.event_reactions_json,
-                {
-                    "on_assignment": [],
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "collection": "internal@collections",
-                            "name_template": f"{source}|autopkgtest-amd64",
-                            "variables": None,
-                            "artifact_filters": {
-                                "category": ArtifactCategory.AUTOPKGTEST
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                grandchild,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": "internal@collections",
+                        "name_template": f"{source}|autopkgtest-amd64",
+                        "variables": None,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.AUTOPKGTEST
+                        },
+                        "created_at": None,
+                    }
+                ],
             )
             self.assertQuerySetEqual(
                 grandchild.dependencies.all(),
@@ -949,41 +944,39 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 "work_request_id": grandchild.id,
             },
             "artifact_filters": {"category": ArtifactCategory.AUTOPKGTEST},
+            "created_at": None,
         }
-        self.assertEqual(
-            grandchild.event_reactions_json,
-            {
-                "on_assignment": [
-                    {
-                        "action": "skip-if-lookup-result-changed",
-                        "lookup": (
-                            f"sid@{CollectionCategory.QA_RESULTS}/"
-                            f"latest:autopkgtest_depends_amd64"
-                        ),
-                        "collection_item_id": None,
-                        "promise_name": (
-                            "reference-qa-result|depends_1.0|autopkgtest-amd64"
-                        ),
-                    }
-                ],
-                "on_creation": [],
-                "on_failure": [qa_result_action],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": (
-                            "reference-qa-result|depends_1.0|autopkgtest-amd64"
-                        ),
-                        "variables": None,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.AUTOPKGTEST
-                        },
+        self.assert_work_request_event_reactions(
+            grandchild,
+            on_assignment=[
+                {
+                    "action": "skip-if-lookup-result-changed",
+                    "lookup": (
+                        f"sid@{CollectionCategory.QA_RESULTS}/"
+                        f"latest:autopkgtest_depends_amd64"
+                    ),
+                    "collection_item_id": None,
+                    "promise_name": (
+                        "reference-qa-result|depends_1.0|autopkgtest-amd64"
+                    ),
+                }
+            ],
+            on_failure=[qa_result_action],
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection": "internal@collections",
+                    "name_template": (
+                        "reference-qa-result|depends_1.0|autopkgtest-amd64"
+                    ),
+                    "variables": None,
+                    "artifact_filters": {
+                        "category": ArtifactCategory.AUTOPKGTEST
                     },
-                    qa_result_action,
-                ],
-                "on_unblock": [],
-            },
+                    "created_at": None,
+                },
+                qa_result_action,
+            ],
         )
         self.assertQuerySetEqual(
             grandchild.dependencies.all(),

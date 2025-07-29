@@ -4297,6 +4297,36 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertIsNotNone(item.artifact, tarball)
 
+    def test_update_collection_with_artifacts_created_at(self) -> None:
+        sid = self.playground.create_collection("sid", CollectionCategory.SUITE)
+        yesterday = timezone.now() - timedelta(days=1)
+        wr = self.playground.create_work_request(
+            event_reactions=EventReactions(
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={
+                            "category": ArtifactCategory.BINARY_PACKAGE
+                        },
+                        collection=sid.id,
+                        variables={
+                            "component": "main",
+                            "section": "devel",
+                            "priority": "optional",
+                        },
+                        created_at=yesterday,
+                    )
+                ]
+            )
+        )
+        binary = self.playground.create_minimal_binary_package_artifact()
+        binary.created_by_work_request = wr
+        binary.save()
+        self.assertFalse(sid.child_items.exists())
+
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.assertEqual(sid.child_items.get().created_at, yesterday)
+
     def test_update_collection_with_artifacts_constraint_violation(
         self,
     ) -> None:
@@ -4488,6 +4518,35 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         item = cm.lookup("name:hello_1.0-1")
         assert item is not None
         self.assertEqual(item.data, {"package": "hello", "version": "1.0-1"})
+
+    def test_update_collection_with_data_created_at(self) -> None:
+        collection = self.playground.create_singleton_collection(
+            CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        yesterday = timezone.now() - timedelta(days=1)
+        wr = self.playground.create_work_request()
+        wr.event_reactions = EventReactions(
+            on_success=[
+                ActionUpdateCollectionWithData(
+                    collection=collection.id,
+                    category=BareDataCategory.PACKAGE_BUILD_LOG,
+                    data={
+                        "work_request_id": wr.id,
+                        "vendor": "debian",
+                        "codename": "sid",
+                        "architecture": "all",
+                        "srcpkg_name": "hello",
+                        "srcpkg_version": "1.0",
+                    },
+                    created_at=yesterday,
+                )
+            ]
+        )
+        self.assertFalse(collection.child_items.exists())
+
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.assertEqual(collection.child_items.get().created_at, yesterday)
 
     def test_update_collection_with_data_no_name_template(self) -> None:
         """Without name_template, name=None is passed."""

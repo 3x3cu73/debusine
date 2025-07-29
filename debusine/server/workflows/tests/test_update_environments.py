@@ -125,6 +125,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                     "category": ArtifactCategory.SYSTEM_TARBALL
                 },
                 "collection": "debian@debian:environments",
+                "created_at": None,
                 "name_template": None,
                 "variables": {"codename": "bookworm"},
             }
@@ -170,6 +171,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "action": "update-collection-with-artifacts",
                 "artifact_filters": {"category": ArtifactCategory.SYSTEM_IMAGE},
                 "collection": "debian@debian:environments",
+                "created_at": None,
                 "name_template": None,
                 "variables": {
                     "codename": codename,
