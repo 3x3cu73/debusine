@@ -73,6 +73,8 @@ class CollectionManagerInterfaceTests(TestCase):
             workflow=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_add_bare_data_invalid_category_raise_item_addition_error(
@@ -107,6 +109,8 @@ class CollectionManagerInterfaceTests(TestCase):
             data=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_add_artifact(self) -> None:
@@ -126,6 +130,8 @@ class CollectionManagerInterfaceTests(TestCase):
             variables=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_add_artifact_invalid_category_raise_item_addition_error(
@@ -165,6 +171,8 @@ class CollectionManagerInterfaceTests(TestCase):
             variables=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_add_collection(self) -> None:
@@ -187,6 +195,8 @@ class CollectionManagerInterfaceTests(TestCase):
             variables=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_add_collection_invalid_category_raise_item_addition_error(
@@ -228,6 +238,8 @@ class CollectionManagerInterfaceTests(TestCase):
             variables=None,
             name=None,
             replace=False,
+            created_at=None,
+            replaced_by=None,
         )
 
     def test_remove_item_bare_data(self) -> None:

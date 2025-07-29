@@ -11,6 +11,7 @@
 
 import re
 from collections.abc import Generator
+from datetime import datetime
 from typing import Any
 
 from debian.debian_support import Version
@@ -122,6 +123,8 @@ class DebianSuiteManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         required_variables: dict[str, tuple[str, ...]] = {
@@ -184,10 +187,12 @@ class DebianSuiteManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 name=name,
                 data=data,
+                created_at=created_at,
                 created_by_user=user,
                 created_by_workflow=workflow,
+                replaced_by=replaced_by,
             )
-            if artifact.category in {
+            if replaced_by is None and artifact.category in {
                 ArtifactCategory.SOURCE_PACKAGE,
                 ArtifactCategory.BINARY_PACKAGE,
             }:

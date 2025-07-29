@@ -12,6 +12,7 @@
 import re
 from abc import ABC
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 from django.contrib.auth.models import AnonymousUser
@@ -117,6 +118,8 @@ class CollectionManagerInterface(ABC):
         data: BaseArtifactDataModel | dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
         Add bare data to the managed collection.
@@ -133,6 +136,10 @@ class CollectionManagerInterface(ABC):
         :param name: set name of new collection item (implementations may
           ignore this if they compute their own names)
         :param replace: if True, replace an existing similar item
+        :param created_at: if set, mark the new item as having been created
+          at this timestamp rather than now
+        :param replaced_by: if set, mark the new item as having been
+          replaced by this more-recently-created item
         """
         if (
             self.VALID_BARE_DATA_CATEGORIES is not None
@@ -152,6 +159,8 @@ class CollectionManagerInterface(ABC):
             data=data,
             name=name,
             replace=replace,
+            created_at=created_at,
+            replaced_by=replaced_by,
         )
 
     def add_artifact(
@@ -163,6 +172,8 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
         Add the artifact to the managed collection.
@@ -180,6 +191,10 @@ class CollectionManagerInterface(ABC):
         :param name: set name of new collection item (implementations may
           ignore this if they compute their own names)
         :param replace: if True, replace an existing similar item
+        :param created_at: if set, mark the new item as having been created
+          at this timestamp rather than now
+        :param replaced_by: if set, mark the new item as having been
+          replaced by this more-recently-created item
         """
         if (
             self.VALID_ARTIFACT_CATEGORIES is not None
@@ -197,6 +212,8 @@ class CollectionManagerInterface(ABC):
             variables=variables,
             name=name,
             replace=replace,
+            created_at=created_at,
+            replaced_by=replaced_by,
         )
 
     def add_collection(
@@ -208,6 +225,8 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
+        created_at: datetime | None = None,
+        replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
         Add the collection to the managed collection.
@@ -225,6 +244,10 @@ class CollectionManagerInterface(ABC):
         :param name: set name of new collection item (implementations may
           ignore this if they compute their own names)
         :param replace: if True, replace an existing similar item
+        :param created_at: if set, mark the new item as having been created
+          at this timestamp rather than now
+        :param replaced_by: if set, mark the new item as having been
+          replaced by this more-recently-created item
         """
         if (
             self.VALID_COLLECTION_CATEGORIES is not None
@@ -242,6 +265,8 @@ class CollectionManagerInterface(ABC):
             variables=variables,
             name=name,
             replace=replace,
+            created_at=created_at,
+            replaced_by=replaced_by,
         )
 
     def remove_item(
@@ -348,6 +373,8 @@ class CollectionManagerInterface(ABC):
         data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
+        created_at: datetime | None = None,  # noqa: U100
+        replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover
         """
         Add bare data into the managed collection.
@@ -370,6 +397,8 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
+        created_at: datetime | None = None,  # noqa: U100
+        replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover
         """
         Add the artifact into the managed collection.
@@ -392,6 +421,8 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
+        created_at: datetime | None = None,  # noqa: U100
+        replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:
         """
         Add the collection into the managed collection.

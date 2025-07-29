@@ -377,26 +377,14 @@ class GenerateSuiteIndexes(
             self.workspace,
             created_by_work_request=self.work_request,
         )
-        # Ideally we'd use DebianSuiteManager.add_artifact, but that
-        # interface doesn't give us the control we need over inserting
-        # snapshots into the history, and adding that control would be quite
-        # complex.  This is simple enough.
-        kwargs: dict[str, Any] = {}
-        if newer_item is not None:
-            kwargs["removed_at"] = newer_item.created_at
-            kwargs["removed_by_user"] = newer_item.created_by_user
-            kwargs["removed_by_workflow"] = newer_item.created_by_workflow
-        CollectionItem.objects.create(
-            parent_collection=self.suite,
+        self.suite.manager.add_artifact(
+            artifact,
+            user=self.work_request.created_by,
+            workflow=self.work_request.parent,
+            variables={"path": path_in_archive.as_posix()},
             name=f"index:{path_in_archive.as_posix()}",
-            artifact=artifact,
-            child_type=CollectionItem.Types.ARTIFACT,
-            category=artifact.category,
-            data={"path": path_in_archive.as_posix()},
             created_at=self.data.generate_at,
-            created_by_user=self.work_request.created_by,
-            created_by_workflow=self.work_request.parent,
-            **kwargs,
+            replaced_by=newer_item,
         )
         return artifact
 

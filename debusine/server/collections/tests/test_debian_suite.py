@@ -9,11 +9,12 @@
 
 """Unit tests for DebianSuiteManager."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import PurePath
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
@@ -295,6 +296,67 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.name, "hello_1.0")
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
+    def test_add_artifact_source_package_already_replaced(self) -> None:
+        """`add_artifact` can add an already-replaced source package."""
+        self.collection.data["may_reuse_versions"] = True
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        dsc_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.dsc"
+        ).file
+        tar_file = source_package_artifact.fileinartifact_set.get(
+            path="hello_1.0.tar.xz"
+        ).file
+        collection_item_new = self.manager.add_artifact(
+            source_package_artifact,
+            user=self.user,
+            variables={"component": "main", "section": "devel"},
+        )
+        source_package_artifact_old = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.gz"]
+        )
+        yesterday = timezone.now() - timedelta(days=1)
+        collection_item_old = self.manager.add_artifact(
+            source_package_artifact_old,
+            user=self.user,
+            variables={"component": "main", "section": "devel"},
+            created_at=yesterday,
+            replaced_by=collection_item_new,
+        )
+
+        self.assertEqual(collection_item_new.artifact, source_package_artifact)
+        self.assertIsNone(collection_item_new.removed_at)
+        self.assertEqual(collection_item_old.name, "hello_1.0")
+        self.assertEqual(
+            collection_item_old.artifact, source_package_artifact_old
+        )
+        self.assertEqual(collection_item_old.created_at, yesterday)
+        self.assertEqual(
+            collection_item_old.removed_at, collection_item_new.created_at
+        )
+        self.assertEqual(
+            collection_item_old.removed_by_user,
+            collection_item_new.created_by_user,
+        )
+        self.assert_collection_has_constraints(
+            self.collection,
+            [
+                {
+                    "collection_item_id": collection_item_new.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/hello_1.0.dsc",
+                    "value": f"sha256:{dsc_file.hash_digest.hex()}",
+                },
+                {
+                    "collection_item_id": collection_item_new.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/hello_1.0.tar.xz",
+                    "value": f"sha256:{tar_file.hash_digest.hex()}",
+                },
+            ],
+        )
+
     def test_add_artifact_binary_package(self) -> None:
         """`add_artifact` can add a binary package to the suite."""
         binary_package_artifact = self.create_binary_package(
@@ -494,6 +556,85 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.name, "libhello1_1:1.0_amd64")
         self.assertEqual(collection_item.artifact, binary_package_artifact)
 
+    def test_add_artifact_binary_package_already_replaced(self) -> None:
+        """`add_artifact` can add an already-replaced binary package."""
+        self.collection.data["may_reuse_versions"] = True
+        binary_package_artifact = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
+        )
+        deb_file = binary_package_artifact.fileinartifact_set.get(
+            path="libhello1_1.0_amd64.deb"
+        ).file
+        dbgsym_file = binary_package_artifact.fileinartifact_set.get(
+            path="libhello1-dbgsym_1.0_amd64.deb",
+        ).file
+        collection_item_new = self.manager.add_artifact(
+            binary_package_artifact,
+            user=self.user,
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
+        )
+        binary_package_artifact_old = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello-dev_1.0_amd64.deb"],
+        )
+        yesterday = timezone.now() - timedelta(days=1)
+        collection_item_old = self.manager.add_artifact(
+            binary_package_artifact_old,
+            user=self.user,
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
+            created_at=yesterday,
+            replaced_by=collection_item_new,
+        )
+
+        self.assertEqual(collection_item_new.artifact, binary_package_artifact)
+        self.assertIsNone(collection_item_new.removed_at)
+        self.assertEqual(collection_item_old.name, "libhello1_1:1.0_amd64")
+        self.assertEqual(
+            collection_item_old.artifact, binary_package_artifact_old
+        )
+        self.assertEqual(collection_item_old.created_at, yesterday)
+        self.assertEqual(
+            collection_item_old.removed_at, collection_item_new.created_at
+        )
+        self.assertEqual(
+            collection_item_old.removed_by_user,
+            collection_item_new.created_by_user,
+        )
+        self.assert_collection_has_constraints(
+            self.collection,
+            [
+                {
+                    "collection_item_id": collection_item_new.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/libhello1_1.0_amd64.deb",
+                    "value": f"sha256:{deb_file.hash_digest.hex()}",
+                },
+                {
+                    "collection_item_id": collection_item_new.id,
+                    "constraint_name": "pool-file",
+                    "key": "pool/main/h/hello/libhello1-dbgsym_1.0_amd64.deb",
+                    "value": f"sha256:{dbgsym_file.hash_digest.hex()}",
+                },
+            ],
+        )
+
     def test_add_artifact_repository_index(self) -> None:
         """``add_artifact`` can add a repository index to the suite."""
         packages_artifact = self.create_repository_index("Packages.xz")
@@ -537,6 +678,39 @@ class DebianSuiteManagerTests(TestCase):
         )
         self.assertEqual(collection_item2.artifact, packages_artifact2)
         self.assertIsNone(collection_item2.removed_at)
+
+    def test_add_artifact_repository_index_already_replaced(self) -> None:
+        """``add_artifact`` can add an already-replaced repository index."""
+        packages_artifact = self.create_repository_index("Packages.xz")
+        collection_item_new = self.manager.add_artifact(
+            packages_artifact,
+            user=self.user,
+            variables={"path": "main/binary-amd64/Packages.xz"},
+        )
+        packages_artifact2 = self.create_repository_index("Packages.xz")
+        yesterday = timezone.now() - timedelta(days=1)
+        collection_item_old = self.manager.add_artifact(
+            packages_artifact2,
+            user=self.user,
+            variables={"path": "main/binary-amd64/Packages.xz"},
+            created_at=yesterday,
+            replaced_by=collection_item_new,
+        )
+
+        self.assertEqual(collection_item_new.artifact, packages_artifact)
+        self.assertIsNone(collection_item_new.removed_at)
+        self.assertEqual(
+            collection_item_old.name, "index:main/binary-amd64/Packages.xz"
+        )
+        self.assertEqual(collection_item_old.artifact, packages_artifact2)
+        self.assertEqual(collection_item_old.created_at, yesterday)
+        self.assertEqual(
+            collection_item_old.removed_at, collection_item_new.created_at
+        )
+        self.assertEqual(
+            collection_item_old.removed_by_user,
+            collection_item_new.created_by_user,
+        )
 
     def test_do_add_artifact_source_package_requires_component(self) -> None:
         """`do_add_artifact` requires `component` for source packages."""

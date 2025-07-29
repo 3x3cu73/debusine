@@ -505,6 +505,51 @@ class CollectionItemManagerTests(TestCase):
                 created_by_workflow=self.workflow,
             )
 
+    def test_create_from_bare_data_created_at(self) -> None:
+        created_at = timezone.now() - timedelta(days=1)
+
+        collection_item = CollectionItem.objects.create_from_bare_data(
+            BareDataCategory.TEST,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+        )
+
+        self.assertEqual(collection_item.created_at, created_at)
+        self.assertIsNone(collection_item.removed_at)
+
+    def test_create_from_bare_data_created_at_replaced_by(self) -> None:
+        current_item = CollectionItem.objects.create_from_bare_data(
+            BareDataCategory.TEST,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+        )
+        created_at = timezone.now() - timedelta(days=1)
+
+        old_item = CollectionItem.objects.create_from_bare_data(
+            BareDataCategory.TEST,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+            replaced_by=current_item,
+        )
+
+        self.assertEqual(old_item.created_at, created_at)
+        self.assertEqual(old_item.removed_at, current_item.created_at)
+        self.assertEqual(old_item.removed_by_user, current_item.created_by_user)
+        self.assertEqual(
+            old_item.removed_by_workflow, current_item.created_by_workflow
+        )
+
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
@@ -530,6 +575,54 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
         self.assertEqual(collection_item.created_by_workflow, self.workflow)
+
+    def test_create_from_artifact_created_at(self) -> None:
+        artifact, _ = self.playground.create_artifact()
+        created_at = timezone.now() - timedelta(days=1)
+
+        collection_item = CollectionItem.objects.create_from_artifact(
+            artifact,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+        )
+
+        self.assertEqual(collection_item.created_at, created_at)
+        self.assertIsNone(collection_item.removed_at)
+
+    def test_create_from_artifact_created_at_replaced_by(self) -> None:
+        current_artifact, _ = self.playground.create_artifact()
+        current_item = CollectionItem.objects.create_from_artifact(
+            current_artifact,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+        )
+        created_at = timezone.now() - timedelta(days=1)
+
+        old_artifact, _ = self.playground.create_artifact()
+        old_item = CollectionItem.objects.create_from_artifact(
+            old_artifact,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+            replaced_by=current_item,
+        )
+
+        self.assertEqual(old_item.created_at, created_at)
+        self.assertEqual(old_item.removed_at, current_item.created_at)
+        self.assertEqual(old_item.removed_by_user, current_item.created_by_user)
+        self.assertEqual(
+            old_item.removed_by_workflow, current_item.created_by_workflow
+        )
 
     def test_create_from_collection(self) -> None:
         """Verify create_from_collection method."""
@@ -562,6 +655,60 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
         self.assertEqual(collection_item.created_by_workflow, self.workflow)
+
+    def test_create_from_collection_created_at(self) -> None:
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
+        created_at = timezone.now() - timedelta(days=1)
+
+        collection_item = CollectionItem.objects.create_from_collection(
+            collection,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+        )
+
+        self.assertEqual(collection_item.created_at, created_at)
+        self.assertIsNone(collection_item.removed_at)
+
+    def test_create_from_collection_created_at_replaced_by(self) -> None:
+        current_collection = self.playground.create_collection(
+            "test-current", CollectionCategory.TEST
+        )
+        current_item = CollectionItem.objects.create_from_collection(
+            current_collection,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+        )
+        created_at = timezone.now() - timedelta(days=1)
+
+        old_collection = self.playground.create_collection(
+            "test-old", CollectionCategory.TEST
+        )
+        old_item = CollectionItem.objects.create_from_collection(
+            old_collection,
+            parent_collection=self.collection,
+            name="test",
+            data={},
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+            created_at=created_at,
+            replaced_by=current_item,
+        )
+
+        self.assertEqual(old_item.created_at, created_at)
+        self.assertEqual(old_item.removed_at, current_item.created_at)
+        self.assertEqual(old_item.removed_by_user, current_item.created_by_user)
+        self.assertEqual(
+            old_item.removed_by_workflow, current_item.created_by_workflow
+        )
 
     def test_drop_full_history(self) -> None:
         """Verify drop_full_history method."""
