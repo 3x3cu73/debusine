@@ -35,6 +35,7 @@ from debusine.server.tasks.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupSingle, WorkerType
+from debusine.tasks.server import CollectionInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
@@ -87,7 +88,9 @@ class GenerateSuiteIndexesTests(TestCase):
         task_db = FakeTaskDatabase(
             single_collection_lookups={
                 # suite_collection
-                (suite_collection, None): 1
+                (suite_collection, None): CollectionInfo(
+                    id=1, category=CollectionCategory.SUITE, data={}
+                )
             }
         )
         task = self.create_task(

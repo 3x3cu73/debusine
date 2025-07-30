@@ -48,6 +48,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import (
     ArtifactInfo,
+    CollectionInfo,
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
@@ -97,7 +98,10 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
             | None
         ) = None,
         single_collection_lookups: (
-            Mapping[tuple[LookupSingle, CollectionCategory | None], int | None]
+            Mapping[
+                tuple[LookupSingle, CollectionCategory | None],
+                CollectionInfo | None,
+            ]
             | None
         ) = None,
         settings: dict[str, str] | None = None,
@@ -163,7 +167,7 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int: ...
+    ) -> CollectionInfo: ...
 
     @overload
     def lookup_single_collection(
@@ -174,7 +178,7 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
         self,
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
-    ) -> int | None:
+    ) -> CollectionInfo | None:
         """Pretend to look up a single collection."""
         return (
             None
