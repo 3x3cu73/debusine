@@ -17,6 +17,12 @@ default.  Serving a suite requires adding it to its workspace's archive
 collection and arranging for the :workflow:`update_suites` workflow to be
 run in its workspace.
 
+:collection:`debian:suite` collections are only valid as items in an archive
+if they have the same workspace.  Since archives are singleton collections,
+this has the effect of ensuring that a suite can be in at most one archive,
+allowing suites to inherit configuration from their parent archive where
+needed.
+
 * Variables when adding items: none
 
 * Data:

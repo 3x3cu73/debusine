@@ -104,6 +104,15 @@ class DebianArchiveManager(CollectionManagerInterface):
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the collection into the managed collection."""
+        # Require suites to be in the same workspace as the archive.  Since
+        # archives are singleton collections, this has the effect of
+        # ensuring that a suite can be in at most one archive.
+        if collection.workspace != self.collection.workspace:
+            assert collection.category == CollectionCategory.SUITE
+            raise ItemAdditionError(
+                "Suite must be in the same workspace as the archive"
+            )
+
         try:
             item = CollectionItem.objects.create_from_collection(
                 collection,
