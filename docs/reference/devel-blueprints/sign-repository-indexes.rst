@@ -14,11 +14,6 @@ The collection gains a new data field:
   :asset:`debusine:signing-key` assets to sign repository indexes in this
   archive with, which must each have purpose ``openpgp``
 
-:collection:`debian:suite` collections are only valid as items in an archive
-if they have the same workspace.  Since archives are :ref:`singleton
-collections <collection-singleton>`, this has the effect of ensuring that a
-suite can be in at most one archive.
-
 Changes to :collection:`debian:suite` collection
 ================================================
 

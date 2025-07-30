@@ -285,6 +285,18 @@ class DebianArchiveManagerTests(TestCase):
 
         self.assert_collection_has_constraints(self.collection, [])
 
+    def test_do_add_collection_different_workspace(self) -> None:
+        other_workspace = self.playground.create_workspace(name="other")
+        suite = self.playground.create_collection(
+            "bookworm", CollectionCategory.SUITE, workspace=other_workspace
+        )
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            "Suite must be in the same workspace as the archive",
+        ):
+            self.manager.add_collection(suite, user=self.scenario.user)
+
     def test_do_add_collection_violates_constraint(self) -> None:
         """``add_collection`` reports constraint violations."""
         suites = [self.create_suite(name) for name in ("bookworm", "trixie")]
