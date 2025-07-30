@@ -69,11 +69,14 @@ class TaskConfigKey(NamedTuple):
             return cls(template=item.template)
 
 
-class ItemAndPath(NamedTuple):
+class ItemInFile(NamedTuple):
     """An item, optionally annotated with a path."""
 
     item: DebusineTaskConfiguration
+    #: File where the item is stored
     path: Path
+    #: Position of this item in the file
+    position: int = 0
 
 
 class Manifest(StrictBaseModel):
@@ -126,7 +129,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         #: Path of the manifest file
         self.manifest_path = self.root / "MANIFEST"
         #: Task configuration entries
-        self.entries: dict[TaskConfigKey, ItemAndPath] = {}
+        self.entries: dict[TaskConfigKey, ItemInFile] = {}
 
         #: Load manifest from disk
         if self.manifest_path.exists():
@@ -150,7 +153,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
 
     def add(self, item: DebusineTaskConfiguration, path: Path) -> None:
         """Add an item to the repository."""
-        self.entries[TaskConfigKey.from_item(item)] = ItemAndPath(
+        self.entries[TaskConfigKey.from_item(item)] = ItemInFile(
             item=item, path=path
         )
 
@@ -165,7 +168,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
             exc.add_note(f"manifest: {self.manifest_path}")
             raise
 
-    def write_item(self, item: ItemAndPath) -> None:
+    def write_item(self, item: ItemInFile) -> None:
         """Write an item to disk."""
         path = self.root / item.path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -231,14 +234,14 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
                 unchanged += 1
                 continue
             logger.info("%s: item updated", old.path)
-            self.entries[key] = ItemAndPath(new, old.path)
+            self.entries[key] = ItemInFile(new, old.path)
             updated += 1
 
         # Add new items
         for key in repo.entries.keys() - self.entries.keys():
             remote_item = repo.entries[key]
             # Generate a target path for new items
-            local_item = ItemAndPath(
+            local_item = ItemInFile(
                 remote_item, self.make_default_path(remote_item)
             )
             logger.info("%s: new item", local_item.path)
@@ -286,7 +289,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         return self._pull(repo, logger, preserve_deleted=True)
 
     @classmethod
-    def iter_path(cls, root: Path) -> Generator[ItemAndPath, None, None]:
+    def iter_path(cls, root: Path) -> Generator[ItemInFile, None, None]:
         """Generate DebusineTaskConfiguration items for all files in a path."""
         for cur_root, dirs, files in os.walk(root):
 
@@ -299,7 +302,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
                     with path.open() as fd:
                         data = yaml.safe_load(fd)
 
-                    yield ItemAndPath(
+                    yield ItemInFile(
                         item=DebusineTaskConfiguration(**data),
                         path=relpath,
                     )

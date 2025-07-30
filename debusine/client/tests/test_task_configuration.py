@@ -29,7 +29,7 @@ from debusine.client.models import TaskConfigurationCollection
 from debusine.client.task_configuration import (
     GitTaskConfigurationRepository,
     InvalidRepository,
-    ItemAndPath,
+    ItemInFile,
     LocalTaskConfigurationRepository,
     Manifest,
     PullStats,
@@ -250,13 +250,13 @@ class LocalTaskConfigurationRepositoryTests(
         self.assertEqual(
             repo.entries,
             {
-                TaskConfigKey.from_item(self.config1): ItemAndPath(
+                TaskConfigKey.from_item(self.config1): ItemInFile(
                     self.config1, self.path_config1
                 ),
-                TaskConfigKey.from_item(self.config2): ItemAndPath(
+                TaskConfigKey.from_item(self.config2): ItemInFile(
                     self.config2, self.path_config2
                 ),
-                TaskConfigKey.from_item(self.template): ItemAndPath(
+                TaskConfigKey.from_item(self.template): ItemInFile(
                     self.template, self.path_template
                 ),
             },
@@ -269,9 +269,9 @@ class LocalTaskConfigurationRepositoryTests(
         self.assertCountEqual(
             list(LocalTaskConfigurationRepository.iter_path(self.root)),
             [
-                ItemAndPath(self.config1, self.path_config1),
-                ItemAndPath(self.config2, self.path_config2),
-                ItemAndPath(self.template, self.path_template),
+                ItemInFile(self.config1, self.path_config1),
+                ItemInFile(self.config2, self.path_config2),
+                ItemInFile(self.template, self.path_template),
             ],
         )
 
