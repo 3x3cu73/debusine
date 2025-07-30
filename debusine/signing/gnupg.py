@@ -20,7 +20,11 @@ from typing import BinaryIO
 
 import gpg
 
-from debusine.signing.models import AvailableKeyFileSystem, ProtectedKey
+from debusine.signing.models import (
+    AvailableKeyFileSystem,
+    ProtectedKey,
+    SigningMode,
+)
 from debusine.signing.signing_utils import SensitiveTemporaryDirectory
 
 
@@ -99,8 +103,20 @@ def gpg_sign(
     public_key: bytes,
     data_path: Path,
     signature_path: Path,
+    mode: SigningMode = SigningMode.CLEAR,
 ) -> None:
     """Sign data using GnuPG."""
+    match mode:
+        case SigningMode.DETACHED:
+            gpg_mode = gpg.constants.SIG_MODE_DETACH
+        case SigningMode.CLEAR:
+            gpg_mode = gpg.constants.SIG_MODE_CLEAR
+        case _:
+            raise GnuPGError(
+                "OpenPGP signing currently only supports detached or clear "
+                "signatures"
+            )
+
     with private_key.available(public_key) as available:
         if not isinstance(available, AvailableKeyFileSystem):
             raise GnuPGError(
@@ -122,12 +138,7 @@ def gpg_sign(
                 open(signature_path, mode="wb") as signature_file,
             ):
                 ctx.sign(
-                    gpg.Data(file=data_file),
-                    sink=signature_file,
-                    # TODO: Cleartext signatures get us what we need to sign
-                    # uploads, but we should also support detached
-                    # signatures.
-                    mode=gpg.constants.SIG_MODE_CLEAR,
+                    gpg.Data(file=data_file), sink=signature_file, mode=gpg_mode
                 )
 
 

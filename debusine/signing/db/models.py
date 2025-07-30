@@ -185,7 +185,7 @@ class Key(models.Model):
                     detached=(mode == SigningMode.DETACHED),
                     log_file=log_file,
                 )
-            case KeyPurpose.OPENPGP, SigningMode.CLEAR:
+            case KeyPurpose.OPENPGP, SigningMode.DETACHED | SigningMode.CLEAR:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_sign
@@ -195,6 +195,7 @@ class Key(models.Model):
                     self.public_key,
                     data_path=data_path,
                     signature_path=signature_path,
+                    mode=mode,
                 )
             case KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
                 # Imported late because the gpg module has to be installed as a
