@@ -151,10 +151,12 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         """Check if the given commit hash is in our history."""
         return False
 
-    def add(self, item: DebusineTaskConfiguration, path: Path) -> None:
+    def add(
+        self, item: DebusineTaskConfiguration, path: Path, position: int = 0
+    ) -> None:
         """Add an item to the repository."""
         self.entries[TaskConfigKey.from_item(item)] = ItemInFile(
-            item=item, path=path
+            item=item, path=path, position=position
         )
 
     def write_manifest(self) -> None:
@@ -292,7 +294,6 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
     def iter_path(cls, root: Path) -> Generator[ItemInFile, None, None]:
         """Generate DebusineTaskConfiguration items for all files in a path."""
         for cur_root, dirs, files in os.walk(root):
-
             for name in files:
                 if not name.endswith(".yaml"):
                     continue
@@ -302,10 +303,18 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
                     with path.open() as fd:
                         data = yaml.safe_load(fd)
 
-                    yield ItemInFile(
-                        item=DebusineTaskConfiguration(**data),
-                        path=relpath,
-                    )
+                    if isinstance(data, list):
+                        for pos, item in enumerate(data):
+                            yield ItemInFile(
+                                item=DebusineTaskConfiguration(**item),
+                                path=relpath,
+                                position=pos,
+                            )
+                    else:
+                        yield ItemInFile(
+                            item=DebusineTaskConfiguration(**data),
+                            path=relpath,
+                        )
                 except Exception as e:
                     e.add_note(f"source: {relpath}")
                     raise

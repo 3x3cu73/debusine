@@ -13,6 +13,7 @@ import logging
 import os
 import shutil
 import subprocess
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any, ClassVar
 from unittest import SkipTest, mock
@@ -170,12 +171,19 @@ class LocalTaskConfigurationRepositoryTestsBase(
             repo.add(item)
         return repo
 
-    def write(self, relpath: Path, item: pydantic.BaseModel) -> None:
+    def write(
+        self,
+        relpath: Path,
+        item: pydantic.BaseModel | Collection[pydantic.BaseModel],
+    ) -> None:
         """Write an item to a file in self.root."""
         path = self.root / relpath
         path.parent.mkdir(exist_ok=True, parents=True)
         with path.open("wt") as fd:
-            yaml.safe_dump(item.dict(), fd)
+            if isinstance(item, pydantic.BaseModel):
+                yaml.safe_dump(item.dict(), fd)
+            else:
+                yaml.safe_dump([i.dict() for i in item], fd)
 
     def list_files(self) -> list[Path]:
         """List files present in self.root."""
@@ -271,6 +279,18 @@ class LocalTaskConfigurationRepositoryTests(
             [
                 ItemInFile(self.config1, self.path_config1),
                 ItemInFile(self.config2, self.path_config2),
+                ItemInFile(self.template, self.path_template),
+            ],
+        )
+
+    def test_iter_path_file_with_many(self) -> None:
+        self.write(self.path_config1, [self.config1, self.config2])
+        self.write(self.path_template, self.template)
+        self.assertCountEqual(
+            list(LocalTaskConfigurationRepository.iter_path(self.root)),
+            [
+                ItemInFile(self.config1, self.path_config1, 0),
+                ItemInFile(self.config2, self.path_config1, 1),
                 ItemInFile(self.template, self.path_template),
             ],
         )
