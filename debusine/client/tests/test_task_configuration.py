@@ -196,13 +196,18 @@ class LocalTaskConfigurationRepositoryTestsBase(
         return sorted(res)
 
     def assertFileContents(
-        self, relpath: Path, expected: pydantic.BaseModel
+        self,
+        relpath: Path,
+        expected: pydantic.BaseModel | Collection[pydantic.BaseModel],
     ) -> None:
         """Check that path points to a YAML file with the given contents."""
         path = self.root / relpath
         with path.open() as fd:
             actual = yaml.safe_load(fd)
-        self.assertEqual(actual, expected.dict())
+        if isinstance(expected, pydantic.BaseModel):
+            self.assertEqual(actual, expected.dict())
+        else:
+            self.assertEqual(actual, [i.dict() for i in expected])
 
 
 class LocalTaskConfigurationRepositoryTests(
@@ -270,12 +275,36 @@ class LocalTaskConfigurationRepositoryTests(
             },
         )
 
-    def test_iter_path(self) -> None:
+    def test_init_multiple_items_per_file(self) -> None:
+        self.write(Path("MANIFEST"), self.manifest())
+        self.write(self.path_config1, [self.config1, self.config2])
+        self.write(self.path_template, self.template)
+
+        repo = self.make_local_repo()
+        self.assertEqual(repo.root, self.root)
+        self.assertEqual(repo.manifest_path, self.root / "MANIFEST")
+        self.assertEqual(repo.manifest, self.manifest())
+        self.assertEqual(
+            repo.entries,
+            {
+                TaskConfigKey.from_item(self.config1): ItemInFile(
+                    self.config1, self.path_config1, 0
+                ),
+                TaskConfigKey.from_item(self.config2): ItemInFile(
+                    self.config2, self.path_config1, 1
+                ),
+                TaskConfigKey.from_item(self.template): ItemInFile(
+                    self.template, self.path_template
+                ),
+            },
+        )
+
+    def test_iter_items(self) -> None:
         self.write(self.path_config1, self.config1)
         self.write(self.path_config2, self.config2)
         self.write(self.path_template, self.template)
         self.assertCountEqual(
-            list(LocalTaskConfigurationRepository.iter_path(self.root)),
+            list(LocalTaskConfigurationRepository.iter_items(self.root)),
             [
                 ItemInFile(self.config1, self.path_config1),
                 ItemInFile(self.config2, self.path_config2),
@@ -283,11 +312,11 @@ class LocalTaskConfigurationRepositoryTests(
             ],
         )
 
-    def test_iter_path_file_with_many(self) -> None:
+    def test_iter_items_file_with_many(self) -> None:
         self.write(self.path_config1, [self.config1, self.config2])
         self.write(self.path_template, self.template)
         self.assertCountEqual(
-            list(LocalTaskConfigurationRepository.iter_path(self.root)),
+            list(LocalTaskConfigurationRepository.iter_items(self.root)),
             [
                 ItemInFile(self.config1, self.path_config1, 0),
                 ItemInFile(self.config2, self.path_config1, 1),
@@ -295,24 +324,24 @@ class LocalTaskConfigurationRepositoryTests(
             ],
         )
 
-    def test_iter_path_ignore_non_yaml(self) -> None:
+    def test_iter_items_ignore_non_yaml(self) -> None:
         (self.root / "README").write_text("Thank you for reading")
         (self.root / "data.json").write_text("{}")
         self.assertEqual(
-            list(LocalTaskConfigurationRepository.iter_path(self.root)), []
+            list(LocalTaskConfigurationRepository.iter_items(self.root)), []
         )
 
-    def test_iter_path_invalid_yaml(self) -> None:
+    def test_iter_items_invalid_yaml(self) -> None:
         (self.root / "test.yaml").write_text("{")
         with self.assertRaisesRegex(
             yaml.parser.ParserError, r"parsing a flow node"
         ) as exc:
             self.assertEqual(
-                list(LocalTaskConfigurationRepository.iter_path(self.root)), []
+                list(LocalTaskConfigurationRepository.iter_items(self.root)), []
             )
         self.assertEqual(exc.exception.__notes__[0], "source: test.yaml")
 
-    def test_iter_path_invalid_data(self) -> None:
+    def test_iter_items_invalid_data(self) -> None:
         (self.root / "test.yaml").write_text("test: true")
         with self.assertRaisesRegex(
             ValueError,
@@ -322,7 +351,7 @@ class LocalTaskConfigurationRepositoryTests(
             ),
         ) as exc:
             self.assertEqual(
-                list(LocalTaskConfigurationRepository.iter_path(self.root)), []
+                list(LocalTaskConfigurationRepository.iter_items(self.root)), []
             )
         self.assertEqual(exc.exception.__notes__[0], "source: test.yaml")
 
@@ -344,7 +373,7 @@ class LocalTaskConfigurationRepositoryTests(
     def test_pull_new_repo(self) -> None:
         server_repo = self.make_remote_repo([self.config1, self.template])
         local_repo = self.make_local_repo()
-        with self.assertLogs() as log:
+        with self.assertLogs(self.logger) as log:
             stats = local_repo.pull(server_repo, self.logger)
         self.assertCountEqual(
             [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
@@ -405,7 +434,7 @@ class LocalTaskConfigurationRepositoryTests(
         self.write(path_config1, old)
         local_repo = self.make_local_repo()
 
-        with self.assertLogs(self.logger.name) as log:
+        with self.assertLogs(self.logger) as log:
             stats = local_repo.pull(server_repo, self.logger)
         self.assertCountEqual(
             [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
@@ -421,6 +450,76 @@ class LocalTaskConfigurationRepositoryTests(
         )
         self.assertFileContents(path_manifest, server_repo.manifest)
         self.assertFileContents(path_config1, new)
+
+    def test_pull_update_preserves_mtime(self) -> None:
+        old = self.config1
+        new = self.config1.copy(update={"comment": "updated"})
+
+        server_repo = self.make_remote_repo([new, self.config2])
+
+        path_manifest = Path("MANIFEST")
+        path_config1 = Path("config.yaml")
+        path_config2 = Path("config2.yaml")
+        self.write(path_manifest, server_repo.manifest)
+        self.write(path_config1, old)
+        self.write(path_config2, self.config2)
+        orig_stat1 = (self.root / path_config1).stat()
+        orig_stat2 = (self.root / path_config2).stat()
+        local_repo = self.make_local_repo()
+
+        with self.assertLogs(self.logger) as log:
+            stats = local_repo.pull(server_repo, self.logger)
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            ["config.yaml: item updated"],
+        )
+        self.assertEqual(stats, PullStats(updated=1, unchanged=1))
+        self.assertCountEqual(
+            self.list_files(),
+            [
+                path_manifest,
+                path_config1,
+                path_config2,
+            ],
+        )
+        self.assertFileContents(path_manifest, server_repo.manifest)
+        self.assertFileContents(path_config1, new)
+        self.assertFileContents(path_config2, self.config2)
+        self.assertLess(
+            orig_stat1.st_mtime, (self.root / path_config1).stat().st_mtime
+        )
+        self.assertEqual(
+            orig_stat2.st_mtime, (self.root / path_config2).stat().st_mtime
+        )
+
+    def test_pull_update_second_in_file(self) -> None:
+        old = self.config1
+        new = self.config1.copy(update={"comment": "updated"})
+
+        server_repo = self.make_remote_repo([new])
+
+        path_manifest = Path("MANIFEST")
+        path_config1 = Path("config.yaml")
+        self.write(path_manifest, server_repo.manifest)
+        self.write(path_config1, [self.config2, old])
+        local_repo = self.make_local_repo()
+
+        with self.assertLogs(self.logger) as log:
+            stats = local_repo.pull(server_repo, self.logger)
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            ["config.yaml: item updated"],
+        )
+        self.assertEqual(stats, PullStats(updated=1))
+        self.assertCountEqual(
+            self.list_files(),
+            [
+                path_manifest,
+                path_config1,
+            ],
+        )
+        self.assertFileContents(path_manifest, server_repo.manifest)
+        self.assertFileContents(path_config1, [self.config2, new])
 
     def test_pull_update_manifest_collection_data(self) -> None:
         server_repo = self.make_remote_repo()
@@ -445,7 +544,7 @@ class LocalTaskConfigurationRepositoryTests(
         self.write(path_config1, self.config1)
         local_repo = self.make_local_repo()
 
-        with self.assertLogs(self.logger.name) as log:
+        with self.assertLogs(self.logger) as log:
             stats = local_repo._pull(
                 server_repo, self.logger, preserve_deleted=False
             )
@@ -460,6 +559,31 @@ class LocalTaskConfigurationRepositoryTests(
         )
         self.assertFileContents(path_manifest, server_repo.manifest)
 
+    def test_pull_delete_in_bundle(self) -> None:
+        server_repo = self.make_remote_repo([self.config2])
+
+        path_manifest = Path("MANIFEST")
+        path_config1 = Path("config.yaml")
+        self.write(path_manifest, server_repo.manifest)
+        self.write(path_config1, [self.config1, self.config2])
+        local_repo = self.make_local_repo()
+
+        with self.assertLogs(self.logger) as log:
+            stats = local_repo._pull(
+                server_repo, self.logger, preserve_deleted=False
+            )
+        self.assertCountEqual(
+            [x.removeprefix("INFO:debusine.client.tests:") for x in log.output],
+            ["config.yaml: item deleted"],
+        )
+        self.assertEqual(stats, PullStats(deleted=1, unchanged=1))
+        self.assertCountEqual(
+            self.list_files(),
+            [path_manifest, path_config1],
+        )
+        self.assertFileContents(path_manifest, server_repo.manifest)
+        self.assertFileContents(path_config1, self.config2)
+
     def test_pull_delete_clean_empty_dirs(self) -> None:
         server_repo = self.make_remote_repo()
 
@@ -470,7 +594,7 @@ class LocalTaskConfigurationRepositoryTests(
         local_repo = self.make_local_repo()
 
         self.assertTrue((self.root / "configs").is_dir())
-        with self.assertLogs(self.logger.name) as log:
+        with self.assertLogs(self.logger) as log:
             stats = local_repo._pull(
                 server_repo, self.logger, preserve_deleted=False
             )

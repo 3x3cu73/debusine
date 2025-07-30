@@ -13,9 +13,10 @@ import logging
 import os
 import shutil
 import subprocess
+from collections import defaultdict
 from collections.abc import Generator, Iterable
 from pathlib import Path
-from typing import NamedTuple, Self, TypeAlias
+from typing import Any, NamedTuple, Self, TypeAlias
 
 import yaml
 
@@ -123,21 +124,29 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
     def __init__(self, root: Path) -> None:
         """Initialize an empty repository."""
         #: Repository metadata
-        self.manifest: Manifest | None = None
+        self.manifest: Manifest | None
+        #: Task configuration entries
+        self.entries: dict[TaskConfigKey, ItemInFile]
+
         #: On-disk root
         self.root = root
         #: Path of the manifest file
         self.manifest_path = self.root / "MANIFEST"
-        #: Task configuration entries
-        self.entries: dict[TaskConfigKey, ItemInFile] = {}
+
+        self.reload()
+
+    def reload(self) -> None:
+        """Load/reload contents."""
+        self.manifest = None
+        self.entries = {}
 
         #: Load manifest from disk
         if self.manifest_path.exists():
             self.manifest = self.read_manifest(self.root)
 
         #: Load items from disk
-        for item in self.iter_path(self.root):
-            self.add(item.item, path=item.path)
+        for item in self.iter_items(self.root):
+            self.track(item)
 
     def is_dirty(self) -> bool:
         """Check if the git repository is dirty."""
@@ -151,13 +160,9 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         """Check if the given commit hash is in our history."""
         return False
 
-    def add(
-        self, item: DebusineTaskConfiguration, path: Path, position: int = 0
-    ) -> None:
-        """Add an item to the repository."""
-        self.entries[TaskConfigKey.from_item(item)] = ItemInFile(
-            item=item, path=path, position=position
-        )
+    def track(self, item: ItemInFile) -> None:
+        """Add an ItemInFile to the list of entries to track."""
+        self.entries[TaskConfigKey.from_item(item.item)] = item
 
     def write_manifest(self) -> None:
         """Write repository manifest from disk."""
@@ -169,13 +174,6 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         except Exception as exc:
             exc.add_note(f"manifest: {self.manifest_path}")
             raise
-
-    def write_item(self, item: ItemInFile) -> None:
-        """Write an item to disk."""
-        path = self.root / item.path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("wt") as fd:
-            yaml.safe_dump(model_to_json_serializable_dict(item.item), fd)
 
     def make_default_path(self, item: DebusineTaskConfiguration) -> Path:
         """Compose a path where we can save a new item."""
@@ -262,17 +260,85 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
 
         # Write out results to filesystem
         self.write_manifest()
-        for item in self.entries.values():
-            self.write_item(item)
-        for path in deleted_paths:
-            fullpath = self.root / path
-            fullpath.unlink()
-            if len(list(fullpath.parent.iterdir())) == 0:
-                fullpath.parent.rmdir()
+        self.write_entries()
 
         return PullStats(
             added=added, updated=updated, deleted=deleted, unchanged=unchanged
         )
+
+    def write_entries(self) -> None:
+        """Write entries to disk."""
+        # Organize items by path and position
+        entries_by_path: defaultdict[Path, list[ItemInFile]] = defaultdict(list)
+        for item in self.entries.values():
+            entries_by_path[item.path].append(item)
+        for items in entries_by_path.values():
+            items.sort(key=lambda i: i.position)
+
+        # Gather existing files
+        existing_relpaths = [
+            path.relative_to(self.root) for path in self.iter_files(self.root)
+        ]
+
+        # Paths that have been deleted
+        deleted_paths: list[Path] = []
+
+        # Update workdir to match entries
+        for relpath in existing_relpaths:
+            path = self.root / relpath
+            if entries := entries_by_path.pop(relpath, None):
+                # Read existing contents
+                with path.open() as fd:
+                    old_data = yaml.safe_load(fd)
+
+                new_data: Any
+                if len(entries) == 1:
+                    new_data = model_to_json_serializable_dict(entries[0].item)
+                else:
+                    new_data = [
+                        model_to_json_serializable_dict(e.item) for e in entries
+                    ]
+
+                # If the file content is unchanged, leave it alone
+                if old_data == new_data:
+                    continue
+
+                # Else rewrite it
+                with path.open("wt") as fd:
+                    yaml.safe_dump(new_data, fd)
+            else:
+                # If no items exist for a file, delete it
+                path.unlink()
+                deleted_paths.append(path)
+
+        # Write out new files
+        for relpath, entries in entries_by_path.items():
+            if len(entries) == 1:
+                new_data = model_to_json_serializable_dict(entries[0].item)
+            else:
+                # new_data = [
+                #     model_to_json_serializable_dict(e.item) for e in entries
+                # ]
+                raise NotImplementedError(
+                    "Writing new files with multiple entries is not supported,"
+                    " since new entries are never bundled into a single file"
+                )
+
+            path = self.root / relpath
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("wt") as fd:
+                yaml.safe_dump(new_data, fd)
+
+        # Remove empty directories which contained files that we have just
+        # deleted
+        deleted_parents = {path.parent for path in deleted_paths}
+        for parent in deleted_parents:
+            if len(list(parent.iterdir())) == 0:
+                parent.rmdir()
+
+        # Reload from disk since positions may have changed if elements have
+        # been removed mid-file
+        self.reload()
 
     def pull(
         self,
@@ -291,33 +357,38 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         return self._pull(repo, logger, preserve_deleted=True)
 
     @classmethod
-    def iter_path(cls, root: Path) -> Generator[ItemInFile, None, None]:
-        """Generate DebusineTaskConfiguration items for all files in a path."""
+    def iter_files(cls, root: Path) -> Generator[Path, None, None]:
+        """Generate a sequence of all yaml files in path."""
         for cur_root, dirs, files in os.walk(root):
             for name in files:
                 if not name.endswith(".yaml"):
                     continue
-                path = Path(os.path.join(cur_root, name))
-                relpath = path.relative_to(root)
-                try:
-                    with path.open() as fd:
-                        data = yaml.safe_load(fd)
+                yield Path(os.path.join(cur_root, name))
 
-                    if isinstance(data, list):
-                        for pos, item in enumerate(data):
-                            yield ItemInFile(
-                                item=DebusineTaskConfiguration(**item),
-                                path=relpath,
-                                position=pos,
-                            )
-                    else:
+    @classmethod
+    def iter_items(cls, root: Path) -> Generator[ItemInFile, None, None]:
+        """Generate DebusineTaskConfiguration items for all files in a path."""
+        for path in cls.iter_files(root):
+            relpath = path.relative_to(root)
+            try:
+                with path.open() as fd:
+                    data = yaml.safe_load(fd)
+
+                if isinstance(data, list):
+                    for pos, item in enumerate(data):
                         yield ItemInFile(
-                            item=DebusineTaskConfiguration(**data),
+                            item=DebusineTaskConfiguration(**item),
                             path=relpath,
+                            position=pos,
                         )
-                except Exception as e:
-                    e.add_note(f"source: {relpath}")
-                    raise
+                else:
+                    yield ItemInFile(
+                        item=DebusineTaskConfiguration(**data),
+                        path=relpath,
+                    )
+            except Exception as e:
+                e.add_note(f"source: {relpath}")
+                raise
 
     @classmethod
     def is_checkout(cls, root: Path) -> bool:
