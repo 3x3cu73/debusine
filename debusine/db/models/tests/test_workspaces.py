@@ -1877,7 +1877,7 @@ class WorkspaceDeleteTests(TestCase):
         )
         self.assertEqual(operation.artifacts.count(), 24)
         self.assertEqual(operation.work_requests.count(), 19)
-        self.assertEqual(operation.collection_items.count(), 9)
+        self.assertEqual(operation.collection_items.count(), 12)
         self.assertEqual(operation.collections.count(), 13)
         self.assertEqual(operation.file_in_artifacts.count(), 30)
         self.assertEqual(operation.artifact_relations.count(), 22)
