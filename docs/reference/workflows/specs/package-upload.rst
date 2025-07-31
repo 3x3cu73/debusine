@@ -36,9 +36,9 @@ queue.  It is normally expected to be used as a sub-workflow.
     upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
   * ``vendor`` (string, optional): the distribution vendor to use for running
-    :task:`MakeSourcePackageUpload` and :task:`MergeUploads`
+    :task:`MakeSourcePackageUpload`
   * ``codename`` (string, optional): the distribution codename to use for
-    running :task:`MakeSourcePackageUpload` and :task:`MergeUploads`
+    running :task:`MakeSourcePackageUpload`
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -57,7 +57,7 @@ workflow's internal collection for use by later tasks:
   Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * if ``merge_uploads`` is True and there is more than one source and/or
   binary artifact: a :task:`MergeUploads` task to combine them into a single
-  upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
+  upload.
 * for each upload (or for the single merged upload, if merging):
 
   * if ``key`` is provided: a :task:`Debsign` task to have Debusine sign the
