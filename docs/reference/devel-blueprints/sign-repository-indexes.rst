@@ -5,56 +5,6 @@ Signing repository indexes
 As part of adding :ref:`repository hosting <package-repositories>` to
 Debusine, it needs to be able to sign repository indexes.
 
-Changes to :collection:`debian:archive` collection
-==================================================
-
-The collection gains a new data field:
-
-* ``signing_keys`` (list of strings, optional): the fingerprints of the
-  :asset:`debusine:signing-key` assets to sign repository indexes in this
-  archive with, which must each have purpose ``openpgp``
-
-Changes to :collection:`debian:suite` collection
-================================================
-
-The collection gains a new data field:
-
-* ``signing_keys`` (list of strings, optional): the fingerprints of the
-  :asset:`debusine:signing-key` assets to sign repository indexes in this
-  suite with, which must each have purpose ``openpgp``
-
-This allows overriding the list of signing keys on a per-suite basis, for
-situations where using the same keys for the whole archive is not
-appropriate.  If ``signing_keys`` is not set, then the containing
-:collection:`archive <debian:archive>` controls which signing keys are used.
-
-.. task:: SignRepositoryIndex
-
-SignRepositoryIndex task
-========================
-
-This is a :ref:`signing task <task-type-signing>` that signs a
-:artifact:`debian:repository-index` artifact on a signing worker.  It is
-separate from the :task:`Sign` task to make it easier to add the signed
-indexes to the suite without needing additional helper tasks.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``suite_collection``: the suite whose indexes should be signed
-* ``unsigned`` (:ref:`lookup-single`, required): the
-  :artifact:`debian:repository-index` artifact whose contents should be
-  signed
-* ``mode`` (required): ``detached`` or ``clear``
-* ``signed_name`` (required): the file name to use in the output artifact
-
-The task looks up the suite's ``signing_keys`` field; if that is not set, it
-falls back to the ``signing_keys`` field of its containing archive, if any.
-It signs the unsigned artifact with all the signing keys corresponding to
-fingerprints in that list, creating a single signed output file.
-
-The output will be provided as a :artifact:`debian:repository-index`
-artifact, with ``relates-to`` relations to the unsigned artifact.
-
 .. workflow:: update_suite
 
 Workflow ``update_suite``
@@ -67,7 +17,8 @@ files such as ``Contents-*``.
 
 * ``task_data``:
 
-  * ``suite_collection``: the suite whose indexes should be generated
+  * ``suite_collection`` (:ref:`lookup-single`, required): the suite whose
+    indexes should be generated
 
 The workflow creates a :task:`GenerateSuiteIndexes` task, with task data as
 follows:

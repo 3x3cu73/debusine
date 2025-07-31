@@ -34,6 +34,11 @@ archive. Its ``name`` is the name of the suite.
     <https://wiki.debian.org/DebianRepository/Format#No-Support-for-Architecture-all>`__
     in the ``Release`` file; this may improve compatibility with older
     client code
+  * ``signing_keys`` (list of strings, optional): the fingerprints of the
+    :asset:`debusine:signing-key` assets to sign repository indexes in this
+    suite with, which must each have purpose ``openpgp``; if not set, then
+    the containing :collection:`archive <debian:archive>` controls which
+    signing keys are used
 
 * Valid items:
 
