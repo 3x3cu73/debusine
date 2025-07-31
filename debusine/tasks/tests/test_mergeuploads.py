@@ -274,6 +274,22 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
         fetch_artifact_mocked.assert_not_called()
 
+    def test_configure_for_execution_groups_changes_by_upload(self) -> None:
+        directory = self.create_temporary_directory()
+        changes_source = directory / "upload-9" / "foo_1.0_source.changes"
+        changes_amd64 = directory / "upload-10" / "foo_1.0_amd64.changes"
+        changes_i386 = directory / "upload-11" / "foo_1.0_i386.changes"
+        for changes in (changes_source, changes_amd64, changes_i386):
+            changes.parent.mkdir()
+            changes.touch()
+
+        self.task.configure_for_execution(directory)
+
+        self.assertEqual(
+            self.task._changes_paths,
+            [changes_source, changes_amd64, changes_i386],
+        )
+
     def test_merge_changes_unknown_format(self) -> None:
         """Only ``Format: 1.8`` is supported."""
         execute_directory = self.create_temporary_directory()

@@ -134,7 +134,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         for upload_dir in download_directory.iterdir():
             # fetch_input writes nothing else to the download directory.
             assert upload_dir.is_dir() and upload_dir.name.startswith("upload-")
-            uploads[int(upload_dir.name[len("upload-")])] = upload_dir
+            uploads[int(upload_dir.name[len("upload-") :])] = upload_dir
         changes_paths: list[Path] = []
         for _, upload_dir in sorted(uploads.items()):
             changes_paths += find_files_suffixes(upload_dir, [".changes"])
