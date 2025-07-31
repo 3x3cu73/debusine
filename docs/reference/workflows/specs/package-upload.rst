@@ -39,6 +39,9 @@ queue.  It is normally expected to be used as a sub-workflow.
     :task:`MakeSourcePackageUpload`
   * ``codename`` (string, optional): the distribution codename to use for
     running :task:`MakeSourcePackageUpload`
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run architecture-independent tasks (currently
+    just :task:`MakeSourcePackageUpload`)
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 

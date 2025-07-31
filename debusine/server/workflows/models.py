@@ -198,6 +198,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     delayed_days: int | None = None
     vendor: str | None = None
     codename: str | None = None
+    arch_all_host_architecture: str = "amd64"
 
 
 class MakeSignedSourceWorkflowData(BaseWorkflowData):

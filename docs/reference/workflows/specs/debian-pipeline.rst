@@ -206,6 +206,7 @@ based on its own task data:
   * ``target``: ``{upload_target}``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
 The first work request for each architecture in the
