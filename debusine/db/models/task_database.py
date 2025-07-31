@@ -85,7 +85,8 @@ class TaskDatabase(TaskDatabaseInterface):
         :return: Information about the artifact, or None if the provided
           lookup is None (for convenience in some call sites).
         :raises KeyError: if the lookup does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to an artifact.
         """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
@@ -119,7 +120,8 @@ class TaskDatabase(TaskDatabaseInterface):
           category, use this as the default category.
         :return: Information about each artifact.
         :raises KeyError: if any of the lookups does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way.
+        :raises LookupError: if any of the lookups is invalid in some way,
+          or does not resolve to an artifact.
         """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_multiple
@@ -198,7 +200,8 @@ class TaskDatabase(TaskDatabaseInterface):
         :return: Information about the collection, or None if the provided
           lookup is None (for convenience in some call sites).
         :raises KeyError: if the lookup does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to a collection.
         """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single

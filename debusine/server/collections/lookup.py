@@ -253,7 +253,8 @@ def lookup_single(
     See :ref:`lookup-single`.
 
     :raises KeyError: if the lookup does not resolve to an item.
-    :raises LookupError: if the lookup is invalid in some way.
+    :raises LookupError: if the lookup is invalid in some way, or does not
+      resolve to the expected collection item type.
     """
     segments = _normalize_lookup_segments(
         lookup, default_category=default_category, expect_type=expect_type
@@ -473,7 +474,8 @@ def lookup_multiple(
     See :ref:`lookup-multiple`.
 
     :raises KeyError: if any of the lookups does not resolve to an item.
-    :raises LookupError: if the lookup is invalid in some way.
+    :raises LookupError: if any of the lookups is invalid in some way, or
+      does not resolve to the expected collection item type.
     """
     results: list[LookupResult] = []
     for alternative in lookup:
