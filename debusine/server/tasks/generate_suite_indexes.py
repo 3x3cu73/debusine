@@ -312,7 +312,7 @@ class GenerateSuiteIndexes(
         return GenerateSuiteIndexesDynamicData(
             suite_collection_id=task_database.lookup_single_collection(
                 self.data.suite_collection
-            )
+            ).id
         )
 
     def get_input_artifacts_ids(self) -> list[int]:

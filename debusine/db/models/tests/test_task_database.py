@@ -22,7 +22,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks.models import LookupMultiple
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
@@ -218,14 +218,22 @@ class TaskDatabaseTests(TestCase):
 
         self.assertEqual(
             task_db.lookup_single_collection("debian@debian:environments"),
-            collection.id,
+            CollectionInfo(
+                id=collection.id,
+                category=collection.category,
+                data=collection.data,
+            ),
         )
         self.assertEqual(
             task_db.lookup_single_collection(
                 "debian",
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            collection.id,
+            CollectionInfo(
+                id=collection.id,
+                category=collection.category,
+                data=collection.data,
+            ),
         )
         with self.assertRaisesRegex(
             LookupError,
@@ -245,7 +253,11 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_singleton_collection(
                 CollectionCategory.PACKAGE_BUILD_LOGS
             ),
-            collection.id,
+            CollectionInfo(
+                id=collection.id,
+                category=collection.category,
+                data=collection.data,
+            ),
         )
         self.assertIsNone(
             task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
