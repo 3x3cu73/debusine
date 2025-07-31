@@ -31,7 +31,7 @@ class UIDumper(yaml.SafeDumper):
         return super().represent_scalar(tag, value, style=style)
 
 
-def format_yaml(data: Any) -> str:
+def format_yaml(data: Any, sort_keys: bool = True) -> str:
     """Format YAML data as syntax highlighted HTML."""
     lexer = pygments.lexers.get_lexer_by_name("yaml")
     formatter = pygments.formatters.HtmlFormatter(
@@ -39,7 +39,7 @@ def format_yaml(data: Any) -> str:
         linenos=False,
     )
     formatted = pygments.highlight(
-        yaml.dump(data, Dumper=UIDumper), lexer, formatter
+        yaml.dump(data, Dumper=UIDumper, sort_keys=sort_keys), lexer, formatter
     )
     return SafeString(formatted)
 

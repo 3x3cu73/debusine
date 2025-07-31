@@ -234,9 +234,10 @@ def roles(resource: Model, user: PermissionUser = None) -> list[str]:
 
 
 @register.filter
-def format_yaml(value: Any) -> str:
+def format_yaml(value: Any, flags: str = "") -> str:
     """Format a data structure as YAML."""
-    return debusine.web.views.view_utils.format_yaml(value)
+    sort_keys = "unsorted" not in flags.split(",")
+    return debusine.web.views.view_utils.format_yaml(value, sort_keys=sort_keys)
 
 
 @register.simple_tag

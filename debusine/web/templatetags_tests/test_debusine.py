@@ -460,6 +460,16 @@ class FormatYamlTests(TestCase):
         self.assertTextContentEqual(div, "42\n...")
         self.assertEqual(div.get("class"), "file_highlighted")
 
+    def test_format_sorted(self) -> None:
+        tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}))
+        div = self.assertHasElement(tree, "body/div")
+        self.assertTextContentEqual(div, "a: 1 b: 2")
+
+    def test_format_unsorted(self) -> None:
+        tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}, "unsorted"))
+        div = self.assertHasElement(tree, "body/div")
+        self.assertTextContentEqual(div, "b: 2 a: 1")
+
 
 class IconTests(TestCase):
     """Test the icon filter."""
