@@ -115,6 +115,10 @@ class AssetPermissionCheckView(BaseAPIView):
         """Return a dictionary description of artifact."""
         resource: dict[str, str] = {}
         match artifact.category:
+            case ArtifactCategory.REPOSITORY_INDEX:
+                # A debian:repository-index artifact must have exactly one
+                # file.
+                resource["path"] = artifact.fileinartifact_set.get().path
             case ArtifactCategory.SIGNING_INPUT:
                 resource["package"] = artifact.data["binary_package_name"]
                 try:

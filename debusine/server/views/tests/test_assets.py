@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
-from debusine.artifacts.models import TaskTypes
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import Artifact, Asset, Scope, WorkRequest, Workspace
 from debusine.db.models.assets import AssetUsageRoles
@@ -652,6 +652,15 @@ class AssetPermissionCheckViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         body = response.json()
         self.assertEqual(body["title"], "Unknown permission 'unknown'")
+
+    def test_describe_artifact_repository_index(self) -> None:
+        artifact, _ = self.playground.create_artifact(
+            paths=["Release"],
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            create_files=True,
+        )
+        result = AssetPermissionCheckView.describe_artifact(artifact)
+        self.assertEqual(result, {"path": "Release"})
 
     def test_describe_artifact_signing_input_standalone(self) -> None:
         artifact = self.playground.create_signing_input_artifact()
