@@ -778,6 +778,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -912,6 +913,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload_source.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1000,6 +1002,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload_signed_amd64.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1157,6 +1160,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "binary_artifacts": [],
                 "codename": "trixie",
                 "delayed_days": None,
@@ -1201,6 +1205,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",

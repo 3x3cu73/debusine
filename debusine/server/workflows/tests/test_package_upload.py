@@ -229,6 +229,7 @@ class PackageUploadWorkflowTests(TestCase):
             make_source.task_data,
             {
                 "environment": "debian/match:codename=bullseye",
+                "host_architecture": "amd64",
                 "input": {"source_artifact": source.id},
                 "since_version": "1.0",
                 "target_distribution": "debian:bookworm",

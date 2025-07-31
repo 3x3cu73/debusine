@@ -419,6 +419,7 @@ class DebianPipelineWorkflow(
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="package upload", step="package_upload"
