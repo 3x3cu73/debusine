@@ -625,7 +625,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
-        with mock.patch.object(key, "sign", side_effect=Exception("Boom")):
+        with mock.patch(
+            "debusine.signing.tasks.sign.sign", side_effect=Exception("Boom")
+        ):
             self.assertFalse(task.run(execute_directory))
 
         self.assertEqual(
@@ -667,7 +669,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
-        with mock.patch.object(key, "sign") as mock_sign:
+        with mock.patch("debusine.signing.tasks.sign.sign") as mock_sign:
             self.assertTrue(task.run(execute_directory))
 
         self.assertEqual(
@@ -675,6 +677,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             {2: [SigningResult(file="image", output_file="image.sig")]},
         )
         mock_sign.assert_called_once_with(
+            [key],
             execute_directory / "input" / "image",
             execute_directory / "output" / "image.sig",
             SigningMode.DETACHED,
@@ -722,7 +725,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
-        with mock.patch.object(key, "sign"):
+        with mock.patch("debusine.signing.tasks.sign.sign"):
             self.assertTrue(task.run(execute_directory))
 
         self.assertEqual(
@@ -766,7 +769,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
-        with mock.patch.object(key, "sign"):
+        with mock.patch("debusine.signing.tasks.sign.sign"):
             self.assertFalse(task.run(execute_directory))
 
         self.assertEqual(

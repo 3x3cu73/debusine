@@ -12,8 +12,8 @@
 import os
 import shutil
 import subprocess
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import Generator, Iterable
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
@@ -99,8 +99,7 @@ def gpg_fingerprint(public_key: bytes) -> str:
 
 
 def gpg_sign(
-    private_key: ProtectedKey,
-    public_key: bytes,
+    keys: Iterable[tuple[ProtectedKey, bytes]],
     data_path: Path,
     signature_path: Path,
     mode: SigningMode = SigningMode.CLEAR,
@@ -117,22 +116,31 @@ def gpg_sign(
                 "signatures"
             )
 
-    with private_key.available(public_key) as available:
-        if not isinstance(available, AvailableKeyFileSystem):
-            raise GnuPGError(
-                "OpenPGP signing currently only supports software-encrypted "
-                "keys"
-            )
+    with ExitStack() as stack:
+        availables: list[AvailableKeyFileSystem] = []
+        for private_key, public_key in keys:
+            available = stack.enter_context(private_key.available(public_key))
+            if not isinstance(available, AvailableKeyFileSystem):
+                raise GnuPGError(
+                    "OpenPGP signing currently only supports "
+                    "software-encrypted keys"
+                )
+            availables.append(available)
+
         with (
             SensitiveTemporaryDirectory("debusine-gnupg-sign-") as tmp,
             gpg_ephemeral_context(Path(tmp)) as ctx,
         ):
-            import_result = ctx.key_import(available._key_path.read_bytes())
-            if not getattr(import_result, "secret_imported", 0):
-                raise GnuPGError("Failed to import secret key")
-            ctx.signers = list(
-                ctx.keylist(pattern=import_result.imports[0].fpr, secret=True)
-            )
+            signers = []
+            for available in availables:
+                import_result = ctx.key_import(available._key_path.read_bytes())
+                if not getattr(import_result, "secret_imported", 0):
+                    raise GnuPGError("Failed to import secret key")
+                signers += ctx.keylist(
+                    pattern=import_result.imports[0].fpr, secret=True
+                )
+            ctx.signers = signers
+
             with (
                 open(data_path, mode="rb") as data_file,
                 open(signature_path, mode="wb") as signature_file,
