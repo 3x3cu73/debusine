@@ -279,7 +279,10 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with (
-            mock.patch.object(key, "sign", side_effect=ValueError("Boom")),
+            mock.patch(
+                "debusine.signing.tasks.debsign.sign",
+                side_effect=ValueError("Boom"),
+            ),
             self.assertRaisesRegex(ValueError, "Boom"),
         ):
             task.run(execute_directory)
@@ -312,7 +315,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
-        with mock.patch.object(key, "sign") as mock_sign:
+        with mock.patch("debusine.signing.tasks.debsign.sign") as mock_sign:
             self.assertTrue(task.run(execute_directory))
 
         self.assertEqual(
@@ -320,6 +323,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             execute_directory / "output" / "foo.changes",
         )
         mock_sign.assert_called_once_with(
+            [key],
             execute_directory / "input" / "foo.changes",
             execute_directory / "output" / "foo.changes",
             SigningMode.DEBSIGN,
@@ -518,8 +522,9 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         self.addCleanup(debug_log_files_directory.cleanup)
         task._debug_log_files_directory = debug_log_files_directory
 
-        with mock.patch.object(
-            Key, "sign", side_effect=Exception("Signing failed")
+        with mock.patch(
+            "debusine.signing.tasks.debsign.sign",
+            side_effect=Exception("Signing failed"),
         ):
             self.assertFalse(task.execute())
 

@@ -26,7 +26,7 @@ from debusine.client.models import (
     FilesResponseType,
     RelationType,
 )
-from debusine.signing.db.models import Key
+from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
@@ -207,7 +207,8 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             assert_never(unreachable)
                     permission_check = self._permission_checks[unsigned_id]
                     try:
-                        self._key.sign(
+                        sign(
+                            [self._key],
                             data_path,
                             signature_path,
                             mode,
