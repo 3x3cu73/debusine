@@ -9,9 +9,10 @@
 
 """Tests for debusine.tests.django."""
 
+import contextlib
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar, Never, Self
@@ -23,7 +24,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.models import QuerySet
-from django.http.response import HttpResponse
+from django.http.response import HttpResponse, HttpResponseBase, JsonResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -173,6 +174,20 @@ class TestCaseTests(TestCase):
 
     playground_memory_file_store = False
 
+    @contextlib.contextmanager
+    def assertExceptionHasFormattedAPIResponse(
+        self,
+    ) -> Generator[None, None, None]:
+        with mock.patch(
+            "debusine.test.django.BaseDjangoTestCase.format_api_response",
+            return_value="…",
+        ):
+            try:
+                yield
+            except Exception as exc:
+                self.assertIn("…", exc.__notes__)
+                raise
+
     def test_create_artifact_relation_default_type(self) -> None:
         """create_artifact_relation() create artifact with type=RELATED_TO."""
         artifact, _ = self.playground.create_artifact()
@@ -258,6 +273,104 @@ class TestCaseTests(TestCase):
             self.playground.create_artifact(
                 create_files=False, skip_add_files_in_store=True
             )
+
+    def test_format_api_response(self) -> None:
+        for response, expected in (
+            (
+                HttpResponse("ok"),
+                "200 OK (text/html; charset=utf-8): content='ok'",
+            ),
+            (
+                HttpResponse(
+                    "ok", status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                ),
+                "500 Internal Server Error (text/html; charset=utf-8):"
+                " content='ok'",
+            ),
+            (
+                JsonResponse({"success": True}),
+                "200 OK (application/json): content={'success': True}",
+            ),
+            (
+                ProblemResponse(title="pr title"),
+                "400 Bad Request (application/problem+json): title='pr title'",
+            ),
+            (
+                ProblemResponse(title="", detail="pr detail"),
+                "400 Bad Request (application/problem+json):"
+                " title='' detail='pr detail'",
+            ),
+            (
+                ProblemResponse(
+                    title="", validation_errors={"arbitrary": "data"}
+                ),
+                "400 Bad Request (application/problem+json): title=''"
+                " validation_errors={'arbitrary': 'data'}",
+            ),
+            (
+                HttpResponse("x" * 300),
+                f"200 OK (text/html; charset=utf-8): content='{'x' * 200}…'",
+            ),
+            (
+                JsonResponse({"long": "x" * 200}),
+                f"200 OK (application/json): content={{'long': '{'x' * 190}…",
+            ),
+            (
+                HttpResponseBase(),
+                "200 OK (text/html; charset=utf-8): content not available",
+            ),
+        ):
+            with self.subTest(response=response):
+                self.assertEqual(self.format_api_response(response), expected)
+
+    def test_assertAPIResponseOk_ok(self) -> None:
+        data = {"success": True}
+        response = JsonResponse(data)
+        self.assertEqual(self.assertAPIResponseOk(response), data)
+
+    def test_assertAPIResponseOk_not_json(self) -> None:
+        response = HttpResponse("ok")
+        with (
+            self.assertRaisesRegex(
+                AssertionError,
+                r"content type 'text/html; charset=utf-8'"
+                " is not a JSON response",
+            ),
+            self.assertExceptionHasFormattedAPIResponse(),
+        ):
+            self.assertAPIResponseOk(response)
+
+    def test_assertAPIResponseOk_invalid_json(self) -> None:
+        response = HttpResponse("{", content_type="application/json")
+        with (
+            self.assertRaisesRegex(
+                json.JSONDecodeError,
+                r"Expecting property name enclosed in double quotes",
+            ),
+            self.assertExceptionHasFormattedAPIResponse(),
+        ):
+            self.assertAPIResponseOk(response)
+
+    def test_assertAPIResponseOk_bad_status(self) -> None:
+        response = HttpResponse(
+            "fail", status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+        with (
+            self.assertRaisesRegex(AssertionError, r"500 != 200"),
+            self.assertExceptionHasFormattedAPIResponse(),
+        ):
+            self.assertAPIResponseOk(response)
+
+    def test_assertAPIResponseOk_no_content_type(self) -> None:
+        response = HttpResponse("ok")
+        del response.headers["Content-Type"]
+        with (
+            self.assertRaisesRegex(
+                AssertionError, r"response has no content type"
+            ),
+            self.assertExceptionHasFormattedAPIResponse(),
+        ):
+            self.assertAPIResponseOk(response)
 
     def test_assertResponseProblem_valid(self) -> None:
         """assertResponseProblem() does not raise any exception."""
