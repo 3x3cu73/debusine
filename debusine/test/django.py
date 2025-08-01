@@ -18,6 +18,7 @@ import inspect
 import io
 import itertools
 import json
+import traceback
 import unittest
 from collections.abc import Callable
 from collections.abc import Collection as AbcCollection
@@ -365,6 +366,14 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                     res += f" {detail=!r}"
                 if validation_errors := decoded.get("validation_errors"):
                     res += f" {validation_errors=!r}"
+                if original_exception := getattr(
+                    response, "_original_exception", None
+                ):
+                    res += " original exception follows:\n"
+                    exception_formatted = traceback.format_exception(
+                        original_exception
+                    )
+                    res += "".join(exception_formatted)
             elif JSON_CONTENT_TYPE_RE.match(content_type):
                 content = repr(json.loads(content))
                 if len(content) > 200:

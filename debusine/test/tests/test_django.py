@@ -323,6 +323,18 @@ class TestCaseTests(TestCase):
             with self.subTest(response=response):
                 self.assertEqual(self.format_api_response(response), expected)
 
+    def test_format_api_response_problemresponse_with_exception(self) -> None:
+        response = ProblemResponse(title="Error")
+        setattr(
+            response, "_original_exception", Exception("original exception")
+        )
+        self.assertEqual(
+            self.format_api_response(response),
+            "400 Bad Request (application/problem+json):"
+            " title='Error' original exception follows:\n"
+            "Exception: original exception\n",
+        )
+
     def test_assertAPIResponseOk_ok(self) -> None:
         data = {"success": True}
         response = JsonResponse(data)
