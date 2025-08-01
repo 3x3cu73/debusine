@@ -79,5 +79,5 @@ class ArtifactTagsTests(TestCase):
 
         self.assertEqual(
             links,
-            f"{artifact_link(artifact.id)}, " f"{artifact_link(artifact2.id)}",
+            f"{artifact_link(artifact.id)}, {artifact_link(artifact2.id)}",
         )

@@ -367,7 +367,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         self.assertEqual(
             content_type,
             "application/problem+json",
-            f'content_type "{content_type}" != ' f'"application/problem+json"',
+            f'content_type "{content_type}" != "application/problem+json"',
         )
 
         assert isinstance(response, JSONResponseProtocol)
