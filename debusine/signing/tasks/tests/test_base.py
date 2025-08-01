@@ -54,7 +54,7 @@ class TestBaseSigningTask2(
 
 
 class BaseSigningTaskTests(TestCase):
-    """Unit tests for :class:`BaseSigningTask`."""
+    """Unit tests for :py:class:`BaseSigningTask`."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""
@@ -77,7 +77,7 @@ class BaseSigningTaskTests(TestCase):
 
 
 class BaseSigningTaskTransactionTests(TransactionTestCase):
-    """Test transactional behaviour of :class:`BaseSigningTask`."""
+    """Test transactional behaviour of :py:class:`BaseSigningTask`."""
 
     def test_runs_in_transaction(self) -> None:
         """Tasks are executed in a transaction."""

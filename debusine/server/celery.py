@@ -90,7 +90,7 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
 # can't fix that here.
 @shared_task  # type: ignore[misc]
 def run_server_task(work_request_id: int) -> bool:
-    """Run a :class:`BaseTask` via Celery."""
+    """Run a :py:class:`BaseTask` via Celery."""
     try:
         work_request = WorkRequest.objects.get(pk=work_request_id)
     except WorkRequest.DoesNotExist:

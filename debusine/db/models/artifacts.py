@@ -195,7 +195,7 @@ class ArtifactManager(models.Manager["Artifact"]):
         *,
         created_by_work_request: Optional["WorkRequest"] = None,
     ) -> "Artifact":
-        """Return a new Artifact based on a :class:`LocalArtifact`."""
+        """Return a new Artifact based on a :py:class:`LocalArtifact`."""
         artifact = Artifact.objects.create(
             category=local_artifact.category,
             workspace=workspace,

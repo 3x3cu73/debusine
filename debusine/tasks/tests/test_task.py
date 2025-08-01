@@ -779,7 +779,7 @@ class TestBaseExternalTask2(
 
 
 class BaseExternalTaskTests(TestCase):
-    """Unit tests for :class:`BaseExternalTask`."""
+    """Unit tests for :py:class:`BaseExternalTask`."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""

@@ -27,7 +27,7 @@ app.autodiscover_tasks()
 # can't fix that here.
 @worker_init.connect  # type: ignore[misc]
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
-    """Set up and connect an appropriate :class:`Worker` when Celery starts."""
+    """Set up and connect a :py:class:`Worker` when Celery starts."""
     from debusine.db.models import Worker
     from debusine.tasks import BaseTask
     from debusine.tasks.executors import analyze_worker_all_executors
@@ -53,7 +53,7 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
 # we can't fix that here.
 @worker_shutdown.connect  # type: ignore[misc]
 def disconnect_worker(*, sender: WorkController, **kwargs: Any) -> None:
-    """Disconnect the appropriate :class:`Worker` when Celery exits."""
+    """Disconnect the appropriate :py:class:`Worker` when Celery exits."""
     from debusine.db.models import Worker
 
     if sender.hostname.startswith("celery@"):
