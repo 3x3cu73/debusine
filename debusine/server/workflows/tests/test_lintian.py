@@ -698,6 +698,30 @@ class LintianWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
+    def test_populate_with_no_architecture_overlap(self) -> None:
+        """If architectures and binary artifacts are disjoint, do nothing."""
+        root = self.orchestrate(
+            task_data=LintianWorkflowData(
+                architectures=["i386"],
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+            architectures=["amd64"],
+        )
+
+        workflow = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="lintian",
+            parent=root,
+        )
+
+        self.assertFalse(workflow.children.filter(task_name="lintian").exists())
+
+    @preserve_task_registry()
     def test_populate_no_binary_any_analysis(self) -> None:
         """Disabling binary-any analysis skips no-op work requests."""
         binary_artifacts = {
