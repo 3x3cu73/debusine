@@ -1,0 +1,6 @@
+Changed the location for local templates in the packaged defaults.
+
+Additional local templates were loaded from
+``/var/lib/debusine/server/templates``. This is now changed to
+``/etc/debusine/server/templates``, which is the correct place for local
+customizations.
