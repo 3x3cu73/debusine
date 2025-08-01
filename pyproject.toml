@@ -257,8 +257,7 @@ skip-string-normalization = true
 
 [tool.codespell]
 skip = '.git,*.pdf,*.svg,*.min.js,.coverage,_build'
-# assertIn: https://github.com/codespell-project/codespell/issues/3430
-ignore-words-list = 'assertIn,buildd,bu,filetests'
+ignore-words-list = 'buildd,bu,filetests'
 
 [tool.isort]
 # Align isort with flake8
