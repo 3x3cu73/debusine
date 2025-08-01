@@ -486,7 +486,25 @@ class LintianWorkflowTests(TestCase):
             parent=root,
         )
 
-        self.assertFalse(workflow.children.filter(task_name="lintian").exists())
+        lintian = workflow.children.get(task_name="lintian")
+
+        self.assertEqual(
+            lintian.task_data,
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=trixie",
+                "exclude_tags": [],
+                "fail_on_severity": LintianFailOnSeverity.ERROR,
+                "host_architecture": "amd64",
+                "include_tags": [],
+                "input": {
+                    "binary_artifacts": [],
+                    "source_artifact": self.source_artifact.id,
+                },
+                "output": {},
+                "target_distribution": "debian:trixie",
+            },
+        )
 
     @preserve_task_registry()
     def test_populate_without_architectures(self) -> None:

@@ -98,6 +98,13 @@ class LintianWorkflow(
         if architectures != {"all"}:
             architectures = architectures - {"all"}
 
+        if not architectures and not self.data.binary_artifacts:
+            # There are no architectures to run on, but that's because the
+            # workflow was started with an empty `binary_artifacts`.  In
+            # that case there's no point waiting for binary packages to be
+            # built, so we might as well just analyze the source package.
+            architectures = {"all"}
+
         # Pick a preferred architecture to produce the common source and
         # binary-all analysis artifacts, to avoid redundancy.  Note that we
         # still pass source and binary-all artifacts to all child work
