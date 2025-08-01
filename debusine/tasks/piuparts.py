@@ -247,7 +247,12 @@ class Piuparts(
                     f"stderr: {e.stderr}\n"
                 )
                 raise
-        for package in Packages.iter_paragraphs(p.stdout):
+        # `apt-cache show piuparts` will only produce a small number of
+        # paragraphs, so we don't need the fast parser.  With the default
+        # behaviour (`use_apt_pkg=True`), we got a "Parsing of Deb822 data
+        # with python3-apt's apt_pkg was requested but this cannot be done
+        # on non-file input" warning.
+        for package in Packages.iter_paragraphs(p.stdout, use_apt_pkg=False):
             if package.source_version < min_version:
                 raise TaskConfigError(
                     f"The environment contains a version of piuparts "
