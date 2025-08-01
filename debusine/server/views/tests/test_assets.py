@@ -129,8 +129,7 @@ class AssetViewTests(TestCase):
             ),
             scope=workspace.scope,
         )
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        body = response.json()
+        body = self.assertAPIResponseOk(response, status.HTTP_201_CREATED)
         asset = Asset.objects.get(id=body["id"])
         self.assertEqual(asset.category, AssetCategory.SIGNING_KEY)
         data = asset.data_model
@@ -161,8 +160,7 @@ class AssetViewTests(TestCase):
             ),
             scope=workspace.scope,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assertEqual(body["id"], asset.id)
 
     def assert_asset_equals(
@@ -194,8 +192,7 @@ class AssetViewTests(TestCase):
             query_params={"asset": asset.id},
             scope=workspace.scope,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assert_asset_equals(asset, body[0])
 
     def test_list_asset_by_work_request(self) -> None:
@@ -210,8 +207,7 @@ class AssetViewTests(TestCase):
             query_params={"work_request": work_request.id},
             scope=workspace.scope,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assert_asset_equals(asset, body[0])
 
     def test_list_assets_by_workspace(self) -> None:
@@ -228,8 +224,7 @@ class AssetViewTests(TestCase):
             query_params={"workspace": workspace.name},
             scope=workspace.scope,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assertEqual(len(body), 2)
         self.assert_asset_equals(asset1, body[0])
         self.assert_asset_equals(asset2, body[1])
@@ -331,8 +326,7 @@ class AssetPermissionCheckViewTests(TestCase):
                 "workspace": workspace.name,
             },
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assertFalse(body["has_permission"])
         self.assertEqual(body["username"], work_request.created_by.username)
         self.assertEqual(body["user_id"], work_request.created_by.id)
@@ -372,8 +366,7 @@ class AssetPermissionCheckViewTests(TestCase):
                 "workspace": workspace.name,
             },
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assertTrue(body["has_permission"])
         self.assertEqual(body["username"], user.username)
         self.assertEqual(body["user_id"], work_request.created_by.id)
@@ -428,8 +421,7 @@ class AssetPermissionCheckViewTests(TestCase):
                 "workspace": workspace.name,
             },
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        body = response.json()
+        body = self.assertAPIResponseOk(response)
         self.assertFalse(body["has_permission"])
         self.assertEqual(body["username"], work_request.created_by.username)
         self.assertEqual(body["user_id"], work_request.created_by.id)

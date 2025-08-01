@@ -321,8 +321,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
 
     def test_get(self) -> None:
         response = self.get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.json()
+        data = self.assertAPIResponseOk(response)
 
         collection = data["collection"]
         self.assertEqual(collection["id"], self.collection.pk)
@@ -338,8 +337,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
         )
         self.add_config(item)
         response = self.get()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        data = response.json()
+        data = self.assertAPIResponseOk(response)
         items = data["items"]
         self.assertEqual(items, [item.dict()])
 
@@ -390,10 +388,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 "items": [item.dict()],
             }
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
-            {"added": 1, "removed": 0, "updated": 0, "unchanged": 0},
+            data, {"added": 1, "removed": 0, "updated": 0, "unchanged": 0}
         )
 
         self.assertEqual(self.get_items(), [item])
@@ -418,10 +415,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 "items": [],
             }
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
-            {"added": 0, "removed": 1, "updated": 0, "unchanged": 0},
+            data, {"added": 0, "removed": 1, "updated": 0, "unchanged": 0}
         )
 
         self.assertEqual(self.get_items(), [])
@@ -450,10 +446,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 "items": [new.dict()],
             }
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
-            {"added": 0, "removed": 0, "updated": 1, "unchanged": 0},
+            data, {"added": 0, "removed": 0, "updated": 1, "unchanged": 0}
         )
         self.assertEqual(self.get_items(), [new])
 
@@ -482,10 +477,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 "dry_run": True,
             }
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
-            {"added": 0, "removed": 0, "updated": 1, "unchanged": 0},
+            data, {"added": 0, "removed": 0, "updated": 1, "unchanged": 0}
         )
         self.assertEqual(self.get_items(), [old])
 
@@ -559,10 +553,9 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 "dry_run": True,
             }
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
-            {"added": 0, "removed": 0, "updated": 0, "unchanged": 0},
+            data, {"added": 0, "removed": 0, "updated": 0, "unchanged": 0}
         )
 
         self.collection.refresh_from_db()

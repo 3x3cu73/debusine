@@ -146,9 +146,9 @@ class LookupSingleViewTests(TestCase):
             f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
@@ -163,9 +163,9 @@ class LookupSingleViewTests(TestCase):
 
         response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
@@ -257,9 +257,9 @@ class LookupSingleViewTests(TestCase):
             default_category=CollectionCategory.TEST,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "result_type": LookupResultType.COLLECTION,
                 "collection_item": None,
@@ -409,9 +409,9 @@ class LookupMultipleViewTests(TestCase):
             LookupChildType.ARTIFACT,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertCountEqual(
-            response.json(),
+            data,
             [
                 {
                     "result_type": LookupResultType.ARTIFACT,
@@ -466,9 +466,9 @@ class LookupMultipleViewTests(TestCase):
 
         response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertCountEqual(
-            response.json(),
+            data,
             [
                 {
                     "result_type": LookupResultType.ARTIFACT,
@@ -611,9 +611,9 @@ class LookupMultipleViewTests(TestCase):
             default_category=CollectionCategory.TEST,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         self.assertEqual(
-            response.json(),
+            data,
             [
                 {
                     "result_type": LookupResultType.ARTIFACT,
