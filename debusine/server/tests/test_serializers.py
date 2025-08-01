@@ -16,7 +16,7 @@ from django.conf import settings
 from django.db import connection, connections, transaction
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
-from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import RuntimeStatistics
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
@@ -35,6 +35,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializer,
@@ -47,6 +48,8 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
+    WorkspaceChainItemField,
+    WorkspaceChainSerializer,
 )
 from debusine.tasks.models import OutputData, SbuildData, SbuildInput
 from debusine.test import test_utils
@@ -862,3 +865,87 @@ class WorkflowTemplateSerializerTests(TestCase):
             context.set_scope(scope3)
             serializer = WorkflowTemplateSerializer(data=data)
             self.assertFalse(serializer.is_valid())
+
+
+class WorkspaceChainItemFieldTests(TestCase):
+    """Tests for :py:class:`WorkspaceChainItemField`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    def test_to_representation(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_representation(self.scenario.workspace),
+            self.scenario.workspace.pk,
+        )
+
+    def test_from_int(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_internal_value(self.scenario.workspace.pk),
+            self.scenario.workspace,
+        )
+
+    def test_from_int_cannot_display(self) -> None:
+        field = WorkspaceChainItemField()
+        hidden = self.playground.create_workspace(name="hidden")
+        with self.assertRaisesRegex(
+            ValidationError, r"Workspace with id \d+ does not exist"
+        ):
+            field.to_internal_value(hidden.pk),
+
+    def test_from_str(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_internal_value(f"debusine/{self.scenario.workspace.name}"),
+            self.scenario.workspace,
+        )
+
+    def test_from_str_invalid_format(self) -> None:
+        field = WorkspaceChainItemField()
+        with self.assertRaisesRegex(
+            ValidationError,
+            r"'invalid' should be in" "`scopename/workspacename` format",
+        ):
+            field.to_internal_value("invalid"),
+
+    def test_from_str_cannot_display(self) -> None:
+        field = WorkspaceChainItemField()
+        self.playground.create_workspace(name="hidden")
+        with self.assertRaisesRegex(
+            ValidationError,
+            r"Workspace 'hidden' does not exist in scope 'debusine'",
+        ):
+            field.to_internal_value("debusine/hidden"),
+
+    def test_from_invalid(self) -> None:
+        field = WorkspaceChainItemField()
+        value: Any
+        for value in (None, [], 3.14, False, True, {}):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    ValidationError,
+                    r"Workspace indicator should be an int or string",
+                ):
+                    field.to_internal_value(value)
+
+
+class WorkspaceChainSerializerTests(TestCase):
+    """Tests for :py:class:`WorkspaceChainSerializer`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    def test_valid_data(self) -> None:
+        first = self.playground.create_workspace(name="first", public=True)
+        second = self.playground.create_workspace(name="second", public=True)
+
+        for data, expected in (
+            ([], []),
+            ([first.pk, second.pk], [first, second]),
+            (["debusine/first"], [first]),
+            ([second.pk, "debusine/first"], [second, first]),
+        ):
+            with self.subTest(data=data):
+                serializer = WorkspaceChainSerializer(data={"chain": data})
+                self.assertTrue(serializer.is_valid(raise_exception=True))
+                self.assertEqual(serializer.validated_data, {"chain": expected})
