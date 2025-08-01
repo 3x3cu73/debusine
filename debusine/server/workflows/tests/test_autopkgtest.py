@@ -532,7 +532,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
-                        f"internal@collections/" f"name:build-{architecture}"
+                        f"internal@collections/name:build-{architecture}"
                         for architecture in ("all", *architectures)
                     ]
                 ),
@@ -648,7 +648,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 source_artifact=upload_artifacts.upload.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
-                        f"internal@collections/" f"name:build-{architecture}"
+                        f"internal@collections/name:build-{architecture}"
                         for architecture in ("all", *architectures)
                     ]
                 ),

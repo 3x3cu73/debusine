@@ -1015,7 +1015,7 @@ class LintianTests(TestCase):
         self,
     ) -> None:
         """Test validate_required_files: not valid, raise ValueError."""
-        msg = r"^Files required: " r"\['analysis.json', 'lintian.txt'\]$"
+        msg = r"^Files required: \['analysis.json', 'lintian.txt'\]$"
 
         with self.assertRaisesRegex(ValueError, msg):
             LintianArtifact._validate_required_files({"summary.json": ""})

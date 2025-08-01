@@ -978,7 +978,7 @@ class ServerConfigEditorTests(TestCase):
         table = console.tables[0]
         self.assertEqual(
             table.columns[0].args[0],
-            "Configuration for debian" " [green not bold](default server)[/]",
+            "Configuration for debian [green not bold](default server)[/]",
         )
 
     def test_menu_with_token(self) -> None:

@@ -460,7 +460,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         )
         self.assertResponseProblem(
             response,
-            f"Invalid Content-Range start: {start}. " f"File size: {file_size}",
+            f"Invalid Content-Range start: {start}. File size: {file_size}",
         )
 
     def test_get_file_range_end_is_file_size(self) -> None:
@@ -479,7 +479,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         response = self.get_stream_response(self.file, range_header=(0, end))
         self.assertResponseProblem(
             response,
-            f"Invalid Content-Range end: {end}. " f"File size: {file_size}",
+            f"Invalid Content-Range end: {end}. File size: {file_size}",
         )
 
     def test_get_file_url_redirect(self) -> None:

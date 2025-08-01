@@ -589,7 +589,7 @@ class PackageUploadWorkflowTests(TestCase):
             signer.workflow_data_json,
             {
                 "display_name": (
-                    "Wait for signature on " f"upload for {identifier}"
+                    f"Wait for signature on upload for {identifier}"
                 ),
                 "step": f"external-debsign-{identifier}",
                 "needs_input": True,

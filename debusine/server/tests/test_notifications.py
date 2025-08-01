@@ -195,7 +195,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             expected_to=to,
             expected_cc=cc,
             expected_subject=(
-                "WorkRequest {work_request_id} " "completed in success"
+                "WorkRequest {work_request_id} completed in success"
             ),
         )
 
@@ -209,7 +209,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             notification_data=NotificationDataEmail.parse_obj({"cc": cc}),
             expected_cc=cc,
             expected_subject=(
-                "WorkRequest {work_request_id} " "completed in success"
+                "WorkRequest {work_request_id} completed in success"
             ),
         )
 

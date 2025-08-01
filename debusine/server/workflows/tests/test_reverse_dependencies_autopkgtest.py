@@ -915,7 +915,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         f"sid@{CollectionCategory.SUITE}/name:depends_1.0_all"
                     ],
                     "context_artifacts": [
-                        f"internal@collections/" f"name:build-{architecture}"
+                        f"internal@collections/name:build-{architecture}"
                         for architecture in ("all", "amd64")
                     ],
                 },
