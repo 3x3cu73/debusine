@@ -63,7 +63,7 @@ ExternalTaskClass = TypeVar(
 
 
 class TaskTestProtocol(Protocol, Generic[TaskClass]):
-    """Attributes that tests using :class:`TaskHelperMixin` must provide."""
+    """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
 
     SAMPLE_TASK_DATA: dict[str, Any]
     task_class: type[TaskClass]

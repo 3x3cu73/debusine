@@ -56,7 +56,7 @@ class TestBaseServerTask2(
 
 
 class BaseServerTaskTests(TestCase):
-    """Unit tests for :class:`BaseServerTask`."""
+    """Unit tests for :py:class:`BaseServerTask`."""
 
     task: ClassVar[TestBaseServerTask1]
     task2: ClassVar[TestBaseServerTask2]
