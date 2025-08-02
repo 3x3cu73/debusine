@@ -24,7 +24,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory
@@ -44,11 +43,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import ArtifactSerializerResponse
 from debusine.server.views.artifacts import UploadFileView
-from debusine.test.django import (
-    JSONResponseProtocol,
-    TestCase,
-    TestResponseType,
-)
+from debusine.test.django import TestCase, TestResponseType
 from debusine.test.test_utils import data_generator
 
 
@@ -211,9 +206,9 @@ class ArtifactViewTests(TestCase):
             hostname=hostname,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-
-        response_json = response.json()
+        response_json = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
         artifact = Artifact.objects.get(id=response_json["id"])
 
         # Assert created artifact is as expected
@@ -394,10 +389,11 @@ class ArtifactViewTests(TestCase):
             hostname="example.com",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
 
-        assert isinstance(response, Response)
-        artifact = Artifact.objects.get(id=response.data["id"])
+        artifact = Artifact.objects.get(id=data["id"])
         self.assertIsNone(artifact.created_by_work_request)
         self.assertEqual(artifact.created_by, token.user)
 
@@ -487,9 +483,10 @@ class ArtifactViewTests(TestCase):
             hostname="example.com",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        assert isinstance(response, Response)
-        artifact = Artifact.objects.get(id=response.data["id"])
+        data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
+        artifact = Artifact.objects.get(id=data["id"])
         self.assertEqual(
             artifact.workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE
         )
@@ -563,8 +560,9 @@ class ArtifactViewTests(TestCase):
             hostname="example.com",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        response_json = response.json()
+        response_json = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
         self.assertEqual(response_json["files_to_upload"], ["foo"])
         file_in_artifact = FileInArtifact.objects.get(
             artifact=response_json["id"], path="foo"
@@ -600,8 +598,9 @@ class ArtifactViewTests(TestCase):
             hostname="example.com",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        response_json = response.json()
+        response_json = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
         self.assertEqual(response_json["files_to_upload"], [])
         file_in_artifact = FileInArtifact.objects.get(
             artifact=response_json["id"], path="foo"
@@ -641,9 +640,10 @@ class ArtifactViewTests(TestCase):
                 scope=workspace.scope.name,
             )
 
-            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-            assert isinstance(response, Response)
-            artifact = Artifact.objects.get(id=response.data["id"])
+            data = self.assertAPIResponseOk(
+                response, status_code=status.HTTP_201_CREATED
+            )
+            artifact = Artifact.objects.get(id=data["id"])
             self.assertEqual(artifact.workspace, workspace)
 
         response = self.post_artifact_create(
@@ -734,9 +734,10 @@ class ArtifactViewTests(TestCase):
             scope=private_workspace.scope.name,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        assert isinstance(response, Response)
-        artifact = Artifact.objects.get(id=response.data["id"])
+        data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
+        artifact = Artifact.objects.get(id=data["id"])
         self.assertEqual(artifact.workspace, private_workspace)
 
     @override_settings(ALLOWED_HOSTS=["*"])
@@ -753,23 +754,21 @@ class ArtifactViewTests(TestCase):
             artifact=artifact, file=fileobj, path=path_in_artifact
         )
 
-        hostname = "example.com"
-        response = self.client.get(
-            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
-            headers={"token": token_key, "host": hostname},
-        )
         # HTTP_HOST must be a real hostname. By default, it is "testserver",
         # The Serializer needs a valid hostname for the URLField: otherwise
         # it fails the validation on the serializer
         # (for the download_artifact_tar_gz_url).
         # URLField can be an ipv4 or ipv6 address, a domain
         # or localhost.
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
+        hostname = "example.com"
         expected = self.artifact_as_dict_response(artifact, hostname)
 
-        assert isinstance(response, Response)
-        self.assertEqual(response.data, expected)
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            headers={"token": token_key, "host": hostname},
+        )
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
 
     def test_get_information_artifact_not_found(self) -> None:
         """Get information return 404: artifact not found."""
@@ -805,11 +804,11 @@ class ArtifactViewTests(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
         with urlconf_scope(artifact.workspace.scope.name):
             expected = self.artifact_as_dict_response(artifact, hostname)
-        assert isinstance(response, Response)
-        self.assertEqual(response.data, expected)
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
 
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
@@ -871,11 +870,11 @@ class ArtifactViewTests(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
         with urlconf_scope(artifact.workspace.scope.name):
             expected = self.artifact_as_dict_response(artifact, hostname)
-        assert isinstance(response, Response)
-        self.assertEqual(response.data, expected)
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
 
 
 class UploadFileViewTests(TestCase):
@@ -1900,15 +1899,12 @@ class ArtifactRelationsViewTests(TestCase):
                     target_artifact_id=self.artifact_target.id, token=token
                 )
 
-                self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-                assert isinstance(response, JSONResponseProtocol)
+                data = self.assertAPIResponseOk(response)
                 self.assertEqual(
-                    len(response.json()),
-                    self.artifact_target.targeted_by.count(),
+                    len(data), self.artifact_target.targeted_by.count()
                 )
 
-                for artifact_relation in response.json():
+                for artifact_relation in data:
                     ArtifactRelation.objects.get(
                         artifact_id=artifact_relation["artifact"],
                         target_id=artifact_relation["target"],
@@ -1926,14 +1922,12 @@ class ArtifactRelationsViewTests(TestCase):
                     artifact_id=self.artifact.id, token=token
                 )
 
-                self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-                assert isinstance(response, JSONResponseProtocol)
+                data = self.assertAPIResponseOk(response)
                 self.assertEqual(
-                    len(response.json()), ArtifactRelation.objects.all().count()
+                    len(data), ArtifactRelation.objects.all().count()
                 )
 
-                for artifact_relation in response.json():
+                for artifact_relation in data:
                     ArtifactRelation.objects.get(
                         artifact_id=self.artifact.id,
                         target_id=artifact_relation["target"],
@@ -1959,11 +1953,8 @@ class ArtifactRelationsViewTests(TestCase):
             scope=workspace.scope.name,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(
-            len(response.json()), ArtifactRelation.objects.all().count()
-        )
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(len(data), ArtifactRelation.objects.all().count())
 
         response = self.get_relations(
             artifact_id=self.artifact.id,
@@ -2014,11 +2005,8 @@ class ArtifactRelationsViewTests(TestCase):
             scope=private_workspace.scope.name,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(
-            len(response.json()), ArtifactRelation.objects.all().count()
-        )
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(len(data), ArtifactRelation.objects.all().count())
 
     def test_post_400_artifact_id_does_not_exist(self) -> None:
         """Post the relations for a non-existing artifact: return 400."""
@@ -2058,11 +2046,9 @@ class ArtifactRelationsViewTests(TestCase):
         }
 
         response = self.post_relation(body=relation)
-
-        assert isinstance(response, JSONResponseProtocol)
-        response_data = response.json()
-
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        response_data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
 
         relation["id"] = ArtifactRelation.objects.all()[0].id
         self.assertEqual(response_data, relation)
@@ -2090,10 +2076,9 @@ class ArtifactRelationsViewTests(TestCase):
 
         response = self.post_relation(body=relation)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = self.assertAPIResponseOk(response)
         relation["id"] = artifact_relation.id
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(response.json(), relation)
+        self.assertEqual(data, relation)
 
     def test_post_400_invalid_target_id(self) -> None:
         """No relations added to the artifact: invalid target id."""
@@ -2191,10 +2176,11 @@ class ArtifactRelationsViewTests(TestCase):
             scope=workspace.scope.name,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        assert isinstance(response, JSONResponseProtocol)
+        data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
         relation["id"] = ArtifactRelation.objects.all()[0].id
-        self.assertEqual(response.json(), relation)
+        self.assertEqual(data, relation)
 
     def test_post_private_workspace_unauthorized(self) -> None:
         """Creating relations in private workspaces 404s to the unauthorized."""
@@ -2247,10 +2233,11 @@ class ArtifactRelationsViewTests(TestCase):
             scope=private_workspace.scope.name,
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        assert isinstance(response, JSONResponseProtocol)
+        data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
         relation["id"] = ArtifactRelation.objects.all()[0].id
-        self.assertEqual(response.json(), relation)
+        self.assertEqual(data, relation)
 
     def test_delete_404_artifact_not_found(self) -> None:
         """Delete relation: cannot find artifact."""

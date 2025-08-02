@@ -13,9 +13,12 @@ import abc
 import asyncio
 import contextlib
 import copy
+import http.client
 import inspect
 import io
 import itertools
+import json
+import traceback
 import unittest
 from collections.abc import Callable
 from collections.abc import Collection as AbcCollection
@@ -30,6 +33,7 @@ from typing import (
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
+    Union,
     cast,
     runtime_checkable,
 )
@@ -46,6 +50,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
+from django.test.client import JSON_CONTENT_TYPE_RE
 from rest_framework import status
 
 from debusine.db.context import ContextConsistencyError, context
@@ -85,6 +90,10 @@ R = TypeVar("R", bound=Roles)
 
 #: Type alias for response objects returned by the Django test client
 TestResponseType: TypeAlias = "_MonkeyPatchedWSGIResponse"
+#: Type alias for any response type
+AnyResponseType: TypeAlias = Union[
+    HttpResponseBase, "_MonkeyPatchedWSGIResponse"
+]
 
 
 class PermissionOverride(abc.ABC, Generic[M]):
@@ -332,6 +341,76 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         """Assert that response is Http400 and contents is in response."""
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.context["error"], error)
+
+    def format_api_response(self, response: AnyResponseType) -> str:
+        """
+        Format an API response.
+
+        The result is intended to be compact and useful in error messages and
+        exception annotations.
+        """
+        status_description = http.client.responses.get(
+            response.status_code, 'unknown'
+        )
+        content_type = response["content-type"]
+        res = f"{response.status_code} {status_description} ({content_type}): "
+
+        if hasattr(response, "content"):
+            content = response.content.decode(response.charset)
+            if content_type == "application/problem+json":
+                # Format a ProblemResponse
+                decoded = json.loads(content)
+                title = decoded.get("title", "(no title)")
+                res += f"{title=!r}"
+                if detail := decoded.get("detail"):
+                    res += f" {detail=!r}"
+                if validation_errors := decoded.get("validation_errors"):
+                    res += f" {validation_errors=!r}"
+                if original_exception := getattr(
+                    response, "_original_exception", None
+                ):
+                    res += " original exception follows:\n"
+                    exception_formatted = traceback.format_exception(
+                        original_exception
+                    )
+                    res += "".join(exception_formatted)
+            elif JSON_CONTENT_TYPE_RE.match(content_type):
+                content = repr(json.loads(content))
+                if len(content) > 200:
+                    content = content[:200] + "…"
+                res += f"content={content}"
+            else:
+                if len(content) > 200:
+                    content = content[:200] + "…"
+                res += f"{content=!r}"
+        else:
+            res += "content not available"
+        return res
+
+    def assertAPIResponseOk(
+        self, response: AnyResponseType, status_code: int = status.HTTP_200_OK
+    ) -> Any:
+        """
+        Ensure an API response succeeded with the given status code.
+
+        :returns: the decoded JSON contents.
+        """
+        try:
+            self.assertEqual(response.status_code, status_code)
+
+            content_type = response.get("Content-Type")
+            if content_type is None:
+                self.fail("response has no content type")
+            if not JSON_CONTENT_TYPE_RE.match(content_type):
+                self.fail(
+                    f"content type {content_type!r} is not a JSON response"
+                )
+
+            assert hasattr(response, "content")
+            return json.loads(response.content.decode(response.charset))
+        except Exception as exc:
+            exc.add_note(self.format_api_response(response))
+            raise
 
     def assertResponseProblem(
         self,
