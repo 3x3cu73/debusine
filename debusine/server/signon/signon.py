@@ -11,7 +11,6 @@
 """Logic to authenticate a request using signon Providers."""
 import functools
 import logging
-import warnings
 from collections.abc import Iterable, Sequence
 
 import django.http
@@ -25,7 +24,7 @@ from django.core.exceptions import (
     ValidationError,
 )
 
-from debusine.db.models import Identity, User
+from debusine.db.models import Group, Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.signon_utils import split_full_name
@@ -110,16 +109,27 @@ class Signon:
         """
         Check if the claims in identity are acceptable.
 
+        This is the function that decides whether to accept or reject a remote
+        login. It provides a generic default implementation, and can be
+        overridden by the class set in ``SIGNON_CLASS`` to implement more
+        complex checks.
+
+        By default, it honors the ``restrict`` configuration in ``GitLab``
+        providers, for ``email_verified`` and ``group:<groupname>``. For
+        example::
+
+            SIGNON_PROVIDERS = [
+                providers.ProviderClass(
+                    # Restrict local user creation to users with these matching
+                    # claims
+                    restrict=("email-verified", "group:debian"),
+                )
+            ]
+
         :return: a list of error messages, or an empty list if validation passed
         """
         res = []
         if isinstance(provider, providers.OIDCProvider):
-            if provider.restrict:
-                warnings.warn(
-                    "validation via 'restrict' will be removed"
-                    " in favour of code in SIGNON_CLASS",
-                    DeprecationWarning,
-                )
             if isinstance(provider, providers.GitlabProvider):
                 for restriction in provider.restrict:
                     if restriction == "email-verified":
@@ -136,7 +146,7 @@ class Signon:
                         ):
                             res.append(
                                 f"identity {identity}"
-                                f" is not in group {group_name}"
+                                f" is not in group {group_name!r}"
                             )
                     else:
                         raise ImproperlyConfigured(
@@ -192,6 +202,7 @@ class Signon:
             user = self.create_user_from_identity(identity)
             if user is not None:
                 log.info("%s: auto created from identity %s", user, identity)
+                self.setup_new_user(user, identity)
             else:
                 raise MapIdentityFailed(
                     f"Cannot create a local user for {identity}"
@@ -265,10 +276,14 @@ class Signon:
 
     def create_user_from_identity(self, identity: Identity) -> User | None:
         """
-        Lookup or create a user from the data in an Identity.
+        Create a user from the data in an Identity.
 
-        This is a default implementation. It can be customized by subclassing
-        Signon and using settings.SIGNON_CLASS
+        This is the function that creates a local user after the first
+        successful login with a remote identity, and no matching user is found
+        that already exists.
+
+        This is only called if the identity has passed ``validate_claims``
+        checks, so those checks can be assumed as invariants.
         """
         User = auth.get_user_model()
         first_name, last_name = split_full_name(identity.claims["name"])
@@ -307,3 +322,57 @@ class Signon:
 
         user.save()
         return user
+
+    def setup_new_user(self, user: User, identity: Identity) -> None:
+        """
+        Set up a newly created user.
+
+        This is only called if the identity has passed ``validate_claims``
+        checks, and a new user has just been created.
+
+        By default it provides a generic implementation, and can be overridden
+        by the class set in ``SIGNON_CLASS`` to implement more complex
+        behaviours.
+
+        The default implementation honors the ``add_to_group`` option set in
+        the Provider instance. For example::
+
+            SIGNON_PROVIDERS = [
+                providers.ProviderClass(
+                    options={
+                        "add_to_group": {
+                            # Map gitlab group names to Debusine groups
+                            "gitlab/group": "scopename/groupname",
+                            # Map nm.debian.org statuses to Debusine groups
+                            "nm:dm": "scopename/groupname",
+                            "nm:dm_ga": "scopename/groupname",
+                        },
+                    }
+                )
+            ]
+        """
+        if (provider := self.get_provider_for_identity(identity)) is None:
+            return
+
+        if (add_to_group := provider.options.get("add_to_group", None)) is None:
+            return
+
+        self.add_user_to_groups(user, identity, add_to_group)
+
+    def add_user_to_groups(
+        self, user: User, identity: Identity, add_to_group: dict[str, str]
+    ) -> None:
+        """Add a user to groups according to ``add_to_group`` rules."""
+        gitlab_groups = identity.claims.get("groups_direct", ())
+        for remote_group, debusine_group in add_to_group.items():
+            if remote_group not in gitlab_groups:
+                continue
+            self.add_user_to_group(user, debusine_group)
+
+    def add_user_to_group(self, user: User, scoped_name: str) -> None:
+        """Add a user to the named ``scope/group`` group."""
+        try:
+            group = Group.objects.from_scoped_name(scoped_name)
+        except Group.DoesNotExist:
+            raise ImproperlyConfigured(f"Group {scoped_name!r} not found")
+        group.users.add(user)

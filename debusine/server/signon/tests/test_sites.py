@@ -15,14 +15,13 @@ from typing import Any, ClassVar
 from unittest import mock
 
 import responses
-from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory, override_settings
 from rest_framework import status
 
-from debusine.db.models import Group, Identity, Scope, User
+from debusine.db.models import Group, Identity, Scope
 from debusine.server.signon import providers
-from debusine.server.signon.debusine import DebusineSignon
-from debusine.test.django import TestCase
+from debusine.server.signon.sites import DebianSignon
+from debusine.server.signon.tests.test_signon import SignonTestCase
 
 
 @contextlib.contextmanager
@@ -36,7 +35,7 @@ def nm_status(status: str | None = None) -> Generator[None, None, None]:
     if status is not None:
         return_value["nm_status"] = status
     with mock.patch(
-        "debusine.server.signon.debusine.DebusineSignon.fetch_nm_claims",
+        "debusine.server.signon.sites.DebianSignon.fetch_nm_claims",
         return_value=return_value,
     ) as fetch_nm_claims:
         yield
@@ -47,14 +46,14 @@ def nm_status(status: str | None = None) -> Generator[None, None, None]:
 def nm_not_called() -> Generator[None, None, None]:
     """Ensure fetch_nm_claims is not called."""
     with mock.patch(
-        "debusine.server.signon.debusine.DebusineSignon.fetch_nm_claims",
-        return_value=AssertionError("fetch_nm_claims unexpectedly called"),
+        "debusine.server.signon.sites.DebianSignon.fetch_nm_claims",
+        side_effect=AssertionError("fetch_nm_claims unexpectedly called"),
     ):
         yield
 
 
-class TestDebusineSignon(TestCase):
-    """Test DebusineSignon."""
+class TestDebianSignon(SignonTestCase):
+    """Test DebianSignon."""
 
     scope: ClassVar[Scope]
     debian_group: ClassVar[Group]
@@ -96,17 +95,9 @@ class TestDebusineSignon(TestCase):
         self.request = self.factory.get("/")
 
     def setup_provider(self, name: str, add_to_group: Any = None) -> None:
-        self.provider = providers.GitlabProvider(
-            name=name,
-            label=name.capitalize(),
-            icon="signon/gitlabian.svg",
-            client_id="123client_id",
-            client_secret="123client_secret",
-            url="https://salsa.debian.org",
-            scope=("openid", "profile", "email"),
+        self.provider = self.make_gitlab_provider(
+            name=name, add_to_group=add_to_group
         )
-        if add_to_group is not None:
-            self.provider.options["add_to_group"] = add_to_group
         self.enterContext(override_settings(SIGNON_PROVIDERS=[self.provider]))
         self.identity.issuer = name
         self.identity.save()
@@ -115,7 +106,7 @@ class TestDebusineSignon(TestCase):
     def test_validate_claims_non_gitlab(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")
         self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(provider, self.identity),
             [
@@ -129,25 +120,16 @@ class TestDebusineSignon(TestCase):
         self.identity.claims["email_verified"] = False
         self.identity.save()
         self.setup_provider("unknown")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
             [f"identity {self.identity} does not have a verified email"],
         )
 
-    @nm_not_called()
-    def test_validate_claims_unknown_provider(self) -> None:
-        self.setup_provider("unknown")
-        signon = DebusineSignon(self.request)
-        self.assertEqual(
-            signon.validate_claims(self.provider, self.identity),
-            ["provider 'unknown' is not supported"],
-        )
-
     @nm_status()
     def test_validate_claims_salsa_not_dd(self) -> None:
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
             ["identity salsa:123 is not DD or DM"],
@@ -160,7 +142,7 @@ class TestDebusineSignon(TestCase):
         self.identity.claims["groups_direct"] = ["debian"]
         self.identity.save()
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity), []
         )
@@ -170,7 +152,7 @@ class TestDebusineSignon(TestCase):
     @nm_status("dm")
     def test_validate_claims_salsa_dm(self) -> None:
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity), []
         )
@@ -181,7 +163,7 @@ class TestDebusineSignon(TestCase):
     def test_validate_claims_salsa_dm_ga(self) -> None:
         """Log in a DM with guest account."""
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity), []
         )
@@ -192,7 +174,7 @@ class TestDebusineSignon(TestCase):
     def test_validate_claims_salsa_dd_r(self) -> None:
         """Removed DDs are not allowed."""
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         self.assertEqual(
             signon.validate_claims(self.provider, self.identity),
             ["identity salsa:123 is not DD or DM"],
@@ -201,33 +183,9 @@ class TestDebusineSignon(TestCase):
         self.assertEqual(self.identity.claims["nm_status"], "dd_r")
 
     @nm_not_called()
-    def test_validate_claims_gitlab_not_contributor(self) -> None:
-        self.setup_provider("gitlab")
-        signon = DebusineSignon(self.request)
-        self.assertEqual(
-            signon.validate_claims(self.provider, self.identity),
-            [
-                "identity gitlab:123 is not in group"
-                " 'freexian/teams/lts-contributors'"
-            ],
-        )
-
-    @nm_not_called()
-    def test_validate_claims_gitlab_contributor(self) -> None:
-        self.identity.claims["groups_direct"] = [
-            "freexian/teams/lts-contributors"
-        ]
-        self.identity.save()
-        self.setup_provider("gitlab")
-        signon = DebusineSignon(self.request)
-        self.assertEqual(
-            signon.validate_claims(self.provider, self.identity), []
-        )
-
-    @nm_not_called()
     def test_create_user_add_to_group_legacy_string(self) -> None:
         self.setup_provider("test", add_to_group="debian/Debian")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         salsa_groups: None | list[str]
         for salsa_groups in (
             None,
@@ -266,7 +224,7 @@ class TestDebusineSignon(TestCase):
                 "nm:dm_ga": "debian/DM",
             },
         )
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         salsa_groups: None | list[str]
         for salsa_groups, nm_status, debusine_groups in (
             (None, None, []),
@@ -294,6 +252,9 @@ class TestDebusineSignon(TestCase):
                 self.identity.save()
                 user = signon.create_user_from_identity(self.identity)
                 assert user is not None
+                signon.add_user_to_groups(
+                    user, self.identity, self.provider.options["add_to_group"]
+                )
                 try:
                     self.assertQuerySetEqual(
                         user.debusine_groups.all(),
@@ -306,26 +267,10 @@ class TestDebusineSignon(TestCase):
                     user.delete()
 
     @nm_not_called()
-    def test_create_user_add_to_missing_group(self) -> None:
-        self.setup_provider(
-            "test",
-            add_to_group={"debian": "debian/does-not-exist"},
-        )
-        signon = DebusineSignon(self.request)
-        self.identity.claims["groups_direct"] = ["debian"]
-        self.identity.save()
-        with self.assertRaisesRegex(
-            ImproperlyConfigured,
-            "Signon provider 'test' adds"
-            " to missing group 'debian/does-not-exist'",
-        ):
-            signon.create_user_from_identity(self.identity)
-
-    @nm_not_called()
     def test_create_user_unknown_provider(self) -> None:
         provider = providers.Provider(name="unknown", label="Unknown")
         self.enterContext(override_settings(SIGNON_PROVIDERS=[provider]))
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         user = signon.create_user_from_identity(self.identity)
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
@@ -333,7 +278,7 @@ class TestDebusineSignon(TestCase):
     @nm_not_called()
     def test_create_user_salsa_not_dd(self) -> None:
         self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         user = signon.create_user_from_identity(self.identity)
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
@@ -342,9 +287,13 @@ class TestDebusineSignon(TestCase):
     def test_create_user_salsa_dd(self) -> None:
         self.identity.claims["groups_direct"] = ["debian"]
         self.identity.save()
-        self.setup_provider("salsa")
-        signon = DebusineSignon(self.request)
+        self.setup_provider("salsa", add_to_group={"debian": "debian/Debian"})
+        signon = DebianSignon(self.request)
         user = signon.create_user_from_identity(self.identity)
+        assert user is not None
+        signon.add_user_to_groups(
+            user, self.identity, self.provider.options["add_to_group"]
+        )
         assert user is not None
         self.assertQuerySetEqual(
             user.debusine_groups.all(), [self.debian_group]
@@ -353,22 +302,10 @@ class TestDebusineSignon(TestCase):
     @nm_not_called()
     def test_create_user_gitlab_not_contributor(self) -> None:
         self.setup_provider("gitlab")
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         user = signon.create_user_from_identity(self.identity)
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
-
-    @nm_not_called()
-    def test_create_user_gitlab_contributor(self) -> None:
-        self.identity.claims["groups_direct"] = [
-            "freexian/teams/lts-contributors"
-        ]
-        self.identity.save()
-        self.setup_provider("gitlab")
-        signon = DebusineSignon(self.request)
-        user = signon.create_user_from_identity(self.identity)
-        assert user is not None
-        self.assertQuerySetEqual(user.debusine_groups.all(), [self.elts_group])
 
     @nm_not_called()
     def test_create_user_no_user(self) -> None:
@@ -377,7 +314,7 @@ class TestDebusineSignon(TestCase):
             "debusine.server.signon.signon.Signon.create_user_from_identity",
             return_value=None,
         ):
-            signon = DebusineSignon(self.request)
+            signon = DebianSignon(self.request)
             user = signon.create_user_from_identity(self.identity)
         self.assertIsNone(user)
 
@@ -391,33 +328,10 @@ class TestDebusineSignon(TestCase):
                 return_value=None,
             ),
         ):
-            signon = DebusineSignon(self.request)
+            signon = DebianSignon(self.request)
             user = signon.create_user_from_identity(self.identity)
         assert user is not None
         self.assertQuerySetEqual(user.debusine_groups.all(), [])
-
-    @nm_not_called()
-    def test_create_user_unsupported_provider(self) -> None:
-        self.setup_provider("unknown")
-        signon = DebusineSignon(self.request)
-        user = signon.create_user_from_identity(self.identity)
-        assert user is not None
-        self.assertQuerySetEqual(user.debusine_groups.all(), [])
-
-    @nm_not_called()
-    def test_create_user_missing_group(self) -> None:
-        class _Signon(DebusineSignon):
-            def setup_user_from_test(
-                self, user: User, identity: Identity  # noqa: U100
-            ) -> None:
-                self._add_to_group(user, "debusine/missing")
-
-        self.setup_provider("test")
-        signon = _Signon(self.request)
-        with self.assertRaisesRegex(
-            ImproperlyConfigured, "Group 'debusine/missing' not found"
-        ):
-            signon.create_user_from_identity(self.identity)
 
     @responses.activate
     def test_fetch_nm_claims_user_not_found(self) -> None:
@@ -427,7 +341,7 @@ class TestDebusineSignon(TestCase):
             json={},
             status=status.HTTP_404_NOT_FOUND,
         )
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         with self.assertLogs("debusine.server.signon") as log:
             self.assertEqual(signon.fetch_nm_claims(123), {})
 
@@ -447,7 +361,7 @@ class TestDebusineSignon(TestCase):
             "https://nm.debian.org/api/salsa_status/123",
             json={},
         )
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         with self.assertLogs("debusine.server.signon") as log:
             self.assertEqual(signon.fetch_nm_claims(123), {})
 
@@ -467,7 +381,7 @@ class TestDebusineSignon(TestCase):
             "https://nm.debian.org/api/salsa_status/123",
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         with self.assertLogs("debusine.server.signon") as log:
             self.assertEqual(signon.fetch_nm_claims(123), {})
 
@@ -487,6 +401,6 @@ class TestDebusineSignon(TestCase):
             "https://nm.debian.org/api/salsa_status/123",
             json={"status": "dm"},
         )
-        signon = DebusineSignon(self.request)
+        signon = DebianSignon(self.request)
         with self.assertNoLogs("debusine.server.signon"):
             self.assertEqual(signon.fetch_nm_claims(123), {"nm_status": "dm"})
