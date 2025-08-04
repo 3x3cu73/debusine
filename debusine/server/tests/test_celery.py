@@ -24,7 +24,7 @@ from debusine.server.celery import (
     update_workflows,
 )
 from debusine.server.tasks.models import ServerNoopData
-from debusine.server.tasks.tests.helpers import TestBaseServerTask
+from debusine.server.tasks.tests.helpers import SampleBaseServerTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
@@ -34,8 +34,8 @@ from debusine.tasks.models import (
 from debusine.test.django import TestCase, TransactionTestCase
 
 
-class TestTaskNotManagingTransactions(
-    TestBaseServerTask[BaseTaskData, BaseDynamicTaskData]
+class SampleTaskNotManagingTransactions(
+    SampleBaseServerTask[BaseTaskData, BaseDynamicTaskData]
 ):
     """A sample server task that does not manage its own transactions."""
 
@@ -45,8 +45,8 @@ class TestTaskNotManagingTransactions(
         return connections["default"].in_atomic_block
 
 
-class TestTaskManagingTransactions(
-    TestBaseServerTask[BaseTaskData, BaseDynamicTaskData]
+class SampleTaskManagingTransactions(
+    SampleBaseServerTask[BaseTaskData, BaseDynamicTaskData]
 ):
     """A sample server task that manages its own transactions."""
 
@@ -326,7 +326,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         worker = Worker.objects.get_or_create_celery()
         work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="testtasknotmanagingtransactions",
+            task_name="sampletasknotmanagingtransactions",
             task_data={},
         )
         work_request.assign_worker(worker)
@@ -339,7 +339,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         worker = Worker.objects.get_or_create_celery()
         work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="testtaskmanagingtransactions",
+            task_name="sampletaskmanagingtransactions",
             task_data={},
         )
         work_request.assign_worker(worker)

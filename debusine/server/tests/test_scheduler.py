@@ -43,7 +43,7 @@ from debusine.server.scheduler import (
     schedule_for_worker,
 )
 from debusine.server.tasks import ServerNoop
-from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait.models import DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
@@ -345,7 +345,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_wait_other_task(self) -> None:
         """schedule() leaves non-Delay Wait tasks running."""
 
-        class WaitNoop(TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData]):
+        class WaitNoop(SampleBaseWaitTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_VERSION = 1
 
             def _execute(self) -> bool:

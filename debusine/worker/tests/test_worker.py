@@ -56,7 +56,10 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask
+from debusine.tasks.tests.helper_mixin import (
+    SampleBaseExternalTask,
+    SampleBaseTask,
+)
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -1102,7 +1105,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class ServerTest(
-            TestBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
+            SampleBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
@@ -1150,7 +1153,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestBaseExternalTask[
+            SampleBaseExternalTask[
                 SigningTestData, task_models.BaseDynamicTaskData
             ],
         ):
@@ -1228,7 +1231,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestBaseExternalTask[
+            SampleBaseExternalTask[
                 SigningTestData, task_models.BaseDynamicTaskData
             ],
         ):

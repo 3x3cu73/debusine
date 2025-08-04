@@ -18,11 +18,11 @@ from django.test import TestCase, TransactionTestCase
 
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
-from debusine.tasks.tests.helper_mixin import TestBaseTask
+from debusine.tasks.tests.helper_mixin import SampleBaseTask
 
 
-class TestBaseSigningTask(
-    TestBaseTask[BaseTaskData, BaseDynamicTaskData],
+class SampleBaseSigningTask(
+    SampleBaseTask[BaseTaskData, BaseDynamicTaskData],
     BaseSigningTask[BaseTaskData, BaseDynamicTaskData],
 ):
     """Sample class to test BaseSigningTask class."""
@@ -32,17 +32,15 @@ class TestBaseSigningTask(
         return connections["default"].in_atomic_block
 
 
-class TestBaseSigningTask2Data(BaseTaskData):
-    """Data representation for TestBaseSigningTask2."""
-
-    __test__ = False
+class SampleBaseSigningTask2Data(BaseTaskData):
+    """Data representation for SampleBaseSigningTask2."""
 
     foo: str
 
 
-class TestBaseSigningTask2(
-    TestBaseTask[TestBaseSigningTask2Data, BaseDynamicTaskData],
-    BaseSigningTask[TestBaseSigningTask2Data, BaseDynamicTaskData],
+class SampleBaseSigningTask2(
+    SampleBaseTask[SampleBaseSigningTask2Data, BaseDynamicTaskData],
+    BaseSigningTask[SampleBaseSigningTask2Data, BaseDynamicTaskData],
 ):
     """Test BaseSigningTask class with jsonschema validation."""
 
@@ -58,8 +56,8 @@ class BaseSigningTaskTests(TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
-        self.task = TestBaseSigningTask({})
-        self.task2 = TestBaseSigningTask2({"foo": "bar"})
+        self.task = SampleBaseSigningTask({})
+        self.task2 = SampleBaseSigningTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.SIGNING}
 
     def test_can_run_on_no_version(self) -> None:
@@ -72,7 +70,7 @@ class BaseSigningTaskTests(TestCase):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        metadata["signing:testbasesigningtask:version"] = 1
+        metadata["signing:samplebasesigningtask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
 
@@ -81,7 +79,7 @@ class BaseSigningTaskTransactionTests(TransactionTestCase):
 
     def test_runs_in_transaction(self) -> None:
         """Tasks are executed in a transaction."""
-        task = TestBaseSigningTask({}, {})
+        task = SampleBaseSigningTask({}, {})
         task._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )

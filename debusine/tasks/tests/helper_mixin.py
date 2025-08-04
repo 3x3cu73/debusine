@@ -602,7 +602,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class TestBaseTask(BaseTask[TD, DTD]):
+class SampleBaseTask(BaseTask[TD, DTD]):
     """Common test implementation of abstract task methods."""
 
     def get_label(self) -> str:
@@ -621,7 +621,9 @@ class TestBaseTask(BaseTask[TD, DTD]):
         return []
 
 
-class TestBaseExternalTask(TestBaseTask[TD, DTD], BaseExternalTask[TD, DTD]):
+class SampleBaseExternalTask(
+    SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD]
+):
     """Common test implementation of BaseExternalTask methods."""
 
 
@@ -629,7 +631,7 @@ TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
 DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
 
 
-class TestBaseTaskWithExecutor(
-    TestBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]
+class SampleBaseTaskWithExecutor(
+    SampleBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]
 ):
     """Common test implementation of BaseExternalTask methods."""

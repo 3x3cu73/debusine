@@ -84,7 +84,7 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
-from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait import Delay
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import (
@@ -2991,7 +2991,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns NEEDS_INPUT."""
 
         class WaitNoop(
-            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
+            SampleBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
@@ -3032,7 +3032,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns WAITING."""
 
         class WaitNoop(
-            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
+            SampleBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 

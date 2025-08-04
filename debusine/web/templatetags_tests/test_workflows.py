@@ -65,7 +65,7 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
         # Import this late, since its dependencies (such as lxml) may not be
         # available when Django tries to import everything under
         # templatetags.
-        from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+        from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 
         self.workflow.status = WorkRequest.Statuses.RUNNING
         self.workflow.workflow_runtime_status = (
@@ -73,7 +73,7 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
         )
 
         class WaitNoop(
-            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
+            SampleBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
