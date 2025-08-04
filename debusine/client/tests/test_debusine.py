@@ -76,6 +76,7 @@ from debusine.client.models import (
 )
 from debusine.client.task_configuration import (
     InvalidRepository,
+    ItemInFile,
     LocalTaskConfigurationRepository,
 )
 from debusine.client.tests import server
@@ -1712,8 +1713,8 @@ class DebusineTests(TestCase):
                 id=1, name="default", data={}
             ),
         )
-        repo.add(config, Path("config.yaml"))
-        repo.add(template, Path("template.yaml"))
+        repo.track(ItemInFile(config, Path("config.yaml")))
+        repo.track(ItemInFile(template, Path("template.yaml")))
         result = self.debusine.push_task_configuration_collection(
             repo=repo, dry_run=False
         )
