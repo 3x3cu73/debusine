@@ -67,6 +67,7 @@ from debusine.tasks.models import EventReactions, OutputData, WorkerType
 if TYPE_CHECKING:
     SerializerMixinBase: TypeAlias = serializers.Serializer[Any]
     SlugRelatedFieldBase = serializers.SlugRelatedField
+    FieldBase = serializers.Field
 else:
     SerializerMixinBase = object
 
@@ -76,6 +77,13 @@ else:
             return serializers.SlugRelatedField
 
     SlugRelatedFieldBase = _SlugRelatedFieldBase
+
+    # Field doesn't support generic types at run-time yet.
+    class _FieldBase:
+        def __class_getitem__(*args):
+            return serializers.Field
+
+    FieldBase = _FieldBase
 
 PydanticModel = TypeVar("PydanticModel", bound=pydantic.BaseModel)
 
@@ -804,3 +812,62 @@ class TaskConfigurationCollectionUpdateResultsSerializer(
     updated = serializers.IntegerField()
     removed = serializers.IntegerField()
     unchanged = serializers.IntegerField()
+
+
+class WorkspaceChainItemField(
+    FieldBase[Workspace, int | str, int | str, Workspace]
+):
+    """Serializers for a Workspace in a workspace chain."""
+
+    def to_representation(self, value: Workspace) -> int:
+        """Trivially serialize workspaces with IDs."""
+        return value.id
+
+    def to_internal_value(self, data: Any) -> Workspace:
+        """Parse a workspace from IDs or ``scope/name`` strings."""
+        workspace_qs = Workspace.objects.can_display(context.require_user())
+        match data:
+            # isinstance(True, int) and isinstance(False, int) are True
+            case bool():
+                raise ValidationError(
+                    "Workspace indicator should be an int or string"
+                )
+            case int():
+                try:
+                    return workspace_qs.get(pk=data)
+                except Workspace.DoesNotExist:
+                    raise ValidationError(
+                        f"Workspace with id {data} does not exist"
+                    )
+            case str():
+                try:
+                    scope_name, workspace_name = data.split("/", 1)
+                except ValueError:
+                    raise ValidationError(
+                        f"{data!r} should be in"
+                        "`scopename/workspacename` format"
+                    )
+                try:
+                    return workspace_qs.get(
+                        scope__name=scope_name, name=workspace_name
+                    )
+                except Workspace.DoesNotExist:
+                    raise ValidationError(
+                        f"Workspace {workspace_name!r}"
+                        f" does not exist in scope {scope_name!r}"
+                    )
+            case _:
+                raise ValidationError(
+                    "Workspace indicator should be an int or string"
+                )
+
+
+class WorkspaceChainSerializer(serializers.Serializer[Never]):
+    """Serializer for a workspace chain."""
+
+    chain = serializers.ListField(
+        # Set an arbitrary high value to prevent a misguided API call impact
+        # server performance
+        child=WorkspaceChainItemField(),
+        max_length=100,
+    )

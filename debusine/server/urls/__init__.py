@@ -36,6 +36,7 @@ from debusine.server.views.workers import (
     UpdateWorkerDynamicMetadataView,
 )
 from debusine.server.views.workflows import WorkflowTemplateView, WorkflowView
+from debusine.server.views.workspaces import WorkspaceInheritanceView
 
 app_name = 'server'
 
@@ -163,5 +164,10 @@ urlpatterns = [
         "1.0/task-configuration/<str:workspace>/<str:name>/",
         TaskConfigurationCollectionView.as_view(),
         name="task-configuration-collection",
+    ),
+    path(
+        "1.0/workspace/<str:workspace>/inheritance/",
+        WorkspaceInheritanceView.as_view(),
+        name="workspace-inheritance",
     ),
 ]
