@@ -34,7 +34,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
@@ -81,7 +81,7 @@ class QAWorkflowTests(TestCase):
         """Create a QAWorkflow and call orchestrate_workflow."""
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Example workflow."""
 

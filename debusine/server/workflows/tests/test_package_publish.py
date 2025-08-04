@@ -31,7 +31,7 @@ from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
@@ -101,7 +101,7 @@ class PackagePublishWorkflowTests(TestCase):
         """Create and orchestrate a PackagePublishWorkflow."""
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Example pipeline for package publishing."""
 

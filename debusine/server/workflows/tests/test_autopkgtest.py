@@ -46,7 +46,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
@@ -158,7 +158,7 @@ class AutopkgtestWorkflowTests(TestCase):
         """Create and orchestrate an AutopkgtestWorkflow."""
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Pipeline workflow that runs sbuild and autopkgtest."""
 

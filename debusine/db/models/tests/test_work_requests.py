@@ -91,7 +91,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
@@ -298,7 +298,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
         self.assertFalse(role.implied_by_creator)
 
 
-class TestWorkflowData(BaseWorkflowData):
+class SampleWorkflowData(BaseWorkflowData):
     """Workflow data to test instantiation."""
 
     ivar: int = 1
@@ -306,7 +306,7 @@ class TestWorkflowData(BaseWorkflowData):
 
 
 class WorkRequestManagerTestsTestWorkflow(
-    TestWorkflow[TestWorkflowData, BaseDynamicTaskData]
+    SampleWorkflow[SampleWorkflowData, BaseDynamicTaskData]
 ):
     """Workflow used to test instantiation of data."""
 
@@ -4952,7 +4952,7 @@ class WorkflowTemplateTests(TestCase):
         """Test orchestrator validation of task data."""
 
         class ValidatingWorkflow(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Workflow used to test validation of template data."""
 
