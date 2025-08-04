@@ -143,7 +143,7 @@ class SampleBaseTaskWithExecutorAndArchitecture(
         raise NotImplementedError()
 
 
-class TestExtraRepositoryMixin(
+class SampleExtraRepositoryMixin(
     SampleBaseTask[BaseTaskDataWithExtraRepositories, BaseDynamicTaskData],
     ExtraRepositoryMixin[
         BaseTaskDataWithExtraRepositories, BaseDynamicTaskData
@@ -2371,7 +2371,7 @@ class ExtraRepositoryMixinTests(TestCase):
     def setUp(self) -> None:
         """Create the shared attributes."""
         super().setUp()
-        self.task = TestExtraRepositoryMixin({})
+        self.task = SampleExtraRepositoryMixin({})
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(
