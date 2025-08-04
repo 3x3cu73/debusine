@@ -26,9 +26,23 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import PackageBuildLog
-from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+    DebianPackageBuildLog,
+    DebusineTaskConfiguration,
+    TaskTypes,
+)
 from debusine.db.context import context
-from debusine.db.models import Artifact, Group, Token, User, Workspace
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    Group,
+    Token,
+    User,
+    Workspace,
+)
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseTask
 from debusine.test.django import TestCase
@@ -37,6 +51,7 @@ from debusine.web.forms import (
     BootstrapMixin,
     DaysField,
     GroupAddUserForm,
+    TaskConfigurationInspectorForm,
     TokenForm,
     WorkRequestForm,
     WorkflowFilterForm,
@@ -962,4 +977,86 @@ class GroupAddUserFormTests(TestCase):
         self.assertEqual(
             form.errors,
             {"username": ["User is already a member of debusine/test"]},
+        )
+
+
+class TaskConfigurationInspectorFormTests(TestCase):
+    """Tests for :py:class:`TaskConfigurationInspectorForm`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+    collection: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.collection = cls.scenario.workspace.collections.get(
+            name="default", category=CollectionCategory.TASK_CONFIGURATION
+        )
+
+    @classmethod
+    def add_config(cls, entry: DebusineTaskConfiguration) -> None:
+        """Add a config entry to config_collection."""
+        cls.collection.manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=cls.scenario.user,
+            data=entry,
+        )
+
+    def test_empty_collection(self) -> None:
+        form = TaskConfigurationInspectorForm(collection=self.collection)
+        unspecified = ('', '(unspecified)')
+        self.assertEqual(form.fields["task"].widget.choices, [])
+        self.assertEqual(form.fields["subject"].widget.choices, [unspecified])
+        self.assertEqual(form.fields["context"].widget.choices, [unspecified])
+
+    def test_choices(self) -> None:
+        self.add_config(
+            DebusineTaskConfiguration(
+                task_type=TaskTypes.WORKER, task_name="noop"
+            )
+        )
+        self.add_config(
+            DebusineTaskConfiguration(
+                task_type=TaskTypes.WORKER, task_name="sbuild"
+            )
+        )
+        self.add_config(
+            DebusineTaskConfiguration(
+                task_type=TaskTypes.WORKER, task_name="noop", context="context1"
+            )
+        )
+        self.add_config(
+            DebusineTaskConfiguration(
+                task_type=TaskTypes.WORKER,
+                task_name="noop",
+                context="context2",
+                subject="subject1",
+            )
+        )
+        self.add_config(
+            DebusineTaskConfiguration(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                context="context1",
+                subject="subject2",
+            )
+        )
+
+        form = TaskConfigurationInspectorForm(collection=self.collection)
+        unspecified = ('', '(unspecified)')
+        self.assertEqual(
+            form.fields["task"].widget.choices,
+            [
+                ('Worker:noop', 'Worker:noop'),
+                ('Worker:sbuild', 'Worker:sbuild'),
+            ],
+        )
+        self.assertEqual(
+            form.fields["subject"].widget.choices,
+            [unspecified, ('subject1', 'subject1'), ('subject2', 'subject2')],
+        )
+        self.assertEqual(
+            form.fields["context"].widget.choices,
+            [unspecified, ('context1', 'context1'), ('context2', 'context2')],
         )

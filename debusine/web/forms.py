@@ -19,6 +19,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.forms import (
     BaseForm,
     BooleanField,
@@ -45,7 +46,7 @@ import yaml
 
 # from debusine.client import LocalArtifact
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import TaskTypes
+from debusine.artifacts.models import BareDataCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -601,3 +602,50 @@ class GroupAddUserForm(BootstrapMixin, Form):
             )
 
         return cleaned_data
+
+
+class TaskConfigurationInspectorForm(BootstrapMixin, Form):
+    """Form for looking up task configurations."""
+
+    task = ChoiceField()
+    subject = ChoiceField(required=False)
+    context = ChoiceField(required=False)
+
+    def __init__(
+        self, *args: Any, collection: Collection, **kwargs: Any
+    ) -> None:
+        """Initialize choices from the database."""
+        super().__init__(*args, **kwargs)
+        children = collection.child_items.filter(
+            Q(data__template=None) | ~Q(data__has_key="template"),
+            category=BareDataCategory.TASK_CONFIGURATION,
+        )
+
+        task_choices = []
+        for ttype, tname in (
+            children.order_by("data__task_type", "data__task_name")
+            .values_list("data__task_type", "data__task_name")
+            .distinct()
+        ):
+            task_choices.append((f"{ttype}:{tname}", f"{ttype}:{tname}"))
+        cast(ChoiceField, self.fields["task"]).choices = task_choices
+
+        subject_choices = [("", "(unspecified)")]
+        for subject in (
+            children.order_by("data__subject")
+            .values_list("data__subject", flat=True)
+            .distinct()
+        ):
+            if subject is not None:
+                subject_choices.append((subject, subject))
+        cast(ChoiceField, self.fields["subject"]).choices = subject_choices
+
+        context_choices = [("", "(unspecified)")]
+        for context in (
+            children.order_by("data__context")
+            .values_list("data__context", flat=True)
+            .distinct()
+        ):
+            if context is not None:
+                context_choices.append((context, context))
+        cast(ChoiceField, self.fields["context"]).choices = context_choices
