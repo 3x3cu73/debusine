@@ -156,7 +156,7 @@ class SampleExtraRepositoryMixin(
         raise NotImplementedError()
 
 
-class TestDefaultDynamicData(
+class SampleDefaultDynamicData(
     DefaultDynamicData[BaseTaskData],
     SampleBaseTask[BaseTaskData, BaseDynamicTaskData],
 ):
@@ -2359,7 +2359,7 @@ class DefaultDynamicDataTest(TestCase):
 
     def test_dynamic_data(self) -> None:
         """Test build_dynamic_data."""
-        task = TestDefaultDynamicData({})
+        task = SampleDefaultDynamicData({})
         self.assertEqual(
             task.compute_dynamic_data(FakeTaskDatabase()), BaseDynamicTaskData()
         )
