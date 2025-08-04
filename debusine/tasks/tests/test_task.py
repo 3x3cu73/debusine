@@ -214,7 +214,7 @@ class BaseTaskTests(TestCase):
         # Cannot import ServerNoop or NoopWorkflow because sometimes these
         # tests are run without the django test runner
 
-        class TestServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SERVER
 
             def _execute(self) -> bool:
@@ -224,10 +224,10 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         self.assertEqual(
-            TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
+            SampleServer.prefix_with_task_name("foo"), "server:sampleserver:foo"
         )
 
-        class TestInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.INTERNAL
 
             def _execute(self) -> bool:
@@ -237,11 +237,11 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         self.assertEqual(
-            TestInternal.prefix_with_task_name("foo"),
-            "internal:testinternal:foo",
+            SampleInternal.prefix_with_task_name("foo"),
+            "internal:sampleinternal:foo",
         )
 
-        class TestWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WORKFLOW
 
             def _execute(self) -> bool:
@@ -251,11 +251,11 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         self.assertEqual(
-            TestWorkflow.prefix_with_task_name("foo"),
-            "workflow:testworkflow:foo",
+            SampleWorkflow.prefix_with_task_name("foo"),
+            "workflow:sampleworkflow:foo",
         )
 
-        class TestSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SIGNING
 
             def _execute(self) -> bool:
@@ -265,11 +265,11 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         self.assertEqual(
-            TestSigning.prefix_with_task_name("foo"),
-            "signing:testsigning:foo",
+            SampleSigning.prefix_with_task_name("foo"),
+            "signing:samplesigning:foo",
         )
 
-        class TestWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WAIT
 
             def _execute(self) -> bool:
@@ -279,7 +279,7 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         self.assertEqual(
-            TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
+            SampleWait.prefix_with_task_name("foo"), "wait:samplewait:foo"
         )
 
     def test_get_subject(self) -> None:
