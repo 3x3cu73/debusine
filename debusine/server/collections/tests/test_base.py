@@ -26,7 +26,7 @@ from debusine.server.collections import (
 from debusine.test.django import TestCase
 
 
-class TestManager(CollectionManagerInterface):
+class DebusineTestManager(CollectionManagerInterface):
     """Collection manager used for testing."""
 
     COLLECTION_CATEGORY = CollectionCategory.TEST
@@ -56,7 +56,7 @@ class CollectionManagerInterfaceTests(TestCase):
             category=CollectionCategory.TEST,
             workspace=self.workspace,
         )
-        self.manager = TestManager(self.collection)
+        self.manager = DebusineTestManager(self.collection)
 
     def test_add_bare_data(self) -> None:
         """Test add_bare_data() call do_add_bare_data()."""

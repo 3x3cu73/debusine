@@ -59,7 +59,7 @@ if getattr(settings, "TEST_MODE", False):  # pragma: no cover
     # any test.  This manager doesn't implement any specific semantics, but
     # it at least allows basic name lookups to work.
     from debusine.server.collections.tests.test_base import (  # noqa: F401
-        TestManager,
+        DebusineTestManager,
     )
 
-    __all__.append("TestManager")
+    __all__.append("DebusineTestManager")
