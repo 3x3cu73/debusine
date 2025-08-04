@@ -192,7 +192,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
         r = WorkRequestRoleBase("test", implied_by=[None])
         with self.assertRaisesRegex(
             ImproperlyConfigured,
-            r"WorkRequest roles do not support implications" r" by None",
+            r"WorkRequest roles do not support implications by None",
         ):
             r._setup()
 
