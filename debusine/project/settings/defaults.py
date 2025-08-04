@@ -184,6 +184,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'debusine.web.context_processors.server_info',
                 'debusine.web.context_processors.application_context',
+                'debusine.web.context_processors.enums',
             ]
         },
     }
