@@ -174,7 +174,7 @@ class WorkerConsumer(
 
         # If there are WorkRequests running or pending: send to the worker
         # "work-request-available" message
-        if await database_sync_to_async(self._worker.is_busy)():
+        if await database_sync_to_async(self._worker.is_at_capacity)():
             await self._send_work_request_available()
 
     async def _send_work_request_available(self) -> None:
