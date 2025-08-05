@@ -30,7 +30,7 @@ import yaml
 from debusine.artifacts.models import CollectionCategory
 from debusine.signing.gnupg import gpg_ephemeral_context, gpg_generate
 from utils.client import Client
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 
@@ -437,7 +437,3 @@ class IntegrationTaskAPTMirrorTests(
             ).content,
             deb_data,
         )
-
-
-if __name__ == '__main__':
-    launch_tests("Task aptmirror integration tests for debusine")

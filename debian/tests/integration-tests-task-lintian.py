@@ -14,18 +14,15 @@ Debusine integration tests.
 Test Lintian task.
 """
 
-import logging
 import subprocess
 import textwrap
 import unittest
 
 from debusine.artifacts.models import ArtifactCategory
 from utils.client import Client
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskLintianTests(
@@ -110,7 +107,3 @@ class IntegrationTaskLintianTests(
         self.assertCountEqual(
             debian_lintian_artifacts, ["source", self.architecture]
         )
-
-
-if __name__ == '__main__':
-    launch_tests("Task lintian integration tests for debusine")

@@ -14,17 +14,14 @@ Debusine integration tests.
 Test Blhc task.
 """
 
-import logging
 import textwrap
 import unittest
 
 from debusine.artifacts.models import ArtifactCategory
 from utils.client import Client
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
@@ -94,7 +91,3 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
 
         # 1 artifact for each job
         self.assertEqual(debian_blhc_artifacts, 1)
-
-
-if __name__ == '__main__':
-    launch_tests("Task blhc integration tests for debusine")
