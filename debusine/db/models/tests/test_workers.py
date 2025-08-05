@@ -369,7 +369,7 @@ class WorkerManagerTests(TestCase):
         work_request = self.playground.create_work_request(worker=worker)
         work_request.mark_running()
         worker.refresh_from_db()
-        self.assertTrue(worker.is_at_capacity())
+        self.assertTrue(worker.is_busy())
 
         idle_time = (
             Worker.objects.with_idle_time().get(pk=worker.pk)
@@ -474,35 +474,36 @@ class WorkerTests(TestCase):
 
         self.assertTrue(self.worker.connected())
 
-    def test_is_at_capacity(self) -> None:
-        """Test is_at_capacity method."""
+    def test_is_busy(self) -> None:
+        """Test is_busy method."""
         worker = Worker.objects.create_with_fqdn(
             "test", token=Token.objects.create()
         )
-        self.assertFalse(worker.is_at_capacity())
+        self.assertFalse(worker.is_busy())
 
         work_request = self.playground.create_work_request(worker=worker)
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
-        self.assertTrue(worker.is_at_capacity())
+        self.assertTrue(worker.is_busy())
 
         work_request.assign_worker(worker)
 
-        self.assertTrue(worker.is_at_capacity())
+        self.assertTrue(worker.is_busy())
 
         work_request.mark_running()
 
-        self.assertTrue(worker.is_at_capacity())
+        self.assertTrue(worker.is_busy())
 
         work_request.mark_aborted()
 
-        self.assertFalse(worker.is_at_capacity())
+        self.assertFalse(worker.is_busy())
 
-    def test_is_at_capacity_concurrency(self) -> None:
+    def test_is_at_capacity(self) -> None:
         """The is_at_capacity method handles workers with concurrency > 1."""
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = 3
         worker.save()
+        self.assertFalse(worker.is_at_capacity())
         for _ in range(3):
             self.assertFalse(worker.is_at_capacity())
             work_request = self.playground.create_work_request(worker=worker)

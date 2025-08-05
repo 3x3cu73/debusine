@@ -347,6 +347,16 @@ class Worker(models.Model):
         """Return True if the Worker is connected."""
         return self.connected_at is not None
 
+    def is_busy(self) -> bool:
+        """Return True if the Worker has any active work requests."""
+        # Import here to prevent circular imports
+        from debusine.db.models.work_requests import WorkRequest
+
+        return (
+            WorkRequest.objects.running(worker=self)
+            | WorkRequest.objects.pending(worker=self)
+        ).exists()
+
     def is_at_capacity(self) -> bool:
         """
         Return True if the Worker is busy with work requests.

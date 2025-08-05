@@ -237,7 +237,7 @@ class WorkerStatus:
             result[worker_type].registered += 1
             if worker.connected():
                 result[worker_type].connected += 1
-                if worker.is_at_capacity():
+                if worker.is_busy():
                     result[worker_type].busy += 1
                 else:
                     result[worker_type].idle += 1
@@ -261,7 +261,7 @@ class WorkerStatus:
                 result[arch].registered += 1
                 if worker.connected():
                     result[arch].connected += 1
-                    if worker.is_at_capacity():
+                    if worker.is_busy():
                         result[arch].busy += 1
                     else:
                         result[arch].idle += 1
@@ -293,7 +293,7 @@ class WorkerStatus:
             result[arch].registered += 1
             if worker.connected():
                 result[arch].connected += 1
-                if worker.is_at_capacity():
+                if worker.is_busy():
                     result[arch].busy += 1
                 else:
                     result[arch].idle += 1
