@@ -262,6 +262,13 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         res["templates_0_dirs"] = settings.TEMPLATES[0]["DIRS"]
         return res
 
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Run class-wide test setup in a temporary context."""
+        with context.local():
+            context.reset()
+            super().setUpClass()
+
     def setUp(self) -> None:
         """Ensure test methods do not change the global scope."""
         super().setUp()
