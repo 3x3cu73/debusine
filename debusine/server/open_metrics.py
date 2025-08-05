@@ -9,14 +9,12 @@
 
 """OpenMetrics statistics for Debusine."""
 
-import asyncio
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from functools import cache
 from itertools import product
 from typing import Any, cast
 
-from django.apps import apps
 from django.conf import settings
 from django.db.models import (
     BooleanField,
@@ -104,20 +102,8 @@ class ZeroGauge(GaugeMetricFamily):
 class DebusineCollector(Collector):
     """Collect Debusine's metrics from the database."""
 
-    ready: bool = False
-
     def collect(self) -> Iterable[Metric]:
         """Collect all our metrics."""
-        # This is called once during the Django server startup, to provision
-        # metrics.  At that time we can't make database queries yet, so we must
-        # check apps.ready and async context before any querying.
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            self.ready = apps.ready
-        else:
-            self.ready = False
-
         self._scopes.cache_clear()
         self._worker_pools.cache_clear()
 
@@ -163,15 +149,14 @@ class DebusineCollector(Collector):
             f"Number of {model._meta.object_name}s",
             labels=("category", "scope"),
         )
-        if self.ready:
-            for stat in model._meta.base_manager.values(
-                "category", "workspace__scope__name"
-            ).annotate(count=Count("id")):
-                gauge.add_metric(
-                    (stat["category"], stat["workspace__scope__name"] or ""),
-                    stat["count"],
-                )
-            gauge.fill_zeros(categories, self._scopes())
+        for stat in model._meta.base_manager.values(
+            "category", "workspace__scope__name"
+        ).annotate(count=Count("id")):
+            gauge.add_metric(
+                (stat["category"], stat["workspace__scope__name"] or ""),
+                stat["count"],
+            )
+        gauge.fill_zeros(categories, self._scopes())
         return gauge
 
     def count_assets(self) -> Metric:
@@ -196,15 +181,14 @@ class DebusineCollector(Collector):
             "max_size of FileStores",
             labels=("backend", "name"),
         )
-        if self.ready:
-            for store in FileStore.objects.all():
-                file_store_size.add_metric(
-                    (store.backend, store.name), store.total_size
+        for store in FileStore.objects.all():
+            file_store_size.add_metric(
+                (store.backend, store.name), store.total_size
+            )
+            if store.max_size:
+                file_store_max_size.add_metric(
+                    (store.backend, store.name), store.max_size
                 )
-                if store.max_size:
-                    file_store_max_size.add_metric(
-                        (store.backend, store.name), store.max_size
-                    )
         yield file_store_size
         yield file_store_max_size
 
@@ -213,15 +197,14 @@ class DebusineCollector(Collector):
         gauge = ZeroGauge(
             "groups", "Number of Groups", labels=("ephemeral", "scope")
         )
-        if self.ready:
-            for stat in Group.objects.values(
-                "ephemeral", "scope__name"
-            ).annotate(count=Count("id")):
-                gauge.add_metric(
-                    (str(int(stat["ephemeral"])), stat["scope__name"]),
-                    stat["count"],
-                )
-            gauge.fill_zeros(("0", "1"), self._scopes())
+        for stat in Group.objects.values("ephemeral", "scope__name").annotate(
+            count=Count("id")
+        ):
+            gauge.add_metric(
+                (str(int(stat["ephemeral"])), stat["scope__name"]),
+                stat["count"],
+            )
+        gauge.fill_zeros(("0", "1"), self._scopes())
         return gauge
 
     def count_tokens(self) -> Metric:
@@ -229,41 +212,39 @@ class DebusineCollector(Collector):
         gauge = ZeroGauge(
             "tokens", "Number of Tokens", labels=("enabled", "user", "worker")
         )
-        if self.ready:
-            for stat in (
-                Token.objects.values("enabled")
-                .annotate(
-                    user_token=ExpressionWrapper(
-                        Q(user__isnull=False), output_field=BooleanField()
-                    ),
-                    worker_token=ExpressionWrapper(
-                        Q(worker__isnull=False), output_field=BooleanField()
-                    ),
-                )
-                .annotate(count=Count("id"))
-            ):
-                gauge.add_metric(
-                    (
-                        str(int(stat["enabled"])),
-                        str(int(stat["user_token"])),
-                        str(int(stat["worker_token"])),
-                    ),
-                    stat["count"],
-                )
-            gauge.fill_zeros(("0", "1"), ("0", "1"), ("0", "1"))
+        for stat in (
+            Token.objects.values("enabled")
+            .annotate(
+                user_token=ExpressionWrapper(
+                    Q(user__isnull=False), output_field=BooleanField()
+                ),
+                worker_token=ExpressionWrapper(
+                    Q(worker__isnull=False), output_field=BooleanField()
+                ),
+            )
+            .annotate(count=Count("id"))
+        ):
+            gauge.add_metric(
+                (
+                    str(int(stat["enabled"])),
+                    str(int(stat["user_token"])),
+                    str(int(stat["worker_token"])),
+                ),
+                stat["count"],
+            )
+        gauge.fill_zeros(("0", "1"), ("0", "1"), ("0", "1"))
         return gauge
 
     def count_users(self) -> Metric:
         """Count the number of known users."""
         gauge = ZeroGauge("users", "Number of Users", labels=("active",))
-        if self.ready:
-            for stat in (
-                User.objects.exclude(username="_system")
-                .values("is_active")
-                .annotate(count=Count("id"))
-            ):
-                gauge.add_metric((str(int(stat["is_active"])),), stat["count"])
-            gauge.fill_zeros(("0", "1"))
+        for stat in (
+            User.objects.exclude(username="_system")
+            .values("is_active")
+            .annotate(count=Count("id"))
+        ):
+            gauge.add_metric((str(int(stat["is_active"])),), stat["count"])
+        gauge.fill_zeros(("0", "1"))
         return gauge
 
     def _histogram_buckets(self) -> dict[str, Count]:
@@ -307,8 +288,7 @@ class DebusineCollector(Collector):
             "Number of users who have created a workflow in the bucket",
             labels=("scope",),
         )
-        if self.ready:
-            self._histogram_count(histogram, labels=("workspace__scope__name",))
+        self._histogram_count(histogram, labels=("workspace__scope__name",))
         return histogram
 
     def count_user_identities(self) -> Metric:
@@ -318,19 +298,18 @@ class DebusineCollector(Collector):
             "Number of User Identities",
             labels=("active", "issuer"),
         )
-        if self.ready:
-            for stat in Identity.objects.values(
-                "user__is_active", "issuer"
-            ).annotate(count=Count("id")):
-                gauge.add_metric(
-                    (str(int(stat["user__is_active"])), stat["issuer"]),
-                    stat["count"],
-                )
-            issuers = [
-                provider.name
-                for provider in getattr(settings, "SIGNON_PROVIDERS", ())
-            ]
-            gauge.fill_zeros(("0", "1"), issuers)
+        for stat in Identity.objects.values(
+            "user__is_active", "issuer"
+        ).annotate(count=Count("id")):
+            gauge.add_metric(
+                (str(int(stat["user__is_active"])), stat["issuer"]),
+                stat["count"],
+            )
+        issuers = [
+            provider.name
+            for provider in getattr(settings, "SIGNON_PROVIDERS", ())
+        ]
+        gauge.fill_zeros(("0", "1"), issuers)
         return gauge
 
     def count_user_identities_activity(self) -> Metric:
@@ -340,11 +319,10 @@ class DebusineCollector(Collector):
             "Number of SSO Users who have created a workflow in the bucket",
             labels=("issuer", "scope"),
         )
-        if self.ready:
-            self._histogram_count(
-                histogram,
-                ("created_by__identities__issuer", "workspace__scope__name"),
-            )
+        self._histogram_count(
+            histogram,
+            ("created_by__identities__issuer", "workspace__scope__name"),
+        )
         return histogram
 
     def count_work_requests(self) -> Metric:
@@ -361,43 +339,42 @@ class DebusineCollector(Collector):
                 "backend",
             ),
         )
-        if self.ready:
-            seen_architectures = set()
-            for stat in WorkRequest.objects.values(
-                "task_type",
-                "task_name",
-                "workspace__scope__name",
-                "status",
-                "task_data__host_architecture",
-                "task_data__backend",
-            ).annotate(count=Count("id")):
-                gauge.add_metric(
-                    (
-                        stat["task_type"],
-                        stat["task_name"],
-                        stat["workspace__scope__name"],
-                        stat["status"],
-                        stat["task_data__host_architecture"] or "",
-                        stat["task_data__backend"] or "",
-                    ),
-                    stat["count"],
-                )
-                if stat["task_data__host_architecture"]:
-                    seen_architectures.add(stat["task_data__host_architecture"])
-            for task_type in TaskTypes:
-                architectures: Iterable[str] = ("",)
-                backends: Iterable[str] = ("",)
-                if task_type == TaskTypes.WORKER:
-                    architectures = seen_architectures
-                    backends = executor_backends()
-                gauge.fill_zeros(
-                    (task_type,),
-                    BaseTask.task_names(task_type),
-                    self._scopes(),
-                    WorkRequest.Statuses,
-                    architectures,
-                    backends,
-                )
+        seen_architectures = set()
+        for stat in WorkRequest.objects.values(
+            "task_type",
+            "task_name",
+            "workspace__scope__name",
+            "status",
+            "task_data__host_architecture",
+            "task_data__backend",
+        ).annotate(count=Count("id")):
+            gauge.add_metric(
+                (
+                    stat["task_type"],
+                    stat["task_name"],
+                    stat["workspace__scope__name"],
+                    stat["status"],
+                    stat["task_data__host_architecture"] or "",
+                    stat["task_data__backend"] or "",
+                ),
+                stat["count"],
+            )
+            if stat["task_data__host_architecture"]:
+                seen_architectures.add(stat["task_data__host_architecture"])
+        for task_type in TaskTypes:
+            architectures: Iterable[str] = ("",)
+            backends: Iterable[str] = ("",)
+            if task_type == TaskTypes.WORKER:
+                architectures = seen_architectures
+                backends = executor_backends()
+            gauge.fill_zeros(
+                (task_type,),
+                BaseTask.task_names(task_type),
+                self._scopes(),
+                WorkRequest.Statuses,
+                architectures,
+                backends,
+            )
 
         return gauge
 
@@ -412,9 +389,6 @@ class DebusineCollector(Collector):
             "worker_pool",
             "host_architecture",
         ]
-        # Our label set is subject to change, based on DB contents
-        if not self.ready:
-            return ZeroGauge(name, description, labels=labels)
         architectures: set[str] = set()
         host_architectures: set[str] = set()
         for archs, host_arch in (
@@ -516,44 +490,41 @@ class DebusineCollector(Collector):
             "Execution time of WorkerPools",
             labels=("worker_pool",),
         )
-        if self.ready:
-            now = timezone.now()
-            runtime = cast(
-                Combinable, now - cast(datetime, F("instance_created_at"))
-            )
-            # We are summing two separate joins, so do it in subqueries to
-            # avoid cartesian explosion
-            for stat in WorkerPool.objects.values("name").annotate(
-                runtime_past=Subquery(
-                    WorkerPoolStatistics.objects.filter(
-                        worker_pool=OuterRef("pk")
-                    )
-                    .values("worker_pool")
-                    .annotate(sum=Sum("runtime"))
-                    .values("sum")
-                ),
-                runtime_live=Subquery(
-                    Worker.objects.filter(
-                        worker_pool=OuterRef("pk"),
-                        instance_created_at__isnull=False,
-                    )
-                    .values("worker_pool")
-                    .annotate(
-                        sum=Sum(
-                            ExpressionWrapper(
-                                Extract(runtime, "epoch"),
-                                output_field=IntegerField(),
-                            )
+        now = timezone.now()
+        runtime = cast(
+            Combinable, now - cast(datetime, F("instance_created_at"))
+        )
+        # We are summing two separate joins, so do it in subqueries to
+        # avoid cartesian explosion
+        for stat in WorkerPool.objects.values("name").annotate(
+            runtime_past=Subquery(
+                WorkerPoolStatistics.objects.filter(worker_pool=OuterRef("pk"))
+                .values("worker_pool")
+                .annotate(sum=Sum("runtime"))
+                .values("sum")
+            ),
+            runtime_live=Subquery(
+                Worker.objects.filter(
+                    worker_pool=OuterRef("pk"),
+                    instance_created_at__isnull=False,
+                )
+                .values("worker_pool")
+                .annotate(
+                    sum=Sum(
+                        ExpressionWrapper(
+                            Extract(runtime, "epoch"),
+                            output_field=IntegerField(),
                         )
                     )
-                    .values("sum")
-                ),
-            ):
-                gauge.add_metric(
-                    (stat["name"],),
-                    (stat["runtime_past"] or 0) + (stat["runtime_live"] or 0),
                 )
-            gauge.fill_zeros(self._worker_pools())
+                .values("sum")
+            ),
+        ):
+            gauge.add_metric(
+                (stat["name"],),
+                (stat["runtime_past"] or 0) + (stat["runtime_live"] or 0),
+            )
+        gauge.fill_zeros(self._worker_pools())
         return gauge
 
     def count_workflow_templates(self) -> Metric:
@@ -563,18 +534,17 @@ class DebusineCollector(Collector):
             "Number of WorkflowTemplates",
             labels=("task_name", "scope"),
         )
-        if self.ready:
-            for stat in WorkflowTemplate.objects.values(
-                "task_name",
-                "workspace__scope__name",
-            ).annotate(count=Count("id")):
-                gauge.add_metric(
-                    (stat["task_name"], stat["workspace__scope__name"]),
-                    stat["count"],
-                )
-            gauge.fill_zeros(
-                BaseTask.task_names(TaskTypes.WORKFLOW), self._scopes()
+        for stat in WorkflowTemplate.objects.values(
+            "task_name",
+            "workspace__scope__name",
+        ).annotate(count=Count("id")):
+            gauge.add_metric(
+                (stat["task_name"], stat["workspace__scope__name"]),
+                stat["count"],
             )
+        gauge.fill_zeros(
+            BaseTask.task_names(TaskTypes.WORKFLOW), self._scopes()
+        )
         return gauge
 
     def count_workspaces(self) -> Metric:
@@ -584,27 +554,23 @@ class DebusineCollector(Collector):
             "Number of Workspaces",
             labels=("private", "expires", "scope"),
         )
-        if self.ready:
-            for stat in (
-                Workspace.objects.values("public", "scope__name")
-                .annotate(
-                    expires=ExpressionWrapper(
-                        Q(expiration_delay__isnull=False),
-                        output_field=BooleanField(),
-                    )
+        for stat in (
+            Workspace.objects.values("public", "scope__name")
+            .annotate(
+                expires=ExpressionWrapper(
+                    Q(expiration_delay__isnull=False),
+                    output_field=BooleanField(),
                 )
-                .annotate(count=Count("id"))
-            ):
-                gauge.add_metric(
-                    (
-                        str(int(stat["public"])),
-                        str(int(stat["expires"])),
-                        stat["scope__name"],
-                    ),
-                    stat["count"],
-                )
-            gauge.fill_zeros(("0", "1"), ("0", "1"), self._scopes())
+            )
+            .annotate(count=Count("id"))
+        ):
+            gauge.add_metric(
+                (
+                    str(int(stat["public"])),
+                    str(int(stat["expires"])),
+                    stat["scope__name"],
+                ),
+                stat["count"],
+            )
+        gauge.fill_zeros(("0", "1"), ("0", "1"), self._scopes())
         return gauge
-
-
-DEBUSINE_COLLECTOR = DebusineCollector()

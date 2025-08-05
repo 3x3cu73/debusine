@@ -11,16 +11,18 @@
 
 from collections.abc import Mapping
 from enum import StrEnum
+from functools import cache
 from typing import Any
 
 from django.utils.encoding import smart_str
-from prometheus_client import REGISTRY
 from prometheus_client import exposition as prometheus
 from prometheus_client.openmetrics import exposition as openmetrics
+from prometheus_client.registry import CollectorRegistry
 from rest_framework import renderers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from debusine.server.open_metrics import DebusineCollector
 from debusine.server.views.base import BaseAPIView
 
 
@@ -65,6 +67,14 @@ class OpenMetricsRenderer(BaseTextRenderer):
     format = RendererFormats.OPENMETRICS
 
 
+@cache
+def registry() -> CollectorRegistry:
+    """Return a registry with our collector."""
+    registry = CollectorRegistry(auto_describe=True)
+    registry.register(DebusineCollector())
+    return registry
+
+
 class OpenMetricsView(BaseAPIView):
     """View used to get the OpenMetrics statistics."""
 
@@ -74,10 +84,10 @@ class OpenMetricsView(BaseAPIView):
         """Return OpenMetrics statistics."""
         match request.accepted_renderer.format:
             case RendererFormats.PROMETHEUS:
-                data = prometheus.generate_latest(REGISTRY)
+                data = prometheus.generate_latest(registry())
                 content_type = prometheus.CONTENT_TYPE_LATEST
             case RendererFormats.OPENMETRICS:
-                data = openmetrics.generate_latest(REGISTRY)  # type: ignore
+                data = openmetrics.generate_latest(registry())  # type: ignore
                 content_type = openmetrics.CONTENT_TYPE_LATEST
             case _:  # pragma: no cover
                 raise AssertionError("An unexpected renderer was requested")

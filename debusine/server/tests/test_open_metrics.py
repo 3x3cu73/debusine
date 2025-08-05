@@ -92,7 +92,6 @@ class DebusineCollectorTests(TestCase):
 
     def collector(self) -> DebusineCollector:
         collector = DebusineCollector()
-        collector.ready = True
         return collector
 
     def sample_by_label(self, metric: Metric, labels: dict[str, str]) -> float:
