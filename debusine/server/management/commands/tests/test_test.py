@@ -27,6 +27,7 @@ class TestCommandTests(TestCase):
 
     def setUp(self) -> None:
         """Save settings."""
+        super().setUp()
         self.original_settings: dict[str, Any] = {
             "DEBUSINE_DATA_PATH": "",
             "DEBUSINE_CACHE_DIRECTORY": "",
@@ -42,6 +43,7 @@ class TestCommandTests(TestCase):
         """Restore settings."""
         for key in self.original_settings.keys():
             setattr(settings, key, self.original_settings[key])
+        super().tearDown()
 
     def test_data_directory_removal(self) -> None:
         """Test '--keepdata'."""

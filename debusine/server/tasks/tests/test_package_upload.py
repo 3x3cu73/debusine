@@ -36,6 +36,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.configure_task()
 
         # Silence logging from pyftpdlib.
@@ -47,6 +48,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """Delete debug log files directory if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def skip_on_multiprocessing(self) -> None:
         """

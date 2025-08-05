@@ -190,6 +190,7 @@ class UnshareInstanceTests(TestCase):
         """Remove any unpacked instances during tests."""
         if self.instance._extracted:
             rmtree(self.instance._extracted)
+        super().tearDown()
 
     def patch_run_unshare_command(self) -> tuple[Any, MagicMock]:
         """Patch _run_share_cmd() and return its patcher and mock."""

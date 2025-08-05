@@ -92,6 +92,7 @@ class VacuumStorageTestMixin(BaseDjangoTestCase):
             self.original_debusine_store_directory
         )
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.original_upload_directory
+        super().tearDown()
 
 
 class VacuumStorageCommandTransactionTests(
