@@ -132,22 +132,20 @@ class UpdateSuitesWorkflow(
         now = self._get_current_transaction_timestamp()
         for suite_name in self._find_stale_suite_names():
             suite_collection = f"{suite_name}@{CollectionCategory.SUITE}"
-            if not self.work_request.children.filter(
+            self.work_request_ensure_child(
                 task_type=TaskTypes.SERVER,
                 task_name="generatesuiteindexes",
-                task_data__suite_collection=suite_collection,
-            ).exists():
-                self.work_request.create_child(
-                    task_type=TaskTypes.SERVER,
-                    task_name="generatesuiteindexes",
-                    task_data=GenerateSuiteIndexesData(
-                        suite_collection=suite_collection, generate_at=now
-                    ),
-                    workflow_data=WorkRequestWorkflowData(
-                        display_name=f"Generate indexes for {suite_name}",
-                        step=f"generate-suite-indexes-{suite_name}",
-                    ),
-                )
+                task_data=GenerateSuiteIndexesData(
+                    suite_collection=suite_collection, generate_at=now
+                ),
+                task_data_filter=Q(
+                    task_data__suite_collection=suite_collection
+                ),
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Generate indexes for {suite_name}",
+                    step=f"generate-suite-indexes-{suite_name}",
+                ),
+            )
 
     def get_label(self) -> str:
         """Return the task label."""

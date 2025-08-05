@@ -17,6 +17,7 @@ from abc import ABCMeta, abstractmethod
 from typing import Any, TypeVar, TypedDict, cast
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -307,22 +308,36 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
     def work_request_ensure_child(
         self,
+        *,
+        task_type: TaskTypes = TaskTypes.WORKER,
         task_name: str,
         task_data: BaseTaskData,
+        task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
-        task_type: TaskTypes = TaskTypes.WORKER,
     ) -> WorkRequest:
         """
-        Create the child if one does not already exist.
+        Create a child work request if one does not already exist.
 
+        :param task_type: the task type for the child work request.
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param task_data_filter: if given, use these conditions to test
+          whether an existing work request has matching task data; by
+          default, look for work requests that exactly match the given
+          ``task_data``.
+        :param workflow_data: the workflow data for the child work request.
         :return: new or existing :py:class:`WorkRequest`.
         """
-        try:
-            return self.work_request.children.get(
-                task_name=task_name,
+        if task_data_filter is None:
+            task_data_filter = Q(
                 task_data=model_to_json_serializable_dict(
                     task_data, exclude_unset=True
-                ),
+                )
+            )
+        try:
+            return self.work_request.children.get(
+                task_data_filter,
+                task_name=task_name,
                 workflow_data_json=workflow_data.dict(exclude_unset=True),
                 task_type=task_type,
             )
