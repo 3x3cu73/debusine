@@ -498,18 +498,19 @@ class WorkerTests(TestCase):
 
         self.assertFalse(worker.is_busy())
 
-    def test_is_busy_concurrency(self) -> None:
-        """The is_busy method handles workers with concurrency > 1."""
+    def test_is_at_capacity(self) -> None:
+        """The is_at_capacity method handles workers with concurrency > 1."""
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = 3
         worker.save()
+        self.assertFalse(worker.is_at_capacity())
         for _ in range(3):
-            self.assertFalse(worker.is_busy())
+            self.assertFalse(worker.is_at_capacity())
             work_request = self.playground.create_work_request(worker=worker)
             work_request.assign_worker(worker)
-        self.assertTrue(worker.is_busy())
+        self.assertTrue(worker.is_at_capacity())
         work_request.mark_aborted()
-        self.assertFalse(worker.is_busy())
+        self.assertFalse(worker.is_at_capacity())
 
     def test_running_work_requests(self) -> None:
         """The running_work_requests return expected work requests."""

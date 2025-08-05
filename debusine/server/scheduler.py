@@ -46,7 +46,7 @@ class AssignToWorkerError(Exception):
 
 
 def _possible_to_schedule_for_worker(worker: Worker) -> bool:
-    if worker.is_busy():
+    if worker.is_at_capacity():
         # Worker already has enough work requests assigned; no scheduling
         # needed
         return False
