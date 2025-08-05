@@ -59,6 +59,8 @@ Build-Depends:
  python3-pydantic <!nodoc>,
  python3-pyftpdlib <!nocheck>,
  python3-pygments <!nodoc>,
+ python3-pytest <!nocheck>,
+ python3-pytest-xdist <!nocheck>,
  python3-requests <!nocheck>,
  python3-requests-file <!nocheck> <!nodoc>,
  python3-requests-oauthlib <!nocheck>,

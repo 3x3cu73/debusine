@@ -102,6 +102,8 @@ tests = [
   "lxml >= 4.9.23, < 6.0.0",        # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
   "pyftpdlib",                      # deb: python3-pyftpdlib
+  "pytest",                         # deb: python3-pytest
+  "pytest-xdist",                   # deb: python3-pytest-xdist
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
                                     # Packages not in pypi
                                     # deb: dpkg-dev
@@ -221,6 +223,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "pyftpdlib.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "pytest.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

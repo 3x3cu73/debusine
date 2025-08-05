@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 from unittest.mock import MagicMock
 
+import pytest
 from django.conf import settings
 from django.core.checks import Error
 from django.core.management import call_command
@@ -27,6 +28,7 @@ from debusine.project import checks
 from debusine.test.django import TestCase
 
 
+@pytest.mark.xdist_group("serial-project-checks")
 class ChecksTests(TestCase):
     """Tests for functions in checks.py."""
 
@@ -177,7 +179,7 @@ class ChecksTests(TestCase):
 
         for command in common_checks._migration_commands:
             with self.subTest(command=command):
-                sys.argv[1] = command
+                sys.argv[1:] = [command]
                 self.assertEqual(
                     checks.directories_owners_check(app_configs=None), []
                 )
@@ -364,7 +366,7 @@ class ChecksTests(TestCase):
 
         for command in common_checks._migration_commands:
             with self.subTest(command=command):
-                sys.argv[1] = command
+                sys.argv[1:] = [command]
                 self.assertEqual(
                     common_checks.all_migrations_applied(
                         "debusine-admin", app_configs=None
@@ -447,7 +449,7 @@ class ChecksTests(TestCase):
 
         for command in common_checks._migration_commands:
             with self.subTest(command=command):
-                sys.argv[1] = command
+                sys.argv[1:] = [command]
                 self.assertEqual(
                     checks.local_file_store_directories_writable(
                         app_configs=None
