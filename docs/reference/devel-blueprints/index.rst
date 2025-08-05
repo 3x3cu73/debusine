@@ -21,6 +21,5 @@ Development blueprints
     experiment-workspaces
     roles-permissions-on-groups
     page-title-refactoring
-    server-metrics
     more-flexible-workflow-templates
     sign-repository-indexes
