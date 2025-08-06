@@ -38,7 +38,7 @@ from debusine.server.workflows.models import (
     DebDiffWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
@@ -117,7 +117,7 @@ class DebDiffWorkflowTests(TestCase):
         """Create and orchestrate a DebDiffWorkflow."""
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Pipeline workflow."""
 

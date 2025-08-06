@@ -38,7 +38,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
@@ -95,7 +95,7 @@ class LintianWorkflowTests(TestCase):
         """Create and orchestrate a LintianWorkflow."""
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Lintian workflow."""
 

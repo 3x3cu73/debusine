@@ -39,7 +39,7 @@ from debusine.server.workflows.reverse_dependencies_autopkgtest import (
     _BinaryPackage,
     _SourcePackage,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
@@ -597,7 +597,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         with preserve_task_registry():
 
             class ExamplePipeline(
-                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+                SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
             ):
                 """Pipeline workflow that runs sbuild and rdep-autopkgtest."""
 

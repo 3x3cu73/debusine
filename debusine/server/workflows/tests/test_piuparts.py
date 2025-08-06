@@ -36,7 +36,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
 )
 from debusine.server.workflows.piuparts import PiupartsWorkflow
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
@@ -723,7 +723,7 @@ class PiupartsWorkflowTests(TestCase):
         with preserve_task_registry():
 
             class ExamplePipeline(
-                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+                SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
             ):
                 """
                 Pipeline workflow that provides a promise (e.g. by Sbuild).

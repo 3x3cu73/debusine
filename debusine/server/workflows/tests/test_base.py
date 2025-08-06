@@ -19,7 +19,7 @@ from debusine.server.workflows.base import (
     orchestrate_workflow,
 )
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
@@ -84,7 +84,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
+            SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 
@@ -121,7 +121,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
+            SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 
@@ -321,7 +321,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
+            SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 

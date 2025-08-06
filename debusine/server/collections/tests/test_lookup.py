@@ -39,7 +39,7 @@ from debusine.server.collections.lookup import (
     lookup_single,
     reconstruct_lookup,
 )
-from debusine.server.collections.tests.test_base import TestManager
+from debusine.server.collections.tests.test_base import DebusineTestManager
 from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.test.django import TestCase
 
@@ -1026,7 +1026,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
             return Q(data__package=value)
 
         with mock.patch.object(
-            TestManager, "do_lookup_filter", side_effect=do_lookup_filter
+            DebusineTestManager,
+            "do_lookup_filter",
+            side_effect=do_lookup_filter,
         ) as mock_do_lookup_filter:
             self.assert_lookup_equal(
                 {"collection": collection_lookup, "lookup__test": "foo"},

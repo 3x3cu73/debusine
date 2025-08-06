@@ -27,10 +27,8 @@ from debusine.tasks.executors.base import (
 from debusine.test import TestCase
 
 
-class TestInstance(InstanceInterface):
+class SampleInstance(InstanceInterface):
     """Instance used for testing."""
-
-    __test__ = False
 
     started: bool = False
 
@@ -113,7 +111,7 @@ class InstanceTests(TestCase):
     def setUp(self) -> None:
         """Configure a test instance."""
         super().setUp()
-        self.instance = TestInstance()
+        self.instance = SampleInstance()
 
     def patch_instance(self, method: str) -> Mock:
         """Mock method on self.instance."""
