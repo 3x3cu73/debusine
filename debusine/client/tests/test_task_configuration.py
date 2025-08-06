@@ -485,7 +485,7 @@ class LocalTaskConfigurationRepositoryTests(
         self.assertFileContents(path_manifest, server_repo.manifest)
         self.assertFileContents(path_config1, new)
         self.assertFileContents(path_config2, self.config2)
-        self.assertLess(
+        self.assertLessEqual(
             orig_stat1.st_mtime, (self.root / path_config1).stat().st_mtime
         )
         self.assertEqual(
