@@ -109,6 +109,7 @@ class BaseCliTests(TestCase):
             if not isinstance(logger, logging.PlaceHolder):
                 for handler in list(logger.handlers):
                     logger.removeHandler(handler)
+                    handler.close()
                 logger.propagate = True
 
     def create_cli(self, argv: list[str], create_config: bool = True) -> Cli:
