@@ -14,7 +14,6 @@ Debusine integration tests.
 Test Sbuild task.
 """
 
-import logging
 import subprocess
 import unittest
 from pathlib import Path
@@ -25,11 +24,9 @@ import yaml
 from debusine.artifacts.models import ArtifactCategory
 from debusine.tasks.models import LookupSingle
 from utils.client import Client
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskSbuildTests(
@@ -167,7 +164,3 @@ class IntegrationTaskSbuildTests(
             data["environment"] = environment
 
         return yaml.safe_dump(data)
-
-
-if __name__ == '__main__':
-    launch_tests("Task sbuild integration tests for debusine")

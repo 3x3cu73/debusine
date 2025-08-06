@@ -14,17 +14,14 @@ Debusine integration tests.
 Test Piuparts task.
 """
 
-import logging
 import subprocess
 import textwrap
 import unittest
 
 from utils.client import Client
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskPiupartsTests(
@@ -91,7 +88,3 @@ class IntegrationTaskPiupartsTests(
         self.assertTrue(
             Client.wait_for_work_request_completed(work_request_id, "success")
         )
-
-
-if __name__ == '__main__':
-    launch_tests("Task piuparts integration tests for debusine")

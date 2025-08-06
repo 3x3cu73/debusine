@@ -14,11 +14,8 @@ Debusine generic integration tests.
 Does not test any sbuild related code.
 """
 
-import argparse
-import logging
 import os
 import shutil
-import sys
 import textwrap
 import unittest
 from pathlib import Path
@@ -31,8 +28,6 @@ from utils.client import Client
 from utils.common import Configuration
 from utils.server import DebusineServer
 from utils.worker import Worker
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationGenericTests(unittest.TestCase):
@@ -244,23 +239,3 @@ class IntegrationGenericTests(unittest.TestCase):
             html.xpath("""//ul[@id='navbar-right']/li/a/text()""")[0].strip(),
             "test-user",
         )
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(
-        description='Generic integration tests for debusine (no sbuild)',
-    )
-
-    parser.add_argument(
-        '--log-level',
-        help='Minimum log level. Overrides log-level (in [General] section) '
-        'from config.ini',
-        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
-        default='INFO',
-    )
-
-    debusine_args, unittest_args = parser.parse_known_args()
-
-    logging.basicConfig(level=debusine_args.log_level)
-
-    unittest.main(argv=[sys.argv[0]] + unittest_args)

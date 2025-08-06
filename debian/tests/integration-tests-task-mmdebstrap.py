@@ -14,14 +14,11 @@ Debusine integration tests.
 Test mmdebstrap related code.
 """
 
-import logging
 import unittest
 
-from utils.common import Configuration, launch_tests
+from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskMmDebstrapTests(
@@ -56,7 +53,3 @@ class IntegrationTaskMmDebstrapTests(
         """Create a workflow to run mmdebstrap."""
         # This asserts that the workflow succeeds.
         self.create_system_images_mmdebstrap(["bookworm", "trixie"])
-
-
-if __name__ == '__main__':
-    launch_tests("Task mmdebstrap integration tests for debusine")
