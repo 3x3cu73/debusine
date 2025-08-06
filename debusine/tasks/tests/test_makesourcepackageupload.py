@@ -45,12 +45,14 @@ class MakeSourcePackageUploadTests(
     }
 
     def setUp(self) -> None:
+        super().setUp()
         self.configure_task()
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

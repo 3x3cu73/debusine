@@ -882,6 +882,8 @@ class UploadFileViewTests(TestCase):
 
     def setUp(self) -> None:
         """Set up objects for the tests."""
+        super().setUp()
+
         self.token: Token | None = self.playground.create_worker_token()
         self.path_in_artifact = "README"
         self.file_size = 100
@@ -908,6 +910,8 @@ class UploadFileViewTests(TestCase):
 
         with self.captureOnCommitCallbacks(execute=True):
             file_upload.delete()
+
+        super().tearDown()
 
     @staticmethod
     def hash_data(data: bytes) -> str:

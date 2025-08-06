@@ -77,6 +77,8 @@ class BaseCliTests(TestCase):
 
     def setUp(self) -> None:
         """Configure test object."""
+        super().setUp()
+
         debian_server = {
             'api-url': 'https://debusine.debian.org/api',
             'scope': 'debian',
@@ -111,6 +113,8 @@ class BaseCliTests(TestCase):
                     logger.removeHandler(handler)
                     handler.close()
                 logger.propagate = True
+
+        super().tearDown()
 
     def create_cli(self, argv: list[str], create_config: bool = True) -> Cli:
         """

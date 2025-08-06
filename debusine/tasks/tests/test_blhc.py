@@ -38,12 +38,14 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     }
 
     def setUp(self) -> None:
+        super().setUp()
         self.task = Blhc(self.SAMPLE_TASK_DATA)
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_configure_fails_with_missing_required_data(
         self,

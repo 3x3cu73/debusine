@@ -56,6 +56,7 @@ class BaseSigningTaskTests(TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
+        super().setUp()
         self.task = SampleBaseSigningTask({})
         self.task2 = SampleBaseSigningTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.SIGNING}

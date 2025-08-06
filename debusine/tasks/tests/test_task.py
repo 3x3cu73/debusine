@@ -182,6 +182,7 @@ class BaseTaskTests(TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
+        super().setUp()
         self.task = SampleBaseTask1({})
         self.task2 = SampleBaseTask2({"foo": "bar"})
 
@@ -189,6 +190,7 @@ class BaseTaskTests(TestCase):
         """Delete directory to avoid ResourceWarning."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_task_initialize_member_variables(self) -> None:
         """Member variables expected used in other methods are initialized."""
@@ -767,6 +769,7 @@ class BaseExternalTaskTests(TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
+        super().setUp()
         self.task = SampleBaseExternalTask1({})
         self.task2 = SampleBaseExternalTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
@@ -775,6 +778,7 @@ class BaseExternalTaskTests(TestCase):
         """Delete temporary directory, if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
@@ -1435,6 +1439,7 @@ class RunCommandTaskTests(
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.temp_directory = self.create_temporary_directory()
         self.task = RunCommandTaskForTesting()
 
@@ -1442,6 +1447,7 @@ class RunCommandTaskTests(
         """Delete temporary directory, if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root return False."""
@@ -1982,12 +1988,14 @@ class BaseTaskWithExecutorTests(TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
+        super().setUp()
         self.task = SampleBaseTaskWithExecutor1({})
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def patch_executor(
         self, backend: BackendType, image_category: ExecutorImageCategory

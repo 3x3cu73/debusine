@@ -102,6 +102,7 @@ class WorkRequestResultTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.template = get_template("web/_work_request-result.html")
 
     def test_work_request_results(self) -> None:
@@ -125,6 +126,7 @@ class WorkRequestResultSmallTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.template = get_template("web/_work_request-result-small.html")
 
     def test_work_request_result_small(self) -> None:
@@ -157,6 +159,7 @@ class WorkRequestStatusTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.template = get_template("web/_work_request-status.html")
 
     def test_work_request_status(self) -> None:
@@ -180,6 +183,7 @@ class BadgeCountTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.template = get_template("web/_badge-count.html")
 
     def test_count_is_zero(self) -> None:
@@ -211,6 +215,7 @@ class DictToHtmlTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.template = get_template("web/_dict_to_ul.html")
 
     def test_recursive_dict_and_list(self) -> None:

@@ -73,7 +73,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         If the worker is moved to a separate source package, this will
         need to be updated.
         """
+        super().setUp()
         self.configure_task(self.configuration("amd64", ["any"]))
+        self.addCleanup(self._cleanup_debug_log_files_directory)
 
     def configure_task(
         self,
@@ -98,10 +100,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Delete self.task._debug_log_files_directory."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
-
-    def tearDown(self) -> None:
-        """Cleanup at the end of a task."""
-        self._cleanup_debug_log_files_directory()
 
     def mock_cmdline(self, cmdline: list[str]) -> None:
         """Patch self.task to return cmdline."""

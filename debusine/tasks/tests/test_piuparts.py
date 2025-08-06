@@ -77,6 +77,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     )
 
     def setUp(self) -> None:
+        super().setUp()
         self.task = Piuparts(self.SAMPLE_TASK_DATA)
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=1, input_binary_artifacts_ids=[421], base_tgz_id=44
@@ -86,6 +87,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_configure_fails_with_missing_required_data(
         self,

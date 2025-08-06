@@ -45,12 +45,14 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
     SAMPLE_TASK_DATA = {"input": {"uploads": [421, 666]}}
 
     def setUp(self) -> None:
+        super().setUp()
         self.configure_task()
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     @staticmethod
     def _make_files_field(paths: Iterable[Path]) -> list[dict[str, str]]:

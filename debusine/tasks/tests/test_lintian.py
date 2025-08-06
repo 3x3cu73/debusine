@@ -71,6 +71,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def setUp(self) -> None:
         """Initialize test objects."""
+        super().setUp()
         self.task = Lintian(self.SAMPLE_TASK_DATA)
 
         # Different tests might try to get the lintian version when
@@ -84,6 +85,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Delete objects."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def assert_parse_output(
         self, output: str, expected: list[dict[str, str]]
