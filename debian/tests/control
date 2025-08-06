@@ -28,6 +28,8 @@ Depends:
  python3-lxml,
  python3-paramiko,
  python3-pyftpdlib,
+ python3-pytest,
+ python3-pytest-xdist,
  python3-responses,
  redis-server,
 Restrictions: allow-stderr, needs-root
@@ -40,6 +42,8 @@ Depends:
  postgresql,
  python3-cryptography,
  python3-lxml,
+ python3-pytest,
+ python3-pytest-xdist,
  python3-responses,
 Restrictions: allow-stderr, needs-root
 

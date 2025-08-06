@@ -109,6 +109,7 @@ repos:
           - pydantic
           - pyftpdlib
           - PyNaCl
+          - pytest
           - python-dateutil
           - python_debian
           - python-magic
