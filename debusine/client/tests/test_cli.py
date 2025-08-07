@@ -2587,6 +2587,18 @@ class CliProvideSignatureTests(BaseCliTests):
             local_file="nonexistent.changes",
         )
 
+    def test_wrong_local_changes(self) -> None:
+        """provide-signature raises an error for the wrong --local-file."""
+        directory = self.create_temporary_directory()
+        (local_file := directory / "different.changes").write_text("")
+        self.verify_provide_signature_error_scenario(
+            (
+                r"^'[^']+\/different\.changes' is not part of artifact \d+\. "
+                r"Expecting 'foo_1.0_source\.changes'$"
+            ),
+            local_file=str(local_file),
+        )
+
     def test_missing_local_dsc(self) -> None:
         """provide-signature raises an error for missing indirect local-file."""
         self.verify_provide_signature_error_scenario(

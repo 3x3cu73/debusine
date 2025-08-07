@@ -869,6 +869,19 @@ class Cli:
                 work_request.dynamic_task_data["unsigned_id"]
             )
 
+        if local_file:
+            expected_changes = [
+                file
+                for file in unsigned.files.keys()
+                if file.endswith(".changes")
+            ][0]
+            if local_file.name not in unsigned.files:
+                self._fail(
+                    f"{str(local_file)!r} is not part of artifact "
+                    f"{work_request.dynamic_task_data['unsigned_id']}. "
+                    f"Expecting {expected_changes!r}"
+                )
+
         with tempfile.TemporaryDirectory(
             prefix="debusine-debsign-"
         ) as tmp_name:
