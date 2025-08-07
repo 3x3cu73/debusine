@@ -89,17 +89,21 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
     def test_defaults(self) -> None:
         """Check default playground configuration."""
-        playground = Playground()
-        user = playground.get_default_user()
-        self.assertEqual(user.username, "playground")
+        with Playground() as playground:
+            user = playground.get_default_user()
+            self.assertEqual(user.username, "playground")
 
-        file_store = playground.get_default_file_store()
-        self.assertEqual(file_store.name, DEFAULT_FILE_STORE_NAME)
-        self.assertEqual(file_store.backend, FileStore.BackendChoices.MEMORY)
+            file_store = playground.get_default_file_store()
+            self.assertEqual(file_store.name, DEFAULT_FILE_STORE_NAME)
+            self.assertEqual(
+                file_store.backend, FileStore.BackendChoices.MEMORY
+            )
 
-        workspace = playground.get_default_workspace()
-        self.assertEqual(workspace.scope.file_stores.get(), file_store)
-        self.assertEqual(workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE)
+            workspace = playground.get_default_workspace()
+            self.assertEqual(workspace.scope.file_stores.get(), file_store)
+            self.assertEqual(
+                workspace.name, settings.DEBUSINE_DEFAULT_WORKSPACE
+            )
 
     def test_user_password(self) -> None:
         """Check that the default user password is set when requested."""
