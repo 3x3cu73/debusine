@@ -2594,7 +2594,7 @@ class CliProvideSignatureTests(BaseCliTests):
     def test_size_mismatch(self) -> None:
         """provide-signature verifies the size of local files."""
         self.verify_provide_signature_error_scenario(
-            r'^"[^"]+/foo_1\.0\.dsc" size mismatch \(expected 999 bytes\)$',
+            r"^'[^']+/foo_1\.0\.dsc' size mismatch \(expected 999 bytes\)$",
             expect_size={"foo_1.0.dsc": 999},
         )
 
@@ -2602,8 +2602,8 @@ class CliProvideSignatureTests(BaseCliTests):
         """provide-signature verifies the hashes of local files."""
         self.verify_provide_signature_error_scenario(
             (
-                r'^"[^"]+/foo_1\.0\.dsc" hash mismatch '
-                r'\(expected sha256 = abc123\)$'
+                r"^'[^']+/foo_1\.0\.dsc' hash mismatch "
+                r"\(expected sha256 = abc123\)$"
             ),
             expect_sha256={"foo_1.0.dsc": "abc123"},
         )

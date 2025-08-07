@@ -830,14 +830,15 @@ class Cli:
         hashes = copy_file(src, dest, artifact_file.checksums.keys())
         if hashes["size"] != artifact_file.size:
             self._fail(
-                f'"{src}" size mismatch (expected {artifact_file.size} bytes)'
+                f"{str(src)!r} size mismatch (expected {artifact_file.size} "
+                f"bytes)"
             )
 
         for hash_name, expected_value in artifact_file.checksums.items():
             if hashes[hash_name] != expected_value:
                 self._fail(
-                    f'"{src}" hash mismatch (expected {hash_name} '
-                    f'= {expected_value})'
+                    f"{str(src)!r} hash mismatch (expected {hash_name} "
+                    f"= {expected_value})"
                 )
 
     def _provide_signature_debsign(
