@@ -103,6 +103,11 @@ tests = [
   "paramiko",                       # deb: python3-paramiko
   "pyftpdlib",                      # deb: python3-pyftpdlib
   "pytest",                         # deb: python3-pytest
+  "pytest-asyncio",                 # deb: python3-pytest-asyncio
+  "pytest-cov",                     # deb: python3-pytest-cov
+  "pytest-django",                  # deb: python3-pytest-django
+  # https://github.com/pytest-dev/pytest-subtests/issues/202
+  "pytest-subtests < 0.14.2",       # deb: python3-pytest-subtests
   "pytest-xdist",                   # deb: python3-pytest-xdist
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
                                     # Packages not in pypi
@@ -137,6 +142,24 @@ debusine-worker = "debusine.worker.__main__:entry_point"
 # Django-based entry points.  These are sensitive to sys.argv[0].
 debusine-admin = "debusine.__main__:main"
 debusine-signing = "debusine.__main__:main"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "debusine.project.settings"
+addopts = "-n auto --dist=loadgroup"
+asyncio_mode = "strict"
+filterwarnings = [
+    # Ignore warnings in our dependencies that we can't do anything about.
+    "ignore:The asyncore module is deprecated and will be removed:DeprecationWarning:asynchat",
+    "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:celery.utils.imports",
+    "ignore:the imp module is deprecated in favour of importlib and slated for removal:DeprecationWarning:invoke.loader",
+    "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:kombu.utils.compat",
+    "ignore:'crypt' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
+    "ignore:'spwd' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
+    "ignore:The asynchat module is deprecated and will be removed:DeprecationWarning:pyftpdlib.handlers",
+    "ignore:'cgi' is deprecated and slated for removal:DeprecationWarning:twisted.web.http",
+    "ignore:The --rsyncdir command line argument and rsyncdirs config variable are deprecated:DeprecationWarning:xdist.plugin",
+]
+python_files = ["test_*.py"]
 
 [tool.mypy]
 mypy_path = ["debian/tests"]
