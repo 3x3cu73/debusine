@@ -826,7 +826,8 @@ class Cli:
         self, src: Path, dest: Path, artifact_file: FileResponse
     ) -> None:
         """Copy src to dest and verify that its hash matches artifact_file."""
-        assert src.exists()
+        if not src.exists():
+            self._fail(f"{str(src)!r} does not exist.")
         hashes = copy_file(src, dest, artifact_file.checksums.keys())
         if hashes["size"] != artifact_file.size:
             self._fail(

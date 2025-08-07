@@ -2515,6 +2515,7 @@ class CliProvideSignatureTests(BaseCliTests):
         local_file: str | None = None,
         expect_size: dict[str, int] | None = None,
         expect_sha256: dict[str, str] | None = None,
+        delete_dsc: bool = False,
     ) -> None:
         """Test a provide-signature failure scenario with local_file."""
         if expect_size is None:
@@ -2553,6 +2554,8 @@ class CliProvideSignatureTests(BaseCliTests):
                 for path in (tar, dsc, buildinfo, changes)
             },
         )
+        if delete_dsc:
+            dsc.unlink()
         if local_file is None:
             local_file = str(changes)
         args = ["provide-signature", "1", "--local-file", local_file]
@@ -2582,6 +2585,13 @@ class CliProvideSignatureTests(BaseCliTests):
         self.verify_provide_signature_error_scenario(
             r"^--local-file 'nonexistent\.changes' does not exist\.$",
             local_file="nonexistent.changes",
+        )
+
+    def test_missing_local_dsc(self) -> None:
+        """provide-signature raises an error for missing indirect local-file."""
+        self.verify_provide_signature_error_scenario(
+            r"^'[^']+\/foo_1.0\.dsc' does not exist\.$",
+            delete_dsc=True,
         )
 
     def test_local_dsc(self) -> None:
