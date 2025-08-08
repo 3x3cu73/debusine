@@ -775,6 +775,8 @@ class Workspace(models.Model):
         """
         from debusine.db.models import Collection
 
+        visible = With(Workspace.objects.can_display(user), name="visible")
+
         def chain_cte(cte: With) -> QuerySet[Any]:
             """
             Follow a workspace's inheritance chain.
@@ -788,8 +790,9 @@ class Workspace(models.Model):
             path_field: ArrayField[int, int] = ArrayField(
                 BigIntegerField(), name="path"
             )
-            return (
-                Workspace.objects.filter(id=self.id)
+            recursive = (
+                visible.join(Workspace, id=visible.col.id)
+                .filter(id=self.id)
                 .values(
                     chain_child=F("id"),
                     chain_parent=F("id"),
@@ -801,7 +804,10 @@ class Workspace(models.Model):
                     ),
                 )
                 .union(
-                    cte.join(WorkspaceChain, child=cte.col.chain_parent)
+                    visible.join(
+                        cte.join(WorkspaceChain, child=cte.col.chain_parent),
+                        parent_id=visible.col.id,
+                    )
                     # Break inheritance loops.
                     .annotate(
                         is_cycle=RawSQL(
@@ -829,22 +835,21 @@ class Workspace(models.Model):
                     all=True,
                 )
             )
+            assert isinstance(recursive, QuerySet)
+            return recursive
 
-        cte = With.recursive(chain_cte, name="chain")
+        chain = With.recursive(chain_cte, name="chain")
         collection = (
-            cte.join(
+            chain.join(
                 CTEQuerySet(Collection, using=Collection.objects._db),
-                workspace=cte.col.chain_parent,
+                workspace=chain.col.chain_parent,
             )
-            .with_cte(cte)
-            .filter(
-                workspace__in=Workspace.objects.can_display(user),
-                category=category,
-                name=name,
-            )
+            .with_cte(visible)
+            .with_cte(chain)
+            .filter(category=category, name=name)
             # Select the first matching collection in depth-first search
             # order.  This raises Collection.DoesNotExist if there is none.
-            .earliest(cte.col.path_order)
+            .earliest(chain.col.path_order)
         )
         assert isinstance(collection, Collection)
         return collection
