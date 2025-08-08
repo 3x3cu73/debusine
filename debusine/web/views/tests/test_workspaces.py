@@ -77,14 +77,13 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             details, "//tr[@id='workspace-details-default-expiration']"
         )
 
-    def test_detail_permissions(self) -> None:
-        """Test permissions."""
+    def test_permissions(self) -> None:
         self.assertSetsCurrentWorkspace(
             self.workspace_public,
             self.workspace_public.get_absolute_url(),
         )
 
-    def test_detail_no_expiration(self) -> None:
+    def test_no_expiration(self) -> None:
         """No expiration is shown on non-expiring workspaces."""
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.workspace_public.get_absolute_url())
@@ -98,7 +97,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(tr.th, "Expires")
         self.assertTextContentEqual(tr.td, "Never")
 
-    def test_detail_expiration(self) -> None:
+    def test_expiration(self) -> None:
         """Expiration is shown on expiring workspaces."""
         self.workspace_public.expiration_delay = timedelta(days=7)
         self.workspace_public.save()
@@ -138,23 +137,26 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(tr.th, "Inherits from")
         self.assertTextContentEqual(tr.td, str(self.workspace_public))
 
-    def test_detail_can_create_artifact(self) -> None:
+    def test_can_create_artifacts(self) -> None:
         """User is logged in and can create artifacts."""
         self.client.force_login(self.scenario.user)
         with (
             override_permission(Workspace, "can_create_artifacts", AllowAll),
+            override_permission(Workspace, "can_configure", DenyAll),
             override_permission(Workspace, "can_create_work_requests", DenyAll),
         ):
             response = self.client.get(self.workspace_public.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertHasElement(tree, "//a[@id='nav-create-artifact']")
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
+        self.assertFalse(tree.xpath("//tr[@id='workspace-details-configure']"))
 
-    def test_detail_can_create_work_request(self) -> None:
+    def test_can_create_work_request(self) -> None:
         """User is logged in and can create work_request."""
         self.client.force_login(self.scenario.user)
         with (
             override_permission(Workspace, "can_create_artifacts", DenyAll),
+            override_permission(Workspace, "can_configure", DenyAll),
             override_permission(
                 Workspace, "can_create_work_requests", AllowAll
             ),
@@ -163,8 +165,23 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertHasElement(tree, "//a[@id='nav-create-work-request']")
+        self.assertFalse(tree.xpath("//tr[@id='workspace-details-configure']"))
 
-    def test_detail_private(self) -> None:
+    def test_can_configure(self) -> None:
+        """User is logged in and can create work_request."""
+        self.client.force_login(self.scenario.user)
+        with (
+            override_permission(Workspace, "can_create_artifacts", DenyAll),
+            override_permission(Workspace, "can_configure", AllowAll),
+            override_permission(Workspace, "can_create_work_requests", DenyAll),
+        ):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
+        self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
+        self.assertHasElement(tree, "//tr[@id='workspace-details-configure']")
+
+    def test_private(self) -> None:
         """Unauthenticated detail view cannot access private workspaces."""
         response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
@@ -190,7 +207,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertResponseHTML(response)
 
-    def test_detail_workflowtemplate_list_empty(self) -> None:
+    def test_workflowtemplate_list_empty(self) -> None:
         """Test showing a workspace with no workflow templates."""
         response = self.client.get(self.workspace_public.get_absolute_url())
         tree = self.assertResponseHTML(response)
@@ -199,7 +216,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             div, "No workflow templates configured for this workspace."
         )
 
-    def test_detail_workflowtemplate(self) -> None:
+    def test_workflowtemplate(self) -> None:
         """Test showing a workspace with one workflow templates."""
         template = self.playground.create_workflow_template(
             name="noop-template",
@@ -257,7 +274,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             "reference/workflows/specs/noop.html",
         )
 
-    def test_detail_workflowtemplate_links(self) -> None:
+    def test_workflowtemplate_links(self) -> None:
         """Test links to workflow tables."""
         workflow_list_base_url = reverse(
             "workspaces:workflows:list",

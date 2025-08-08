@@ -37,7 +37,7 @@
                     </td>
                 </tr>
             {% endif %}
-            {% if workspace|has_perm:"can_create_artifacts" %}
+            {% if workspace|has_perm:"can_configure" %}
                 <tr id="workspace-details-configure">
                     <td colspan="2">
                         <a class="btn btn-primary"
