@@ -166,10 +166,10 @@ def list_configuration(
     if (entry := lookup_config_by_name(config_collection, name)) is None:
         return
 
+    yield entry
+
     # Look up referenced templates
     yield from lookup_templates(config_collection, entry)
-
-    yield entry
 
 
 def build_configuration(
