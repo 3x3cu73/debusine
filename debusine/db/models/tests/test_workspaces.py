@@ -1647,6 +1647,137 @@ class WorkspaceTests(TestCase):
         )
         self.assertEqual(a.expire_at, expiration_time)
 
+    def test_list_accessible_collections_empty(self) -> None:
+        workspace = self.playground.create_workspace(name="test", public=True)
+        self.assertEqual(
+            list(
+                workspace.list_accessible_collections(
+                    AnonymousUser(), CollectionCategory.TASK_CONFIGURATION
+                )
+            ),
+            [],
+        )
+
+    def test_list_accessible_collections(self) -> None:
+        base = self.playground.create_workspace(name="base", public=True)
+        priv = self.playground.create_workspace(name="priv")
+        pub1 = self.playground.create_workspace(name="pub1", public=True)
+        pub2 = self.playground.create_workspace(name="pub2", public=True)
+
+        base.set_inheritance([priv, pub2, pub1])
+        priv.set_inheritance([pub1])
+
+        self.playground.create_group_role(
+            priv, Workspace.Roles.OWNER, [self.scenario.user]
+        )
+
+        collections: dict[str, Collection] = {}
+        for workspace in base, priv, pub1, pub2:
+            name_common = "config"
+            name_only = f"{workspace.name}_only"
+            collections[workspace.name] = self.playground.create_collection(
+                name_common,
+                CollectionCategory.TASK_CONFIGURATION,
+                workspace=workspace,
+            )
+            collections[name_only] = self.playground.create_collection(
+                f"{name_common}_{name_only}",
+                CollectionCategory.TASK_CONFIGURATION,
+                workspace=workspace,
+            )
+
+        _reverse = {v: k for k, v in collections.items()}
+
+        for user, workspace, expected in (
+            (
+                None,
+                base,
+                ["base", "base_only", "pub2", "pub2_only", "pub1", "pub1_only"],
+            ),
+            (
+                self.scenario.user,
+                base,
+                [
+                    "base",
+                    "base_only",
+                    "priv",
+                    "priv_only",
+                    "pub1",
+                    "pub1_only",
+                    "pub2",
+                    "pub2_only",
+                ],
+            ),
+            (
+                None,
+                priv,
+                [],
+            ),
+            (
+                self.scenario.user,
+                priv,
+                ["priv", "priv_only", "pub1", "pub1_only"],
+            ),
+            (
+                self.scenario.user,
+                base,
+                [
+                    "base",
+                    "base_only",
+                    "priv",
+                    "priv_only",
+                    "pub1",
+                    "pub1_only",
+                    "pub2",
+                    "pub2_only",
+                ],
+            ),
+        ):
+            with self.subTest(user=user, workspace=workspace):
+                result = list(
+                    workspace.list_accessible_collections(
+                        user or AnonymousUser(),
+                        CollectionCategory.TASK_CONFIGURATION,
+                    )
+                )
+                actual = [_reverse[c] for c in result]
+                self.assertEqual(actual, expected)
+
+    def test_list_accessible_collections_chain_loop(self) -> None:
+        base = self.playground.create_workspace(name="base", public=True)
+        pub = self.playground.create_workspace(name="pub", public=True)
+
+        base.set_inheritance([pub])
+        pub.set_inheritance([base])
+
+        cbase = self.playground.create_collection(
+            "base",
+            CollectionCategory.TASK_CONFIGURATION,
+            workspace=base,
+        )
+        cpub = self.playground.create_collection(
+            "pub",
+            CollectionCategory.TASK_CONFIGURATION,
+            workspace=pub,
+        )
+
+        self.assertEqual(
+            list(
+                base.list_accessible_collections(
+                    AnonymousUser(), CollectionCategory.TASK_CONFIGURATION
+                )
+            ),
+            [cbase, cpub],
+        )
+        self.assertEqual(
+            list(
+                pub.list_accessible_collections(
+                    AnonymousUser(), CollectionCategory.TASK_CONFIGURATION
+                )
+            ),
+            [cpub, cbase],
+        )
+
 
 class WorkspaceRoleTests(TestCase):
     """Tests for the WorkspaceRole class."""
