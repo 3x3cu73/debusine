@@ -2,6 +2,10 @@ Tests: unit-tests-tasks
 Depends:
  python3-debusine,
  python3-lxml,
+ python3-pytest,
+ python3-pytest-asyncio,
+ python3-pytest-subtests,
+ python3-pytest-xdist,
  python3-responses,
 Restrictions: allow-stderr
 
@@ -10,6 +14,10 @@ Depends:
  debusine-client,
  dput-ng,
  python3-lxml,
+ python3-pytest,
+ python3-pytest-asyncio,
+ python3-pytest-subtests,
+ python3-pytest-xdist,
  python3-responses,
 Restrictions: allow-stderr
 
@@ -17,6 +25,10 @@ Tests: unit-tests-worker
 Depends:
  debusine-worker,
  python3-lxml,
+ python3-pytest,
+ python3-pytest-asyncio,
+ python3-pytest-subtests,
+ python3-pytest-xdist,
  python3-responses,
 Restrictions: allow-stderr
 
@@ -29,6 +41,9 @@ Depends:
  python3-paramiko,
  python3-pyftpdlib,
  python3-pytest,
+ python3-pytest-asyncio,
+ python3-pytest-django,
+ python3-pytest-subtests,
  python3-pytest-xdist,
  python3-responses,
  redis-server,
@@ -43,6 +58,9 @@ Depends:
  python3-cryptography,
  python3-lxml,
  python3-pytest,
+ python3-pytest-asyncio,
+ python3-pytest-django,
+ python3-pytest-subtests,
  python3-pytest-xdist,
  python3-responses,
 Restrictions: allow-stderr, needs-root
