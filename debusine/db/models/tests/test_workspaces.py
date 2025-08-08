@@ -1176,6 +1176,30 @@ class WorkspaceTests(TestCase):
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=user)
         self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
+    def test_skipping_chains_of_inaccessible_parents(self) -> None:
+        user = self.scenario.user
+        wpub1 = self.playground.create_workspace(name="public1", public=True)
+        cpub1 = self.playground.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpub1
+        )
+        wpub2 = self.playground.create_workspace(name="public2", public=True)
+        cpub2 = self.playground.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpub2
+        )
+        wpriv = self.playground.create_workspace(name="private", public=False)
+        wstart = self.playground.create_workspace(name="start", public=True)
+
+        wpriv.set_inheritance([wpub1])
+        wstart.set_inheritance([wpriv, wpub2])
+
+        self.playground.create_group_role(
+            wpriv, Workspace.Roles.OWNER, users=[user]
+        )
+
+        # Lookups in the workspace itself do check restrictions
+        self.assertGetCollectionEqual(wstart, "test", cpub2, user=None)
+        self.assertGetCollectionEqual(wstart, "test", cpub1, user=user)
+
     def test_get_group_roles_not_authenticated(self) -> None:
         """Test Workspace.get_group_roles when not authenticated."""
         user = AnonymousUser()

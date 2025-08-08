@@ -244,6 +244,11 @@ class Collection(models.Model):
         # Stringify using a valid lookup syntax
         return f"{self.name}@{self.category}"
 
+    def __repr__(self) -> str:
+        """Return id, name, category."""
+        # Stringify using a valid lookup syntax
+        return f"<Collection: {self.name}@{self.category} ({self.pk})>"
+
 
 class CollectionItemQuerySet(QuerySet["CollectionItem"]):
     """Custom QuerySet for CollectionItem."""
