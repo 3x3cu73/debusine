@@ -1,0 +1,42 @@
+{% extends base_template %}
+{% load debusine %}
+{% block content %}
+    <h1>{{ title }}</h1>
+    <div class="container">
+        <div class="row">
+            <div class="col-6">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.management_form }}
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Parent workspace</th>
+                                <td>Order</td>
+                                <td>Delete</td>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in form %}
+                                <tr>
+                                    <td>
+                                        {{ f.parent }}
+                                        {% if f.parent.errors %}
+                                            <ul class="form-text list-unstyled">
+                                                {% for error in f.parent.errors %}<li class="text-danger">{{ error }}</li>{% endfor %}
+                                            </ul>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ f.ORDER }}</td>
+                                    <td>{{ f.DELETE }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <input class="btn btn-primary btn-sm" type="submit" value="Save">
+                    <a class="btn btn-secondary btn-sm" href="{{ object.get_absolute_url }}">Done</a>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

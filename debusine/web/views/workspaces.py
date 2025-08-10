@@ -12,7 +12,9 @@
 import itertools
 from typing import Any, cast
 
+from django.contrib import messages
 from django.db.models import Count, QuerySet
+from django.http import HttpRequest, HttpResponse
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -26,12 +28,20 @@ from debusine.server.collections.debusine_task_configuration import (
     build_configuration,
     list_configuration,
 )
-from debusine.web.forms import TaskConfigurationInspectorForm, WorkspaceForm
+from debusine.web.forms import (
+    BaseFormSetBase,
+    TaskConfigurationInspectorForm,
+    WorkspaceForm,
+    WorkspaceInheritanceForm,
+    WorkspaceInheritanceFormSet,
+)
 from debusine.web.views.base import (
     DetailViewBase,
+    FormViewBase,
     UpdateViewBase,
     WorkspaceView,
 )
+from debusine.web.views.ui.workspace import WorkspaceUIHelper
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
@@ -208,3 +218,97 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
 
         ctx["collection"] = collection
         return ctx
+
+
+# This has a couple of type ignore annotations, as Django typing doesn't seem
+# to allow a FormView to use a FormSet instead of a Form, although Django
+# supports it.
+class WorkspaceUpdateInheritanceView(
+    WorkspaceView,
+    # Work around error: Type argument "BaseFormSet[WorkspaceInheritanceForm]"
+    # of "FormView" must be a subtype of "BaseForm"  [type-var]
+    FormViewBase[
+        BaseFormSetBase[WorkspaceInheritanceForm],  # type: ignore[type-var]
+    ],
+    DetailViewBase[Workspace],
+):
+    """Configure a workspace."""
+
+    template_name = "web/workspace-inheritance.html"
+
+    @property
+    def helper(self) -> WorkspaceUIHelper:
+        """Return the UI helper for the current workspace."""
+        return WorkspaceUIHelper.get(self.request, self.object)
+
+    def get_form_class(self) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
+        """Build the form class to use."""
+        return WorkspaceInheritanceFormSet.formset_factory(self.helper)
+
+    # Work around error: Return type "list[dict[str, int]]" of "get_initial"
+    # incompatible with return type "dict[str, Any]" in supertype "FormMixin"
+    # [override]
+    def get_initial(self) -> list[dict[str, int]]:  # type: ignore[override]
+        """Build initial values for the form."""
+        parents = self.object.chain_parents.order_by("order").values_list(
+            "parent__pk", flat=True
+        )
+        return [{"parent": p} for p in parents]
+
+    def init_view(self) -> None:
+        """Set the current workspace."""
+        super().init_view()
+        # Enforced by WorkspaceView.init()
+        assert context.workspace is not None
+        self.enforce(context.workspace.can_configure)
+
+    def get_object(
+        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+    ) -> Workspace:
+        """Return the workspace object to show."""
+        # Enforced by WorkspaceView.init()
+        assert context.workspace is not None
+        return context.workspace
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Configure inheritance of workspace {self.object.name}"
+
+    def post(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        self.object = self.get_object()
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(
+        self, form: BaseFormSetBase[WorkspaceInheritanceForm]
+    ) -> HttpResponse:
+        """Validate the submitted chain."""
+        # Keep only valid and non-deleted entries.
+        # We already know that cleaned_data["parent"] contains a valid
+        # candidate ID as it is enforced by the choice field
+        parent_ids: list[int] = [
+            int(f.cleaned_data["parent"]) for f in form.ordered_forms
+        ]
+
+        # Map the IDs to workspaces
+        workspace_map = {
+            w.pk: w for w in Workspace.objects.filter(pk__in=parent_ids)
+        }
+
+        # Update the inheritance chain
+        try:
+            self.object.set_inheritance([workspace_map[p] for p in parent_ids])
+        except ValueError as e:
+            messages.add_message(self.request, messages.ERROR, str(e))
+        else:
+            messages.add_message(
+                self.request, messages.SUCCESS, "Inheritance chain saved"
+            )
+        return super().form_valid(form)
+
+    def get_success_url(self) -> str:
+        """Redirect to work_requests:detail for the created WorkRequest."""
+        assert self.object is not None
+        return self.object.get_absolute_url_configure_inheritance()

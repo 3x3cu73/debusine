@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory
 from django.utils.datastructures import MultiValueDict
 
 try:
@@ -48,6 +49,7 @@ from debusine.tasks import BaseTask
 from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
+    BaseFormSetBase,
     BootstrapMixin,
     DaysField,
     GroupAddUserForm,
@@ -57,7 +59,10 @@ from debusine.web.forms import (
     WorkflowFilterForm,
     WorkspaceChoiceField,
     WorkspaceForm,
+    WorkspaceInheritanceForm,
+    WorkspaceInheritanceFormSet,
 )
+from debusine.web.views.ui.workspace import WorkspaceUIHelper
 
 
 class BootstrapMixinForm(BootstrapMixin, forms.Form):
@@ -927,6 +932,82 @@ class WorkspaceFormTests(TestCase):
         self.assertFalse(ws.public)
         self.assertEqual(ws.expiration_delay, timedelta(days=7))
         self.assertEqual(ws.default_expiration_delay, timedelta(days=14))
+
+
+class WorkspaceInheritanceFormTests(TestCase):
+    """Tests for :py:class:`WorkspaceInheritanceForm`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def setUp(self) -> None:
+        """Set up a current request for tests."""
+        super().setUp()
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def get_helper(self, workspace: Workspace) -> WorkspaceUIHelper:
+        """Get the UI helper for a workspace."""
+        return WorkspaceUIHelper.get(self.request, workspace)
+
+    def get_form(
+        self, workspace: Workspace, **kwargs: Any
+    ) -> WorkspaceInheritanceForm:
+        """Instantiate a form from a workspace and form args."""
+        return WorkspaceInheritanceForm(
+            workspace_ui=self.get_helper(workspace), **kwargs
+        )
+
+    def test_choices(self) -> None:
+        """``parent`` is a choice field with the expected workspaces."""
+        ws1 = self.playground.create_workspace(name="ws1")
+        ws2 = self.playground.create_workspace(name="ws2")
+        self.get_helper(self.scenario.workspace).candidate_parents = [ws1, ws2]
+        form = self.get_form(self.scenario.workspace)
+        self.assertEqual(
+            list(form.fields["parent"].widget.choices),
+            [
+                (None, "None"),
+                (ws1.id, str(ws1)),
+                (ws2.id, str(ws2)),
+            ],
+        )
+
+
+class WorkspaceInheritanceFormSetTests(TestCase):
+    """Tests for :py:class:`WorkspaceInheritanceFormSet`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def setUp(self) -> None:
+        """Set up a current request for tests."""
+        super().setUp()
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def get_helper(self, workspace: Workspace) -> WorkspaceUIHelper:
+        """Get the UI helper for a workspace."""
+        return WorkspaceUIHelper.get(self.request, workspace)
+
+    def get_formset_factory(
+        self, workspace: Workspace, **kwargs: Any
+    ) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
+        """Instantiate a form from a workspace and form args."""
+        return WorkspaceInheritanceFormSet.formset_factory(
+            workspace_ui=self.get_helper(workspace), **kwargs
+        )
+
+    def test_formset_factory(self) -> None:
+        formset_class = self.get_formset_factory(self.scenario.workspace)
+        formset = formset_class()
+        self.assertEqual(formset.initial_form_count(), 0)
+        self.assertEqual(formset.total_form_count(), 1)
+        self.assertTrue(formset.can_order)
+        self.assertTrue(formset.can_delete)
+        self.assertIsInstance(formset.forms[0], WorkspaceInheritanceForm)
+        self.assertEqual(
+            formset.forms[0].workspace_ui,
+            self.get_helper(self.scenario.workspace),
+        )
 
 
 class GroupAddUserFormTests(TestCase):

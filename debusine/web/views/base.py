@@ -28,7 +28,7 @@ from django.views.generic import (
 )
 from django.views.generic.base import ContextMixin, View
 from django.views.generic.detail import SingleObjectMixin
-from django.views.generic.edit import FormMixin
+from django.views.generic.edit import FormMixin, FormView
 from django.views.generic.list import MultipleObjectMixin
 
 from debusine.artifacts.models import CollectionCategory
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     ListViewBase = ListView
     UpdateViewBase = UpdateView
     FormMixinBase = FormMixin
+    FormViewBase = FormView
     SingleObjectMixinBase = SingleObjectMixin
     MultipleObjectMixinBase = MultipleObjectMixin
 else:
@@ -74,6 +75,10 @@ else:
         def __class_getitem__(*args):
             return FormMixin
 
+    class _FormViewBase:
+        def __class_getitem__(*args):
+            return FormView
+
     class _SingleObjectMixinBase:
         def __class_getitem__(*args):
             return SingleObjectMixin
@@ -90,6 +95,7 @@ else:
     MultipleObjectMixinBase = _MultipleObjectMixinBase
     UpdateViewBase = _UpdateViewBase
     FormMixinBase = _FormMixinBase
+    FormViewBase = _FormViewBase
 
 
 class Widget(abc.ABC):
