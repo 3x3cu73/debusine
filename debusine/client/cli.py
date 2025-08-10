@@ -826,18 +826,20 @@ class Cli:
         self, src: Path, dest: Path, artifact_file: FileResponse
     ) -> None:
         """Copy src to dest and verify that its hash matches artifact_file."""
-        assert src.exists()
+        if not src.exists():
+            self._fail(f"{str(src)!r} does not exist.")
         hashes = copy_file(src, dest, artifact_file.checksums.keys())
         if hashes["size"] != artifact_file.size:
             self._fail(
-                f'"{src}" size mismatch (expected {artifact_file.size} bytes)'
+                f"{str(src)!r} size mismatch (expected {artifact_file.size} "
+                f"bytes)"
             )
 
         for hash_name, expected_value in artifact_file.checksums.items():
             if hashes[hash_name] != expected_value:
                 self._fail(
-                    f'"{src}" hash mismatch (expected {hash_name} '
-                    f'= {expected_value})'
+                    f"{str(src)!r} hash mismatch (expected {hash_name} "
+                    f"= {expected_value})"
                 )
 
     def _provide_signature_debsign(
@@ -866,6 +868,19 @@ class Cli:
             unsigned = debusine.artifact_get(
                 work_request.dynamic_task_data["unsigned_id"]
             )
+
+        if local_file:
+            expected_changes = [
+                file
+                for file in unsigned.files.keys()
+                if file.endswith(".changes")
+            ][0]
+            if local_file.name not in unsigned.files:
+                self._fail(
+                    f"{str(local_file)!r} is not part of artifact "
+                    f"{work_request.dynamic_task_data['unsigned_id']}. "
+                    f"Expecting {expected_changes!r}"
+                )
 
         with tempfile.TemporaryDirectory(
             prefix="debusine-debsign-"
