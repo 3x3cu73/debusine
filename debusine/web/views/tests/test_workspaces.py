@@ -83,9 +83,11 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         details = self.assertHasElement(
             tree, "//table[@id='workspace-details']"
         )
-        self.assertFalse(
-            details.xpath("//tr[@id='workspace-details-expiration']")
+        tr = self.assertHasElement(
+            details, "//tr[@id='workspace-details-expiration']"
         )
+        self.assertTextContentEqual(tr.th, "Expires")
+        self.assertTextContentEqual(tr.td, "Never")
 
     def test_detail_expiration(self) -> None:
         """Expiration is shown on expiring workspaces."""

@@ -9,14 +9,20 @@
                 <th>Public</th>
                 <td>{{ workspace.public|yesno:"Yes,No" }}</td>
             </tr>
-            {% if workspace.expiration_delay %}
-                <tr id="workspace-details-expiration">
-                    <th>Expires</th>
-                    <td>{{ workspace.expire_at|date:"Y-m-d" }}</td>
-                </tr>
-            {% endif %}
+            <tr id="workspace-details-expiration">
+                <th>Expires</th>
+                <td>
+                    {% if workspace.expiration_delay %}
+                        {{ workspace.expire_at|date:"Y-m-d" }}
+                    {% else %}
+                        Never
+                    {% endif %}
+                </td>
+            </tr>
             <tr id="workspace-details-default-expiration">
-                <th>Default expiration delay (days)</th>
+                <th>
+                    Default <a href="https://freexian-team.pages.debian.net/debusine/explanation/expiration-of-data.html">expiration delay</a> (days)
+                </th>
                 <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
             </tr>
             {% if workspace|has_perm:"can_create_artifacts" %}
