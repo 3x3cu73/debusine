@@ -23,10 +23,13 @@
                 <tr id="workspace-details-parents">
                     <th>Inherits from</th>
                     <td>
-                        {% for w in parents %}
-                            <a href="{{ w.get_absolute_url }}">{{ w }}</a>
-                            {% if not forloop.last %},{% endif %}
-                        {% endfor %}
+                        {% spaceless %}
+                            {# Try hard not to have djlint insert unwanted spaces #}
+                            {% for w in parents %}
+                                <a href="{{ w.get_absolute_url }}">{{ w }}</a>
+                                {% if not forloop.last %}<span>,&#x0020;</span>{% endif %}
+                            {% endfor %}
+                        {% endspaceless %}
                     </td>
                 </tr>
             {% endif %}
