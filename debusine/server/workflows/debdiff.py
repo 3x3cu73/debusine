@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import ArtifactRelation, WorkRequest
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
@@ -288,6 +288,20 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                 result[pkg_name][arch] = lookup
         return result
 
+    @staticmethod
+    def _extract_package_name_and_architecture(
+        artifact: Artifact,
+    ) -> tuple[PackageName, Architecture]:
+        """Expect artifact of type BINARY_PACKAGE."""
+        data = artifact.create_data()
+        assert isinstance(data, DebianBinaryPackage)
+
+        architecture = Architecture(data.deb_fields.get("Architecture", ""))
+
+        package_name = PackageName(data.deb_fields.get("Package", ""))
+
+        return package_name, architecture
+
     @classmethod
     def _package_arch_pairs(
         cls,
@@ -315,15 +329,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                     type=ArtifactRelation.Relations.EXTENDS,
                     target__category=ArtifactCategory.BINARY_PACKAGE,
                 ).select_related("target"):
-                    data = relation.target.create_data()
-                    assert isinstance(data, DebianBinaryPackage)
-                    architecture = Architecture(
-                        data.deb_fields.get("Architecture", "")
+                    package_name, architecture = (
+                        cls._extract_package_name_and_architecture(
+                            relation.target
+                        )
                     )
-                    package_name = PackageName(
-                        data.deb_fields.get("Package", "")
-                    )
-
                     pairs.append((package_name, architecture))
 
                 return sorted(pairs)
@@ -349,10 +359,38 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         ] = defaultdict(dict)
 
         for result in new_binary_results:
-            for pkg_name, arch in self._package_arch_pairs(result):
-                packages_by_name_arch[pkg_name][arch] = reconstruct_lookup(
-                    result, workflow_root=workflow_root
-                )
+            # DebDiffWorkflow gets populated once the build is ready
+            assert result.artifact is not None
+
+            artifact = result.artifact
+
+            match artifact.category:
+                case ArtifactCategory.BINARY_PACKAGE:
+                    for pkg_name, arch in self._package_arch_pairs(result):
+                        packages_by_name_arch[pkg_name][arch] = (
+                            reconstruct_lookup(
+                                result, workflow_root=workflow_root
+                            )
+                        )
+
+                case ArtifactCategory.UPLOAD:
+                    for relation in artifact.relations.filter(
+                        type=ArtifactRelation.Relations.EXTENDS,
+                        target__category=ArtifactCategory.BINARY_PACKAGE,
+                    ).select_related("target"):
+                        pkg_name, arch = (
+                            self._extract_package_name_and_architecture(
+                                relation.target
+                            )
+                        )
+                        packages_by_name_arch[pkg_name][
+                            arch
+                        ] = relation.target.id
+
+                case _ as artifact_category:
+                    raise ValueError(
+                        f"Unexpected category {artifact_category!r}"
+                    )
 
         return packages_by_name_arch
 
