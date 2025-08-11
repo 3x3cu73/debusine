@@ -1247,6 +1247,7 @@ class WorkRequest(models.Model):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         event_reactions: EventReactions | None = None,
+        relative_priority: int = 0,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
@@ -1265,7 +1266,7 @@ class WorkRequest(models.Model):
             task_type=task_type,
             task_name=task_name,
             task_data=task_data_json,
-            priority_base=self.priority_effective,
+            priority_base=self.priority_effective + relative_priority,
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),

@@ -314,6 +314,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         task_data: BaseTaskData,
         task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
+        relative_priority: int = 0,
     ) -> WorkRequest:
         """
         Create a child work request if one does not already exist.
@@ -326,6 +327,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
           default, look for work requests that exactly match the given
           ``task_data``.
         :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
         :return: new or existing :py:class:`WorkRequest`.
         """
         if task_data_filter is None:
@@ -362,6 +366,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                     if task_type == TaskTypes.WORKFLOW
                     else WorkRequest.Statuses.BLOCKED
                 ),
+                relative_priority=relative_priority,
             )
 
     def lookup_singleton_collection(

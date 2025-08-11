@@ -3916,6 +3916,16 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         wr = parent.create_child(task_name="noop")
         self.assertEqual(wr.priority_base, 6)
 
+    def test_create_child_relative_priority(self) -> None:
+        """A child can be given a priority relative to its parent's priority."""
+        parent = self.playground.create_workflow()
+        parent.priority_base = 5
+        parent.priority_adjustment = 1
+        parent.save()
+
+        wr = parent.create_child(task_name="noop", relative_priority=-2)
+        self.assertEqual(wr.priority_base, 4)
+
     @preserve_task_registry()
     def test_get_triggered_actions(self) -> None:
         """`get_triggered_actions` combines actions from various sources."""

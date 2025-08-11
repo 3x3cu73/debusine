@@ -592,6 +592,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         architectures: Sequence[str],
         *,
         extra_data: dict[str, Any] | None = None,
+        priority_base: int = 0,
     ) -> WorkRequest:
         """Create a workflow and call ``orchestrate_workflow``."""
         with preserve_task_registry():
@@ -658,6 +659,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                     ).populate()
 
             root = self.playground.create_workflow(task_name="examplepipeline")
+            root.priority_base = priority_base
+            root.save()
 
             root.mark_running()
             orchestrate_workflow(root)
@@ -756,6 +759,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                     ],
                 },
             )
+            self.assertEqual(child.priority_base, -5)
 
             grandchild = WorkRequest.objects.get(parent=child)
             self.assertEqual(grandchild.status, WorkRequest.Statuses.BLOCKED)
@@ -797,6 +801,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                     "timeout": None,
                 },
             )
+            self.assertEqual(grandchild.priority_base, -5)
             self.assert_work_request_event_reactions(
                 grandchild,
                 on_success=[
