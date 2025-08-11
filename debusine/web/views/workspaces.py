@@ -15,6 +15,7 @@ from django.db.models import Count, QuerySet
 
 from debusine.db.context import context
 from debusine.db.models import Collection, WorkflowTemplate, Workspace
+from debusine.db.models.workspaces import WorkspaceChain
 from debusine.web.forms import WorkspaceForm
 from debusine.web.views.base import (
     DetailViewBase,
@@ -46,6 +47,13 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         """Return context for this view."""
         ctx = super().get_context_data(*args, **kwargs)
 
+        ctx["parents"] = [
+            x.parent
+            for x in WorkspaceChain.objects.filter(child=self.object)
+            .order_by("order")
+            .select_related("parent")
+            if x.parent.can_display(self.request.user)
+        ]
         ctx["workflow_templates"] = (
             WorkflowTemplate.objects.can_display(context.user)
             .filter(workspace=self.object)

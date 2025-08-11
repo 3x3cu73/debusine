@@ -25,6 +25,20 @@
                 </th>
                 <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
             </tr>
+            {% if parents %}
+                <tr id="workspace-details-parents">
+                    <th>Inherits from</th>
+                    <td>
+                        {% spaceless %}
+                            {# Try hard not to have djlint insert unwanted spaces #}
+                            {% for w in parents %}
+                                <a href="{{ w.get_absolute_url }}">{{ w }}</a>
+                                {% if not forloop.last %}<span>,&#x0020;</span>{% endif %}
+                            {% endfor %}
+                        {% endspaceless %}
+                    </td>
+                </tr>
+            {% endif %}
             {% if workspace|has_perm:"can_create_artifacts" %}
                 <tr id="workspace-details-configure">
                     <td colspan="2">

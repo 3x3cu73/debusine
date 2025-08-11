@@ -111,6 +111,24 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             ),
         )
 
+    def test_detail_parents(self) -> None:
+        """Parent workspaces are shown when they exist."""
+        workspace = self.playground.create_workspace(name="base", public=True)
+        workspace.set_inheritance(
+            [self.workspace_private, self.workspace_public]
+        )
+
+        response = self.client.get(workspace.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        details = self.assertHasElement(
+            tree, "//table[@id='workspace-details']"
+        )
+        tr = self.assertHasElement(
+            details, "*/tr[@id='workspace-details-parents']", dump_on_error=True
+        )
+        self.assertTextContentEqual(tr.th, "Inherits from")
+        self.assertTextContentEqual(tr.td, str(self.workspace_public))
+
     def test_detail_can_create_artifact(self) -> None:
         """User is logged in and can create artifacts."""
         self.client.force_login(self.scenario.user)
