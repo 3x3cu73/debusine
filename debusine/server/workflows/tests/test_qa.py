@@ -1118,7 +1118,7 @@ class QAWorkflowTests(TestCase):
 
         # Create build artifacts and complete sbuild to unblock the debdiff
         # workflow.
-        self.playground.create_upload_artifacts(
+        upload = self.playground.create_upload_artifacts(
             src_name="hello",
             version="1.1.0-1",
             binary=True,
@@ -1179,7 +1179,7 @@ class QAWorkflowTests(TestCase):
                 "input": {
                     "binary_artifacts": [
                         ["trixie@debian:suite/name:hello_1.0.0-1_amd64"],
-                        ["internal@collections/name:build-amd64"],
+                        [upload.binaries[0].id],
                     ]
                 },
             },

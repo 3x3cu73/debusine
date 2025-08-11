@@ -469,7 +469,8 @@ class DebDiffWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_binary_artifacts_upload(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["hello", "bye"]
+            binaries=["hello", "bye"],
+            bin_architecture="amd64",
         )
 
         work_request = self.create_debdiff_workflow(
@@ -497,8 +498,9 @@ class DebDiffWorkflowTests(TestCase):
         )
 
         work_request_binary = debdiff_work_requests.get(
-            workflow_data_json__step="debdiff-binaries-all"
+            workflow_data_json__step="debdiff-binaries-amd64"
         )
+
         self.assertEqual(
             work_request_binary.task_data,
             {
@@ -510,13 +512,36 @@ class DebDiffWorkflowTests(TestCase):
                         [
                             "bookworm@debian:suite/name:hello_1.0.0_all",
                             "bookworm@debian:suite/name:hello_1.0.0_amd64",
-                            "bookworm@debian:suite/name:hello_1.0.0_arm64",
                         ],
-                        [f"{upload_artifacts.upload.id}@artifacts"],
+                        sorted(
+                            [
+                                artifact.id
+                                for artifact in upload_artifacts.binaries
+                            ]
+                        ),
                     ]
                 },
             },
         )
+
+    @preserve_task_registry()
+    def test_get_new_packages_by_name_arch_invalid_category(self) -> None:
+        # Valid artifact categories are tested as part of other tests, such as
+        # test_populate_binary_artifacts_upload(). The invalid category
+        # path should never be reached in production
+        source_artifact = self.playground.create_source_artifact()
+        work_request = self.create_debdiff_workflow()
+        workflow = DebDiffWorkflow(work_request)
+
+        # Make workflow.data.binary_artifacts contain an artifact of an
+        # unexpected category
+        workflow.data.binary_artifacts = LookupMultiple.parse_obj(
+            [source_artifact.id]
+        )
+        with self.assertRaisesRegex(
+            ValueError, "Unexpected category 'debian:source-package'"
+        ):
+            workflow._get_new_packages_by_name_arch()
 
     @preserve_task_registry()
     def test_populate_new_binary_artifacts_only_all_arch(self) -> None:
