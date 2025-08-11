@@ -2301,12 +2301,14 @@ broken-packages: 4
             sum(len(files) for files in expected_files) + len(expected_files),
         )
 
+        # coverage 7.6.0 complains that the zero-item case is uncovered,
+        # which is true, but this is a test helper method so we don't care.
         for call_args, files in zip(
             upload_artifact_mock.call_args_list,
             itertools.chain.from_iterable(
                 [[file] for file in files] + [files] for files in expected_files
             ),
-        ):
+        ):  # pragma: no cover
             expected_filenames = {file.name for file in files}
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
 
