@@ -351,5 +351,5 @@ class DebDiffViewWorkRequestPlugin(WorkRequestPlugin):
         """Return context_data."""
         return {
             "description_template": "web/_debdiff-description.html",
-            "description_data": self.do_get_description_data(),
+            "description_data": self.get_description_data(),
         }
