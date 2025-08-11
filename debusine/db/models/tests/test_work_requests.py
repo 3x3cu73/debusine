@@ -3906,6 +3906,16 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             {"task_name": ["does-not-exist: invalid Worker task name"]},
         )
 
+    def test_create_child_inherits_priority(self) -> None:
+        """A child inherits the effective priority of its parent as its base."""
+        parent = self.playground.create_workflow()
+        parent.priority_base = 5
+        parent.priority_adjustment = 1
+        parent.save()
+
+        wr = parent.create_child(task_name="noop")
+        self.assertEqual(wr.priority_base, 6)
+
     @preserve_task_registry()
     def test_get_triggered_actions(self) -> None:
         """`get_triggered_actions` combines actions from various sources."""

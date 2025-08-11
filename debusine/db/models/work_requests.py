@@ -1265,6 +1265,7 @@ class WorkRequest(models.Model):
             task_type=task_type,
             task_name=task_name,
             task_data=task_data_json,
+            priority_base=self.priority_effective,
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
