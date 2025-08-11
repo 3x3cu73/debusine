@@ -13,6 +13,7 @@ Tests: unit-tests-client
 Depends:
  debusine-client,
  dput-ng,
+ git,
  python3-lxml,
  python3-pytest,
  python3-pytest-asyncio,
