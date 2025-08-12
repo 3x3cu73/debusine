@@ -10,7 +10,6 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
-from operator import attrgetter
 from typing import Any
 from uuid import uuid4
 
@@ -212,7 +211,8 @@ def schedule_internal() -> list[WorkRequest]:
     scheduler.
     """
     qs = (
-        WorkRequest.objects.pending()
+        WorkRequest.objects.with_workflow_root_id()
+        .pending()
         .filter(
             Q(
                 task_type=TaskTypes.INTERNAL,
@@ -235,7 +235,7 @@ def schedule_internal() -> list[WorkRequest]:
     )
 
     running_workflow_callback_parents: set[WorkRequest] = set()
-    workflow_roots: set[WorkRequest] = set()
+    workflow_root_ids: set[int] = set()
     result: list[WorkRequest] = []
     for work_request in qs:
         match (work_request.task_type, work_request.task_name):
@@ -269,10 +269,9 @@ def schedule_internal() -> list[WorkRequest]:
                 # called directly from the scheduler, although if a
                 # sub-workflow is pending then its root workflow may deal
                 # with populating it.
-                workflow_root = work_request.get_workflow_root()
                 # Workflows always have a root.
-                assert workflow_root is not None
-                workflow_roots.add(workflow_root)
+                assert work_request.workflow_root_id is not None
+                workflow_root_ids.add(work_request.workflow_root_id)
 
             case (TaskTypes.WAIT, _):
                 # Wait tasks are marked running immediately, but otherwise
@@ -286,7 +285,11 @@ def schedule_internal() -> list[WorkRequest]:
                     f"Unexpected internal task name: {unreachable}"
                 )
 
-    for workflow_root in sorted(workflow_roots, key=attrgetter("id")):
+    for workflow_root in (
+        WorkRequest.objects.filter(id__in=workflow_root_ids)
+        .order_by("id")
+        .select_for_update()
+    ):
         # Workflows are populated by the corresponding workflow
         # orchestrator.  This may take a while, so we delegate it to a
         # Celery task.

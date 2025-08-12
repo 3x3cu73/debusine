@@ -1047,6 +1047,31 @@ class WorkRequestManagerTests(TestCase):
             ordered=False,
         )
 
+    def test_with_workflow_root_id(self) -> None:
+        standalone = self.playground.create_work_request()
+        expected_pairs: list[tuple[int, int | None]] = [(standalone.id, None)]
+
+        roots = [self.playground.create_workflow() for _ in range(2)]
+        expected_pairs += [(root.id, root.id) for root in roots]
+
+        for root in roots:
+            for _c in range(2):
+                child = root.create_child("noop", task_type=TaskTypes.WORKFLOW)
+                expected_pairs.append((child.id, root.id))
+
+                for _g in range(2):
+                    grandchild = child.create_child("noop")
+                    expected_pairs.append((grandchild.id, root.id))
+
+        self.assertQuerySetEqual(
+            # mypy doesn't understand that `with_workflow_root_id()` returns
+            # a query set annotated with `workflow_root_id`.
+            WorkRequest.objects.with_workflow_root_id().values_list(
+                "id", "workflow_root_id"
+            ),  # type: ignore[misc]
+            expected_pairs,
+        )
+
 
 class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
