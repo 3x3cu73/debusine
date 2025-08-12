@@ -1180,6 +1180,108 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         self.assertEqual(root_wr.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(sub_wr.status, WorkRequest.Statuses.PENDING)
 
+    def test_sub_workflow_another_workflow_running(self) -> None:
+        """Sub-workflows of different root workflows may run concurrently."""
+        test_app = TestApp(
+            set_as_current=True,
+            broker="memory://",
+            task_cls=TaskWithBetterArgumentRepresentation,
+        )
+        self.enterContext(setup_default_app(test_app))
+
+        WorkRequest.objects.all().delete()
+        roots = [self.playground.create_workflow() for _ in range(3)]
+        # Mark the root workflows running, to simulate the situation where
+        # they can only do part of their work and have to be called back
+        # later.
+        for root in roots:
+            self.assertTrue(root.mark_running())
+        for root in roots[:2]:
+            child = self.playground.create_workflow(parent=root)
+            self.assertTrue(child.mark_running())
+            self.playground.create_workflow(parent=child)
+
+        with transaction.atomic():
+            self.assertEqual(schedule(), roots[:2])
+
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[root.id] for root in roots[:2]],
+        )
+
+        self.playground.create_workflow(parent=roots[-1])
+        # A running work request in the same parent workflow that isn't a
+        # sub-workflow doesn't stop the sub-workflow running.
+        self.playground.create_work_request(
+            parent=roots[-1], assign_new_worker=True, mark_running=True
+        )
+
+        with transaction.atomic():
+            self.assertCountEqual(schedule(), [roots[-1]])
+
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[root.id] for root in roots],
+        )
+
+    def test_sub_workflow_same_workflow_running(self) -> None:
+        """Sub-workflows of the same root workflow may not run concurrently."""
+        test_app = TestApp(
+            set_as_current=True,
+            broker="memory://",
+            task_cls=TaskWithBetterArgumentRepresentation,
+        )
+        self.enterContext(setup_default_app(test_app))
+
+        WorkRequest.objects.all().delete()
+        root = self.playground.create_workflow()
+        root.mark_running()
+        for _ in range(2):
+            self.playground.create_workflow(parent=root)
+
+        with transaction.atomic():
+            self.assertEqual(schedule(), [root])
+
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[root.id]],
+        )
+
+        self.playground.create_workflow(parent=root)
+
+        with transaction.atomic():
+            self.assertEqual(schedule(), [])
+
+        workflow_task_results = self.find_workflow_task_results().filter(
+            status=states.PENDING
+        )
+        self.assertQuerySetEqual(
+            workflow_task_results.values_list("task_args_array", flat=True),
+            [[root.id]],
+        )
+
+        # Completing the Celery task (albeit artificially) allows the
+        # scheduler to proceed.
+        workflow_task_result = workflow_task_results.get()
+        workflow_task_result.status = states.SUCCESS
+        workflow_task_result.save()
+
+        with transaction.atomic():
+            self.assertEqual(schedule(), [root])
+
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[root.id]],
+        )
+
 
 def _method_has_kwargs(method: Callable[..., Any]) -> bool:
     """

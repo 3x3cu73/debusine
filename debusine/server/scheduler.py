@@ -251,6 +251,15 @@ def schedule_internal() -> list[WorkRequest]:
                 )
             )
         )
+        # Only one sub-workflow within a given root workflow may run at once.
+        .exclude(
+            Q(task_type=TaskTypes.WORKFLOW)
+            & Exists(
+                in_progress_task_results.filter(
+                    first_task_arg=OuterRef("workflow_root_id")
+                )
+            )
+        )
         .order_by("id")
     )
 
