@@ -423,6 +423,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 display_name=f"autopkgtests for {source.name}/{source.version}",
                 step=f"autopkgtests-{source.name}/{source.version}",
             ),
+            # TODO: Hardcoded for now; see
+            # https://salsa.debian.org/freexian-team/debusine/-/issues/973.
+            relative_priority=-5,
         )
         # The sub-workflow adds appropriate dependencies, and provides
         # results in the internal collection.
