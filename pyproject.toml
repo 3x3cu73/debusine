@@ -113,6 +113,7 @@ tests = [
                                     # Packages not in pypi
                                     # deb: dpkg-dev
                                     # deb: dput-ng
+                                    # deb: git
 ]
 dev = [
   "black >= 23.1",                  # deb: black (>= 23.1)

@@ -338,7 +338,9 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
 
                 return sorted(pairs)
 
-            case _ as artifact_category:
+            # https://github.com/nedbat/coveragepy/issues/1860 (fixed in
+            # coverage 7.6.2)
+            case _ as artifact_category:  # pragma: no cover
                 raise ValueError(f"Unexpected category {artifact_category}")
 
     def _get_new_packages_by_name_arch(
@@ -387,7 +389,9 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                             arch
                         ] = relation.target.id
 
-                case _ as artifact_category:
+                # https://github.com/nedbat/coveragepy/issues/1860 (fixed in
+                # coverage 7.6.2)
+                case _ as artifact_category:  # pragma: no cover
                     raise ValueError(
                         f"Unexpected category {artifact_category!r}"
                     )
