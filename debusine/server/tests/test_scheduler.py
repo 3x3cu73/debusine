@@ -16,9 +16,15 @@ from datetime import timedelta
 from typing import Any, TYPE_CHECKING
 from unittest import mock
 
+from celery import states
+from celery.contrib.testing.app import TestApp, setup_default_app
 from channels.db import database_sync_to_async
+from django.db import transaction
+from django.db.models import JSONField, QuerySet
+from django.db.models.functions import Cast
 from django.test import override_settings
 from django.utils import timezone
+from django_celery_results.models import TaskResult
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -36,6 +42,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import RunInParallelTransaction
+from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
     _work_request_changed,
     _worker_changed,
@@ -909,6 +916,17 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         )
 
+    def find_workflow_task_results(self) -> QuerySet[TaskResult]:
+        task_results = (
+            TaskResult.objects.filter(
+                task_name="debusine.server.workflows.celery.run_workflow_task"
+            )
+            .annotate(task_args_array=Cast("task_args", JSONField()))
+            .order_by("date_created")
+        )
+        assert isinstance(task_results, QuerySet)
+        return task_results
+
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_server_task(self) -> None:
         """schedule_for_worker() dispatches server tasks to Celery."""
@@ -953,6 +971,13 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
     def test_workflow_callback_another_workflow_running(self) -> None:
         """Callbacks for multiple workflows may run concurrently."""
+        test_app = TestApp(
+            set_as_current=True,
+            broker="memory://",
+            task_cls=TaskWithBetterArgumentRepresentation,
+        )
+        self.enterContext(setup_default_app(test_app))
+
         WorkRequest.objects.all().delete()
         workflows = [self.playground.create_workflow() for _ in range(3)]
         for workflow in workflows:
@@ -964,17 +989,14 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             for workflow in workflows[:2]
         ]
 
-        with mock.patch(
-            "debusine.server.scheduler.run_workflow_task.apply_async"
-        ) as mock_apply_async:
+        with transaction.atomic():
             self.assertEqual(schedule(), wrs)
 
-        self.assertEqual(mock_apply_async.call_count, 2)
-        mock_apply_async.assert_has_calls(
-            [
-                mock.call(args=(wrs[0].id,), task_id=mock.ANY),
-                mock.call(args=(wrs[1].id,), task_id=mock.ANY),
-            ]
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[wr.id] for wr in wrs[:2]],
         )
         self.assertQuerySetEqual(
             WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
@@ -994,12 +1016,13 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             parent=workflows[-1], assign_new_worker=True, mark_running=True
         )
 
-        with mock.patch(
-            "debusine.server.scheduler.run_workflow_task.apply_async"
-        ) as mock_apply_async:
+        with transaction.atomic():
             self.assertCountEqual(schedule(), [wrs[-1]])
-        mock_apply_async.assert_called_once_with(
-            args=(wrs[-1].id,), task_id=mock.ANY
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[wr.id] for wr in wrs],
         )
         self.assertQuerySetEqual(
             WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
@@ -1010,6 +1033,13 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
     def test_workflow_callback_same_workflow_running(self) -> None:
         """Callbacks for the same workflow may not run concurrently."""
+        test_app = TestApp(
+            set_as_current=True,
+            broker="memory://",
+            task_cls=TaskWithBetterArgumentRepresentation,
+        )
+        self.enterContext(setup_default_app(test_app))
+
         WorkRequest.objects.all().delete()
         workflow = self.playground.create_workflow()
         workflow.mark_running()
@@ -1020,13 +1050,14 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             for i in range(2)
         ]
 
-        with mock.patch(
-            "debusine.server.scheduler.run_workflow_task.apply_async"
-        ) as mock_apply_async:
+        with transaction.atomic():
             self.assertEqual(schedule(), [wrs[0]])
 
-        mock_apply_async.assert_called_once_with(
-            args=(wrs[0].id,), task_id=mock.ANY
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[wrs[0].id]],
         )
         self.assertQuerySetEqual(
             WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
@@ -1041,12 +1072,16 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             )
         )
 
-        with mock.patch(
-            "debusine.server.scheduler.run_workflow_task.apply_async"
-        ) as mock_apply_async:
+        with transaction.atomic():
             self.assertEqual(schedule(), [])
 
-        mock_apply_async.assert_not_called()
+        workflow_task_results = self.find_workflow_task_results().filter(
+            status=states.PENDING
+        )
+        self.assertQuerySetEqual(
+            workflow_task_results.values_list("task_args_array", flat=True),
+            [[wrs[0].id]],
+        )
         self.assertQuerySetEqual(
             WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
             .order_by("id")
@@ -1054,6 +1089,37 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             [
                 WorkRequest.Statuses.RUNNING,
                 WorkRequest.Statuses.PENDING,
+                WorkRequest.Statuses.PENDING,
+            ],
+        )
+
+        # Completing the Celery task (albeit artificially) allows the
+        # scheduler to proceed.
+        self.assertTrue(
+            WorkRequest.objects.get(id=wrs[0].id).mark_completed(
+                WorkRequest.Results.SUCCESS
+            )
+        )
+        workflow_task_result = workflow_task_results.get()
+        workflow_task_result.status = states.SUCCESS
+        workflow_task_result.save()
+
+        with transaction.atomic():
+            self.assertEqual(schedule(), [wrs[1]])
+
+        self.assertQuerySetEqual(
+            self.find_workflow_task_results()
+            .filter(status=states.PENDING)
+            .values_list("task_args_array", flat=True),
+            [[wrs[1].id]],
+        )
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(id__in={wr.id for wr in wrs})
+            .order_by("id")
+            .values_list("status", flat=True),
+            [
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.RUNNING,
                 WorkRequest.Statuses.PENDING,
             ],
         )

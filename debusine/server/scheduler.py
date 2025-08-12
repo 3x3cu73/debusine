@@ -14,15 +14,23 @@ from typing import Any
 from uuid import uuid4
 
 import django.db
-from celery import shared_task
+from celery import shared_task, states
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import DateTimeField, Exists, OuterRef, Q
+from django.db.models import (
+    DateTimeField,
+    Exists,
+    IntegerField,
+    JSONField,
+    OuterRef,
+    Q,
+)
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
+from django_celery_results.models import TaskResult
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, Worker
@@ -210,6 +218,18 @@ def schedule_internal() -> list[WorkRequest]:
     These don't require a worker, but need some kind of action from the
     scheduler.
     """
+    in_progress_task_results = TaskResult.objects.filter(
+        status__in={
+            states.PENDING,
+            states.RECEIVED,
+            states.STARTED,
+            states.RETRY,
+        },
+        task_name=("debusine.server.workflows.celery.run_workflow_task"),
+    ).annotate(
+        task_args_array=Cast("task_args", JSONField()),
+        first_task_arg=Cast("task_args_array__0", IntegerField()),
+    )
     qs = (
         WorkRequest.objects.with_workflow_root_id()
         .pending()
@@ -224,10 +244,10 @@ def schedule_internal() -> list[WorkRequest]:
         .exclude(
             Q(task_type=TaskTypes.INTERNAL, task_name="workflow")
             & Exists(
-                WorkRequest.objects.running().filter(
-                    task_type=TaskTypes.INTERNAL,
-                    task_name="workflow",
-                    parent=OuterRef("parent"),
+                in_progress_task_results.filter(
+                    first_task_arg__in=WorkRequest.objects.filter(
+                        parent=OuterRef(OuterRef("parent"))
+                    ),
                 )
             )
         )
