@@ -741,6 +741,11 @@ class Workspace(models.Model):
         # Check for duplicates in the chain before altering the database
         seen: set[int] = set()
         for workspace in chain:
+            if workspace == self:
+                raise ValueError(
+                    "inheritance chain contains the workspace itself"
+                )
+
             if workspace.pk in seen:
                 raise ValueError(
                     f"duplicate workspace {workspace.name!r}"

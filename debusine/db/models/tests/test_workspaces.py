@@ -1070,6 +1070,11 @@ class WorkspaceTests(TestCase):
         self.assertInherits(c, [a])
 
         with self.assertRaisesRegex(
+            ValueError, r"inheritance chain contains the workspace itself"
+        ):
+            a.set_inheritance([a])
+
+        with self.assertRaisesRegex(
             ValueError, r"duplicate workspace 'b' in inheritance chain"
         ):
             a.set_inheritance([b, b, c])
