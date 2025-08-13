@@ -11,7 +11,7 @@
 
 import enum
 import re
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from datetime import datetime, timedelta
 from typing import (
     Any,
@@ -50,6 +50,7 @@ from django.db.models.functions import Greatest
 from django.urls import reverse
 from django_cte import CTEQuerySet, With
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.files import File
@@ -873,6 +874,49 @@ class Workspace(models.Model):
         :raises Collection.DoesNotExist: if the collection was not found
         """
         return self.get_collection(user=user, category=category, name="_")
+
+    def list_accessible_collections(
+        self,
+        user: Union["User", "AnonymousUser"],
+        category: CollectionCategory,
+        *,
+        ws_seen: tuple[int, ...] = (),
+        coll_seen: set[int] | None = None,
+    ) -> Generator["Collection", None, None]:
+        """
+        List all collections of a given category accessible from a workspace.
+
+        It recurses up the workspace inheritance chain, breaking loops.
+
+        :param user: user to use for accessibility checks
+        :param category: the category of collections to list
+        :param ws_seen: IDs of workspaces already visited during recursion, used
+          to break loops
+        :param coll_seen: IDs of collections already produced, to remove
+          duplicates when workspaces appear multiple times in
+          the inheritance tree
+        """
+        if self.id in ws_seen:
+            return
+        if not self.can_display(user):
+            return
+        ws_seen = ws_seen + (self.id,)
+        if coll_seen is None:
+            coll_seen = set()
+        for collection in (
+            self.collections.filter(category=category)
+            .order_by("name")
+            .select_related("workspace")
+        ):
+            if collection.id not in coll_seen:
+                yield collection
+                coll_seen.add(collection.id)
+        for chain in self.chain_parents.select_related("parent").order_by(
+            "order"
+        ):
+            yield from chain.parent.list_accessible_collections(
+                user, category, ws_seen=ws_seen, coll_seen=coll_seen
+            )
 
     def __str__(self) -> str:
         """Return basic information of Workspace."""
