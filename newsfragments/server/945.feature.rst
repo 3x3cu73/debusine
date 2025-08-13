@@ -1,1 +1,1 @@
-:ref:`APTMirror <task-apt-mirror>`: Mirror repository indexes as well as packages.
+:task:`APTMirror`: Mirror repository indexes as well as packages.
