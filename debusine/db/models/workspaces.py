@@ -467,7 +467,7 @@ class Workspace(models.Model):
         null=True,
         help_text=(
             "if set, time since the last task completion time"
-            "after which the workspace can be deleted"
+            " after which the workspace can be deleted"
         ),
     )
 
