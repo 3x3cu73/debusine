@@ -20,9 +20,7 @@
                 </td>
             </tr>
             <tr id="workspace-details-default-expiration">
-                <th>
-                    Default <a href="https://freexian-team.pages.debian.net/debusine/explanation/expiration-of-data.html">expiration delay</a> (days)
-                </th>
+                <th>Default expiration delay {% help "expiration_delay" %} (days)</th>
                 <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
             </tr>
             {% if parents %}
