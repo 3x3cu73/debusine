@@ -43,4 +43,12 @@ HELPS: dict[str, Help] = {
         link=f"{DOCS_BASE_URL}/explanation/"
         "workflow-orchestration.html#dependencies",
     ),
+    "expiration_delay": Help(
+        title="Expiration delay",
+        summary=SafeString(
+            "Days after which objects such as artifacts or "
+            "work requests are removed"
+        ),
+        link=f"{DOCS_BASE_URL}/explanation/expiration-of-data.html",
+    ),
 }
