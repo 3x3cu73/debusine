@@ -13,6 +13,7 @@ from typing import ClassVar
 from unittest import mock
 
 from django.template.response import SimpleTemplateResponse
+from rest_framework import status
 from unidiff.patch import PatchedFile
 
 from debusine.artifacts.models import (
@@ -708,3 +709,15 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         self.assertTextContentEqual(
             extra_arguments, "Extra arguments: --dirs --nocontrol"
         )
+
+    def test_get_context_data_description_data_empty(self) -> None:
+        """'description_data' is {}: 'dynamic_data' is None."""
+        work_request = self.playground.create_work_request(
+            task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
+        )
+        self.assertIsNone(work_request.dynamic_task_data)
+
+        response = self.client.get(work_request.get_absolute_url())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.context["description_data"], {})
