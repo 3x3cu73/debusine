@@ -303,15 +303,20 @@ class PackageBuildLogTests(TestCase):
         """create() method return the expected PackageBuildLog."""
         source = "hello"
         version = "2.10-2"
+        architecture = "amd64"
 
         artifact = PackageBuildLog.create(
             file=self.directory / "log.build",
             source=source,
             version=version,
+            architecture=architecture,
         )
 
         expected_data = data_models.DebianPackageBuildLog(
-            source=source, version=version, filename="log.build"
+            source=source,
+            version=version,
+            architecture=architecture,
+            filename="log.build",
         )
         expected_files = {self.build_filename: self.build_file}
         expected_content_types = {
@@ -364,7 +369,10 @@ class PackageBuildLogTests(TestCase):
     def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         artifact = PackageBuildLog.create(
-            file=self.build_file, source="hello", version="2.10-2"
+            file=self.build_file,
+            source="hello",
+            version="2.10-2",
+            architecture="amd64",
         )
 
         # No exception is raised

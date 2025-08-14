@@ -37,7 +37,11 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.models import SbuildDynamicData, WorkerType
+from debusine.tasks.models import (
+    SbuildBuildComponent,
+    SbuildDynamicData,
+    WorkerType,
+)
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -154,6 +158,18 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 configuration_context="sid",
             ),
         )
+
+    def test_build_architecture(self) -> None:
+        cases: list[tuple[dict[str, Any], str]] = [
+            ({"host_architecture": "arm64"}, "arm64"),
+            ({"build_components": [SbuildBuildComponent.ALL]}, "all"),
+            ({"build_components": [SbuildBuildComponent.SOURCE]}, "source"),
+        ]
+
+        for override, expected in cases:
+            with self.subTest(override=override):
+                self.configure_task(override=override)
+                self.assertEqual(self.task._build_architecture, expected)
 
     def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
         """
@@ -1395,6 +1411,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
+                        architecture=self.task._build_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=None,
@@ -1440,6 +1457,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
+                        architecture=self.task._build_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=self.task.work_request_id,
@@ -1481,6 +1499,7 @@ broken-packages: 4
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
+                        architecture=self.task._build_architecture,
                         bd_uninstallable=DoseDistCheck.parse_obj(
                             {
                                 "output-version": "1.2",
@@ -1837,11 +1856,15 @@ broken-packages: 4
 
         source = dsc_data["Source"]
         version = dsc_data["Version"]
+        architecture = self.task._build_architecture
 
         calls = [
             call(
                 PackageBuildLog.create(
-                    file=build_file, source=source, version=version
+                    file=build_file,
+                    source=source,
+                    version=version,
+                    architecture=architecture,
                 ),
                 workspace=self.task.workspace_name,
                 work_request=None,
@@ -1986,6 +2009,7 @@ broken-packages: 4
             build_directory,
             dsc_data["Source"],
             dsc_data["Version"],
+            self.task._build_architecture,
             execution_success=False,
         )
 
@@ -2085,6 +2109,7 @@ broken-packages: 4
                     file=build_log_file,
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],
+                    architecture=self.task._build_architecture,
                 ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,

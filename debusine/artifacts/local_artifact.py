@@ -304,6 +304,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
         file: Path,
         source: str,
         version: str,
+        architecture: str | None = None,
         bd_uninstallable: data_models.DoseDistCheck | None = None,
     ) -> Self:
         """Return a PackageBuildLog."""
@@ -312,6 +313,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
             data=data_models.DebianPackageBuildLog(
                 source=source,
                 version=version,
+                architecture=architecture,
                 filename=file.name,
                 bd_uninstallable=bd_uninstallable,
             ),

@@ -10,9 +10,12 @@ for traceability and for diagnostic purposes.
 
 * Data:
 
-  * source: name of the source package built
-  * version: version of the source package built
-  * filename: name of the log file
+  * ``source``: name of the source package built
+  * ``version``: version of the source package built
+  * ``architecture`` (optional): architecture of the package built
+  * ``filename``: name of the log file
+  * ``bd_uninstallable`` (optional): reason why the package is not installable
+
   * maybe other information extracted out of the build log (build time,
     disk space used, etc.)
 

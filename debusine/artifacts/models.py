@@ -445,6 +445,7 @@ class DebianPackageBuildLog(ArtifactData):
 
     source: str
     version: str
+    architecture: str | None = None
     filename: str
     bd_uninstallable: DoseDistCheck | None = None
 

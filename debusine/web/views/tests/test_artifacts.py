@@ -1643,6 +1643,7 @@ class CreateArtifactViewTests(TestCase):
                     "source": "hello",
                     "version": "1.0-1",
                     "filename": "testfile.txt",
+                    "architecture": "amd64",
                 }
             ),
         }

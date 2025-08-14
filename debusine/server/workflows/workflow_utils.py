@@ -122,7 +122,7 @@ def lookup_result_architecture(result: LookupResult) -> str:
     if result.artifact is not None:
         artifact_data = result.artifact.create_data()
         match artifact_data:
-            case DebianBinaryPackages():
+            case DebianBinaryPackages() | DebianPackageBuildLog():
                 architecture = artifact_data.architecture
             case DebianBinaryPackage():
                 architecture = artifact_data.deb_fields.get("Architecture")

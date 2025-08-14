@@ -1142,7 +1142,10 @@ class Playground(ArtifactPlayground):
             else:
                 created_by = self.get_default_user()
         data = DebianPackageBuildLog(
-            source=source, version=version, filename=filename
+            source=source,
+            version=version,
+            architecture=build_arch,
+            filename=filename,
         )
         artifact, _ = self.create_artifact(
             paths={filename: contents},
