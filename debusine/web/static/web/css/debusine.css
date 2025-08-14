@@ -96,3 +96,7 @@ button.btn-link.in-running-text
 .workflow-ancestor {
     opacity: 0.6;
 }
+
+.table-tds-vertical-align-middle td {
+    vertical-align: middle;
+}
