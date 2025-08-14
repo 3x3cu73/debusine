@@ -352,7 +352,7 @@ class ConfigLookupTests(TaskConfigTestCase):
         ):
             self.assertEqual(
                 list(list_configuration(self.collection, entry.name())),
-                [a, a, a, entry],
+                [entry, a, a, a],
             )
 
 

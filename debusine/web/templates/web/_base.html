@@ -142,7 +142,7 @@
                                     </div>
                                 </li>
                             {% endif %}
-                            {% if workspace and user.is_authenticated %}
+                            {% if workspace %}
                                 <li class="nav-item dropdown">
                                     <a class="nav-link btn btn-light dropdown-toggle"
                                        href="#"
@@ -165,6 +165,11 @@
                                                    href="{% url "workspaces:work-requests:create" wname=workspace.name %}">Create work request</a>
                                             </li>
                                         {% endif %}
+                                        <li>
+                                            <a id="nav-task-configuration-inspector"
+                                               class="dropdown-item"
+                                               href="{% url "workspaces:task_configuration_inspector" wname=workspace.name %}">Task configuration inspector</a>
+                                        </li>
                                     </ul>
                                 </li>
                             {% endif %}

@@ -58,6 +58,11 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
         "work-request/",
         include("debusine.web.urls.work_requests", namespace="work-requests"),
     ),
+    path(
+        "task-configuration-inspector/",
+        views.TaskConfigInspectorView.as_view(),
+        name="task_configuration_inspector",
+    ),
 ]
 
 urlpatterns = [

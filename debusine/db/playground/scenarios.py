@@ -18,6 +18,7 @@ from django.db.models import Model
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    BareDataCategory,
     CollectionCategory,
     DebianSourcePackage,
     DebianUpload,
@@ -474,6 +475,51 @@ class UIPlayground(DefaultContext):
             WorkRequest.RuntimeStatuses.NEEDS_INPUT
         )
         workflow_needs_input.save()
+
+        # Create and populate the default task-configuration collection
+        try:
+            task_config_collection = self.workspace.collections.get(
+                name="default", category=CollectionCategory.TASK_CONFIGURATION
+            )
+        except Collection.DoesNotExist:
+            task_config_collection = self.playground.create_collection(
+                "default",
+                CollectionCategory.TASK_CONFIGURATION,
+                workspace=self.workspace,
+            )
+        task_config_collection.manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=self.user,
+            data={
+                "template": "reduce-parallelism",
+                "override_values": {"build_options": "parallel=2"},
+                "comment": "reduce parallelism to avoid crashing workers",
+            },
+        )
+        task_config_collection.manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=self.user,
+            data={
+                "task_type": "Worker",
+                "task_name": "sbuild",
+                "subject": "openjdk-17",
+                "use_templates": ["reduce-parallelism"],
+                "comment": "reduce parallelism for openjdk-17",
+            },
+        )
+        task_config_collection.manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=self.user,
+            data={
+                "task_type": "Workflow",
+                "task_name": "debian_pipeline",
+                "subject": "u-boot",
+                "default_values": {
+                    "architectures_allowlist": ["arm64", "armhf"],
+                },
+                "comment": "only build on ARM by default",
+            },
+        )
 
     def add_results_to_suite(
         self,
