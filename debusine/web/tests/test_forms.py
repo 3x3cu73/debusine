@@ -616,6 +616,7 @@ class ArtifactFormTests(TestCase):
         data = {
             "source": "test-source",
             "version": "1.2.3",
+            "architecture": "amd64",
             "filename": "test",
         }
         file_name = "build.txt"
@@ -659,6 +660,7 @@ class ArtifactFormTests(TestCase):
         data = {
             "source": "test-source",
             "version": "1.2.3",
+            "architecture": "amd64",
             "filename": "test",
         }
         file_name = "build.txt"

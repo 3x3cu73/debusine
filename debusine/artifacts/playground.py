@@ -159,6 +159,7 @@ class ArtifactPlayground:
         *,
         source: str | None = None,
         version: str | None = None,
+        architecture: str | None = None,
     ) -> PackageBuildLog:
         """Create a PackageBuildLog artifact."""
         if source is None or version is None:
@@ -182,6 +183,7 @@ class ArtifactPlayground:
             file=file,
             source=source,
             version=version,
+            architecture=architecture,
         )
 
     @classmethod

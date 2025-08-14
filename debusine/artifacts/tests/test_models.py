@@ -198,7 +198,10 @@ class DebianPackageBuildLogTest(TestCase):
     def test_get_label(self) -> None:
         """get_label returns source."""
         data = data_models.DebianPackageBuildLog(
-            source="test", version="1.0-1", filename="test_1.0-1_amd64.buildlog"
+            source="test",
+            version="1.0-1",
+            architecture="amd64",
+            filename="test_1.0-1_amd64.buildlog",
         )
         self.assertEqual(data.get_label(), "test_1.0-1_amd64.buildlog")
 

@@ -354,6 +354,27 @@ class WorkflowUtilsTests(TestCase):
             "amd64",
         )
 
+    def test_lookup_result_architecture_debian_package_build_log(self) -> None:
+        """lookup_result_architecture return arch from a build log."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.PACKAGE_BUILD_LOG,
+            data={
+                "source": "hello",
+                "version": "1.0.0-1",
+                "architecture": "amd64",
+                "filename": "hello.build",
+            },
+        )
+
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_architecture(result),
+            "amd64",
+        )
+
     def test_lookup_result_architecture_debian_upload_item(self) -> None:
         """lookup_result_architecture return arch from an upload item."""
         collection = self.playground.create_collection(

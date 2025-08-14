@@ -50,7 +50,11 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.models import SbuildData, SbuildDynamicData
+from debusine.tasks.models import (
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildDynamicData,
+)
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import read_dsc
@@ -127,14 +131,10 @@ class Sbuild(
         else:
             build_components = "+".join(sorted(self.data.build_components))
 
-            # Currently defining build_architecture for Sbuild is not
-            # supported. It defaults to the host_architecture
-            build_architecture = self.data.host_architecture
-
             runtime_context = (
                 f"{build_components}:"
                 f"{self.data.host_architecture}:"
-                f"{build_architecture}"
+                f"{self._build_architecture}"
             )
 
         return SbuildDynamicData(
@@ -150,6 +150,18 @@ class Sbuild(
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
+
+    @property
+    def _build_architecture(self) -> str:
+        # Currently defining build_architecture for Sbuild is not
+        # supported. It uses "host_architecture" (or "all" or "source")
+        match self.data.build_components:
+            case [SbuildBuildComponent.ALL]:
+                return "all"
+            case [SbuildBuildComponent.SOURCE]:
+                return "source"
+            case _:
+                return self.data.host_architecture
 
     def get_input_artifacts_ids(self) -> list[int]:
         """
@@ -470,6 +482,7 @@ class Sbuild(
         build_directory: Path,
         source: str,
         version: str,
+        architecture: str,
         execution_success: bool,
     ) -> RemoteArtifact | None:
         if not self.debusine:
@@ -489,6 +502,7 @@ class Sbuild(
         package_build_log = PackageBuildLog.create(
             source=source,
             version=version,
+            architecture=architecture,
             file=build_log_path,
             bd_uninstallable=explanation,
         )
@@ -695,7 +709,11 @@ class Sbuild(
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
             remote_build_log = self._upload_package_build_log(
-                directory, dsc["source"], dsc["version"], execution_success
+                directory,
+                dsc["source"],
+                dsc["version"],
+                self._build_architecture,
+                execution_success,
             )
 
             if remote_build_log is not None:

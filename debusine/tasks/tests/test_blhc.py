@@ -102,6 +102,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                     data=DebianPackageBuildLog(
                         source="hello",
                         version="1.0",
+                        architecture="amd64",
                         filename="hello_1.0_amd64.buildlog",
                     ),
                 )
