@@ -1,3 +1,0 @@
-:ref:`lintian <workflow-lintian>`: Only produce source and binary-all analysis artifacts once.
-
-:ref:`lintian <workflow-lintian>`: If ``binary_artifacts`` is empty, create a single work request to run ``lintian`` on the source package.

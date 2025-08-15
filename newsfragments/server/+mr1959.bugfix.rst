@@ -1,1 +1,0 @@
-Work around S3 incompatibility between Hetzner and boto3 >= 1.36.0.

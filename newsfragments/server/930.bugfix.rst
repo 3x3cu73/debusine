@@ -1,3 +1,0 @@
-Fix a race when telling the client which of a new artifact's files it needs to upload; previously this sometimes resulted in incomplete artifacts when two artifacts with overlapping files were created at nearly the same time.
-
-Forbid creating relations with incomplete artifacts.

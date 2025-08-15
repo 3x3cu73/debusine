@@ -1,1 +1,0 @@
-Display files based on the content-type sent by the client, restricted to a set of safe content-types.

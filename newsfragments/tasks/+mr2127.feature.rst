@@ -1,1 +1,0 @@
-:task:`DebDiff`: Speed up this task significantly by avoiding installing most of the ``Recommends`` of the ``devscripts`` package.

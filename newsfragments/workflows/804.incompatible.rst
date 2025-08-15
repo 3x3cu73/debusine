@@ -1,1 +1,0 @@
-:workflow:`lintian`, :workflow:`qa`, :workflow:`debian_pipeline`: Change default value of ``fail_on_severity``/``lintian_fail_on_severity`` to ``error``.

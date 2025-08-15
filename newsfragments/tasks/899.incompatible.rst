@@ -1,1 +1,0 @@
-If tasks are given an ``environment`` without a ``variant`` filter, automatically try ``variant={task_name}`` followed by ``variant=``.  This may require changes to your ``update_environments`` workflows to ensure that a generic environment with no variant is always available.

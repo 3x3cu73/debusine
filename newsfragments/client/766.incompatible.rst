@@ -1,1 +1,0 @@
-Print web URLs to objects where possible.  This requires a server with at least commit `30dd738393e46f2f2bc0d09aacdfd53297dbba95 <https://salsa.debian.org/freexian-team/debusine/-/commit/30dd738393e46f2f2bc0d09aacdfd53297dbba95>`__.

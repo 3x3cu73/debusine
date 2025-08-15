@@ -1,1 +1,0 @@
-Make "workspace not found" errors slightly more generic, since they can also cover authorization failures.

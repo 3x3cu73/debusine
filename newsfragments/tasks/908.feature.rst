@@ -1,1 +1,0 @@
-:ref:`task-lintian`: Add ``architecture`` field to :artifact:`debian:lintian` artifact.

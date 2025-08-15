@@ -1,1 +1,0 @@
-Allow selecting a server using ``--server FQDN/SCOPE``, as an alternative to needing to know the ``[server:...]`` section name in the configuration file.

@@ -1,1 +1,0 @@
-Squashed database migrations from before 0.11.0.  People with older Debusine server installations must upgrade to 0.11.* before upgrading to this version.

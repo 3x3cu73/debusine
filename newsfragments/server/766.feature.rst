@@ -1,1 +1,0 @@
-Add ``url`` and ``scope`` fields to responses from several API views.

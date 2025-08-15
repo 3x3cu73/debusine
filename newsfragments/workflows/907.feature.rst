@@ -1,1 +1,0 @@
-:workflow:`autopkgtest`, :workflow:`lintian`, :workflow:`piuparts`, :workflow:`qa`, :workflow:`reverse_dependencies_autopkgtest`: Support updating a :collection:`debian:qa-results` collection with reference QA results.

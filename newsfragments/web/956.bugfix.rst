@@ -1,1 +1,0 @@
-Support byte-range requests that specify only one of the first and last byte positions in the range.
