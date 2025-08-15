@@ -72,6 +72,7 @@ from debusine.client.models import (
     WorkRequestResponse,
     WorkflowTemplateRequest,
     WorkflowTemplateResponse,
+    WorkspaceInheritanceChain,
     model_to_json_serializable_dict,
 )
 
@@ -879,6 +880,25 @@ class Debusine:
             f"/{repo.manifest.collection.name}/",
             data=data,
             expected_class=TaskConfigurationCollectionUpdateResults,
+        )
+
+    def get_workspace_inheritance(
+        self, workspace: str
+    ) -> WorkspaceInheritanceChain:
+        """Get a workspace inheritance chain."""
+        return self._debusine_http_client.get(
+            f"/workspace/{workspace}/inheritance/",
+            expected_class=WorkspaceInheritanceChain,
+        )
+
+    def set_workspace_inheritance(
+        self, workspace: str, *, chain: WorkspaceInheritanceChain
+    ) -> WorkspaceInheritanceChain:
+        """Set a workspace inheritance chain."""
+        return self._debusine_http_client.post(
+            f"/workspace/{workspace}/inheritance/",
+            data=model_to_json_serializable_dict(chain),
+            expected_class=WorkspaceInheritanceChain,
         )
 
     def _log_tenacity_exception(

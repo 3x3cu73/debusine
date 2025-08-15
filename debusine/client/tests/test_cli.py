@@ -19,6 +19,7 @@ import os
 import re
 import signal
 import stat
+import subprocess
 import textwrap
 from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
@@ -58,6 +59,8 @@ from debusine.client.models import (
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
+    WorkspaceInheritanceChain,
+    WorkspaceInheritanceChainElement,
     model_to_json_serializable_dict,
 )
 from debusine.client.task_configuration import RemoteTaskConfigurationRepository
@@ -516,6 +519,48 @@ class CliTests(BaseCliTests):
         stderr, stdout = self.capture_output(cli._print_yaml, args=[data])
 
         self.assertEqual(stdout.count("\n"), 1)
+
+    def test_edit_yaml_no_editor(self) -> None:
+        with mock.patch.dict("os.environ"):
+            os.environ.pop("EDITOR", None)
+            cli = self.create_cli([])
+            stderr, stdout = self.capture_output(
+                cli.edit_yaml, args=[None], assert_system_exit_code=3
+            )
+            self.assertEqual(stderr, "$EDITOR is not set\n")
+
+    def test_edit_yaml_editor_fails(self) -> None:
+        with mock.patch.dict("os.environ"):
+            os.environ["EDITOR"] = "false"
+            cli = self.create_cli([])
+            stderr, stdout = self.capture_output(
+                cli.edit_yaml, args=[None], assert_system_exit_code=3
+            )
+            self.assertEqual(stderr, "Editor exited with code 1\n")
+
+    def test_edit_yaml_editor_succeeds(self) -> None:
+        def mock_editor(args: list[str]) -> subprocess.CompletedProcess[str]:
+            path = Path(args[-1])
+            self.assertEqual(path.read_text(), "null\n...\n")
+            path.write_text("42")
+            return subprocess.CompletedProcess(
+                args=["true"],
+                returncode=0,
+                stdout="editor output",
+                stderr="editor noise",
+            )
+
+        with (
+            mock.patch.dict("os.environ"),
+            mock.patch("subprocess.run", side_effect=mock_editor) as run,
+        ):
+            os.environ["EDITOR"] = "true"
+            cli = self.create_cli([])
+            self.assertEqual(cli.edit_yaml(None), 42)
+
+        # The temporary file got deleted
+        path = Path(run.call_args.args[0][-1])
+        self.assertFalse(path.exists())
 
 
 class CliCreateArtifactTests(BaseCliTests):
@@ -4136,3 +4181,157 @@ class CliTaskConfigPullPushTests(BaseCliTests):
         self.assertEqual(
             repo.manifest, self.manifest(data={"git_commit": local_commit})
         )
+
+
+class CliWorkspaceInheritanceTests(BaseCliTests):
+    """Tests for Cli workspace-inheritance."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_debusine = self.patch_build_debusine_object()
+        self.debusine = build_debusine.return_value
+
+    def cli(
+        self, args: list[str], current: WorkspaceInheritanceChain
+    ) -> WorkspaceInheritanceChain | None:
+        """
+        Run the command with the given arguments.
+
+        :returns: the inheritance chain submitted to the server, or None if
+            nothing was submitted
+        """
+        with (
+            mock.patch.object(
+                self.debusine,
+                "get_workspace_inheritance",
+                return_value=current or WorkspaceInheritanceChain(),
+            ),
+            mock.patch.object(
+                self.debusine,
+                "set_workspace_inheritance",
+                side_effect=lambda self, chain: chain,
+            ) as set_inheritance,
+        ):
+            cli = self.create_cli(["workspace-inheritance", "workspace"] + args)
+            stderr, stdout = self.capture_output(cli.execute)
+            self.assertEqual(stderr, "")
+            if set_inheritance.called:
+                submitted = set_inheritance.call_args.kwargs["chain"]
+                assert isinstance(submitted, WorkspaceInheritanceChain)
+                self.assertEqual(
+                    stdout,
+                    yaml.safe_dump(
+                        submitted.dict(),
+                        sort_keys=False,
+                        width=math.inf,
+                    ),
+                )
+                return submitted
+            else:
+                self.assertEqual(
+                    stdout,
+                    yaml.safe_dump(
+                        current.dict(),
+                        sort_keys=False,
+                        width=math.inf,
+                    ),
+                )
+                return None
+
+    def chain(
+        self,
+        *args: WorkspaceInheritanceChainElement,
+    ) -> WorkspaceInheritanceChain:
+        """Shortcut to build an inheritance chain."""
+        return WorkspaceInheritanceChain(chain=list(args))
+
+    def test_get(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        self.assertIsNone(self.cli([], current=self.chain(El(id=1), El(id=2))))
+
+    def test_change(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        el1, el2, el3 = El(id=1), El(id=2), El(id=3)
+        for current, args, expected in (
+            (
+                self.chain(el2),
+                ["--append", "1", "3"],
+                self.chain(el2, el1, el3),
+            ),
+            (self.chain(), ["--append", "1", "3"], self.chain(el1, el3)),
+            (
+                self.chain(el2),
+                ["--prepend", "1", "3"],
+                self.chain(el1, el3, el2),
+            ),
+            (self.chain(), ["--prepend", "1", "3"], self.chain(el1, el3)),
+            (
+                self.chain(el1, el2, el3),
+                ["--remove", "1"],
+                self.chain(el2, el3),
+            ),
+            (
+                self.chain(el1, el2, el3),
+                ["--set", "3", "1"],
+                self.chain(el3, el1),
+            ),
+            (
+                self.chain(el1),
+                ["--append", "2", "--prepend", "3"],
+                self.chain(el3, el1, el2),
+            ),
+            (
+                self.chain(el1),
+                ["--append", "2", "--set", "3"],
+                self.chain(el3),
+            ),
+            (
+                self.chain(el2),
+                ["--prepend", "1", "3"],
+                self.chain(el1, el3, el2),
+            ),
+        ):
+            with self.subTest(current=current, args=args):
+                self.assertEqual(
+                    self.cli(args, current=current),
+                    expected,
+                )
+
+    def test_change_invalid_chain(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        with (
+            mock.patch.object(
+                self.debusine,
+                "get_workspace_inheritance",
+                return_value=WorkspaceInheritanceChain(),
+            ),
+            mock.patch.object(
+                self.debusine,
+                "set_workspace_inheritance",
+                side_effect=DebusineError(problem={"error": "expected error"}),
+            ) as set_inheritance,
+        ):
+            cli = self.create_cli(
+                ["workspace-inheritance", "workspace", "--set", "1", "1"]
+            )
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=3
+            )
+            self.assertEqual(
+                stdout, "result: failure\nerror:\n  error: expected error\n"
+            )
+            self.assertEqual(stderr, "")
+            set_inheritance.assert_called_with(
+                "workspace", chain=self.chain(El(id=1), El(id=1))
+            )
+
+    def test_edit(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        el1, el2, el3 = El(id=1), El(id=2), El(id=3)
+        with mock.patch.object(
+            Cli, "edit_yaml", return_value=self.chain(el3, el2, el1).dict()
+        ):
+            self.assertEqual(
+                self.cli(["--edit"], current=self.chain(el1, el2, el3)),
+                self.chain(el3, el2, el1),
+            )

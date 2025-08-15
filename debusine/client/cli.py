@@ -14,6 +14,7 @@ import http
 import logging
 import math
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -53,6 +54,7 @@ from debusine.client.models import (
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
+    WorkspaceInheritanceChain,
     model_to_json_serializable_dict,
     model_to_json_serializable_list,
 )
@@ -487,6 +489,47 @@ class Cli:
             help="push the collection, skipping all checks",
         )
 
+        workspace_inheritance = subparsers.add_parser(
+            "workspace-inheritance",
+            help="Query and change the inheritance chain of a workspace",
+        )
+        workspace_inheritance.add_argument(
+            "workspace", type=str, help="workspace name"
+        )
+        workspace_inheritance.add_argument(
+            "--append",
+            type=str,
+            nargs="+",
+            help="workspaces (id, 'name', or 'scope/name')"
+            " to add to the end of the parent list",
+        )
+        workspace_inheritance.add_argument(
+            "--prepend",
+            type=str,
+            nargs="+",
+            help="workspaces (id, 'name', or 'scope/name')"
+            " to add to the beginning of the parent list",
+        )
+        workspace_inheritance.add_argument(
+            "--remove",
+            type=str,
+            nargs="+",
+            help="workspaces (id, 'name', or 'scope/name')"
+            " to remove from the parent list",
+        )
+        workspace_inheritance.add_argument(
+            "--set",
+            type=str,
+            nargs="+",
+            help="workspaces (id, 'name', or 'scope/name')"
+            " that compose the new parent list",
+        )
+        workspace_inheritance.add_argument(
+            "--edit",
+            action="store_true",
+            help="edit the parent list using $EDITOR",
+        )
+
         subparsers.add_parser("setup", help="Guided setup of debusine-client")
 
         self.args = parser.parse_args(self._argv)
@@ -685,6 +728,11 @@ class Cli:
                     dry_run=self.args.dry_run,
                     force=self.args.force,
                 )
+            case "workspace-inheritance":
+                self._workspace_inheritance(
+                    debusine,
+                    self.args.workspace,
+                )
             case _ as unreachable:
                 raise AssertionError(
                     f"Unexpected sub-command name: {unreachable}"
@@ -709,6 +757,25 @@ class Cli:
             data,
             event_reactions,
         )
+
+    def edit_yaml(self, data: Any) -> Any:
+        """Let the user edit YAML data in $EDITOR."""
+        if (env_editor := os.environ.get("EDITOR")) is None:
+            self._fail("$EDITOR is not set")
+        editor = shlex.split(env_editor)
+
+        try:
+            with tempfile.NamedTemporaryFile("w+t", delete=False) as workfile:
+                yaml.safe_dump(data, workfile, sort_keys=False, width=math.inf)
+            editor.append(workfile.name)
+            result = subprocess.run(editor)
+            if result.returncode != 0:
+                self._fail(f"Editor exited with code {result.returncode}")
+
+            with open(workfile.name) as edited:
+                return yaml.safe_load(edited)
+        finally:
+            os.unlink(workfile.name)
 
     @staticmethod
     def _print_yaml(data: Any) -> None:
@@ -1456,3 +1523,34 @@ class Cli:
             results.removed,
             results.unchanged,
         )
+
+    def _workspace_inheritance(
+        self, debusine: Debusine, workspace: str
+    ) -> None:
+        current = debusine.get_workspace_inheritance(workspace)
+        new: WorkspaceInheritanceChain = current
+        if self.args.append:
+            new = new + WorkspaceInheritanceChain.from_strings(self.args.append)
+        if self.args.prepend:
+            new = (
+                WorkspaceInheritanceChain.from_strings(self.args.prepend) + new
+            )
+        if self.args.remove:
+            new = new - WorkspaceInheritanceChain.from_strings(self.args.remove)
+        if self.args.set:
+            new = WorkspaceInheritanceChain.from_strings(self.args.set)
+        if self.args.edit:
+            edited = self.edit_yaml(new.dict())
+            new = WorkspaceInheritanceChain(**edited)
+
+        if new != current:
+            try:
+                current = debusine.set_workspace_inheritance(
+                    workspace, chain=new
+                )
+            except DebusineError as err:
+                output = {"result": "failure", "error": err.asdict()}
+                self._print_yaml(output)
+                raise SystemExit(3)
+
+        self._print_yaml(current.dict())

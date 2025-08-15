@@ -563,6 +563,40 @@ class EnrollConfirmPayloadTest(TestCase):
 class WorkspaceInheritanceChainElementTests(TestCase):
     """Test for :py:class:`WorkspaceInheritanceChainElement`."""
 
+    def test_from_string(self) -> None:
+        for value, expected in (
+            ("42", WorkspaceInheritanceChainElement(id=42)),
+            ("test", WorkspaceInheritanceChainElement(workspace="test")),
+            (
+                "foo/bar",
+                WorkspaceInheritanceChainElement(scope="foo", workspace="bar"),
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    WorkspaceInheritanceChainElement.from_string(value),
+                    expected,
+                )
+
+    def test_matches(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        sample = El(id=42, scope="scope", workspace="workspace")
+        for a, b, expected in (
+            (sample, El(id=42), True),
+            (El(id=42, scope="scope", workspace="workspace"), El(id=43), False),
+            (sample, El(scope="scope"), True),
+            (sample, El(scope="invalid"), False),
+            (sample, El(workspace="workspace"), True),
+            (sample, El(workspace="invalid"), False),
+            (sample, El(id=42, scope="scope", workspace="workspace"), True),
+            (sample, El(id=43, scope="scope", workspace="workspace"), False),
+            (sample, El(id=42, scope="invalid", workspace="workspace"), False),
+            (sample, El(id=42, scope="scope", workspace="invalid"), False),
+            (sample, El(), True),
+        ):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(a.matches(b), expected)
+
     def test_empty(self) -> None:
         val = WorkspaceInheritanceChainElement()
         self.assertEqual(
@@ -576,3 +610,70 @@ class WorkspaceInheritanceChainTests(TestCase):
     def test_empty(self) -> None:
         val = WorkspaceInheritanceChain()
         self.assertEqual(val.dict(), {"chain": []})
+
+    def test_from_strings(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        for strings, expected in (
+            ([], chain()),
+            (["42"], chain(El(id=42))),
+            (["test"], chain(El(workspace="test"))),
+            (
+                ["scope/workspace"],
+                chain(El(scope="scope", workspace="workspace")),
+            ),
+            (
+                ["1", "test", "scope/workspace"],
+                chain(
+                    El(id=1),
+                    El(workspace="test"),
+                    El(scope="scope", workspace="workspace"),
+                ),
+            ),
+        ):
+            with self.subTest(strings=strings):
+                self.assertEqual(
+                    WorkspaceInheritanceChain.from_strings(strings), expected
+                )
+
+    def test_add(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        el1 = El(id=1)
+        el2 = El(id=2)
+        for a, b, expected in (
+            (chain(), chain(el1, el2), chain(el1, el2)),
+            (chain(el1), chain(el2), chain(el1, el2)),
+            (chain(el1, el2), chain(), chain(el1, el2)),
+        ):
+            self.assertEqual(a + b, expected)
+
+    def test_sub(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        el1 = El(id=1)
+        el2 = El(id=2)
+        el3 = El(id=3)
+        for a, b, expected in (
+            (chain(), chain(el1, el2), chain()),
+            (chain(el1, el2), chain(el2), chain(el1)),
+            (chain(el1, el2, el3), chain(), chain(el1, el2, el3)),
+            (chain(el1, el2, el3), chain(el1, el3), chain(el2)),
+        ):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(a - b, expected)

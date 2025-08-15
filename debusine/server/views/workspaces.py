@@ -89,7 +89,14 @@ class WorkspaceInheritanceView(BaseAPIView):
                 )
 
         # Set new chain
-        current.set_inheritance(user_chain)
+        try:
+            current.set_inheritance(user_chain)
+        except ValueError as e:
+            raise DebusineAPIException(
+                title="Invalid inheritance chain",
+                detail=str(e),
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
         # Return the new chain
         chain = self._get_chain(current)

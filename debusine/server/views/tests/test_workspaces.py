@@ -149,7 +149,7 @@ class WorkspaceInheritanceViewTests(TestCase):
             response = self.post()
             self.assertResponseProblem(
                 response,
-                ("playground cannot configure workspace debusine/System"),
+                "playground cannot configure workspace debusine/System",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
@@ -244,4 +244,22 @@ class WorkspaceInheritanceViewTests(TestCase):
                 "Private workspaces from other scopes cannot be inherited."
             ),
             status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_set_invalid_chain(self) -> None:
+        first = self.playground.create_workspace(name="first", public=True)
+        response = self.post(
+            data={
+                "chain": [
+                    {"id": first.pk},
+                    {"id": first.pk},
+                ]
+            }
+        )
+        self.assertResponseProblem(
+            response,
+            "Invalid inheritance chain",
+            detail_pattern="duplicate workspace 'first' in inheritance chain",
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
