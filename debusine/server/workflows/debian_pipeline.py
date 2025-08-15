@@ -38,7 +38,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.tasks.models import (
     BackendType,
-    BaseDynamicTaskData,
+    DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -48,7 +48,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class DebianPipelineWorkflow(
-    Workflow[DebianPipelineWorkflowData, BaseDynamicTaskData]
+    Workflow[DebianPipelineWorkflowData, DebianPipelineWorkflowDynamicData]
 ):
     """Debian pipeline workflow."""
 
@@ -70,17 +70,38 @@ class DebianPipelineWorkflow(
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> DebianPipelineWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
         """
         source_data = workflow_utils.source_package_data(self)
-        return BaseDynamicTaskData(
+
+        source_artifact_id = lookup_single(
+            self.data.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact.id
+
+        return DebianPipelineWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
+            input_source_artifact_id=source_artifact_id,
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return a list with the source package (or empty list)."""
+        if (
+            self.dynamic_data is None
+            or (artifact_id := self.dynamic_data.input_source_artifact_id)
+            is None
+        ):
+            return []
+
+        return [artifact_id]
 
     def populate(self) -> None:
         """Create work requests."""

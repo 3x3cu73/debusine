@@ -34,8 +34,8 @@ from debusine.server.workflows.models import DebianPipelineWorkflowData
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
-    BaseDynamicTaskData,
     CollectionItemMatcherKind,
+    DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
 )
 from debusine.test.django import TestCase
@@ -134,8 +134,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello_1.0-1"
+            DebianPipelineWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-1",
+                input_source_artifact_id=source_artifact.id,
             ),
         )
 
@@ -158,6 +160,35 @@ class DebianPipelineWorkflowTests(TestCase):
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
             workflow.compute_dynamic_data(TaskDatabase(wr))
+
+    def test_get_input_artifacts_ids(self) -> None:
+        """Return source artifact id."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = DebianPipelineWorkflow(wr)
+
+        # workflow.dynamic_data is None: return []
+        self.assertIsNone(workflow.dynamic_data)
+        self.assertEqual(workflow.get_input_artifacts_ids(), [])
+
+        # workflow.dynamic_data.source_artifact_id is None: return []
+        workflow.dynamic_data = DebianPipelineWorkflowDynamicData()
+        self.assertEqual(workflow.get_input_artifacts_ids(), [])
+
+        # workflow.dynamic_data.source_artifact_id is the id: return it
+        workflow.dynamic_data.input_source_artifact_id = (
+            upload_artifacts.upload.id
+        )
+        self.assertEqual(
+            workflow.get_input_artifacts_ids(), [upload_artifacts.upload.id]
+        )
 
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
