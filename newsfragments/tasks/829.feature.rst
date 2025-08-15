@@ -1,1 +1,0 @@
-:task:`Sbuild`: Add ``build_dep_resolver`` and ``aspcud_criteria`` options.

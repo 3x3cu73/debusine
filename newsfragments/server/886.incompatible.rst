@@ -1,3 +1,0 @@
-Remove ``debusine-admin create_workspace``, ``delete_workspace``, ``list_workspaces``, and ``manage_workspace`` commands, deprecated in favor of ``debusine-admin workspace <subcommand>`` in 0.8.0.
-
-Remove ``debusine-admin create_file_store``, deprecated in favor of ``debusine-admin file_store create`` in 0.9.0.

@@ -1,1 +1,0 @@
-Require a compatible piuparts version to be available in the environment for the :task:`Piuparts` task, when running in a container.

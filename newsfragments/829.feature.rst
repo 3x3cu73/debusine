@@ -1,1 +1,0 @@
-Add ``components`` attribute to :artifact:`debian:system-tarball` and :artifact:`debian:system-image` artifacts.

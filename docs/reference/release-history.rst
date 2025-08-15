@@ -6,6 +6,346 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.12.0:
+
+0.12.0 (2025-08-15)
+-------------------
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Remove ``debusine-admin create_workspace``, ``delete_workspace``,
+  ``list_workspaces``, and ``manage_workspace`` commands, deprecated in favor
+  of ``debusine-admin workspace <subcommand>`` in 0.8.0.
+
+  Remove ``debusine-admin create_file_store``, deprecated in favor of
+  ``debusine-admin file_store create`` in 0.9.0. (:issue:`886`)
+- Moved OIDC validation to code. ``Provider.restrict`` is still supported, but
+  deprecated: use ``settings.SIGNON_CLASS`` instead, see the ``DebusineSignon``
+  class.
+
+  The ``add_to_group`` option of ``Provider`` now requires a dict mapping
+  GitLab
+  groups to Debusine groups, instead of a string, and a string value is
+  ignored.
+
+  Site-specific code is provided to replicate existing setups for
+  ``debusine.debian.net`` and ``debusine.freexian.com``, and can be removed
+  once
+  both sites are migrated to using dict values for ``add_to_group``.
+  (:issue:`898`)
+- Refactor server/signon to remove compatibility code.
+
+  This drops the previous ``debusine.DebusineSignon`` class for
+  ``SIGNON_CLASS``
+  in favour of ``sites.DebianSignon``, only needed for ``debusine.debian.net``.
+
+  The default ``signon.Signon`` class is now sufficient for basic deployments,
+  including ``debusine.freexian.com``.
+
+  ``restrict`` has been un-deprecated and is now honored, so that deployments
+  like ``debusine.freexian.com`` can restrict logins to given GitLab groups
+  without a ``SIGNON_CLASS``.
+
+  No migration strategy is provided: this requires a flag day for
+  ``debusine.debian.net`` and ``debusine.freexian.com``, as they used the
+  ``DebusineSignon`` class. There should be no breaking changes for other
+  deployments introduced with this change. (:issue:`898`)
+- Changed the location for local templates in the packaged defaults.
+
+  Additional local templates were loaded from
+  ``/var/lib/debusine/server/templates``. This is now changed to
+  ``/etc/debusine/server/templates``, which is the correct place for local
+  customizations. (:issue:`947`)
+- Squashed database migrations from before 0.11.0.  People with older Debusine
+  server installations must upgrade to 0.11.* before upgrading to this version.
+  (:issue:`975`)
+- Rename ``debusine-admin manage_worker`` command to ``debusine-admin worker``.
+  The ``--worker-type`` option, if given, must now come after the subcommand
+  name (``enable`` or ``disable``).  The old name is still present, but is
+  deprecated.
+
+  Rename ``debusine-admin edit_worker_metadata`` command to ``debusine-admin
+  worker edit_metadata``.  The old name is still present, but is deprecated.
+
+  Rename ``debusine-admin list_workers`` command to ``debusine-admin worker
+  list``.  The old name is still present, but is deprecated.
+
+
+Features
+^^^^^^^^
+
+- Store content-type of files as sent by the client. (:issue:`324`)
+- Implement :collection:`debian:archive` collection. (:issue:`329`)
+- Add an API endpoint to abort a work request or a workflow. (:issue:`384`)
+- Add :artifact:`debian:repository-index` artifacts, and allow adding them to
+  :collection:`debian:suite` collections.
+
+  Add a :task:`GenerateSuiteIndexes` task to generate ``Packages``,
+  ``Sources``, and ``Release`` files for a suite. (:issue:`755`)
+- Add ``url`` and ``scope`` fields to responses from several API views.
+  (:issue:`766`)
+- Add ``/api/1.0/open-metrics/`` that provides instance usage statistics.
+  (:issue:`888`)
+- Allow ``Provider.options['add_to_group']`` to match ``nm.debian.org`` user
+  statuses when using an ``nm:`` prefix. (:issue:`898`)
+- Add ``on_assignment`` :ref:`event <workflow-event-reactions>`.
+
+  Add :ref:`action-skip-if-lookup-result-changed` action, and a new "skipped"
+  work request result. (:issue:`907`)
+- Ensure that only one workflow callback can run at once for a given workflow.
+  (:issue:`908`)
+- :task:`APTMirror`: Mirror repository indexes as well as packages.
+  (:issue:`945`)
+- Add ``debusine-admin worker create`` to create a worker with an activation
+  token, as an alternative to letting it register itself and then enabling the
+  token separately.
+- Extend ``binary`` and ``binary-version`` lookups on
+  :collection:`debian:archive` and :collection:`debian:suite` collections to
+  include ``Architecture: all`` packages for concrete architecture names.
+- Improve reconstruction of lookups by preserving the original spelling of the
+  parent collection.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- ``debusine-admin delete_expired``: Optimize calculation of which artifacts
+  must be kept. (:issue:`473`)
+- Record errors from assigning work requests to workers in
+  ``WorkRequest.output_data``. (:issue:`589`)
+- Optimize ``Workspace.get_collection``, used by most lookups. (:issue:`786`)
+- Fix crashes in ``debusine-admin delete_expired`` and ``debusine-admin
+  vacuum_storage`` when trying to clean up expired or old incomplete artifacts
+  respectively.
+
+  Make ``debusine-admin delete_expired`` delete files from stores that aren't
+  present in any artifact, even if the artifacts they used to be in weren't
+  deleted in this ``delete_expired`` run. (:issue:`891`)
+- Fix a race when telling the client which of a new artifact's files it needs
+  to upload; previously this sometimes resulted in incomplete artifacts when
+  two artifacts with overlapping files were created at nearly the same time.
+
+  Forbid creating relations with incomplete artifacts. (:issue:`930`)
+- Fix crash in ``debusine-admin delete_expired`` when trying to clean up
+  expired workspaces. (:issue:`936`)
+- When creating worker, server, or sub-workflow work requests in workflows,
+  make them inherit the effective priority of their parent as their base
+  priority. (:issue:`973`)
+- Work around S3 incompatibility between Hetzner and boto3 >= 1.36.0.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Display files based on the content-type sent by the client, restricted to a
+  set of safe content-types. (:issue:`324`)
+- Add web UI to abort a work request or a workflow. (:issue:`384`)
+- Add a separate virtual host with archive access views. (:issue:`757`)
+- Make it easier for local admins to customize the homepage and footer.
+  (:issue:`850`)
+- Allow Debian Maintainers to log in via Salsa OIDC authentication.
+  (:issue:`898`)
+- Add view to test and debug how task configuration is applied. (:issue:`989`)
+- Add links to workflow documentation from the web UI.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Exclude Celery worker from list of workers. (:issue:`559`)
+- Add ``--server FQDN/SCOPE`` option to suggested ``debusine
+  provide-signature`` command (requires the client to be at least version
+  0.11.3). (:issue:`749`)
+- Make "workspace not found" errors slightly more generic, since they can also
+  cover authorization failures. (:issue:`778`)
+- Optimize detail view for large workflows. (:issue:`786`)
+- Return 404 when trying to view a nonexistent workflow template, rather than
+  logging a noisy traceback. (:issue:`875`)
+- Fix display of collection retention periods. (:issue:`890`)
+- Support byte-range requests that specify only one of the first and last byte
+  positions in the range. (:issue:`956`)
+
+
+Client
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Print web URLs to objects where possible.  This requires a server with at
+  least commit `30dd738393e46f2f2bc0d09aacdfd53297dbba95
+  <https://salsa.debian.org/freexian-team/debusine/-/commit/30dd738393e46f2f2bc0d09aacdfd53297dbba95>`__.
+  (:issue:`766`)
+
+
+Features
+^^^^^^^^
+
+- Guess content-type of files when uploading them to the server. (:issue:`324`)
+- Add ``debusine abort-work-request`` command. (:issue:`384`)
+- Allow selecting a server using ``--server FQDN/SCOPE``, as an alternative to
+  needing to know the ``[server:...]`` section name in the configuration file.
+  (:issue:`749`)
+- Added ``debusine task-config-pull`` and ``task-config-push``, to manage
+  :collection:`debusine:task-configuration` collections. (:issue:`789`)
+- A local copy of the ``.changes`` file can be passed to ``provide-signature``
+  for signing and uploading. (:issue:`816`)
+- Accept extra command-line arguments to ``debusine
+  on-work-request-completed``. (:issue:`966`)
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :workflow:`lintian`, :workflow:`qa`, :workflow:`debian_pipeline`: Change
+  default value of ``fail_on_severity``/``lintian_fail_on_severity`` to
+  ``error``. (:issue:`804`)
+- Rename the ``suite_collection`` key of the
+  :workflow:`reverse_dependencies_autopkgtest` workflow and the
+  ``reverse_dependencies_autopkgtest_suite`` key of the :workflow:`qa` and
+  :workflow:`debian_pipeline` workflows to ``qa_suite``.
+
+  :workflow:`piuparts`: Add ``source_artifact`` as a required task data key.
+  (:issue:`907`)
+
+
+Features
+^^^^^^^^
+
+- Add :workflow:`debdiff` workflow and integrate it into
+  :workflow:`debian_pipeline`. (:issue:`607`)
+- Add :workflow:`update_suites` workflow. (:issue:`755`)
+- In the :workflow:`sbuild` workflow, configure the same ASPCUD criteria as
+  Debian's buildd would use, when targeting ``experimental``. (:issue:`829`)
+- :workflow:`update_environments`: Accept ``null`` as an element in a
+  ``targets.variants`` list; this may be useful to indicate that an environment
+  may be used as a generic environment for any task while also being the most
+  suitable environment for particular variants. (:issue:`899`)
+- :workflow:`reverse_dependencies_autopkgtest`: Document support for passing
+  :artifact:`debian:binary-package` artifacts in ``binary_artifacts`` and
+  ``context_artifacts``.
+
+  :workflow:`qa`: Document support for passing
+  :artifact:`debian:binary-package` artifacts in ``binary_artifacts``.
+  (:issue:`906`)
+- :workflow:`autopkgtest`, :workflow:`lintian`, :workflow:`piuparts`,
+  :workflow:`qa`, :workflow:`reverse_dependencies_autopkgtest`: Support
+  updating a :collection:`debian:qa-results` collection with reference QA
+  results. (:issue:`907`)
+- :workflow:`autopkgtest`: Implement ``enable_regression_tracking`` parameter
+  to perform regression analysis against reference results. (:issue:`908`)
+- Add split source/binary upload signing, where the developer signs the source
+  package and Debusine signs the binaries. (:issue:`944`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Make the :workflow:`package_upload` workflow idempotent. (:issue:`800`)
+- :workflow:`lintian`: Constrain child work requests to run on an architecture
+  matching the binaries. (:issue:`866`)
+- :workflow:`lintian`: Only produce source and binary-all analysis artifacts
+  once.
+
+  :workflow:`lintian`: If ``binary_artifacts`` is empty, create a single work
+  request to run ``lintian`` on the source package. (:issue:`908`)
+- :workflow:`package_upload`: Avoid confusion between the output of different
+  :task:`MergeUploads` tasks. (:issue:`914`)
+- :workflow:`reverse_dependencies_autopkgtest`: Give child workflows a
+  hardcoded priority of -5 relative to their parent workflow, for now.
+  (:issue:`973`)
+- :workflow:`package_upload`: Constrain :task:`MakeSourcePackageUpload` to run
+  on a particular architecture. (:issue:`990`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :task:`Lintian`: Change default value of ``fail_on_severity`` to ``error``.
+  (:issue:`804`)
+- If tasks are given an ``environment`` without a ``variant`` filter,
+  automatically try ``variant={task_name}`` followed by ``variant=``.  This may
+  require changes to your ``update_environments`` workflows to ensure that a
+  generic environment with no variant is always available. (:issue:`899`)
+
+
+Features
+^^^^^^^^
+
+- Display input artifacts for tasks :task:`AssembleSignedSource`,
+  :task:`Autopkgtest`, :task:`Blhc`, :task:`CopyCollectionItems`,
+  :task:`ExtractForSigning`, :task:`Lintian`, :task:`MakeSourcePackageUpload`,
+  :task:`MergeUploads`, Noop, :task:`PackageUpload`, :task:`Piuparts`,
+  :task:`SystemBootstrap`, and :task:`SystemImageBuild`. (:issue:`549`)
+- :task:`Sbuild`: Add ``build_dep_resolver`` and ``aspcud_criteria`` options.
+  (:issue:`829`)
+- Require a compatible piuparts version to be available in the environment for
+  the :task:`Piuparts` task, when running in a container. (:issue:`867`)
+- :task:`Autopkgtest`: Document support for passing
+  :artifact:`debian:binary-package` artifacts in ``input.binary_artifacts`` and
+  ``input.context_artifacts``.
+
+  :task:`Piuparts`: Support passing :artifact:`debian:binary-package` artifacts
+  in ``input.binary_artifacts``. (:issue:`906`)
+- :task:`Lintian`: Add ``architecture`` field to :artifact:`debian:lintian`
+  artifact. (:issue:`908`)
+- :task:`DebDiff`: Speed up this task significantly by avoiding installing most
+  of the ``Recommends`` of the ``devscripts`` package.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix DNS resolution during ``customization_script`` execution in
+  :task:`SimpleSystemImageBuild` image builds. (:issue:`664`)
+- :task:`Piuparts`: Process base tarball in Python rather than using
+  ``mmtarfilter``, which wasn't available until Debian 10 (buster).
+  (:issue:`867`)
+- Ensure that a ``/var/lib/dpkg/available`` file exists when running the
+  :task:`Piuparts` task. (:issue:`874`)
+- :task:`Lintian`: Fix incorrect parsing of tag explanations for Debian
+  bullseye. (:issue:`921`)
+- :task:`MergeUploads`: Fix ineffective overlapping-files check when multiple
+  input uploads share the same ``.changes`` file name. (:issue:`954`)
+- Fix an ``AssertionError`` in the :task:`Piuparts` task, when using
+  :artifact:`debian:binary-packages` as input.
+- Install ``passwd`` if we need ``useradd`` to create a non-root user inside
+  task executors.
+
+
+Signing
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Add :task:`SignRepositoryIndex` task. (:issue:`756`)
+
+
+General
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``components`` attribute to :artifact:`debian:system-tarball` and
+  :artifact:`debian:system-image` artifacts. (:issue:`829`)
+- Run test suite under ``pytest``.
+
+
 .. _release-0.11.3:
 
 0.11.3 (2025-07-08)

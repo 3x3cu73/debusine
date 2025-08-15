@@ -1,3 +1,0 @@
-:workflow:`reverse_dependencies_autopkgtest`: Document support for passing :artifact:`debian:binary-package` artifacts in ``binary_artifacts`` and ``context_artifacts``.
-
-:workflow:`qa`: Document support for passing :artifact:`debian:binary-package` artifacts in ``binary_artifacts``.

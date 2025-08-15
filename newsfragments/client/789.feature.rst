@@ -1,1 +1,0 @@
-Added ``debusine task-config-pull`` and ``task-config-push``, to manage :collection:`debusine:task-configuration` collections.

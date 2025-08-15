@@ -1,1 +1,0 @@
-Add ``/api/1.0/open-metrics/`` that provides instance usage statistics.

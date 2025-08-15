@@ -1,1 +1,0 @@
-Return 404 when trying to view a nonexistent workflow template, rather than logging a noisy traceback.

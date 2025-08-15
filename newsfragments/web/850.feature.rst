@@ -1,1 +1,0 @@
-Make it easier for local admins to customize the homepage and footer.

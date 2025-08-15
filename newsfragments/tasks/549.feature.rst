@@ -1,1 +1,0 @@
-Display input artifacts for tasks :task:`AssembleSignedSource`, :task:`Autopkgtest`, :task:`Blhc`, :task:`CopyCollectionItems`, :task:`ExtractForSigning`, :task:`Lintian`, :task:`MakeSourcePackageUpload`, :task:`MergeUploads`, Noop, :task:`PackageUpload`, :task:`Piuparts`, :task:`SystemBootstrap`, and :task:`SystemImageBuild`.

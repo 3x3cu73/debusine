@@ -1,1 +1,0 @@
-:task:`Lintian`: Change default value of ``fail_on_severity`` to ``error``.

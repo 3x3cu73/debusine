@@ -1,1 +1,0 @@
-Fix DNS resolution during ``customization_script`` execution in :task:`SimpleSystemImageBuild` image builds.

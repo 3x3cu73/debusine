@@ -1,1 +1,0 @@
-Add ``--server FQDN/SCOPE`` option to suggested ``debusine provide-signature`` command (requires the client to be at least version 0.11.3).

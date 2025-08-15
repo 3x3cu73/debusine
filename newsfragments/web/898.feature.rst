@@ -1,1 +1,0 @@
-Allow Debian Maintainers to log in via Salsa OIDC authentication.

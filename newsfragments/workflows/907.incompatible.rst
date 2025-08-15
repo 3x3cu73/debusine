@@ -1,3 +1,0 @@
-Rename the ``suite_collection`` key of the :workflow:`reverse_dependencies_autopkgtest` workflow and the ``reverse_dependencies_autopkgtest_suite`` key of the :workflow:`qa` and :workflow:`debian_pipeline` workflows to ``qa_suite``.
-
-:workflow:`piuparts`: Add ``source_artifact`` as a required task data key.

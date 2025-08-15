@@ -1,1 +1,0 @@
-Accept extra command-line arguments to ``debusine on-work-request-completed``.

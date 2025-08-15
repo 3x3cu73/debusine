@@ -1,1 +1,0 @@
-Add web UI to abort a work request or a workflow.

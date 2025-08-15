@@ -1,1 +1,0 @@
-Store content-type of files as sent by the client.

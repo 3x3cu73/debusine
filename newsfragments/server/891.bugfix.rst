@@ -1,3 +1,0 @@
-Fix crashes in ``debusine-admin delete_expired`` and ``debusine-admin vacuum_storage`` when trying to clean up expired or old incomplete artifacts respectively.
-
-Make ``debusine-admin delete_expired`` delete files from stores that aren't present in any artifact, even if the artifacts they used to be in weren't deleted in this ``delete_expired`` run.

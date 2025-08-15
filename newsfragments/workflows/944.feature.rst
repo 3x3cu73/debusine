@@ -1,1 +1,0 @@
-Add split source/binary upload signing, where the developer signs the source package and Debusine signs the binaries.

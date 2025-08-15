@@ -1,1 +1,0 @@
-When creating worker, server, or sub-workflow work requests in workflows, make them inherit the effective priority of their parent as their base priority.

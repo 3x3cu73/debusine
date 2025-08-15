@@ -1,1 +1,0 @@
-Add a separate virtual host with archive access views.

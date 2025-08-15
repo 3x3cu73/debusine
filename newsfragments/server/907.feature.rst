@@ -1,3 +1,0 @@
-Add ``on_assignment`` :ref:`event <workflow-event-reactions>`.
-
-Add :ref:`action-skip-if-lookup-result-changed` action, and a new "skipped" work request result.
