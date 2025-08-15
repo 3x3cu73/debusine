@@ -205,7 +205,12 @@ class WorkspaceInheritanceViewTests(TestCase):
         first = self.playground.create_workspace(name="first", public=True)
         second = self.playground.create_workspace(name="second", public=True)
         response = self.post(
-            data={"chain": [first.pk, f"debusine/{second.name}"]}
+            data={
+                "chain": [
+                    {"id": first.pk},
+                    {"scope": "debusine", "workspace": second.name},
+                ]
+            }
         )
         data = self.assertAPIResponseOk(response)
         self.assertEqual(
@@ -231,7 +236,7 @@ class WorkspaceInheritanceViewTests(TestCase):
             second, Workspace.Roles.OWNER, [self.scenario.user]
         )
 
-        response = self.post(data={"chain": [second.pk]})
+        response = self.post(data={"chain": [{"id": second.pk}]})
         self.assertResponseProblem(
             response,
             "Workspace cannot be inherited",

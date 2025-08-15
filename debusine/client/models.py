@@ -469,6 +469,20 @@ class TaskConfigurationCollectionUpdateResults(StrictBaseModel):
     unchanged: int
 
 
+class WorkspaceInheritanceChainElement(StrictBaseModel):
+    """An element in an inheritance chain."""
+
+    id: int | None = None
+    scope: str | None = None
+    workspace: str | None = None
+
+
+class WorkspaceInheritanceChain(StrictBaseModel):
+    """Ordered list of workspaces inherited by a workspace."""
+
+    chain: list[WorkspaceInheritanceChainElement] = []
+
+
 def model_to_json_serializable_dict(
     model: pydantic.BaseModel, exclude_unset: bool = False
 ) -> dict[Any, Any]:

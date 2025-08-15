@@ -38,6 +38,8 @@ from debusine.client.models import (
     RelationsResponse,
     StrMaxLength255,
     StrictBaseModel,
+    WorkspaceInheritanceChain,
+    WorkspaceInheritanceChainElement,
     model_to_json_serializable_dict,
 )
 from debusine.test import TestCase
@@ -556,3 +558,21 @@ class EnrollConfirmPayloadTest(TestCase):
                     outcome=EnrollOutcome.CONFIRM, token=token
                 )
                 self.assertEqual(payload.token, token)
+
+
+class WorkspaceInheritanceChainElementTests(TestCase):
+    """Test for :py:class:`WorkspaceInheritanceChainElement`."""
+
+    def test_empty(self) -> None:
+        val = WorkspaceInheritanceChainElement()
+        self.assertEqual(
+            val.dict(), {'id': None, 'scope': None, 'workspace': None}
+        )
+
+
+class WorkspaceInheritanceChainTests(TestCase):
+    """Test for :py:class:`WorkspaceInheritanceChain`."""
+
+    def test_empty(self) -> None:
+        val = WorkspaceInheritanceChain()
+        self.assertEqual(val.dict(), {"chain": []})

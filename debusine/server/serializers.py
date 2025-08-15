@@ -40,6 +40,7 @@ from debusine.artifacts.models import (
 from debusine.assets import AssetCategory, asset_data_model
 from debusine.client.models import (
     LookupChildType,
+    WorkspaceInheritanceChainElement,
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
@@ -815,51 +816,70 @@ class TaskConfigurationCollectionUpdateResultsSerializer(
 
 
 class WorkspaceChainItemField(
-    FieldBase[Workspace, int | str, int | str, Workspace]
+    FieldBase[Workspace, dict[str, Any], dict[str, Any], Workspace]
 ):
     """Serializers for a Workspace in a workspace chain."""
 
-    def to_representation(self, value: Workspace) -> int:
+    def to_representation(self, value: Workspace) -> dict[str, Any]:
         """Trivially serialize workspaces with IDs."""
-        return value.id
+        res = WorkspaceInheritanceChainElement(
+            id=value.id,
+            scope=value.scope.name,
+            workspace=value.name,
+        )
+        return model_to_json_serializable_dict(res)
 
     def to_internal_value(self, data: Any) -> Workspace:
         """Parse a workspace from IDs or ``scope/name`` strings."""
-        workspace_qs = Workspace.objects.can_display(context.require_user())
-        match data:
-            # isinstance(True, int) and isinstance(False, int) are True
-            case bool():
+        workspace_qs = Workspace.objects.can_display(
+            context.require_user()
+        ).select_related("scope")
+        if not isinstance(data, dict):
+            raise ValidationError("Workspace indicator should be a dict")
+        parsed = WorkspaceInheritanceChainElement(**data)
+        if parsed.id is not None:
+            try:
+                workspace = workspace_qs.get(pk=parsed.id)
+            except Workspace.DoesNotExist:
                 raise ValidationError(
-                    "Workspace indicator should be an int or string"
+                    f"Workspace with id {parsed.id} does not exist"
                 )
-            case int():
-                try:
-                    return workspace_qs.get(pk=data)
-                except Workspace.DoesNotExist:
-                    raise ValidationError(
-                        f"Workspace with id {data} does not exist"
-                    )
-            case str():
-                try:
-                    scope_name, workspace_name = data.split("/", 1)
-                except ValueError:
-                    raise ValidationError(
-                        f"{data!r} should be in"
-                        "`scopename/workspacename` format"
-                    )
-                try:
-                    return workspace_qs.get(
-                        scope__name=scope_name, name=workspace_name
-                    )
-                except Workspace.DoesNotExist:
-                    raise ValidationError(
-                        f"Workspace {workspace_name!r}"
-                        f" does not exist in scope {scope_name!r}"
-                    )
-            case _:
+            if (
+                parsed.workspace is not None
+                and workspace.name != parsed.workspace
+            ):
                 raise ValidationError(
-                    "Workspace indicator should be an int or string"
+                    f"Workspace with id {parsed.id}"
+                    f" is not named {parsed.workspace!r}"
                 )
+            if (
+                parsed.scope is not None
+                and workspace.scope.name != parsed.scope
+            ):
+                raise ValidationError(
+                    f"Workspace with id {parsed.id}"
+                    f" is not in scope {parsed.scope!r}"
+                )
+
+            return workspace
+
+        if parsed.workspace is None:
+            raise ValidationError(
+                "At least id or workspace need to be specified"
+            )
+
+        if parsed.scope is None:
+            parsed.scope = context.require_scope().name
+
+        try:
+            return workspace_qs.get(
+                scope__name=parsed.scope, name=parsed.workspace
+            )
+        except Workspace.DoesNotExist:
+            raise ValidationError(
+                f"Workspace {parsed.workspace!r}"
+                f" does not exist in scope {parsed.scope!r}"
+            )
 
 
 class WorkspaceChainSerializer(serializers.Serializer[Never]):

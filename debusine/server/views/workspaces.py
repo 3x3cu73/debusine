@@ -10,13 +10,17 @@
 """Views for the server application: workspaces."""
 
 import logging
-from typing import Any
 
 from rest_framework import status
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from debusine.client.models import (
+    WorkspaceInheritanceChain,
+    WorkspaceInheritanceChainElement,
+    model_to_json_serializable_dict,
+)
 from debusine.db.context import context
 from debusine.db.models.workspaces import Workspace, WorkspaceChain
 from debusine.server.exceptions import DebusineAPIException
@@ -33,24 +37,26 @@ class WorkspaceInheritanceView(BaseAPIView):
     permission_classes = [IsTokenUserAuthenticated]
     parser_classes = [JSONParser]
 
-    def _get_chain(self, workspace: Workspace) -> list[dict[str, Any]]:
-        chain = []
+    def _get_chain(self, workspace: Workspace) -> WorkspaceInheritanceChain:
+        res = WorkspaceInheritanceChain(chain=[])
         for pk, scope_name, workspace_name in (
             WorkspaceChain.objects.filter(child=workspace)
             .order_by("order")
             .values_list("parent__id", "parent__scope__name", "parent__name")
         ):
-            chain.append(
-                {"id": pk, "scope": scope_name, "workspace": workspace_name}
+            res.chain.append(
+                WorkspaceInheritanceChainElement(
+                    id=pk, scope=scope_name, workspace=workspace_name
+                )
             )
-        return chain
+        return res
 
     def get(self, request: Request, workspace: str) -> Response:  # noqa: U100
         """Retrieve the contents of the collection."""
         self.set_current_workspace(workspace)
         chain = self._get_chain(context.require_workspace())
         return Response(
-            {"chain": chain},
+            model_to_json_serializable_dict(chain),
             status=status.HTTP_200_OK,
         )
 
@@ -66,7 +72,7 @@ class WorkspaceInheritanceView(BaseAPIView):
         user_chain = serializer.validated_data["chain"]
 
         # Check permissions of items
-        existing_ids = frozenset(c["id"] for c in self._get_chain(current))
+        existing_ids = frozenset(c.id for c in self._get_chain(current).chain)
         for ws in user_chain:
             if (
                 ws.pk not in existing_ids
@@ -88,6 +94,6 @@ class WorkspaceInheritanceView(BaseAPIView):
         # Return the new chain
         chain = self._get_chain(current)
         return Response(
-            {"chain": chain},
+            model_to_json_serializable_dict(chain),
             status=status.HTTP_200_OK,
         )
