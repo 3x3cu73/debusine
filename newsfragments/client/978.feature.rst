@@ -1,0 +1,1 @@
+Added `debusine-client workspace-inheritance` to configure a workspace's inheritance.
