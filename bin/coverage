@@ -148,8 +148,8 @@ class Runner(abc.ABC):
             )
 
 
-class Django(Runner):
-    """Run tests with Django's test runner."""
+class Pytest(Runner):
+    """Run tests with pytest."""
 
     MULTIPLE_TARGETS = True
 
@@ -162,74 +162,67 @@ class Django(Runner):
 
     def get_runner_cmd(self) -> list[str]:
         """Get the test runner command line."""
-        cmd: list[str] = ["./manage.py", "test"]
+        return []
+
+    def get_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+        cmd: list[str] = []
+        cmd += self.get_wrappers_cmd()
+        cmd += [
+            "pytest",
+            "--cov=debusine",
+            "--cov-append",
+            "--cov-report=",
+        ]
         if self.options.verbose:
-            cmd.append("-v2")
+            cmd.append("-v")
         if self.options.failfast:
-            cmd.append("--failfast")
+            cmd.append("--exitfirst")
         for pattern in self.options.patterns:
             cmd += ["-k", pattern]
-        cmd += [target.modname for target in self.targets]
+        if self.targets:
+            cmd.append("--pyargs")
+            for target in self.targets:
+                cmd.append(target.modname)
         return cmd
 
 
-class DjangoParallel(Django):
-    """Run tests with Django's test runner, in parallel."""
+class PytestSerial(Pytest):
+    """Run pytest without parallelism."""
 
-    # Avoid coalescing multiple packages in a single parallel test run: we know
-    # some packages can be parallel tested, but all of them may not be
-    # parallel-tested together (yet)
-    MULTIPLE_TARGETS = False
-
-    def get_coverage_cmd(self) -> list[str]:
-        """Get coverage testing command line."""
-        cmd = super().get_coverage_cmd()
-        cmd.append("--concurrency=multiprocessing")
-        return cmd
-
-    def get_runner_cmd(self) -> list[str]:
+    def get_cmd(self) -> list[str]:
         """Get the test runner command line."""
-        cmd = super().get_runner_cmd()
-        cmd.append("--parallel=auto")
+        cmd = super().get_cmd()
+        cmd += ["--numprocesses", "0"]
         return cmd
 
 
-class DjangoSigning(Django):
-    """Run tests with Django's test runner, with signing configuration."""
+class PytestMain(Pytest):
+    """Run pytest on the main debusine code."""
 
-    def get_environment(self) -> dict[str, str] | None:
-        """Get extra environment vars to use for tests."""
-        return {"DJANGO_SETTINGS_MODULE": "debusine.signing.settings"}
-
-
-class DjangoSigningParallel(DjangoParallel, DjangoSigning):
-    """Run parallel tests with the Django signing configuration."""
-
-
-class Unittest(Runner):
-    """Run tests using unittest's discover."""
-
-    def get_runner_cmd(self) -> list[str]:
+    def get_cmd(self) -> list[str]:
         """Get the test runner command line."""
-        cmd: list[str] = ["-m", "unittest", "discover"]
-        if self.options.verbose:
-            cmd.append("--verbose")
-        if self.options.failfast:
-            cmd.append("--failfast")
-        for pattern in self.options.patterns:
-            cmd += ["-k", pattern]
+        res = super().get_cmd()
+        res.append("--ignore=debusine/signing")
+        return res
 
-        # When passing a module name to unittest discover, it will actually
-        # load all tests contained in its directory. Work around this by
-        # injecting a -k argument, if none has been specified, that then limits
-        # the runner to tests in that module
-        assert len(self.targets) == 1
-        target = self.targets[0]
-        if target.relpath.is_file() and not self.options.patterns:
-            cmd += ["-k", target.modname]
-        cmd += ["-s", target.modname]
 
-        return cmd
+class PytestSigning(Pytest):
+    """Run pytest on the debusine signing code."""
+
+    def get_cmd(self) -> list[str]:
+        """Get the test runner command line."""
+        res = super().get_cmd()
+        res.append("--ds=debusine.signing.settings")
+        return res
+
+
+class PytestMainSerial(PytestSerial, PytestMain):
+    """PytestMain without parallelism."""
+
+
+class PytestSigningSerial(PytestSerial, PytestSigning):
+    """PytestSigning without parallelism."""
 
 
 class Runners:
@@ -312,7 +305,7 @@ class Coverage:
         """Do coverage reporting."""
         if exc_val is not None:
             return
-        self.run("combine")
+        # self.run("combine")
 
         report_args = [
             "--precision=2",
@@ -338,38 +331,23 @@ class Target(NamedTuple):
     @classmethod
     def get_runner(cls, options: Options, modname: str) -> type[Runner]:
         """Select the runner to use for the given module."""
+        main_runner: type[Runner]
+        signing_runner: type[Runner]
+        if options.parallel:
+            main_runner = PytestMain
+            signing_runner = PytestSigning
+        else:
+            main_runner = PytestMainSerial
+            signing_runner = PytestSigningSerial
+
         if not (m := re.match(r"debusine\.(?P<app>\w+)(\.|$)", modname)):
-            return Unittest
-
-        tblib_available: bool
-        try:
-            importlib.import_module("tblib")
-        except ModuleNotFoundError:
-            tblib_available = False
-        else:
-            tblib_available = True
-
-        django_parallel: type[Runner]
-        django_signing_parallel: type[Runner]
-        if options.parallel and tblib_available:
-            django_parallel = DjangoParallel
-            django_signing_parallel = DjangoSigningParallel
-        else:
-            django_parallel = Django
-            django_signing_parallel = DjangoSigning
+            return main_runner
 
         match m.group("app"):
             case "signing":
-                return django_signing_parallel
-            case "server" | "web":
-                return django_parallel
-            case "project" | "test" | "django":
-                # TODO: verify which of these can be run in parallel
-                return Django
-            case "db":
-                return django_parallel
+                return signing_runner
             case _:
-                return Unittest
+                return main_runner
 
     @classmethod
     def create_dir(cls, options: Options, path: Path) -> Self:
