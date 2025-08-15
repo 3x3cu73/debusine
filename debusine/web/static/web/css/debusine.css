@@ -100,3 +100,7 @@ button.btn-link.in-running-text
 .table-tds-vertical-align-middle td {
     vertical-align: middle;
 }
+
+.table-ths-vertical-align-middle th {
+    vertical-align: middle;
+}
