@@ -10,7 +10,6 @@
 """Infrastructure to create test scenarios in the database."""
 
 import contextlib
-import os
 import tempfile
 import textwrap
 import time
@@ -893,7 +892,7 @@ class Playground(ArtifactPlayground):
 
         return FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=f"temp_file_{os.getpid()}",
+            path=f"temp_file_{time.monotonic_ns()}",
         )
 
     @context.disable_permission_checks()
