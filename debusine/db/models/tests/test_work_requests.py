@@ -3926,6 +3926,43 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         wr = parent.create_child(task_name="noop", relative_priority=-2)
         self.assertEqual(wr.priority_base, 4)
 
+    def test_create_child_inherits_task_configuration(self) -> None:
+        """A child inherits the task_configuration of its parent by_default."""
+        parent = self.playground.create_workflow()
+        parent.task_data["task_configuration"] = "test"
+        parent.save()
+
+        wr = parent.create_child(task_name="noop")
+        self.assertEqual(wr.task_data["task_configuration"], "test")
+
+    def test_create_child_inherits_task_configuration_default(self) -> None:
+        """A child inherits the task_configuration of its parent by_default."""
+        parent = self.playground.create_workflow()
+        parent.save()
+
+        wr = parent.create_child(task_name="noop")
+        self.assertNotIn("task_configuration", wr.task_data)
+
+    def test_create_child_can_override_task_configuration(self) -> None:
+        parent = self.playground.create_workflow()
+        parent.task_data["task_configuration"] = "test"
+        parent.save()
+
+        wr = parent.create_child(
+            task_name="noop", task_data={"task_configuration": "other"}
+        )
+        self.assertEqual(wr.task_data["task_configuration"], "other")
+
+    def test_create_child_can_disable_task_configuration(self) -> None:
+        parent = self.playground.create_workflow()
+        parent.task_data["task_configuration"] = "test"
+        parent.save()
+
+        wr = parent.create_child(
+            task_name="noop", task_data={"task_configuration": None}
+        )
+        self.assertEqual(wr.task_data["task_configuration"], None)
+
     @preserve_task_registry()
     def test_get_triggered_actions(self) -> None:
         """`get_triggered_actions` combines actions from various sources."""
