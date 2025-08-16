@@ -1,0 +1,1 @@
+`task_configuration` in task data is now inherited from the parent workflow.
