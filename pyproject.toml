@@ -83,6 +83,7 @@ server = [
                                     # deb: python3-apt
 ]
 client = [
+  "argcomplete",                    # deb: python3-argcomplete
   "configobj >= 5.0.8",             # deb: python3-configobj (>= 5.0.8)
   "xkcdpass >= 1.19.3",             # deb: xkcdpass (>= 1.19.3)
 ]

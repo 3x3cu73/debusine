@@ -27,6 +27,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, NoReturn
 
+import argcomplete
 import yaml
 from dateutil.parser import isoparse
 from requests.exceptions import RequestException
@@ -489,6 +490,7 @@ class Cli:
 
         subparsers.add_parser("setup", help="Guided setup of debusine-client")
 
+        argcomplete.autocomplete(parser)
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self) -> Debusine:
