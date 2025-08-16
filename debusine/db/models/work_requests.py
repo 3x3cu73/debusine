@@ -2394,7 +2394,30 @@ class WorkRequest(models.Model):
 
         # Instantiate the unconfigured task
         task = self.get_task(worker=worker)
-        if not (task_configuration := task.data.task_configuration):
+
+        # Lookup the task-configuration collection to use
+        config_collection: Collection | None = None
+        if (task_configuration := task.data.task_configuration) is not None:
+            # Look up the debusine:task-configuration collection
+            try:
+                lookup_result = lookup_single(
+                    lookup=task_configuration,
+                    workspace=self.workspace,
+                    user=self.created_by,
+                    default_category=CollectionCategory.TASK_CONFIGURATION,
+                    workflow_root=self.get_workflow_root(),
+                    expect_type=LookupChildType.COLLECTION,
+                )
+            except KeyError:
+                if (
+                    task_configuration
+                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
+                ):
+                    raise
+            else:
+                config_collection = lookup_result.collection
+
+        if config_collection is None:
             # We have no configuration to apply: recompute dynamic_task_data
             # for this worker
             dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
@@ -2408,17 +2431,6 @@ class WorkRequest(models.Model):
         # TODO: these values can be computed in a separate methods if the rest
         # of compute_dynamic_data becomes too expensive to run twice
         early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-
-        # Look up the debusine:task-configuration collection
-        lookup_result = lookup_single(
-            lookup=task_configuration,
-            workspace=self.workspace,
-            user=self.created_by,
-            default_category=CollectionCategory.TASK_CONFIGURATION,
-            workflow_root=self.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        )
-        config_collection = lookup_result.collection
 
         # Compute the configured task data
         self.configured_task_data = model_to_json_serializable_dict(

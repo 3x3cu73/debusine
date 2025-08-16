@@ -28,6 +28,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
+    Collection,
     CollectionItem,
     TaskDatabase,
     Token,
@@ -605,6 +606,11 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 data=create_system_tarball_data(),
             ),
         }
+        task_config_collection = Collection.objects.get(
+            workspace=self.playground.get_default_workspace(),
+            name="default",
+            category=CollectionCategory.TASK_CONFIGURATION,
+        )
 
         result = schedule_for_worker(self.worker)
 
@@ -620,6 +626,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "subject": "hello",
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
+                "task_configuration_id": task_config_collection.pk,
             },
         )
 
