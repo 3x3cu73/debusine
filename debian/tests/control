@@ -143,6 +143,7 @@ Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-in
 
 Tests: integration-tests-task-aptmirror
 Depends:
+ apt-utils,
  ca-certificates,
  debusine-client,
  debusine-server,
