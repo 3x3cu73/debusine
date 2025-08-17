@@ -4804,7 +4804,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             assign_new_worker=True, mark_running=True
         )
         assert wr.started_at is not None
-        wr.task_data = {"nonsense": 0}
+        wr.task_data["nonsense"] = 0
+        assert isinstance(wr.configured_task_data, dict)
+        wr.configured_task_data["nonsense"] = 0
         # Covering this case requires a manually-added event reaction; it
         # isn't added automatically if we can't construct the task.
         wr.event_reactions = EventReactions(
@@ -5533,6 +5535,7 @@ class ConfigureForWorkerTests(TestCase):
 
     scenario = scenarios.DefaultContext()
 
+    default_config_collection: ClassVar[Collection]
     config_collection: ClassVar[Collection]
     environment: ClassVar[Artifact]
     source: ClassVar[Artifact]
@@ -5544,6 +5547,11 @@ class ConfigureForWorkerTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
+        cls.default_config_collection = Collection.objects.get(
+            workspace=cls.scenario.workspace,
+            name="default",
+            category=CollectionCategory.TASK_CONFIGURATION,
+        )
         cls.config_collection = cls.playground.create_collection(
             "test", CollectionCategory.TASK_CONFIGURATION
         )
@@ -5571,6 +5579,60 @@ class ConfigureForWorkerTests(TestCase):
             BareDataCategory.TASK_CONFIGURATION,
             user=cls.scenario.user,
             data=entry,
+        )
+
+    def test_task_configuration_unspecified(self) -> None:
+        """Test with task_configuration unset."""
+        del self.work_request.task_data["task_configuration"]
+        self.work_request.save()
+        self.work_request.configure_for_worker(self.worker)
+        self.assertEqual(
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertEqual(
+            self.work_request.dynamic_task_data.get("task_configuration_id"),
+            self.default_config_collection.pk,
+        )
+
+    def test_task_configuration_missing(self) -> None:
+        """Test with task_configuration unset and the collection is missing."""
+        self.default_config_collection.delete()
+        self.work_request.task_data["task_configuration"] = "invalid"
+        self.work_request.save()
+        with self.assertRaisesRegex(
+            KeyError,
+            "'invalid@debusine:task-configuration' does not exist or is hidden",
+        ):
+            self.work_request.configure_for_worker(self.worker)
+        self.assertIsNone(self.work_request.configured_task_data)
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_task_configuration_unspecified_and_missing(self) -> None:
+        """Test with task_configuration unset and the collection is missing."""
+        self.default_config_collection.delete()
+        del self.work_request.task_data["task_configuration"]
+        self.work_request.save()
+        self.work_request.configure_for_worker(self.worker)
+        self.assertEqual(
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertNotIn(
+            "task_configuration_id", self.work_request.dynamic_task_data
+        )
+
+    def test_task_configuration_explicit_none(self) -> None:
+        """Test with task_configuration set to None."""
+        self.work_request.task_data["task_configuration"] = None
+        self.work_request.save()
+        self.work_request.configure_for_worker(self.worker)
+        self.assertEqual(
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertNotIn(
+            "task_configuration_id", self.work_request.dynamic_task_data
         )
 
     def test_no_task_config(self) -> None:

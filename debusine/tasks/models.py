@@ -15,7 +15,7 @@ from datetime import datetime
 from enum import StrEnum
 from itertools import groupby
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeAlias, Union
+from typing import Annotated, Any, ClassVar, Literal, TypeAlias, Union
 
 import debian.deb822 as deb822
 
@@ -544,8 +544,12 @@ class BaseTaskData(BaseTaskDataModel):
     validation.
     """
 
+    DEFAULT_TASK_CONFIGURATION_LOOKUP: ClassVar[str] = (
+        "default@debusine:task-configuration"
+    )
+
     #: debusine:task-configuration collection to use to configure the task
-    task_configuration: LookupSingle | None = None
+    task_configuration: LookupSingle | None = DEFAULT_TASK_CONFIGURATION_LOOKUP
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):

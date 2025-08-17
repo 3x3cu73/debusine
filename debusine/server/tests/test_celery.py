@@ -141,6 +141,7 @@ class RunServerTaskTests(TestCase):
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         work_request.task_data = {"nonexistent": True}
+        work_request.configured_task_data = {"nonexistent": True}
         work_request.save()
         expected_message = (
             "Failed to configure: 1 validation error for ServerNoopData"
