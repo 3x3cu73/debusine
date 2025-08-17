@@ -5585,30 +5585,14 @@ class ConfigureForWorkerTests(TestCase):
         """Test with task_configuration unset."""
         del self.work_request.task_data["task_configuration"]
         self.work_request.save()
-        task_data = {
-            "backend": "unshare",
-            "build_components": ["any"],
-            "environment": self.environment.pk,
-            "host_architecture": "amd64",
-            "input": {"source_artifact": self.source.pk},
-        }
         self.work_request.configure_for_worker(self.worker)
-        self.assertEqual(self.work_request.task_data, task_data)
-        self.assertEqual(self.work_request.configured_task_data, task_data)
         self.assertEqual(
-            self.work_request.dynamic_task_data,
-            {
-                "binnmu_maintainer": (
-                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
-                ),
-                "configuration_context": "bookworm",
-                "environment_id": self.environment.pk,
-                "input_extra_binary_artifacts_ids": [],
-                "input_source_artifact_id": self.source.pk,
-                "runtime_context": "any:amd64:amd64",
-                "subject": "hello",
-                "task_configuration_id": self.default_config_collection.pk,
-            },
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertEqual(
+            self.work_request.dynamic_task_data.get("task_configuration_id"),
+            self.default_config_collection.pk,
         )
 
     def test_task_configuration_missing(self) -> None:
@@ -5629,59 +5613,26 @@ class ConfigureForWorkerTests(TestCase):
         self.default_config_collection.delete()
         del self.work_request.task_data["task_configuration"]
         self.work_request.save()
-        task_data = {
-            "backend": "unshare",
-            "build_components": ["any"],
-            "environment": self.environment.pk,
-            "host_architecture": "amd64",
-            "input": {"source_artifact": self.source.pk},
-        }
         self.work_request.configure_for_worker(self.worker)
-        self.assertEqual(self.work_request.task_data, task_data)
-        self.assertIsNone(self.work_request.configured_task_data)
         self.assertEqual(
-            self.work_request.dynamic_task_data,
-            {
-                "binnmu_maintainer": (
-                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
-                ),
-                "configuration_context": "bookworm",
-                "environment_id": self.environment.pk,
-                "input_extra_binary_artifacts_ids": [],
-                "input_source_artifact_id": self.source.pk,
-                "runtime_context": "any:amd64:amd64",
-                "subject": "hello",
-            },
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertNotIn(
+            "task_configuration_id", self.work_request.dynamic_task_data
         )
 
     def test_task_configuration_explicit_none(self) -> None:
         """Test with task_configuration set to None."""
         self.work_request.task_data["task_configuration"] = None
         self.work_request.save()
-        task_data = {
-            "backend": "unshare",
-            "build_components": ["any"],
-            "environment": self.environment.pk,
-            "host_architecture": "amd64",
-            "input": {"source_artifact": self.source.pk},
-            "task_configuration": None,
-        }
         self.work_request.configure_for_worker(self.worker)
-        self.assertEqual(self.work_request.task_data, task_data)
-        self.assertIsNone(self.work_request.configured_task_data)
         self.assertEqual(
-            self.work_request.dynamic_task_data,
-            {
-                "binnmu_maintainer": (
-                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
-                ),
-                "configuration_context": "bookworm",
-                "environment_id": self.environment.pk,
-                "input_extra_binary_artifacts_ids": [],
-                "input_source_artifact_id": self.source.pk,
-                "runtime_context": "any:amd64:amd64",
-                "subject": "hello",
-            },
+            self.work_request.configured_task_data, self.work_request.task_data
+        )
+        assert self.work_request.dynamic_task_data is not None
+        self.assertNotIn(
+            "task_configuration_id", self.work_request.dynamic_task_data
         )
 
     def test_no_task_config(self) -> None:

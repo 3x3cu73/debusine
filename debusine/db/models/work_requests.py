@@ -2417,14 +2417,10 @@ class WorkRequest(models.Model):
             else:
                 config_collection = lookup_result.collection
 
-        if config_collection is None:
-            # We have no configuration to apply: recompute dynamic_task_data
-            # for this worker
-            dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-            self.dynamic_task_data = model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
-            )
-            return
+        # Compute the configured task data
+        self.configured_task_data = model_to_json_serializable_dict(
+            task.data, exclude_unset=True
+        )
 
         # Compute dynamic task data once to extract subject and
         # configuration_context
@@ -2432,18 +2428,15 @@ class WorkRequest(models.Model):
         # of compute_dynamic_data becomes too expensive to run twice
         early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
 
-        # Compute the configured task data
-        self.configured_task_data = model_to_json_serializable_dict(
-            task.data, exclude_unset=True
-        )
-        apply_configuration(
-            self.configured_task_data,
-            config_collection,
-            task.TASK_TYPE,
-            task.name,
-            early_dynamic_task_data.subject,
-            early_dynamic_task_data.configuration_context,
-        )
+        if config_collection is not None:
+            apply_configuration(
+                self.configured_task_data,
+                config_collection,
+                task.TASK_TYPE,
+                task.name,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
+            )
 
         # Reinstantiate using configured_task_data
         try:
@@ -2455,7 +2448,8 @@ class WorkRequest(models.Model):
         dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
         )
-        dynamic_task_data.task_configuration_id = config_collection.pk
+        if config_collection is not None:
+            dynamic_task_data.task_configuration_id = config_collection.pk
         self.dynamic_task_data = model_to_json_serializable_dict(
             dynamic_task_data, exclude_unset=True
         )
