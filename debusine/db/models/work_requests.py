@@ -1258,6 +1258,10 @@ class WorkRequest(models.Model):
             )
         else:
             task_data_json = task_data or {}
+        if "task_configuration" not in task_data_json and (
+            current_task_config := self.task_data.get("task_configuration")
+        ):
+            task_data_json["task_configuration"] = current_task_config
         child = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
