@@ -476,6 +476,14 @@ class WorkspaceInheritanceChainElement(StrictBaseModel):
     scope: str | None = None
     workspace: str | None = None
 
+    @pydantic.root_validator
+    @classmethod
+    def not_empty(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Ensure at least one of id or workspace is set."""
+        if values.get("id") is None and values.get("workspace") is None:
+            raise ValueError("at least id or workspace need to be set")
+        return values
+
     def matches(self, element: "WorkspaceInheritanceChainElement") -> bool:
         """Check if the components of element that are set match this one."""
         return (

@@ -829,57 +829,62 @@ class WorkspaceChainItemField(
         )
         return model_to_json_serializable_dict(res)
 
-    def to_internal_value(self, data: Any) -> Workspace:
-        """Parse a workspace from IDs or ``scope/name`` strings."""
+    def _workspace_from_id(
+        self, el: WorkspaceInheritanceChainElement
+    ) -> Workspace:
+        assert el.id is not None
+
         workspace_qs = Workspace.objects.can_display(
             context.require_user()
         ).select_related("scope")
-        if not isinstance(data, dict):
-            raise ValidationError("Workspace indicator should be a dict")
-        parsed = WorkspaceInheritanceChainElement(**data)
-        if parsed.id is not None:
-            try:
-                workspace = workspace_qs.get(pk=parsed.id)
-            except Workspace.DoesNotExist:
-                raise ValidationError(
-                    f"Workspace with id {parsed.id} does not exist"
-                )
-            if (
-                parsed.workspace is not None
-                and workspace.name != parsed.workspace
-            ):
-                raise ValidationError(
-                    f"Workspace with id {parsed.id}"
-                    f" is not named {parsed.workspace!r}"
-                )
-            if (
-                parsed.scope is not None
-                and workspace.scope.name != parsed.scope
-            ):
-                raise ValidationError(
-                    f"Workspace with id {parsed.id}"
-                    f" is not in scope {parsed.scope!r}"
-                )
-
-            return workspace
-
-        if parsed.workspace is None:
+        try:
+            workspace = workspace_qs.get(pk=el.id)
+        except Workspace.DoesNotExist:
+            raise ValidationError(f"Workspace with id {el.id} does not exist")
+        if el.workspace is not None and workspace.name != el.workspace:
             raise ValidationError(
-                "At least id or workspace need to be specified"
+                f"Workspace with id {el.id} is not named {el.workspace!r}"
             )
+        if el.scope is not None and workspace.scope.name != el.scope:
+            raise ValidationError(
+                f"Workspace with id {el.id} is not in scope {el.scope!r}"
+            )
+        return workspace
 
-        if parsed.scope is None:
-            parsed.scope = context.require_scope().name
+    def _workspace_from_scope_workspace(
+        self, el: WorkspaceInheritanceChainElement
+    ) -> Workspace:
+        assert el.workspace is not None
+
+        workspace_qs = Workspace.objects.can_display(
+            context.require_user()
+        ).select_related("scope")
+
+        if el.scope is None:
+            el.scope = context.require_scope().name
 
         try:
-            return workspace_qs.get(
-                scope__name=parsed.scope, name=parsed.workspace
-            )
+            return workspace_qs.get(scope__name=el.scope, name=el.workspace)
         except Workspace.DoesNotExist:
             raise ValidationError(
-                f"Workspace {parsed.workspace!r}"
-                f" does not exist in scope {parsed.scope!r}"
+                f"Workspace {el.workspace!r}"
+                f" does not exist in scope {el.scope!r}"
             )
+
+    def to_internal_value(self, data: Any) -> Workspace:
+        """Parse a workspace from IDs or ``scope/name`` strings."""
+        if not isinstance(data, dict):
+            raise ValidationError("Workspace indicator should be a dict")
+
+        try:
+            parsed = WorkspaceInheritanceChainElement(**data)
+        except ValueError as e:
+            raise ValidationError(str(e))
+
+        if parsed.id is not None:
+            return self._workspace_from_id(parsed)
+        else:
+            return self._workspace_from_scope_workspace(parsed)
 
 
 class WorkspaceChainSerializer(serializers.Serializer[Never]):

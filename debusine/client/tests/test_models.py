@@ -11,7 +11,7 @@
 
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 try:
     import pydantic.v1 as pydantic
@@ -584,24 +584,31 @@ class WorkspaceInheritanceChainElementTests(TestCase):
         for a, b, expected in (
             (sample, El(id=42), True),
             (El(id=42, scope="scope", workspace="workspace"), El(id=43), False),
-            (sample, El(scope="scope"), True),
-            (sample, El(scope="invalid"), False),
             (sample, El(workspace="workspace"), True),
             (sample, El(workspace="invalid"), False),
             (sample, El(id=42, scope="scope", workspace="workspace"), True),
             (sample, El(id=43, scope="scope", workspace="workspace"), False),
             (sample, El(id=42, scope="invalid", workspace="workspace"), False),
             (sample, El(id=42, scope="scope", workspace="invalid"), False),
-            (sample, El(), True),
         ):
             with self.subTest(a=a, b=b):
                 self.assertEqual(a.matches(b), expected)
 
-    def test_empty(self) -> None:
-        val = WorkspaceInheritanceChainElement()
-        self.assertEqual(
-            val.dict(), {'id': None, 'scope': None, 'workspace': None}
-        )
+    def test_invalid(self) -> None:
+        class Kwargs(TypedDict):
+            id: NotRequired[int]
+            scope: NotRequired[str]
+            workspace: NotRequired[str]
+
+        kwargs: Kwargs
+        for kwargs in (Kwargs(), Kwargs(scope="scope")):
+            with (
+                self.subTest(kwargs=kwargs),
+                self.assertRaisesRegex(
+                    ValueError, r"at least id or workspace need to be set"
+                ),
+            ):
+                WorkspaceInheritanceChainElement(**kwargs)
 
 
 class WorkspaceInheritanceChainTests(TestCase):

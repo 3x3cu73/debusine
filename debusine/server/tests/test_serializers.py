@@ -958,7 +958,7 @@ class WorkspaceChainItemFieldTests(TestCase):
         field = WorkspaceChainItemField()
         with self.assertRaisesRegex(
             ValidationError,
-            r"At least id or workspace need to be specified",
+            r"at least id or workspace need to be set",
         ):
             field.to_internal_value({})
 
