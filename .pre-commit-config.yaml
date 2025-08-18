@@ -78,9 +78,10 @@ repos:
         pass_filenames: false
         additional_dependencies:
           # Unfortunately we have to duplicate the relevant parts of
-          # .[docs,server,signing,tests] here; see
+          # .[client,docs,server,signing,tests] here; see
           # https://github.com/pre-commit/pre-commit/issues/730.
           - aiohttp
+          - argcomplete
           - boto3
           - botocore
           - celery[redis]
