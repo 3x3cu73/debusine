@@ -1522,40 +1522,38 @@ class RunCommandTaskTests(
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
 
-        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
-        self.addCleanup(
-            signal.pthread_sigmask, signal.SIG_UNBLOCK, {signal.SIGUSR1}
-        )
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
 
         script_path = self.write_signal_logger()
 
-        return task.run_cmd(
-            [
-                str(script_path),
-                str(self.temp_directory),
-                str(os.getpid()),
-                *options,
-            ],
-            self.temp_directory,
-        )
+        try:
+            return task.run_cmd(
+                [
+                    str(script_path),
+                    str(self.temp_directory),
+                    str(os.getpid()),
+                    *options,
+                ],
+                self.temp_directory,
+            )
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
     def run_success_failure(self, task: RunCommandTaskForTesting) -> int | None:
         """Run success/failure script in task."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
 
-        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
-        self.addCleanup(
-            signal.pthread_sigmask, signal.SIG_UNBLOCK, {signal.SIGUSR1}
-        )
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
 
         script_path = self.write_success_failure()
 
-        return task.run_cmd(
-            [str(script_path), str(os.getpid())], self.temp_directory
-        )
+        try:
+            return task.run_cmd(
+                [str(script_path), str(os.getpid())], self.temp_directory
+            )
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
     @staticmethod
     def pid_exist_not_zombie(pid: int) -> bool:
