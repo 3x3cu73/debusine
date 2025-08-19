@@ -208,7 +208,9 @@ class SignRepositoryIndex(
         # latter case we won't get here.
         assert execution_success
 
-        signed_artifact = RepositoryIndex.create(file=self._signed_path)
+        signed_artifact = RepositoryIndex.create(
+            file=self._signed_path, path=self.data.signed_name
+        )
         uploaded_signed_artifact = self.debusine.upload_artifact(
             signed_artifact,
             workspace=self.workspace_name,

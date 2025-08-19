@@ -17,7 +17,7 @@ import json
 import re
 from collections.abc import Iterable, Sequence
 from json import JSONDecodeError
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, ClassVar, Generic, Self, TypeVar, cast, overload
 
 from debian import deb822, debfile
@@ -898,17 +898,15 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
         return artifact
 
 
-class RepositoryIndex(LocalArtifact[data_models.EmptyArtifactData]):
+class RepositoryIndex(LocalArtifact[data_models.DebianRepositoryIndex]):
     """An index file in a repository."""
 
     _category = data_models.ArtifactCategory.REPOSITORY_INDEX
-    data: data_models.EmptyArtifactData = pydantic.Field(
-        default_factory=data_models.EmptyArtifactData
-    )
 
     @classmethod
-    def create(cls, *, file: Path, override_name: str | None = None) -> Self:
+    def create(cls, *, file: Path, path: str) -> Self:
         """Return a RepositoryIndex."""
-        artifact = cls(category=cls._category)
-        artifact.add_local_file(file, override_name=override_name)
+        data = data_models.DebianRepositoryIndex(path=path)
+        artifact = cls(category=cls._category, data=data)
+        artifact.add_local_file(file, override_name=PurePath(path).name)
         return artifact
