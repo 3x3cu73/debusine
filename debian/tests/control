@@ -73,6 +73,7 @@ Depends:
  debian-archive-keyring,
  debusine-client,
  debusine-server,
+ debusine-signing,
  debusine-worker,
  mmdebstrap,
  nginx,
