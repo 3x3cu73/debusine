@@ -984,8 +984,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             # Allow the execute call to finish
             lock.release()
 
-    async def test_log_work_request_cannot_report_logs(self) -> None:
-        """Worker can't report to the server, so logs this."""
+    async def test_log_work_request_cannot_report_exits(self) -> None:
+        """Worker can't report to the server, so logs this and exits."""
         # Mock Sbuild.execute()
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
@@ -1011,11 +1011,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         work_request_completed_mocked.side_effect = Exception("network error")
 
-        with self.assertLogsContains(
-            "Cannot reach server", level=logging.ERROR
+        with (
+            self.assertLogsContains("Cannot reach server", level=logging.ERROR),
+            mock.patch(
+                "debusine.worker.Worker._exit_worker", autospec=True
+            ) as exit_worker,
         ):
             async with self.completed_task():
                 await self.worker.connect()
+            exit_worker.assert_called_once()
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker: ServerConfig.GetNextForWorkerResponse
