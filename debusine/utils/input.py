@@ -93,8 +93,7 @@ class YamlEditor(Generic[T]):
             self.value = self.initial.__class__()
         elif not isinstance(contents, self.initial.__class__):
             raise InvalidData(
-                f"Edited data must be a {self.initial.__class__.__name__}"
-                " or empty"
+                f"Data must be a {self.initial.__class__.__name__} or empty"
             )
         else:
             self.value = contents
@@ -131,7 +130,7 @@ class YamlEditor(Generic[T]):
                 answer = self.confirm("Do you want to retry the same edit?")
 
                 if not answer:
-                    self.message(f"edits left in {self.editor_file}")
+                    self.message(f"Edits left in {self.editor_file}")
                     return False
             else:
                 self.editor_file.unlink(missing_ok=True)

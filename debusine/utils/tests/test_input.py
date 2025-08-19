@@ -93,7 +93,7 @@ class YamlEditorTests(TestCase):
         editor = self._editor()
         editor.editor_file.write_text("[]")
         with self.assertRaisesRegex(
-            InvalidData, "Edited data must be a dict or empty"
+            InvalidData, "Data must be a dict or empty"
         ):
             editor.read_edited()
         self.assertEqual(editor.value, editor.initial)
@@ -152,13 +152,14 @@ class YamlEditorTests(TestCase):
         def write_file(self_: YamlEditor[dict[str, Any]]) -> None:
             self.assertEqual(self_.editor_file.read_text(), "test: 42\n")
 
-        editor = self._editor()
+        editor = self._editor({"test": 42})
         with mock.patch(
             "debusine.utils.input.YamlEditor.open_editor",
             side_effect=write_file,
             autospec=True,
         ):
             self.assertTrue(editor.edit())
+        self.assertFalse(editor.editor_file.exists())
 
     def test_edit_fails_user_aborts(self) -> None:
         editor = self._editor({"test": 1})
@@ -171,6 +172,9 @@ class YamlEditorTests(TestCase):
                 side_effect=InvalidData("test"),
             ),
             mock.patch(
+                "debusine.utils.input.YamlEditor.message",
+            ) as mock_message,
+            mock.patch(
                 "debusine.utils.input.YamlEditor.confirm", return_value=False
             ),
         ):
@@ -178,10 +182,29 @@ class YamlEditorTests(TestCase):
         self.assertEqual(editor.value, {"test": 1})
 
         mock_open_editor.assert_called_once()
+        mock_message.assert_has_calls(
+            [
+                mock.call("Error reading metadata: test"),
+                mock.call(f"Edits left in {editor.editor_file}"),
+            ]
+        )
+
+        # Check contents of the file
+        self.assertTrue(editor.editor_file.exists())
+        self.assertEqual(editor.editor_file.read_text(), "test: 1\n")
+        editor.editor_file.unlink()
 
     def test_edit_fails_user_retries(self) -> None:
-        def write_file(self_: YamlEditor[dict[str, Any]]) -> None:
-            self.assertEqual(self_.editor_file.read_text(), "test: 42\n")
+        call_count = 0
+
+        def mock_read_edited(self_: YamlEditor[dict[str, Any]]) -> bool:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                raise InvalidData("test")
+            else:
+                self_.value = {"test": 42}
+                return True
 
         editor = self._editor({"test": 1})
         with (
@@ -190,7 +213,7 @@ class YamlEditorTests(TestCase):
             ) as mock_open_editor,
             mock.patch(
                 "debusine.utils.input.YamlEditor.read_edited",
-                side_effect=[InvalidData("test"), write_file],
+                side_effect=mock_read_edited,
                 autospec=True,
             ),
             mock.patch(
@@ -200,4 +223,5 @@ class YamlEditorTests(TestCase):
             self.assertTrue(editor.edit())
         self.assertEqual(editor.value, {"test": 42})
 
-        mock_open_editor.assert_has_calls([mock.call(editor)] * 2)
+        mock_open_editor.assert_has_calls([mock.call()] * 2)
+        self.assertFalse(editor.editor_file.exists())
