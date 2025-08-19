@@ -20,5 +20,5 @@ WD = TypeVar("WD", bound=BaseWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class SampleWorkflow(SampleBaseTask[WD, DTD], Workflow[WD, DTD]):
+class SampleWorkflow(Workflow[WD, DTD], SampleBaseTask[WD, DTD]):
     """Common test implementation of Workflow methods."""

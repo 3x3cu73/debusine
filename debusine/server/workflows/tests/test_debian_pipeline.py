@@ -1323,4 +1323,4 @@ class DebianPipelineWorkflowTests(TestCase):
     def test_get_label(self) -> None:
         """Test get_label."""
         w = self.create_debian_pipeline_workflow()
-        self.assertEqual(w.get_label(), "run Debian pipeline")
+        self.assertEqual(w.get_label(), "debian_pipeline-template")

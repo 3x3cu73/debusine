@@ -460,7 +460,3 @@ class DebianPipelineWorkflow(
         if wr.status == WorkRequest.Statuses.PENDING:
             wr.mark_running()
             orchestrate_workflow(wr)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run Debian pipeline"

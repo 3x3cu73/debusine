@@ -888,16 +888,21 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_label(self) -> None:
         """Test get_label."""
-        wr = WorkRequest(
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all"}
+        )
+        self.playground.create_debian_environment(codename="bookworm")
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
             task_data={
-                "prefix": "signed-source|",
                 "input": {
-                    "source_artifact": 42,
+                    "source_artifact": source.id,
                 },
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
             },
-            workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
-        self.assertEqual(w.get_label(), "signed-source|build a package")
+
+        workflow = SbuildWorkflow(wr)
+        self.assertEqual(workflow.get_label(), "sbuild")

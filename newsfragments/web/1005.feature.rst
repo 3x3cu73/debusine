@@ -1,1 +1,1 @@
-Debian pipeline workflow: display input artifacts (source package).
+Debian pipeline workflow: display input artifacts (source package) and display source package in title.
