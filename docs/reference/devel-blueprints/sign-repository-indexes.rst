@@ -29,10 +29,8 @@ follows:
   idempotency, since any later runs of the same workflow orchestrator would
   have a different transaction timestamp)
 
-If the suite or, failing that, its containing archive (if any) has a
-non-empty ``signing_keys`` field, the workflow additionally creates two
-:task:`SignRepositoryIndex` tasks with dependencies on the
-:task:`GenerateSuiteIndexes` task.  They have task data as follows:
+It then creates two :task:`SignRepositoryIndex` tasks with dependencies on
+the :task:`GenerateSuiteIndexes` task.  They have task data as follows:
 
 * ``suite_collection``: ``{suite_collection}``
 * ``unsigned``: the :artifact:`debian:repository-index` artifact for the
@@ -74,11 +72,11 @@ follows:
   workspace
 
 It then creates a :ref:`workflow callback <workflow-callback>` with ``step``
-set to ``generated-key`` and a dependency on the :task:`GenerateKey` task,
-and stops populating the workflow graph at that point.  When called, that
-callback sets the ``signing_keys`` field in the archive's data to be a list
-containing only the fingerprint of the new :asset:`debusine:signing-key`
-asset.
+set to ``generated-key`` and a dependency on the :task:`GenerateKey` task.
+When called, that callback sets the ``signing_keys`` field in the archive's
+data to be a list containing only the fingerprint of the new
+:asset:`debusine:signing-key` asset, and grants the ``SIGNER`` role on the
+new key to the user who started the workflow.
 
 Main stage
 ----------
@@ -88,11 +86,9 @@ workflow creates an :workflow:`update_suite` sub-workflow for each suite
 that it considers to need updating, with task data as follows:
 
 * ``suite_collection``: the suite whose indexes should be generated
-* ``signing_keys``: the suite's ``signing_keys``, if present; otherwise, the
-  archive's ``signing_keys``
 
 If the key generation stage above created a :task:`GenerateKey` task, then
-it adds the associated workflow callback as an additional dependency of the
+it adds the associated workflow callback as an additional dependency of each
 :workflow:`update_suite` sub-workflow.
 
 Key management
