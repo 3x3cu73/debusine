@@ -43,6 +43,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
+from debusine.tasks import TaskConfigError
 from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
@@ -84,6 +85,38 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 signing_keys=["ABC123"], unsigned_id=2
             ),
         )
+
+    def test_compute_dynamic_data_wrong_suite_collection_category(self) -> None:
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (2, None): ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.REPOSITORY_INDEX,
+                    data=EmptyArtifactData(),
+                ),
+            },
+            single_collection_lookups={
+                ("sid", None): CollectionInfo(
+                    id=1, category=CollectionCategory.TEST, data={}
+                )
+            },
+        )
+
+        task = SignRepositoryIndex(
+            task_data={
+                "suite_collection": "sid",
+                "unsigned": 2,
+                "mode": "clear",
+                "signed_name": "InRelease",
+            }
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            fr"^suite_collection: unexpected collection category: "
+            fr"'{CollectionCategory.TEST}'\. "
+            fr"Expected: '{CollectionCategory.SUITE}'$",
+        ):
+            task.compute_dynamic_data(task_db)
 
     def test_compute_dynamic_data_signing_keys_from_archive(self) -> None:
         task_db = FakeTaskDatabase(

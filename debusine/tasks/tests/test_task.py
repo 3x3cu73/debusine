@@ -36,6 +36,7 @@ except ImportError:
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     EmptyArtifactData,
     TaskTypes,
 )
@@ -704,6 +705,26 @@ class BaseTaskTests(TestCase):
                     ArtifactCategory.BINARY_PACKAGE,
                     ArtifactCategory.BINARY_PACKAGES,
                 ],
+            )
+
+    def test_ensure_collection_category_ok(self) -> None:
+        BaseTask.ensure_collection_category(
+            configuration_key="source_collection",
+            category=CollectionCategory.TEST,
+            expected=CollectionCategory.TEST,
+        )
+
+    def test_ensure_collection_category_raise(self) -> None:
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            fr"^source_collection: unexpected collection category: "
+            fr"'{CollectionCategory.TEST}'\. "
+            fr"Expected: '{CollectionCategory.SUITE}'$",
+        ):
+            BaseTask.ensure_collection_category(
+                configuration_key="source_collection",
+                category=CollectionCategory.TEST,
+                expected=CollectionCategory.SUITE,
             )
 
     def test_instantiate_with_new_data(self) -> None:

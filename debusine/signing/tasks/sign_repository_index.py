@@ -53,10 +53,18 @@ class SignRepositoryIndex(
         suite = task_database.lookup_single_collection(
             self.data.suite_collection
         )
+        self.ensure_collection_category(
+            configuration_key="suite_collection",
+            category=suite.category,
+            expected=CollectionCategory.SUITE,
+        )
         signing_keys: list[str] | None = None
         if suite.data.get("signing_keys") is not None:
             signing_keys = suite.data["signing_keys"]
         else:
+            # TODO: This doesn't check whether the suite is actually a child
+            # of the archive, although this isn't too bad in practice since
+            # we won't normally end up signing suites that aren't.
             archive = task_database.lookup_singleton_collection(
                 CollectionCategory.ARCHIVE
             )
