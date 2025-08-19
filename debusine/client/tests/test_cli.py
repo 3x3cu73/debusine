@@ -19,7 +19,6 @@ import os
 import re
 import signal
 import stat
-import subprocess
 import textwrap
 from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
@@ -73,6 +72,7 @@ from debusine.test.test_utils import (
     create_workflow_template_response,
 )
 from debusine.utils import calculate_hash
+from debusine.utils.input import YamlEditor
 
 
 class BaseCliTests(TestCase):
@@ -519,48 +519,6 @@ class CliTests(BaseCliTests):
         stderr, stdout = self.capture_output(cli._print_yaml, args=[data])
 
         self.assertEqual(stdout.count("\n"), 1)
-
-    def test_edit_yaml_no_editor(self) -> None:
-        with mock.patch.dict("os.environ"):
-            os.environ.pop("EDITOR", None)
-            cli = self.create_cli([])
-            stderr, stdout = self.capture_output(
-                cli.edit_yaml, args=[None], assert_system_exit_code=3
-            )
-            self.assertEqual(stderr, "$EDITOR is not set\n")
-
-    def test_edit_yaml_editor_fails(self) -> None:
-        with mock.patch.dict("os.environ"):
-            os.environ["EDITOR"] = "false"
-            cli = self.create_cli([])
-            stderr, stdout = self.capture_output(
-                cli.edit_yaml, args=[None], assert_system_exit_code=3
-            )
-            self.assertEqual(stderr, "Editor exited with code 1\n")
-
-    def test_edit_yaml_editor_succeeds(self) -> None:
-        def mock_editor(args: list[str]) -> subprocess.CompletedProcess[str]:
-            path = Path(args[-1])
-            self.assertEqual(path.read_text(), "null\n...\n")
-            path.write_text("42")
-            return subprocess.CompletedProcess(
-                args=["true"],
-                returncode=0,
-                stdout="editor output",
-                stderr="editor noise",
-            )
-
-        with (
-            mock.patch.dict("os.environ"),
-            mock.patch("subprocess.run", side_effect=mock_editor) as run,
-        ):
-            os.environ["EDITOR"] = "true"
-            cli = self.create_cli([])
-            self.assertEqual(cli.edit_yaml(None), 42)
-
-        # The temporary file got deleted
-        path = Path(run.call_args.args[0][-1])
-        self.assertFalse(path.exists())
 
 
 class CliCreateArtifactTests(BaseCliTests):
@@ -4326,12 +4284,34 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             )
 
     def test_edit(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.chain(el3, el2, el1).dict()
+            return True
+
         El = WorkspaceInheritanceChainElement
         el1, el2, el3 = El(id=1), El(id=2), El(id=3)
-        with mock.patch.object(
-            Cli, "edit_yaml", return_value=self.chain(el3, el2, el1).dict()
+        with mock.patch(
+            "debusine.utils.input.YamlEditor.edit",
+            side_effect=mock_edit,
+            autospec=True,
         ):
             self.assertEqual(
                 self.cli(["--edit"], current=self.chain(el1, el2, el3)),
                 self.chain(el3, el2, el1),
+            )
+
+    def test_edit_failed(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.chain(el3, el2, el1).dict()
+            return False
+
+        El = WorkspaceInheritanceChainElement
+        el1, el2, el3 = El(id=1), El(id=2), El(id=3)
+        with mock.patch(
+            "debusine.utils.input.YamlEditor.edit",
+            side_effect=mock_edit,
+            autospec=True,
+        ):
+            self.assertIsNone(
+                self.cli(["--edit"], current=self.chain(el1, el2, el3))
             )

@@ -164,6 +164,7 @@ Package: debusine-client
 Architecture: all
 Depends:
  python3-debusine (= ${source:Version}),
+ sensible-utils,
  ${misc:Depends},
  ${python3:Depends},
 Enhances:

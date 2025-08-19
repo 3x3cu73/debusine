@@ -14,7 +14,6 @@ import http
 import logging
 import math
 import os
-import shlex
 import shutil
 import signal
 import subprocess
@@ -63,6 +62,7 @@ from debusine.client.task_configuration import (
     InvalidRepository,
     LocalTaskConfigurationRepository,
 )
+from debusine.utils.input import YamlEditor
 
 
 class Cli:
@@ -759,25 +759,6 @@ class Cli:
             data,
             event_reactions,
         )
-
-    def edit_yaml(self, data: Any) -> Any:
-        """Let the user edit YAML data in $EDITOR."""
-        if (env_editor := os.environ.get("EDITOR")) is None:
-            self._fail("$EDITOR is not set")
-        editor = shlex.split(env_editor)
-
-        try:
-            with tempfile.NamedTemporaryFile("w+t", delete=False) as workfile:
-                yaml.safe_dump(data, workfile, sort_keys=False, width=math.inf)
-            editor.append(workfile.name)
-            result = subprocess.run(editor)
-            if result.returncode != 0:
-                self._fail(f"Editor exited with code {result.returncode}")
-
-            with open(workfile.name) as edited:
-                return yaml.safe_load(edited)
-        finally:
-            os.unlink(workfile.name)
 
     @staticmethod
     def _print_yaml(data: Any) -> None:
@@ -1542,8 +1523,9 @@ class Cli:
         if self.args.set:
             new = WorkspaceInheritanceChain.from_strings(self.args.set)
         if self.args.edit:
-            edited = self.edit_yaml(new.dict())
-            new = WorkspaceInheritanceChain(**edited)
+            editor: YamlEditor[dict[str, Any]] = YamlEditor(new.dict())
+            if editor.edit():
+                new = WorkspaceInheritanceChain(**editor.value)
 
         if new != current:
             try:
