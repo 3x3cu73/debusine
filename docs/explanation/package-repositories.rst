@@ -184,3 +184,32 @@ Or a snapshot, once Debusine's generated ``Release`` files gain a
     Snapshot: 20250501T000000Z
     Suites: sid
     Components: main
+
+Key management
+==============
+
+By default, each :collection:`archive <debian:archive>` has its own OpenPGP
+signing key, which is used to sign indexes in its :collection:`suites
+<debian:suite>`.  This provides a reasonable default for common cases, where
+needing to rotate keys for an archive for any reason has limited
+consequences.
+
+The signing key is generated automatically the first time metadata updates
+for the suites in an archive are needed.  An administrator can manually
+change the configuration for the relevant collections to use different
+signing keys.  For example:
+
+* During key rollovers, a suite's indexes may be signed using multiple keys.
+* In some high-value cases, different suites in the same archive use
+  different signing keys that are generated manually and have
+  carefully-selected expiry periods: Debian itself is an example of this.
+* All the workspaces in a scope may be controlled by the same customer, and
+  it may be simpler for them all to use the same signing key.
+
+.. todo::
+
+    Debusine currently only supports OpenPGP signing with software-encrypted
+    keys.  It should gain support for generating keys on PKCS#11 tokens and
+    signing using those keys, and for exporting those keys under wrap in
+    order to deal with hardware security models with a limited number of
+    object slots.

@@ -9,7 +9,13 @@ will just involve generating basic indexes for each of the suites in those
 archives that have been changed, but later it may also generate
 supplementary files such as ``Contents-*``.
 
-The workflow operates on the workspace in which it was created.
+The workflow operates on the workspace in which it was created.  It does
+nothing if that workspace does not have a (singleton)
+:collection:`debian:archive` collection.
+
+To begin with, this workflow can just be run periodically, although that
+will not scale well to large numbers of suites.  We should eventually have a
+mechanism where changes to a collection can trigger a workflow.
 
 Only owners of the corresponding workspace may run this workflow.
 
@@ -20,29 +26,34 @@ Only owners of the corresponding workspace may run this workflow.
     their variants) even if the state of the archive does not seem to have
     changed since they were last generated
 
-For each suite in the workspace, if any collection items have been added or
-removed since the creation timestamp of its most recent ``index:Release``
-item, it creates a :task:`GenerateSuiteIndexes` task, with task data as
+Key generation stage
+--------------------
+
+If the archive does not have ``signing_keys`` set in its data, then the
+workflow first creates a :task:`GenerateKey` task, with task data as
 follows:
 
+* ``purpose``: ``openpgp``
+* ``description``: a suitable description of the new key, identifying the
+  workspace
+
+It then creates a :ref:`workflow callback <workflow-callback>` with ``step``
+set to ``generated-key`` and a dependency on the :task:`GenerateKey` task.
+When called, that callback sets the ``signing_keys`` field in the archive's
+data to be a list containing only the fingerprint of the new
+:asset:`debusine:signing-key` asset.
+
+Main stage
+----------
+
+The workflow creates an :workflow:`update_suite` sub-workflow for each suite
+that it considers to need updating, with task data as follows:
+
 * ``suite_collection``: the suite whose indexes should be generated
-* ``generate_at``: the transaction timestamp at which the workflow
-  orchestrator is being run (this needs special care to preserve
-  idempotency, since any later runs of the same workflow orchestrator would
-  have a different transaction timestamp)
 
-To begin with, this workflow can just be run periodically, although that
-will not scale well to large numbers of suites.  We should eventually have a
-mechanism where changes to a collection can trigger a workflow.
-
-.. todo::
-
-    :issue:`Future work <756>` is needed to sign ``Release`` files, and will
-    need to be integrated into this task.  That will probably involve
-    creating a new sub-workflow that can deal with generating and signing
-    indexes for a single suite.  Once :collection:`archives
-    <debian:archive>` have been implemented, we may also want to group all
-    the updates for suites in a given archive under a single sub-workflow.
+If the key generation stage above created a :task:`GenerateKey` task, then
+it adds the associated workflow callback as an additional dependency of each
+:workflow:`update_suite` sub-workflow.
 
 .. todo::
 
