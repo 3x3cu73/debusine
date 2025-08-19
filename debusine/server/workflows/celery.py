@@ -15,6 +15,7 @@ from celery import shared_task
 from django.db import transaction
 
 from debusine.artifacts.models import TaskTypes
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import (
     WorkflowRunError,
@@ -82,6 +83,9 @@ def run_workflow_task(work_request_id: int) -> bool:
             ),
         )
         return False
+
+    context.reset()
+    work_request.set_current()
 
     try:
         orchestrate_workflow(work_request)

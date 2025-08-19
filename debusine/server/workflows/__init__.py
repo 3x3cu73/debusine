@@ -36,6 +36,7 @@ from debusine.server.workflows.sbuild import SbuildWorkflow
 from debusine.server.workflows.update_environments import (
     UpdateEnvironmentsWorkflow,
 )
+from debusine.server.workflows.update_suite import UpdateSuiteWorkflow
 from debusine.server.workflows.update_suites import UpdateSuitesWorkflow
 
 # Import the documentation from where the code lives
@@ -57,6 +58,7 @@ __all__ = [
     "ReverseDependenciesAutopkgtestWorkflow",
     "SbuildWorkflow",
     "UpdateEnvironmentsWorkflow",
+    "UpdateSuiteWorkflow",
     "UpdateSuitesWorkflow",
     "Workflow",
     "WorkflowValidationError",

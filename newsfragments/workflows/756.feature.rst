@@ -1,0 +1,1 @@
+:workflow:`update_suites`: Implement signing of repository indexes, using a new :workflow:`update_suite` sub-workflow.

@@ -152,6 +152,36 @@ class DebianSuiteManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
 
+    def test_get_signing_keys_from_suite(self) -> None:
+        """Signing keys may be configured directly on the suite."""
+        self.assertIsNone(self.manager.get_signing_keys())
+
+        suite_fingerprint = ["0" * 40]
+        self.collection.data["signing_keys"] = [suite_fingerprint]
+        self.collection.save()
+
+        self.assertEqual(self.manager.get_signing_keys(), [suite_fingerprint])
+
+    def test_get_signing_keys_from_parent_archive(self) -> None:
+        """Signing keys may be configured on the parent archive."""
+        archive = self.workspace.get_singleton_collection(
+            user=self.user, category=CollectionCategory.ARCHIVE
+        )
+        archive.manager.add_collection(self.collection, user=self.user)
+
+        self.assertIsNone(self.manager.get_signing_keys())
+
+        archive_fingerprint = ["1" * 40]
+        archive.data["signing_keys"] = [archive_fingerprint]
+        archive.save()
+
+        self.assertEqual(self.manager.get_signing_keys(), [archive_fingerprint])
+
+    def test_get_signing_keys_no_parent_archive(self) -> None:
+        """`get_signing_keys` returns None if there is no parent archive."""
+        self.assertQuerySetEqual(self.collection.parent_collections.all(), [])
+        self.assertIsNone(self.manager.get_signing_keys())
+
     def test_add_artifact_source_package(self) -> None:
         """`add_artifact` can add a source package to the suite."""
         source_package_artifact = self.create_source_package(

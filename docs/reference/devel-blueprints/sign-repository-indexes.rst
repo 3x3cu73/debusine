@@ -20,6 +20,11 @@ files such as ``Contents-*``.
   * ``suite_collection`` (:ref:`lookup-single`, required): the suite whose
     indexes should be generated
 
+The workflow computes dynamic metadata as:
+
+.. dynamic_data::
+  :method: debusine.server.workflows.update_suite::UpdateSuiteWorkflow.build_dynamic_data
+
 The workflow creates a :task:`GenerateSuiteIndexes` task, with task data as
 follows:
 
@@ -75,8 +80,7 @@ It then creates a :ref:`workflow callback <workflow-callback>` with ``step``
 set to ``generated-key`` and a dependency on the :task:`GenerateKey` task.
 When called, that callback sets the ``signing_keys`` field in the archive's
 data to be a list containing only the fingerprint of the new
-:asset:`debusine:signing-key` asset, and grants the ``SIGNER`` role on the
-new key to the user who started the workflow.
+:asset:`debusine:signing-key` asset.
 
 Main stage
 ----------

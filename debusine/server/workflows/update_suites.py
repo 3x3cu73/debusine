@@ -9,9 +9,8 @@
 
 """Workflow to coordinate metadata updates for all archives in a workspace."""
 
-from datetime import datetime
+import logging
 
-from django.db import connection
 from django.db.models import Exists, F, Max, Q, QuerySet
 from django.db.models.sql.constants import LOUTER
 from django_cte import CTEQuerySet, With
@@ -21,35 +20,61 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.db.models import Collection, CollectionItem
-from debusine.server.tasks.models import GenerateSuiteIndexesData
-from debusine.server.workflows.base import Workflow
+from debusine.assets import KeyPurpose
+from debusine.assets.models import AssetCategory, SigningKeyData
+from debusine.db.models import (
+    AssetUsage,
+    Collection,
+    CollectionItem,
+    WorkRequest,
+    Workspace,
+)
+from debusine.server.workflows import Workflow, WorkflowValidationError
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
+    UpdateSuiteData,
     UpdateSuitesData,
     WorkRequestWorkflowData,
 )
+from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
+
+logger = logging.getLogger(__name__)
 
 
 class UpdateSuitesWorkflow(
     Workflow[UpdateSuitesData, BaseDynamicTaskData],
     DefaultDynamicData[UpdateSuitesData],
 ):
-    """Coordinate metadata updates for all archives in a workspace."""
+    """Coordinate metadata updates for all suites in the workspace."""
 
     TASK_NAME = "update_suites"
 
-    def _get_current_transaction_timestamp(self) -> datetime:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT CURRENT_TIMESTAMP")
-            [now] = cursor.fetchone()
-        assert isinstance(now, datetime)
-        return now
+    def validate_input(self) -> None:
+        """Thorough validation of input data."""
+        # Only a workspace owner may run this workflow, since that implies
+        # the SIGNER role on newly-created signing keys.
+        if not self.workspace.has_role(
+            self.work_request.created_by, Workspace.Roles.OWNER
+        ):
+            raise WorkflowValidationError(
+                'Only a workspace owner may run the "update_suites" workflow'
+            )
 
-    def _find_stale_suite_names(self) -> list[str]:
+    def get_archive(self) -> Collection:
         """
-        Return the names of all stale suites in this workspace.
+        Return the workspace's archive.
+
+        This deliberately doesn't follow the workspace's inheritance chain.
+        """
+        return self.workspace.collections.get(
+            category=CollectionCategory.ARCHIVE, name="_"
+        )
+
+    def _find_stale_suites(self) -> QuerySet[Collection]:
+        """
+        Return all stale suites in this workspace.
 
         For this purpose, a suite is "stale" if any source or binary
         packages in it have been changed (collection items created or
@@ -116,36 +141,89 @@ class UpdateSuitesWorkflow(
                 .filter(changed=True)
             )
 
-        return list(
-            suites.filter(
-                workspace=self.workspace, category=CollectionCategory.SUITE
-            )
-            .order_by("name")
-            .values_list("name", flat=True)
+        return suites.filter(
+            workspace=self.workspace, category=CollectionCategory.SUITE
+        ).order_by("name")
+
+    def _populate_generate_key(self) -> WorkRequest:
+        generate_key = self.work_request_ensure_child(
+            task_type=TaskTypes.SIGNING,
+            task_name="generatekey",
+            task_data=GenerateKeyData(
+                purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                description=f"Archive signing key for {self.workspace}",
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"Generate signing key for {self.workspace}",
+                step="generate-signing-key",
+            ),
         )
+        generated_key = self.work_request_ensure_child(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data=WorkRequestWorkflowData(
+                display_name="Record generated key", step="generated-key"
+            ),
+        )
+        generated_key.add_dependency(generate_key)
+        if generated_key.status == WorkRequest.Statuses.PENDING:
+            generated_key.mark_running()
+            orchestrate_workflow(generated_key)
+        return generated_key
+
+    def _populate_main(self, generated_key: WorkRequest | None) -> None:
+        for suite in self._find_stale_suites():
+            update_suite = self.work_request_ensure_child(
+                task_type=TaskTypes.WORKFLOW,
+                task_name="update_suite",
+                task_data=UpdateSuiteData(suite_collection=suite.id),
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Update {suite.name}",
+                    step=f"update-{suite.name}",
+                ),
+            )
+            if generated_key is not None:
+                update_suite.add_dependency(generated_key)
+
+        for update_suite in self.work_request.children.filter(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="update_suite",
+            status=WorkRequest.Statuses.PENDING,
+        ):
+            update_suite.mark_running()
+            orchestrate_workflow(update_suite)
 
     def populate(self) -> None:
         """Create child work requests for all stale suites."""
-        # TODO: It would be useful to be able to run this workflow for a
-        # given timestamp in order to backfill history.  This might only
-        # make sense if the workflow is also limited to a particular suite.
-        now = self._get_current_transaction_timestamp()
-        for suite_name in self._find_stale_suite_names():
-            suite_collection = f"{suite_name}@{CollectionCategory.SUITE}"
-            self.work_request_ensure_child(
-                task_type=TaskTypes.SERVER,
-                task_name="generatesuiteindexes",
-                task_data=GenerateSuiteIndexesData(
-                    suite_collection=suite_collection, generate_at=now
-                ),
-                task_data_filter=Q(
-                    task_data__suite_collection=suite_collection
-                ),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Generate indexes for {suite_name}",
-                    step=f"generate-suite-indexes-{suite_name}",
-                ),
+        try:
+            archive = self.get_archive()
+        except Collection.DoesNotExist:
+            logger.info(
+                "Workspace %s has no archive; not updating suites.",
+                self.workspace,
             )
+            return
+
+        generated_key: WorkRequest | None = None
+        if "signing_keys" not in archive.data:
+            generated_key = self._populate_generate_key()
+        self._populate_main(generated_key)
+
+    def callback_generated_key(self) -> None:
+        """Configure the generated key."""
+        # Configure the archive to use the new key.
+        archive = self.get_archive()
+        assert "signing_keys" not in archive.data
+        signing_key = self.work_request.children.get(
+            task_type=TaskTypes.SIGNING, task_name="generatekey"
+        ).asset_set.get(category=AssetCategory.SIGNING_KEY)
+        AssetUsage.objects.get_or_create(
+            asset=signing_key, workspace=self.workspace
+        )
+        signing_key_data = signing_key.data_model
+        assert isinstance(signing_key_data, SigningKeyData)
+        archive.data["signing_keys"] = [signing_key_data.fingerprint]
+        archive.save()
 
     def get_label(self) -> str:
         """Return the task label."""

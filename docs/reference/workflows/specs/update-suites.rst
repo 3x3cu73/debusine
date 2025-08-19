@@ -11,6 +11,8 @@ supplementary files such as ``Contents-*``.
 
 The workflow operates on the workspace in which it was created.
 
+Only owners of the corresponding workspace may run this workflow.
+
 * ``task_data``:
 
   * ``force_basic_indexes`` (boolean, defaults to False): if True,

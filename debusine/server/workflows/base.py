@@ -323,7 +323,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         *,
         task_type: TaskTypes = TaskTypes.WORKER,
         task_name: str,
-        task_data: BaseTaskData,
+        task_data: BaseTaskData | None = None,
         task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
@@ -347,7 +347,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         if task_data_filter is None:
             task_data_filter = Q(
                 task_data=model_to_json_serializable_dict(
-                    task_data, exclude_unset=True
+                    task_data or BaseTaskData(), exclude_unset=True
                 )
             )
         try:
@@ -360,7 +360,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child(
                 task_name=task_name,
-                task_data=task_data,
+                task_data=task_data or {},
                 workflow_data=workflow_data,
                 task_type=task_type,
                 # If we're creating a sub-workflow, then the parent must
