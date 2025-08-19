@@ -7,7 +7,11 @@ This artifact stores an index file in a repository: as well as the `standard
 repository index files <https://wiki.debian.org/DebianRepository/Format>`__,
 this covers any file that is not part of a source or binary package.
 
-* Data: empty
+* Data:
+
+  * ``path``: the path of the file relative to the root of the
+    :collection:`debian:suite` or :collection:`debian:archive` collection
+    where it will be used
 
 * Files:
 

@@ -169,7 +169,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_fetch_input_no_signing_keys(self) -> None:
         directory = self.create_temporary_directory()
         (release := directory / "Release").write_text("A Release file\n")
-        unsigned = RepositoryIndex.create(file=release)
+        unsigned = RepositoryIndex.create(file=release, path="Release")
         unsigned_id = 2
         unsigned_response = self.make_artifact_response(unsigned, unsigned_id)
 
@@ -204,7 +204,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         fingerprint = "0" * 64
         directory = self.create_temporary_directory()
         (release := directory / "Release").write_text("A Release file\n")
-        unsigned = RepositoryIndex.create(file=release)
+        unsigned = RepositoryIndex.create(file=release, path="Release")
         unsigned_id = 2
         unsigned_response = self.make_artifact_response(unsigned, unsigned_id)
 
@@ -260,7 +260,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         ]
         directory = self.create_temporary_directory()
         (release := directory / "Release").write_text("A Release file\n")
-        unsigned = RepositoryIndex.create(file=release)
+        unsigned = RepositoryIndex.create(file=release, path="Release")
         unsigned_id = 2
         unsigned_response = self.make_artifact_response(unsigned, unsigned_id)
 
@@ -319,7 +319,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         fingerprint = "0" * 64
         directory = self.create_temporary_directory()
         (release := directory / "Release").write_text("A Release file\n")
-        unsigned = RepositoryIndex.create(file=release)
+        unsigned = RepositoryIndex.create(file=release, path="Release")
         unsigned_id = 2
         unsigned_response = self.make_artifact_response(unsigned, unsigned_id)
 
@@ -472,7 +472,7 @@ class SignRepositoryIndexIntegrationTests(
         """Prepare a minimal repository index: return (path, artifact)."""
         temp_path = self.create_temporary_directory()
         (release_path := temp_path / "Release").write_text("A Release file\n")
-        index = RepositoryIndex.create(file=release_path)
+        index = RepositoryIndex.create(file=release_path, path="Release")
         return release_path, index
 
     def test_execute_detached_success(self) -> None:
@@ -507,8 +507,12 @@ class SignRepositoryIndexIntegrationTests(
                 uploaded_paths.append(path)
                 shutil.copy(path, output_path)
             if local_artifact.category == ArtifactCategory.REPOSITORY_INDEX:
-                [signed_path] = local_artifact.files.values()
-                uploaded_signed = RepositoryIndex.create(file=signed_path)
+                [(signed_path_in_suite, signed_path)] = (
+                    local_artifact.files.items()
+                )
+                uploaded_signed = RepositoryIndex.create(
+                    file=signed_path, path=signed_path_in_suite
+                )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
                 workspace="System",
@@ -651,8 +655,12 @@ class SignRepositoryIndexIntegrationTests(
                 uploaded_paths.append(path)
                 shutil.copy(path, output_path)
             if local_artifact.category == ArtifactCategory.REPOSITORY_INDEX:
-                [signed_path] = local_artifact.files.values()
-                uploaded_signed = RepositoryIndex.create(file=signed_path)
+                [(signed_path_in_suite, signed_path)] = (
+                    local_artifact.files.items()
+                )
+                uploaded_signed = RepositoryIndex.create(
+                    file=signed_path, path=signed_path_in_suite
+                )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
                 workspace="System",

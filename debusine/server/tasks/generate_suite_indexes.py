@@ -373,7 +373,7 @@ class GenerateSuiteIndexes(
         assert self.workspace is not None
 
         artifact = Artifact.objects.create_from_local_artifact(
-            RepositoryIndex.create(file=path),
+            RepositoryIndex.create(file=path, path=path_in_suite.as_posix()),
             self.workspace,
             created_by_work_request=self.work_request,
         )
