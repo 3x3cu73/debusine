@@ -416,6 +416,7 @@ CELERY_BEAT_SCHEDULE = {
 CELERY_BROKER_URL = "redis://localhost:6379"
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": "celery"}
+CELERY_RESULT_EXTENDED = True
 CELERY_TASK_ROUTES = {
     "debusine.server.scheduler.schedule_task": {"queue": "scheduler"},
     "debusine.server.provisioning.provision": {"queue": "provisioner"},

@@ -39,6 +39,7 @@ from django.core.exceptions import (
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models, transaction
 from django.db.models import (
+    Case,
     DateTimeField,
     Exists,
     ExpressionWrapper,
@@ -51,6 +52,7 @@ from django.db.models import (
     QuerySet,
     UniqueConstraint,
     Value,
+    When,
 )
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
@@ -627,6 +629,46 @@ class WorkRequestQuerySet(
                 WorkRequest.Statuses.ABORTED,
             }
         )
+
+    def with_workflow_root_id(self) -> "WorkRequestQuerySet[Any]":
+        """Annotate the queryset with corresponding workflow roots."""
+
+        def workflow_root_cte(cte: With) -> QuerySet[Any]:
+            return self.values(
+                rec_parent=F("parent"), rec_child=F("id"), start=F("id")
+            ).union(
+                cte.join(WorkRequest, id=cte.col.rec_parent).values(
+                    rec_parent=F("parent"),
+                    rec_child=F("id"),
+                    start=cte.col.start,
+                )
+            )
+
+        ancestors = With.recursive(workflow_root_cte, name="ancestors")
+        roots = With(
+            ancestors.queryset()
+            .filter(rec_parent__isnull=True)
+            .values(descendant=F("start"), root=F("rec_child"))
+            .order_by(),
+            name="roots",
+        )
+        qs = (
+            roots.join(self, id=roots.col.descendant)
+            .with_cte(ancestors)
+            .with_cte(roots)
+            .annotate(
+                workflow_root_id=Case(
+                    When(
+                        Q(task_type=TaskTypes.WORKFLOW)
+                        | Q(parent__isnull=False),
+                        then=roots.col.root,
+                    ),
+                    default=None,
+                )
+            )
+        )
+        assert isinstance(qs, WorkRequestQuerySet)
+        return qs
 
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
@@ -2514,7 +2556,13 @@ class WorkRequest(models.Model):
         return self.is_workflow and self.parent is None
 
     def get_workflow_root(self) -> Optional["WorkRequest"]:
-        """Return the root of this work request's workflow, if any."""
+        """
+        Return the root of this work request's workflow, if any.
+
+        For bulk situations, prefer using
+        ``WorkRequest.objects.with_workflow_root_id()`` and then using the
+        ``workflow_root_id`` attribute of the annotated query set.
+        """
         if not self.is_workflow and not self.is_part_of_workflow:
             return None
         parent = self
