@@ -230,15 +230,17 @@ class WorkRequestDetailView(
         context["built_artifacts"] = built_artifacts
         context["task_data"] = format_yaml(self.object.task_data)
 
+        if (dynamic_task_data := self.object.dynamic_task_data) is not None:
+            context["show_task_data_dynamic"] = True
+            context["task_data_dynamic"] = format_yaml(dynamic_task_data)
+        else:
+            context["show_task_data_dynamic"] = False
+
         if self.object.configured_task_data is not None:
             context["is_task_data_configured"] = True
             context["task_data_configured"] = format_yaml(
                 self.object.configured_task_data
             )
-            context["task_data_dynamic"] = format_yaml(
-                self.object.dynamic_task_data
-            )
-
         else:
             context["is_task_data_configured"] = False
 

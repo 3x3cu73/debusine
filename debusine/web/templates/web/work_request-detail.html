@@ -222,10 +222,10 @@
                 <p id="task_data_not_configured">Work request is not configured.</p>
             {% endif %}
             <h2>Dynamic data</h2>
-            {% if is_task_data_configured %}
+            {% if show_task_data_dynamic %}
                 {% include "web/_card.html" with id="card-dynamic_data" data=task_data_dynamic only %}
             {% else %}
-                <p id="dynamic_data_not_configured">Work request is not configured.</p>
+                <p id="dynamic_data_not_available">No dynamic task data.</p>
             {% endif %}
             <h2>Workflow data</h2>
             {% include "web/_card.html" with id="card-workflow_data" data=work_request_workflow_data_json only %}
