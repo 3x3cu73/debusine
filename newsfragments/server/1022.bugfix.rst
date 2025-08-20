@@ -1,0 +1,1 @@
+Ignore SSO identities without an attached user in open-metrics endpoint, fixing a 500.
