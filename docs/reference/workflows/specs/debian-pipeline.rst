@@ -229,9 +229,3 @@ the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
     consistency checks to uploads rather than just adding them to suites in
     an unconstrained way.  This will probably involve a new workflow yet to
     be designed.
-
-.. todo::
-
-    The pipeline should also include the ability to schedule a
-    :issue:`debdiff against a baseline suite <398>` (either directly or in a
-    sub-workflow).
