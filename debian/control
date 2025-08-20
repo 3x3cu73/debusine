@@ -144,6 +144,7 @@ Depends:
  node-popper2,
  python3-apt,
  python3-debusine-server (= ${source:Version}),
+ sensible-utils,
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
@@ -151,7 +152,6 @@ Recommends:
  nginx-core | httpd,
  postgresql,
  redis-server,
- sensible-utils,
 Suggests:
  munin-node,
 Description: Services to run a debusine server
@@ -164,6 +164,7 @@ Package: debusine-client
 Architecture: all
 Depends:
  python3-debusine (= ${source:Version}),
+ sensible-utils,
  ${misc:Depends},
  ${python3:Depends},
 Enhances:

@@ -10,10 +10,7 @@
 """Tests for the management command manage_worker."""
 
 import datetime
-import io
-import os
-import re
-from typing import ClassVar, NoReturn
+from typing import Any, ClassVar
 from unittest.mock import patch
 
 from django.core.management import CommandError
@@ -22,11 +19,9 @@ from django.utils import timezone
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
-from debusine.server.management.commands.worker import (
-    WorkerStaticMetadataEditor,
-)
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
+from debusine.utils.input import EditorInteractionError, YamlEditor
 
 
 class WorkerCommandTests(TabularOutputTests, TestCase):
@@ -215,6 +210,22 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
+    def test_edit_metadata_file_empty(self) -> None:
+        """Error message stderr if the YAML file is not found."""
+        file_path = self.create_temporary_file()
+
+        stdout, stderr, exit_code = call_command(
+            "worker",
+            "edit_metadata",
+            "--set",
+            file_path.as_posix(),
+            self.worker.name,
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "Error: file is empty\n")
+        self.assertEqual(exit_code, 3)
+
     def test_edit_metadata_file_not_found(self) -> None:
         """Error message stderr if the YAML file is not found."""
         file_path = "/tmp/does_not_exist_file.yaml"
@@ -225,11 +236,11 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         self.assertRegex(
             stderr,
-            f"^Error: cannot open worker configuration file .*{file_path}.*\n$",
+            fr"^Error: \[Errno 2\] No such file or directory: '{file_path}'\n",
         )
         self.assertEqual(exit_code, 3)
 
-    def test_edit_metadata_cannot_open_file(self) -> None:
+    def test_edit_metadata_cannot_open_file_is_directory(self) -> None:
         """Error message stderr if the YAML file cannot be opened."""
         temp_directory = self.create_temporary_directory()
         stdout, stderr, exit_code = call_command(
@@ -242,9 +253,27 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         self.assertRegex(
             stderr,
-            "^Error: cannot open worker configuration file "
-            f"'{temp_directory}':.*{temp_directory}.*\n$",
+            fr"^Error: \[Errno 21\] Is a directory: '{temp_directory}'\n",
         )
+        self.assertEqual(exit_code, 3)
+
+    def test_edit_metadata_cannot_open_file_is_unreadable(self) -> None:
+        """Error message stderr if the YAML file cannot be opened."""
+        file_path = self.create_temporary_file()
+
+        with patch(
+            "debusine.utils.input.YamlEditor.read_edited",
+            side_effect=EditorInteractionError("cannot read"),
+        ):
+            stdout, stderr, exit_code = call_command(
+                "worker",
+                "edit_metadata",
+                "--set",
+                file_path.as_posix(),
+                self.worker.name,
+            )
+
+        self.assertEqual(stderr, "Error: cannot read\n")
         self.assertEqual(exit_code, 3)
 
     def test_edit_metadata_file_is_invalid(self) -> None:
@@ -265,36 +294,6 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
         )
         self.assertEqual(exit_code, 3)
 
-    def test_edit_metadata_interactive_worker_valid_yaml(self) -> None:
-        """Editor changes the contents of worker's YAML metadata."""
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-
-        worker_editor = WorkerStaticMetadataEditor(
-            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
-        )
-
-        def _set_valid_file_contents(file_path: str) -> None:
-            with open(file_path, "w") as file:
-                file.write("distributions:\n - buster\n - bullseye")
-
-        with patch.object(
-            worker_editor, "_open_editor", new=_set_valid_file_contents
-        ):
-            worker_editor.edit()
-
-        self.worker.refresh_from_db()
-
-        self.assertEqual(
-            self.worker.static_metadata,
-            {"distributions": ["buster", "bullseye"]},
-        )
-
-        self.assertEqual(
-            stdout.getvalue(), "debusine: metadata set for worker-01-lan"
-        )
-        self.assertEqual(stderr.getvalue(), "")
-
     def test_edit_metadata_not_dictionary(self) -> None:
         """Return error when the metadata file is a string."""
         static_metadata_file = self.create_temporary_file(
@@ -308,158 +307,54 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
             self.worker.name,
         )
 
-        self.assertEqual(
-            stderr, "Worker metadata must be a dictionary or empty\n"
-        )
+        self.assertEqual(stderr, "Error: Data must be a dict or empty\n")
         self.assertEqual(exit_code, 3)
 
-    def test_edit_metadata_interactive_worker_invalid_yaml(self) -> None:
-        """
-        Editor changes the contents of worker's static data to invalid YAML.
+    def test_edit_metadata_interactive(self) -> None:
+        """Editor changes the contents of worker's YAML metadata."""
 
-        Then it aborts the editing.
-        """
-        stdout = io.StringIO()
-        stderr = io.StringIO()
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {"distributions": ["buster", "bullseye"]}
+            return True
 
+        with patch(
+            "debusine.utils.input.YamlEditor.edit",
+            side_effect=mock_edit,
+            autospec=True,
+        ):
+            stdout, stderr, exit_code = call_command(
+                "worker",
+                "edit_metadata",
+                self.worker.name,
+            )
+
+        self.worker.refresh_from_db()
+
+        self.assertEqual(
+            self.worker.static_metadata,
+            {"distributions": ["buster", "bullseye"]},
+        )
+
+        self.assertEqual(stdout, "debusine: metadata set for worker-01-lan\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_edit_metadata_interactive_aborted(self) -> None:
+        """Editor is aborted by user."""
         self.worker.static_metadata = {"distributions": ["potato"]}
         self.worker.save()
 
-        worker_editor = WorkerStaticMetadataEditor(
-            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
-        )
-
-        def _set_invalid_file_contents(file_path: str) -> None:
-            with open(file_path, "w") as file:
-                file.write('"')
-
-        with (
-            patch.object(
-                worker_editor, "_open_editor", new=_set_invalid_file_contents
-            ),
-            patch.object(worker_editor, "_input", return_value="n"),
-        ):
-            worker_editor.edit()
+        with patch("debusine.utils.input.YamlEditor.edit", return_value=False):
+            call_command(
+                "worker",
+                "edit_metadata",
+                self.worker.name,
+            )
 
         self.worker.refresh_from_db()
 
         self.assertEqual(
             self.worker.static_metadata, {"distributions": ["potato"]}
-        )
-
-        stdout_text = stdout.getvalue()
-        stderr_text = stderr.getvalue()
-
-        self.assertRegex(
-            stdout_text,
-            r"Do you want to retry the same edit\? \(y/n\)\n"
-            r"debusine: edits left in (.+?)\.yaml",
-        )
-
-        self.assertRegex(stderr_text, "Invalid YAML: .*")
-
-        # Check contents of the file
-        m = re.search(r"debusine: edits left in (.+?\.yaml)$", stdout_text)
-        assert m is not None
-        edits_left_file_path = m.group(1)
-
-        self.assertTrue(os.path.exists(edits_left_file_path))
-        with open(edits_left_file_path) as fd:
-            self.assertEqual(fd.read(), '"')
-
-        os.remove(edits_left_file_path)
-
-    def test_edit_metadata_interactive_worker_empty_yaml(self) -> None:
-        """Editor sets the contents of worker's YAML to an empty file."""
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-
-        worker_editor = WorkerStaticMetadataEditor(
-            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
-        )
-
-        def _set_empty_yaml(file_path: str) -> None:
-            with open(file_path, "w") as file:
-                file.write("")
-
-        def _assert_not_called() -> NoReturn:
-            self.fail("should not have been called")  # pragma: no cover
-
-        with (
-            patch.object(worker_editor, "_open_editor", new=_set_empty_yaml),
-            patch.object(worker_editor, "_input", new=_assert_not_called),
-        ):
-            worker_editor.edit()
-
-        self.worker.refresh_from_db()
-        self.assertEqual(self.worker.static_metadata, {})
-
-    def test_edit_metadata_interactive_worker_invalid_then_valid_yaml(
-        self,
-    ) -> None:
-        """
-        Editor changes the contents of worker's static data to invalid YAML.
-
-        Then it fixes the YAML file.
-        """
-        self.worker.static_metadata = {"distributions": ["potato"]}
-        self.worker.save()
-
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-
-        worker_editor = WorkerStaticMetadataEditor(
-            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
-        )
-
-        def _verify_and_edit(file_path: str) -> None:
-            """
-            Write test YAML into file_path.
-
-            The first that it is called it writes invalid YAML,
-            the second time writes correct YAML.
-            """
-            execution_count = (
-                getattr(_verify_and_edit, "_execution_count", 0) + 1
-            )
-
-            if execution_count == 1:
-                setattr(_verify_and_edit, "_executed", True)
-                with open(file_path) as file:
-                    self.assertEqual(file.read(), "distributions:\n- potato\n")
-                contents = "&"  # Invalid YAML
-            else:
-                with open(file_path) as file:
-                    self.assertEqual(file.read(), "&")
-
-                contents = "distributions:\n - bookworm"
-
-            with open(file_path, "w") as file:
-                file.write(contents)
-
-            setattr(_verify_and_edit, "_execution_count", execution_count)
-
-        with (
-            patch.object(worker_editor, "_open_editor", new=_verify_and_edit),
-            patch.object(worker_editor, "_input", return_value="y"),
-        ):
-            worker_editor.edit()
-
-        self.worker.refresh_from_db()
-
-        self.assertEqual(
-            self.worker.static_metadata, {"distributions": ["bookworm"]}
-        )
-
-        stdout_text = stdout.getvalue()
-        stderr_text = stderr.getvalue()
-
-        self.assertRegex(stderr_text, "Invalid YAML: .*")
-
-        self.assertEqual(
-            "Do you want to retry the same edit? (y/n)\n"
-            "debusine: metadata set for worker-01-lan",
-            stdout_text,
         )
 
     def test_list_connected(self) -> None:
