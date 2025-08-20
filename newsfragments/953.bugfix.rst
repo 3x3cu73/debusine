@@ -1,0 +1,1 @@
+Weaken tests for invalid HTML, since lxml (via libxml2) no longer provides as much HTML error checking.

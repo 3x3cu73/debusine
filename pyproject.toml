@@ -99,8 +99,7 @@ signing = [
 ]
 tests = [
   "cryptography",                   # deb: python3-cryptography
-  # https://salsa.debian.org/freexian-team/debusine/-/issues/953
-  "lxml >= 4.9.23, < 6.0.0",        # deb: python3-lxml
+  "lxml >= 4.9.23",                 # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
   "pyftpdlib",                      # deb: python3-pyftpdlib
   "pytest",                         # deb: python3-pytest
