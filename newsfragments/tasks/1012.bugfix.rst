@@ -1,1 +1,1 @@
-Default task_configuration to `default@debusine:task-configuration`.
+Default task_configuration to ``default@debusine:task-configuration``.
