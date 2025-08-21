@@ -132,6 +132,11 @@ This builds on the existing :workflow:`sbuild` workflow.
     the upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
 
+  * ``publish_target`` (:ref:`lookup-single`, optional): a
+    :collection:`debian:suite` collection to publish packages to
+  * ``publish_replace`` (boolean, defaults to False): if True, replace
+    existing similar items, if the target suite allows it
+
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
@@ -212,23 +217,35 @@ based on its own task data:
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
+* if ``publish_target`` is set, a :workflow:`package_publish` sub-workflow
+  for each source package being uploaded (at least the top-level
+  ``source_artifact``, but also each assembled signed source package from
+  the :workflow:`make_signed_source` sub-workflow if one exists), with task
+  data:
+
+  * ``source_artifact``: the source artifact to upload (or unset if this
+    upload is for the top-level source artifact and
+    ``upload_include_source`` is False)
+  * ``binary_artifacts``:
+    ``internal@collections/name:{prefix}build-{architecture}``, for each
+    available architecture (or empty if ``upload_include_binaries`` is
+    False), where ``prefix`` is empty if this upload is for the top-level
+    source artifact or
+    ``signed-source-{architecture}-{binary_package_name}|`` if this upload
+    is for an assembled signed source package
+  * ``target_suite``: ``{publish_target}``
+  * ``replace``: ``{publish_replace}``
+
 The first work request for each architecture in the
-:workflow:`make_signed_source` sub-workflow and the first work request in
-the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
-
-.. todo::
-    Not implemented: ``enable_check_installability``,
-    ``check_installability_suite`` and ``enable_confirmation``.
-    See the relevant blueprints for :task:`task installability <CheckInstallability>`,
-    :workflow:`reverse_dependencies_autopkgtest` or
-    :task:`enable confirmation <Confirm>`.
+:workflow:`make_signed_source` sub-workflow depends on the :task:`Confirm`
+task above, as do the first work requests in each of the
+:workflow:`package_upload` and :workflow:`package_publish` sub-workflows.
 
 .. todo::
 
-    There should also be an option to add the results to a
-    :collection:`debian:suite` collection rather than uploading it to an
-    external queue.  However, this isn't very useful until Debusine has its
-    own repository hosting, and once it does, we'll need to be able to apply
-    consistency checks to uploads rather than just adding them to suites in
-    an unconstrained way.  This will probably involve a new workflow yet to
-    be designed.
+    Not implemented:
+
+    * ``enable_check_installability``, ``check_installability_suite`` (see
+      :task:`CheckInstallability`)
+    * ``enable_confirmation`` (see :task:`Confirm`)
+    * ``publish_target``, ``publish_replace``
