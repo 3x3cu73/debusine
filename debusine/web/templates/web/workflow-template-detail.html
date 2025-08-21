@@ -7,6 +7,6 @@
         <div class="card-header">
             <b>{{ workflow_template.name }}</b> (type <a href="{{ workflow_template_ui.get_help_url }}">{{ workflow_template.task_name }}</a>, priority {{ workflow_template.priority }})
         </div>
-        <div class="card-body text-white bg-dark">{{ workflow_template.task_data|format_yaml }}</div>
+        <div class="card-body text-white bg-dark rounded">{{ workflow_template.task_data|format_yaml }}</div>
     </div>
 {% endblock %}

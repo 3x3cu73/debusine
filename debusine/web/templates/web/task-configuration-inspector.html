@@ -68,18 +68,18 @@
             <h2 class="mt-4">Lookup result</h2>
             <div class="card mt-4" id="default-values">
                 <div class="card-header">Default values</div>
-                <div class="card-body text-white bg-dark">{{ default_values|format_yaml }}</div>
+                <div class="card-body text-white bg-dark rounded">{{ default_values|format_yaml }}</div>
             </div>
             <div class="card mt-4" id="override-values">
                 <div class="card-header">Override values</div>
-                <div class="card-body text-white bg-dark">{{ override_values|format_yaml }}</div>
+                <div class="card-body text-white bg-dark rounded">{{ override_values|format_yaml }}</div>
             </div>
             <h3 class="mt-4">Configuration items used</h3>
             <div id="configuration-items">
                 {% for item in config_items %}
                     <div class="card mt-4">
                         <div class="card-header">{{ item.name }}</div>
-                        <div class="card-body text-white bg-dark">{{ item.dict|format_yaml:"unsorted" }}</div>
+                        <div class="card-body text-white bg-dark rounded">{{ item.dict|format_yaml:"unsorted" }}</div>
                     </div>
                 {% endfor %}
             </div>
