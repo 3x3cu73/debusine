@@ -82,6 +82,7 @@ class DebianPipelineWorkflowTests(TestCase):
             "enable_autopkgtest": False,
             "enable_lintian": False,
             "enable_piuparts": False,
+            "enable_blhc": False,
             **extra_data,
         }
 
@@ -249,6 +250,7 @@ class DebianPipelineWorkflowTests(TestCase):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "enable_blhc": False,
             }
         )
 
@@ -376,6 +378,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": [
                     {
@@ -389,6 +401,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -423,6 +436,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -430,6 +453,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -465,6 +489,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": True,
@@ -472,6 +506,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -507,6 +542,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -514,6 +559,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": True,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -557,6 +603,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -564,6 +620,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": True,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -610,6 +667,16 @@ class DebianPipelineWorkflowTests(TestCase):
                         },
                     }
                 ],
+                "package_build_logs": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "buildlog-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -617,6 +684,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_piuparts": True,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
+                "enable_blhc": False,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,

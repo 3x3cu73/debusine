@@ -1,9 +1,5 @@
 .. workflow:: blhc
 
-.. todo::
-
-    Not implemented yet
-
 Workflow ``blhc``
 ====================
 
@@ -20,5 +16,5 @@ A single :task:`Blhc` is scheduled for each artifact.
 
 The workflow computes dynamic metadata as:
 
-  * ``subject``: distinct ``source`` field (separated by spaces) from each of
-    the artifacts' data
+.. dynamic_data::
+  :method: debusine.server.workflows.blhc::BlhcWorkflow.build_dynamic_data
