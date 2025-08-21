@@ -45,7 +45,9 @@ class LintianWorkflow(
 
     TASK_NAME = "lintian"
 
-    def _has_current_reference_qa_result(self, architecture: str) -> bool:
+    def _has_current_reference_qa_result(
+        self, *, architecture: str, host_architecture: str
+    ) -> bool:
         """
         Return True iff we have a current reference QA result.
 
@@ -69,7 +71,7 @@ class LintianWorkflow(
             f"latest:lintian_{source_data.name}_{architecture}"
         )
         reference_lintian = self.qa_suite.manager.lookup(
-            f"binary:lintian_{architecture}"
+            f"binary:lintian_{host_architecture}"
         )
         return (
             latest_result is not None
@@ -185,7 +187,9 @@ class LintianWorkflow(
         """Create work request for Lintian for a specific architecture."""
         if (
             self.data.update_qa_results
-            and self._has_current_reference_qa_result(architecture)
+            and self._has_current_reference_qa_result(
+                architecture=architecture, host_architecture=host_architecture
+            )
         ):
             return
 

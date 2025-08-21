@@ -146,10 +146,12 @@ class LintianWorkflowTests(TestCase):
 
         return root
 
-    def add_lintian_binary(self, suite: Collection, version: str) -> None:
+    def add_lintian_binary(
+        self, suite: Collection, version: str, architecture: str = "all"
+    ) -> None:
         """Add a lintian binary package to a suite."""
         artifact = self.playground.create_minimal_binary_package_artifact(
-            "lintian", version, "lintian", version, "all"
+            "lintian", version, "lintian", version, architecture
         )
         suite.manager.add_artifact(
             artifact,
@@ -257,7 +259,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
@@ -288,7 +292,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_old_lintian_version(self) -> None:
@@ -319,7 +325,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_no_lintian_version(self) -> None:
@@ -347,7 +355,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_current(self) -> None:
@@ -378,7 +388,52 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
+        )
+
+    def test_has_current_reference_qa_result_honours_host_architecture(
+        self,
+    ) -> None:
+        """_has_current_reference_qa_result: lintian checked by host arch."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "all", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertTrue(
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="all", host_architecture="amd64"
+            )
+        )
+
+        self.add_lintian_binary(sid_suite, "2.117.0", architecture="amd64")
+
+        self.assertFalse(
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="all", host_architecture="amd64"
+            )
         )
 
     @preserve_task_registry()
