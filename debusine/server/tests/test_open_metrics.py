@@ -286,6 +286,9 @@ class DebusineCollectorTests(TestCase):
         Identity.objects.create(
             user=user, issuer="salsa", subject="foo", claims={}
         )
+        Identity.objects.create(
+            user=None, issuer="salsa", subject="bar", claims={}
+        )
         gauge = self.collector().count_user_identities()
         self.assertEqual(gauge.name, "user_identities")
         self.assertMetricEquals(gauge, 1, active="1", issuer="salsa")
