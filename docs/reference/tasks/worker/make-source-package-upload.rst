@@ -27,6 +27,7 @@ The ``task_data`` for this task may contain the following keys:
   :collection:`debian:environments`, required):
   :artifact:`debian:system-tarball` artifact that will be used to run
   ``dpkg-source`` and ``dpkg-genchanges`` using the ``unshare`` backend.
+  ``dpkg-dev`` will be installed there if necessary.
 
 The task computes dynamic metadata as:
 

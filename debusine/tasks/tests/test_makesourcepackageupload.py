@@ -191,6 +191,31 @@ class MakeSourcePackageUploadTests(
 
         fetch_artifact_mocked.assert_not_called()
 
+    def test_configure_for_execution(self) -> None:
+        """configure_for_execution installs dependencies."""
+        download_directory = self.create_temporary_directory()
+        (download_directory / "file.dsc").touch()
+        mocked_prepare_executor_instance = (
+            self.patch_prepare_executor_instance()
+        )
+
+        self.assertTrue(self.task.configure_for_execution(download_directory))
+
+        mocked_prepare_executor_instance.assert_called_once_with()
+        assert isinstance(self.task.executor_instance, mock.MagicMock)
+        self.task.executor_instance.assert_has_calls(
+            [
+                mock.call.run(
+                    ["apt-get", "update"], run_as_root=True, check=True
+                ),
+                mock.call.run(
+                    ["apt-get", "--yes", "install", "dpkg-dev"],
+                    run_as_root=True,
+                    check=True,
+                ),
+            ]
+        )
+
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task()
