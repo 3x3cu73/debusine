@@ -15,6 +15,7 @@ from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    BlhcWorkflowData,
     DebDiffWorkflowData,
     LintianWorkflowData,
     PiupartsWorkflowData,
@@ -158,6 +159,14 @@ class QAWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 original=self.data.qa_suite,
+            )
+
+        if self.data.enable_blhc:
+            # Checked by
+            # QAWorkflowData.enable_blhc_consistency.
+            assert self.data.package_build_logs
+            self._populate_blhc(
+                package_build_logs=self.data.package_build_logs,
             )
 
     def _populate_autopkgtest(
@@ -378,6 +387,23 @@ class QAWorkflow(
         if wr.status == WorkRequest.Statuses.PENDING:
             wr.mark_running()
             orchestrate_workflow(wr)
+
+    def _populate_blhc(self, *, package_build_logs: LookupMultiple) -> None:
+        data = BlhcWorkflowData(
+            package_build_logs=package_build_logs,
+        )
+
+        wr = self.work_request_ensure_child(
+            task_name="blhc",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=data,
+            workflow_data=WorkRequestWorkflowData(
+                display_name="build log hardening check", step="blhc"
+            ),
+        )
+
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
     def get_label(self) -> str:
         """Return the task label."""

@@ -312,6 +312,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 ),
             },
         )
+        self.provides_artifact(
+            wr,
+            ArtifactCategory.PACKAGE_BUILD_LOG,
+            f"{self.data.prefix}buildlog-{architecture}",
+            data={"architecture": architecture},
+        )
 
         try:
             build_logs_collection_id = self.lookup_singleton_collection(

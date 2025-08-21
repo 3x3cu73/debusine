@@ -144,6 +144,15 @@ class DebianPipelineWorkflow(
             }
         )
 
+        # sbuild workflow promises the buildlog-{arch} artifacts
+        package_build_logs = LookupMultiple.parse_obj(
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                "name__startswith": "buildlog-",
+            }
+        )
+
         to_upload = [(self.data.source_artifact, binary_artifacts, False)]
 
         if (
@@ -152,10 +161,12 @@ class DebianPipelineWorkflow(
             or self.data.enable_lintian
             or self.data.enable_piuparts
             or self.data.enable_debdiff
+            or self.data.enable_blhc
         ):
             self._populate_qa(
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=binary_artifacts,
+                package_build_logs=package_build_logs,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
@@ -173,6 +184,7 @@ class DebianPipelineWorkflow(
                 piuparts_backend=self.data.piuparts_backend,
                 piuparts_environment=self.data.piuparts_environment,
                 enable_debdiff=self.data.enable_debdiff,
+                enable_blhc=self.data.enable_blhc,
             )
 
         if (
@@ -268,6 +280,7 @@ class DebianPipelineWorkflow(
         *,
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
+        package_build_logs: LookupMultiple,
         vendor: str,
         codename: str,
         architectures: list[str],
@@ -283,11 +296,13 @@ class DebianPipelineWorkflow(
         piuparts_backend: BackendType,
         piuparts_environment: LookupSingle | None,
         enable_debdiff: bool,
+        enable_blhc: bool,
     ) -> None:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
+            package_build_logs=package_build_logs,
             vendor=vendor,
             codename=codename,
             architectures=architectures,
@@ -305,6 +320,7 @@ class DebianPipelineWorkflow(
             enable_piuparts=enable_piuparts,
             piuparts_backend=piuparts_backend,
             enable_debdiff=enable_debdiff,
+            enable_blhc=enable_blhc,
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment

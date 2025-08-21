@@ -82,6 +82,9 @@ This builds on the existing :workflow:`sbuild` workflow.
     package and the built binary packages against the packages available in the
     distribution identified by ``qa_suite``.
 
+  * ``enable_blhc`` (boolean, defaults to True): whether to include ``blhc``
+    tasks for the logs associated to the builds
+
   * ``enable_make_signed_source`` (boolean, defaults to False): whether to
     sign the contents of builds and make a signed source package
   * ``make_signed_source_purpose`` (string, required only if

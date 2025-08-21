@@ -16,6 +16,10 @@ Workflow ``qa``
     or :artifact:`debian:upload` artifacts representing the binary packages
     to test
 
+  * ``package_build_logs``(:ref:`lookup-multiple``, optional): the
+    :artifact:`debian:package-build-log` artifacts representing the build logs.
+    Required if `enable_blhc` is True
+
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``update_qa_results`` or ``enable_debdiff`` is True): the
     :collection:`debian:suite` collection that reference tests are being run
@@ -84,7 +88,10 @@ Workflow ``qa``
   * ``enable_debdiff`` (boolean, defaults to False): whether to include
     debdiff tasks for source and binary packages. Compares the supplied source
     package and the binary packages against the packages available in the
-    distribution identified by ``qa_suite``. 
+    distribution identified by ``qa_suite``.
+
+  * ``enable_blhc`` (boolean, defaults to False): whether to include ``blhc``
+    tasks for the build logs
 
 The workflow computes dynamic metadata as:
 

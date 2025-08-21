@@ -355,7 +355,19 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                             "source_package_name": "hello",
                             "architecture": expected_arch,
                         },
-                    }
+                    },
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                        },
+                        "collection": "internal@collections",
+                        "name_template": f"buildlog-{expected_arch}",
+                        "variables": {
+                            "architecture": expected_arch,
+                        },
+                        "created_at": None,
+                    },
                 ],
             )
             self.assertQuerySetEqual(child.dependencies.all(), [])
@@ -552,6 +564,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "architecture": "amd64",
                         "source_package_name": "hello",
                     },
+                },
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "artifact_filters": {
+                        "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                    },
+                    "collection": "internal@collections",
+                    "name_template": "buildlog-amd64",
+                    "variables": {
+                        "architecture": "amd64",
+                    },
+                    "created_at": None,
                 },
                 {
                     "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,

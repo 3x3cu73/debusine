@@ -214,12 +214,15 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
 
     def make_data(self, **kwargs: Any) -> QAWorkflowData:
         """Make a `QAWorkflowData`."""
-        return QAWorkflowData(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
-            vendor="debian",
-            codename="sid",
-            **kwargs,
+        return QAWorkflowData.parse_obj(
+            {
+                "source_artifact": 1,
+                "binary_artifacts": LookupMultiple.parse_obj([2]),
+                "package_build_logs": LookupMultiple.parse_obj([3]),
+                "vendor": "debian",
+                "codename": "sid",
+                **kwargs,
+            },
         )
 
     def test_reverse_dependencies_autopkgtest_consistency(self) -> None:
@@ -249,6 +252,16 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
             '"qa_suite" is required if "enable_debdiff" is set',
         ):
             self.make_data(enable_debdiff=True)
+
+    def test_enable_blhc_consistency(self) -> None:
+        """Test enable_blhc_consistency validation."""
+        self.make_data()
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"package_build_logs" is required if "enable_blhc" is set',
+        ):
+            self.make_data(package_build_logs=None, enable_blhc=True)
 
 
 class DebianPipelineWorkflowDataTests(TestCase):
