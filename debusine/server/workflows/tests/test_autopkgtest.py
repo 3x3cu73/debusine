@@ -921,7 +921,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 {
                     "action": "update-collection-with-artifacts",
                     "collection": "internal@collections",
-                    "name_template": ("reference-qa-result|autopkgtest-amd64"),
+                    "name_template": "reference-qa-result|autopkgtest-amd64",
                     "variables": None,
                     "artifact_filters": {
                         "category": ArtifactCategory.AUTOPKGTEST
