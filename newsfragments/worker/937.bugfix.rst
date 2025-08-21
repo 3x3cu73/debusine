@@ -1,1 +1,0 @@
-Go back to exiting the worker if it fails to send a task result to the server, so that systemd can restart it and allow it to reconnect.

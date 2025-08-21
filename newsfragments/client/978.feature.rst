@@ -1,1 +1,0 @@
-Add ``debusine workspace-inheritance`` to configure a workspace's inheritance.

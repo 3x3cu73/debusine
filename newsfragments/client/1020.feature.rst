@@ -1,1 +1,0 @@
-Add shell completion via ``argcomplete``.
