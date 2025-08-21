@@ -1,1 +1,0 @@
-Add :workflow:`blhc` workflow and use it from :workflow:`debian_pipeline` and :workflow:`qa` workflows.

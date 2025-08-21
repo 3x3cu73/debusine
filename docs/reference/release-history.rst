@@ -6,6 +6,101 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.12.1:
+
+0.12.1 (2025-08-21)
+-------------------
+
+Server
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Don't allow multiple instances of the same root workflow's orchestrator to
+  run concurrently for different sub-workflows. (:issue:`1000`)
+- Ignore SSO identities without an attached user in open-metrics endpoint,
+  fixing a 500. (:issue:`1022`)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- :workflow:`debian_pipeline` workflow: display input artifacts (source
+  package) and display source package in title. (:issue:`1005`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Display dynamic task data in the "Internals" tab of work requests if
+  available. (:issue:`1013`)
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``debusine workspace-inheritance`` to configure a workspace's
+  inheritance. (:issue:`978`)
+- Add shell completion via ``argcomplete``. (:issue:`1020`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Return more user-friendly errors if an incorrect file is specified to
+  ``debusine provide-signature --local-file``. (:issue:`986`)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- Add :workflow:`blhc` workflow and use it from :workflow:`debian_pipeline` and
+  :workflow:`qa` workflows. (:issue:`802`)
+
+
+Tasks
+~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- ``task_configuration`` in task data is now inherited from the parent
+  workflow. (:issue:`1012`)
+- Default task_configuration to ``default@debusine:task-configuration``.
+  (:issue:`1012`)
+
+
+Worker
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Go back to exiting the worker if it fails to send a task result to the
+  server, so that systemd can restart it and allow it to reconnect.
+  (:issue:`937`)
+
+
+General
+~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Weaken tests for invalid HTML, since lxml (via libxml2) no longer provides as
+  much HTML error checking. (:issue:`953`)
+
+
 .. _release-0.12.0:
 
 0.12.0 (2025-08-15)

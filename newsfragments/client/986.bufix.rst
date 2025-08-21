@@ -1,1 +1,0 @@
-Return more user-friendly errors if an incorrect file is specified to ``debusine provide-signature --local-file``.
