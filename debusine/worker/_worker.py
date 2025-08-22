@@ -54,7 +54,7 @@ from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
-from aiohttp.web_exceptions import HTTPCreated, HTTPOk
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
 
 try:
     from pydantic.v1 import ValidationError
@@ -488,12 +488,18 @@ class Worker:
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
         )
-
-        logging.debug(
-            'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
-            response.status,
-            metadata,
-        )
+        if response.status == HTTPNoContent.status_code:
+            logging.debug(
+                'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
+                response.status,
+                metadata,
+            )
+        else:
+            logging.info(
+                'Failed to send dynamic_metadata: (response: %d): %s',
+                response.status,
+                await response.text(),
+            )
 
     def _gather_statistics(self) -> None:
         if self._task_statistics is None:

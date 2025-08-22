@@ -32,7 +32,11 @@ import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_reqrep import ConnectionKey
 from aiohttp.web import json_response
-from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
+from aiohttp.web_exceptions import (
+    HTTPForbidden,
+    HTTPInternalServerError,
+    HTTPServiceUnavailable,
+)
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
@@ -657,6 +661,41 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 **executors_metadata,
                 **tasks_metadata,
             },
+        )
+
+    async def test_send_dynamic_metadata_failed(self) -> None:
+        """Test a failed dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        self.server_config.dynamic_metadata_status_code = (
+            HTTPServiceUnavailable.status_code
+        )
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            self.assertLogsContains(
+                'INFO:root:Failed to send dynamic_metadata: (response: 503): '
+            ),
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
         )
 
     def assert_request_done_times(

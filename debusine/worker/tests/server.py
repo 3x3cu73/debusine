@@ -33,6 +33,9 @@ class ServerConfig:
     # HTTP status code returned by /api/1.0/worker/register/ endpoint
     register_response_status_code: int = HTTPCreated.status_code
 
+    # HTTP status code returned by /api/1.0/worker/dynamic-metadata/
+    dynamic_metadata_status_code: int = HTTPNoContent.status_code
+
     # The response body when a websocket connection is established
     # If None the server only sends a "connected" message
     # (/api/ws/1.0/worker/connect/)
@@ -150,7 +153,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         ) -> web.Response:
             await self._update_latest_request_information(request)
 
-            return web.Response(status=HTTPNoContent.status_code)
+            return web.Response(
+                status=self.server_config.dynamic_metadata_status_code
+            )
 
         async def connect(request: web.Request) -> web.WebSocketResponse:
             ws = web.WebSocketResponse()
