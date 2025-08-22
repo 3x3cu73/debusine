@@ -31,7 +31,7 @@ import aiohttp
 import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_reqrep import ConnectionKey
-from aiohttp.web import json_response
+from aiohttp.web import Response, json_response
 from aiohttp.web_exceptions import (
     HTTPForbidden,
     HTTPInternalServerError,
@@ -1114,6 +1114,23 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         await self.assert_invalid_get_next_for_worker_logging(
             ServerConfig.GetNextForWorkerResponse.INVALID_JSON
         )
+
+    async def test_request_work_request_retries(self) -> None:
+        """_request_work_request retires failed requests."""
+        self.server_config.get_next_for_worker = Response(
+            status=HTTPServiceUnavailable.status_code
+        )
+        self.setup_worker()
+        assert self.worker is not None
+
+        def sleep(delay: float) -> None:  # noqa: U100
+            self.server_config.get_next_for_worker = (
+                ServerConfig.GetNextForWorkerResponse.VALID_WORK_REQUEST
+            )
+
+        self.patch_worker("_asyncio_sleep", side_effect=sleep)
+        response = await self.worker._request_work_request()
+        self.assertIsNotNone(response)
 
     async def assert_execute_work_request_send_and_log_error(
         self,

@@ -453,26 +453,38 @@ class Worker:
 
     async def _request_work_request(self) -> WorkRequestResponse | None:
         """Request a work request and returns it."""
-        work_request = await self._async_http_client.get(
-            '/1.0/work-request/get-next-for-worker/'
-        )
 
-        if work_request.status == HTTPOk.status_code:
-            try:
-                work_request_obj = WorkRequestResponse.parse_raw(
-                    await work_request.text()
-                )
-            except ValidationError as exc:
-                logging.warning(  # noqa: G200
-                    'Invalid WorkRequest received from'
-                    ' /get-next-for-worker/: %s',
-                    exc,
-                )
+        @tenacity.retry(
+            sleep=self._asyncio_sleep,
+            wait=tenacity.wait_random(min=1, max=6),
+            retry=tenacity.retry_if_exception_type(
+                aiohttp.client_exceptions.ClientError
+            )
+            | tenacity.retry_if_exception_type(ConnectionError),
+        )
+        async def inner() -> WorkRequestResponse | None:
+            work_request = await self._async_http_client.get(
+                '/1.0/work-request/get-next-for-worker/'
+            )
+            if work_request.status == HTTPOk.status_code:
+                try:
+                    work_request_obj = WorkRequestResponse.parse_raw(
+                        await work_request.text()
+                    )
+                except ValidationError as exc:
+                    logging.warning(  # noqa: G200
+                        'Invalid WorkRequest received from'
+                        ' /get-next-for-worker/: %s',
+                        exc,
+                    )
+                    return None
+
+                return work_request_obj
+            else:
+                work_request.raise_for_status()
                 return None
 
-            return work_request_obj
-        else:
-            return None
+        return await inner()
 
     async def _send_dynamic_metadata(
         self, msg_content: dict[Any, Any]  # noqa: U100
