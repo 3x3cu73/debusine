@@ -177,3 +177,31 @@ export class DebusineCloseDropdown extends DebusineWidget
         dropdown.hide();
     }
 }
+
+/// Copy text to clipboard when the element is clicked and show a toast
+export class DebusineClipboardCopy extends DebusineWidget {
+    static default_selector = ".debusine-clipboard-copy"
+
+    constructor(element) {
+        super(element);
+
+        this.copy_text = element.dataset.copyText;
+        this.copy_target = element.dataset.copyTarget ? document.querySelector(element.dataset.copyTarget) : null
+
+        if (!this.copy_text && !this.copy_target) {
+            throw new Error("DebusineClipboardCopy requires data-copy-text or data-copy-target");
+        }
+
+        element.addEventListener("click", (evt) => {
+            evt.preventDefault();
+            evt.stopPropagation();
+            this.copyToClipboard();
+            toast_notify({message: "Copied to clipboard"});
+        });
+    }
+
+    async copyToClipboard() {
+        const text = this.copy_text ?? this.copy_target.textContent;
+        await navigator.clipboard.writeText(text);
+    }
+}

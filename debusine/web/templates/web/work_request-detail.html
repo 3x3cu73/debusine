@@ -2,6 +2,13 @@
 {% load debusine %}
 {% block tail_js %}
     {{ block.super }}
+    <script type="module">
+    import { DebusineClipboardCopy } from "debusine";
+
+    document.addEventListener("DOMContentLoaded", () => {
+        DebusineClipboardCopy.setup_all();
+    });
+    </script>
     {% include "web/_tab_selector.html" %}
 {% endblock %}
 {% block content %}
@@ -142,14 +149,33 @@
             {% endif %}
             {% if validation_error %}
                 <h2>Validation error</h2>
-                <pre><code>{{ validation_error }}</code></pre>
+                <div id="validation-error"
+                     class="bg-light border rounded p-2 mb-2 position-relative">
+                    <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
+                            type="button"
+                            aria-label="Copy validation error to clipboard"
+                            data-copy-target="#validation-error-content">
+                        <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
+                    </button>
+                    <pre class="pre-wrap mb-0"><code id="validation-error-content">{{ validation_error }}</code></pre>
+                </div>
             {% endif %}
             {% if work_request.output_data.errors %}
                 <h2>Errors</h2>
-                <ul id="errors">
+                <ul id="errors" class="error-list">
                     {% for error in work_request.output_data.errors %}
                         <li>
-                            <pre><code>{{ error.message }}</code></pre>
+                            <div id="error-{{ forloop.counter }}"
+                                 class="bg-light border rounded p-2 mb-2 position-relative">
+                                {#Floating copy button#}
+                                <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
+                                        type="button"
+                                        aria-label="Copy error message to clipboard"
+                                        data-copy-target="#error-message-{{ forloop.counter }}-content">
+                                    <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
+                                </button>
+                                <pre class="pre-wrap mb-0"><code id="error-message-{{ forloop.counter }}-content">{{ error.message }}</code></pre>
+                            </div>
                         </li>
                     {% endfor %}
                 </ul>

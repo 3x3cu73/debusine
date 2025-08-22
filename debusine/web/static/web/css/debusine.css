@@ -91,3 +91,15 @@ button.btn-link.in-running-text
 .table-ths-vertical-align-middle th {
     vertical-align: middle;
 }
+
+/* Allow wrapping but still preserve newlines */
+pre.pre-wrap {
+    white-space: pre-wrap;    /* preserve \n, wrap long lines */
+    overflow-wrap: anywhere;  /* break long URLs/tokens */
+}
+
+.error-list {
+    list-style-type: none;  /* remove bullets */
+    padding-left: 0;
+    margin-left: 0;
+}
