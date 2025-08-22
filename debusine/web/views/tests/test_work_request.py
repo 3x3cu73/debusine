@@ -527,8 +527,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         errors = tree.xpath("//ul[@id='errors']")[0]
         self.assertEqual(len(errors.li), 2)
-        self.assertTextContentEqual(errors.li[0], "One error")
-        self.assertTextContentEqual(errors.li[1], "Another error")
+        self.assertTextContentEqual(errors.li[0].div, "One error")
+        self.assertTextContentEqual(errors.li[1].div, "Another error")
 
     def make_work_request_lintian(self, work_request: WorkRequest) -> None:
         """Change work_request to "lintian", create source artifact."""
