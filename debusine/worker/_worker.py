@@ -766,6 +766,7 @@ class Worker:
                     result,
                     output_data,
                 )
+                logging.info('Task: %i completed (%s)', work_request_id, result)
             except Exception:
                 # Log this, but leave the work request running.  The server
                 # will retry it when this worker next manages to connect and
