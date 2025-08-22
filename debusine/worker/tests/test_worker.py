@@ -13,6 +13,7 @@ import asyncio
 import concurrent.futures
 import functools
 import logging
+import re
 import secrets
 import signal
 import socket
@@ -625,8 +626,22 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 autospec=True,
                 return_value=tasks_metadata,
             ),
+            self.assertLogs(level=logging.DEBUG) as logs,
         ):
             await self.worker._send_dynamic_metadata({})
+
+        self.assertTrue(
+            any(
+                re.search(
+                    (
+                        r'Sent dynamic_metadata \(response: 204\) '
+                        r'Dynamic metadata: .*'
+                    ),
+                    log,
+                )
+                for log in logs.output
+            )
+        )
 
         assert self.server_latest_request is not None
         self.assertEqual(
