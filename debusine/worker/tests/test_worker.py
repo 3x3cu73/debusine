@@ -549,24 +549,6 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_process_message_dynamic_metadata_request(self) -> None:
         """Worker receives a request to send the dynamic metadata."""
-        executors_metadata = {"executor:unshare:available": True}
-        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
-
-        analyze_executors_patcher = mock.patch(
-            "debusine.worker._worker.analyze_worker_all_executors",
-            autospec=True,
-        )
-        mocked_analyze_executors = analyze_executors_patcher.start()
-        mocked_analyze_executors.return_value = executors_metadata
-        self.addCleanup(analyze_executors_patcher.stop)
-
-        analyze_tasks_patcher = mock.patch(
-            'debusine.tasks.BaseTask.analyze_worker_all_tasks', autospec=True
-        )
-        mocked_analyze_tasks = analyze_tasks_patcher.start()
-        mocked_analyze_tasks.return_value = tasks_metadata
-        self.addCleanup(analyze_tasks_patcher.stop)
-
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['request_dynamic_metadata']
@@ -577,28 +559,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        send_dynamic_metadata = self.patch_worker("_send_dynamic_metadata")
+
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends system_metadata(task_models.WorkerType.EXTERNAL),
         # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
-
-        assert self.server_latest_request is not None
-        self.assertEqual(
-            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
-        )
-
-        self.assertTrue(self.server_latest_request.is_authenticated)
-
-        self.assertEqual(
-            self.server_latest_request.json_content,
-            {
-                **system_metadata(task_models.WorkerType.EXTERNAL),
-                **executors_metadata,
-                **tasks_metadata,
-            },
-        )
+        send_dynamic_metadata.assert_called_once()
 
     async def test_process_message_dynamic_metadata_request_signing(
         self,
@@ -633,6 +602,45 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.server_latest_request.json_content,
             {
                 **system_metadata(task_models.WorkerType.SIGNING),
+            },
+        )
+
+    async def test_send_dynamic_metadata(self) -> None:
+        """Test a successful dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
+        )
+
+        self.assertTrue(self.server_latest_request.is_authenticated)
+
+        self.assertEqual(
+            self.server_latest_request.json_content,
+            {
+                **system_metadata(task_models.WorkerType.EXTERNAL),
+                **executors_metadata,
+                **tasks_metadata,
             },
         )
 
