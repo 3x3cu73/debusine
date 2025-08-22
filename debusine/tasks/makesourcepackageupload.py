@@ -161,6 +161,19 @@ ls -lh "$2"
             )
 
         self._prepare_executor_instance()
+
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        self.executor_instance.run(
+            ["apt-get", "update"], run_as_root=True, check=True
+        )
+        self.executor_instance.run(
+            ["apt-get", "--yes", "install", "dpkg-dev"],
+            run_as_root=True,
+            check=True,
+        )
+
         return True
 
     def _cmdline(self) -> list[str]:
