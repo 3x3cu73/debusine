@@ -170,6 +170,8 @@ class Pytest(Runner):
         cmd += self.get_wrappers_cmd()
         cmd += [
             "pytest",
+            "-o",
+            "asyncio_default_fixture_loop_scope=function",
             "--cov=debusine",
             "--cov-append",
             "--cov-report=",
