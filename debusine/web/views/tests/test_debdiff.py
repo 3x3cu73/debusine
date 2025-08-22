@@ -690,8 +690,8 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         )
         self.assertTextContentEqual(
             source_artifacts,
-            f"Compare source packages {artifact_link(2)} and "
-            f"{artifact_link(3)} with debdiff",
+            f"Compare source package {artifact_link(2)} with "
+            f"{artifact_link(3)} using debdiff",
         )
 
         self.assertFalse(tree.xpath("//p[@id='description-binary_artifacts']"))
