@@ -634,18 +634,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ):
             await self.worker._send_dynamic_metadata({})
 
-        self.assertTrue(
-            any(
-                re.search(
-                    (
-                        r'Sent dynamic_metadata \(response: 204\) '
-                        r'Dynamic metadata: .*'
-                    ),
-                    log,
-                )
-                for log in logs.output
-            )
+        regex = r'Sent dynamic_metadata \(response: 204\) Dynamic metadata: .*'
+        found = sum(
+            int(re.search(regex, log) is not None) for log in logs.output
         )
+        self.assertEqual(found, 1)
 
         assert self.server_latest_request is not None
         self.assertEqual(
