@@ -293,6 +293,77 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         )
         self.assertResponseHTML(response, status_code=status.HTTP_404_NOT_FOUND)
 
+    def test_bare_data_stats(self) -> None:
+        for i in range(2):
+            self.playground.create_bare_data_item(
+                self.trixie, f"test{i}", category=BareDataCategory.TEST
+            )
+        for i in range(3):
+            self.playground.create_bare_data_item(
+                self.trixie,
+                f"log{i}",
+                category=BareDataCategory.PACKAGE_BUILD_LOG,
+            )
+        for i in range(4):
+            item = self.playground.create_bare_data_item(
+                self.trixie, f"test_deleted_{i}", category=BareDataCategory.TEST
+            )
+            self.trixie.manager.remove_item(item)
+        for i in range(5):
+            item = self.playground.create_bare_data_item(
+                self.trixie,
+                f"log_deleted_{i}",
+                category=BareDataCategory.PACKAGE_BUILD_LOG,
+            )
+            self.trixie.manager.remove_item(item)
+
+        response = self.client.get(self.trixie.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        stats = self.assertHasElement(
+            tree, "//table[@id='stats-bare-data']/tbody"
+        )
+        contents = [
+            (
+                self.get_node_text_normalized(tr.th),
+                self.get_node_text_normalized(tr.td[0]),
+                self.get_node_text_normalized(tr.td[1]),
+            )
+            for tr in stats.tr
+        ]
+        self.assertEqual(
+            contents,
+            [
+                ('debian:package-build-log', '3', '5'),
+                ('debusine:test', '2', '4'),
+            ],
+        )
+        self.assertEqual(
+            stats.tr[0].th.a.get("href"),
+            reverse(
+                "workspaces:collections:search",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "cname": self.trixie.name,
+                    "ccat": self.trixie.category,
+                },
+            )
+            + "?category="
+            + BareDataCategory.PACKAGE_BUILD_LOG,
+        )
+        self.assertEqual(
+            stats.tr[1].th.a.get("href"),
+            reverse(
+                "workspaces:collections:search",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "cname": self.trixie.name,
+                    "ccat": self.trixie.category,
+                },
+            )
+            + "?category="
+            + BareDataCategory.TEST,
+        )
+
 
 class CollectionSearchViewTests(CollectionViewsTestsBase):
     """Tests for :py:class:`CollectionSearchView`."""
