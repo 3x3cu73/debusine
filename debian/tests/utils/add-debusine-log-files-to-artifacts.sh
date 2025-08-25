@@ -13,10 +13,12 @@ function copy_logs ()
 	mkdir -p "$DESTINATION"
 	cp -rv /var/log/debusine "$DESTINATION"
 
+	journalctl -u debusine-server.service > "$DESTINATION/debusine-server.log"
 	journalctl -u debusine-server-celery.service > "$DESTINATION/debusine-server-celery.log"
 	journalctl -u debusine-server-migrate.service > "$DESTINATION/debusine-server-migrate.log"
 	journalctl -u debusine-server-provisioner.service > "$DESTINATION/debusine-server-provisioner.log"
 	journalctl -u debusine-server-scheduler.service > "$DESTINATION/debusine-server-scheduler.log"
+	journalctl -u nginx.service > "$DESTINATION/nginx.log"
 
 	echo "Copying list of work requests to $DESTINATION/list-work-requests.yaml"
 	debusine list-work-requests > "$DESTINATION/list-work-requests.yaml"
