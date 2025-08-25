@@ -10,6 +10,8 @@
 """debusine workspace views."""
 
 import itertools
+import json
+from functools import cached_property
 from typing import Any, cast
 
 from django.contrib import messages
@@ -236,7 +238,7 @@ class WorkspaceUpdateInheritanceView(
 
     template_name = "web/workspace-inheritance.html"
 
-    @property
+    @cached_property
     def helper(self) -> WorkspaceUIHelper:
         """Return the UI helper for the current workspace."""
         return WorkspaceUIHelper.get(self.request, self.object)
@@ -273,6 +275,26 @@ class WorkspaceUpdateInheritanceView(
     def get_title(self) -> str:
         """Return the page title."""
         return f"Configure inheritance of workspace {self.object.name}"
+
+    def get_context_data(
+        self, *args: Any, **kwargs: Any
+    ) -> dict[str, Any]:  # noqa: U100
+        """Return context data for the view."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["available"] = json.dumps(
+            [(ws.pk, str(ws)) for ws in self.helper.candidate_parents]
+        )
+        ctx["current"] = json.dumps(
+            [
+                (x[0], f"{x[1]}/{x[2]}")
+                for x in self.object.chain_parents.order_by(
+                    "order"
+                ).values_list(
+                    "parent__pk", "parent__scope__name", "parent__name"
+                )
+            ]
+        )
+        return ctx
 
     def post(
         self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
@@ -311,4 +333,7 @@ class WorkspaceUpdateInheritanceView(
     def get_success_url(self) -> str:
         """Redirect to work_requests:detail for the created WorkRequest."""
         assert self.object is not None
-        return self.object.get_absolute_url_configure_inheritance()
+        if self.request.POST.get("save") == "continue":
+            return self.object.get_absolute_url_configure_inheritance()
+        else:
+            return self.object.get_absolute_url()
