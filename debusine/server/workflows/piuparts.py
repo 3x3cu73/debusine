@@ -77,6 +77,105 @@ class PiupartsWorkflow(
             and latest_result.data["version"] == source_data.version
         )
 
+    def _populate_single(self, architecture: str) -> None:
+        """Create a Piuparts task for a single architecture."""
+        if (
+            self.data.update_qa_results
+            and self._has_current_reference_qa_result(architecture)
+        ):
+            return
+
+        # Define piuparts environment
+        base_tgz = f"{self.data.vendor}/match:codename={self.data.codename}"
+        environment = self.data.environment or base_tgz
+        backend = self.data.backend
+
+        # group arch-all + arch-any
+        arch_subset_binary_artifacts = (
+            workflow_utils.filter_artifact_lookup_by_arch(
+                self, self.data.binary_artifacts, (architecture, "all")
+            )
+        )
+
+        # The concrete architecture, or {arch_all_host_architecture} if only
+        # Architecture: all binary packages are being checked by this task
+        host_architecture = (
+            self.data.arch_all_host_architecture
+            if architecture == "all"
+            else architecture
+        )
+
+        extra_repositories = workflow_utils.configure_for_overlay_suite(
+            self,
+            extra_repositories=self.data.extra_repositories,
+            vendor=self.data.vendor,
+            codename=self.data.codename,
+            environment=environment,
+            backend=self.data.backend,
+            architecture=host_architecture,
+            try_variant="piuparts",
+        )
+
+        # Create work-request (idempotent)
+        workflow_data_kwargs: dict[str, Any] = {}
+        if self.data.update_qa_results:
+            # When updating reference results for regression tracking, task
+            # failures never cause the parent workflow or dependent tasks to
+            # fail.
+            workflow_data_kwargs["allow_failure"] = True
+        wr = self.work_request_ensure_child_worker(
+            task_name="piuparts",
+            task_data=PiupartsData(
+                backend=backend,
+                environment=environment,
+                input=PiupartsDataInput(
+                    binary_artifacts=arch_subset_binary_artifacts
+                ),
+                host_architecture=host_architecture,
+                base_tgz=base_tgz,
+                extra_repositories=extra_repositories,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"Piuparts {architecture}",
+                step=f"piuparts-{architecture}",
+                **workflow_data_kwargs,
+            ),
+        )
+
+        # Any of the lookups in input.binary_artifacts may result in
+        # promises, and in that case the workflow adds corresponding
+        # dependencies. Binary promises must include an architecture field
+        # in their data.
+        self.requires_artifact(wr, arch_subset_binary_artifacts)
+
+        if self.data.update_qa_results:
+            # Checked by a model validator.
+            assert self.data.reference_qa_results is not None
+
+            source_data = workflow_utils.source_package_data(self)
+
+            # Back off if another workflow gets there first.
+            self.skip_if_qa_result_changed(
+                wr, package=source_data.name, architecture=architecture
+            )
+
+            # Record results in the reference collection.
+            action = ActionUpdateCollectionWithData(
+                collection=self.data.reference_qa_results,
+                category=BareDataCategory.QA_RESULT,
+                data={
+                    "package": source_data.name,
+                    "version": source_data.version,
+                    "architecture": architecture,
+                    "timestamp": int(
+                        (self.qa_suite_changed or timezone.now()).timestamp()
+                    ),
+                    "work_request_id": wr.id,
+                },
+            )
+            wr.add_event_reaction("on_success", action)
+            wr.add_event_reaction("on_failure", action)
+
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""
         # piuparts will be run on the intersection of the provided
@@ -99,108 +198,8 @@ class PiupartsWorkflow(
             # together. Not running "all" separately.
             architectures.discard("all")
 
-        # Define piuparts environment
-        base_tgz = f"{self.data.vendor}/match:codename={self.data.codename}"
-        environment = self.data.environment or base_tgz
-        backend = self.data.backend
-
         for architecture in sorted(architectures):
-            if (
-                self.data.update_qa_results
-                and self._has_current_reference_qa_result(architecture)
-            ):
-                continue
-
-            # group arch-all + arch-any
-            arch_subset_binary_artifacts = (
-                workflow_utils.filter_artifact_lookup_by_arch(
-                    self,
-                    self.data.binary_artifacts,
-                    (architecture, "all"),
-                )
-            )
-
-            # The concrete architecture, or
-            # {arch_all_host_architecture} if only Architecture: all
-            # binary packages are being checked by this task
-            host_architecture = (
-                self.data.arch_all_host_architecture
-                if architecture == "all"
-                else architecture
-            )
-
-            extra_repositories = workflow_utils.configure_for_overlay_suite(
-                self,
-                extra_repositories=self.data.extra_repositories,
-                vendor=self.data.vendor,
-                codename=self.data.codename,
-                environment=environment,
-                backend=self.data.backend,
-                architecture=host_architecture,
-                try_variant="piuparts",
-            )
-
-            # Create work-request (idempotent)
-            workflow_data_kwargs: dict[str, Any] = {}
-            if self.data.update_qa_results:
-                # When updating reference results for regression tracking,
-                # task failures never cause the parent workflow or dependent
-                # tasks to fail.
-                workflow_data_kwargs["allow_failure"] = True
-            wr = self.work_request_ensure_child_worker(
-                task_name="piuparts",
-                task_data=PiupartsData(
-                    backend=backend,
-                    environment=environment,
-                    input=PiupartsDataInput(
-                        binary_artifacts=arch_subset_binary_artifacts,
-                    ),
-                    host_architecture=host_architecture,
-                    base_tgz=base_tgz,
-                    extra_repositories=extra_repositories,
-                ),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Piuparts {architecture}",
-                    step=f"piuparts-{architecture}",
-                    **workflow_data_kwargs,
-                ),
-            )
-
-            # Any of the lookups in input.binary_artifacts may result
-            # in promises, and in that case the workflow adds
-            # corresponding dependencies. Binary promises must include
-            # an architecture field in their data.
-            self.requires_artifact(wr, arch_subset_binary_artifacts)
-
-            if self.data.update_qa_results:
-                # Checked by a model validator.
-                assert self.data.reference_qa_results is not None
-
-                source_data = workflow_utils.source_package_data(self)
-
-                # Back off if another workflow gets there first.
-                self.skip_if_qa_result_changed(
-                    wr, package=source_data.name, architecture=architecture
-                )
-
-                # Record results in the reference collection.
-                action = ActionUpdateCollectionWithData(
-                    collection=self.data.reference_qa_results,
-                    category=BareDataCategory.QA_RESULT,
-                    data={
-                        "package": source_data.name,
-                        "version": source_data.version,
-                        "architecture": architecture,
-                        "timestamp": int(
-                            (
-                                self.qa_suite_changed or timezone.now()
-                            ).timestamp()
-                        ),
-                        "work_request_id": wr.id,
-                    },
-                )
-                wr.add_event_reaction("on_success", action)
-                wr.add_event_reaction("on_failure", action)
+            self._populate_single(architecture)
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
