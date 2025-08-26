@@ -172,9 +172,7 @@
                     </tr>
                     <tr>
                         <td colspan="2">
-                            <div id="metadata" class="card">
-                                <div class="card-body text-white bg-dark rounded">{{ artifact_data }}</div>
-                            </div>
+                            <div id="metadata" class="card">{% include "web/_card-body.html" with data=artifact_data only %}</div>
                         </td>
                     </tr>
                 </table>

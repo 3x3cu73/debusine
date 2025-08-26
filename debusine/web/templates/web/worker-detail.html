@@ -58,7 +58,7 @@
                     <th>Metadata</th>
                     <td>
                         <div class="card">
-                            <div class="card-body text-white bg-dark rounded">{{ worker.metadata|format_yaml }}</div>
+                            {% include "web/_card-body.html" with data=worker.metadata|format_yaml only %}
                             <div class="card-footer text-end text-white text-italic fw-light bg-dark">
                                 <small><em>
                                     {% if worker.dynamic_metadata_updated_at %}
@@ -81,7 +81,7 @@
                                 <div class="card-header">
                                     <a href="{{ worker.worker_pool.get_absolute_url }}">{{ worker.worker_pool.name }}</a>
                                 </div>
-                                <div class="card-body text-white bg-dark rounded">{{ worker.worker_pool_data|format_yaml }}</div>
+                                {% include "web/_card-body.html" with data=worker.worker_pool_data|format_yaml only %}
                             </div>
                         {% else %}
                             <a href="{{ worker.worker_pool.get_absolute_url }}">{{ worker.worker_pool.name }}</a>

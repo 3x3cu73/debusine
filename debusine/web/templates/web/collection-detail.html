@@ -46,7 +46,7 @@
     {% if data %}
         <div id="metadata" class="card mb-2">
             <div class="card-header">Metadata</div>
-            <div class="card-body text-white bg-dark rounded">{{ data }}</div>
+            {% include "web/_card-body.html" with data=data only %}
         </div>
     {% endif %}
     <h2>Contents</h2>
