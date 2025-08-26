@@ -60,7 +60,10 @@ distribution/environment, and that suite provides one.
 
 The workflow adds event reactions that cause the :artifact:`debian:upload`
 artifact in the output for each architecture to be provided as
-``{prefix}build-{architecture}`` in the workflow's internal collection.
+``{prefix}build-{architecture}`` in the workflow's internal collection, and
+the :artifact:`debian:package-build-log` artifact in the output for each
+architecture to be provided as ``{prefix}buildlog-{architecture}`` in the
+workflow's internal collection.
 
 If the workspace has a :collection:`debian:package-build-logs` collection,
 then the workflow adds :ref:`action-update-collection-with-data` and
