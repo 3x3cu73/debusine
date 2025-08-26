@@ -51,4 +51,12 @@ HELPS: dict[str, Help] = {
         ),
         link=f"{DOCS_BASE_URL}/explanation/expiration-of-data.html",
     ),
+    "workspace_inheritance": Help(
+        title="Workspace inheritance",
+        summary=SafeString(
+            "Workspaces can inherit from one another in order to share"
+            " collections and artifacts when required."
+        ),
+        link=f"{DOCS_BASE_URL}/reference/workspaces/inheritance.html",
+    ),
 }

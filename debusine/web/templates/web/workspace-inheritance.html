@@ -8,8 +8,20 @@
     </script>
 {% endblock %}
 {% block content %}
-    <h1>{{ title }}</h1>
-    <div class="container">
+    <h1 class="mb-4">{{ title }}</h1>
+    <p>
+        Configure the list of workspaces inherited
+        {% help "workspace_inheritance" %} by workspace <b>{{ object.name }}</b>.
+    </p>
+    <p>
+        You can edit the inheritance chain on the left by dragging and dropping
+        workspaces in their desired position. Parent workspaces are looked up
+        in order starting from the top of the list.
+        To add a new workspace in the chain, drag a workspace from the
+        "Available workspaces" list into the "Inheritance chain" list. To
+        remove one, do the opposite move.
+    </p>
+    <div class="container mt-4">
         <form method="post">
             {% csrf_token %}
             <noscript>
@@ -54,18 +66,14 @@
                     <div class="row">
                         <div class="col-6 card" data-type="current">
                             <div class="card-header">
-                                <h5 class="card-title">Current</h5>
-                                <p class="card-text">
-                                    These are the current workflow parents: drag them to/from the available column to change the parent list, or up/down to rearrange them.
-                                </p>
+                                <h5 class="card-title">Inheritance chain</h5>
                             </div>
                             <ul class="list-group list-group-flush">
                             </ul>
                         </div>
                         <div class="col-6 card" data-type="available">
                             <div class="card-header">
-                                <h5 class="card-title">Available</h5>
-                                <p class="card-text">These are all the potential workflow parents currently available.</p>
+                                <h5 class="card-title">Available workspaces</h5>
                             </div>
                             <ul class="list-group list-group-flush">
                             </ul>
