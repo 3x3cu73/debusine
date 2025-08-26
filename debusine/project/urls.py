@@ -37,6 +37,7 @@ from django.views.generic import RedirectView
 
 from debusine.web.views.auth import LoginView, LogoutView
 from debusine.web.views.task_status import TaskStatusView
+from debusine.web.views.views import ToastView
 
 # from django.conf import settings
 
@@ -68,6 +69,7 @@ service_urlpatterns: list[URLPattern | URLResolver] = [
         "enroll/",
         include("debusine.web.urls.enroll", namespace="enroll"),
     ),
+    path("toasts/", ToastView.as_view(), name="test-toasts"),
 ]
 
 

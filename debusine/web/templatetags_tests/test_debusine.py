@@ -13,6 +13,7 @@ import re
 from typing import Any, ClassVar, cast
 from unittest import mock
 
+from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
@@ -34,6 +35,8 @@ from debusine.web.templatetags.debusine import (
     format_yaml,
     has_perm,
     icon,
+    message_toast_header_class,
+    message_toast_header_icon,
     roles,
     sorted_,
 )
@@ -681,3 +684,35 @@ class UITests(TestCase):
         obj = Model(pk=42)
         with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
             self.assertEqual(self.render("{% ui as a b %}", obj=obj), "FAIL")
+
+
+class MessageToastTests(TestCase):
+    """Test the message_toast* helper filters."""
+
+    def test_header_class(self) -> None:
+        for level, expected_class in (
+            (messages.DEBUG, "text-bg-light"),
+            (messages.INFO, "text-bg-light"),
+            (messages.SUCCESS, "text-bg-success"),
+            (messages.WARNING, "text-bg-warning"),
+            (messages.ERROR, "text-bg-danger"),
+            (12345, "text-bg-light"),
+        ):
+            with self.subTest(level=level):
+                msg = messages.storage.base.Message(level, "test")
+                self.assertEqual(
+                    message_toast_header_class(msg), expected_class
+                )
+
+    def test_header_icon(self) -> None:
+        for level, expected_icon in (
+            (messages.DEBUG, "bi bi-info-circle"),
+            (messages.INFO, "bi bi-info-circle"),
+            (messages.SUCCESS, "bi bi-info-circle"),
+            (messages.WARNING, "bi bi-exclamation-triangle"),
+            (messages.ERROR, "bi bi-exclamation-triangle"),
+            (12345, "bi bi-info-circle"),
+        ):
+            with self.subTest(level=level):
+                msg = messages.storage.base.Message(level, "test")
+                self.assertEqual(message_toast_header_icon(msg), expected_icon)
