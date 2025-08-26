@@ -155,13 +155,19 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         )
 
         context["bare"] = (
-            CollectionItem.objects.active()
-            .filter(
+            CollectionItem.objects.filter(
                 parent_collection=self.object,
                 collection__isnull=True,
                 artifact__isnull=True,
             )
-            .order_by("category", "name")
+            .values("category")
+            .annotate(
+                count=Count("category", filter=Q(removed_at__isnull=True)),
+                count_removed=Count(
+                    "category", filter=Q(removed_at__isnull=False)
+                ),
+            )
+            .order_by("category")
         )
 
         return context
