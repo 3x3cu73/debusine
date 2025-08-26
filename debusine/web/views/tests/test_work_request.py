@@ -247,7 +247,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertIn("task_data", response.context)
-        self.assertTrue(response.context["task_data_configured"])
+        self.assertIn("task_data_configured", response.context)
+        self.assertTrue(response.context["show_task_data_configured"])
         orig = self.assertHasCardYaml(tree, div_id="card-task_data")
         configured = self.assertHasCardYaml(
             tree, div_id="card-configured_task_data"
@@ -277,7 +278,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, "//p[@id='task_data_not_configured']"
         )
         self.assertTextContentEqual(
-            task_data_not_configured_p, "Work request is not configured."
+            task_data_not_configured_p, "Task has not yet been configured."
         )
         self.assertFalse(tree.xpath("//p[@id='dynamic_data_not_available']"))
 
@@ -288,11 +289,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        task_dynamic_data_not_available_p = self.assertHasElement(
+        dynamic_data_not_configured_p = self.assertHasElement(
             tree, "//p[@id='dynamic_data_not_available']"
         )
         self.assertTextContentEqual(
-            task_dynamic_data_not_available_p, "No dynamic task data."
+            dynamic_data_not_configured_p,
+            "Dynamic task data has not yet been computed.",
         )
 
     def test_get_work_request_dynamic_data(self) -> None:

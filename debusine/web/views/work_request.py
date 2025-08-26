@@ -236,13 +236,13 @@ class WorkRequestDetailView(
         else:
             context["show_task_data_dynamic"] = False
 
-        if self.object.configured_task_data is not None:
-            context["is_task_data_configured"] = True
-            context["task_data_configured"] = format_yaml(
-                self.object.configured_task_data
-            )
+        if (
+            configured_task_data := self.object.configured_task_data
+        ) is not None:
+            context["show_task_data_configured"] = True
+            context["task_data_configured"] = format_yaml(configured_task_data)
         else:
-            context["is_task_data_configured"] = False
+            context["show_task_data_configured"] = False
 
         context["work_request_output_data"] = self._format_output_data(
             self.object.output_data
