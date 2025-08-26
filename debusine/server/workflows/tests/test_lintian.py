@@ -12,6 +12,7 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -31,6 +32,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections.lookup import lookup_single
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -47,6 +49,8 @@ from debusine.tasks.models import (
     LintianOutput,
     LookupMultiple,
     OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
 )
@@ -90,7 +94,11 @@ class LintianWorkflowTests(TestCase):
         return LintianWorkflow(wr)
 
     def orchestrate(
-        self, task_data: LintianWorkflowData, architectures: Sequence[str]
+        self,
+        task_data: LintianWorkflowData,
+        architectures: Sequence[str],
+        parent: WorkRequest | None = None,
+        pipeline_task_name: str = "examplepipeline",
     ) -> WorkRequest:
         """Create and orchestrate a LintianWorkflow."""
 
@@ -98,6 +106,8 @@ class LintianWorkflowTests(TestCase):
             SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Lintian workflow."""
+
+            TASK_NAME = pipeline_task_name
 
             def populate(self) -> None:
                 """Populate the pipeline."""
@@ -111,7 +121,9 @@ class LintianWorkflowTests(TestCase):
                         target_distribution="debian:sid",
                         architectures=list(architectures) or ["all"],
                     ),
+                    status=WorkRequest.Statuses.PENDING,
                 )
+                sbuild.mark_running()
 
                 for arch in architectures:
                     child = sbuild.create_child(
@@ -131,25 +143,43 @@ class LintianWorkflowTests(TestCase):
                         f"build-{arch}",
                         data={"architecture": arch},
                     )
+                sbuild.unblock_workflow_children()
 
                 lintian = self.work_request.create_child(
                     task_type=TaskTypes.WORKFLOW,
                     task_name="lintian",
                     task_data=task_data,
+                    status=WorkRequest.Statuses.PENDING,
                 )
+                lintian.mark_running()
                 LintianWorkflow(lintian).populate()
 
-        root = self.playground.create_workflow(task_name="examplepipeline")
+        root = self.playground.create_workflow(
+            task_name=pipeline_task_name, parent=parent
+        )
 
         root.mark_running()
         orchestrate_workflow(root)
 
         return root
 
-    def add_lintian_binary(self, suite: Collection, version: str) -> None:
+    def assertRunsWorkflowCallback(self, parent: WorkRequest) -> None:
+        """Assert that the scheduler runs a workflow callback."""
+        with self.captureOnCommitCallbacks() as on_commit:
+            [workflow_callback] = schedule()
+            self.assertEqual(workflow_callback.task_type, TaskTypes.INTERNAL)
+            self.assertEqual(workflow_callback.task_name, "workflow")
+            self.assertEqual(workflow_callback.parent, parent)
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            for callback in on_commit:
+                callback()
+
+    def add_lintian_binary(
+        self, suite: Collection, version: str, architecture: str = "all"
+    ) -> None:
         """Add a lintian binary package to a suite."""
         artifact = self.playground.create_minimal_binary_package_artifact(
-            "lintian", version, "lintian", version, "all"
+            "lintian", version, "lintian", version, architecture
         )
         suite.manager.add_artifact(
             artifact,
@@ -257,7 +287,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
@@ -288,7 +320,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_old_lintian_version(self) -> None:
@@ -319,7 +353,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_no_lintian_version(self) -> None:
@@ -347,7 +383,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
         )
 
     def test_has_current_reference_qa_result_current(self) -> None:
@@ -378,7 +416,52 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result("amd64")
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="amd64", host_architecture="amd64"
+            )
+        )
+
+    def test_has_current_reference_qa_result_honours_host_architecture(
+        self,
+    ) -> None:
+        """_has_current_reference_qa_result: lintian checked by host arch."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_lintian_binary(sid_suite, "2.116.3")
+        self.add_qa_result(sid_qa_results, "hello", "1.0-1", "all", "2.116.3")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertTrue(
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="all", host_architecture="amd64"
+            )
+        )
+
+        self.add_lintian_binary(sid_suite, "2.117.0", architecture="amd64")
+
+        self.assertFalse(
+            LintianWorkflow(wr)._has_current_reference_qa_result(
+                architecture="all", host_architecture="amd64"
+            )
         )
 
     @preserve_task_registry()
@@ -643,10 +726,12 @@ class LintianWorkflowTests(TestCase):
                     "host_architecture": "i386",
                     "include_tags": [],
                     "input": {
-                        "binary_artifacts": [
-                            f"{binary_artifacts['all'].id}@artifacts",
-                            f"{binary_artifacts['i386'].id}@artifacts",
-                        ],
+                        "binary_artifacts": sorted(
+                            [
+                                f"{binary_artifacts['all'].id}@artifacts",
+                                f"{binary_artifacts['i386'].id}@artifacts",
+                            ]
+                        ),
                         "source_artifact": self.source_artifact.id,
                     },
                     "output": {},
@@ -791,10 +876,12 @@ class LintianWorkflowTests(TestCase):
                     "host_architecture": "amd64",
                     "include_tags": [],
                     "input": {
-                        "binary_artifacts": [
-                            f"{binary_artifacts['all'].id}@artifacts",
-                            f"{binary_artifacts['amd64'].id}@artifacts",
-                        ],
+                        "binary_artifacts": sorted(
+                            [
+                                f"{binary_artifacts['all'].id}@artifacts",
+                                f"{binary_artifacts['amd64'].id}@artifacts",
+                            ]
+                        ),
                         "source_artifact": self.source_artifact.id,
                     },
                     "output": {"binary_any_analysis": False},
@@ -915,6 +1002,7 @@ class LintianWorkflowTests(TestCase):
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
+                prefix="reference-qa-result|",
                 architectures=architectures,
                 source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
@@ -961,6 +1049,7 @@ class LintianWorkflowTests(TestCase):
 
         root = self.orchestrate(
             task_data=LintianWorkflowData(
+                prefix="reference-qa-result|",
                 architectures=architectures,
                 source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
@@ -1069,11 +1158,27 @@ class LintianWorkflowTests(TestCase):
                             f"latest:lintian_hello_{architecture}"
                         ),
                         "collection_item_id": None,
-                        "promise_name": None,
+                        "promise_name": (
+                            f"reference-qa-result|lintian-{architecture}"
+                        ),
                     }
                 ],
                 on_failure=[qa_result_action],
-                on_success=[qa_result_action],
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": "internal@collections",
+                        "name_template": (
+                            f"reference-qa-result|lintian-{architecture}"
+                        ),
+                        "variables": None,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
+                        "created_at": None,
+                    },
+                    qa_result_action,
+                ],
             )
 
             # Completing the work request stores the QA result.
@@ -1131,6 +1236,7 @@ class LintianWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
+                prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
@@ -1224,6 +1330,244 @@ class LintianWorkflowTests(TestCase):
             BaseDynamicTaskData(
                 subject="hello", parameter_summary="hello_1.0-1"
             ),
+        )
+
+    @preserve_task_registry()
+    def test_callback_regression_analysis(self) -> None:
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+        architectures = ["amd64", "i386", "ppc64el", "s390x"]
+
+        root = self.playground.create_workflow()
+        root.mark_running()
+        reference = self.orchestrate(
+            task_data=LintianWorkflowData(
+                prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in ("all", *architectures)
+                        if arch != "ppc64el"
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            architectures=["all", *architectures],
+            parent=root,
+            pipeline_task_name="referencepipeline",
+        )
+        new = self.orchestrate(
+            task_data=LintianWorkflowData(
+                reference_prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                enable_regression_tracking=True,
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in ("all", *architectures)
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            architectures=["all", *architectures],
+            parent=root,
+        )
+
+        # Unblock the lintian tasks.
+        for sbuild in reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        for sbuild in new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        reference_lintian_workflow = reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="lintian"
+        )
+        reference_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in reference_lintian_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="lintian"
+            )
+        }
+        reference_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.LINTIAN,
+                data={
+                    "architecture": architecture,
+                    "summary": {
+                        "tags_count_by_severity": tags_count_by_severity,
+                        "tags_found": tags_found,
+                    },
+                },
+                workspace=reference.workspace,
+                work_request=reference_tasks[
+                    "amd64" if architecture == "all" else architecture
+                ],
+            )[0]
+            for architecture, tags_count_by_severity, tags_found in (
+                ("all", {"warning": 1, "error": 0}, ["warning-1"]),
+                (
+                    "amd64",
+                    {"warning": 0, "error": 0},
+                    [],
+                ),
+                (
+                    "i386",
+                    {"warning": 2, "error": 1},
+                    ["warning-1", "warning-2", "error-1"],
+                ),
+                ("s390x", {"warning": 1, "error": 1}, ["warning-1", "error-1"]),
+            )
+        }
+        new_lintian_workflow = new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="lintian"
+        )
+        new_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in new_lintian_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="lintian"
+            )
+        }
+        new_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.LINTIAN,
+                data={
+                    "architecture": architecture,
+                    "summary": {
+                        "tags_count_by_severity": tags_count_by_severity,
+                        "tags_found": tags_found,
+                    },
+                },
+                workspace=new.workspace,
+                work_request=new_tasks[
+                    "amd64" if architecture == "all" else architecture
+                ],
+            )[0]
+            for architecture, tags_count_by_severity, tags_found in (
+                ("all", {"warning": 1, "error": 0}, ["warning-1"]),
+                (
+                    "amd64",
+                    {"warning": 0, "error": 0},
+                    [],
+                ),
+                (
+                    "i386",
+                    {"warning": 1, "error": 2},
+                    ["warning-1", "error-1", "error-2"],
+                ),
+                ("ppc64el", {"warning": 1, "error": 0}, ["warning-1"]),
+                ("s390x", {"warning": 1, "error": 0}, ["warning-1"]),
+            )
+        }
+
+        self.assertIsNone(new_lintian_workflow.output_data)
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertRunsWorkflowCallback(new_lintian_workflow)
+
+        expected_analysis: list[
+            tuple[str, RegressionAnalysisStatus, dict[str, list[str]]]
+        ] = [
+            (
+                "all",
+                RegressionAnalysisStatus.STABLE,
+                {"added_tags": [], "removed_tags": []},
+            ),
+            (
+                "amd64",
+                RegressionAnalysisStatus.STABLE,
+                {"added_tags": [], "removed_tags": []},
+            ),
+        ]
+
+        new_lintian_workflow.refresh_from_db()
+        assert new_lintian_workflow.output_data is not None
+        self.assertEqual(
+            new_lintian_workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        reference_results[architecture].get_absolute_url()
+                        if architecture != "ppc64el"
+                        else None
+                    ),
+                    new_url=new_results[architecture].get_absolute_url(),
+                    status=status,
+                    details=details,
+                )
+                for architecture, status, details in expected_analysis
+            },
+        )
+
+        for architecture, reference_result, new_result in (
+            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
+            ("ppc64el", None, WorkRequest.Results.SUCCESS),
+            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
+        ):
+            if reference_result is not None:
+                self.assertTrue(
+                    reference_tasks[architecture].mark_completed(
+                        reference_result
+                    )
+                )
+            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+
+        self.assertRunsWorkflowCallback(new_lintian_workflow)
+
+        expected_analysis += [
+            (
+                "i386",
+                RegressionAnalysisStatus.REGRESSION,
+                {"added_tags": ["error-2"], "removed_tags": ["warning-2"]},
+            ),
+            (
+                "ppc64el",
+                RegressionAnalysisStatus.NO_RESULT,
+                {"added_tags": ["warning-1"], "removed_tags": []},
+            ),
+            (
+                "s390x",
+                RegressionAnalysisStatus.IMPROVEMENT,
+                {"added_tags": [], "removed_tags": ["error-1"]},
+            ),
+        ]
+
+        new_lintian_workflow.refresh_from_db()
+        assert new_lintian_workflow.output_data is not None
+        self.assertEqual(
+            new_lintian_workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        reference_results[architecture].get_absolute_url()
+                        if architecture != "ppc64el"
+                        else None
+                    ),
+                    new_url=new_results[architecture].get_absolute_url(),
+                    status=status,
+                    details=details,
+                )
+                for architecture, status, details in expected_analysis
+            },
         )
 
     def test_get_label(self) -> None:

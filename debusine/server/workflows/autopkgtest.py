@@ -200,11 +200,7 @@ class AutopkgtestWorkflow(
         self.requires_artifact(wr, filtered_binary_artifacts)
         self.requires_artifact(wr, filtered_context_artifacts)
         promise_name = f"{self.data.prefix}autopkgtest-{architecture}"
-        self.provides_artifact(
-            wr,
-            ArtifactCategory.AUTOPKGTEST,
-            f"{self.data.prefix}autopkgtest-{architecture}",
-        )
+        self.provides_artifact(wr, ArtifactCategory.AUTOPKGTEST, promise_name)
 
         if self.data.update_qa_results:
             # Checked by a model validator.
@@ -341,7 +337,7 @@ class AutopkgtestWorkflow(
                 )
             )
             .filter(rank_by_architecture=1)
-            .select_related("artifact")
+            .select_related("artifact__created_by_work_request")
         }
         new_artifacts = {
             artifact.data["architecture"]: artifact

@@ -12,10 +12,14 @@
 from typing import Any
 
 from debian.debian_support import Version
+from django.db.models import Window
+from django.db.models.fields.json import KT
+from django.db.models.functions import Rank
 from django.utils import timezone
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
+from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     LintianWorkflowData,
@@ -34,6 +38,9 @@ from debusine.tasks.models import (
     LintianOutput,
     LookupMultiple,
     LookupSingle,
+    OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -45,7 +52,9 @@ class LintianWorkflow(
 
     TASK_NAME = "lintian"
 
-    def _has_current_reference_qa_result(self, architecture: str) -> bool:
+    def _has_current_reference_qa_result(
+        self, *, architecture: str, host_architecture: str
+    ) -> bool:
         """
         Return True iff we have a current reference QA result.
 
@@ -69,7 +78,7 @@ class LintianWorkflow(
             f"latest:lintian_{source_data.name}_{architecture}"
         )
         reference_lintian = self.qa_suite.manager.lookup(
-            f"binary:lintian_{architecture}"
+            f"binary:lintian_{host_architecture}"
         )
         return (
             latest_result is not None
@@ -185,7 +194,9 @@ class LintianWorkflow(
         """Create work request for Lintian for a specific architecture."""
         if (
             self.data.update_qa_results
-            and self._has_current_reference_qa_result(architecture)
+            and self._has_current_reference_qa_result(
+                architecture=architecture, host_architecture=host_architecture
+            )
         ):
             return
 
@@ -219,6 +230,8 @@ class LintianWorkflow(
         )
         self.requires_artifact(wr, source_artifact)
         self.requires_artifact(wr, binary_artifacts)
+        promise_name = f"{self.data.prefix}lintian-{architecture}"
+        self.provides_artifact(wr, ArtifactCategory.LINTIAN, promise_name)
 
         if self.data.update_qa_results:
             # Checked by a model validator.
@@ -228,7 +241,10 @@ class LintianWorkflow(
 
             # Back off if another workflow gets there first.
             self.skip_if_qa_result_changed(
-                wr, package=source_data.name, architecture=architecture
+                wr,
+                package=source_data.name,
+                architecture=architecture,
+                promise_name=promise_name,
             )
 
             # Record results in the reference collection.
@@ -251,6 +267,26 @@ class LintianWorkflow(
             wr.add_event_reaction("on_success", action)
             wr.add_event_reaction("on_failure", action)
 
+        if self.data.enable_regression_tracking:
+            # Checked by a model validator.
+            assert self.data.reference_prefix
+
+            callback = WorkRequest.objects.create_workflow_callback(
+                parent=self.work_request,
+                step="regression-analysis",
+                display_name=f"Regression analysis for {architecture}",
+                visible=False,
+            )
+            try:
+                self.requires_artifact(
+                    callback,
+                    f"internal@collections/name:"
+                    f"{self.data.reference_prefix}lintian-{architecture}",
+                )
+            except KeyError:
+                pass
+            callback.add_dependency(wr)
+
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
@@ -264,6 +300,129 @@ class LintianWorkflow(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
+
+    @staticmethod
+    def compare_qa_results_fine_grained(
+        reference: Artifact | None, new: Artifact | None
+    ) -> tuple[RegressionAnalysisStatus, dict[str, list[str]]]:
+        """Do a fine-grained comparison of two QA results."""
+        reference_summary = (
+            {} if reference is None else reference.data["summary"]
+        )
+        reference_count = reference_summary.get("tags_count_by_severity", {})
+        reference_found = reference_summary.get("tags_found", [])
+        new_summary = {} if new is None else new.data["summary"]
+        new_count = new_summary.get("tags_count_by_severity", {})
+        new_found = new_summary.get("tags_found", [])
+
+        severities = ("warning", "error")
+        if any(
+            new_count.get(severity, 0) > reference_count.get(severity, 0)
+            for severity in severities
+        ):
+            status = RegressionAnalysisStatus.REGRESSION
+        elif any(
+            new_count.get(severity, 0) < reference_count.get(severity, 0)
+            for severity in severities
+        ):
+            status = RegressionAnalysisStatus.IMPROVEMENT
+        else:
+            status = RegressionAnalysisStatus.STABLE
+
+        details = {
+            "added_tags": sorted(set(new_found) - set(reference_found)),
+            "removed_tags": sorted(set(reference_found) - set(new_found)),
+        }
+
+        return status, details
+
+    def callback_regression_analysis(self) -> None:
+        """
+        Analyze regressions compared to reference results.
+
+        This is called once for each architecture, but updates the whole
+        analysis for all architectures each time.  This is partly for
+        simplicity and robustness (we don't need to work out how to combine
+        the new analysis with a previous one), and partly to make it easier
+        to handle cases where there isn't a one-to-one mapping between the
+        reference results and the new results.
+        """
+        # This workflow callback is only created when
+        # enable_regression_tracking is true, in which case this is checked
+        # by a model validator.
+        assert self.reference_qa_results is not None
+
+        source_data = workflow_utils.source_package_data(self)
+        # Select the newest result for each architecture.
+        reference_artifacts = {
+            result.data["architecture"]: result.artifact
+            for result in self.reference_qa_results.child_items.filter(
+                child_type=CollectionItem.Types.ARTIFACT,
+                artifact__isnull=False,
+                data__task_name="lintian",
+                data__package=source_data.name,
+                data__version=source_data.version,
+                data__has_key="architecture",
+            )
+            .annotate(
+                rank_by_architecture=Window(
+                    Rank(),
+                    partition_by=KT("data__architecture"),
+                    order_by="-data__timestamp",
+                )
+            )
+            .filter(rank_by_architecture=1)
+            .select_related("artifact__created_by_work_request")
+        }
+        new_artifacts = {
+            artifact.data["architecture"]: artifact
+            for artifact in Artifact.objects.filter(
+                created_by_work_request__in=(
+                    self.work_request.children.unsuperseded()
+                    .terminated()
+                    .filter(task_type=TaskTypes.WORKER, task_name="lintian")
+                ),
+                category=ArtifactCategory.LINTIAN,
+                data__has_key="architecture",
+            ).select_related("created_by_work_request")
+        }
+
+        output_data = self.work_request.output_data or OutputData()
+        output_data.regression_analysis = {}
+        for architecture in sorted(
+            set(reference_artifacts) | set(new_artifacts)
+        ):
+            reference = reference_artifacts.get(architecture)
+            reference_wr = (
+                None if reference is None else reference.created_by_work_request
+            )
+            new = new_artifacts.get(architecture)
+            new_wr = None if new is None else new.created_by_work_request
+
+            # A single Lintian task may produce artifacts for multiple
+            # architectures (e.g. amd64+all); that may result in regressions
+            # or improvements at the level of work request statuses being
+            # over-reported against all those architectures rather than just
+            # the affected one.  We can live with this since it doesn't
+            # change the combined status across all architectures.
+            status = self.compare_qa_results(reference_wr, new_wr)
+            fine_grained_status, details = self.compare_qa_results_fine_grained(
+                reference, new
+            )
+            if status == RegressionAnalysisStatus.STABLE:
+                status = fine_grained_status
+
+            output_data.regression_analysis[architecture] = RegressionAnalysis(
+                original_url=(
+                    None if reference is None else reference.get_absolute_url()
+                ),
+                new_url=(None if new is None else new.get_absolute_url()),
+                status=status,
+                details=details,
+            )
+
+        self.work_request.output_data = output_data
+        self.work_request.save()
 
     def get_label(self) -> str:
         """Return the task label."""
