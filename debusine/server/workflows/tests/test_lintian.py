@@ -726,10 +726,12 @@ class LintianWorkflowTests(TestCase):
                     "host_architecture": "i386",
                     "include_tags": [],
                     "input": {
-                        "binary_artifacts": [
-                            f"{binary_artifacts['all'].id}@artifacts",
-                            f"{binary_artifacts['i386'].id}@artifacts",
-                        ],
+                        "binary_artifacts": sorted(
+                            [
+                                f"{binary_artifacts['all'].id}@artifacts",
+                                f"{binary_artifacts['i386'].id}@artifacts",
+                            ]
+                        ),
                         "source_artifact": self.source_artifact.id,
                     },
                     "output": {},
@@ -874,10 +876,12 @@ class LintianWorkflowTests(TestCase):
                     "host_architecture": "amd64",
                     "include_tags": [],
                     "input": {
-                        "binary_artifacts": [
-                            f"{binary_artifacts['all'].id}@artifacts",
-                            f"{binary_artifacts['amd64'].id}@artifacts",
-                        ],
+                        "binary_artifacts": sorted(
+                            [
+                                f"{binary_artifacts['all'].id}@artifacts",
+                                f"{binary_artifacts['amd64'].id}@artifacts",
+                            ]
+                        ),
                         "source_artifact": self.source_artifact.id,
                     },
                     "output": {"binary_any_analysis": False},
