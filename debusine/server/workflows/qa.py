@@ -166,7 +166,11 @@ class QAWorkflow(
             # QAWorkflowData.enable_blhc_consistency.
             assert self.data.package_build_logs
             self._populate_blhc(
+                prefix=self.data.prefix,
                 package_build_logs=self.data.package_build_logs,
+                qa_suite=self.data.qa_suite,
+                reference_qa_results=self.data.reference_qa_results,
+                update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
@@ -394,7 +398,11 @@ class QAWorkflow(
     def _populate_blhc(
         self,
         *,
+        prefix: str,
         package_build_logs: LookupMultiple,
+        qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None,
+        update_qa_results: bool,
         vendor: str,
         codename: str,
         arch_all_host_architecture: str,
@@ -403,7 +411,11 @@ class QAWorkflow(
             task_name="blhc",
             task_type=TaskTypes.WORKFLOW,
             task_data=BlhcWorkflowData(
+                prefix=prefix,
                 package_build_logs=package_build_logs,
+                qa_suite=qa_suite,
+                reference_qa_results=reference_qa_results,
+                update_qa_results=update_qa_results,
                 vendor=vendor,
                 codename=codename,
                 arch_all_host_architecture=arch_all_host_architecture,

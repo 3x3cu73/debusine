@@ -361,7 +361,7 @@ class DebDiffWorkflowData(BaseWorkflowData):
     arch_all_host_architecture: str = "amd64"
 
 
-class BlhcWorkflowData(BaseWorkflowData):
+class BlhcWorkflowData(RegressionTrackingWorkflowData):
     """`blhc` workflow data."""
 
     package_build_logs: LookupMultiple
