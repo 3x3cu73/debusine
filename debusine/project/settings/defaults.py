@@ -364,6 +364,11 @@ LOGGING = {
             'level': 'ERROR',
             'propagate': False,
         },
+        'daphne': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         'django.request': {
             'handlers': ['errors.log', 'mail_admins'],
             'level': 'ERROR',
