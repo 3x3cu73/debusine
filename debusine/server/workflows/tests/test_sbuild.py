@@ -364,6 +364,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "collection": "internal@collections",
                         "name_template": f"buildlog-{expected_arch}",
                         "variables": {
+                            "source_package_name": "hello",
+                            "source_package_version": "1.0",
                             "architecture": expected_arch,
                         },
                         "created_at": None,
@@ -573,6 +575,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "collection": "internal@collections",
                     "name_template": "buildlog-amd64",
                     "variables": {
+                        "source_package_name": "hello",
+                        "source_package_version": "1.0",
                         "architecture": "amd64",
                     },
                     "created_at": None,
