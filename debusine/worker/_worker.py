@@ -456,7 +456,7 @@ class Worker:
 
         @tenacity.retry(
             sleep=self._asyncio_sleep,
-            wait=tenacity.wait_random(min=1, max=6),
+            wait=tenacity.wait_exponential(multiplier=1, min=1, max=60 * 5),
             retry=tenacity.retry_if_exception_type(
                 aiohttp.client_exceptions.ClientError
             )
