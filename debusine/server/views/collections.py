@@ -27,9 +27,7 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
-from debusine.server.collections.debusine_task_configuration import (
-    DebusineTaskConfigurationManager,
-)
+from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     TaskConfigurationCollectionContents,

@@ -74,8 +74,8 @@ from debusine.db.models.work_requests import (
     workflow_flattened,
 )
 from debusine.db.playground import scenarios
-from debusine.server.collections import CollectionManagerInterface
-from debusine.server.collections.debusine_task_configuration import (
+from debusine.server.collections import (
+    CollectionManagerInterface,
     DebusineTaskConfigurationManager,
 )
 from debusine.server.collections.lookup import lookup_single
