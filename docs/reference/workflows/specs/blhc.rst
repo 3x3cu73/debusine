@@ -14,6 +14,15 @@ A single :task:`Blhc` is scheduled for each artifact.
   * ``extra_flags`` (optional): a list of command-line flags to be passed
     to each scheduled :task:`Blhc` task
 
+  * ``vendor`` (string, required): the distribution vendor, used to build
+    ``environment`` for :task:`Blhc`
+  * ``codename`` (string, required): the distribution codename, used to
+    build ``environment`` for :task:`Blhc`
+
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for binary packages with
+    ``Architecture: all``.
+
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::

@@ -367,6 +367,11 @@ class BlhcWorkflowData(BaseWorkflowData):
     package_build_logs: LookupMultiple
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
+    vendor: str
+    codename: str
+
+    arch_all_host_architecture: str = "amd64"
+
 
 class QAWorkflowData(RegressionTrackingWorkflowData):
     """`qa` workflow data."""

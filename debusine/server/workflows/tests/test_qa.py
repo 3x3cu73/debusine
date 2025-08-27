@@ -1247,8 +1247,10 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             blhc_work_request.task_data,
             {
-                "input": {"artifact": "internal@collections/name:log-amd64"},
+                "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
+                "host_architecture": "amd64",
+                "input": {"artifact": "internal@collections/name:log-amd64"},
             },
         )
 

@@ -15,6 +15,7 @@ from unittest.mock import call
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     DebianPackageBuildLog,
     EmptyArtifactData,
 )
@@ -27,7 +28,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_remote_artifact
+from debusine.test.test_utils import (
+    create_remote_artifact,
+    create_system_tarball_data,
+)
 
 
 class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
@@ -35,6 +39,8 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"artifact": 421},
+        "host_architecture": "amd64",
+        "environment": "debian/match:codename=bookworm",
     }
 
     def setUp(self) -> None:
@@ -95,6 +101,16 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         """Dynamic data receives relevant artifact IDs."""
         task_db = FakeTaskDatabase(
             single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.artifact
                 (421, None): ArtifactInfo(
                     id=421,
@@ -105,14 +121,17 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                         architecture="amd64",
                         filename="hello_1.0_amd64.buildlog",
                     ),
-                )
+                ),
             }
         )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
             BlhcDynamicData(
-                input_artifact_id=421, subject="hello", runtime_context=None
+                environment_id=1,
+                input_artifact_id=421,
+                subject="hello",
+                runtime_context=None,
             ),
         )
 
@@ -140,9 +159,6 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
-
-        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
-        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
         self.task.dynamic_data = BlhcDynamicData(
             input_artifact_id=1, environment_id=2
@@ -253,7 +269,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
-        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
+        self.task.dynamic_data = BlhcDynamicData(
+            input_artifact_id=1, environment_id=2
+        )
         download_directory = self.create_temporary_directory()
 
         debusine_mock = self.mock_debusine()

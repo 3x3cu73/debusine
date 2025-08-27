@@ -813,11 +813,22 @@ class BlhcData(BaseTaskDataWithExecutor):
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    host_architecture: str
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
 
 class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
     """Dynamic data for the Blhc task."""
 
     input_artifact_id: int
+
+    # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
 
 
 class DebDiffInput(BaseTaskDataModel):

@@ -167,6 +167,9 @@ class QAWorkflow(
             assert self.data.package_build_logs
             self._populate_blhc(
                 package_build_logs=self.data.package_build_logs,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             )
 
     def _populate_autopkgtest(
@@ -388,15 +391,23 @@ class QAWorkflow(
             wr.mark_running()
             orchestrate_workflow(wr)
 
-    def _populate_blhc(self, *, package_build_logs: LookupMultiple) -> None:
-        data = BlhcWorkflowData(
-            package_build_logs=package_build_logs,
-        )
-
+    def _populate_blhc(
+        self,
+        *,
+        package_build_logs: LookupMultiple,
+        vendor: str,
+        codename: str,
+        arch_all_host_architecture: str,
+    ) -> None:
         wr = self.work_request_ensure_child(
             task_name="blhc",
             task_type=TaskTypes.WORKFLOW,
-            task_data=data,
+            task_data=BlhcWorkflowData(
+                package_build_logs=package_build_logs,
+                vendor=vendor,
+                codename=codename,
+                arch_all_host_architecture=arch_all_host_architecture,
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="build log hardening check", step="blhc"
             ),

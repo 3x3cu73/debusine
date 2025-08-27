@@ -53,7 +53,7 @@ class BlhcWorkflowTests(TestCase):
         )
 
         cls.package_build_log_artifacts = {}
-        for arch in ["amd64", "arm64"]:
+        for arch in ["amd64", "arm64", "all"]:
             artifact = cls.playground.create_build_log_artifact(build_arch=arch)
 
             cls.package_build_log_artifacts[Architecture(arch)] = artifact
@@ -73,7 +73,7 @@ class BlhcWorkflowTests(TestCase):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                for arch in ["amd64", "arm64"]:
+                for arch in ["amd64", "arm64", "all"]:
                     sbuild = self.work_request_ensure_child(
                         task_type=TaskTypes.WORKER,
                         task_name="sbuild",
@@ -137,6 +137,8 @@ class BlhcWorkflowTests(TestCase):
         task_data: dict[str, Any] = {
             "package_build_logs": package_build_logs,
             "extra_flags": [] if extra_flags is None else extra_flags,
+            "vendor": "debian",
+            "codename": "bookworm",
         }
 
         example_pipeline = self.orchestrate(
@@ -154,35 +156,39 @@ class BlhcWorkflowTests(TestCase):
             extra_flags=[BlhcFlags.BINDNOW, BlhcFlags.LINE_NUMBERS]
         )
 
-        blhc_work_requests = blhc_workflow_work_request.children.all()
-
         # One work request per architecture
-        self.assertEqual(
-            blhc_work_requests.count(), len(self.package_build_log_artifacts)
-        )
-
-        amd64_work_request = blhc_work_requests.get(
-            workflow_data_json__step="blhc-amd64"
-        )
-        self.assertEqual(
-            amd64_work_request.workflow_data_json,
-            {
-                "display_name": "build log hardening check for amd64",
-                "step": "blhc-amd64",
-            },
-        )
-        self.assertEqual(
-            amd64_work_request.workflow_data.display_name,
-            "build log hardening check for amd64",
-        )
-
-        amd64_artifact = self.package_build_log_artifacts[Architecture("amd64")]
-        self.assertEqual(
-            amd64_work_request.task_data,
-            {
-                "input": {"artifact": f"{amd64_artifact.id}@artifacts"},
-                "extra_flags": [BlhcFlags.BINDNOW, BlhcFlags.LINE_NUMBERS],
-            },
+        self.assertQuerySetEqual(
+            blhc_workflow_work_request.children.order_by(
+                "workflow_data_json__step"
+            ).values_list(
+                "task_type", "task_name", "task_data", "workflow_data_json"
+            ),
+            [
+                (
+                    TaskTypes.WORKER,
+                    "blhc",
+                    {
+                        "environment": "debian/match:codename=bookworm",
+                        "host_architecture": (
+                            "amd64" if architecture == "all" else architecture
+                        ),
+                        "input": {"artifact": f"{artifact.id}@artifacts"},
+                        "extra_flags": [
+                            BlhcFlags.BINDNOW,
+                            BlhcFlags.LINE_NUMBERS,
+                        ],
+                    },
+                    {
+                        "display_name": (
+                            f"build log hardening check for {architecture}"
+                        ),
+                        "step": f"blhc-{architecture}",
+                    },
+                )
+                for architecture, artifact in sorted(
+                    self.package_build_log_artifacts.items()
+                )
+            ],
         )
 
     @preserve_task_registry()
