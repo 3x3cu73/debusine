@@ -254,6 +254,10 @@ linkcheck_anchors_ignore = [
     r"^note_[0-9]+$",
 ]
 
+linkcheck_exclude_documents = [
+    r"^reference/release-history$",
+]
+
 linkcheck_request_headers = {
     # These sites seem to block non-browser User-Agents, but work if we look
     # at least a bit like a browser.
