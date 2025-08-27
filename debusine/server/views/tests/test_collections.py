@@ -22,9 +22,7 @@ from debusine.artifacts.models import (
 )
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.db.playground import scenarios
-from debusine.server.collections.debusine_task_configuration import (
-    DebusineTaskConfigurationManager,
-)
+from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.views.collections import (
     ComparableItem,
     TaskConfigurationCollectionView,

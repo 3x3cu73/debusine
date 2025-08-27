@@ -22,9 +22,9 @@ from debusine.artifacts.models import (
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.playground import scenarios
+from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (
-    DebusineTaskConfigurationManager,
     apply_configuration,
     build_configuration,
     list_configuration,
