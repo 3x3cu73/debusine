@@ -10,7 +10,7 @@ debusine_signing_config_directory=/etc/debusine/signing
 
 # Create configuration file
 sed "s,api-url = .*,api-url = https://$(hostname -f)/api," \
-	/usr/share/doc/debusine-signing/examples/config.ini \
+	examples/signing/config.ini \
 	>"$debusine_signing_config_directory/config.ini"
 
 # Create the worker in the server's database with an activation token, and

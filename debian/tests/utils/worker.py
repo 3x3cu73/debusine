@@ -54,9 +54,7 @@ class Worker:
         shutil.chown(cls.CONFIG_DIRECTORY, 'debusine-worker')
 
         with (
-            open(
-                "/usr/share/doc/debusine-worker/examples/config.ini"
-            ) as orig_config_file,
+            open("examples/worker/config.ini") as orig_config_file,
             open(cls.CONFIG_DIRECTORY / "config.ini", "w") as config_file,
         ):
             for line in orig_config_file:
