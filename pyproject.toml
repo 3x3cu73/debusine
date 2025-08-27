@@ -174,10 +174,16 @@ packages = [
 ]
 modules = [
     "integration-tests-generic",
+    "integration-tests-task-aptmirror",
     "integration-tests-task-autopkgtest",
+    "integration-tests-task-blhc",
+    "integration-tests-task-debdiff",
     "integration-tests-task-lintian",
     "integration-tests-task-mmdebstrap",
+    "integration-tests-task-piuparts",
     "integration-tests-task-sbuild",
+    "integration-tests-task-signing",
+    "integration-tests-task-simplesystemimagebuild",
 ]
 exclude = [
     '^debusine/project/settings/local\.py$',

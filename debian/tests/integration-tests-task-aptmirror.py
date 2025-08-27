@@ -110,7 +110,7 @@ class IntegrationTaskAPTMirrorTests(
         architecture: str | None = None,
     ) -> None:
         """Generate ``Packages`` and ``Packages.xz`` files."""
-        args = ["apt-ftparchive"]
+        args: list[str | os.PathLike[str]] = ["apt-ftparchive"]
         if architecture is not None:
             args += ["-a", architecture]
         args += ["packages", from_directory, override_path]
@@ -190,16 +190,20 @@ class IntegrationTaskAPTMirrorTests(
                     mode=gpg.constants.SIG_MODE_CLEAR,
                 )
 
-    def serve_archive(self, path: Path) -> tuple[str | bytes | bytearray, int]:
+    def serve_archive(self, path: Path) -> tuple[str, int]:
         """Serve a local archive over HTTP, in a thread."""
         httpd = HTTPServer(
-            ("", 0), partial(SimpleHTTPRequestHandler, directory=path)
+            ("", 0),
+            # TODO: Simplify to `directory=path` once our mypy includes
+            # https://github.com/python/typeshed/pull/13477
+            partial(SimpleHTTPRequestHandler, directory=path.as_posix()),
         )
         httpd_thread = Thread(target=httpd.serve_forever)
         httpd_thread.start()
         self.addCleanup(httpd_thread.join)
         self.addCleanup(httpd.shutdown)
         host, port = httpd.server_address
+        assert isinstance(host, str)
         return host, port
 
     def wait_and_assert_result(self, work_request_id: int) -> None:

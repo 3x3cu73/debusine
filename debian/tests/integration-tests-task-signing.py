@@ -27,7 +27,6 @@ import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets.models import SigningKeyData
-from debusine.client.models import FileResponse
 from utils.client import Client
 from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
@@ -84,7 +83,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         cls,
         signing_key_data: SigningKeyData,
         image_data: bytes,
-        signed_file: FileResponse,
+        signed_file: dict[str, Any],
     ) -> None:
         """Verify a signed file against its UEFI signing key."""
         with cls._temporary_directory() as temp_path:
@@ -119,6 +118,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         )
         self.assertEqual(result.returncode, 0)
         work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
+        assert isinstance(work_request_id, int)
         return work_request_id
 
     def grant_sign_permission(self, asset_id: int) -> None:
@@ -139,7 +139,9 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         result = Client.execute_command(
             "list-assets", "--work-request", str(work_request_id)
         )
-        return yaml.safe_load(result.stdout)[0]
+        assets = yaml.safe_load(result.stdout)[0]
+        assert isinstance(assets, dict)
+        return assets
 
     def grub_signed_package_name(self) -> str | None:
         """Return the name of a signed grub-efi binary package."""
@@ -208,6 +210,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         )
         self.assertEqual(result.returncode, 0)
         work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
+        assert isinstance(work_request_id, int)
         return work_request_id
 
     def wait_and_assert_result(
@@ -217,8 +220,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         status = Client.wait_for_work_request_completed(work_request_id, result)
         if not status:
             self.print_work_request_debug_logs(work_request_id)
-        if status == "success":
-            self.assertTrue(status)
+        self.assertTrue(status)
 
     def assert_successful_sign(
         self, work_request_id: int, signing_key_data: SigningKeyData
@@ -260,11 +262,13 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                 self.signing_input_files[name],
                 signing_output_artifact["files"][f"{name}.sig"],
             )
-        return signing_output_artifact["id"]
+        signing_output_artifact_id = signing_output_artifact["id"]
+        assert isinstance(signing_output_artifact_id, int)
+        return signing_output_artifact_id
 
     def assemble_signed_source(
         self, template_package_name: str, signing_output_artifact_id: int
-    ) -> None:
+    ) -> int:
         """Assemble a signed source package, return the task."""
         # We need an environment for this.
         self.create_system_images_mmdebstrap(["bookworm"])
@@ -284,6 +288,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                 }
             ),
         )["work_request_id"]
+        assert isinstance(work_request_id, int)
         return work_request_id
 
     def assert_successful_assembly(
