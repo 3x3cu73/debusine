@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianSourcePackage,
+    get_source_package_name,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
@@ -66,6 +67,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         :subject: package name of ``source_artifact``
         """
         new_source_data = workflow_utils.source_package_data(self)
+        new_source_package_name = get_source_package_name(new_source_data)
         version_new = new_source_data.version
 
         debian_suite = lookup_single(
@@ -76,7 +78,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         ).collection
 
         original_source_package = debian_suite.manager.lookup(
-            f"source:{new_source_data.name}"
+            f"source:{new_source_package_name}"
         )
 
         version_original = None
@@ -91,7 +93,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             original_binary_packages = (
                 self._get_binary_packages_from_source_package(
                     debian_suite=self.data.original,
-                    source_package_name=new_source_data.name,
+                    source_package_name=new_source_package_name,
                 )
             )
 
@@ -114,7 +116,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             parameter_summary = f"{debian_suite.name}: missing → {version_new}"
 
         return BaseDynamicTaskData(
-            subject=new_source_data.name,
+            subject=new_source_package_name,
             parameter_summary=parameter_summary,
         )
 
@@ -419,6 +421,10 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
+        new = workflow_utils.locate_debian_source_package_lookup(
+            self, "source_artifact", new
+        )
+
         wr = self.work_request_ensure_child(
             task_name="debdiff",
             task_data=DebDiffData(

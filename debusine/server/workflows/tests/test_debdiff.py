@@ -172,6 +172,7 @@ class DebDiffWorkflowTests(TestCase):
         *,
         add_origin_source_artifact: bool = True,
         add_origin_binary_artifacts_archs: Iterable[str] | None = None,
+        override_source_artifact: LookupSingle | None = None,
         add_new_binary_artifacts_archs: Iterable[str] | None = None,
         override_binary_artifacts: list[LookupSingle] | None = None,
         arch_all_host_architecture: str | None = None,
@@ -186,6 +187,8 @@ class DebDiffWorkflowTests(TestCase):
         :param add_origin_binary_artifacts_archs: add each architecture from
           self.origin_binary_artifacts into the "original" collection.
           If None: adds all of them
+        :param override_source_artifact: use this source_artifact. If None:
+          use default's self.new_source_artifact
         :param add_new_binary_artifacts_archs: add each architecture from
           self.new_binary_artifacts in the DebDiff's "task_data"
           If None: adds all of them
@@ -239,7 +242,11 @@ class DebDiffWorkflowTests(TestCase):
         sbuild_archs = self.archs_for_binaries(binary_artifacts)
 
         task_data: dict[str, Any] = {
-            "source_artifact": self.new_source_artifact.id,
+            "source_artifact": (
+                override_source_artifact
+                if override_source_artifact is not None
+                else self.new_source_artifact.id
+            ),
             "binary_artifacts": binary_artifacts,
             "original": original if original else str(self.debian_collection),
             "vendor": "debian",
@@ -770,6 +777,29 @@ class DebDiffWorkflowTests(TestCase):
                 "binary_artifacts"
             ][0]:
                 self.assertIn("1.0.0", binary_artifact)
+
+    @preserve_task_registry()
+    def test_populate_source_package_upload_artifact(self) -> None:
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="hello",
+            binary=False,
+        )
+
+        debdiff_workflow = self.create_debdiff_workflow(
+            override_source_artifact=f"{upload_artifact.upload.id}@artifacts"
+        )
+
+        source_work_request = debdiff_workflow.children.get(
+            workflow_data_json__step="debdiff-source"
+        )
+
+        new_source_artifact = source_work_request.task_data["input"][
+            "source_artifacts"
+        ][1]
+
+        self.assertEqual(
+            new_source_artifact, f"{upload_artifact.source.id}@artifacts"
+        )
 
     @preserve_task_registry()
     def test_compute_dynamic_data_from_source(self) -> None:
