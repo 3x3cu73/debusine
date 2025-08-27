@@ -236,7 +236,7 @@
             <div class="toast-container position-absolute top-0 end-0 p-3">
                 {% for message in messages %}
                     <div class="toast" role="alert" aria-live="assertive" aria-atomic="true">
-                        <div class="toast-header {{ message|message_toast_header_class }}">
+                        <div class="toast-header text-bg-{{ message|message_toast_color_class }}">
                             <span class="{{ message|message_toast_header_icon }} me-1"></span>
                             <strong class="me-auto">{{ message.level_tag|capfirst }}</strong>
                             <button type="button"
@@ -250,6 +250,17 @@
             </div>
         </div>
         <div class="container-xxl">
+            {% if messages %}
+                <noscript>
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message|message_toast_color_class }}"
+                             role="alert">
+                            <span class="{{ message|message_toast_header_icon }} me-1"></span>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </noscript>
+            {% endif %}
             {% block main-layout %}
                 {% block content %}{% endblock %}
             {% endblock %}

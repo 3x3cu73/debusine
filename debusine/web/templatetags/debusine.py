@@ -385,17 +385,17 @@ def ui(parser: Parser, token: Token) -> UINode:
 
 
 @register.filter
-def message_toast_header_class(message: messages.storage.base.Message) -> str:
-    """Get toast header classes to use for showing Django messages."""
+def message_toast_color_class(message: messages.storage.base.Message) -> str:
+    """Get the bootstrap color class to use for showing Django messages."""
     match message.level:
         case messages.SUCCESS:
-            return "text-bg-success"
+            return "success"
         case messages.WARNING:
-            return "text-bg-warning"
+            return "warning"
         case messages.ERROR:
-            return "text-bg-danger"
+            return "danger"
         case _:
-            return "text-bg-light"
+            return "light"
 
 
 @register.filter

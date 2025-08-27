@@ -35,7 +35,7 @@ from debusine.web.templatetags.debusine import (
     format_yaml,
     has_perm,
     icon,
-    message_toast_header_class,
+    message_toast_color_class,
     message_toast_header_icon,
     roles,
     sorted_,
@@ -689,20 +689,18 @@ class UITests(TestCase):
 class MessageToastTests(TestCase):
     """Test the message_toast* helper filters."""
 
-    def test_header_class(self) -> None:
+    def test_color_class(self) -> None:
         for level, expected_class in (
-            (messages.DEBUG, "text-bg-light"),
-            (messages.INFO, "text-bg-light"),
-            (messages.SUCCESS, "text-bg-success"),
-            (messages.WARNING, "text-bg-warning"),
-            (messages.ERROR, "text-bg-danger"),
-            (12345, "text-bg-light"),
+            (messages.DEBUG, "light"),
+            (messages.INFO, "light"),
+            (messages.SUCCESS, "success"),
+            (messages.WARNING, "warning"),
+            (messages.ERROR, "danger"),
+            (12345, "light"),
         ):
             with self.subTest(level=level):
                 msg = messages.storage.base.Message(level, "test")
-                self.assertEqual(
-                    message_toast_header_class(msg), expected_class
-                )
+                self.assertEqual(message_toast_color_class(msg), expected_class)
 
     def test_header_icon(self) -> None:
         for level, expected_icon in (
