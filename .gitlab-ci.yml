@@ -207,7 +207,7 @@ autopkgtest:
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-generic"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-workflow-debian-pipeline"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-aptmirror"
 
@@ -221,7 +221,7 @@ autopkgtest-trixie:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-signing"
-          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--test-name=integration-tests-workflow-debian-pipeline"
           - "--test-name=integration-tests-task-simplesystemimagebuild"
           - "--test-name=integration-tests-task-aptmirror"
   allow_failure: true

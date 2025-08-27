@@ -23,9 +23,10 @@ import yaml
 from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.test import TestCase
 from utils.client import Client
+from utils.server import DebusineServer
 
 
 class IntegrationTestHelpersMixin(TestCase):
@@ -334,3 +335,10 @@ class IntegrationTestHelpersMixin(TestCase):
         assert Client.wait_for_work_request_completed(
             workflow_id, "success", timeout=1800 * len(suites)
         )
+
+    def create_suite(self, suite_name: str) -> None:
+        """Create a suite collection."""
+        result = DebusineServer.execute_command(
+            "create_collection", suite_name, CollectionCategory.SUITE
+        )
+        self.assertEqual(result.returncode, 0)

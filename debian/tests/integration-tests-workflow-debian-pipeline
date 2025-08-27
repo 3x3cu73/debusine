@@ -38,9 +38,4 @@ systemctl restart debusine-worker
 # other tests.
 pytest --rootdir=. -c /dev/null --durations=0 -v \
 	debian/tests/integration-tests-task-mmdebstrap.py \
-	debian/tests/integration-tests-task-autopkgtest.py \
-	debian/tests/integration-tests-task-sbuild.py \
-	debian/tests/integration-tests-task-lintian.py \
-	debian/tests/integration-tests-task-piuparts.py \
-	debian/tests/integration-tests-task-blhc.py \
-	debian/tests/integration-tests-task-debdiff.py
+	debian/tests/integration-tests-workflow-debian-pipeline.py
