@@ -163,7 +163,7 @@ class IntegrationTestHelpersMixin(TestCase):
                 [dsc_file] = [
                     file for file in files if file.name.endswith(".dsc")
                 ]
-                version = dsc_file.name.split("_")[1]
+                version = dsc_file.name.removesuffix(".dsc").split("_")[1]
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
