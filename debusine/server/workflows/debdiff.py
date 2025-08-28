@@ -177,11 +177,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> None:
-        new_relevants = {
-            arch_lookup[architecture]
-            for arch_lookup in new_map.values()
-            if architecture in arch_lookup
-        }
+        new_relevants = set()
+        for arch_lookup in new_map.values():
+            for arch in (architecture, Architecture("all")):
+                if arch in arch_lookup:
+                    new_relevants.add(arch_lookup[arch])
 
         original_relevants: list[LookupSingle] = []
         for old_pkg_name, old_arch_map in orig_map.items():
