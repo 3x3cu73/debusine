@@ -614,7 +614,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             ("sub-collection", LookupChildType.ANY, collection_item),
         ):
             lookup = f"{collection_lookup}/{name}"
-            with self.subTest(lookup=lookup, expect_type=expect_type):
+            with self.subTest(lookup=lookup, expect_type=expect_type.value):
                 if expected is not None:
                     self.assert_lookup_equal(
                         lookup,
@@ -850,7 +850,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "collection": f"collection@{CollectionCategory.TEST}",
                 "child_type": child_type,
             }
-            with self.subTest(lookup=lookup, expect_type=expect_type):
+            with self.subTest(lookup=lookup, expect_type=expect_type.value):
                 if allowed:
                     self.assert_lookup_equal(
                         lookup, (), expect_type=expect_type
