@@ -182,6 +182,7 @@ build:
     - hatchling version >debian/.salsa-ci-hatchling-version
   variables:
     SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
+  needs: []
 
 reprotest:
   extends: .test-reprotest
