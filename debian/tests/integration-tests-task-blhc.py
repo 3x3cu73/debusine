@@ -14,6 +14,7 @@ Debusine integration tests.
 Test Blhc task.
 """
 
+import subprocess
 import textwrap
 import unittest
 
@@ -52,6 +53,10 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
             f"are run",
         )
 
+        self.architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
+
     def test_blhc_input_source_artifact(self) -> None:
         """Create blhc job: input is an empty build log."""
         artifact_id = self.create_artifact_build_logs("foo.build", "")
@@ -60,6 +65,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
             f'''\
             input:
               artifact: {artifact_id}
+            host_architecture: {self.architecture}
             environment: debian/match:codename=bookworm
             backend: unshare
             '''

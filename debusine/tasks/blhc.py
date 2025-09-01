@@ -68,15 +68,11 @@ class Blhc(
         package_name = get_source_package_name(input_artifact.data)
 
         return BlhcDynamicData(
-            environment_id=(
-                None
-                if self.data.environment is None
-                else self.get_environment(
-                    task_database,
-                    self.data.environment,
-                    default_category=CollectionCategory.ENVIRONMENTS,
-                ).id
-            ),
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
+            ).id,
             input_artifact_id=input_artifact.id,
             subject=package_name,
         )
@@ -85,10 +81,10 @@ class Blhc(
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
             return []
-        result = [self.dynamic_data.input_artifact_id]
-        if val := self.dynamic_data.environment_id:
-            result.append(val)
-        return result
+        return [
+            self.dynamic_data.input_artifact_id,
+            self.dynamic_data.environment_id,
+        ]
 
     def _cmdline(self) -> list[str]:
         """

@@ -66,12 +66,14 @@ class BlhcWorkflow(Workflow[BlhcWorkflowData, BaseDynamicTaskData]):
 
     def populate(self) -> None:
         """Create work requests."""
+        environment = f"{self.data.vendor}/match:codename={self.data.codename}"
         for package_build_log in self._lookup_package_build_logs():
             architecture = lookup_result_architecture(package_build_log)
             self._populate_single(
                 package_build_log=reconstruct_lookup(package_build_log),
                 architecture=architecture,
                 extra_flags=self.data.extra_flags,
+                environment=environment,
             )
 
     def _populate_single(
@@ -80,12 +82,19 @@ class BlhcWorkflow(Workflow[BlhcWorkflowData, BaseDynamicTaskData]):
         package_build_log: LookupSingle,
         architecture: str,
         extra_flags: list[BlhcFlags],
+        environment: str,
     ) -> None:
         wr = self.work_request_ensure_child(
             task_name="blhc",
             task_data=BlhcData(
                 input=BlhcInput(artifact=package_build_log),
                 extra_flags=extra_flags,
+                host_architecture=(
+                    self.data.arch_all_host_architecture
+                    if architecture == "all"
+                    else architecture
+                ),
+                environment=environment,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"build log hardening check for {architecture}",
