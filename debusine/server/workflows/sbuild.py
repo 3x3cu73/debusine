@@ -316,7 +316,11 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             wr,
             ArtifactCategory.PACKAGE_BUILD_LOG,
             f"{self.data.prefix}buildlog-{architecture}",
-            data={"architecture": architecture},
+            data={
+                "source_package_name": debian_source_package.name,
+                "source_package_version": debian_source_package.version,
+                "architecture": architecture,
+            },
         )
 
         try:

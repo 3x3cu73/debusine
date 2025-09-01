@@ -73,7 +73,7 @@ substituting values from the per-item data described below.
 
   * ``task_name`` (inferred from work request when adding item): the name of
     the task that generated the QA result (so ``autopkgtest``, ``lintian``,
-    ``piuparts``, in the future also ``blhc``)
+    ``piuparts``, ``blhc``)
   * ``package``: the name of the source package being analyzed, or the
     source package from which the binary package being analyzed was built
   * ``version``: the version of the source package being analyzed, or the
@@ -152,7 +152,7 @@ The collection item is a :artifact:`debian:blhc` artifact. The collection
 contains items for all architectures (but not for the source).
 
 A blhc analysis is outdated if the underlying source package is
-outdated (i.e. has a smaller version number) compared to what's available
+outdated (i.e. has a different version number) compared to what's available
 in the :collection:`debian:suite` collection. The comparison needs to be
 performed based on the metadata of the linked
 :artifact:`debian:package-build-log` artifact.

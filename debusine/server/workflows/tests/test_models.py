@@ -14,6 +14,7 @@ from typing import Any, Generic, TypeVar
 
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    BlhcWorkflowData,
     DebianPipelineWorkflowData,
     ExperimentWorkspaceData,
     LintianWorkflowData,
@@ -203,6 +204,21 @@ class LintianWorkflowDataTests(
         return LintianWorkflowData(
             source_artifact=1,
             binary_artifacts=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
+
+
+class BlhcWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[BlhcWorkflowData]
+):
+    """Tests for :py:class:`BlhcWorkflowData`."""
+
+    def make_data(self, **kwargs: Any) -> BlhcWorkflowData:
+        """Make a `BlhcWorkflowData`."""
+        return BlhcWorkflowData(
+            package_build_logs=LookupMultiple.parse_obj([1]),
             vendor="debian",
             codename="sid",
             **kwargs,

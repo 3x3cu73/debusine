@@ -130,10 +130,11 @@ class QAWorkflowTests(TestCase):
                         self.provides_artifact(
                             child,
                             ArtifactCategory.PACKAGE_BUILD_LOG,
-                            f"log-{arch}",
+                            f"buildlog-{arch}",
                             data={
                                 "architecture": arch,
                                 "source_package_name": "hello",
+                                "source_package_version": "1.0-1",
                             },
                         )
 
@@ -218,7 +219,7 @@ class QAWorkflowTests(TestCase):
                     ["internal@collections/name:build-amd64"]
                 ),
                 package_build_logs=LookupMultiple.parse_obj(
-                    ["internal@collections/name:log-amd64"]
+                    ["internal@collections/name:buildlog-amd64"]
                 ),
                 vendor="debian",
                 codename="sid",
@@ -246,7 +247,7 @@ class QAWorkflowTests(TestCase):
                     ["internal@collections/name:build-amd64"]
                 ),
                 package_build_logs=LookupMultiple.parse_obj(
-                    ["internal@collections/name:log-amd64"]
+                    ["internal@collections/name:buildlog-amd64"]
                 ),
                 vendor="debian",
                 codename="sid",
@@ -718,11 +719,18 @@ class QAWorkflowTests(TestCase):
                 # in qa_suite, but that doesn't really matter for testing
                 # purposes.
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
+                # This would normally be the corresponding build log
+                # artifacts in a reference collection, but that doesn't
+                # really matter for testing purposes.
+                "package_build_logs": [
+                    "internal@collections/name:buildlog-amd64"
+                ],
                 "architectures": ["amd64"],
                 "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
                 "update_qa_results": True,
                 "enable_reverse_dependencies_autopkgtest": True,
+                "enable_blhc": True,
             },
             architectures=architectures,
         )
@@ -912,6 +920,53 @@ class QAWorkflowTests(TestCase):
             {"display_name": "piuparts", "step": "piuparts"},
         )
         self.assertQuerySetEqual(piuparts.dependencies.all(), [])
+
+        blhc = workflow.children.get(
+            task_name="blhc", task_type=TaskTypes.WORKFLOW
+        )
+
+        assert workflow.parent is not None
+        self.assertEqual(blhc.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            blhc.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "codename": "bookworm",
+                "package_build_logs": [
+                    "internal@collections/name:buildlog-amd64"
+                ],
+                "prefix": "reference-qa-result|",
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+                "vendor": "debian",
+            },
+        )
+        self.assertEqual(
+            blhc.workflow_data_json,
+            {"display_name": "build log hardening check", "step": "blhc"},
+        )
+        self.assertQuerySetEqual(blhc.dependencies.all(), [])
+
+        # BlhcWorkflow.populate() was called and created its tasks.
+        self.assertQuerySetEqual(
+            blhc.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.WORKER,
+                    "blhc",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                )
+            ],
+        )
 
     @preserve_task_registry()
     def test_populate_architectures_allowed(self) -> None:
@@ -1219,7 +1274,9 @@ class QAWorkflowTests(TestCase):
             extra_data={
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
-                "package_build_logs": ["internal@collections/name:log-amd64"],
+                "package_build_logs": [
+                    "internal@collections/name:buildlog-amd64"
+                ],
                 "architectures": ["amd64"],
                 "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_blhc": True,
@@ -1250,7 +1307,9 @@ class QAWorkflowTests(TestCase):
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
                 "host_architecture": "amd64",
-                "input": {"artifact": "internal@collections/name:log-amd64"},
+                "input": {
+                    "artifact": "internal@collections/name:buildlog-amd64"
+                },
             },
         )
 
