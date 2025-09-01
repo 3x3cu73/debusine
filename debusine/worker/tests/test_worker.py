@@ -13,6 +13,7 @@ import asyncio
 import concurrent.futures
 import functools
 import logging
+import re
 import secrets
 import signal
 import socket
@@ -30,8 +31,12 @@ import aiohttp
 import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_reqrep import ConnectionKey
-from aiohttp.web import json_response
-from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
+from aiohttp.web import Response, json_response
+from aiohttp.web_exceptions import (
+    HTTPForbidden,
+    HTTPInternalServerError,
+    HTTPServiceUnavailable,
+)
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
@@ -549,24 +554,6 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_process_message_dynamic_metadata_request(self) -> None:
         """Worker receives a request to send the dynamic metadata."""
-        executors_metadata = {"executor:unshare:available": True}
-        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
-
-        analyze_executors_patcher = mock.patch(
-            "debusine.worker._worker.analyze_worker_all_executors",
-            autospec=True,
-        )
-        mocked_analyze_executors = analyze_executors_patcher.start()
-        mocked_analyze_executors.return_value = executors_metadata
-        self.addCleanup(analyze_executors_patcher.stop)
-
-        analyze_tasks_patcher = mock.patch(
-            'debusine.tasks.BaseTask.analyze_worker_all_tasks', autospec=True
-        )
-        mocked_analyze_tasks = analyze_tasks_patcher.start()
-        mocked_analyze_tasks.return_value = tasks_metadata
-        self.addCleanup(analyze_tasks_patcher.stop)
-
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['request_dynamic_metadata']
@@ -577,28 +564,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        send_dynamic_metadata = self.patch_worker("_send_dynamic_metadata")
+
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends system_metadata(task_models.WorkerType.EXTERNAL),
         # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
-
-        assert self.server_latest_request is not None
-        self.assertEqual(
-            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
-        )
-
-        self.assertTrue(self.server_latest_request.is_authenticated)
-
-        self.assertEqual(
-            self.server_latest_request.json_content,
-            {
-                **system_metadata(task_models.WorkerType.EXTERNAL),
-                **executors_metadata,
-                **tasks_metadata,
-            },
-        )
+        send_dynamic_metadata.assert_called_once()
 
     async def test_process_message_dynamic_metadata_request_signing(
         self,
@@ -634,6 +608,87 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             {
                 **system_metadata(task_models.WorkerType.SIGNING),
             },
+        )
+
+    async def test_send_dynamic_metadata(self) -> None:
+        """Test a successful dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            self.assertLogs(level=logging.DEBUG) as logs,
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        regex = r'Sent dynamic_metadata \(response: 204\) Dynamic metadata: .*'
+        found = sum(
+            int(re.search(regex, log) is not None) for log in logs.output
+        )
+        self.assertEqual(found, 1)
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
+        )
+
+        self.assertTrue(self.server_latest_request.is_authenticated)
+
+        self.assertEqual(
+            self.server_latest_request.json_content,
+            {
+                **system_metadata(task_models.WorkerType.EXTERNAL),
+                **executors_metadata,
+                **tasks_metadata,
+            },
+        )
+
+    async def test_send_dynamic_metadata_failed(self) -> None:
+        """Test a failed dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        self.server_config.dynamic_metadata_status_code = (
+            HTTPServiceUnavailable.status_code
+        )
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            self.assertLogsContains(
+                'INFO:root:Failed to send dynamic_metadata: (response: 503): '
+            ),
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
         )
 
     def assert_request_done_times(
@@ -1052,6 +1107,23 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         await self.assert_invalid_get_next_for_worker_logging(
             ServerConfig.GetNextForWorkerResponse.INVALID_JSON
         )
+
+    async def test_request_work_request_retries(self) -> None:
+        """_request_work_request retires failed requests."""
+        self.server_config.get_next_for_worker = Response(
+            status=HTTPServiceUnavailable.status_code
+        )
+        self.setup_worker()
+        assert self.worker is not None
+
+        def sleep(delay: float) -> None:  # noqa: U100
+            self.server_config.get_next_for_worker = (
+                ServerConfig.GetNextForWorkerResponse.VALID_WORK_REQUEST
+            )
+
+        self.patch_worker("_asyncio_sleep", side_effect=sleep)
+        response = await self.worker._request_work_request()
+        self.assertIsNotNone(response)
 
     async def assert_execute_work_request_send_and_log_error(
         self,

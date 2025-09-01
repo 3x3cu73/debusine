@@ -54,7 +54,7 @@ from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
-from aiohttp.web_exceptions import HTTPCreated, HTTPOk
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
 
 try:
     from pydantic.v1 import ValidationError
@@ -453,26 +453,38 @@ class Worker:
 
     async def _request_work_request(self) -> WorkRequestResponse | None:
         """Request a work request and returns it."""
-        work_request = await self._async_http_client.get(
-            '/1.0/work-request/get-next-for-worker/'
-        )
 
-        if work_request.status == HTTPOk.status_code:
-            try:
-                work_request_obj = WorkRequestResponse.parse_raw(
-                    await work_request.text()
-                )
-            except ValidationError as exc:
-                logging.warning(  # noqa: G200
-                    'Invalid WorkRequest received from'
-                    ' /get-next-for-worker/: %s',
-                    exc,
-                )
+        @tenacity.retry(
+            sleep=self._asyncio_sleep,
+            wait=tenacity.wait_exponential(multiplier=1, min=1, max=60 * 5),
+            retry=tenacity.retry_if_exception_type(
+                aiohttp.client_exceptions.ClientError
+            )
+            | tenacity.retry_if_exception_type(ConnectionError),
+        )
+        async def inner() -> WorkRequestResponse | None:
+            work_request = await self._async_http_client.get(
+                '/1.0/work-request/get-next-for-worker/'
+            )
+            if work_request.status == HTTPOk.status_code:
+                try:
+                    work_request_obj = WorkRequestResponse.parse_raw(
+                        await work_request.text()
+                    )
+                except ValidationError as exc:
+                    logging.warning(  # noqa: G200
+                        'Invalid WorkRequest received from'
+                        ' /get-next-for-worker/: %s',
+                        exc,
+                    )
+                    return None
+
+                return work_request_obj
+            else:
+                work_request.raise_for_status()
                 return None
 
-            return work_request_obj
-        else:
-            return None
+        return await inner()
 
     async def _send_dynamic_metadata(
         self, msg_content: dict[Any, Any]  # noqa: U100
@@ -488,12 +500,18 @@ class Worker:
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
         )
-
-        logging.debug(
-            'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
-            response.status,
-            metadata,
-        )
+        if response.status == HTTPNoContent.status_code:
+            logging.debug(
+                'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
+                response.status,
+                metadata,
+            )
+        else:
+            logging.info(
+                'Failed to send dynamic_metadata: (response: %d): %s',
+                response.status,
+                await response.text(),
+            )
 
     def _gather_statistics(self) -> None:
         if self._task_statistics is None:
@@ -748,6 +766,7 @@ class Worker:
                     result,
                     output_data,
                 )
+                logging.info('Task: %i completed (%s)', work_request_id, result)
             except Exception:
                 # Log this, but leave the work request running.  The server
                 # will retry it when this worker next manages to connect and
