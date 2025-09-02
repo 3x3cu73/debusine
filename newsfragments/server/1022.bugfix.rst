@@ -1,0 +1,1 @@
+Filter out more null labels in the open-metrics endpoint, fixing a 500.
