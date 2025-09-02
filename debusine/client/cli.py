@@ -1523,9 +1523,9 @@ class Cli:
         if self.args.set:
             new = WorkspaceInheritanceChain.from_strings(self.args.set)
         if self.args.edit:
-            editor: YamlEditor[dict[str, Any]] = YamlEditor(new.dict())
+            editor: YamlEditor[list[Any]] = YamlEditor(new.dict()["chain"])
             if editor.edit():
-                new = WorkspaceInheritanceChain(**editor.value)
+                new = WorkspaceInheritanceChain(chain=editor.value)
 
         if new != current:
             try:
