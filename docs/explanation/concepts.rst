@@ -331,6 +331,9 @@ Workspaces have the following important properties:
   artifact is kept in the workspace before being expired. See
   :ref:`expiration-of-data`.
 
+To learn more about workspaces, see their :ref:`reference
+<workspace-reference>`.
+
 .. _explanation-workers:
 
 Workers

@@ -9,12 +9,15 @@
 
 """Tests for the workspace views."""
 
+import json
 from datetime import timedelta
-from typing import ClassVar
+from typing import Any, ClassVar, NamedTuple
 from unittest import mock
 
 import lxml
 import lxml.objectify
+from django.contrib import messages
+from django.db.models import Max
 from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
 from rest_framework import status
@@ -606,3 +609,255 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
         )
 
         self.assertFalse(tree.xpath("//div[@id='results']"))
+
+
+class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
+    """Tests for :py:class:`WorkspaceUpdateInheritanceView` class."""
+
+    scenario = scenarios.DefaultContext()
+    ws1: ClassVar[Workspace]
+    ws2: ClassVar[Workspace]
+
+    class PostForm(NamedTuple):
+        pk: int
+        order: int
+        delete: bool = False
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up a database layout for views."""
+        super().setUpTestData()
+        cls.ws1 = cls.playground.create_workspace(name="ws1", public=True)
+        cls.ws2 = cls.playground.create_workspace(name="ws2", public=True)
+
+    def get(self, **kwargs: str) -> TestResponseType:
+        workspace = self.scenario.workspace
+        url = reverse(
+            "workspaces:update_inheritance",
+            kwargs={"wname": workspace.name},
+        )
+        return self.client.get(url, kwargs)
+
+    def post(
+        self,
+        items: list[PostForm | Workspace] | None = None,
+        initial_forms: int | None = None,
+        save: str = "continue",
+    ) -> TestResponseType:
+        """
+        Make a POST request.
+
+        :param items: list of data for each individual formset form. If omitted
+            it uses the empty list. If passed a Workspace it uses its ID and
+            infers the rest.
+        :param initial_forms: number of initial forms in the formset management
+            form. If omitted the length of items is used.
+        :param save: value of the ``save`` field.
+        """
+        post_data: dict[str, Any] = {}
+        form_count = 0
+        for item in items or []:
+            form: WorkspaceUpdateInheritanceViewTests.PostForm
+            if isinstance(item, Workspace):
+                form = self.PostForm(item.pk, form_count, False)
+            else:
+                form = item
+            post_data[f"form-{form_count}-parent"] = form.pk
+            post_data[f"form-{form_count}-ORDER"] = form.order
+            if form.delete:
+                post_data[f"form-{form_count}-DELETE"] = "true"
+            form_count += 1
+        post_data[f"form-{form_count}-parent"] = ""
+        post_data[f"form-{form_count}-ORDER"] = ""
+        if initial_forms is None:
+            initial_forms = len(items) if items is not None else 0
+        post_data["form-TOTAL_FORMS"] = max(form_count + 1, initial_forms)
+        post_data["form-INITIAL_FORMS"] = initial_forms
+        post_data["form-MIN_NUM_FORMS"] = 0
+        post_data["form-MAX_NUM_FORMS"] = 1000
+        post_data["save"] = save
+        url = reverse(
+            "workspaces:update_inheritance",
+            kwargs={"wname": self.scenario.workspace.name},
+        )
+        return self.client.post(url, data=post_data)
+
+    def assertParents(self, workspace: Workspace, names: list[str]) -> None:
+        """Ensure the inheritance chain matches the listed workspace names."""
+        self.assertEqual(
+            list(
+                workspace.chain_parents.values_list("parent__name", flat=True)
+            ),
+            names,
+        )
+
+    def assertHasMessage(
+        self, response: TestResponseType, level: int, text: str
+    ) -> None:
+        """Ensure the response sent the given Django message."""
+        msgs = messages.get_messages(response.wsgi_request)
+        assert [(m.level, m.message) for m in msgs] == [(level, text)]
+
+    def assertHasNoMessages(self, response: TestResponseType) -> None:
+        """Ensure the response did not send any Django message."""
+        msgs = messages.get_messages(response.wsgi_request)
+        assert [m.message for m in msgs] == []
+
+    def test_permissions(self) -> None:
+        """Test permissions."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+        )
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+            method="post",
+        )
+        self.assertEnforcesPermission(
+            self.scenario.workspace.can_configure,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+            "get_object",
+        )
+        self.assertEnforcesPermission(
+            self.scenario.workspace.can_configure,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+            "get_object",
+            method="post",
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_title(self) -> None:
+        expected_title = (
+            f"Configure inheritance of workspace {self.scenario.workspace.name}"
+        )
+
+        response = self.get()
+        tree = self.assertResponseHTML(response)
+        title = self.assertHasElement(tree, "//head//title")
+        self.assertTextContentEqual(title, f"Debusine - {expected_title}")
+        h1 = self.assertHasElement(tree, "//body//h1")
+        self.assertTextContentEqual(h1, expected_title)
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_get(self) -> None:
+        response = self.get()
+        self.assertEqual(
+            json.loads(response.context["available"]),
+            [[self.ws1.pk, str(self.ws1)], [self.ws2.pk, str(self.ws2)]],
+        )
+        self.assertEqual(json.loads(response.context["current"]), [])
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_get_with_current_chain(self) -> None:
+        self.scenario.workspace.set_inheritance([self.ws2, self.ws1])
+        response = self.get()
+        self.assertEqual(
+            json.loads(response.context["available"]),
+            [[self.ws1.pk, str(self.ws1)], [self.ws2.pk, str(self.ws2)]],
+        )
+        self.assertEqual(
+            json.loads(response.context["current"]),
+            [[self.ws2.pk, str(self.ws2)], [self.ws1.pk, str(self.ws1)]],
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_empty(self) -> None:
+        response = self.post()
+        self.assertRedirects(
+            response,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+        )
+        self.scenario.workspace.refresh_from_db()
+        self.assertParents(self.scenario.workspace, [])
+        self.assertHasMessage(
+            response, messages.SUCCESS, "Inheritance chain saved"
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_add(self) -> None:
+        self.scenario.workspace.set_inheritance([self.ws2])
+        response = self.post([self.ws1, self.ws2])
+        self.assertRedirects(
+            response,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+        )
+        self.scenario.workspace.refresh_from_db()
+        self.assertParents(self.scenario.workspace, ["ws1", "ws2"])
+        self.assertHasMessage(
+            response, messages.SUCCESS, "Inheritance chain saved"
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_add_save_done(self) -> None:
+        self.scenario.workspace.set_inheritance([self.ws2, self.ws1])
+        response = self.post([self.ws1, self.ws2], save="done")
+        self.assertRedirects(
+            response,
+            self.scenario.workspace.get_absolute_url(),
+        )
+        self.scenario.workspace.refresh_from_db()
+        self.assertParents(self.scenario.workspace, ["ws1", "ws2"])
+        self.assertHasMessage(
+            response, messages.SUCCESS, "Inheritance chain saved"
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_delete(self) -> None:
+        self.scenario.workspace.set_inheritance([self.ws2, self.ws1])
+        response = self.post([self.PostForm(self.ws1.pk, 10, True), self.ws2])
+        self.assertRedirects(
+            response,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+        )
+        self.scenario.workspace.refresh_from_db()
+        self.assertParents(self.scenario.workspace, ["ws2"])
+        self.assertHasMessage(
+            response, messages.SUCCESS, "Inheritance chain saved"
+        )
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_invalid_empty(self) -> None:
+        self.scenario.workspace.set_inheritance([self.ws2, self.ws1])
+        response = self.post(initial_forms=2)
+        self.assertResponseHTML(response)
+        self.assertEqual(
+            response.context["form"].errors,
+            [
+                {"parent": ["This field is required."]},
+                {"parent": ["This field is required."]},
+            ],
+        )
+        self.assertHasNoMessages(response)
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_invalid_id(self) -> None:
+        invalid_id = Workspace.objects.aggregate(id_max=Max("id"))["id_max"] + 1
+        response = self.post([self.PostForm(invalid_id, 1)])
+        self.assertResponseHTML(response)
+        self.assertEqual(
+            response.context["form"].errors,
+            [
+                {
+                    "parent": [
+                        "Select a valid choice."
+                        f" {invalid_id} is not one of the available choices."
+                    ]
+                },
+                {},
+            ],
+        )
+        self.assertHasNoMessages(response)
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_post_invalid_duplicate(self) -> None:
+        response = self.post([self.ws1, self.ws1])
+        self.assertRedirects(
+            response,
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+        )
+        self.assertHasMessage(
+            response,
+            messages.ERROR,
+            "duplicate workspace 'ws1' in inheritance chain",
+        )

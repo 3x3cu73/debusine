@@ -27,6 +27,11 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
         name="update",
     ),
     path(
+        "inheritance/",
+        views.WorkspaceUpdateInheritanceView.as_view(),
+        name="update_inheritance",
+    ),
+    path(
         "collection/",
         include(
             "debusine.web.urls.collections",

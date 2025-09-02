@@ -672,6 +672,13 @@ class WorkspaceTests(TestCase):
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/configure/",
         )
 
+    def test_get_absolute_url_configure_inheritance(self) -> None:
+        """Test the get_absolute_url_configure_inheritance method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/inheritance/",
+        )
+
     def test_get_absolute_url_configure_different_scope(self) -> None:
         """get_absolute_url_configure works in another scope."""
         other_scope = self.playground.get_or_create_scope(name="other")
