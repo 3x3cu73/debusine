@@ -36,7 +36,12 @@ class EditorInteractionError(RuntimeError):
 class YamlEditor(Generic[T]):
     """Let the user edit a data structure as YAML in a text editor."""
 
-    def __init__(self, value: T, base_filename: str = "edit-") -> None:
+    def __init__(
+        self,
+        value: T,
+        base_filename: str = "edit-",
+        help_text: list[str] | None = None,
+    ) -> None:
         """
         Set up editing a value.
 
@@ -49,6 +54,7 @@ class YamlEditor(Generic[T]):
         """
         self.initial = value
         self.value: T = value
+        self.help_text = help_text or []
 
         # Reserve a file name to use for the editor
         with tempfile.NamedTemporaryFile(
@@ -119,6 +125,10 @@ class YamlEditor(Generic[T]):
         """
         # Write the original contents
         with self.editor_file.open("w") as out:
+            for line in self.help_text:
+                print("#", line, file=out)
+            if self.help_text:
+                print(file=out)
             yaml.safe_dump(data=self.value, sort_keys=False, stream=out)
 
         while True:
