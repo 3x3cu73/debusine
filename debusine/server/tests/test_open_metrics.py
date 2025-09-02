@@ -23,6 +23,7 @@ from debusine.assets.models import AssetCategory
 from debusine.db.models import (
     Artifact,
     Identity,
+    User,
     WorkRequest,
     WorkerPoolStatistics,
 )
@@ -253,11 +254,16 @@ class DebusineCollectorTests(TestCase):
             ("user2", None, (4, 5)),
             ("user3", "salsa", (364,)),
             ("user5", "salsa", ()),
+            (None, "salsa", (45,)),
         ):
-            user = self.playground.create_user(username)
+            user: User | None = None
+            subject = "ex-user"
+            if username:
+                user = self.playground.create_user(username)
+                subject = username
             if issuer:
                 Identity.objects.create(
-                    user=user, issuer=issuer, subject=username, claims={}
+                    user=user, issuer=issuer, subject=subject, claims={}
                 )
             for days in ages:
                 wr = self.playground.create_workflow(created_by=user)
