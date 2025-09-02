@@ -465,7 +465,15 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
             case (TaskTypes.WORKFLOW, _):
+                config_collection: Collection | None = None
                 try:
+                    if orchestrator.work_request.configured_task_data is None:
+                        config_collection = orchestrator.work_request.configure(
+                            orchestrator
+                        )
+                        orchestrator.work_request.save()
+                        orchestrator = orchestrator.work_request.get_task()
+                        assert isinstance(orchestrator, Workflow)
                     orchestrator.ensure_dynamic_data(
                         TaskDatabase(orchestrator.work_request)
                     )
@@ -475,6 +483,14 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                         f"Failed to compute dynamic data: {exc}",
                         "dynamic-data-failed",
                     ) from exc
+                if config_collection is not None:
+                    assert isinstance(
+                        orchestrator.work_request.dynamic_task_data, dict
+                    )
+                    orchestrator.work_request.dynamic_task_data[
+                        "task_configuration_id"
+                    ] = config_collection.pk
+                    orchestrator.work_request.save()
 
                 match work_request.status:
                     case (

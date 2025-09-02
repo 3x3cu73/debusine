@@ -10,10 +10,17 @@
 """Tests for base workflow code."""
 
 import logging
+from typing import ClassVar
 from unittest import mock
 
-from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest
+from debusine.artifacts.models import (
+    BareDataCategory,
+    CollectionCategory,
+    DebusineTaskConfiguration,
+    TaskTypes,
+)
+from debusine.db.models import Collection, WorkRequest
+from debusine.db.playground import scenarios
 from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
@@ -28,6 +35,18 @@ from debusine.test.test_utils import preserve_task_registry
 
 class OrchestrateWorkflowTests(TestCase):
     """Test orchestrate_workflow()."""
+
+    scenario = scenarios.DefaultContext()
+
+    task_config_collection: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.task_config_collection = cls.scenario.workspace.collections.get(
+            name="default", category=CollectionCategory.TASK_CONFIGURATION
+        )
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""
@@ -108,7 +127,10 @@ class OrchestrateWorkflowTests(TestCase):
 
         mock_callback.assert_called_once_with(wr)
         parent.refresh_from_db()
-        self.assertEqual(parent.dynamic_task_data, {"dynamic": "foo"})
+        self.assertEqual(
+            parent.dynamic_task_data,
+            {"dynamic": "foo"},
+        )
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
@@ -339,7 +361,65 @@ class OrchestrateWorkflowTests(TestCase):
         orchestrate_workflow(wr)
 
         wr.refresh_from_db()
-        self.assertEqual(wr.dynamic_task_data, {"dynamic": "foo"})
+        self.assertEqual(wr.configured_task_data, wr.task_data)
+        self.assertEqual(
+            wr.dynamic_task_data,
+            {
+                "dynamic": "foo",
+                "task_configuration_id": self.task_config_collection.pk,
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+
+    @preserve_task_registry()
+    def test_workflow_applies_task_configuration(self) -> None:
+        """Configured task data is computed for workflows."""
+        config_entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="example",
+            override_values={"configured": True},
+        )
+        self.task_config_collection.manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=self.scenario.user,
+            data=config_entry,
+        )
+
+        class ExampleWorkflowData(BaseWorkflowData):
+            configured: bool = False
+
+        class ExampleDynamicData(BaseDynamicTaskData):
+            dynamic: str
+
+        class ExampleWorkflow(
+            SampleWorkflow[ExampleWorkflowData, ExampleDynamicData]
+        ):
+            TASK_NAME = "example"
+
+            def compute_dynamic_data(
+                self, task_database: TaskDatabaseInterface  # noqa: U100
+            ) -> ExampleDynamicData:
+                return ExampleDynamicData(dynamic="foo")
+
+            def populate(self) -> None:
+                self.work_request.create_child("noop")
+
+        wr = self.playground.create_workflow(task_name="example")
+        wr.mark_running()
+
+        orchestrate_workflow(wr)
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.configured_task_data, {"configured": True})
+        self.assertEqual(
+            wr.dynamic_task_data,
+            {
+                "dynamic": "foo",
+                "task_configuration_id": self.task_config_collection.pk,
+            },
+        )
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
 
