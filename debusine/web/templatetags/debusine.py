@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 
 from django import template
 from django.conf import settings
+from django.contrib import messages
 from django.db.models import Model
 from django.template import Context, Node, NodeList, TemplateSyntaxError
 from django.template.base import FilterExpression, Parser, Token
@@ -381,3 +382,27 @@ def ui(parser: Parser, token: Token) -> UINode:
             "'ui' statement syntax is {% ui [object] as [variable] %}"
         )
     return UINode(parser.compile_filter(objvar), asvar)
+
+
+@register.filter
+def message_toast_color_class(message: messages.storage.base.Message) -> str:
+    """Get the bootstrap color class to use for showing Django messages."""
+    match message.level:
+        case messages.SUCCESS:
+            return "success"
+        case messages.WARNING:
+            return "warning"
+        case messages.ERROR:
+            return "danger"
+        case _:
+            return "light"
+
+
+@register.filter
+def message_toast_header_icon(message: messages.storage.base.Message) -> str:
+    """Get toast header classes to use for showing Django messages."""
+    match message.level:
+        case messages.WARNING | messages.ERROR:
+            return "bi bi-exclamation-triangle"
+        case _:
+            return "bi bi-info-circle"

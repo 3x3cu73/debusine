@@ -456,3 +456,33 @@ class LegacyRedirectTests(TestCase):
                         status_code=status.HTTP_301_MOVED_PERMANENTLY,
                         fetch_redirect_response=False,
                     )
+
+
+class ToastViewTests(ViewTestMixin, TestCase):
+    """Tests for the :py:class:`ToastView` class."""
+
+    title = "Test showing django messages"
+
+    def get(
+        self, type_arg: str | None = None
+    ) -> list[messages.storage.base.Message]:
+        data: dict[str, Any] = {}
+        if type_arg is not None:
+            data["type"] = type_arg
+        response = self.client.get(reverse("test-toasts"), data)
+        self.assertResponseHTML(response)
+        return list(messages.get_messages(response.wsgi_request))
+
+    def test_types(self) -> None:
+        for type_arg, expected_levels in (
+            (None, []),
+            ("debug", []),
+            ("info", ["info"]),
+            ("success", ["success"]),
+            ("warning", ["warning"]),
+            ("error", ["error"]),
+            ("invalid", ["error"]),
+        ):
+            with self.subTest(type_arg=type_arg):
+                msgs = self.get(type_arg)
+                self.assertEqual([m.level_tag for m in msgs], expected_levels)

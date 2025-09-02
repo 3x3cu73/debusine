@@ -11,6 +11,8 @@
 
 from typing import Any
 
+from django.contrib import messages
+from django.http import HttpRequest, HttpResponseBase
 from django.utils.safestring import SafeString
 from django.views.generic import TemplateView
 
@@ -100,3 +102,34 @@ class HomepageView(BaseUIView, TemplateView):
         ).get_paginator(per_page=10)
 
         return ctx
+
+
+class ToastView(BaseUIView, TemplateView):
+    """Plumbing view to test toasts."""
+
+    template_name = "web/toasts.html"
+    title = "Test showing django messages"
+
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Dispatch the request, setting appropriate response headers."""
+        response = super().dispatch(request, *args, **kwargs)
+
+        match request.GET.get("type"):
+            case "debug":
+                messages.debug(request, "This is a debugging message.")
+            case "info":
+                messages.info(request, "This is an informational message.")
+            case "success":
+                messages.success(request, "This message represents success.")
+            case "warning":
+                messages.warning(request, "This is supposed to be a warning.")
+            case "error":
+                messages.error(request, "An error has not occurred.")
+            case None:
+                pass
+            case _:
+                messages.error(request, "Unknown toast type.")
+
+        return response
