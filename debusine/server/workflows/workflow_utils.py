@@ -13,6 +13,8 @@ from collections.abc import Collection as AbcCollection
 from collections.abc import Iterable, Sequence
 from typing import Any, TYPE_CHECKING
 
+from django.db.models import QuerySet
+
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -222,6 +224,19 @@ def get_architectures(
     return {lookup_result_architecture(result) for result in results}
 
 
+def follow_artifact_relations(
+    artifact: Artifact,
+    relation_type: ArtifactRelation.Relations,
+    category: ArtifactCategory,
+) -> QuerySet[Artifact]:
+    """Follow relations from artifact to find artifacts of category."""
+    return Artifact.objects.filter(
+        targeted_by__artifact=artifact,
+        targeted_by__type=relation_type,
+        category=category,
+    ).order_by("id")
+
+
 def locate_debian_source_package(
     configuration_key: str, artifact: Artifact
 ) -> Artifact:
@@ -239,37 +254,29 @@ def locate_debian_source_package(
         case ArtifactCategory.SOURCE_PACKAGE:
             return artifact
         case ArtifactCategory.UPLOAD:
-            return follow_artifact_relation(
+            source_packages = follow_artifact_relations(
                 artifact,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
             )
+            try:
+                return source_packages.get()
+            except Artifact.DoesNotExist:
+                raise TaskConfigError(
+                    f"Unable to find an artifact of category "
+                    f"{ArtifactCategory.SOURCE_PACKAGE} with a relationship "
+                    f"of type {ArtifactRelation.Relations.EXTENDS} from "
+                    f'"{artifact}"'
+                )
+            except Artifact.MultipleObjectsReturned:
+                raise TaskConfigError(
+                    f"Multiple artifacts of category "
+                    f"{ArtifactCategory.SOURCE_PACKAGE} with a relationship "
+                    f"of type {ArtifactRelation.Relations.EXTENDS} from "
+                    f'"{artifact}" found'
+                )
         case _ as unreachable:  # pragma: no cover
             raise AssertionError(f"Unexpected artifact category: {unreachable}")
-
-
-def follow_artifact_relation(
-    artifact: Artifact,
-    relation_type: ArtifactRelation.Relations,
-    category: ArtifactCategory,
-) -> Artifact:
-    """Follow relations from artifact to find an artifact of category."""
-    try:
-        relation = artifact.relations.get(
-            type=relation_type, target__category=category
-        )
-    except ArtifactRelation.DoesNotExist:
-        raise TaskConfigError(
-            f"Unable to find an artifact of category {category.value} with "
-            f'a relationship of type {relation_type} from "{artifact}"'
-        )
-    except ArtifactRelation.MultipleObjectsReturned:
-        raise TaskConfigError(
-            f"Multiple artifacts of category {category.value} with "
-            f'a relationship of type {relation_type} from "{artifact}" '
-            f"found"
-        )
-    return relation.target
 
 
 def locate_debian_source_package_lookup(

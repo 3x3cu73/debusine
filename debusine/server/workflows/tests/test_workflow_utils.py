@@ -773,6 +773,44 @@ class WorkflowUtilsTests(TestCase):
         )
         self.assertEqual(result, upload_artifacts.source)
 
+    def test_locate_debian_source_package_with_upload_without_relations(
+        self,
+    ) -> None:
+        """Test with a lone debian:upload (no relations)."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=False)
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Unable to find an artifact of category debian:source-package "
+            r'with a relationship of type extends from ".* debian:upload .*"',
+        ):
+            workflow_utils.locate_debian_source_package(
+                "upload_artifact",
+                upload_artifacts.upload,
+            )
+
+    def test_locate_debian_source_package_with_upload_with_multiple_relations(
+        self,
+    ) -> None:
+        """Test with a debian:upload extending multiple source packages."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=True)
+        source2 = self.playground.create_source_artifact()
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=source2,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Multiple artifacts of category debian:source-package with "
+            r'a relationship of type extends from ".* debian:upload .*" found',
+        ):
+            workflow_utils.locate_debian_source_package(
+                "upload_artifact",
+                upload_artifacts.upload,
+            )
+
     def test_locate_debian_source_package_with_junk(self) -> None:
         """Test with a debian:source-package."""
         artifact, _ = self.playground.create_artifact(
@@ -788,7 +826,7 @@ class WorkflowUtilsTests(TestCase):
                 "test_artifact", artifact
             )
 
-    def test_follow_artifact_relation_multiple_found(self) -> None:
+    def test_follow_artifact_relations_multiple_found(self) -> None:
         """Test with a debian:upload extending multiple srcpkgs."""
         upload_artifacts = self.playground.create_upload_artifacts(source=True)
         source2 = self.playground.create_source_artifact()
@@ -798,33 +836,29 @@ class WorkflowUtilsTests(TestCase):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
 
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"Multiple artifacts of category debian:source-package with "
-            r'a relationship of type extends from ".* debian:upload .*" found',
-        ):
-            workflow_utils.follow_artifact_relation(
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
                 upload_artifacts.upload,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
-            )
+            ),
+            [upload_artifacts.source, source2],
+        )
 
-    def test_follow_artifact_relation_not_found(self) -> None:
+    def test_follow_artifact_relations_not_found(self) -> None:
         """Test with a lone debian:upload (no relations)."""
         upload_artifacts = self.playground.create_upload_artifacts(source=False)
 
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"Unable to find an artifact of category debian:source-package "
-            r'with a relationship of type extends from ".* debian:upload .*"',
-        ):
-            workflow_utils.follow_artifact_relation(
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
                 upload_artifacts.upload,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
-            )
+            ),
+            [],
+        )
 
-    def test_follow_artifact_relation_upload(self) -> None:
+    def test_follow_artifact_relations_upload(self) -> None:
         """Test finding a source package from an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
         test_artifact, _ = self.playground.create_artifact()
@@ -841,12 +875,14 @@ class WorkflowUtilsTests(TestCase):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
 
-        artifact = workflow_utils.follow_artifact_relation(
-            upload_artifacts.upload,
-            ArtifactRelation.Relations.EXTENDS,
-            ArtifactCategory.SOURCE_PACKAGE,
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
+                upload_artifacts.upload,
+                ArtifactRelation.Relations.EXTENDS,
+                ArtifactCategory.SOURCE_PACKAGE,
+            ),
+            [upload_artifacts.source],
         )
-        self.assertEqual(artifact, upload_artifacts.source)
 
     def test_locate_debian_source_package_lookup_srcpkg(self) -> None:
         """Test locate_debian_source_package_lookup() with a source package."""
