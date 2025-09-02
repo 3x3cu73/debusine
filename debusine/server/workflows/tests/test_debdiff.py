@@ -443,6 +443,7 @@ class DebDiffWorkflowTests(TestCase):
                         ],
                         [
                             self.new_binary_artifact_lookup("amd64"),
+                            self.new_binary_artifact_lookup("all"),
                         ],
                     ]
                 },
@@ -467,6 +468,7 @@ class DebDiffWorkflowTests(TestCase):
                 LookupMultiple.parse_obj(
                     [
                         self.new_binary_artifact_lookup("amd64"),
+                        self.new_binary_artifact_lookup("all"),
                     ]
                 ),
             ),
@@ -701,6 +703,7 @@ class DebDiffWorkflowTests(TestCase):
                         ],
                         [
                             self.new_binary_artifact_lookup("amd64"),
+                            self.new_binary_artifact_lookup("all"),
                         ],
                     ]
                 },
