@@ -9,6 +9,7 @@
 
 """Tests for the collections views."""
 
+import datetime as dt
 from typing import Any, ClassVar, assert_never
 
 from django.urls import reverse
@@ -28,6 +29,7 @@ from debusine.server.views.collections import (
     TaskConfigurationCollectionView,
 )
 from debusine.test.django import (
+    AllowAll,
     DenyAll,
     TestCase,
     TestResponseType,
@@ -613,3 +615,380 @@ class TaskConfigurationCollectionViewTests(TestCase):
                         unchanged,
                     ),
                 )
+
+
+class CollectionViewTests(TestCase):
+    """Tests for CollectionView."""
+
+    scenario = scenarios.DefaultContextAPI()
+    collection: ClassVar[Collection]
+    manager: ClassVar[DebusineTaskConfigurationManager]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.collection = cls.playground.create_collection(
+            "test", CollectionCategory.TEST, data={"key": "value"}
+        )
+
+    def get(
+        self,
+        name: str = "test",
+        workspace: Workspace | str | None = None,
+        category: CollectionCategory = CollectionCategory.TEST,
+        user_token: bool = True,
+    ) -> TestResponseType:
+        """GET request for a named collection."""
+        match workspace:
+            case None:
+                workspace_name = self.scenario.workspace.name
+            case str():
+                workspace_name = workspace
+            case _:
+                workspace_name = workspace.name
+
+        match user_token:
+            case True:
+                headers = {"token": self.scenario.user_token.key}
+            case False:
+                headers = {}
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+
+        return self.client.get(
+            reverse(
+                "api:collection",
+                kwargs={
+                    "workspace": workspace_name,
+                    "ccat": category,
+                    "cname": name,
+                },
+            ),
+            content_type="application/json",
+            headers=headers,
+        )
+
+    def post(
+        self,
+        name: str = "test",
+        workspace: Workspace | str | None = None,
+        category: CollectionCategory = CollectionCategory.TEST,
+        user_token: bool = True,
+        data: dict[str, Any] | None = None,
+    ) -> TestResponseType:
+        """POST request for a named collection."""
+        match workspace:
+            case None:
+                workspace_name = self.scenario.workspace.name
+            case str():
+                workspace_name = workspace
+            case _:
+                workspace_name = workspace.name
+
+        match user_token:
+            case True:
+                headers = {"token": self.scenario.user_token.key}
+            case False:
+                headers = {}
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+
+        if data is None:
+            data = {}
+
+        return self.client.post(
+            reverse(
+                "api:collection",
+                kwargs={
+                    "workspace": workspace_name,
+                    "ccat": category,
+                    "cname": name,
+                },
+            ),
+            data=data,
+            content_type="application/json",
+            headers=headers,
+        )
+
+    def test_unauthenticated(self) -> None:
+        """Authentication is required."""
+        for method in "get", "post":
+            with self.subTest(method=method):
+                response = getattr(self, method)(user_token=False)
+                self.assertResponseProblem(
+                    response,
+                    "Error",
+                    detail_pattern=(
+                        "Authentication credentials were not provided."
+                    ),
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+    def test_workspace_not_found(self) -> None:
+        """Workspace must exist."""
+        for method in "get", "post":
+            with self.subTest(method=method):
+                response = getattr(self, method)(workspace="does-not-exist")
+                self.assertResponseProblem(
+                    response,
+                    "Workspace not found",
+                    detail_pattern=(
+                        "Workspace does-not-exist not found in scope debusine"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+
+    def test_workspace_not_accessible(self) -> None:
+        """User must be able to display the workspace."""
+        workspace = self.playground.create_workspace(name="private")
+        for method in "get", "post":
+            with self.subTest(method=method):
+                response = getattr(self, method)(workspace=workspace)
+                self.assertResponseProblem(
+                    response,
+                    "Workspace not found",
+                    detail_pattern=(
+                        "Workspace private not found in scope debusine"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+
+    def test_not_found(self) -> None:
+        """The collection must exist."""
+        for method in "get", "post":
+            with self.subTest(method=method):
+                response = getattr(self, method)(name="does-not-exist")
+                self.assertResponseProblem(
+                    response,
+                    "Collection not found",
+                    detail_pattern=(
+                        "'debusine:test' collection 'does-not-exist'"
+                        " does not exist in workspace 'System'"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+
+    def test_get_unauthorized(self) -> None:
+        """The user must be able to display the collection."""
+        with override_permission(Collection, "can_display", DenyAll):
+            response = self.get()
+            self.assertResponseProblem(
+                response,
+                ("playground cannot display collection test@debusine:test"),
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+    def test_post_unauthorized(self) -> None:
+        """The user must be able to display the collection."""
+        with override_permission(
+            Workspace, "can_edit_task_configuration", DenyAll
+        ):
+            response = self.post()
+            self.assertResponseProblem(
+                response,
+                "playground cannot configure collection test@debusine:test",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+    def test_get(self) -> None:
+        response = self.get()
+        data = self.assertAPIResponseOk(response)
+        assert data == {
+            "id": self.collection.pk,
+            "name": "test",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"key": "value"},
+        }
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_noop(self) -> None:
+        response = self.post(data={})
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "test",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"key": "value"},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "test")
+        self.assertIsNone(self.collection.full_history_retention_period)
+        self.assertIsNone(self.collection.metadata_only_retention_period)
+        self.assertEqual(self.collection.data, {"key": "value"})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_noop_all_set(self) -> None:
+        response = self.post(
+            data={
+                "name": "test",
+                "full_history_retention_period": None,
+                "metadata_only_retention_period": None,
+                "data": {"key": "value"},
+            }
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "test",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"key": "value"},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "test")
+        self.assertIsNone(self.collection.full_history_retention_period)
+        self.assertIsNone(self.collection.metadata_only_retention_period)
+        self.assertEqual(self.collection.data, {"key": "value"})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_rename(self) -> None:
+        response = self.post(data={"name": "renamed"})
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "renamed",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"key": "value"},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "renamed")
+        self.assertIsNone(self.collection.full_history_retention_period)
+        self.assertIsNone(self.collection.metadata_only_retention_period)
+        self.assertEqual(self.collection.data, {"key": "value"})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_change_retention_periods(self) -> None:
+        response = self.post(
+            data={
+                "full_history_retention_period": 123,
+                "metadata_only_retention_period": 456,
+            }
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "test",
+            "full_history_retention_period": "00:02:03",
+            "metadata_only_retention_period": "00:07:36",
+            "data": {"key": "value"},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "test")
+        self.assertEqual(
+            self.collection.full_history_retention_period,
+            dt.timedelta(seconds=123),
+        )
+        self.assertEqual(
+            self.collection.metadata_only_retention_period,
+            dt.timedelta(seconds=456),
+        )
+        self.assertEqual(self.collection.data, {"key": "value"})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_change_data(self) -> None:
+        response = self.post(data={"data": {"changed": True}})
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "test",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"changed": True},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "test")
+        self.assertIsNone(self.collection.full_history_retention_period)
+        self.assertIsNone(self.collection.metadata_only_retention_period)
+        self.assertEqual(self.collection.data, {"changed": True})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_change_all(self) -> None:
+        response = self.post(
+            data={
+                "name": "renamed",
+                "full_history_retention_period": 123,
+                "metadata_only_retention_period": 456,
+                "data": {"changed": True},
+            }
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.collection.pk,
+            "name": "renamed",
+            "full_history_retention_period": "00:02:03",
+            "metadata_only_retention_period": "00:07:36",
+            "data": {"changed": True},
+        }
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "renamed")
+        self.assertEqual(
+            self.collection.full_history_retention_period,
+            dt.timedelta(seconds=123),
+        )
+        self.assertEqual(
+            self.collection.metadata_only_retention_period,
+            dt.timedelta(seconds=456),
+        )
+        self.assertEqual(self.collection.data, {"changed": True})
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_rename_conflict(self) -> None:
+        self.playground.create_collection("renamed", CollectionCategory.TEST)
+
+        response = self.post(data={"name": "renamed"})
+        self.assertResponseProblem(
+            response,
+            "New name conflicts with an existing collection",
+            detail_pattern=(
+                "A collection with category 'debusine:test'"
+                " called 'renamed' already exists"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.collection.refresh_from_db()
+        self.assertEqual(self.collection.name, "test")
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_rename_singleton_ok(self) -> None:
+        collection = self.scenario.workspace.get_singleton_collection(
+            user=self.scenario.user, category=CollectionCategory.ARCHIVE
+        )
+        response = self.post(
+            name=collection.name,
+            category=CollectionCategory(collection.category),
+            data={"name": collection.name},
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": collection.pk,
+            "name": collection.name,
+            "full_history_retention_period": (
+                collection.full_history_retention_period
+            ),
+            "metadata_only_retention_period": (
+                collection.metadata_only_retention_period
+            ),
+            "data": collection.data,
+        }
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_post_rename_singleton_invalid_name(self) -> None:
+        response = self.post(
+            name="_",
+            category=CollectionCategory.ARCHIVE,
+            data={"name": "renamed"},
+        )
+        self.assertResponseProblem(
+            response,
+            "Invalid name for singleton collection",
+            detail_pattern=(
+                "'debian:archive' singleton collections must be named '_'"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )

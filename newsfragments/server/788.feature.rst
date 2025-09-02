@@ -1,0 +1,1 @@
+Added an API to change the name or configuration of a collection.
