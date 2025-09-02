@@ -2424,6 +2424,32 @@ class WorkRequest(models.Model):
     def configure_for_worker(self, worker: "Worker") -> None:
         """Populate configured and dynamic task_data for this worker."""
         from debusine.db.models.task_database import TaskDatabase
+
+        # Instantiate the unconfigured task
+        task = self.get_task(worker=worker)
+
+        # Apply task configuration
+        config_collection = self.configure(task)
+
+        # Reinstantiate using configured_task_data
+        try:
+            configured_task = self.get_task(worker=worker)
+        except TaskConfigError as exc:
+            exc.add_parent_message("Configured task data is invalid")
+            raise
+
+        dynamic_task_data = configured_task.compute_dynamic_data(
+            TaskDatabase(self)
+        )
+        if config_collection is not None:
+            dynamic_task_data.task_configuration_id = config_collection.pk
+        self.dynamic_task_data = model_to_json_serializable_dict(
+            dynamic_task_data, exclude_unset=True
+        )
+
+    def configure(self, task: BaseTask[Any, Any]) -> Collection | None:
+        """Resolve task configuration."""
+        from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
@@ -2433,9 +2459,6 @@ class WorkRequest(models.Model):
 
         self.configured_task_data = None
         self.dynamic_task_data = None
-
-        # Instantiate the unconfigured task
-        task = self.get_task(worker=worker)
 
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = None
@@ -2480,21 +2503,7 @@ class WorkRequest(models.Model):
                 early_dynamic_task_data.configuration_context,
             )
 
-        # Reinstantiate using configured_task_data
-        try:
-            configured_task = self.get_task(worker=worker)
-        except TaskConfigError as exc:
-            exc.add_parent_message("Configured task data is invalid")
-            raise
-
-        dynamic_task_data = configured_task.compute_dynamic_data(
-            TaskDatabase(self)
-        )
-        if config_collection is not None:
-            dynamic_task_data.task_configuration_id = config_collection.pk
-        self.dynamic_task_data = model_to_json_serializable_dict(
-            dynamic_task_data, exclude_unset=True
-        )
+        return config_collection
 
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
