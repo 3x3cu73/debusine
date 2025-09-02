@@ -826,6 +826,52 @@ class WorkflowUtilsTests(TestCase):
                 "test_artifact", artifact
             )
 
+    def test_locate_debian_binary_packages_with_binary_package(self) -> None:
+        """Test with debian:binary-package artifacts."""
+        binary_artifacts = [
+            self.playground.create_minimal_binary_package_artifact()
+            for _ in range(2)
+        ]
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", binary_artifacts
+        )
+        self.assertCountEqual(result, binary_artifacts)
+
+    def test_locate_debian_binary_packages_with_upload(self) -> None:
+        """Test with a debian:upload artifact."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            binaries=["foo", "bar"]
+        )
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", [upload_artifacts.upload]
+        )
+        self.assertCountEqual(result, upload_artifacts.binaries)
+
+    def test_locate_debian_binary_packages_with_upload_no_binaries(
+        self,
+    ) -> None:
+        """Test with a debian:upload without binaries."""
+        upload_artifacts = self.playground.create_upload_artifacts(binary=False)
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", [upload_artifacts.upload]
+        )
+        self.assertEqual(result, [])
+
+    def test_locate_debian_binary_packages_with_junk(self) -> None:
+        """Test with a non-binary-package-related artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^test_artifact\[0\]: unexpected artifact category: "
+            r"'debusine:test'. Valid categories: "
+            r"\['debian:binary-package', 'debian:upload'\]$",
+        ):
+            workflow_utils.locate_debian_binary_packages(
+                "test_artifact", [artifact]
+            )
+
     def test_follow_artifact_relations_multiple_found(self) -> None:
         """Test with a debian:upload extending multiple srcpkgs."""
         upload_artifacts = self.playground.create_upload_artifacts(source=True)

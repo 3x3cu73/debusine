@@ -309,6 +309,37 @@ def locate_debian_source_package_lookup(
     return lookup
 
 
+def locate_debian_binary_packages(
+    configuration_key: str, artifacts: Sequence[Artifact]
+) -> list[Artifact]:
+    """
+    Accept debian:upload or debian:binary-package artifacts in a workflow.
+
+    Resolve to all the :artifact:`debian:binary-package` artifacts.
+    """
+    binary_packages: list[Artifact] = []
+    for i, artifact in enumerate(artifacts):
+        BaseTask.ensure_artifact_categories(
+            configuration_key=f"{configuration_key}[{i}]",
+            category=artifact.category,
+            expected=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+        )
+        match artifact.category:
+            case ArtifactCategory.BINARY_PACKAGE:
+                binary_packages.append(artifact)
+            case ArtifactCategory.UPLOAD:
+                binary_packages += follow_artifact_relations(
+                    artifact,
+                    ArtifactRelation.Relations.EXTENDS,
+                    ArtifactCategory.BINARY_PACKAGE,
+                )
+            case _ as unreachable:  # pragma: no cover
+                raise AssertionError(
+                    f"Unexpected artifact category: {unreachable}"
+                )
+    return binary_packages
+
+
 def get_source_package_names(
     results: Sequence[LookupResult],
     *,
