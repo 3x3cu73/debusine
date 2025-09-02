@@ -214,6 +214,19 @@ class ConfigLookupTests(TaskConfigTestCase):
             entry,
         )
 
+    def test_lookup_config_by_name_with_deleted_entries(self) -> None:
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.manager.remove_item(
+            self._add_config(entry), user=self.scenario.user
+        )
+        self._add_config(entry)
+        self.assertEqual(
+            lookup_config_by_name(self.collection, entry.name()),
+            entry,
+        )
+
     def test_lookup_config_by_name_missing(self) -> None:
         """Lookup returns None if the named item does not exist."""
         self.assertIsNone(

@@ -107,8 +107,9 @@ def lookup_config_by_name(
 ) -> DebusineTaskConfiguration | None:
     """Lookup a DebusineTaskConfiguration object by name."""
     try:
-        item = config_collection.child_items.get(
-            name=name, child_type=CollectionItem.Types.BARE
+        item = config_collection.child_items.active().get(
+            name=name,
+            child_type=CollectionItem.Types.BARE,
         )
     except CollectionItem.DoesNotExist:
         return None
