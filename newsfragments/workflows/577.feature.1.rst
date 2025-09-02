@@ -1,0 +1,1 @@
+:workflow:`debian_pipeline`: Support publishing to a Debusine-managed :collection:`debian:suite` collection.

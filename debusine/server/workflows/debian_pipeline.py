@@ -29,6 +29,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
+    PackagePublishWorkflowData,
     PackageUploadWorkflowData,
     QAWorkflowData,
     SbuildWorkflowData,
@@ -101,7 +102,7 @@ class DebianPipelineWorkflow(
 
         return [artifact_id]
 
-    def populate(self) -> None:
+    def populate(self) -> None:  # noqa: C901
         """Create work requests."""
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
@@ -239,6 +240,15 @@ class DebianPipelineWorkflow(
                     delayed_days=self.data.upload_delayed_days,
                     vendor=self.data.vendor,
                     codename=self.data.codename,
+                )
+
+        if self.data.publish_target:
+            for upload_source_artifact, upload_binary_artifacts, _ in to_upload:
+                self._populate_package_publish(
+                    source_artifact=upload_source_artifact,
+                    binary_artifacts=upload_binary_artifacts,
+                    target_suite=self.data.publish_target,
+                    replace=self.data.publish_replace,
                 )
 
     def _populate_sbuild(
@@ -467,5 +477,37 @@ class DebianPipelineWorkflow(
         # once the signed source package has been assembled.
         if signed_source and include_binaries and binary_artifacts:
             self.requires_artifact(wr, source_artifact)
+
+        self.orchestrate_child(wr)
+
+    def _populate_package_publish(
+        self,
+        *,
+        binary_artifacts: LookupMultiple,
+        source_artifact: LookupSingle,
+        target_suite: LookupSingle,
+        replace: bool,
+    ) -> None:
+        """Create work request for package publish workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="package_publish",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=PackagePublishWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                target_suite=target_suite,
+                replace=replace,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="publish packages", step="package_publish"
+            ),
+        )
+
+        # The package_publish workflow needs to split up debian:upload
+        # binary artifacts into individual debian:binary-package artifacts
+        # when preparing data for the CopyCollectionItems task, so its input
+        # artifacts must exist before it can populate itself.
+        self.requires_artifact(wr, source_artifact)
+        self.requires_artifact(wr, binary_artifacts)
 
         self.orchestrate_child(wr)

@@ -15,16 +15,11 @@ from typing import TypeVar
 
 from django.test import override_settings
 
-from debusine.artifacts.models import DebianSourcePackage, TaskTypes
-from debusine.client.models import LookupChildType
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import Artifact, WorkRequest
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.scheduler import schedule
-from debusine.server.workflows import Workflow
-from debusine.server.workflows.models import (
-    BaseWorkflowData,
-    SbuildWorkflowData,
-)
+from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
+from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseTask
 from debusine.test.django import TestCase
@@ -76,7 +71,11 @@ class WorkflowTestBase(TestCase):
             self.assertIn(workflow, work_requests)
 
     def simulate_sbuild_workflow_completion(
-        self, sbuild_workflow: WorkRequest, only_architecture: str | None = None
+        self,
+        sbuild_workflow: WorkRequest,
+        only_architecture: str | None = None,
+        section: str = "misc",
+        priority: str = "optional",
     ) -> dict[str, list[Artifact]]:
         """
         Simulate completion of an sbuild workflow.
@@ -84,19 +83,14 @@ class WorkflowTestBase(TestCase):
         :param sbuild_workflow: The workflow to complete.
         :param only_architecture: If given, only complete the sbuild task
           for this architecture.
+        :param section: ``Section`` field for binary artifacts.
+        :param priority: ``Priority`` field for binary artifacts.
         :return: A dictionary mapping architectures to the artifacts created
           for them.
         """
-        sbuild_workflow_data = SbuildWorkflowData(**sbuild_workflow.task_data)
-        source_artifact = lookup_single(
-            sbuild_workflow_data.input.source_artifact,
-            sbuild_workflow.workspace,
-            user=sbuild_workflow.created_by,
-            workflow_root=sbuild_workflow.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT,
-        ).artifact
-        source_data = source_artifact.create_data()
-        assert isinstance(source_data, DebianSourcePackage)
+        source_data = workflow_utils.source_package_data(
+            SbuildWorkflow(sbuild_workflow)
+        )
         binaries: dict[str, list[Artifact]] = {}
         for sbuild in sbuild_workflow.children.filter(
             task_type=TaskTypes.WORKER,
@@ -118,7 +112,8 @@ class WorkflowTestBase(TestCase):
                 binary=True,
                 source=False,
                 bin_architecture=arch,
-                section="misc",
+                section=section,
+                priority=priority,
                 workspace=sbuild.workspace,
                 work_request=sbuild,
             )

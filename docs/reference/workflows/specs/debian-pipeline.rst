@@ -218,21 +218,18 @@ based on its own task data:
   * ``delayed_days``: ``{upload_delayed_days}``
 
 * if ``publish_target`` is set, a :workflow:`package_publish` sub-workflow
-  for each source package being uploaded (at least the top-level
+  for each source package being published (at least the top-level
   ``source_artifact``, but also each assembled signed source package from
   the :workflow:`make_signed_source` sub-workflow if one exists), with task
   data:
 
-  * ``source_artifact``: the source artifact to upload (or unset if this
-    upload is for the top-level source artifact and
-    ``upload_include_source`` is False)
+  * ``source_artifact``: the source artifact to publish
   * ``binary_artifacts``:
     ``internal@collections/name:{prefix}build-{architecture}``, for each
-    available architecture (or empty if ``upload_include_binaries`` is
-    False), where ``prefix`` is empty if this upload is for the top-level
-    source artifact or
-    ``signed-source-{architecture}-{binary_package_name}|`` if this upload
-    is for an assembled signed source package
+    available architecture, where ``prefix`` is empty if publishing the
+    top-level source artifact or
+    ``signed-source-{architecture}-{binary_package_name}|`` if publishing an
+    assembled signed source package
   * ``target_suite``: ``{publish_target}``
   * ``replace``: ``{publish_replace}``
 
