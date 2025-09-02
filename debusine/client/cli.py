@@ -1510,7 +1510,14 @@ class Cli:
     def _workspace_inheritance(
         self, debusine: Debusine, workspace: str
     ) -> None:
-        current = debusine.get_workspace_inheritance(workspace)
+        with self._api_call_or_fail():
+            try:
+                current = debusine.get_workspace_inheritance(workspace)
+            except DebusineError as err:
+                output = {"result": "failure", "error": err.asdict()}
+                self._print_yaml(output)
+                raise SystemExit(3)
+
         new: WorkspaceInheritanceChain = current
         if self.args.append:
             new = new + WorkspaceInheritanceChain.from_strings(self.args.append)
@@ -1547,13 +1554,14 @@ class Cli:
                 new = WorkspaceInheritanceChain(chain=editor.value)
 
         if new != current:
-            try:
-                current = debusine.set_workspace_inheritance(
-                    workspace, chain=new
-                )
-            except DebusineError as err:
-                output = {"result": "failure", "error": err.asdict()}
-                self._print_yaml(output)
-                raise SystemExit(3)
+            with self._api_call_or_fail():
+                try:
+                    current = debusine.set_workspace_inheritance(
+                        workspace, chain=new
+                    )
+                except DebusineError as err:
+                    output = {"result": "failure", "error": err.asdict()}
+                    self._print_yaml(output)
+                    raise SystemExit(3)
 
         self._print_yaml(current.dict())
