@@ -12,6 +12,7 @@
 """Integration tests for Debusine's debian_pipeline workflow."""
 
 import json
+import socket
 import subprocess
 import unittest
 from textwrap import dedent
@@ -333,7 +334,10 @@ class IntegrationWorkflowDebianPipelineTests(
         # source and binary packages for "hello" to it.  We'll also use this
         # source artifact to start our pipeline.
         suite_name = "trixie"
-        self.create_suite(suite_name)
+        self.create_suite(
+            suite_name,
+            {"components": ["main"], "architectures": [self.architecture]},
+        )
         with self.apt_indexes(suite_name) as apt_path:
             source_artifact_id = self.create_artifact_source(apt_path, "hello")
             self.add_artifact_to_suite(
@@ -358,7 +362,7 @@ class IntegrationWorkflowDebianPipelineTests(
             "codename": "trixie",
             "architectures": [self.architecture],
             "sbuild_backend": "unshare",
-            "qa_suite": f"trixie@{CollectionCategory.SUITE}",
+            "qa_suite": f"{suite_name}@{CollectionCategory.SUITE}",
             "autopkgtest_backend": "unshare",
             "lintian_backend": "unshare",
             "piuparts_backend": "unshare",
@@ -390,3 +394,79 @@ class IntegrationWorkflowDebianPipelineTests(
         self.verify_piuparts_artifacts(qa_workflow_id)
         self.verify_debdiff_artifacts(qa_workflow_id)
         self.verify_blhc_artifacts(qa_workflow_id)
+
+    def test_publish(self) -> None:
+        """Publish source and binary packages to a suite."""
+        suite_name = "trixie-publish"
+        self.create_suite(
+            suite_name,
+            {"components": ["main"], "architectures": [self.architecture]},
+        )
+        self.add_suite_to_archive(suite_name)
+        with self.apt_indexes("trixie") as apt_path:
+            source_artifact_id = self.create_artifact_source(
+                apt_path, "base-files"
+            )
+
+        template_name = "test-publish"
+        template_data = {
+            "vendor": "debian",
+            "codename": "trixie",
+            "architectures": [self.architecture],
+            "sbuild_backend": "unshare",
+            "enable_autopkgtest": False,
+            "enable_lintian": False,
+            "enable_piuparts": False,
+            "enable_blhc": False,
+            "publish_target": f"{suite_name}@{CollectionCategory.SUITE}",
+        }
+        workflow_template_result = Client.execute_command(
+            "create-workflow-template",
+            template_name,
+            "debian_pipeline",
+            stdin=yaml.safe_dump(template_data),
+        )
+        assert workflow_template_result.returncode == 0
+
+        workflow_id = Client.execute_command(
+            "create-workflow",
+            template_name,
+            stdin=yaml.safe_dump({"source_artifact": source_artifact_id}),
+        )["workflow_id"]
+        assert Client.wait_for_work_request_completed(workflow_id, "success")
+
+        update_suites_template_name = "test-publish-update-suites"
+        workflow_template_result = Client.execute_command(
+            "create-workflow-template",
+            update_suites_template_name,
+            "update_suites",
+            stdin=yaml.safe_dump({}),
+        )
+        assert workflow_template_result.returncode == 0
+
+        workflow_id = Client.execute_command(
+            "create-workflow",
+            update_suites_template_name,
+            stdin=yaml.safe_dump({}),
+        )["workflow_id"]
+        assert Client.wait_for_work_request_completed(workflow_id, "success")
+
+        archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
+        with (
+            self.apt_indexes(
+                suite_name, url=archive_url, trusted=True
+            ) as apt_path,
+            self._temporary_directory() as temp_path,
+        ):
+            subprocess.run(
+                ["apt-get", "source", "--download-only", "base-files"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )
+            subprocess.run(
+                ["apt-get", "download", "base-files"],
+                cwd=temp_path,
+                env=self.make_apt_environment(apt_path),
+                check=True,
+            )

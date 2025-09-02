@@ -20,7 +20,6 @@ import unittest
 from functools import partial
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
-from textwrap import dedent
 from threading import Thread
 
 import gpg
@@ -65,33 +64,6 @@ class IntegrationTaskAPTMirrorTests(
         self.architecture = subprocess.check_output(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
-
-    def add_suite_to_archive(self, suite_name: str) -> None:
-        """Add a suite to our workspace's archive."""
-        # TODO: We don't have a sensible command to do this yet.
-        result = DebusineServer.execute_command(
-            "shell",
-            "-c",
-            dedent(
-                f"""\
-                from debusine.artifacts.models import *
-                from debusine.db.models import *
-
-                user = User.objects.get(username="test-user")
-                workspace = default_workspace()
-                archive = workspace.get_singleton_collection(
-                    user=user, category=CollectionCategory.ARCHIVE
-                )
-                suite = workspace.get_collection(
-                    user=user,
-                    category=CollectionCategory.SUITE,
-                    name={suite_name!r},
-                )
-                archive.manager.add_collection(suite, user=user)
-                """
-            ),
-        )
-        self.assertEqual(result.returncode, 0)
 
     def make_packages(
         self,
