@@ -2421,16 +2421,21 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def configure_for_worker(self, worker: "Worker") -> None:
-        """Populate configured and dynamic task_data for this worker."""
+    def prepare_for_running(self, worker: Optional["Worker"] = None) -> None:
+        """
+        Prepare the work request for running.
+
+        This applies task configuration (setting ``configured_task_data``), and
+        resolves dynamic data (setting ``dynamic_task-data``)
+        """
+        # Import here to prevent a circular import loop
         from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
-
-        # Import here to prevent circular import
         from debusine.server.collections.lookup import lookup_single
 
+        # Reset configured and dynamic task data: we recompute them here
         self.configured_task_data = None
         self.dynamic_task_data = None
 
@@ -2459,18 +2464,23 @@ class WorkRequest(models.Model):
             else:
                 config_collection = lookup_result.collection
 
-        # Compute the configured task data
+        # Compute the configured task data:
+
+        # 1. start with task_data
         self.configured_task_data = model_to_json_serializable_dict(
             task.data, exclude_unset=True
         )
 
-        # Compute dynamic task data once to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # of compute_dynamic_data becomes too expensive to run twice
-        early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-
+        # 2. apply configuration if applicable
         if config_collection is not None:
+            # Compute dynamic task data once to extract subject and
+            # configuration_context
+            # TODO: these values can be computed in a separate methods if the
+            # rest of compute_dynamic_data becomes too expensive to run twice
+            early_dynamic_task_data = task.compute_dynamic_data(
+                TaskDatabase(self)
+            )
+
             apply_configuration(
                 self.configured_task_data,
                 config_collection,
@@ -2480,16 +2490,19 @@ class WorkRequest(models.Model):
                 early_dynamic_task_data.configuration_context,
             )
 
-        # Reinstantiate using configured_task_data
+        # Reinstantiate using the new configured_task_data
         try:
             configured_task = self.get_task(worker=worker)
         except TaskConfigError as exc:
             exc.add_parent_message("Configured task data is invalid")
             raise
 
+        # Compute the final dynamic data after applying task configuration
         dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
         )
+
+        # Add the configuration collection used to the dynamic data
         if config_collection is not None:
             dynamic_task_data.task_configuration_id = config_collection.pk
         self.dynamic_task_data = model_to_json_serializable_dict(
@@ -2498,7 +2511,7 @@ class WorkRequest(models.Model):
 
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
-        self.configure_for_worker(worker)
+        self.prepare_for_running(worker)
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)

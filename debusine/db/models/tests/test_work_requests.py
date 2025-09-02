@@ -5555,8 +5555,8 @@ class DeleteUnusedTests(TestCase):
         self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
 
 
-class ConfigureForWorkerTests(TestCase):
-    """test :py:meth:`WorkRequest.configure_for_worker`."""
+class PrepareForRunningTests(TestCase):
+    """test :py:meth:`WorkRequest.prepare_for_running`."""
 
     scenario = scenarios.DefaultContext()
 
@@ -5610,7 +5610,7 @@ class ConfigureForWorkerTests(TestCase):
         """Test with task_configuration unset."""
         del self.work_request.task_data["task_configuration"]
         self.work_request.save()
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         self.assertEqual(
             self.work_request.configured_task_data, self.work_request.task_data
         )
@@ -5629,7 +5629,7 @@ class ConfigureForWorkerTests(TestCase):
             KeyError,
             "'invalid@debusine:task-configuration' does not exist or is hidden",
         ):
-            self.work_request.configure_for_worker(self.worker)
+            self.work_request.prepare_for_running(self.worker)
         self.assertIsNone(self.work_request.configured_task_data)
         self.assertIsNone(self.work_request.dynamic_task_data)
 
@@ -5638,7 +5638,7 @@ class ConfigureForWorkerTests(TestCase):
         self.default_config_collection.delete()
         del self.work_request.task_data["task_configuration"]
         self.work_request.save()
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         self.assertEqual(
             self.work_request.configured_task_data, self.work_request.task_data
         )
@@ -5651,7 +5651,7 @@ class ConfigureForWorkerTests(TestCase):
         """Test with task_configuration set to None."""
         self.work_request.task_data["task_configuration"] = None
         self.work_request.save()
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         self.assertEqual(
             self.work_request.configured_task_data, self.work_request.task_data
         )
@@ -5670,7 +5670,7 @@ class ConfigureForWorkerTests(TestCase):
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         self.assertEqual(self.work_request.task_data, task_data)
         self.assertEqual(self.work_request.configured_task_data, task_data)
         self.assertEqual(
@@ -5708,7 +5708,7 @@ class ConfigureForWorkerTests(TestCase):
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         # Configured task data is not reflected in work_request.task_data
         self.assertEqual(self.work_request.task_data, task_data)
         # It is found in configured_task_data
@@ -5750,7 +5750,7 @@ class ConfigureForWorkerTests(TestCase):
 
         # Explicitly set to None
         self.work_request.task_data["build_profiles"] = None
-        self.work_request.configure_for_worker(self.worker)
+        self.work_request.prepare_for_running(self.worker)
         # Configured task data is not reflected in work_request.task_data
         self.assertEqual(
             self.work_request.task_data,
@@ -5810,7 +5810,7 @@ class ConfigureForWorkerTests(TestCase):
             TaskConfigError,
             r"(?s)Configured task data is invalid.+extra fields not permitted",
         ):
-            self.work_request.configure_for_worker(self.worker)
+            self.work_request.prepare_for_running(self.worker)
 
     def test_used_task_data(self) -> None:
         """Ensure used_task_data picks the right data."""
