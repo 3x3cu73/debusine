@@ -1523,7 +1523,26 @@ class Cli:
         if self.args.set:
             new = WorkspaceInheritanceChain.from_strings(self.args.set)
         if self.args.edit:
-            editor: YamlEditor[list[Any]] = YamlEditor(new.dict()["chain"])
+            editor: YamlEditor[list[Any]] = YamlEditor(
+                new.dict()["chain"],
+                help_text=[
+                    "Here you can configure the inheritance"
+                    f" of workspace '{workspace}'.",
+                    "",
+                    "This is a YAML list of dictionaries with"
+                    " 'id/scope/workspace' keys.",
+                    "Usually you specify the workspace,"
+                    " and optionally the scope. The scope",
+                    "is only required to refer to a workspace"
+                    " outside of the current scope.",
+                    "",
+                    "For example:",
+                    "",
+                    "- workspace: base",
+                    "- scope: some-other-scope",
+                    "  workspace: foobar",
+                ],
+            )
             if editor.edit():
                 new = WorkspaceInheritanceChain(chain=editor.value)
 
