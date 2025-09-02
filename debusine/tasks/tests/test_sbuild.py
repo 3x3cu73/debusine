@@ -897,7 +897,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         expected_args = [
             "--dist=bookworm",
             "--chroot-mode=autopkgtest",
-            "--autopkgtest-virt-server=fake",
+            "--autopkgtest-virt-server=autopkgtest-virt-fake",
             "--autopkgtest-virt-server-opt=--abc=123",
             "--autopkgtest-virt-server-opt=--def=1%%3",
         ]
