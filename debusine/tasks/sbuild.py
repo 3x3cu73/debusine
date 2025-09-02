@@ -341,7 +341,7 @@ class Sbuild(
             virt_server = self.executor.autopkgtest_virt_server()
             args += [
                 "--chroot-mode=autopkgtest",
-                f"--autopkgtest-virt-server={virt_server}",
+                f"--autopkgtest-virt-server=autopkgtest-virt-{virt_server}",
             ] + [
                 f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                 for opt in self.executor.autopkgtest_virt_args()
