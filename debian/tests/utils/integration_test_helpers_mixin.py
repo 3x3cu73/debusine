@@ -23,9 +23,10 @@ import yaml
 from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.test import TestCase
 from utils.client import Client
+from utils.server import DebusineServer
 
 
 class IntegrationTestHelpersMixin(TestCase):
@@ -163,7 +164,7 @@ class IntegrationTestHelpersMixin(TestCase):
                 [dsc_file] = [
                     file for file in files if file.name.endswith(".dsc")
                 ]
-                version = dsc_file.name.split("_")[1]
+                version = dsc_file.name.removesuffix(".dsc").split("_")[1]
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
@@ -334,3 +335,10 @@ class IntegrationTestHelpersMixin(TestCase):
         assert Client.wait_for_work_request_completed(
             workflow_id, "success", timeout=1800 * len(suites)
         )
+
+    def create_suite(self, suite_name: str) -> None:
+        """Create a suite collection."""
+        result = DebusineServer.execute_command(
+            "create_collection", suite_name, CollectionCategory.SUITE
+        )
+        self.assertEqual(result.returncode, 0)

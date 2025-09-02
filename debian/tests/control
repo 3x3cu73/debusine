@@ -66,12 +66,11 @@ Depends:
  python3-responses,
 Restrictions: allow-stderr, needs-root
 
-Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff
+Tests: integration-tests-workflow-debian-pipeline
 Depends:
  autopkgtest,
  ca-certificates,
  debian-archive-keyring,
- debootstrap,
  debusine-client,
  debusine-server,
  debusine-worker,

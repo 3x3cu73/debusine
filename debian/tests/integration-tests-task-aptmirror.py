@@ -27,7 +27,6 @@ import gpg
 import requests
 import yaml
 
-from debusine.artifacts.models import CollectionCategory
 from debusine.signing.gnupg import gpg_ephemeral_context, gpg_generate
 from utils.client import Client
 from utils.common import Configuration
@@ -66,13 +65,6 @@ class IntegrationTaskAPTMirrorTests(
         self.architecture = subprocess.check_output(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
-
-    def create_suite(self, suite_name: str) -> None:
-        """Create a suite collection."""
-        result = DebusineServer.execute_command(
-            "create_collection", suite_name, CollectionCategory.SUITE
-        )
-        self.assertEqual(result.returncode, 0)
 
     def add_suite_to_archive(self, suite_name: str) -> None:
         """Add a suite to our workspace's archive."""
