@@ -1,0 +1,1 @@
+Do not fail task configuration when deleted entries exist.
