@@ -54,6 +54,8 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
+from debian.debian_support import Version
+
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -1149,6 +1151,32 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         if backend == "auto":
             backend = self.DEFAULT_BACKEND
         return backend
+
+    def get_package_version(self, package_name: str) -> Version:
+        """
+        Get the installed version of a package in the executor.
+
+        :raises subprocess.CalledProcessError: if the package is not
+          installed (also logged to ``install.log``).
+        """
+        assert self.executor_instance is not None
+        cmd = ["dpkg-query", "--show", "--showformat=${Version}", package_name]
+        try:
+            return Version(
+                self.executor_instance.run(
+                    cmd, check=True, run_as_root=True, text=True
+                ).stdout
+            )
+        except subprocess.CalledProcessError as e:
+            with self.open_debug_log_file("install.log", mode="a") as log:
+                log.write(
+                    f"Failed to determine available {package_name} version.\n"
+                    f"command: {shlex.join(cmd)}\n"
+                    f"exitcode: {e.returncode}\n"
+                    f"stdout: {e.stdout}\n"
+                    f"stderr: {e.stderr}\n"
+                )
+                raise
 
     def prepare_to_run(
         self, download_directory: Path, execute_directory: Path

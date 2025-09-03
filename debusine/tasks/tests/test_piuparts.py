@@ -16,9 +16,10 @@ import textwrap
 from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
-from subprocess import CalledProcessError
 from unittest import mock
 from unittest.mock import MagicMock, call
+
+from debian.debian_support import Version
 
 try:
     import pydantic.v1 as pydantic
@@ -39,7 +40,6 @@ from debusine.client.models import (
     StrMaxLength255,
 )
 from debusine.tasks import Piuparts, TaskConfigError
-from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
     BackendType,
     LookupMultiple,
@@ -530,35 +530,27 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         check_piuparts_version_mocked.assert_called_once()
 
     def test_check_piuparts_version_stretch(self) -> None:
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-        self.task.executor_instance.run.return_value.returncode = 0
-        self.task.executor_instance.run.return_value.stdout = textwrap.dedent(
-            """\
-            Package: piuparts
-            Version: 0.77
-            """
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            (
-                r"The environment contains a version of piuparts \(0\.77\) "
-                r"that is too old\. Container-based backends require "
-                r"piuparts >= 1\.5\. We recommend a >= trixie environment "
-                r"with an older base_tgz\."
+        with (
+            mock.patch.object(
+                self.task, "get_package_version", return_value=Version("0.77")
+            ),
+            self.assertRaisesRegex(
+                TaskConfigError,
+                (
+                    r"The environment contains a version of piuparts \(0\.77\) "
+                    r"that is too old\. Container-based backends require "
+                    r"piuparts >= 1\.5\. We recommend a >= trixie environment "
+                    r"with an older base_tgz\."
+                ),
             ),
         ):
             self.task._check_piuparts_version()
 
     def test_check_piuparts_version_trixie(self) -> None:
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-        self.task.executor_instance.run.return_value.returncode = 0
-        self.task.executor_instance.run.return_value.stdout = textwrap.dedent(
-            """\
-            Package: piuparts
-            Version: 1.6.0
-            """
-        )
-        self.task._check_piuparts_version()
+        with mock.patch.object(
+            self.task, "get_package_version", return_value=Version("1.6.0")
+        ):
+            self.task._check_piuparts_version()
 
     def test_check_piuparts_version_incus_vm(self) -> None:
         self.task = Piuparts(
@@ -567,43 +559,13 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 "backend": BackendType.INCUS_VM,
             }
         )
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
 
-        self.task._check_piuparts_version()
-        self.task.executor_instance.run.assert_not_called()
-
-    def test_check_piuparts_version_apt_cache_error(self) -> None:
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-        self.task.executor_instance.run.side_effect = CalledProcessError(
-            returncode=1,
-            cmd=["apt-cache", "show", "piuparts"],
-            output="STDOUT",
-            stderr="STDERR",
-        )
-        with self.assertRaises(CalledProcessError):
+        with mock.patch.object(
+            self.task, "get_package_version"
+        ) as mock_get_package_version:
             self.task._check_piuparts_version()
 
-        assert self.task._debug_log_files_directory
-        log_file_contents = (
-            Path(self.task._debug_log_files_directory.name) / "install.log"
-        ).read_text()
-
-        self.assertEqual(
-            log_file_contents,
-            (
-                "Failed to determine available piuparts version.\n"
-                "command: apt-cache show piuparts\n"
-                "exitcode: 1\n"
-                "stdout: STDOUT\n"
-                "stderr: STDERR\n"
-            ),
-        )
-
-    def test_check_piuparts_version_apt_cache_empty(self) -> None:
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-        self.task.executor_instance.run.return_value.returncode = 0
-        self.task.executor_instance.run.return_value.stdout = ""
-        self.task._check_piuparts_version()
+        mock_get_package_version.assert_not_called()
 
     def test_prepare_base_tgz_raise_assertion_error(self) -> None:
         """_prepare_base_tgz raise AssertionError: executor_instance is None."""
