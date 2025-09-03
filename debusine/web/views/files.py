@@ -72,7 +72,10 @@ class FileUI(NamedTuple):
         if file.content_type is not None:
             content_type = file.content_type
             main_type, _ = parse_header_parameters(content_type)
-            if main_type.startswith("text/") or main_type == "application/json":
+            if main_type.startswith("text/") or main_type in {
+                "application/json",
+                "inode/x-empty",
+            }:
                 if main_type not in {
                     "text/plain",
                     "text/markdown",

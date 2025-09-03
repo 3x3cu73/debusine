@@ -124,6 +124,12 @@ class FileUITests(TestCase):
                 "application/json; charset=us-ascii",
             ),
             SubTest(
+                "empty",
+                "inode/x-empty; charset=binary",
+                files.TextFileWidget,
+                "text/plain",
+            ),
+            SubTest(
                 "a.out",
                 "application/octet-stream",
                 files.BinaryFileWidget,
