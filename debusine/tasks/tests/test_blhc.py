@@ -8,9 +8,12 @@
 # contained in the LICENSE file.
 
 """Unit tests for the blhc task support on the worker."""
+
 import itertools
+import textwrap
 from pathlib import Path
-from unittest.mock import call
+from subprocess import CalledProcessError
+from unittest.mock import MagicMock, call, patch
 
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
@@ -21,6 +24,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import Blhc, TaskConfigError
+from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
@@ -187,13 +191,104 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             f"No *.build files to be analyzed. Files: {files}\n",
         )
 
+    def test_blhc_supports_debian_option_stretch(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.run.return_value.stdout = textwrap.dedent(
+            """\
+            Package: blhc
+            Version: 0.07+20161116+gitbf41976-1
+            """
+        )
+        self.assertFalse(self.task._blhc_supports_debian_option())
+
+    def test_blhc_supports_debian_option_buster(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.run.return_value.stdout = textwrap.dedent(
+            """\
+            Package: blhc
+            Version: 0.09-1
+            """
+        )
+        self.assertTrue(self.task._blhc_supports_debian_option())
+
+    def test_blhc_supports_debian_option_apt_cache_error(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.side_effect = CalledProcessError(
+            returncode=1,
+            cmd=["apt-cache", "show", "blhc"],
+            output="STDOUT",
+            stderr="STDERR",
+        )
+        with self.assertRaises(CalledProcessError):
+            self.task._blhc_supports_debian_option()
+
+        assert self.task._debug_log_files_directory
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "install.log"
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            (
+                "Failed to determine available blhc version.\n"
+                "command: apt-cache show blhc\n"
+                "exitcode: 1\n"
+                "stdout: STDOUT\n"
+                "stderr: STDERR\n"
+            ),
+        )
+
+    def test_blhc_supports_debian_option_apt_cache_empty(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.run.return_value.stdout = ""
+        self.assertFalse(self.task._blhc_supports_debian_option())
+
+    def test_cmdline_without_debian_option(self) -> None:
+        self.task._blhc_target = self.create_temporary_file()
+
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=False,
+        ) as mock_blhc_supports_debian_option:
+            cmdline = self.task._cmdline()
+
+        self.assertEqual(cmdline, ["blhc", str(self.task._blhc_target)])
+        mock_blhc_supports_debian_option.assert_called_once_with()
+
+    def test_cmdline_with_debian_option(self) -> None:
+        self.task._blhc_target = self.create_temporary_file()
+
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ) as mock_blhc_supports_debian_option:
+            cmdline = self.task._cmdline()
+
+        self.assertEqual(
+            cmdline, ["blhc", "--debian", str(self.task._blhc_target)]
+        )
+        mock_blhc_supports_debian_option.assert_called_once_with()
+
     def test_cmdline_with_extra_flags(self) -> None:
         """Cmdline add extra_flags."""
         extra_flags = ["--bindnow"]
         self.configure_task(override={"extra_flags": extra_flags})
         self.task._blhc_target = self.create_temporary_file()
 
-        cmdline = self.task._cmdline()
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ):
+            cmdline = self.task._cmdline()
 
         self.assertIn(extra_flags[0], cmdline)
         self.assertEqual(cmdline[-1], str(self.task._blhc_target))
@@ -297,14 +392,20 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
         self.assertEqual(self.task._blhc_target, file1)
-        self.assertEqual(
-            self.task._cmdline(),
-            [
-                "blhc",
-                "--debian",
-                str(file1),
-            ],
-        )
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ):
+            self.assertEqual(
+                self.task._cmdline(),
+                [
+                    "blhc",
+                    "--debian",
+                    str(file1),
+                ],
+            )
 
         # Create file that will be attached when uploading the artifacts
         blhc_output = download_directory / self.task.CAPTURE_OUTPUT_FILENAME

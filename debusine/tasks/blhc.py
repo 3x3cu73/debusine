@@ -9,8 +9,13 @@
 
 """Task to use blhc in debusine."""
 
+import shlex
 from pathlib import Path
+from subprocess import CalledProcessError
 from typing import Any
+
+from debian.deb822 import Packages
+from debian.debian_support import Version
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
@@ -86,16 +91,55 @@ class Blhc(
             self.dynamic_data.environment_id,
         ]
 
+    def _blhc_supports_debian_option(self) -> bool:
+        """
+        Check whether the environment's blhc supports ``--debian``.
+
+        This was added in https://bugs.debian.org/845339, and we want to use
+        it if it's available, but if it isn't then it's better to omit that
+        option than to fail.
+        """
+        assert self.executor_instance is not None
+
+        min_version = Version("0.07+20170817+gita232d32")
+
+        cmd = ["apt-cache", "show", "blhc"]
+        try:
+            p = self.executor_instance.run(
+                cmd,
+                check=True,
+                run_as_root=True,
+                text=True,
+            )
+        except CalledProcessError as e:
+            with self.open_debug_log_file("install.log", mode="a") as log:
+                log.write(
+                    f"Failed to determine available blhc version.\n"
+                    f"command: {shlex.join(cmd)}\n"
+                    f"exitcode: {e.returncode}\n"
+                    f"stdout: {e.stdout}\n"
+                    f"stderr: {e.stderr}\n"
+                )
+                raise
+        # `apt-cache show blhc` will only produce a small number of
+        # paragraphs, so we don't need the fast parser.  With the default
+        # behaviour (`use_apt_pkg=True`), we got a "Parsing of Deb822 data
+        # with python3-apt's apt_pkg was requested but this cannot be done
+        # on non-file input" warning.
+        return any(
+            package.source_version >= min_version
+            for package in Packages.iter_paragraphs(p.stdout, use_apt_pkg=False)
+        )
+
     def _cmdline(self) -> list[str]:
         """
         Build the blhc command line.
 
         Use configuration of self.data and self.blhc_target.
         """
-        cmd = [
-            "blhc",
-            "--debian",
-        ]
+        cmd = ["blhc"]
+        if self._blhc_supports_debian_option():
+            cmd.append("--debian")
 
         if extra_flags := self.data.extra_flags:
             for flag in extra_flags:
