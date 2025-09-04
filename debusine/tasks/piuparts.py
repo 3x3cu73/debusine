@@ -23,10 +23,8 @@ import tarfile
 from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
-from subprocess import CalledProcessError
 from typing import Any
 
-from debian.deb822 import Packages
 from debian.debian_support import Version
 
 import debusine.utils
@@ -203,14 +201,14 @@ class Piuparts(
             check=True,
         )
 
-        self._check_piuparts_version()
-
         self.run_executor_command(
             ["apt-get", "--yes", "install", "piuparts"],
             log_filename="install.log",
             run_as_root=True,
             check=True,
         )
+
+        self._check_piuparts_version()
 
         self._prepare_base_tgz(download_directory)
         self._scripts_dir = download_directory / "scripts"
@@ -226,42 +224,17 @@ class Piuparts(
             return
 
         # We are inside a container, and can't create device nodes (#638)
+        installed_version = self.get_package_version("piuparts")
         min_version = Version("1.5")
 
-        cmd = ["apt-cache", "show", "piuparts"]
-        assert self.executor_instance
-        try:
-            p = self.executor_instance.run(
-                cmd,
-                check=True,
-                run_as_root=True,
-                text=True,
+        if installed_version < min_version:
+            raise TaskConfigError(
+                f"The environment contains a version of piuparts "
+                f"({installed_version}) that is too old. "
+                f"Container-based backends require piuparts >= "
+                f"{min_version}. We recommend a >= trixie environment "
+                f"with an older base_tgz."
             )
-        except CalledProcessError as e:
-            with self.open_debug_log_file("install.log", mode="a") as log:
-                log.write(
-                    f"Failed to determine available piuparts version.\n"
-                    f"command: {shlex.join(cmd)}\n"
-                    f"exitcode: {e.returncode}\n"
-                    f"stdout: {e.stdout}\n"
-                    f"stderr: {e.stderr}\n"
-                )
-                raise
-        # `apt-cache show piuparts` will only produce a small number of
-        # paragraphs, so we don't need the fast parser.  With the default
-        # behaviour (`use_apt_pkg=True`), we got a "Parsing of Deb822 data
-        # with python3-apt's apt_pkg was requested but this cannot be done
-        # on non-file input" warning.
-        for package in Packages.iter_paragraphs(p.stdout, use_apt_pkg=False):
-            if package.source_version < min_version:
-                raise TaskConfigError(
-                    f"The environment contains a version of piuparts "
-                    f"({package.source_version}) that is too old. "
-                    f"Container-based backends require piuparts >= "
-                    f"{min_version}. We recommend a >= trixie environment "
-                    f"with an older base_tgz."
-                )
-            break
 
     def _prepare_base_tgz(self, download_directory: Path) -> None:
         """

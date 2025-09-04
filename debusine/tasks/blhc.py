@@ -12,6 +12,8 @@
 from pathlib import Path
 from typing import Any
 
+from debian.debian_support import Version
+
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
@@ -86,16 +88,27 @@ class Blhc(
             self.dynamic_data.environment_id,
         ]
 
+    def _blhc_supports_debian_option(self) -> bool:
+        """
+        Check whether the environment's blhc supports ``--debian``.
+
+        This was added in https://bugs.debian.org/845339, and we want to use
+        it if it's available, but if it isn't then it's better to omit that
+        option than to fail.
+        """
+        return self.get_package_version("blhc") >= Version(
+            "0.07+20170817+gita232d32"
+        )
+
     def _cmdline(self) -> list[str]:
         """
         Build the blhc command line.
 
         Use configuration of self.data and self.blhc_target.
         """
-        cmd = [
-            "blhc",
-            "--debian",
-        ]
+        cmd = ["blhc"]
+        if self._blhc_supports_debian_option():
+            cmd.append("--debian")
 
         if extra_flags := self.data.extra_flags:
             for flag in extra_flags:

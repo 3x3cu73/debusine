@@ -27,6 +27,7 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
+from debian.debian_support import Version
 
 try:
     import pydantic.v1 as pydantic
@@ -2299,6 +2300,54 @@ class BaseTaskWithExecutorTests(TestCase):
 
         self.assertIs(self.task.executor_instance, executor_instance_mock)
         executor_instance_mock.start.assert_called_with()
+
+    def test_get_package_version_success(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.run.return_value.stdout = "1.0"
+
+        self.assertEqual(self.task.get_package_version("hello"), Version("1.0"))
+
+        self.task.executor_instance.run.assert_called_once_with(
+            ["dpkg-query", "--show", "--showformat=${Version}", "hello"],
+            check=True,
+            run_as_root=True,
+            text=True,
+        )
+
+    def test_get_package_version_dpkg_query_error(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.side_effect = (
+            subprocess.CalledProcessError(
+                returncode=1,
+                cmd=[
+                    "dpkg-query",
+                    "--show",
+                    "--showformat=${Version}",
+                    "hello",
+                ],
+                output="STDOUT",
+                stderr="STDERR",
+            )
+        )
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.task.get_package_version("hello")
+
+        assert self.task._debug_log_files_directory
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "install.log"
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            (
+                "Failed to determine available hello version.\n"
+                "command: dpkg-query --show '--showformat=${Version}' hello\n"
+                "exitcode: 1\n"
+                "stdout: STDOUT\n"
+                "stderr: STDERR\n"
+            ),
+        )
 
     def test_execute_call_directory_push(self) -> None:
         """_execute(): self.executor is not None: call directory_push()."""
