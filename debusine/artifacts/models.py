@@ -752,6 +752,26 @@ class DebusineSigningOutput(ArtifactData):
         return None
 
 
+class DebianBlhc(ArtifactData):
+    """Data for debian:blhc artifacts."""
+
+    # TODO: Once old artifacts created without them have expired, these
+    # should become required.
+    source: str | None = None
+    version: str | None = None
+    architecture: str | None = None
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        if self.architecture is None:
+            return "blhc analysis"
+        else:
+            return (
+                f"blhc analysis for"
+                f" {self.source}_{self.version}_{self.architecture}"
+            )
+
+
 class DebDiff(ArtifactData):
     """Data for debian:debdiff artifacts."""
 

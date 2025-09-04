@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianBlhc,
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
@@ -185,7 +186,12 @@ class BlhcWorkflowTests(TestCase):
     ) -> CollectionItem:
         """Add a blhc result to a ``debian:qa-results`` collection."""
         return qa_results.manager.add_artifact(
-            self.playground.create_artifact(category=ArtifactCategory.BLHC)[0],
+            self.playground.create_artifact(
+                category=ArtifactCategory.BLHC,
+                data=DebianBlhc(
+                    source=package, version=version, architecture=architecture
+                ),
+            )[0],
             user=self.playground.get_default_user(),
             variables={
                 "package": package,
@@ -580,7 +586,11 @@ class BlhcWorkflowTests(TestCase):
         # Completing the work request stores the QA result.
         self.assertTrue(child.mark_pending())
         result, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BLHC, work_request=child
+            category=ArtifactCategory.BLHC,
+            data=DebianBlhc(
+                source="hello", version="1.0-2", architecture="amd64"
+            ),
+            work_request=child,
         )
         self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
         self.assertEqual(

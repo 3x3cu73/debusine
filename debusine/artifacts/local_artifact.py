@@ -745,18 +745,24 @@ class DebianSystemTarballArtifact(
         return files
 
 
-class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
+class BlhcArtifact(LocalArtifact[data_models.DebianBlhc]):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = data_models.ArtifactCategory.BLHC
-    data: data_models.EmptyArtifactData = pydantic.Field(
-        default_factory=data_models.EmptyArtifactData
-    )
 
     @classmethod
-    def create(cls, blhc_output: Path) -> Self:
+    def create(
+        cls,
+        blhc_output: Path,
+        build_log: data_models.DebianPackageBuildLog | None,
+    ) -> Self:
         """Return a BlhcArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianBlhc(
+            source=None if build_log is None else build_log.source,
+            version=None if build_log is None else build_log.version,
+            architecture=None if build_log is None else build_log.architecture,
+        )
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 

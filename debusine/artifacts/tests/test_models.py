@@ -663,6 +663,20 @@ class DebusineSigningOutputTest(TestCase):
         self.assertIsNone(label)
 
 
+class DebianBlhcTests(TestCase):
+    """Test the DebianBlhc model."""
+
+    def test_get_label_no_architecture(self) -> None:
+        data = data_models.DebianBlhc()
+        self.assertEqual(data.get_label(), "blhc analysis")
+
+    def test_get_label(self) -> None:
+        data = data_models.DebianBlhc(
+            source="hello", version="1.0", architecture="amd64"
+        )
+        self.assertEqual(data.get_label(), "blhc analysis for hello_1.0_amd64")
+
+
 class DebDiffTest(TestCase):
     """Test the DebDiff model."""
 

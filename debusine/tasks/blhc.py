@@ -176,7 +176,10 @@ class Blhc(
 
         blhc_file = exec_directory / self.CAPTURE_OUTPUT_FILENAME
 
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_file)
+        # TODO: Set build_log based on the input artifact.
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_file, build_log=None
+        )
 
         uploaded = self.debusine.upload_artifact(
             blhc_artifact,

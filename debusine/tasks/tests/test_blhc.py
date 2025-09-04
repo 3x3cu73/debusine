@@ -294,7 +294,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_output)
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, build_log=None
+        )
 
         upload_artifact_calls.append(
             call(
@@ -375,7 +377,8 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         debusine_mock.upload_artifact.assert_called_once_with(
             BlhcArtifact.create(
-                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME
+                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME,
+                build_log=None,
             ),
             workspace=self.task.workspace_name,
             work_request=self.task.work_request_id,

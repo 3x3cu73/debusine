@@ -3,7 +3,15 @@
 Category ``debian:blhc``
 ========================
 
-* Data: empty
+* Data:
+
+  * ``source``: name of the source package built, copied from the
+    corresponding :artifact:`debian:package-build-log` artifact
+  * ``version``: version of the source package built, copied from the
+    corresponding :artifact:`debian:package-build-log` artifact
+  * ``architecture`` (optional): the architecture that the build is for,
+    copied from the corresponding :artifact:`debian:package-build-log`
+    artifact
 
 * Files:
 
