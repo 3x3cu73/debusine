@@ -4207,6 +4207,23 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
         El = WorkspaceInheritanceChainElement
         self.assertIsNone(self.cli([], current=self.chain(El(id=1), El(id=2))))
 
+    def test_get_invalid_workspace(self) -> None:
+        with (
+            mock.patch.object(
+                self.debusine,
+                "get_workspace_inheritance",
+                side_effect=DebusineError(problem={"error": "expected error"}),
+            ),
+        ):
+            cli = self.create_cli(["workspace-inheritance", "workspace"])
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=3
+            )
+            self.assertEqual(
+                stdout, "result: failure\nerror:\n  error: expected error\n"
+            )
+            self.assertEqual(stderr, "")
+
     def test_change(self) -> None:
         El = WorkspaceInheritanceChainElement
         el1, el2, el3 = El(id=1), El(id=2), El(id=3)
