@@ -364,6 +364,7 @@ class DebDiffWorkflowData(BaseWorkflowData):
 class BlhcWorkflowData(RegressionTrackingWorkflowData):
     """`blhc` workflow data."""
 
+    source_artifact: LookupSingle | None = None
     package_build_logs: LookupMultiple
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
@@ -371,6 +372,20 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
     codename: str
 
     arch_all_host_architecture: str = "amd64"
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_source_artifact(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``source_artifact`` is required for regression tracking."""
+        if (
+            values.get("enable_regression_tracking")
+            and values.get("source_artifact") is None
+        ):
+            raise ValueError(
+                '"source_artifact" is required if '
+                '"enable_regression_tracking" is set'
+            )
+        return values
 
 
 class QAWorkflowData(RegressionTrackingWorkflowData):
