@@ -14,5 +14,6 @@ Reference for Debusine contributors
    coding-practices
    release-note-practices
    documentation-practices
+   javascript-practices
    internal-api/index
 
