@@ -76,6 +76,11 @@ class Blhc(
                 default_category=CollectionCategory.ENVIRONMENTS,
             ).id,
             input_artifact_id=input_artifact.id,
+            # We don't need the dose-distcheck analysis, and it's
+            # potentially complex.
+            input_artifact_data=input_artifact.data.copy(
+                update={"bd_uninstallable": None}
+            ),
             subject=package_name,
         )
 
@@ -171,14 +176,15 @@ class Blhc(
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
+        assert self.dynamic_data
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
         blhc_file = exec_directory / self.CAPTURE_OUTPUT_FILENAME
 
-        # TODO: Set build_log based on the input artifact.
         blhc_artifact = BlhcArtifact.create(
-            blhc_output=blhc_file, build_log=None
+            blhc_output=blhc_file,
+            build_log=self.dynamic_data.input_artifact_data,
         )
 
         uploaded = self.debusine.upload_artifact(
