@@ -24,12 +24,14 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineTaskConfiguration,
+    SINGLETON_COLLECTION_CATEGORIES,
 )
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
+    CollectionSerializer,
     TaskConfigurationCollectionContents,
     TaskConfigurationCollectionContentsSerializer,
     TaskConfigurationCollectionUpdateResultsSerializer,
@@ -290,5 +292,173 @@ class TaskConfigurationCollectionView(BaseAPIView):
                     "unchanged": unchanged,
                 }
             ).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class CollectionView(BaseAPIView):
+    """View to inspect and configure a collection."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+    parser_classes = [JSONParser]
+
+    def get_collection(
+        self, workspace: str, category: str, name: str
+    ) -> Collection:
+        """Set up self.workspace and self.collection."""
+        workspace = self.kwargs["workspace"]
+        self.set_current_workspace(workspace)
+        try:
+            collection = context.require_workspace().get_collection(
+                user=context.require_user(),
+                category=category,
+                name=name,
+            )
+        except Collection.DoesNotExist:
+            raise DebusineAPIException(
+                title="Collection not found",
+                detail=(
+                    f"{category!r} collection {name!r} does not exist"
+                    f" in workspace {workspace!r}"
+                ),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        self.enforce(collection.can_display)
+        return collection
+
+    def get(
+        self,
+        request: Request,  # noqa: U100
+        workspace: str,
+        ccat: str,
+        cname: str,
+    ) -> Response:
+        """Retrieve the contents of the collection."""
+        collection = self.get_collection(workspace, ccat, cname)
+        return Response(
+            CollectionSerializer(collection).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def set_name(self, collection: Collection, name: str) -> bool:
+        """
+        Set the collection name.
+
+        :return: True if the name has been changed
+        """
+        if name == collection.name:
+            return False
+
+        if (
+            collection.category in SINGLETON_COLLECTION_CATEGORIES
+            and name != "_"
+        ):
+            raise DebusineAPIException(
+                title="Invalid name for singleton collection",
+                detail=(
+                    f"'{collection.category}' singleton collections"
+                    " must be named '_'"
+                ),
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if Collection.objects.filter(
+            category=collection.category, name=name
+        ).exists():
+            raise DebusineAPIException(
+                title="New name conflicts with an existing collection",
+                detail=(
+                    "A collection with category"
+                    f" '{collection.category}' called {name!r}"
+                    " already exists"
+                ),
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        collection.name = name
+        return True
+
+    def set_full_history_retention_period(
+        self, collection: Collection, value: int | None
+    ) -> bool:
+        """
+        Set the full history retention period.
+
+        :return: True if the value has been changed
+        """
+        if value == collection.full_history_retention_period:
+            return False
+        collection.full_history_retention_period = value
+        return True
+
+    def set_metadata_only_retention_period(
+        self, collection: Collection, value: int | None
+    ) -> bool:
+        """
+        Set the full history retention period.
+
+        :return: True if the value has been changed
+        """
+        if value == collection.metadata_only_retention_period:
+            return False
+        collection.metadata_only_retention_period = value
+        return True
+
+    def set_data(self, collection: Collection, value: dict[str, Any]) -> bool:
+        """
+        Set the collection data.
+
+        :return: True if the value has been changed
+        """
+        if value == collection.data:
+            return False
+        # TODO: The key-value data should be validated against the
+        # collection's pydantic data model, once we have it.
+        # See https://salsa.debian.org/freexian-team/debusine/-/issues/923
+        collection.data = value
+        return True
+
+    def post(
+        self, request: Request, workspace: str, ccat: str, cname: str
+    ) -> Response:
+        """Update the contents of the collection."""
+        collection = self.get_collection(workspace, ccat, cname)
+        self.enforce(collection.can_configure)
+        serializer = CollectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        changed: bool = False
+        if "name" in serializer.validated_data:
+            changed = (
+                self.set_name(collection, serializer.validated_data["name"])
+                or changed
+            )
+        if "full_history_retention_period" in serializer.validated_data:
+            changed = (
+                self.set_full_history_retention_period(
+                    collection,
+                    serializer.validated_data["full_history_retention_period"],
+                )
+                or changed
+            )
+        if "metadata_only_retention_period" in serializer.validated_data:
+            changed = (
+                self.set_metadata_only_retention_period(
+                    collection,
+                    serializer.validated_data["metadata_only_retention_period"],
+                )
+                or changed
+            )
+        if "data" in serializer.validated_data:
+            changed = (
+                self.set_data(collection, serializer.validated_data["data"])
+                or changed
+            )
+
+        if changed:
+            collection.save()
+
+        return Response(
+            CollectionSerializer(collection).data,
             status=status.HTTP_200_OK,
         )
