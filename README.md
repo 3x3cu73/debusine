@@ -1,4 +1,4 @@
-# Debusine
+![Debusine](images/debusine-logo-with-black-name.png)
 
 Debusine's goal is to be an integrated solution to build, distribute and
 maintain a Debian-based distribution.
