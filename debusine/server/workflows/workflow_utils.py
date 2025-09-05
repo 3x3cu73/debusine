@@ -241,9 +241,16 @@ def locate_debian_source_package(
     configuration_key: str, artifact: Artifact
 ) -> Artifact:
     """
-    Accept a debian:upload or debian:source-package in a workflow.
+    Find a :artifact:`debian:source-package` artifact for a workflow.
 
-    Resolve to the :artifact:`debian:source-package`.
+    :param configuration_key: The key in the workflow's task data from which
+      the given artifact was looked up.
+    :param artifact: A :artifact:`debian:source-package` or
+      :artifact:`debian:upload` artifact.
+    :return: If ``artifact`` is a
+      :artifact:`debian:source-package`, return it; if it is a
+      :artifact:`debian:upload`, return the related
+      :artifact:`debian:source-package`.
     """
     BaseTask.ensure_artifact_categories(
         configuration_key=configuration_key,
@@ -283,7 +290,7 @@ def locate_debian_source_package_lookup(
     workflow: "Workflow[Any, Any]", configuration_key: str, lookup: LookupSingle
 ) -> LookupSingle:
     """
-    Return a lookup to a debian:source-package.
+    Return a lookup to a :artifact:`debian:source-package`.
 
     If the specified lookup returns a :artifact:`debian:source-package`,
     return it.  If it returns a :artifact:`debian:upload`, find the related
@@ -313,9 +320,16 @@ def locate_debian_binary_packages(
     configuration_key: str, artifacts: Sequence[Artifact]
 ) -> list[Artifact]:
     """
-    Accept debian:upload or debian:binary-package artifacts in a workflow.
+    Find :artifact:`debian:binary-package` artifacts for a workflow.
 
-    Resolve to all the :artifact:`debian:binary-package` artifacts.
+    :param configuration_key: The key in the workflow's task data from which
+      the given artifacts were looked up.
+    :param artifacts: A sequence of :artifact:`debian:binary-package` or
+      :artifact:`debian:upload` artifacts.
+    :return: A list of artifacts: for each element of ``artifacts``, if it
+      is a :artifact:`debian:binary-package`, return it; if it is a
+      :artifact:`debian:upload`, return all the related
+      :artifact:`debian:binary-package` artifacts.
     """
     binary_packages: list[Artifact] = []
     for i, artifact in enumerate(artifacts):
