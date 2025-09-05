@@ -614,7 +614,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             ("sub-collection", LookupChildType.ANY, collection_item),
         ):
             lookup = f"{collection_lookup}/{name}"
-            with self.subTest(lookup=lookup, expect_type=expect_type):
+            with self.subTest(lookup=lookup, expect_type=expect_type.value):
                 if expected is not None:
                     self.assert_lookup_equal(
                         lookup,
@@ -821,45 +821,71 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
 
     def test_expect_type(self) -> None:
-        """If `expect_type` is given, the child type must match it."""
-        self.playground.create_collection("collection", CollectionCategory.TEST)
+        """`expect_type` requires results to be of that type."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
+        bare_item = self.playground.create_bare_data_item(collection, "bare")
+        artifact_item = self.create_artifact_item(collection, "artifact")
+        collection_item = self.create_collection_item(
+            collection, "sub-collection"
+        )
 
-        for child_type, expect_type, allowed in (
-            ("bare", LookupChildType.BARE, True),
-            ("bare", LookupChildType.ARTIFACT, False),
-            ("bare", LookupChildType.ARTIFACT_OR_PROMISE, True),
-            ("bare", LookupChildType.COLLECTION, False),
-            ("bare", LookupChildType.ANY, True),
-            ("artifact", LookupChildType.BARE, False),
-            ("artifact", LookupChildType.ARTIFACT, True),
-            ("artifact", LookupChildType.ARTIFACT_OR_PROMISE, True),
-            ("artifact", LookupChildType.COLLECTION, False),
-            ("artifact", LookupChildType.ANY, True),
-            ("collection", LookupChildType.BARE, False),
-            ("collection", LookupChildType.ARTIFACT, False),
-            ("collection", LookupChildType.ARTIFACT_OR_PROMISE, False),
-            ("collection", LookupChildType.COLLECTION, True),
-            ("collection", LookupChildType.ANY, True),
-            ("any", LookupChildType.BARE, False),
-            ("any", LookupChildType.ARTIFACT, False),
-            ("any", LookupChildType.ARTIFACT_OR_PROMISE, False),
-            ("any", LookupChildType.COLLECTION, False),
-            ("any", LookupChildType.ANY, True),
+        for child_type, expect_type, expected in (
+            ("bare", LookupChildType.BARE, [bare_item]),
+            ("bare", LookupChildType.ARTIFACT, None),
+            ("bare", LookupChildType.ARTIFACT_OR_PROMISE, [bare_item]),
+            ("bare", LookupChildType.COLLECTION, None),
+            ("bare", LookupChildType.ANY, [bare_item]),
+            ("artifact", LookupChildType.BARE, None),
+            ("artifact", LookupChildType.ARTIFACT, [artifact_item]),
+            ("artifact", LookupChildType.ARTIFACT_OR_PROMISE, [artifact_item]),
+            ("artifact", LookupChildType.COLLECTION, None),
+            ("artifact", LookupChildType.ANY, [artifact_item]),
+            ("artifact-or-promise", LookupChildType.BARE, None),
+            ("artifact-or-promise", LookupChildType.ARTIFACT, [artifact_item]),
+            (
+                "artifact-or-promise",
+                LookupChildType.ARTIFACT_OR_PROMISE,
+                [artifact_item],
+            ),
+            ("artifact-or-promise", LookupChildType.COLLECTION, None),
+            ("artifact-or-promise", LookupChildType.ANY, [artifact_item]),
+            ("collection", LookupChildType.BARE, None),
+            ("collection", LookupChildType.ARTIFACT, None),
+            ("collection", LookupChildType.ARTIFACT_OR_PROMISE, None),
+            ("collection", LookupChildType.COLLECTION, [collection_item]),
+            ("collection", LookupChildType.ANY, [collection_item]),
+            ("any", LookupChildType.BARE, None),
+            ("any", LookupChildType.ARTIFACT, None),
+            ("any", LookupChildType.ARTIFACT_OR_PROMISE, None),
+            ("any", LookupChildType.COLLECTION, None),
+            (
+                "any",
+                LookupChildType.ANY,
+                [bare_item, artifact_item, collection_item],
+            ),
         ):
             lookup = {
                 "collection": f"collection@{CollectionCategory.TEST}",
                 "child_type": child_type,
             }
-            with self.subTest(lookup=lookup, expect_type=expect_type):
-                if allowed:
+            with self.subTest(lookup=lookup, expect_type=expect_type.value):
+                if expected is not None:
                     self.assert_lookup_equal(
-                        lookup, (), expect_type=expect_type
+                        lookup,
+                        expected,
+                        expect_type=expect_type,
+                        parent_collection_lookup=collection_lookup,
                     )
                 else:
                     with self.assertRaisesRegex(
                         LookupError,
-                        f"Only lookups for type {expect_type.name.lower()!r} "
-                        f"are allowed here",
+                        f"Result from"
+                        f" {LookupMultiple.parse_obj([lookup]).export()}"
+                        f" is of type '.*' instead of expected"
+                        f" {expect_type.name.lower()!r}",
                     ):
                         lookup_multiple(
                             self.parse_lookup(lookup),

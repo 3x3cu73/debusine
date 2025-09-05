@@ -188,18 +188,19 @@ class PackagePublishWorkflowTests(TestCase):
             {
                 "copies": [
                     {
-                        "source_items": [
-                            source_artifact.id,
-                            *(
-                                f"internal@collections/name:build-{arch}"
-                                for arch in architectures
-                            ),
-                        ],
+                        "source_items": source_items,
                         "target_collection": target_suite.id,
                         "unembargo": False,
                         "replace": False,
                         "variables": {},
                     }
+                    for source_items in (
+                        [source_artifact.id],
+                        *(
+                            [f"internal@collections/name:build-{arch}"]
+                            for arch in architectures
+                        ),
+                    )
                 ]
             },
         )
@@ -293,35 +294,36 @@ class PackagePublishWorkflowTests(TestCase):
             task_name="copycollectionitems"
         )
 
-        self.assertEqual(
-            copy_collection_items.task_data,
+        expected_copies = [
             {
-                "copies": [
+                "source_items": [lookup],
+                "target_collection": target_suite.id,
+                "unembargo": True,
+                "replace": False,
+                "variables": {},
+            }
+            for lookup in binary_artifacts_lookup
+        ]
+        expected_copies.append(
+            {
+                "source_items": [
                     {
-                        "source_items": binary_artifacts_lookup,
-                        "target_collection": target_suite.id,
-                        "unembargo": True,
-                        "replace": False,
-                        "variables": {},
-                    },
-                    {
-                        "source_items": [
-                            {
-                                "collection": source_build_logs_collection.id,
-                                "lookup_filters": [
-                                    [
-                                        "same_work_request",
-                                        binary_artifacts_lookup,
-                                    ]
-                                ],
-                            }
+                        "collection": source_build_logs_collection.id,
+                        "lookup_filters": [
+                            [
+                                "same_work_request",
+                                binary_artifacts_lookup,
+                            ]
                         ],
-                        "target_collection": target_build_logs_collection.id,
-                        "unembargo": True,
-                        "replace": False,
-                    },
-                ]
-            },
+                    }
+                ],
+                "target_collection": target_build_logs_collection.id,
+                "unembargo": True,
+                "replace": False,
+            }
+        )
+        self.assertEqual(
+            copy_collection_items.task_data, {"copies": expected_copies}
         )
 
     @preserve_task_registry()
@@ -376,32 +378,33 @@ class PackagePublishWorkflowTests(TestCase):
             task_name="copycollectionitems"
         )
 
-        self.assertEqual(
-            copy_collection_items.task_data,
+        expected_copies = [
             {
-                "copies": [
+                "source_items": [lookup],
+                "target_collection": target_suite.id,
+                "unembargo": True,
+                "replace": False,
+                "variables": {},
+            }
+            for lookup in binary_artifacts_lookup
+        ]
+        expected_copies.append(
+            {
+                "source_items": [
                     {
-                        "source_items": binary_artifacts_lookup,
-                        "target_collection": target_suite.id,
-                        "unembargo": True,
-                        "replace": False,
-                        "variables": {},
-                    },
-                    {
-                        "source_items": [
-                            {
-                                "collection": source_task_history_collection.id,
-                                "lookup_filters": [
-                                    ["same_workflow", binary_artifacts_lookup]
-                                ],
-                            }
+                        "collection": source_task_history_collection.id,
+                        "lookup_filters": [
+                            ["same_workflow", binary_artifacts_lookup]
                         ],
-                        "target_collection": target_task_history_collection.id,
-                        "unembargo": True,
-                        "replace": False,
-                    },
-                ]
-            },
+                    }
+                ],
+                "target_collection": target_task_history_collection.id,
+                "unembargo": True,
+                "replace": False,
+            }
+        )
+        self.assertEqual(
+            copy_collection_items.task_data, {"copies": expected_copies}
         )
 
     def test_compute_dynamic_data_binary_package(self) -> None:

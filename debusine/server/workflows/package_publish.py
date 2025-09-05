@@ -15,6 +15,7 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
+from debusine.db.models import Collection, Workspace
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
@@ -25,7 +26,12 @@ from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupDict,
+    LookupMultiple,
+    LookupSingle,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 
 
@@ -36,26 +42,17 @@ class PackagePublishWorkflow(
 
     TASK_NAME = "package_publish"
 
-    def populate(self) -> None:
-        """Create work requests."""
-        target_suite = lookup_single(
-            lookup=self.data.target_suite,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        ).collection
-        target_workspace = target_suite.workspace
+    def _add_source(
+        self, copies: list[CopyCollectionItemsCopies], target_suite: Collection
+    ) -> None:
+        """Add a copy item for the source artifact."""
+        if self.data.source_artifact is None:
+            return
 
-        copies = [
+        copies.append(
             CopyCollectionItemsCopies(
                 source_items=LookupMultiple.parse_obj(
-                    (
-                        [self.data.source_artifact]
-                        if self.data.source_artifact is not None
-                        else []
-                    )
-                    + list(self.data.binary_artifacts)
+                    [self.data.source_artifact]
                 ),
                 # Identify the target collection by ID to avoid strange
                 # behaviour if the lookup result changes between now and
@@ -68,8 +65,37 @@ class PackagePublishWorkflow(
                 replace=self.data.replace,
                 variables=self.data.suite_variables,
             )
-        ]
+        )
 
+    def _add_binary(
+        self,
+        copies: list[CopyCollectionItemsCopies],
+        target_suite: Collection,
+        binary_artifact_lookup: LookupSingle | LookupDict,
+    ) -> None:
+        """Add copy items for a binary artifact."""
+        copies.append(
+            CopyCollectionItemsCopies(
+                source_items=LookupMultiple.parse_obj([binary_artifact_lookup]),
+                # Identify the target collection by ID to avoid strange
+                # behaviour if the lookup result changes between now and
+                # when the child task executes, e.g. due to creating a
+                # collection earlier in the inheritance chain.  Implementing
+                # https://salsa.debian.org/freexian-team/debusine/-/issues/495
+                # may allow us to do better here.
+                target_collection=target_suite.id,
+                unembargo=self.data.unembargo,
+                replace=self.data.replace,
+                variables=self.data.suite_variables,
+            )
+        )
+
+    def _add_build_logs(
+        self,
+        copies: list[CopyCollectionItemsCopies],
+        target_workspace: Workspace,
+    ) -> None:
+        """Add copy items for build logs."""
         if self.data.binary_artifacts.__root__:
             try:
                 source_build_logs_collection = self.lookup_singleton_collection(
@@ -105,6 +131,13 @@ class PackagePublishWorkflow(
                     )
                 )
 
+    def _add_task_history(
+        self,
+        copies: list[CopyCollectionItemsCopies],
+        target_workspace: Workspace,
+    ) -> None:
+        """Add copy items for task history."""
+        if self.data.binary_artifacts.__root__:
             try:
                 source_task_history_collection = (
                     self.lookup_singleton_collection(
@@ -143,6 +176,24 @@ class PackagePublishWorkflow(
                         replace=self.data.replace,
                     )
                 )
+
+    def populate(self) -> None:
+        """Create work requests."""
+        target_suite = lookup_single(
+            lookup=self.data.target_suite,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
+        target_workspace = target_suite.workspace
+
+        copies: list[CopyCollectionItemsCopies] = []
+        self._add_source(copies, target_suite)
+        for binary_artifact_lookup in self.data.binary_artifacts:
+            self._add_binary(copies, target_suite, binary_artifact_lookup)
+        self._add_build_logs(copies, target_workspace)
+        self._add_task_history(copies, target_workspace)
 
         wr = self.work_request_ensure_child(
             task_type=TaskTypes.SERVER,

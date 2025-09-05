@@ -552,23 +552,23 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_type(self) -> None:
         """The lookup must be of the correct type."""
-        self.playground.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST, workspace=self.workspace
         )
+        self.playground.create_bare_data_item(collection, "bare")
+        lookup = {
+            "collection": f"collection@{CollectionCategory.TEST}",
+            "child_type": "bare",
+        }
 
-        response = self.post_lookup(
-            {
-                "collection": f"collection@{CollectionCategory.TEST}",
-                "child_type": "bare",
-            },
-            LookupChildType.COLLECTION,
-        )
+        response = self.post_lookup(lookup, LookupChildType.COLLECTION)
 
         self.assertResponseProblem(
             response,
             "Lookup error",
             detail_pattern=(
-                "Only lookups for type 'collection' are allowed here"
+                f"Result from {lookup!r} is of type 'bare' instead of expected"
+                f" 'collection'"
             ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
