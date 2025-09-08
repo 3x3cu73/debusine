@@ -234,7 +234,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         artifacts = [self.playground.create_artifact()[0] for _ in range(3)]
 
         for i, artifact in enumerate(artifacts):
-            with self.subTest(artifact=artifact):
+            with self.subTest(artifact=repr(artifact)):
                 self.assert_lookup_equal(
                     artifact.id,
                     artifact,
@@ -276,7 +276,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             (artifacts[2], public_workspace, True),
         ):
             lookup = f"{artifact.id}@artifacts"
-            with self.subTest(lookup=lookup, workspace=workspace):
+            with self.subTest(lookup=lookup, workspace=repr(workspace)):
                 if visible:
                     self.assert_lookup_equal(
                         lookup, artifact, workspace=workspace
@@ -307,7 +307,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         ]
 
         for i, collection in enumerate(collections):
-            with self.subTest(collection=collection):
+            with self.subTest(collection=repr(collection)):
                 self.assert_lookup_equal(
                     collection.id,
                     collection,
@@ -353,7 +353,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             (collections[2], public_workspace, True),
         ):
             lookup = f"{collection.id}@collections"
-            with self.subTest(lookup=lookup, workspace=workspace):
+            with self.subTest(lookup=lookup, workspace=repr(workspace)):
                 if visible:
                     self.assert_lookup_equal(
                         lookup, collection, workspace=workspace
@@ -488,7 +488,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             (collections[2], public_workspace, True),
         ):
             lookup = f"{collection.name}@{CollectionCategory.TEST}"
-            with self.subTest(lookup=lookup, workspace=workspace):
+            with self.subTest(lookup=lookup, workspace=repr(workspace)):
                 if visible:
                     self.assert_lookup_equal(
                         lookup, collection, workspace=workspace

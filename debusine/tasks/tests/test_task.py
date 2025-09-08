@@ -490,7 +490,7 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         for task_type, registry in BaseTask._sub_tasks.items():
-            with self.subTest(type=task_type):
+            with self.subTest(type=task_type.value):
                 self.assertNotIn("abstract", registry)
                 self.assertNotIn("basetask", registry)
                 self.assertNotIn("baseexternaltask", registry)

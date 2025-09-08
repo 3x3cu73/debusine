@@ -182,7 +182,7 @@ class WidgetTests(TestCase):
             ("<foo>", "&lt;foo&gt;"),
             (SafeString("<safefoo>"), "<safefoo>"),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=value[:]):
                 self.assertEqual(self.render(value=value), rendered)
 
     def test_string_noautoescape(self) -> None:
@@ -197,7 +197,7 @@ class WidgetTests(TestCase):
             ("<foo>", "<foo>"),
             (SafeString("<safefoo>"), "<safefoo>"),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=value[:]):
                 self.assertEqual(
                     self.render(template_code, value=value), rendered
                 )

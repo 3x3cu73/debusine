@@ -1669,7 +1669,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         test_signals = [signal.SIGINT, signal.SIGTERM]
 
         for test_signal in test_signals:
-            with self.subTest(test_signal=test_signal):
+            with self.subTest(test_signal=repr(test_signal)):
                 sig_handler = self.worker._create_task_signal_int_term_handler(
                     test_signal
                 )

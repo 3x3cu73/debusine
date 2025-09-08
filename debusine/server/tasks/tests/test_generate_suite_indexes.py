@@ -796,7 +796,7 @@ class GenerateSuiteIndexesTests(TestCase):
             ),
             (datetime(2025, 4, 15, tzinfo=timezone.utc), None),
         ):
-            with self.subTest(generate_at=generate_at):
+            with self.subTest(generate_at=generate_at.isoformat()):
                 task = self.create_task(
                     suite_collection=suite_collection, generate_at=generate_at
                 )

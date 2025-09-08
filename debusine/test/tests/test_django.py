@@ -107,35 +107,35 @@ class PermissionOverrideTests(TestCase):
         """Test AllowAll.check."""
         obj = AllowAll[Scope]()
         for user in (AnonymousUser(), self.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assert_all_allowed(obj, user)
 
     def test_deny_all_check(self) -> None:
         """Test DenyAll.check."""
         obj = DenyAll[Scope]()
         for user in (AnonymousUser(), self.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assert_allowed(obj, user, [])
 
     def test_list_noop(self) -> None:
         """Test ListFilter predicate with no arguments: allows all."""
         obj = ListFilter[Scope]()
         for user in (AnonymousUser(), self.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assert_all_allowed(obj, user)
 
     def test_list_include(self) -> None:
         """Test ListFilter with include."""
         obj = ListFilter[Scope](include=[self.scope])
         for user in (AnonymousUser(), self.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assert_allowed(obj, user, [self.scope])
 
     def test_list_exclude(self) -> None:
         """Test ListFilter with exclude."""
         obj = ListFilter[Scope](exclude=[self.scope])
         for user in (AnonymousUser(), self.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assert_allowed(obj, user, [self.scope1])
 
     def test_override_permission(self) -> None:
@@ -320,7 +320,7 @@ class TestCaseTests(TestCase):
                 "200 OK (text/html; charset=utf-8): content not available",
             ),
         ):
-            with self.subTest(response=response):
+            with self.subTest(response=repr(response)):
                 self.assertEqual(self.format_api_response(response), expected)
 
     def test_format_api_response_problemresponse_with_exception(self) -> None:
@@ -444,7 +444,9 @@ class TestCaseTests(TestCase):
             ),
         ):
             with self.subTest(
-                response=response, title=title, detail_pattern=detail_pattern
+                response=repr(response),
+                title=title,
+                detail_pattern=detail_pattern,
             ):
                 with self.assertRaisesRegex(
                     self.failureException, expected_regex

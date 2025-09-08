@@ -455,7 +455,7 @@ class TestCaseTests(TestCase):
             datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=timezone.utc),
             datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=timezone.utc),
         ):
-            with self.subTest(expected=expected):
+            with self.subTest(expected=expected.isoformat()):
                 self.assertDatetimeContentEqual(tree.xpath("//ul")[0], expected)
 
     def test_assertYAMLContentEqual(self) -> None:
