@@ -234,6 +234,37 @@ class IntegrationWorkflowDebianPipelineTests(
             debian_lintian_artifacts, ["source", self.architecture]
         )
 
+    def verify_piuparts_artifacts(self, qa_workflow_id: int) -> None:
+        """Verify ``piuparts`` artifacts produced by a workflow."""
+        [piuparts_workflow_id] = self.find_workflow_children(
+            qa_workflow_id,
+            task_type=TaskTypes.WORKFLOW.value,
+            task_name="piuparts",
+        )
+        [piuparts_task_id] = self.find_workflow_children(
+            piuparts_workflow_id,
+            task_type=TaskTypes.WORKER.value,
+            task_name="piuparts",
+        )
+        piuparts_task = Client.execute_command(
+            "show-work-request", piuparts_task_id
+        )
+
+        debian_piuparts_artifacts: list[str] = []
+
+        for artifact in piuparts_task["artifacts"]:
+            if artifact["category"] == ArtifactCategory.PIUPARTS:
+                debian_piuparts_artifacts.append(
+                    artifact["data"]["architecture"]
+                )
+
+                # Expected piuparts.txt
+                self.assertCountEqual(
+                    artifact["files"].keys(), ["piuparts.txt"]
+                )
+
+        self.assertCountEqual(debian_piuparts_artifacts, [self.architecture])
+
     def verify_debdiff_artifacts(self, qa_workflow_id: int) -> None:
         """Verify ``debdiff`` artifacts produced by a workflow."""
         [debdiff_workflow_id] = self.find_workflow_children(
@@ -356,5 +387,6 @@ class IntegrationWorkflowDebianPipelineTests(
         )
         self.verify_autopkgtest_artifacts(qa_workflow_id)
         self.verify_lintian_artifacts(qa_workflow_id)
+        self.verify_piuparts_artifacts(qa_workflow_id)
         self.verify_debdiff_artifacts(qa_workflow_id)
         self.verify_blhc_artifacts(qa_workflow_id)
