@@ -28,15 +28,19 @@ from typing import Any
 from debian.debian_support import Version
 
 import debusine.utils
+from debian import debfile
+from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
+    DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
 )
+from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
@@ -57,6 +61,8 @@ class Piuparts(
 
     TASK_VERSION = 1
 
+    CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
+
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -64,8 +70,13 @@ class Piuparts(
     ) -> None:
         """Initialize (constructor)."""
         super().__init__(task_data, dynamic_task_data)
-        # *.deb paths. Set by self.configure_for_execution()
+        # *.deb paths and versions. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
+        self._deb_versions: dict[str, str] | None = None
+
+        # Version of piuparts in the executor.
+        # Set by self.configure_for_execution()
+        self._piuparts_version: Version | None = None
 
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
@@ -187,6 +198,16 @@ class Piuparts(
             )
             return False
 
+        deb_versions: dict[str, str] = {}
+        for file in self._deb_files:
+            pkg = debfile.DebFile(file)
+            try:
+                control = pkg.control.debcontrol()
+                deb_versions[control["Package"]] = control["Version"]
+            finally:
+                pkg.close()
+        self._deb_versions = deb_versions
+
         # Prepare executor
         self._prepare_executor_instance()
 
@@ -224,13 +245,13 @@ class Piuparts(
             return
 
         # We are inside a container, and can't create device nodes (#638)
-        installed_version = self.get_package_version("piuparts")
+        self._piuparts_version = self.get_package_version("piuparts")
         min_version = Version("1.5")
 
-        if installed_version < min_version:
+        if self._piuparts_version < min_version:
             raise TaskConfigError(
                 f"The environment contains a version of piuparts "
-                f"({installed_version}) that is too old. "
+                f"({self._piuparts_version}) that is too old. "
                 f"Container-based backends require piuparts >= "
                 f"{min_version}. We recommend a >= trixie environment "
                 f"with an older base_tgz."
@@ -463,10 +484,49 @@ class Piuparts(
         """Piuparts must run as root."""
         return True
 
+    def execution_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Return list of errors."""
+        if build_directory / self.CAPTURE_OUTPUT_FILENAME not in set(
+            build_directory.iterdir()
+        ):
+            return [f"{self.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"]
+
+        return []
+
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
-        """cmd-output.log is enough for now, upload nothing."""
+        """Upload a PiupartsArtifact with the files, data, and relationships."""
+        assert self.debusine is not None
+        assert self._deb_versions is not None
+        assert self._piuparts_version is not None
+        assert self._base_tar_data is not None
+
+        base_tar_data = self._base_tar_data
+        piuparts_artifact = PiupartsArtifact.create(
+            piuparts_output=execute_directory / self.CAPTURE_OUTPUT_FILENAME,
+            data=DebianPiuparts(
+                piuparts_version=str(self._piuparts_version),
+                binary_packages=self._deb_versions,
+                architecture=self.data.host_architecture,
+                distribution=f"{base_tar_data.vendor}:{base_tar_data.codename}",
+            ),
+        )
+
+        uploaded_piuparts_artifact = self.debusine.upload_artifact(
+            piuparts_artifact,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
+
+        for source_artifact_id in self._source_artifacts_ids:
+            self.debusine.relation_create(
+                uploaded_piuparts_artifact.id,
+                source_artifact_id,
+                RelationType.RELATES_TO,
+            )
 
     def get_label(self) -> str:
         """Return the task label."""

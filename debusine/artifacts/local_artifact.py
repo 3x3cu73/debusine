@@ -704,6 +704,23 @@ class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
         return artifact
 
 
+class PiupartsArtifact(LocalArtifact[data_models.DebianPiuparts]):
+    """Piuparts: encapsulate result of a ``piuparts`` run."""
+
+    _category = data_models.ArtifactCategory.PIUPARTS
+
+    @classmethod
+    def create(
+        cls, *, piuparts_output: Path, data: data_models.DebianPiuparts
+    ) -> Self:
+        """Return a ``PiupartsArtifact`` with the files and data set."""
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(piuparts_output, override_name="piuparts.txt")
+
+        return artifact
+
+
 class DebianSystemTarballArtifact(
     LocalArtifact[data_models.DebianSystemTarball]
 ):
