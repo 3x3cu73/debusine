@@ -27,7 +27,7 @@ class ManagementUtilsTests(TestCase):
         """Test Column.to_data."""
         col = management_utils.Column("foo", "Foo")
         for val in (None, 1, "str", datetime.datetime.today()):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertIs(col.to_data(val), val)
 
     def test_column_to_rich(self) -> None:
@@ -40,7 +40,7 @@ class ManagementUtilsTests(TestCase):
             ("str", "str"),
             (dt, dt.isoformat()),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(col.to_rich(val), expected)
 
     def test_attrcolumn_to_data(self) -> None:

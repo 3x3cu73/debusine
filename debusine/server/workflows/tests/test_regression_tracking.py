@@ -50,10 +50,10 @@ class RegressionTrackingWorkflowTests(TestCase):
             (S.COMPLETED, R.SUCCESS, S.ABORTED, None, RAS.ERROR),
         ):
             with self.subTest(
-                ref_status=ref_status,
-                ref_result=ref_result,
-                new_status=new_status,
-                new_result=new_result,
+                ref_status=repr(ref_status),
+                ref_result=repr(ref_result),
+                new_status=repr(new_status),
+                new_result=repr(new_result),
             ):
                 if ref_status is None:
                     reference = None

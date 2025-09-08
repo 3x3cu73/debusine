@@ -1836,7 +1836,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Get relations for a non-existing artifact: return 404."""
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 artifact_id = 0
                 response = self.get_relations(
                     artifact_id=artifact_id, token=token
@@ -1852,7 +1852,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Get target relations for a non-existing artifact: return 404."""
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 artifact_id = 0
                 response = self.get_relations(
                     target_artifact_id=artifact_id, token=token
@@ -1898,7 +1898,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 response = self.get_relations(
                     target_artifact_id=self.artifact_target.id, token=token
                 )
@@ -1921,7 +1921,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 response = self.get_relations(
                     artifact_id=self.artifact.id, token=token
                 )

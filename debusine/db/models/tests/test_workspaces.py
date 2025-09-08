@@ -100,7 +100,7 @@ class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
                 [Workspace.Roles.CONTRIBUTOR],
             ),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=repr(value)):
                 self.assertEqual(
                     Workspace.Roles.from_iterable(value),
                     frozenset(expected),
@@ -153,7 +153,7 @@ class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
             (WorkspaceRoles.CONTRIBUTOR, False),
             (WorkspaceRoles.VIEWER, True),
         ):
-            with self.subTest(role=role):
+            with self.subTest(role=repr(role)):
                 expected_qs = [self.scenario.workspace] if expected else []
                 self.assertQuerySetEqual(
                     Workspace.objects.filter(
@@ -394,7 +394,9 @@ class WorkspaceManagerTests(TestCase):
             ),
         ):
             with (
-                self.subTest(user=user, roles=roles, role=role),
+                self.subTest(
+                    user=repr(user), roles=repr(roles), role=repr(role)
+                ),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 results = list(Workspace.objects.with_role(user, role))
@@ -450,7 +452,9 @@ class WorkspaceManagerTests(TestCase):
             ),
         ):
             with (
-                self.subTest(user=user, roles=roles, role=role),
+                self.subTest(
+                    user=repr(user), roles=repr(roles), role=repr(role)
+                ),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 results = list(Workspace.objects.with_role(user, role))
@@ -840,9 +844,9 @@ class WorkspaceTests(TestCase):
             for role in roles:
                 with (
                     self.subTest(
-                        scope_roles=scope_roles,
-                        workspace_roles=workspace_roles,
-                        role=role,
+                        scope_roles=repr(scope_roles),
+                        workspace_roles=repr(workspace_roles),
+                        role=repr(role),
                     ),
                     context.local(),
                 ):
@@ -910,7 +914,7 @@ class WorkspaceTests(TestCase):
                 actual: dict[int, frozenset[WorkspaceRoles]] = {}
                 for workspace in queryset:
                     with (
-                        self.subTest(workspace=workspace),
+                        self.subTest(workspace=repr(workspace)),
                         self.assertNumQueries(num_queries[workspace.pk]),
                     ):
                         actual[workspace.pk] = workspace.get_roles(
@@ -1381,7 +1385,7 @@ class WorkspaceTests(TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
         for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
-            with self.subTest(role=role), context.local():
+            with self.subTest(role=repr(role)), context.local():
                 setattr(workspace, "user_roles", [role])
                 with self.assertNumQueries(0):
                     workspace.set_current()
@@ -1424,7 +1428,10 @@ class WorkspaceTests(TestCase):
                 [Workspace.Roles.OWNER],
             ),
         ):
-            with self.subTest(public=public, roles=roles), context.local():
+            with (
+                self.subTest(public=public, roles=repr(roles)),
+                context.local(),
+            ):
                 self.scenario.workspace.public = public
                 self.scenario.workspace.save()
                 Group.objects.all().delete()
@@ -1477,7 +1484,7 @@ class WorkspaceTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 self.assertPermissionPredicate(
@@ -1497,7 +1504,7 @@ class WorkspaceTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 self.assertPermissionPredicate(
@@ -1745,7 +1752,7 @@ class WorkspaceTests(TestCase):
                 ],
             ),
         ):
-            with self.subTest(user=user, workspace=workspace):
+            with self.subTest(user=repr(user), workspace=repr(workspace)):
                 result = list(
                     workspace.list_accessible_collections(
                         user or AnonymousUser(),

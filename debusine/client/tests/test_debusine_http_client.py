@@ -578,7 +578,7 @@ class DebusineHttpClientTests(TestCase):
             requests.exceptions.RequestException,
             ConnectionError,
         ):
-            with self.subTest(exception=exception):
+            with self.subTest(exception=repr(exception)):
                 responses.add(
                     responses.GET,
                     self.api_url,

@@ -167,7 +167,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         ]
 
         for override, expected in cases:
-            with self.subTest(override=override):
+            with self.subTest(override=repr(override)):
                 self.configure_task(override=override)
                 self.assertEqual(self.task._build_architecture, expected)
 

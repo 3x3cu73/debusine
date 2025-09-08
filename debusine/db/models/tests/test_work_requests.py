@@ -171,7 +171,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
                 [WorkRequest.Roles.OWNER],
             ),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=repr(value)):
                 self.assertEqual(
                     WorkRequest.Roles.from_iterable(value),
                     frozenset(expected),
@@ -205,7 +205,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
             (WorkRequestRoles.CONTRIBUTOR, False),
             (WorkRequestRoles.VIEWER, True),
         ):
-            with self.subTest(role=role):
+            with self.subTest(role=repr(role)):
                 expected_qs = [wr] if expected else []
                 self.assertQuerySetEqual(
                     WorkRequest.objects.filter(pk=wr.pk).filter(
@@ -2489,7 +2489,7 @@ class WorkRequestTests(TestCase):
                 {"needs_input": False},
             ),
         ):
-            with self.subTest(task_type=task_type):
+            with self.subTest(task_type=task_type.value):
                 wr = WorkRequest(
                     workspace=workspace,
                     task_type=task_type,
@@ -2742,7 +2742,7 @@ class WorkRequestTests(TestCase):
             (False, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(creator=creator, roles=roles),
+                self.subTest(creator=creator, roles=repr(roles)),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 if creator:
@@ -2766,7 +2766,7 @@ class WorkRequestTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 self.assertPermissionPredicate(wr.can_retry, u, expected)
@@ -5089,7 +5089,7 @@ class WorkflowTemplateTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 self.assertEqual(wr.can_display(u), expected)
@@ -5118,7 +5118,7 @@ class WorkflowTemplateTests(TestCase):
             (user, True, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, creator=creator, roles=roles),
+                self.subTest(user=repr(u), creator=creator, roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 if u.is_authenticated:

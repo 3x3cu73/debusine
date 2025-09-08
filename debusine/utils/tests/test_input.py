@@ -77,7 +77,7 @@ class YamlEditorTests(TestCase):
 
     def test_read_edited_empty(self) -> None:
         for data_type in (list, dict):
-            with self.subTest(data_type=data_type):
+            with self.subTest(data_type=repr(data_type)):
                 editor: YamlEditor[Any] = YamlEditor(data_type())
                 editor.value = data_type([("test", 1)])
                 editor.editor_file.write_text("")

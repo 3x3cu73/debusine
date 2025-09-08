@@ -191,7 +191,7 @@ class PermissionsTests(TestCase):
             ("owner", Workspace.Roles.OWNER),
             (Workspace.Roles.OWNER, Workspace.Roles.OWNER),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(resolve_role(Workspace, val), result)
 
     def test_resolve_role_invalid_type(self) -> None:
@@ -230,7 +230,7 @@ class PermissionsTests(TestCase):
                 [Workspace.Roles.OWNER, Workspace.Roles.OWNER],
             ),
         ):
-            with self.subTest(roles_cls=roles_cls, arg=arg):
+            with self.subTest(roles_cls=repr(roles_cls), arg=repr(arg)):
                 self.assertEqual(resolve_roles_list(roles_cls, arg), expected)
 
     def test_permission_error_template(self) -> None:
@@ -292,7 +292,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[None],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 with self.assertRaisesRegex(
                     ContextConsistencyError,
                     "user was not set in context",
@@ -310,7 +310,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.ALWAYS],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_true()
                 tester.assert_passes_with_checks_disabled()
 
@@ -323,7 +323,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.PASS],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 
@@ -336,7 +336,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.NEVER],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_false()
                 tester.assert_passes_with_checks_disabled()
 
@@ -349,7 +349,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[self.user],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 
@@ -362,7 +362,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[None],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_true()
                 tester.assert_passes_with_checks_disabled()
 
@@ -375,7 +375,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[None],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 
@@ -388,7 +388,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[None],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_false()
                 tester.assert_passes_with_checks_disabled()
 
@@ -399,7 +399,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.NEVER],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_false()
                 tester.assert_passes_with_checks_disabled()
 
@@ -410,7 +410,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.PASS],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 
@@ -421,7 +421,7 @@ class PermissionsTests(TestCase):
             anonymous=[Allow.ALWAYS],
             users=[AnonymousUser()],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_forced_true()
                 tester.assert_passes_with_checks_disabled()
 
@@ -432,7 +432,7 @@ class PermissionsTests(TestCase):
             anonymous=(Allow.ALWAYS, Allow.PASS, Allow.NEVER),
             users=[self.user],
         ):
-            with self.subTest(tester=tester):
+            with self.subTest(tester=repr(tester)):
                 tester.assert_called()
                 tester.assert_passes_with_checks_disabled()
 

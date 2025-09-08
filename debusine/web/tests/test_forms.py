@@ -870,7 +870,7 @@ class DaysFieldTest(TestCase):
             (timedelta(days=4), 4),
             (None, None),
         ]:
-            with self.subTest(orig=orig):
+            with self.subTest(orig=repr(orig)):
                 self.assertEqual(field.prepare_value(orig), prepared)
 
     def test_to_python(self) -> None:

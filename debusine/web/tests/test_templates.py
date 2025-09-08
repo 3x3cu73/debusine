@@ -148,7 +148,7 @@ class WorkRequestResultSmallTests(TestCase):
         }
 
         for result, rendered in result_to_html.items():
-            with self.subTest(result=result):
+            with self.subTest(result=repr(result)):
                 rendered_template = self.template.render({"result": result})
 
                 self.assertHTMLEqual(rendered_template, rendered)

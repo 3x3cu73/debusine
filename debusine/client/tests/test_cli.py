@@ -4266,7 +4266,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 self.chain(el1, el3, el2),
             ),
         ):
-            with self.subTest(current=current, args=args):
+            with self.subTest(current=repr(current), args=args):
                 self.assertEqual(
                     self.cli(args, current=current),
                     expected,

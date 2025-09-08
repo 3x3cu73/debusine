@@ -29,9 +29,9 @@ class EnumTests(TestCase):
             data_models.DebianAutopkgtestResultStatus,
             data_models.DebianLintianSeverity,
         ):
-            with self.subTest(enum_cls=enum_cls):
+            with self.subTest(enum_cls=repr(enum_cls)):
                 for el in enum_cls:
-                    with self.subTest(el=el):
+                    with self.subTest(el=el.value):
                         self.assertEqual(str(el), el.value)
 
 
