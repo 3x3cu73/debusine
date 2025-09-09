@@ -86,12 +86,10 @@
                                         <a class="dropdown-item"
                                            href="{% url "user:token-list" username=user.username %}">Tokens</a>
                                     </li>
-                                    {% if not debusine_homepage %}
-                                        <li>
-                                            <a class="dropdown-item"
-                                               href="{% url "user:groups" username=user.username %}">Groups</a>
-                                        </li>
-                                    {% endif %}
+                                    <li>
+                                        <a class="dropdown-item"
+                                           href="{% url "user:groups" username=user.username %}">Groups</a>
+                                    </li>
                                     <li>
                                         <hr class="dropdown-divider">
                                     </li>
