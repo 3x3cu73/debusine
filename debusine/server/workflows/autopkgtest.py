@@ -271,7 +271,7 @@ class AutopkgtestWorkflow(
             )
 
         if new_architectures := self.architectures - existing_architectures:
-            for architecture in new_architectures:
+            for architecture in sorted(new_architectures):
                 self._populate_single(architecture)
 
     @staticmethod

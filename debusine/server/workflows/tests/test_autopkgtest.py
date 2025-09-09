@@ -555,9 +555,7 @@ class AutopkgtestWorkflowTests(TestCase):
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest", parent=root
         )
         children = list(
-            WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                "task_data__host_architecture"
-            )
+            WorkRequest.objects.filter(parent=autopkgtest).order_by("id")
         )
         self.assertEqual(len(children), len(architectures))
         for child, architecture in zip(children, architectures):
@@ -673,9 +671,7 @@ class AutopkgtestWorkflowTests(TestCase):
             parent=root,
         )
         children = list(
-            WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                "task_data__host_architecture"
-            )
+            WorkRequest.objects.filter(parent=autopkgtest).order_by("id")
         )
         self.assertEqual(len(children), len(architectures))
         for child, architecture in zip(children, architectures):

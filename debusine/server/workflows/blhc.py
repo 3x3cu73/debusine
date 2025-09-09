@@ -10,6 +10,7 @@
 """blhc workflow."""
 
 from collections.abc import Sequence
+from operator import itemgetter
 from typing import Any
 
 from django.utils import timezone
@@ -131,8 +132,15 @@ class BlhcWorkflow(
     def populate(self) -> None:
         """Create work requests."""
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
+        items: list[tuple[str, LookupResult]] = []
         for package_build_log in self._lookup_package_build_logs():
-            architecture = lookup_result_architecture(package_build_log)
+            items.append(
+                (
+                    lookup_result_architecture(package_build_log),
+                    package_build_log,
+                )
+            )
+        for architecture, package_build_log in sorted(items, key=itemgetter(0)):
             self._populate_single(
                 package_build_log=package_build_log,
                 architecture=architecture,

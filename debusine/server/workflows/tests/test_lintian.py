@@ -714,9 +714,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workflow.children.filter(task_name="lintian")
-            .order_by("task_data__host_architecture")
-            .values_list("task_data", flat=True),
+            workflow.children.filter(task_name="lintian").values_list(
+                "task_data", flat=True
+            ),
             [
                 {
                     "backend": BackendType.UNSHARE,
@@ -773,7 +773,7 @@ class LintianWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             workflow.children.filter(task_name="lintian")
-            .order_by("task_data__host_architecture")
+            .order_by("id")
             .values_list("task_data", flat=True),
             [
                 {
@@ -864,9 +864,9 @@ class LintianWorkflowTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workflow.children.filter(task_name="lintian")
-            .order_by("task_data__host_architecture")
-            .values_list("task_data", flat=True),
+            workflow.children.filter(task_name="lintian").values_list(
+                "task_data", flat=True
+            ),
             [
                 {
                     "backend": BackendType.UNSHARE,
