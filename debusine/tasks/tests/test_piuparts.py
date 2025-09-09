@@ -26,9 +26,11 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
     EmptyArtifactData,
@@ -37,6 +39,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    RelationType,
     StrMaxLength255,
 )
 from debusine.tasks import Piuparts, TaskConfigError
@@ -53,6 +56,7 @@ from debusine.tasks.tests.helper_mixin import (
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
+    create_remote_artifact,
     create_system_tarball_data,
 )
 
@@ -490,7 +494,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     def test_configure_for_execution_prepare_executor_base_tgz(self) -> None:
         """configure_for_execution() prepare the executor and base tgz."""
         download_directory = self.create_temporary_directory()
-        (download_directory / "package1.deb").write_bytes(b"pkg1")
+        self.write_deb_file(download_directory / "package1_1.0_all.deb")
 
         self.patch_prepare_executor_instance()
 
@@ -854,12 +858,90 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             script,
         )
 
+    def test_execution_consistency_no_errors(self) -> None:
+        """There are no consistency errors."""
+        build_directory = self.create_temporary_directory()
+        (build_directory / self.task.CAPTURE_OUTPUT_FILENAME).touch()
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), []
+        )
+
+    def test_execution_consistency_errors(self) -> None:
+        """There is one consistency error: no piuparts.txt."""
+        build_directory = self.create_temporary_directory()
+
+        expected = (
+            f"{self.task.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"
+        )
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), [expected]
+        )
+
+    def test_upload_artifacts(self) -> None:
+        """``upload_artifacts`` uploads an artifact and creates relations."""
+        execute_directory = self.create_temporary_directory()
+        piuparts_output = execute_directory / self.task.CAPTURE_OUTPUT_FILENAME
+        piuparts_output.write_text("piuparts output\n")
+
+        self.task._source_artifacts_ids = [1, 2]
+        self.task._deb_versions = {"hello": "1.0", "hello-doc": "1.0"}
+        piuparts_version = "1.6.0"
+        with mock.patch.object(
+            self.task,
+            "get_package_version",
+            return_value=Version(piuparts_version),
+        ):
+            self.task._check_piuparts_version()
+        codename = "trixie"
+        self.task._base_tar_data = create_system_tarball_data(codename=codename)
+
+        debusine_mock = self.mock_debusine()
+        workspace_name = "testing"
+        uploaded_artifact = create_remote_artifact(
+            id=10, workspace=workspace_name
+        )
+        debusine_mock.upload_artifact.side_effect = [uploaded_artifact]
+
+        self.task.workspace_name = workspace_name
+        self.task.work_request_id = work_request_id = 147
+
+        self.task.upload_artifacts(execute_directory, execution_success=True)
+
+        debusine_mock.upload_artifact.assert_called_once_with(
+            PiupartsArtifact.create(
+                piuparts_output=piuparts_output,
+                data=DebianPiuparts(
+                    piuparts_version=piuparts_version,
+                    binary_packages=self.task._deb_versions,
+                    architecture="amd64",
+                    distribution=f"debian:{codename}",
+                ),
+            ),
+            workspace=workspace_name,
+            work_request=work_request_id,
+        )
+        expected_relation_create = [
+            call(
+                uploaded_artifact.id,
+                source_artifact_id,
+                RelationType.RELATES_TO,
+            )
+            for source_artifact_id in self.task._source_artifacts_ids
+        ]
+        self.assertEqual(
+            debusine_mock.relation_create.call_count,
+            len(expected_relation_create),
+        )
+        debusine_mock.relation_create.assert_has_calls(expected_relation_create)
+
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=7, input_binary_artifacts_ids=[1, 2], base_tgz_id=42
         )
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
@@ -870,14 +952,17 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         fetch_artifact_mocked.assert_any_call(1, download_directory)
         fetch_artifact_mocked.assert_any_call(2, download_directory)
 
-        (file2 := download_directory / "file2.deb").write_text("")
-        (file1 := download_directory / "file1.deb").write_text("")
-        (file3 := download_directory / "makedev_2.3.1-97_all.deb").write_text(
-            ""
+        self.write_deb_file(file2 := download_directory / "file2_1.0_amd64.deb")
+        self.write_deb_file(file1 := download_directory / "file1_1.0_amd64.deb")
+        self.write_deb_file(
+            file3 := download_directory / "makedev_2.3.1-97_all.deb"
         )
 
         with mock.patch.object(
-            self.task, "_check_piuparts_version", autospec=True
+            self.task,
+            "get_package_version",
+            autospec=True,
+            return_value="1.6.0",
         ) as check_piuparts_version_mocked:
             self.assertTrue(
                 self.task.configure_for_execution(download_directory)
@@ -886,6 +971,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         check_piuparts_version_mocked.assert_called_once()
 
         self.assertEqual(self.task._deb_files, [file1, file2, file3])
+        self.assertEqual(
+            self.task._deb_versions,
+            {"file1": "1.0", "file2": "1.0", "makedev": "2.3.1-97"},
+        )
         with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
             self.assertEqual(
                 self.task._cmdline(),
@@ -903,6 +992,13 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                     str(file3),
                 ],
             )
+
+        (download_directory / self.task.CAPTURE_OUTPUT_FILENAME).write_text(
+            "piuparts output\n"
+        )
+
+        assert self.task.executor is not None
+        self.task.executor.system_image = self.fake_system_tarball_artifact()
 
         self.task.upload_artifacts(download_directory, execution_success=True)
 

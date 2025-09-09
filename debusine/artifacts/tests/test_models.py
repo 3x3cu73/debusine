@@ -569,6 +569,19 @@ class DebianAutopkgtestTest(TestCase):
         self.assertEqual(data.get_label(), "hello")
 
 
+class DebianPiupartsTest(TestCase):
+    """Test the DebianPiuparts model."""
+
+    def test_get_label(self) -> None:
+        data = data_models.DebianPiuparts(
+            piuparts_version="1.6.0",
+            binary_packages={"hello": "1.0", "hello-doc": "1.0"},
+            architecture="amd64",
+            distribution="debian:bookworm",
+        )
+        self.assertEqual(data.get_label(), "piuparts: hello, hello-doc")
+
+
 class DebusineSigningInputTest(TestCase):
     """Test the DebusineSigningInput model."""
 

@@ -274,6 +274,7 @@ class ArtifactCategory(enum.StrEnum):
     BINARY_PACKAGES = "debian:binary-packages"
     LINTIAN = "debian:lintian"
     AUTOPKGTEST = "debian:autopkgtest"
+    PIUPARTS = "debian:piuparts"
     SYSTEM_TARBALL = "debian:system-tarball"
     BLHC = "debian:blhc"
     DEBDIFF = "debian:debdiff"
@@ -706,6 +707,19 @@ class DebianAutopkgtest(ArtifactData):
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
         return self.source_package.name
+
+
+class DebianPiuparts(ArtifactData):
+    """Data for debian:piuparts artifacts."""
+
+    piuparts_version: str
+    binary_packages: dict[str, str]
+    architecture: str
+    distribution: str
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return f"piuparts: {', '.join(sorted(self.binary_packages))}"
 
 
 class DebusineSigningInput(ArtifactData):
