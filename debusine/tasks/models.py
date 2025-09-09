@@ -26,7 +26,11 @@ except ImportError:
 
 import yaml
 
-from debusine.artifacts.models import BareDataCategory, RuntimeStatistics
+from debusine.artifacts.models import (
+    BareDataCategory,
+    DebianPackageBuildLog,
+    RuntimeStatistics,
+)
 from debusine.client.models import LookupChildType
 from debusine.utils import DjangoChoicesEnum
 
@@ -825,6 +829,10 @@ class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
     """Dynamic data for the Blhc task."""
 
     input_artifact_id: int
+
+    # TODO: Once old tasks created without it have expired, this should
+    # become required.
+    input_artifact_data: DebianPackageBuildLog | None = None
 
     # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
     # required here.

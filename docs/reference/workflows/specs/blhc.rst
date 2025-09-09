@@ -8,8 +8,32 @@ A single :task:`Blhc` is scheduled for each artifact.
 
 * ``task_data``:
 
+  * ``prefix`` (string, optional): prefix this string to the item names
+    provided in the internal collection
+  * ``reference_prefix`` (string, optional unless
+    ``enable_regression_tracking`` is set): prefix for the item names
+    provided in the internal collection in the corresponding workflow run
+    for reference tests
+
+  * ``source_artifact`` (:ref:`lookup-single`, optional unless
+    ``enable_regression_tracking`` is set): the source artifact that the
+    build logs are based on
   * ``package_build_logs`` (:ref:`lookup-multiple`, required): the
     :artifact:`debian:package-build-log` artifacts to analyze
+
+  * ``qa_suite`` (:ref:`lookup-single`, optional unless
+    ``enable_regression_tracking`` or ``update_qa_results`` is True): the
+    :collection:`debian:suite` collection that reference tests are being run
+    against to detect regressions
+  * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
+    ``enable_regression_tracking`` or ``update_qa_results`` is True): the
+    :collection:`debian:qa-results` collection that contains the reference
+    results of QA tasks to use to detect regressions
+  * ``enable_regression_tracking`` (boolean, defaults to False): configure
+    the workflow to detect and display regressions in QA results
+  * ``update_qa_results`` (boolean, defaults to False): when set to True,
+    the workflow runs QA tasks and updates the collection passed in
+    ``reference_qa_results`` with the results.
 
   * ``extra_flags`` (optional): a list of command-line flags to be passed
     to each scheduled :task:`Blhc` task

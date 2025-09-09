@@ -102,6 +102,12 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
+        build_log = DebianPackageBuildLog(
+            source="hello",
+            version="1.0",
+            architecture="amd64",
+            filename="hello_1.0_amd64.buildlog",
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
@@ -118,12 +124,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                 (421, None): ArtifactInfo(
                     id=421,
                     category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    data=DebianPackageBuildLog(
-                        source="hello",
-                        version="1.0",
-                        architecture="amd64",
-                        filename="hello_1.0_amd64.buildlog",
-                    ),
+                    data=build_log,
                 ),
             }
         )
@@ -133,6 +134,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             BlhcDynamicData(
                 environment_id=1,
                 input_artifact_id=421,
+                input_artifact_data=build_log,
                 subject="hello",
                 runtime_context=None,
             ),
@@ -262,6 +264,12 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         exec_dir = self.create_temporary_directory()
+        build_log = DebianPackageBuildLog(
+            source="hello",
+            version="1.0",
+            architecture="amd64",
+            filename="hello_1.0_amd64.buildlog",
+        )
 
         # Create file that will be attached when uploading the artifacts
         blhc_output = exec_dir / self.task.CAPTURE_OUTPUT_FILENAME
@@ -269,6 +277,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Used to verify the relations
         self.task._source_artifacts_ids = [1]
+        self.task.dynamic_data = BlhcDynamicData(
+            input_artifact_id=2, input_artifact_data=build_log, environment_id=1
+        )
 
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
@@ -294,7 +305,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_output)
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, build_log=build_log
+        )
 
         upload_artifact_calls.append(
             call(
@@ -319,11 +332,17 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
+        build_log = DebianPackageBuildLog(
+            source="hello",
+            version="1.0",
+            architecture="i386",
+            filename="hello_1.0_i386.buildlog",
+        )
         self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
         self.task.dynamic_data = BlhcDynamicData(
-            input_artifact_id=1, environment_id=2
+            input_artifact_id=1, input_artifact_data=build_log, environment_id=2
         )
         download_directory = self.create_temporary_directory()
 
@@ -375,7 +394,8 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         debusine_mock.upload_artifact.assert_called_once_with(
             BlhcArtifact.create(
-                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME
+                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME,
+                build_log=build_log,
             ),
             workspace=self.task.workspace_name,
             work_request=self.task.work_request_id,

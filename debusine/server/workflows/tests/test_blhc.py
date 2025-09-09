@@ -9,15 +9,19 @@
 
 """Unit tests for the blhc workflow."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, ClassVar, NewType
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianBlhc,
+    DebianSourcePackage,
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
@@ -31,11 +35,13 @@ from debusine.db.models import (
 )
 from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.collections.lookup import LookupResult, lookup_single
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import BlhcWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     BlhcWorkflowData,
+    SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import SampleWorkflow
@@ -45,6 +51,8 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
     OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
 )
@@ -86,39 +94,62 @@ class BlhcWorkflowTests(TestCase):
         *,
         task_data: BlhcWorkflowData,
         source_artifact: Artifact,
+        architectures: Sequence[str] | None = None,
+        parent: WorkRequest | None = None,
+        pipeline_task_name: str = "examplepipeline",
     ) -> WorkRequest:
         """Create and orchestrate a BlhcWorkflow."""
+        if architectures is None:
+            architectures = ["amd64", "arm64", "all"]
 
         class ExamplePipeline(
             SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Pipeline workflow."""
 
+            TASK_NAME = pipeline_task_name
+
             def populate(self) -> None:
                 """Populate the pipeline."""
-                for arch in ["amd64", "arm64", "all"]:
-                    sbuild = self.work_request_ensure_child(
-                        task_type=TaskTypes.WORKER,
+                source_data = source_artifact.create_data()
+                assert isinstance(source_data, DebianSourcePackage)
+                assert architectures is not None
+
+                sbuild = self.work_request_ensure_child(
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(source_artifact=source_artifact.id),
+                        target_distribution="debian:trixie",
+                        architectures=list(architectures),
+                    ),
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="sbuild", step="sbuild"
+                    ),
+                )
+                sbuild.mark_running()
+                for arch in architectures:
+                    child = sbuild.create_child(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
-                            environment="debian:trixie",
                             host_architecture=arch,
-                        ),
-                        workflow_data=WorkRequestWorkflowData(
-                            display_name=f"Build {arch}", step=f"build-{arch}"
+                            environment="debian/match:codename=trixie",
                         ),
                     )
                     self.provides_artifact(
-                        sbuild,
+                        child,
                         ArtifactCategory.PACKAGE_BUILD_LOG,
-                        name=f"log-{arch}",
+                        name=f"buildlog-{arch}",
                         data={
+                            "source_package_name": source_data.name,
+                            "source_package_version": source_data.version,
                             "architecture": arch,
                         },
                     )
+                sbuild.unblock_workflow_children()
 
                 blhc = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
@@ -132,12 +163,25 @@ class BlhcWorkflowTests(TestCase):
                 blhc.mark_running()
                 orchestrate_workflow(blhc)
 
-        root = self.playground.create_workflow(task_name="examplepipeline")
+        root = self.playground.create_workflow(
+            task_name=pipeline_task_name, parent=parent
+        )
 
         root.mark_running()
         orchestrate_workflow(root)
 
         return root
+
+    def assertRunsWorkflowCallback(self, parent: WorkRequest) -> None:
+        """Assert that the scheduler runs a workflow callback."""
+        with self.captureOnCommitCallbacks() as on_commit:
+            [workflow_callback] = schedule()
+            self.assertEqual(workflow_callback.task_type, TaskTypes.INTERNAL)
+            self.assertEqual(workflow_callback.task_name, "workflow")
+            self.assertEqual(workflow_callback.parent, parent)
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            for callback in on_commit:
+                callback()
 
     def create_blhc_workflow(
         self,
@@ -158,6 +202,7 @@ class BlhcWorkflowTests(TestCase):
                 package_build_logs.append(package_build_log.id)
 
         task_data: dict[str, Any] = {
+            "source_artifact": self.source_artifact.id,
             "package_build_logs": package_build_logs,
             "vendor": "debian",
             "codename": "bookworm",
@@ -185,7 +230,12 @@ class BlhcWorkflowTests(TestCase):
     ) -> CollectionItem:
         """Add a blhc result to a ``debian:qa-results`` collection."""
         return qa_results.manager.add_artifact(
-            self.playground.create_artifact(category=ArtifactCategory.BLHC)[0],
+            self.playground.create_artifact(
+                category=ArtifactCategory.BLHC,
+                data=DebianBlhc(
+                    source=package, version=version, architecture=architecture
+                ),
+            )[0],
             user=self.playground.get_default_user(),
             variables={
                 "package": package,
@@ -580,7 +630,11 @@ class BlhcWorkflowTests(TestCase):
         # Completing the work request stores the QA result.
         self.assertTrue(child.mark_pending())
         result, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BLHC, work_request=child
+            category=ArtifactCategory.BLHC,
+            data=DebianBlhc(
+                source="hello", version="1.0-2", architecture="amd64"
+            ),
+            work_request=child,
         )
         self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
         self.assertEqual(
@@ -652,6 +706,183 @@ class BlhcWorkflowTests(TestCase):
                 expect_type=LookupChildType.ARTIFACT,
             ).collection_item,
             racing_qa_result,
+        )
+
+    @preserve_task_registry()
+    def test_callback_regression_analysis(self) -> None:
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+        architectures = ["amd64", "arm64", "i386", "ppc64el", "s390x"]
+
+        root = self.playground.create_workflow()
+        root.mark_running()
+        reference = self.orchestrate(
+            task_data=BlhcWorkflowData(
+                prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+                source_artifact=self.source_artifact.id,
+                package_build_logs=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:buildlog-{arch}"
+                        for arch in architectures
+                        if arch != "ppc64el"
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            source_artifact=self.source_artifact,
+            architectures=architectures,
+            parent=root,
+            pipeline_task_name="referencepipeline",
+        )
+        new = self.orchestrate(
+            task_data=BlhcWorkflowData(
+                reference_prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                enable_regression_tracking=True,
+                source_artifact=self.source_artifact.id,
+                package_build_logs=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:buildlog-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            source_artifact=self.source_artifact,
+            architectures=architectures,
+            parent=root,
+        )
+
+        # Unblock the blhc tasks.
+        for sbuild in reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        for sbuild in new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        reference_blhc_workflow = reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="blhc"
+        )
+        reference_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in reference_blhc_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="blhc"
+            )
+        }
+        reference_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.BLHC,
+                data=DebianBlhc(
+                    source="hello", version="1.0-1", architecture=architecture
+                ),
+                workspace=reference.workspace,
+                work_request=reference_tasks[architecture],
+            )[0]
+            for architecture in architectures
+            if architecture != "ppc64el"
+        }
+        new_blhc_workflow = new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="blhc"
+        )
+        new_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in new_blhc_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="blhc"
+            )
+        }
+        new_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.BLHC,
+                data=DebianBlhc(
+                    source="hello", version="1.0-1", architecture=architecture
+                ),
+                workspace=new.workspace,
+                work_request=new_tasks[architecture],
+            )[0]
+            for architecture in architectures
+        }
+
+        self.assertIsNone(new_blhc_workflow.output_data)
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertEqual(schedule(), [])
+        self.assertTrue(
+            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        self.assertRunsWorkflowCallback(new_blhc_workflow)
+
+        expected_analysis: list[tuple[str, RegressionAnalysisStatus]] = [
+            ("amd64", RegressionAnalysisStatus.STABLE),
+        ]
+
+        new_blhc_workflow.refresh_from_db()
+        assert new_blhc_workflow.output_data is not None
+        self.assertEqual(
+            new_blhc_workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        reference_results[architecture].get_absolute_url()
+                        if architecture != "ppc64el"
+                        else None
+                    ),
+                    new_url=new_results[architecture].get_absolute_url(),
+                    status=status,
+                )
+                for architecture, status in expected_analysis
+            },
+        )
+
+        for architecture, reference_result, new_result in (
+            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
+            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
+            ("ppc64el", None, WorkRequest.Results.SUCCESS),
+            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
+        ):
+            if reference_result is not None:
+                self.assertTrue(
+                    reference_tasks[architecture].mark_completed(
+                        reference_result
+                    )
+                )
+            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+
+        self.assertRunsWorkflowCallback(new_blhc_workflow)
+
+        expected_analysis += [
+            ("arm64", RegressionAnalysisStatus.REGRESSION),
+            ("i386", RegressionAnalysisStatus.STABLE),
+            ("ppc64el", RegressionAnalysisStatus.NO_RESULT),
+            ("s390x", RegressionAnalysisStatus.IMPROVEMENT),
+        ]
+
+        new_blhc_workflow.refresh_from_db()
+        assert new_blhc_workflow.output_data is not None
+        self.assertEqual(
+            new_blhc_workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        reference_results[architecture].get_absolute_url()
+                        if architecture != "ppc64el"
+                        else None
+                    ),
+                    new_url=new_results[architecture].get_absolute_url(),
+                    status=status,
+                )
+                for architecture, status in expected_analysis
+            },
         )
 
     @preserve_task_registry()

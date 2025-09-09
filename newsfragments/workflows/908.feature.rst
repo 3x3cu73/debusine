@@ -1,1 +1,1 @@
-:workflow:`lintian`: Implement ``enable_regression_tracking`` parameter to perform regression analysis against reference results.
+:workflow:`blhc`, :workflow:`lintian`: Implement ``enable_regression_tracking`` parameter to perform regression analysis against reference results.
