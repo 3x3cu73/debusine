@@ -9,37 +9,69 @@
 
 """Unit tests for the package_publish workflow."""
 
+import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, ClassVar
 
+from django.test import override_settings
+
 from debusine.artifacts.models import (
-    ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
     TaskTypes,
 )
 from debusine.db.models import (
+    Artifact,
     Collection,
     TaskDatabase,
     User,
     WorkRequest,
     Workspace,
 )
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import PackagePublishWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     PackagePublishWorkflowData,
     SbuildWorkflowData,
+    WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
+
+
+@dataclass
+class ExpectedCopy:
+    """
+    A summary of an expected copy.
+
+    This exists to abbreviate tests, and is only useful for copying
+    source/binary artifacts.
+    """
+
+    artifact: Artifact
+    component: str
+    section: str
+    priority: str | None = None
+
+    @property
+    def source_items(self) -> list[str]:
+        return [f"{self.artifact.id}@artifacts"]
+
+    @property
+    def variables(self) -> dict[str, str]:
+        variables = {"component": self.component, "section": self.section}
+        if self.priority is not None:
+            variables["priority"] = self.priority
+        return variables
 
 
 class PackagePublishWorkflowTests(TestCase):
@@ -94,6 +126,7 @@ class PackagePublishWorkflowTests(TestCase):
     def orchestrate(
         self,
         task_data: PackagePublishWorkflowData,
+        source_artifact: Artifact,
         architectures: Sequence[str],
         *,
         workspace: Workspace | None = None,
@@ -107,39 +140,41 @@ class PackagePublishWorkflowTests(TestCase):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child(
+                sbuild = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(source_artifact=1),
+                        input=SbuildInput(source_artifact=source_artifact.id),
                         target_distribution="debian:sid",
                         architectures=list(architectures) or ["all"],
                     ),
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="sbuild", step="sbuild"
+                    ),
                 )
+                sbuild.mark_running()
+                orchestrate_workflow(sbuild)
 
-                for arch in architectures:
-                    child = sbuild.create_child(
-                        task_name="sbuild",
-                        task_data=SbuildData(
-                            input=SbuildInput(source_artifact=1),
-                            host_architecture=arch,
-                            environment="debian/match:codename=sid",
-                        ),
-                    )
-
-                    self.provides_artifact(
-                        child,
-                        ArtifactCategory.BINARY_PACKAGE,
-                        f"build-{arch}",
-                        data={"architecture": arch},
-                    )
-
-                package_publish = self.work_request.create_child(
+                package_publish = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
                     task_name="package_publish",
                     task_data=task_data,
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="publish packages", step="package_publish"
+                    ),
                 )
-                PackagePublishWorkflow(package_publish).populate()
+
+                if task_data.source_artifact is not None:
+                    self.requires_artifact(
+                        package_publish, task_data.source_artifact
+                    )
+                self.requires_artifact(
+                    package_publish, task_data.binary_artifacts
+                )
+
+                if package_publish.status == WorkRequest.Statuses.PENDING:
+                    package_publish.mark_running()
+                    orchestrate_workflow(package_publish)
 
         template = self.playground.create_workflow_template(
             name="examplepipeline-template",
@@ -154,10 +189,43 @@ class PackagePublishWorkflowTests(TestCase):
 
         return root
 
+    def schedule_and_run(self, workflow: WorkRequest) -> None:
+        """Run the scheduler and any resulting Celery callbacks."""
+        with self.captureOnCommitCallbacks() as on_commit:
+            self.assertIn(workflow, schedule())
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            for callback in on_commit:
+                callback()
+
+    def assert_copies(
+        self,
+        work_request: WorkRequest,
+        target_collection: Collection,
+        expected_copies: Sequence[ExpectedCopy],
+    ) -> None:
+        """Assert that a task declares the expected copies."""
+        self.assertEqual(
+            work_request.task_data,
+            {
+                "copies": [
+                    {
+                        "source_items": copy.source_items,
+                        "target_collection": target_collection.id,
+                        "unembargo": False,
+                        "replace": False,
+                        "variables": copy.variables,
+                    }
+                    for copy in expected_copies
+                ]
+            },
+        )
+
     @preserve_task_registry()
     def test_populate_source_and_binary(self) -> None:
         """Test population with both source and binary artifacts."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", architectures={"any", "all"}
+        )
         target_suite = self.create_suite_collection("bookworm")
         architectures = ("amd64", "i386", "all")
 
@@ -174,50 +242,118 @@ class PackagePublishWorkflowTests(TestCase):
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
             ),
+            source_artifact=source_artifact,
             architectures=architectures,
         )
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
+
+        source_data = source_artifact.create_data()
+        assert isinstance(source_data, DebianSourcePackage)
+        sbuild_workflow = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        binaries: dict[str, list[Artifact]] = {}
+        for arch in architectures:
+            sbuild = sbuild_workflow.children.get(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                workflow_data_json__step=f"build-{arch}",
+            )
+            upload = self.playground.create_upload_artifacts(
+                src_name=source_data.name,
+                version=source_data.version,
+                binary=True,
+                source=False,
+                bin_architecture=arch,
+                section="misc",
+                workspace=sbuild.workspace,
+                work_request=sbuild,
+            )
+            binaries[arch] = upload.binaries
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        package_publish.refresh_from_db()
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
+        self.schedule_and_run(root)
+
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+
+        expected = [ExpectedCopy(source_artifact, "main", "misc")]
+        for arch in architectures:
+            expected += [
+                ExpectedCopy(binary_artifact, "main", "misc", "optional")
+                for binary_artifact in binaries[arch]
+            ]
+        self.assert_copies(copy_collection_items, target_suite, expected)
+
+    @preserve_task_registry()
+    def test_populate_source_only(self) -> None:
+        """Test population with only a source artifact."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1", architectures={"all"}
+        )
+        target_suite = self.create_suite_collection("bookworm")
+
+        with self.assertLogs(
+            logger="debusine.server.workflows.package_publish",
+            level=logging.WARNING,
+        ) as log:
+            root = self.orchestrate(
+                task_data=PackagePublishWorkflowData(
+                    source_artifact=source_artifact.id,
+                    target_suite=(
+                        f"{target_suite.name}@{CollectionCategory.SUITE}"
+                    ),
+                ),
+                source_artifact=source_artifact,
+                architectures=[],
+            )
+        self.assertEqual(
+            [record.message for record in log.records],
+            [
+                f"No component specified when adding hello_1.0-1 to "
+                f"bookworm@{CollectionCategory.SUITE}; defaulting to 'main'",
+                f"No section specified when adding hello_1.0-1 to "
+                f"bookworm@{CollectionCategory.SUITE}; defaulting to 'misc'",
+            ],
+        )
+
         package_publish = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="package_publish"
         )
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
         )
-
-        self.assertEqual(
-            copy_collection_items.task_data,
-            {
-                "copies": [
-                    {
-                        "source_items": source_items,
-                        "target_collection": target_suite.id,
-                        "unembargo": False,
-                        "replace": False,
-                        "variables": {},
-                    }
-                    for source_items in (
-                        [source_artifact.id],
-                        *(
-                            [f"internal@collections/name:build-{arch}"]
-                            for arch in architectures
-                        ),
-                    )
-                ]
-            },
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [ExpectedCopy(source_artifact, "main", "misc")],
         )
 
     @preserve_task_registry()
-    def test_populate_source_only(self) -> None:
-        """Test population with only a source artifact."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+    def test_populate_source_upload_only(self) -> None:
+        """Test population with only a source upload artifact."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            src_name="hello",
+            src_architectures={"any", "all"},
+            binary=False,
+            section="editors",
+        )
         target_suite = self.create_suite_collection("bookworm")
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=upload_artifacts.upload.id,
                 target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
             ),
+            source_artifact=upload_artifacts.source,
             architectures=[],
         )
         package_publish = root.children.get(
@@ -227,19 +363,156 @@ class PackagePublishWorkflowTests(TestCase):
             task_name="copycollectionitems"
         )
 
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [ExpectedCopy(upload_artifacts.source, "main", "editors")],
+        )
+
+    @preserve_task_registry()
+    def test_populate_missing_binary_fields(self) -> None:
+        """Population warns about missing binary component/section/priority."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1", architectures={"all"}
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                package="hello",
+                version="1.0-1",
+                architecture="all",
+            )
+        )
+        target_suite = self.create_suite_collection("bookworm")
+
+        with self.assertLogs(
+            logger="debusine.server.workflows.package_publish",
+            level=logging.WARNING,
+        ) as log:
+            root = self.orchestrate(
+                task_data=PackagePublishWorkflowData(
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        [binary_artifact.id]
+                    ),
+                    target_suite=(
+                        f"{target_suite.name}@{CollectionCategory.SUITE}"
+                    ),
+                ),
+                source_artifact=source_artifact,
+                architectures=[],
+            )
         self.assertEqual(
-            copy_collection_items.task_data,
-            {
-                "copies": [
-                    {
-                        "source_items": [source_artifact.id],
-                        "target_collection": target_suite.id,
-                        "unembargo": False,
-                        "replace": False,
-                        "variables": {},
-                    }
-                ]
-            },
+            [record.message for record in log.records],
+            [
+                f"No component specified when adding hello_1.0-1_all to "
+                f"bookworm@{CollectionCategory.SUITE}; defaulting to 'main'",
+                f"No section specified when adding hello_1.0-1_all to "
+                f"bookworm@{CollectionCategory.SUITE}; defaulting to 'misc'",
+                f"No priority specified when adding hello_1.0-1_all to "
+                f"bookworm@{CollectionCategory.SUITE}; defaulting to "
+                f"'optional'",
+            ],
+        )
+
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [ExpectedCopy(binary_artifact, "main", "misc", "optional")],
+        )
+
+    @preserve_task_registry()
+    def test_populate_non_main_component(self) -> None:
+        """Population handles sections with non-main components."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            src_name="hello",
+            src_architectures={"any", "all"},
+            binary=False,
+            section="contrib/games",
+        )
+        target_suite = self.create_suite_collection("bookworm")
+
+        root = self.orchestrate(
+            task_data=PackagePublishWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                target_suite=(
+                    f"{target_suite.name}@{CollectionCategory.SUITE}"
+                ),
+            ),
+            source_artifact=upload_artifacts.source,
+            architectures=[],
+        )
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [ExpectedCopy(upload_artifacts.source, "contrib", "games")],
+        )
+
+    @preserve_task_registry()
+    def test_populate_honours_suite_variables(self) -> None:
+        """Population honours ``suite_variables``."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1", architectures={"all"}
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                package="hello",
+                version="1.0-1",
+                architecture="all",
+            )
+        )
+        target_suite = self.create_suite_collection("bookworm")
+
+        with self.assertNoLogs(
+            logger="debusine.server.workflows.package_publish"
+        ):
+            root = self.orchestrate(
+                task_data=PackagePublishWorkflowData(
+                    source_artifact=source_artifact.id,
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        [binary_artifact.id]
+                    ),
+                    target_suite=(
+                        f"{target_suite.name}@{CollectionCategory.SUITE}"
+                    ),
+                    suite_variables={
+                        "component": "non-free",
+                        "section": "editors",
+                        "priority": "extra",
+                    },
+                ),
+                source_artifact=source_artifact,
+                architectures=[],
+            )
+
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [
+                ExpectedCopy(artifact, "non-free", "editors", "extra")
+                for artifact in (source_artifact, binary_artifact)
+            ],
         )
 
     @preserve_task_registry()
@@ -269,6 +542,9 @@ class PackagePublishWorkflowTests(TestCase):
                 workspace=target_workspace,
             )
         )
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", architectures={"any", "all"}
+        )
         architectures = ("amd64", "i386", "all")
         binary_artifacts_lookup = [
             f"internal@collections/name:build-{arch}" for arch in architectures
@@ -284,26 +560,64 @@ class PackagePublishWorkflowTests(TestCase):
                 ),
                 unembargo=True,
             ),
+            source_artifact=source_artifact,
             architectures=architectures,
             workspace=source_workspace,
         )
         package_publish = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="package_publish"
         )
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
+
+        source_data = source_artifact.create_data()
+        assert isinstance(source_data, DebianSourcePackage)
+        sbuild_workflow = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        binaries: dict[str, list[Artifact]] = {}
+        for arch in architectures:
+            sbuild = sbuild_workflow.children.get(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                workflow_data_json__step=f"build-{arch}",
+            )
+            upload = self.playground.create_upload_artifacts(
+                src_name=source_data.name,
+                version=source_data.version,
+                binary=True,
+                source=False,
+                bin_architecture=arch,
+                section="misc",
+                workspace=sbuild.workspace,
+                work_request=sbuild,
+            )
+            binaries[arch] = upload.binaries
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        package_publish.refresh_from_db()
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
+        self.schedule_and_run(root)
+
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
         )
 
-        expected_copies = [
-            {
-                "source_items": [lookup],
-                "target_collection": target_suite.id,
-                "unembargo": True,
-                "replace": False,
-                "variables": {},
-            }
-            for lookup in binary_artifacts_lookup
-        ]
+        expected_copies: list[dict[str, Any]] = []
+        for arch in architectures:
+            for binary_artifact in binaries[arch]:
+                expected_copies.append(
+                    {
+                        "source_items": [f"{binary_artifact.id}@artifacts"],
+                        "target_collection": target_suite.id,
+                        "unembargo": True,
+                        "replace": False,
+                        "variables": {
+                            "component": "main",
+                            "section": "misc",
+                            "priority": "optional",
+                        },
+                    }
+                )
         expected_copies.append(
             {
                 "source_items": [
@@ -353,6 +667,9 @@ class PackagePublishWorkflowTests(TestCase):
                 workspace=target_workspace,
             )
         )
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", architectures={"any", "all"}
+        )
         architectures = ("amd64", "i386", "all")
         binary_artifacts_lookup = [
             f"internal@collections/name:build-{arch}" for arch in architectures
@@ -368,26 +685,64 @@ class PackagePublishWorkflowTests(TestCase):
                 ),
                 unembargo=True,
             ),
+            source_artifact=source_artifact,
             architectures=architectures,
             workspace=source_workspace,
         )
         package_publish = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="package_publish"
         )
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
+
+        source_data = source_artifact.create_data()
+        assert isinstance(source_data, DebianSourcePackage)
+        sbuild_workflow = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        binaries: dict[str, list[Artifact]] = {}
+        for arch in architectures:
+            sbuild = sbuild_workflow.children.get(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                workflow_data_json__step=f"build-{arch}",
+            )
+            upload = self.playground.create_upload_artifacts(
+                src_name=source_data.name,
+                version=source_data.version,
+                binary=True,
+                source=False,
+                bin_architecture=arch,
+                section="misc",
+                workspace=sbuild.workspace,
+                work_request=sbuild,
+            )
+            binaries[arch] = upload.binaries
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+
+        package_publish.refresh_from_db()
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
+        self.schedule_and_run(root)
+
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
         )
 
-        expected_copies = [
-            {
-                "source_items": [lookup],
-                "target_collection": target_suite.id,
-                "unembargo": True,
-                "replace": False,
-                "variables": {},
-            }
-            for lookup in binary_artifacts_lookup
-        ]
+        expected_copies: list[dict[str, Any]] = []
+        for arch in architectures:
+            for binary_artifact in binaries[arch]:
+                expected_copies.append(
+                    {
+                        "source_items": [f"{binary_artifact.id}@artifacts"],
+                        "target_collection": target_suite.id,
+                        "unembargo": True,
+                        "replace": False,
+                        "variables": {
+                            "component": "main",
+                            "section": "misc",
+                            "priority": "optional",
+                        },
+                    }
+                )
         expected_copies.append(
             {
                 "source_items": [
