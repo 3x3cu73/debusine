@@ -684,9 +684,9 @@ class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
 
     def assertParents(self, workspace: Workspace, names: list[str]) -> None:
         """Ensure the inheritance chain matches the listed workspace names."""
-        self.assertEqual(
-            list(
-                workspace.chain_parents.values_list("parent__name", flat=True)
+        self.assertQuerySetEqual(
+            workspace.chain_parents.order_by("order").values_list(
+                "parent__name", flat=True
             ),
             names,
         )
