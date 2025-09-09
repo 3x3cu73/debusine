@@ -105,6 +105,7 @@ class HomepageView(BaseUIView, TemplateView):
 class ToastView(BaseUIView, TemplateView):
     """Plumbing view to test toasts."""
 
+    base_template = "web/_base_unscoped.html"
     template_name = "web/toasts.html"
     title = "Test showing django messages"
 

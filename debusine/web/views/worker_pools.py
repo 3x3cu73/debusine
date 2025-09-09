@@ -27,6 +27,7 @@ class WorkerPoolsListView(
 
     model = WorkerPool
     table_class = WorkerPoolTable
+    base_template = "web/_base_unscoped.html"
     template_name = "web/worker_pool-list.html"
     title = "List of worker pools"
     paginate_by = 20
@@ -40,6 +41,7 @@ class WorkerPoolDetailView(BaseUIView, DetailViewBase[WorkerPool]):
     """Show details about a worker pool."""
 
     model = WorkerPool
+    base_template = "web/_base_unscoped.html"
     template_name = "web/worker_pool-detail.html"
     context_object_name = "worker_pool"
 
