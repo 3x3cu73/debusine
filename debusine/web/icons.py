@@ -38,6 +38,7 @@ class Icons(enum.StrEnum):
     WORK_REQUEST_SUPERSEDED = "arrow-repeat"
     WORK_REQUEST_SUPERSEDES = "shuffle"
     WORKSPACE = "box"
+    SCOPE = "house"
 
     # Common attributes
     CREATED_AT = "clock"

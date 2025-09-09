@@ -228,15 +228,11 @@ class ViewTestMixin(BaseDjangoTestCase):
         target.assert_not_called()
 
     def assertNavCommonElements(
-        self, tree: lxml.objectify.ObjectifiedElement, is_homepage: bool = False
+        self, tree: lxml.objectify.ObjectifiedElement
     ) -> None:
         """Check that the common elements in the navbar are present."""
-        el = self.assertHasElement(tree, "//a[@class='navbar-brand']")
-
-        if is_homepage:
-            self.assertEqual(el.get("href"), reverse("homepage:homepage"))
-        else:
-            self.assertEqual(el.get("href"), reverse("scopes:detail"))
+        el = self.assertHasElement(tree, "//a[@id='navbar-homepage-link']")
+        self.assertEqual(el.get("href"), reverse("homepage:homepage"))
 
     def assertNavNoWorkspaces(
         self, tree: lxml.objectify.ObjectifiedElement

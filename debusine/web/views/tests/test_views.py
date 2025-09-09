@@ -72,7 +72,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         title = self.assertHasElement(tree, "//title")
         self.assertTextContentEqual(title, "Debusine - Homepage")
 
-        self.assertNavCommonElements(tree, is_homepage=True)
+        self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
 
         self.assertHasElement(tree, self.xpath_scope_workspace_list)
@@ -89,7 +89,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertResponseHTML(response)
 
-        self.assertNavCommonElements(tree, is_homepage=True)
+        self.assertNavCommonElements(tree)
         self.assertNavHasUser(tree, self.scenario.user)
 
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
