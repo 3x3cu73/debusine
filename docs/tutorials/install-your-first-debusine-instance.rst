@@ -180,8 +180,8 @@ machine, associate it with the same hostname by creating an entry in
 
    $ DEBUSINE_HOSTNAME=$(incus exec debusine -- hostname -f)
    $ IPV4=$(incus list debusine -c 4 -f csv | awk '{print $1}')
-   $ echo "$IPV4 $DEBUSINE_HOSTNAME" | sudo tee -a /etc/hosts
-   10.178.127.31 debusine.internal
+   $ echo "$IPV4 $DEBUSINE_HOSTNAME deb.$DEBUSINE_HOSTNAME" | sudo tee -a /etc/hosts
+   10.178.127.31 debusine.internal deb.debusine.internal
    $ xdg-open http://$DEBUSINE_HOSTNAME/
 
 If you want to be able to connect to Debusine over HTTPS (optional), extract
