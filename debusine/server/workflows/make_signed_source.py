@@ -107,7 +107,7 @@ class MakeSignedSourceWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        for arch in self.architectures:
+        for arch in sorted(self.architectures):
             signing_template_lookups_by_name = {
                 workflow_utils.lookup_result_binary_package_name(
                     result

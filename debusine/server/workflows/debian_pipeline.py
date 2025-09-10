@@ -354,7 +354,7 @@ class DebianPipelineWorkflow(
         """Create work request for make signed source workflow."""
         signing_artifacts: list[LookupSingle] = []
         to_upload: list[tuple[LookupSingle, LookupMultiple]] = []
-        for arch, names in signing_template_names.items():
+        for arch, names in sorted(signing_template_names.items()):
             for name in names:
                 # The promises for the signing_artifacts are created
                 # by Sbuild workflow

@@ -159,7 +159,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         )
         new_binaries_arch_lookup = self._get_new_packages_by_name_arch()
 
-        for arch in self._get_architectures(new_binaries_arch_lookup):
+        for arch in sorted(self._get_architectures(new_binaries_arch_lookup)):
             self._populate_binary_for_arch(
                 architecture=arch,
                 orig_map=original_binaries_arch_lookup,

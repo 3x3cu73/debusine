@@ -1,0 +1,1 @@
+:workflow:`autopkgtest`, :workflow:`blhc`, :workflow:`debdiff`, :workflow:`debian_pipeline`, :workflow:`lintian`, :workflow:`make_signed_source`: Sort child work requests by architecture when populating them, where possible.

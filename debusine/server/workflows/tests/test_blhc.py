@@ -475,9 +475,7 @@ class BlhcWorkflowTests(TestCase):
 
         # One work request per architecture
         self.assertQuerySetEqual(
-            blhc_workflow.work_request.children.order_by(
-                "workflow_data_json__step"
-            ).values_list(
+            blhc_workflow.work_request.children.order_by("id").values_list(
                 "task_type", "task_name", "task_data", "workflow_data_json"
             ),
             [
