@@ -140,7 +140,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             display_name="sbuild", step="sbuild"
                         ),
                     )
-                    orchestrate_workflow(sbuild)
+                    self.orchestrate_child(sbuild)
 
                 make_signed_source = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
@@ -151,7 +151,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         step="make_signed_source",
                     ),
                 )
-                orchestrate_workflow(make_signed_source)
+                self.orchestrate_child(make_signed_source)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
         orchestrate_workflow(root)

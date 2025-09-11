@@ -155,7 +155,7 @@ class QAWorkflowTests(TestCase):
                         display_name="DebDiff workflow", step="debdiff-workflow"
                     ),
                 )
-                orchestrate_workflow(qa)
+                self.orchestrate_child(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
         orchestrate_workflow(root)

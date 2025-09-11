@@ -160,7 +160,7 @@ class BlhcWorkflowTests(TestCase):
                         step="blhc",
                     ),
                 )
-                orchestrate_workflow(blhc)
+                self.orchestrate_child(blhc)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent

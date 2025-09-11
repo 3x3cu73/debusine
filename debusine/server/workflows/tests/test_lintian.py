@@ -151,7 +151,7 @@ class LintianWorkflowTests(TestCase):
                     task_data=task_data,
                     status=WorkRequest.Statuses.PENDING,
                 )
-                orchestrate_workflow(lintian)
+                self.orchestrate_child(lintian)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent

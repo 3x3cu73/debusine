@@ -10,9 +10,7 @@
 """qa workflow."""
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest
 from debusine.server.workflows import workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     BlhcWorkflowData,
@@ -218,7 +216,7 @@ class QAWorkflow(
         # work requests creating source_artifact and binary_artifacts, but the
         # autopkgtest workflow itself doesn't need that in order to populate
         # itself.
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_reverse_dependencies_autopkgtest(
         self,
@@ -262,7 +260,7 @@ class QAWorkflow(
         # dependencies on the work requests creating source_artifact and
         # binary_artifacts, but the reverse_dependencies_autopkgtest workflow
         # itself doesn't need that in order to populate itself.
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_lintian(
         self,
@@ -307,7 +305,7 @@ class QAWorkflow(
         # requests creating source_artifact and binary_artifacts, but the
         # lintian workflow itself doesn't need that in order to populate
         # itself.
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_piuparts(
         self,
@@ -353,7 +351,7 @@ class QAWorkflow(
         # The piuparts workflow's descendants will have dependencies on the
         # work requests creating binary_artifacts, but the piuparts workflow
         # itself doesn't need that in order to populate itself.
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_debdiff(
         self,
@@ -387,8 +385,7 @@ class QAWorkflow(
         # the binary artifacts in order to create the tasks
         self.requires_artifact(wr, binary_artifacts)
 
-        if wr.status == WorkRequest.Statuses.PENDING:
-            orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_blhc(
         self,
@@ -419,7 +416,7 @@ class QAWorkflow(
                 display_name="build log hardening check", step="blhc"
             ),
         )
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def get_label(self) -> str:
         """Return the task label."""

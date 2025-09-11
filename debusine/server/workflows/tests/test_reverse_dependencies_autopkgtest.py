@@ -653,10 +653,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                             codename="sid",
                             **(extra_data or {}),
                         ),
+                        status=WorkRequest.Statuses.PENDING,
                     )
-                    ReverseDependenciesAutopkgtestWorkflow(
-                        rdep_autopkgtest
-                    ).populate()
+                    self.orchestrate_child(rdep_autopkgtest)
 
             root = self.playground.create_workflow(task_name="examplepipeline")
             root.priority_base = priority_base

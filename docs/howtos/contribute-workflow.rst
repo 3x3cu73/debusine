@@ -112,7 +112,7 @@ this:
 
     def populate(self) -> None:
         wr = self.work_request_ensure_child(...)
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
 In some exceptional cases the sub-workflow's orchestrator may not be able to
 work out which child work requests to create until a dependency has
@@ -124,8 +124,7 @@ sort of structure:
     def populate(self) -> None:
         wr = self.work_request_ensure_child(task_type=TaskTypes.WORKFLOW, ...)
         self.requires_artifact(wr, ...)
-        if wr.status == WorkRequest.Statuses.PENDING:
-            orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
 The ``get_label`` method returns a string used as a label for a workflow
 instance in the web UI.

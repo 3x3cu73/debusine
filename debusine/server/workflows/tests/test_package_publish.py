@@ -152,7 +152,7 @@ class PackagePublishWorkflowTests(TestCase):
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                orchestrate_workflow(sbuild)
+                self.orchestrate_child(sbuild)
 
                 package_publish = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
@@ -170,9 +170,7 @@ class PackagePublishWorkflowTests(TestCase):
                 self.requires_artifact(
                     package_publish, task_data.binary_artifacts
                 )
-
-                if package_publish.status == WorkRequest.Statuses.PENDING:
-                    orchestrate_workflow(package_publish)
+                self.orchestrate_child(package_publish)
 
         template = self.playground.create_workflow_template(
             name="examplepipeline-template",
