@@ -901,7 +901,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
@@ -968,7 +971,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "architectures": ["amd64", "i386"],
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
-                "signing_template_names": {"amd64": ["hello"]},
+                "signing_template_names": {
+                    "amd64": ["hello-amd64-signed-template"]
+                },
                 "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
@@ -1031,7 +1036,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_upload_source.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload_source.dependencies.all(), [])
 
@@ -1100,7 +1108,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                         "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
                         "name_matcher": {
                             "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "signed-source-amd64-hello|build-",
+                            "value": (
+                                "signed-source-amd64-"
+                                "hello-amd64-signed-template|build-"
+                            ),
                         },
                     }
                 ],
@@ -1112,7 +1123,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "require_signature": True,
                 "since_version": "1.1",
                 "source_artifact": (
-                    "internal@collections/name:signed-source-amd64-hello"
+                    "internal@collections/name:"
+                    "signed-source-amd64-hello-amd64-signed-template"
                 ),
                 "target": "ftp://user@example.org/pub/UploadQueue1/",
                 "target_distribution": "debian:testing",
@@ -1122,7 +1134,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_upload_signed_amd64.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": (
+                    "package upload (amd64/hello-amd64-signed-template)"
+                ),
+                "step": "package_upload/amd64/hello-amd64-signed-template",
+            },
         )
 
         # The workflow can't orchestrate uploads of the signed source
@@ -1263,7 +1280,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
 
     def test_populate_package_upload_delayed(self) -> None:
@@ -1317,7 +1337,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
@@ -1413,7 +1436,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         )
         self.assertEqual(
             package_publish.workflow_data_json,
-            {"display_name": "publish packages", "step": "package_publish"},
+            {
+                "display_name": "publish packages (hello)",
+                "step": "package_publish/hello",
+            },
         )
 
         # The workflow can't orchestrate publication until binaries have
@@ -1482,7 +1508,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "architectures": architectures,
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
-                "signing_template_names": {"amd64": ["hello"]},
+                "signing_template_names": {
+                    "amd64": ["hello-amd64-signed-template"]
+                },
                 "make_signed_source_key": "ABC123",
                 "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
@@ -1527,7 +1555,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         )
         self.assertEqual(
             package_publish_source.workflow_data_json,
-            {"display_name": "publish packages", "step": "package_publish"},
+            {
+                "display_name": "publish packages (hello)",
+                "step": "package_publish/hello",
+            },
         )
 
         # The workflow can't orchestrate publication until binaries have
@@ -1597,14 +1628,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         )
 
         expected_signed_source_artifact = (
-            "internal@collections/name:signed-source-amd64-hello"
+            "internal@collections/name:"
+            "signed-source-amd64-hello-amd64-signed-template"
         )
         expected_signed_binary_artifacts = {
             "collection": "internal@collections",
             "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
             "name_matcher": {
                 "kind": CollectionItemMatcherKind.STARTSWITH,
-                "value": "signed-source-amd64-hello|build-",
+                "value": (
+                    "signed-source-amd64-hello-amd64-signed-template|build-"
+                ),
             },
         }
         self.assertEqual(
@@ -1619,7 +1653,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             package_publish_signed_amd64.workflow_data_json,
-            {"display_name": "publish packages", "step": "package_publish"},
+            {
+                "display_name": (
+                    "publish packages (amd64/hello-amd64-signed-template)"
+                ),
+                "step": "package_publish/amd64/hello-amd64-signed-template",
+            },
         )
 
         # The workflow can't orchestrate publishing the signed source
