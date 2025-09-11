@@ -15,11 +15,16 @@ from typing import TypeVar
 
 from django.test import override_settings
 
-from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest
+from debusine.artifacts.models import DebianSourcePackage, TaskTypes
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact, WorkRequest
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import Workflow
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    SbuildWorkflowData,
+)
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseTask
 from debusine.test.django import TestCase
@@ -69,3 +74,54 @@ class WorkflowTestBase(TestCase):
         """
         with self.schedule_and_run() as work_requests:
             self.assertIn(workflow, work_requests)
+
+    def simulate_sbuild_workflow_completion(
+        self, sbuild_workflow: WorkRequest, only_architecture: str | None = None
+    ) -> dict[str, list[Artifact]]:
+        """
+        Simulate completion of an sbuild workflow.
+
+        :param sbuild_workflow: The workflow to complete.
+        :param only_architecture: If given, only complete the sbuild task
+          for this architecture.
+        :return: A dictionary mapping architectures to the artifacts created
+          for them.
+        """
+        sbuild_workflow_data = SbuildWorkflowData(**sbuild_workflow.task_data)
+        source_artifact = lookup_single(
+            sbuild_workflow_data.input.source_artifact,
+            sbuild_workflow.workspace,
+            user=sbuild_workflow.created_by,
+            workflow_root=sbuild_workflow.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        source_data = source_artifact.create_data()
+        assert isinstance(source_data, DebianSourcePackage)
+        binaries: dict[str, list[Artifact]] = {}
+        for sbuild in sbuild_workflow.children.filter(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            workflow_data_json__step__startswith="build-",
+        ).order_by("workflow_data_json__step"):
+            assert sbuild.workflow_data.step is not None
+            arch = sbuild.workflow_data.step.removeprefix("build-")
+            if only_architecture is not None and arch != only_architecture:
+                continue
+            sbuild = sbuild_workflow.children.get(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                workflow_data_json__step=f"build-{arch}",
+            )
+            upload = self.playground.create_upload_artifacts(
+                src_name=source_data.name,
+                version=source_data.version,
+                binary=True,
+                source=False,
+                bin_architecture=arch,
+                section="misc",
+                workspace=sbuild.workspace,
+                work_request=sbuild,
+            )
+            binaries[arch] = upload.binaries
+            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        return binaries

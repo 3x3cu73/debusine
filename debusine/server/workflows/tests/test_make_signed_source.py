@@ -451,10 +451,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
 
             # Completing each work request adds items to the internal
             # collection that can be used by the next work request.
-            initial_sbuild = initial_sbuild_workflow.children.get(
-                task_data__host_architecture=arch
+            self.simulate_sbuild_workflow_completion(
+                initial_sbuild_workflow, only_architecture=arch
             )
-            initial_sbuild.mark_completed(WorkRequest.Results.SUCCESS)
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,
                 data=DebusineSigningInput(binary_package_name="hello"),

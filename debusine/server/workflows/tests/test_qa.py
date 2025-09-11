@@ -114,6 +114,10 @@ class QAWorkflowTests(WorkflowTestBase):
                                 host_architecture=arch,
                                 environment="debian/match:codename=sid",
                             ),
+                            workflow_data=WorkRequestWorkflowData(
+                                display_name=f"Build {arch}",
+                                step=f"build-{arch}",
+                            ),
                         )
 
                         self.provides_artifact(
@@ -1189,20 +1193,7 @@ class QAWorkflowTests(WorkflowTestBase):
 
         # Create build artifacts and complete sbuild to unblock the debdiff
         # workflow.
-        upload = self.playground.create_upload_artifacts(
-            src_name="hello",
-            version="1.1.0-1",
-            binary=True,
-            source=False,
-            bin_architecture="amd64",
-            workspace=sbuild_worker_amd64.workspace,
-            work_request=sbuild_worker_amd64,
-        )
-
-        sbuild_worker_amd64.refresh_from_db()
-        self.assertTrue(
-            sbuild_worker_amd64.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
 
         debdiff_workflow.refresh_from_db()
         self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.PENDING)
@@ -1246,7 +1237,7 @@ class QAWorkflowTests(WorkflowTestBase):
                 "input": {
                     "binary_artifacts": [
                         ["trixie@debian:suite/name:hello_1.0.0-1_amd64"],
-                        [upload.binaries[0].id],
+                        [binaries["amd64"][0].id],
                     ]
                 },
             },

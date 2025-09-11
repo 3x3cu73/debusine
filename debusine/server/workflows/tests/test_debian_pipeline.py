@@ -982,11 +982,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         initial_sbuild_workflow = workflow.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
         )
-        initial_sbuild_amd64 = initial_sbuild_workflow.children.get(
-            task_name="sbuild",
-            task_type=TaskTypes.WORKER,
-            task_data__host_architecture="amd64",
-        )
         make_signed_source = workflow.children.get(
             task_name="make_signed_source", task_type=TaskTypes.WORKFLOW
         )
@@ -1143,9 +1138,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
 
         # Assembling the signed source package causes the remaining uploads
         # to be orchestrated.
-        self.assertTrue(
-            initial_sbuild_amd64.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        self.simulate_sbuild_workflow_completion(initial_sbuild_workflow)
         self.playground.create_signing_input_artifact(
             binary_package_name="hello-signed",
             workspace=extract_for_signing.workspace,
