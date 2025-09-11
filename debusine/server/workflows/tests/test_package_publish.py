@@ -14,11 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from debusine.artifacts.models import (
-    CollectionCategory,
-    DebianSourcePackage,
-    TaskTypes,
-)
+from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -235,30 +231,10 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         )
         self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
 
-        source_data = source_artifact.create_data()
-        assert isinstance(source_data, DebianSourcePackage)
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries: dict[str, list[Artifact]] = {}
-        for arch in architectures:
-            sbuild = sbuild_workflow.children.get(
-                task_type=TaskTypes.WORKER,
-                task_name="sbuild",
-                workflow_data_json__step=f"build-{arch}",
-            )
-            upload = self.playground.create_upload_artifacts(
-                src_name=source_data.name,
-                version=source_data.version,
-                binary=True,
-                source=False,
-                bin_architecture=arch,
-                section="misc",
-                workspace=sbuild.workspace,
-                work_request=sbuild,
-            )
-            binaries[arch] = upload.binaries
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
@@ -554,30 +530,10 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         )
         self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
 
-        source_data = source_artifact.create_data()
-        assert isinstance(source_data, DebianSourcePackage)
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries: dict[str, list[Artifact]] = {}
-        for arch in architectures:
-            sbuild = sbuild_workflow.children.get(
-                task_type=TaskTypes.WORKER,
-                task_name="sbuild",
-                workflow_data_json__step=f"build-{arch}",
-            )
-            upload = self.playground.create_upload_artifacts(
-                src_name=source_data.name,
-                version=source_data.version,
-                binary=True,
-                source=False,
-                bin_architecture=arch,
-                section="misc",
-                workspace=sbuild.workspace,
-                work_request=sbuild,
-            )
-            binaries[arch] = upload.binaries
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
@@ -679,30 +635,10 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         )
         self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
 
-        source_data = source_artifact.create_data()
-        assert isinstance(source_data, DebianSourcePackage)
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries: dict[str, list[Artifact]] = {}
-        for arch in architectures:
-            sbuild = sbuild_workflow.children.get(
-                task_type=TaskTypes.WORKER,
-                task_name="sbuild",
-                workflow_data_json__step=f"build-{arch}",
-            )
-            upload = self.playground.create_upload_artifacts(
-                src_name=source_data.name,
-                version=source_data.version,
-                binary=True,
-                source=False,
-                bin_architecture=arch,
-                section="misc",
-                workspace=sbuild.workspace,
-                work_request=sbuild,
-            )
-            binaries[arch] = upload.binaries
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
