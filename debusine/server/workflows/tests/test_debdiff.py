@@ -157,12 +157,9 @@ class DebDiffWorkflowTests(TestCase):
                         step="debdiff",
                     ),
                 )
-                debdiff.mark_running()
                 orchestrate_workflow(debdiff)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-
-        root.mark_running()
         orchestrate_workflow(root)
 
         return root

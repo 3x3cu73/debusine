@@ -271,7 +271,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         expected_children = [
@@ -422,7 +421,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         expected_children = [
@@ -495,7 +493,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         child = WorkRequest.objects.get(parent=wr)
@@ -641,7 +638,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         child = WorkRequest.objects.get(parent=wr)
@@ -720,7 +716,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         child = WorkRequest.objects.get(parent=wr)

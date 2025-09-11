@@ -112,7 +112,6 @@ this:
 
     def populate(self) -> None:
         wr = self.work_request_ensure_child(...)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
 In some exceptional cases the sub-workflow's orchestrator may not be able to
@@ -126,7 +125,6 @@ sort of structure:
         wr = self.work_request_ensure_child(task_type=TaskTypes.WORKFLOW, ...)
         self.requires_artifact(wr, ...)
         if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
             orchestrate_workflow(wr)
 
 The ``get_label`` method returns a string used as a label for a workflow

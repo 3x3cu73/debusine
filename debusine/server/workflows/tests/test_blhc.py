@@ -160,14 +160,11 @@ class BlhcWorkflowTests(TestCase):
                         step="blhc",
                     ),
                 )
-                blhc.mark_running()
                 orchestrate_workflow(blhc)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-
-        root.mark_running()
         orchestrate_workflow(root)
 
         return root

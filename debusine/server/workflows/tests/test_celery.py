@@ -44,7 +44,7 @@ class RunWorkflowTaskTests(TestCase):
         with self.assertLogsContains(
             f"Error running work request Workflow/noop ({wr.id}): "
             f"Work request is in status pending, not running",
-            logger="debusine.server.workflows.base",
+            logger="debusine.server.workflows.celery",
             level=logging.WARNING,
         ):
             result = run_workflow_task.apply(args=(wr.id,))
@@ -64,6 +64,43 @@ class RunWorkflowTaskTests(TestCase):
                             "Work request is in status pending, not running"
                         ),
                         code="wrong-status",
+                    )
+                ]
+            ),
+        )
+
+    def test_workflow_run_error(self) -> None:
+        """The Celery task returns False if the orchestrator fails."""
+        wr = self.playground.create_workflow(task_name="noop")
+        wr.mark_running()
+
+        with (
+            self.assertLogsContains(
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"Orchestrator failed: Boom",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.populate",
+                side_effect=Exception("Boom"),
+            ),
+        ):
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
+        wr.refresh_from_db()
+        self.assertIsNotNone(wr.completed_at)
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=("Orchestrator failed: Boom"),
+                        code="orchestrator-failed",
                     )
                 ]
             ),

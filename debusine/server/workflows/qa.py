@@ -218,7 +218,6 @@ class QAWorkflow(
         # work requests creating source_artifact and binary_artifacts, but the
         # autopkgtest workflow itself doesn't need that in order to populate
         # itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_reverse_dependencies_autopkgtest(
@@ -263,7 +262,6 @@ class QAWorkflow(
         # dependencies on the work requests creating source_artifact and
         # binary_artifacts, but the reverse_dependencies_autopkgtest workflow
         # itself doesn't need that in order to populate itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_lintian(
@@ -309,7 +307,6 @@ class QAWorkflow(
         # requests creating source_artifact and binary_artifacts, but the
         # lintian workflow itself doesn't need that in order to populate
         # itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_piuparts(
@@ -356,7 +353,6 @@ class QAWorkflow(
         # The piuparts workflow's descendants will have dependencies on the
         # work requests creating binary_artifacts, but the piuparts workflow
         # itself doesn't need that in order to populate itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_debdiff(
@@ -392,7 +388,6 @@ class QAWorkflow(
         self.requires_artifact(wr, binary_artifacts)
 
         if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
             orchestrate_workflow(wr)
 
     def _populate_blhc(
@@ -424,8 +419,6 @@ class QAWorkflow(
                 display_name="build log hardening check", step="blhc"
             ),
         )
-
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def get_label(self) -> str:

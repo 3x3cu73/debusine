@@ -796,7 +796,6 @@ class PiupartsWorkflowTests(TestCase):
                     )
 
             root = self.playground.create_workflow(task_name="examplepipeline")
-            root.mark_running()
             orchestrate_workflow(root)
 
             piuparts = WorkRequest.objects.get(

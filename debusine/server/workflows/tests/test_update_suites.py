@@ -135,8 +135,6 @@ class UpdateSuitesWorkflowTests(TestCase):
             task_name="update_suites",
             workspace=self.playground.get_default_workspace(),
         )
-
-        workflow.mark_running()
         orchestrate_workflow(workflow)
 
         with connection.cursor() as cursor:
@@ -192,7 +190,6 @@ class UpdateSuitesWorkflowTests(TestCase):
             workspace=self.playground.get_default_workspace(),
         )
 
-        workflow.mark_running()
         previous = timezone.now() - timedelta(hours=1)
         with mock.patch(
             "debusine.server.workflows.update_suites.UpdateSuitesWorkflow"

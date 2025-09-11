@@ -410,6 +410,8 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     children, but leave the workflow running until all its children have
     finished.  For any other work request, raise an error.
     """
+    work_request.mark_running()
+
     try:
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):

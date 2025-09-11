@@ -155,12 +155,9 @@ class QAWorkflowTests(TestCase):
                         display_name="DebDiff workflow", step="debdiff-workflow"
                     ),
                 )
-                QAWorkflow(qa).populate()
-                self.work_request.mark_running()
+                orchestrate_workflow(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-
-        root.mark_running()
         orchestrate_workflow(root)
 
         return root.children.get(task_name="qa")

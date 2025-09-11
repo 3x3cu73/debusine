@@ -181,8 +181,6 @@ class PackageUploadWorkflowTests(TestCase):
             template,
             task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
         )
-
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         return wr
@@ -391,7 +389,6 @@ class PackageUploadWorkflowTests(TestCase):
             },
             parent=parent,
         )
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         self.assertEqual(

@@ -152,7 +152,6 @@ class PackagePublishWorkflowTests(TestCase):
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                sbuild.mark_running()
                 orchestrate_workflow(sbuild)
 
                 package_publish = self.work_request_ensure_child(
@@ -173,7 +172,6 @@ class PackagePublishWorkflowTests(TestCase):
                 )
 
                 if package_publish.status == WorkRequest.Statuses.PENDING:
-                    package_publish.mark_running()
                     orchestrate_workflow(package_publish)
 
         template = self.playground.create_workflow_template(
@@ -183,8 +181,6 @@ class PackagePublishWorkflowTests(TestCase):
         )
         root = self.playground.create_workflow(task_name="examplepipeline")
         self.assertEqual(root.workspace, template.workspace)
-
-        root.mark_running()
         orchestrate_workflow(root)
 
         return root

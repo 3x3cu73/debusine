@@ -272,7 +272,6 @@ class DebianPipelineWorkflow(
                 step="sbuild",
             ),
         )
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_qa(
@@ -336,7 +335,6 @@ class DebianPipelineWorkflow(
         # The qa workflow's children will have dependencies on the work
         # requests creating binary_artifacts, but the qa workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_make_signed_source(
@@ -410,7 +408,6 @@ class DebianPipelineWorkflow(
         # on the work requests creating binary_artifacts and
         # signing_artifacts, but the make_signed_source workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         return to_upload
@@ -474,5 +471,4 @@ class DebianPipelineWorkflow(
             self.requires_artifact(wr, source_artifact)
 
         if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
             orchestrate_workflow(wr)

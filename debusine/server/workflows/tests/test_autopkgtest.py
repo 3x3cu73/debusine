@@ -209,14 +209,11 @@ class AutopkgtestWorkflowTests(TestCase):
                     task_data=task_data,
                     status=WorkRequest.Statuses.PENDING,
                 )
-                autopkgtest.mark_running()
-                AutopkgtestWorkflow(autopkgtest).populate()
+                orchestrate_workflow(autopkgtest)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-
-        root.mark_running()
         orchestrate_workflow(root)
 
         return root

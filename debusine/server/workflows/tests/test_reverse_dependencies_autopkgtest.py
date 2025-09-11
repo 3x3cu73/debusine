@@ -661,8 +661,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             root = self.playground.create_workflow(task_name="examplepipeline")
             root.priority_base = priority_base
             root.save()
-
-            root.mark_running()
             orchestrate_workflow(root)
 
             return root.children.get(

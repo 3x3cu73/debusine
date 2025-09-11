@@ -68,10 +68,7 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
             task_data=model_to_json_serializable_dict(task_data),
         )
         self.assertEqual(root.workspace, template.workspace)
-
-        root.mark_running()
         orchestrate_workflow(root)
-
         return root
 
     def test_populate(self) -> None:
