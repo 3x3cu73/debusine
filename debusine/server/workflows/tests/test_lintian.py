@@ -12,7 +12,6 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -40,7 +39,10 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
@@ -54,11 +56,10 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class LintianWorkflowTests(TestCase):
+class LintianWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -162,17 +163,6 @@ class LintianWorkflowTests(TestCase):
         orchestrate_workflow(root)
 
         return root
-
-    def assertRunsWorkflowCallback(self, parent: WorkRequest) -> None:
-        """Assert that the scheduler runs a workflow callback."""
-        with self.captureOnCommitCallbacks() as on_commit:
-            [workflow_callback] = schedule()
-            self.assertEqual(workflow_callback.task_type, TaskTypes.INTERNAL)
-            self.assertEqual(workflow_callback.task_name, "workflow")
-            self.assertEqual(workflow_callback.parent, parent)
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
 
     def add_lintian_binary(
         self, suite: Collection, version: str, architecture: str = "all"
@@ -1482,7 +1472,7 @@ class LintianWorkflowTests(TestCase):
         self.assertTrue(
             new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         )
-        self.assertRunsWorkflowCallback(new_lintian_workflow)
+        self.schedule_and_run_workflow_callback(new_lintian_workflow)
 
         expected_analysis: list[
             tuple[str, RegressionAnalysisStatus, dict[str, list[str]]]
@@ -1531,7 +1521,7 @@ class LintianWorkflowTests(TestCase):
                 )
             self.assertTrue(new_tasks[architecture].mark_completed(new_result))
 
-        self.assertRunsWorkflowCallback(new_lintian_workflow)
+        self.schedule_and_run_workflow_callback(new_lintian_workflow)
 
         expected_analysis += [
             (
