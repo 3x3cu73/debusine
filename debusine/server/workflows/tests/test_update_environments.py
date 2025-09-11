@@ -107,7 +107,6 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         )
         wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         children = list(wr.children.order_by("id"))
@@ -271,7 +270,6 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             }
         )
         wr = self.playground.create_workflow(template, task_data={})
-        wr.mark_running()
         orchestrate_workflow(wr)
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING

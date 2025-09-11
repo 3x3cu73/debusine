@@ -88,7 +88,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
             task_data=DebianPipelineWorkflowData(**data),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
         orchestrate_workflow(wr)
 
         return wr

@@ -42,7 +42,6 @@ from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
@@ -429,8 +428,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
         )
         # The sub-workflow adds appropriate dependencies, and provides
         # results in the internal collection.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def populate(self) -> None:
         """Create autopkgtest sub-workflows for all reverse-dependencies."""

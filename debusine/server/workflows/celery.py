@@ -37,6 +37,28 @@ def run_workflow_task(work_request_id: int) -> bool:
         logger.error("Work request %d does not exist", work_request_id)
         raise
 
+    # orchestrate_workflow will mark the workflow running, but we need to
+    # make sure that that was already done before dispatching the Celery
+    # task in order that it's visible outside this transaction.
+    if work_request.status != WorkRequest.Statuses.RUNNING:
+        message = (
+            f"Work request is in status {work_request.status}, not running"
+        )
+        logger.error(
+            "Error running work request %s/%s (%s): %s",
+            work_request.task_type,
+            work_request.task_name,
+            work_request.id,
+            message,
+        )
+        work_request.mark_completed(
+            WorkRequest.Results.ERROR,
+            output_data=OutputData(
+                errors=[OutputDataError(message=message, code="wrong-status")]
+            ),
+        )
+        return False
+
     if (
         work_request.task_type == TaskTypes.WORKFLOW
         and not work_request.is_workflow_root

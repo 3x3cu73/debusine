@@ -20,7 +20,6 @@ from debusine.server.collections.lookup import (
     reconstruct_lookup,
 )
 from debusine.server.workflows import Workflow, workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
     SbuildWorkflowData,
@@ -353,12 +352,8 @@ class MakeSignedSourceWorkflow(
                 step=f"sbuild-{architecture}-{template_name}",
             ),
         )
-
         self.requires_artifact(wr, assembled)
-
-        if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
-            orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def get_label(self) -> str:
         """Return the task label."""

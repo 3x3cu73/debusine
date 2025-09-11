@@ -181,6 +181,18 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             )
         callback_method()
 
+    def orchestrate_child(self, work_request: WorkRequest) -> None:
+        """
+        Orchestrate a child work request in whatever way is appropriate.
+
+        Silently skips non-pending/running work requests.
+        """
+        if work_request.status in {
+            WorkRequest.Statuses.PENDING,
+            WorkRequest.Statuses.RUNNING,
+        }:
+            orchestrate_workflow(work_request)
+
     @staticmethod
     def provides_artifact(
         work_request: WorkRequest,
@@ -410,6 +422,8 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     children, but leave the workflow running until all its children have
     finished.  For any other work request, raise an error.
     """
+    work_request.mark_running()
+
     try:
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):

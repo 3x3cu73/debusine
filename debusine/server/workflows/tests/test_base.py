@@ -411,6 +411,35 @@ class OrchestrateWorkflowTests(TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
 
+    def test_workflow_wrong_status(self) -> None:
+        """A workflow in the wrong status is skipped."""
+        wr = self.playground.create_workflow(
+            task_name="noop", status=WorkRequest.Statuses.BLOCKED
+        )
+        expected_message = "Work request is in status blocked, not running"
+
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.populate"
+            ) as mock_noop_populate,
+            self.assertLogsContains(
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
+            self.assertRaises(WorkflowRunError) as raised,
+        ):
+            orchestrate_workflow(wr)
+
+        mock_noop_populate.assert_not_called()
+        self.assertEqual(raised.exception.work_request, wr)
+        self.assertEqual(raised.exception.message, expected_message)
+        self.assertEqual(raised.exception.code, "wrong-status")
+        wr.refresh_from_db()
+        # The work request remains blocked.
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
     def test_workflow_fails(self) -> None:
         """A workflow that fails is logged."""
         wr = self.playground.create_workflow(task_name="noop")

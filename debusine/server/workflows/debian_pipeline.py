@@ -19,7 +19,6 @@ except ImportError:
 from debusine.artifacts.models import TaskTypes
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import (
@@ -27,7 +26,6 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
@@ -272,8 +270,7 @@ class DebianPipelineWorkflow(
                 step="sbuild",
             ),
         )
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_qa(
         self,
@@ -336,8 +333,7 @@ class DebianPipelineWorkflow(
         # The qa workflow's children will have dependencies on the work
         # requests creating binary_artifacts, but the qa workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_make_signed_source(
         self,
@@ -410,8 +406,7 @@ class DebianPipelineWorkflow(
         # on the work requests creating binary_artifacts and
         # signing_artifacts, but the make_signed_source workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
         return to_upload
 
@@ -473,6 +468,4 @@ class DebianPipelineWorkflow(
         if signed_source and include_binaries and binary_artifacts:
             self.requires_artifact(wr, source_artifact)
 
-        if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
-            orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
