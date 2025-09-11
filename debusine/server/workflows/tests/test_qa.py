@@ -11,8 +11,6 @@
 from collections.abc import Sequence
 from typing import Any
 
-from django.test import override_settings
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -22,7 +20,6 @@ from debusine.artifacts.models import (
 )
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections import DebianSuiteManager
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     QAWorkflow,
     WorkflowValidationError,
@@ -35,7 +32,10 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
@@ -45,11 +45,10 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class QAWorkflowTests(TestCase):
+class QAWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`QAWorkflow`."""
 
     def create_qa_workflow(
@@ -1210,11 +1209,7 @@ class QAWorkflowTests(TestCase):
 
         debdiff_workflow.refresh_from_db()
         self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.PENDING)
-        with self.captureOnCommitCallbacks() as on_commit:
-            self.assertIn(workflow.parent, schedule())
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
+        self.schedule_and_run_workflow(workflow.parent)
 
         debdiff_workflow.refresh_from_db()
         self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.RUNNING)

@@ -10,8 +10,6 @@
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
 
-from django.test import override_settings
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -20,7 +18,6 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     DebianPipelineWorkflow,
     WorkflowValidationError,
@@ -31,6 +28,7 @@ from debusine.server.workflows.base import (
     orchestrate_workflow,
 )
 from debusine.server.workflows.models import DebianPipelineWorkflowData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
@@ -38,10 +36,9 @@ from debusine.tasks.models import (
     DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
 )
-from debusine.test.django import TestCase
 
 
-class DebianPipelineWorkflowTests(TestCase):
+class DebianPipelineWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -1183,11 +1180,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             package_upload_signed_amd64.status, WorkRequest.Statuses.PENDING
         )
-        with self.captureOnCommitCallbacks() as on_commit:
-            self.assertIn(workflow, schedule())
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
+        self.schedule_and_run_workflow(workflow)
 
         package_upload_signed_amd64.refresh_from_db()
         self.assertEqual(

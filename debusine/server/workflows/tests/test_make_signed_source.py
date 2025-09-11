@@ -11,8 +11,6 @@
 from collections.abc import Sequence
 from typing import Any
 
-from django.test import override_settings
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebusineSigningInput,
@@ -23,7 +21,6 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -32,17 +29,19 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class MakeSignedSourceWorkflowTests(TestCase):
+class MakeSignedSourceWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
 
     def create_make_signed_source_workflow(
@@ -538,11 +537,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
             # The scheduler would run on commit, but run it explicitly now
             # so that we can test what it does.
-            with self.captureOnCommitCallbacks() as on_commit:
-                self.assertEqual(schedule(), [root])
-            with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-                for callback in on_commit:
-                    callback()
+            self.schedule_and_run_workflow(root)
             sbuild_workflow.refresh_from_db()
             self.assertEqual(
                 sbuild_workflow.status, WorkRequest.Statuses.RUNNING

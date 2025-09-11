@@ -14,8 +14,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from django.test import override_settings
-
 from debusine.artifacts.models import (
     CollectionCategory,
     DebianSourcePackage,
@@ -29,7 +27,6 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import PackagePublishWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -38,13 +35,15 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
@@ -74,7 +73,7 @@ class ExpectedCopy:
         return variables
 
 
-class PackagePublishWorkflowTests(TestCase):
+class PackagePublishWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
 
     user: ClassVar[User]
@@ -189,14 +188,6 @@ class PackagePublishWorkflowTests(TestCase):
 
         return root
 
-    def schedule_and_run(self, workflow: WorkRequest) -> None:
-        """Run the scheduler and any resulting Celery callbacks."""
-        with self.captureOnCommitCallbacks() as on_commit:
-            self.assertIn(workflow, schedule())
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
-
     def assert_copies(
         self,
         work_request: WorkRequest,
@@ -277,7 +268,7 @@ class PackagePublishWorkflowTests(TestCase):
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
-        self.schedule_and_run(root)
+        self.schedule_and_run_workflow(root)
 
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
@@ -596,7 +587,7 @@ class PackagePublishWorkflowTests(TestCase):
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
-        self.schedule_and_run(root)
+        self.schedule_and_run_workflow(root)
 
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
@@ -721,7 +712,7 @@ class PackagePublishWorkflowTests(TestCase):
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
-        self.schedule_and_run(root)
+        self.schedule_and_run_workflow(root)
 
         copy_collection_items = package_publish.children.get(
             task_name="copycollectionitems"
