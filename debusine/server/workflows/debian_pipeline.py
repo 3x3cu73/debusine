@@ -29,6 +29,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
+    PackagePublishWorkflowData,
     PackageUploadWorkflowData,
     QAWorkflowData,
     SbuildWorkflowData,
@@ -101,8 +102,11 @@ class DebianPipelineWorkflow(
 
         return [artifact_id]
 
-    def populate(self) -> None:
+    def populate(self) -> None:  # noqa: C901
         """Create work requests."""
+        assert self.dynamic_data is not None
+        assert self.dynamic_data.subject is not None
+
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
         else:
@@ -151,7 +155,14 @@ class DebianPipelineWorkflow(
             }
         )
 
-        to_upload = [(self.data.source_artifact, binary_artifacts, False)]
+        to_upload = [
+            (
+                self.data.source_artifact,
+                binary_artifacts,
+                self.dynamic_data.subject,
+                False,
+            )
+        ]
 
         if (
             self.data.enable_autopkgtest
@@ -204,6 +215,7 @@ class DebianPipelineWorkflow(
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
+                upload_subject,
             ) in self._populate_make_signed_source(
                 binary_artifacts=binary_artifacts,
                 vendor=self.data.vendor,
@@ -215,13 +227,19 @@ class DebianPipelineWorkflow(
                 signing_template_names=self.data.signing_template_names,
             ):
                 to_upload.append(
-                    (upload_source_artifact, upload_binary_artifacts, True)
+                    (
+                        upload_source_artifact,
+                        upload_binary_artifacts,
+                        upload_subject,
+                        True,
+                    )
                 )
 
         if self.data.enable_upload:
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
+                upload_subject,
                 signed_source,
             ) in to_upload:
                 self._populate_package_upload(
@@ -239,6 +257,22 @@ class DebianPipelineWorkflow(
                     delayed_days=self.data.upload_delayed_days,
                     vendor=self.data.vendor,
                     codename=self.data.codename,
+                    subject=upload_subject,
+                )
+
+        if self.data.publish_target:
+            for (
+                upload_source_artifact,
+                upload_binary_artifacts,
+                upload_subject,
+                _,
+            ) in to_upload:
+                self._populate_package_publish(
+                    source_artifact=upload_source_artifact,
+                    binary_artifacts=upload_binary_artifacts,
+                    target_suite=self.data.publish_target,
+                    replace=self.data.publish_replace,
+                    subject=upload_subject,
                 )
 
     def _populate_sbuild(
@@ -346,10 +380,10 @@ class DebianPipelineWorkflow(
         key: str,
         sbuild_backend: BackendType,
         signing_template_names: dict[str, list[str]],
-    ) -> list[tuple[LookupSingle, LookupMultiple]]:
+    ) -> list[tuple[LookupSingle, LookupMultiple, str]]:
         """Create work request for make signed source workflow."""
         signing_artifacts: list[LookupSingle] = []
-        to_upload: list[tuple[LookupSingle, LookupMultiple]] = []
+        to_upload: list[tuple[LookupSingle, LookupMultiple, str]] = []
         for arch, names in sorted(signing_template_names.items()):
             for name in names:
                 # The promises for the signing_artifacts are created
@@ -381,6 +415,7 @@ class DebianPipelineWorkflow(
                                 ),
                             }
                         ),
+                        f"{arch}/{name}",
                     )
                 )
 
@@ -427,6 +462,7 @@ class DebianPipelineWorkflow(
         delayed_days: int | None,
         vendor: str,
         codename: str,
+        subject: str,
     ) -> None:
         """Create work request for package upload workflow."""
         wr = self.work_request_ensure_child(
@@ -454,7 +490,8 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
-                display_name="package upload", step="package_upload"
+                display_name=f"package upload ({subject})",
+                step=f"package_upload/{subject}",
             ),
         )
 
@@ -467,5 +504,39 @@ class DebianPipelineWorkflow(
         # once the signed source package has been assembled.
         if signed_source and include_binaries and binary_artifacts:
             self.requires_artifact(wr, source_artifact)
+
+        self.orchestrate_child(wr)
+
+    def _populate_package_publish(
+        self,
+        *,
+        binary_artifacts: LookupMultiple,
+        source_artifact: LookupSingle,
+        target_suite: LookupSingle,
+        replace: bool,
+        subject: str,
+    ) -> None:
+        """Create work request for package publish workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="package_publish",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=PackagePublishWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                target_suite=target_suite,
+                replace=replace,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"publish packages ({subject})",
+                step=f"package_publish/{subject}",
+            ),
+        )
+
+        # The package_publish workflow needs to split up debian:upload
+        # binary artifacts into individual debian:binary-package artifacts
+        # when preparing data for the CopyCollectionItems task, so its input
+        # artifacts must exist before it can populate itself.
+        self.requires_artifact(wr, source_artifact)
+        self.requires_artifact(wr, binary_artifacts)
 
         self.orchestrate_child(wr)
