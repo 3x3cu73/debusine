@@ -6,7 +6,6 @@ include:
 # Extend the stages defined by salsa-ci
 stages:
   - upstream-tests  # Added to run upstream tests first
-  - provisioning
   - build
   - publish
   - test
@@ -173,8 +172,8 @@ unit-tests-pip:
 
 # Pass git-derived version information through to the generated tarball.
 # This requires complete history.
-extract-source:
-  extends: .provisioning-extract-source
+build:
+  extends: .build-definition
   before_script:
     - apt-get update
     - apt-get -y install python3-hatch-vcs python3-hatchling
@@ -183,6 +182,7 @@ extract-source:
     - hatchling version >debian/.salsa-ci-hatchling-version
   variables:
     SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
+  needs: []
 
 reprotest:
   extends: .test-reprotest
