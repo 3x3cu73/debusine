@@ -39,7 +39,7 @@ In your local settings:
             client_secret=read_secret_key("/etc/debusine/gitlab-app-secret"),
             scope=("openid", "profile", "email"),
             # Restrict local user creation to users with these matching claims
-            restrict=("email-verified", "group:debian"),
+            restrict=["email-verified", "group:debian"],
         ),
     ]
 
