@@ -101,7 +101,7 @@ mapped to a local user.
 ``restrict`` can be set to a sequence of strings, each specifying a
 restriction:
 
-* ``group:name``: the given group name must be present
+* ``group:name``: the given GitLab group name must be present
 * ``email-verified``: the primary email needs to be reported as verified
 
 All listed restrictions must be met (i.e. they are AND-ed together).
