@@ -58,7 +58,7 @@ Create the application in GitLab
 
    1. Tick "Confidential" checkbox
    2. Select scopes: "openid", "profile", "email"
-   3. Redirect URI: ``https://your.debusine.server/accounts/accounts/oidc_callback/$PROVIDER_NAME/``
+   3. Redirect URI: ``https://your.debusine.server/-/signon/oidc_callback/$PROVIDER_NAME/``
       (note that https is required, and this cannot be deployed over plain http)
    4. Copy the Application ID and the Secret to your Debusine local settings
 
