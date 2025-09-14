@@ -67,8 +67,9 @@ Follow the steps below to finalize the set-up:
 
      The Debusine specific commands are under the ``[server]`` section.
 
-  #. Configure a webserver (see below for details on how to use
-     Nginx with the default setup of debusine-server using daphne).
+  #. Configure a webserver (see below for details on
+     :ref:`how to use Nginx <configure-nginx>` with the default setup of
+     debusine-server using daphne).
 
      You can run ``sudo -u debusine-server debusine-admin info`` to check that
      Debusine server configuration matches the expectations of your web server
@@ -251,7 +252,7 @@ file to make it available.
 .. _configure-nginx-with-https:
 
 Configure Nginx with an HTTPS certificate
------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The example Nginx configuration used in the :ref:`previous step
 <configure-nginx>` listens on HTTPS as well as HTTP, using a
