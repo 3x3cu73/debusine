@@ -1,0 +1,1 @@
+Improved OIDC documentation, fixing some mistakes.
