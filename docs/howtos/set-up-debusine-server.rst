@@ -67,8 +67,10 @@ Follow the steps below to finalize the set-up:
 
      The Debusine specific commands are under the ``[server]`` section.
 
-  #. Configure a webserver (see below for details on how to use
-     Nginx with the default setup of debusine-server using daphne).
+  #. Configure a webserver (see below for details on
+     :ref:`how to use Nginx <configure-nginx>` or
+     :ref:`another webserver <configure-webserver>` with the default
+     setup of debusine-server using daphne).
 
      You can run ``sudo -u debusine-server debusine-admin info`` to check that
      Debusine server configuration matches the expectations of your web server
@@ -251,7 +253,7 @@ file to make it available.
 .. _configure-nginx-with-https:
 
 Configure Nginx with an HTTPS certificate
------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The example Nginx configuration used in the :ref:`previous step
 <configure-nginx>` listens on HTTPS as well as HTTP, using a
@@ -315,6 +317,21 @@ HTTPS, which you can do as follows:
      https://{fqdn}/`` from a machine where you installed a copy of the
      self-signed certificate.
 
+.. _configure-webserver:
+
+Configuration with a different webserver
+----------------------------------------
+
+We recommend installing a HTTP proxy webserver in front of your ASGI
+server, to terminate HTTPS and serve the static traffic.
+
+We don't currently have sample configuration for any other webservers,
+but the critical things you need to do are:
+
+#. Proxy the ``Host`` header, so the application knows what domain it is
+   being served as.
+#. Pass an ``X-Forwarded-Proto`` header declaring the client's protocol
+   (e.g. ``https``), so the application knows when requests are secure.
 
 .. _what-debusine-server-package-does-on-installation:
 
