@@ -118,7 +118,7 @@ class SignRepositoryIndex(
             permission_check = self.debusine.asset_permission_check(
                 asset_category=AssetCategory.SIGNING_KEY,
                 asset_slug=asset_slug,
-                permission_name="sign_with",
+                permission_name="sign_repository_with",
                 artifact_id=self.dynamic_data.unsigned_id,
                 work_request_id=self.work_request_id,
                 workspace=self.workspace_name,

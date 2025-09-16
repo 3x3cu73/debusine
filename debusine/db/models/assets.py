@@ -29,10 +29,12 @@ from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     Allow,
     PermissionUser,
+    Role,
     enforce,
     permission_check,
     permission_filter,
 )
+from debusine.db.models.scopes import Scope
 from debusine.db.models.workspaces import Workspace
 from debusine.tasks.models import WorkerType
 from debusine.utils.typing_utils import copy_signature_from
@@ -58,29 +60,73 @@ AssetRoles.setup()
 class AssetUsageRoleBase(permissions.RoleBase):
     """AssetUsage role implementation."""
 
+    implied_by_scope_roles: frozenset[Scope.Roles]
+    implied_by_workspace_roles: frozenset[Workspace.Roles]
     implied_by_asset_usage_roles: frozenset["AssetUsageRoles"]
 
     def _setup(self) -> None:
         """Set up implications for a newly constructed role."""
+        implied_by_scope_roles: set[Scope.Roles] = set()
+        implied_by_workspace_roles: set[Workspace.Roles] = set()
+        implied_by_asset_usage_roles: set[AssetUsageRoles] = {
+            cast(AssetUsageRoles, self)
+        }
         for i in self.implied_by:
-            raise ImproperlyConfigured(
-                f"AssetUsage roles do not support implications by {i!r}"
-            )
+            match i:
+                case Workspace.Roles():
+                    implied_by_scope_roles |= i.implied_by_scope_roles
+                    implied_by_workspace_roles |= i.implied_by_workspace_roles
+                case Role():
+                    # Resolve a role passed during class definition into its
+                    # enum instance
+                    role = self.__class__(i.value)
+                    implied_by_scope_roles |= role.implied_by_scope_roles
+                    implied_by_workspace_roles |= (
+                        role.implied_by_workspace_roles
+                    )
+                    implied_by_asset_usage_roles |= (
+                        role.implied_by_asset_usage_roles
+                    )
+                case _:
+                    raise ImproperlyConfigured(
+                        f"AssetUsage roles do not support implications by {i!r}"
+                    )
+        self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
+        self.implied_by_workspace_roles = frozenset(implied_by_workspace_roles)
         self.implied_by_asset_usage_roles = frozenset(
-            (cast(AssetUsageRoles, self),)
+            implied_by_asset_usage_roles
         )
 
     def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select asset usages with this role."""
-        return Q(
+        q = Q(
             roles__group__users=user,
             roles__role__in=self.implied_by_asset_usage_roles,
         )
+        if self.implied_by_workspace_roles:
+            q |= Q(
+                workspace__in=Workspace.objects.filter(
+                    Q(
+                        roles__group__users=user,
+                        roles__role__in=self.implied_by_workspace_roles,
+                    )
+                    | Q(
+                        scope__in=Scope.objects.filter(
+                            roles__group__users=user,
+                            roles__role__in=self.implied_by_scope_roles,
+                        )
+                    )
+                )
+            )
+        return q
 
     def implies(self, role: "AssetUsageRoles") -> bool:
         """Check if this role implies the given one."""
         return (
-            self.implied_by_asset_usage_roles
+            self.implied_by_scope_roles <= role.implied_by_scope_roles
+            and self.implied_by_workspace_roles
+            <= role.implied_by_workspace_roles
+            and self.implied_by_asset_usage_roles
             <= role.implied_by_asset_usage_roles
         )
 
@@ -88,7 +134,12 @@ class AssetUsageRoleBase(permissions.RoleBase):
 class AssetUsageRoles(permissions.Roles, AssetUsageRoleBase, enum.ReprEnum):
     """Available roles for an AssetUsage."""
 
-    SIGNER = "signer"
+    SIGNER = Role("signer")
+    REPOSITORY_SIGNER = Role(
+        "repository_signer",
+        label="Repository signer",
+        implied_by=[SIGNER, Workspace.Roles.OWNER],
+    )
 
 
 AssetUsageRoles.setup()
@@ -157,6 +208,13 @@ class AssetUsageQuerySet(models.QuerySet["AssetUsage", A], Generic[A]):
     def can_sign_with(self, user: PermissionUser) -> "AssetUsageQuerySet[A]":
         """Keep only AssetUsages that the user can sign with."""
         return self.with_role(user, AssetUsageRoles.SIGNER)
+
+    @permission_filter(workers=Allow.PASS)
+    def can_sign_repository_with(
+        self, user: PermissionUser
+    ) -> "AssetUsageQuerySet[A]":
+        """Keep only AssetUsages that the user can sign a repository with."""
+        return self.with_role(user, AssetUsageRoles.REPOSITORY_SIGNER)
 
 
 class AssetUsageManager(models.Manager["AssetUsage"]):
@@ -365,6 +423,14 @@ class AssetUsage(models.Model):
         assert user is not None and user.is_authenticated
         return self.has_role(user, AssetUsageRoles.SIGNER)
 
+    @permission_check(
+        "{user} cannot sign a repository with {resource}", workers=Allow.PASS
+    )
+    def can_sign_repository_with(self, user: PermissionUser) -> bool:
+        """Check if the user can sign a repository with this resource."""
+        assert user is not None and user.is_authenticated
+        return self.has_role(user, AssetUsageRoles.REPOSITORY_SIGNER)
+
 
 class AssetUsageRole(models.Model):
     """Role assignment for assets within a workspace."""
@@ -381,4 +447,4 @@ class AssetUsageRole(models.Model):
         related_name="asset_usage_roles",
     )
 
-    role = models.CharField(max_length=16, choices=AssetUsageRoles.choices)
+    role = models.CharField(max_length=32, choices=AssetUsageRoles.choices)

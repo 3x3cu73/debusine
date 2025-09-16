@@ -1,0 +1,1 @@
+Add a new ``REPOSITORY_SIGNER`` role on signing keys, which is currently implied by the ``OWNER`` role on workspaces using the key.
