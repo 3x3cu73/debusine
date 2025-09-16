@@ -23,8 +23,14 @@ from rest_framework.serializers import BaseSerializer
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets.models import AssetCategory
 from debusine.db.context import context
-from debusine.db.models import Artifact, ArtifactRelation, Asset, WorkRequest
-from debusine.db.models.assets import AssetQuerySet, UnknownPermissionError
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Asset,
+    AssetUsage,
+    WorkRequest,
+)
+from debusine.db.models.assets import AssetQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     AssetPermissionCheckRequest,
@@ -198,7 +204,7 @@ class AssetPermissionCheckView(BaseAPIView):
 
         user = work_request.created_by
         # Note: Worker API requests can currently access all workspaces
-        # Pretent that we aren't in a worker API request.
+        # Pretend that we aren't in a worker API request.
         # The context hack can be removed once #523 is resolved.
         with context.local():
             context.reset()
@@ -227,16 +233,19 @@ class AssetPermissionCheckView(BaseAPIView):
                 title="workspace does not match work request"
             )
 
-        try:
-            has_permission = asset.has_permission(
-                permission=permission_name,
-                user=user,
-                workspace=workspace,
-            )
-        except UnknownPermissionError:
+        if permission_name != "sign_with":
+            # Other permission checks are possible, but at the moment this
+            # is the only one we implement.
             raise DebusineAPIException(
                 title=f"Unknown permission '{permission_name}'"
             )
+
+        try:
+            asset_usage = asset.usage.get(workspace=workspace)
+        except AssetUsage.DoesNotExist:
+            has_permission = False
+        else:
+            has_permission = asset_usage.can_sign_with(user)
 
         response = AssetPermissionCheckResponse(
             data={
