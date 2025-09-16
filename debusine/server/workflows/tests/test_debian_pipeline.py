@@ -752,7 +752,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                     "source_artifact": self.source_artifact.id,
                     "architectures": ["amd64"],
                     "enable_make_signed_source": True,
-                    "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                    "make_signed_source_purpose": KeyPurpose.UEFI,
                     "signing_template_names": {"amd64": ["hello"]},
                 }
             )
@@ -764,7 +764,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
                 "enable_make_signed_source": True,
-                "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
                 "signing_template_names": {"amd64": ["hello"]},
                 "make_signed_source_key": "ABC123",
             }
@@ -790,7 +790,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "binary_artifacts": expected_binary_artifacts,
                 "codename": "bookworm",
                 "key": "ABC123",
-                "purpose": "openpgp",
+                "purpose": "uefi",
                 "sbuild_backend": BackendType.AUTO,
                 "signing_template_artifacts": [
                     "internal@collections/name:signing-template-amd64-hello"
@@ -970,7 +970,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "source_artifact": self.source_artifact.id,
                 "architectures": ["amd64", "i386"],
                 "enable_make_signed_source": True,
-                "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
                 "signing_template_names": {
                     "amd64": ["hello-amd64-signed-template"]
                 },
@@ -1167,7 +1167,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
             extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
         )
         self.playground.create_signing_output_artifact(
-            purpose=KeyPurpose.OPENPGP,
+            purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
             binary_package_name="hello-signed",
             workspace=sign.workspace,
@@ -1507,7 +1507,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 "source_artifact": self.source_artifact.id,
                 "architectures": architectures,
                 "enable_make_signed_source": True,
-                "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
                 "signing_template_names": {
                     "amd64": ["hello-amd64-signed-template"]
                 },
@@ -1682,7 +1682,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
             extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
         )
         self.playground.create_signing_output_artifact(
-            purpose=KeyPurpose.OPENPGP,
+            purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
             binary_package_name="hello-signed",
             workspace=sign.workspace,
