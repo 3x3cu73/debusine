@@ -44,6 +44,17 @@ class SignData(BaseTaskData):
     unsigned: LookupMultiple
     key: str
 
+    @pydantic.validator("purpose")
+    @classmethod
+    def validate_purpose(cls, purpose: KeyPurpose) -> KeyPurpose:
+        """Don't allow OpenPGP repository signing keys."""
+        if purpose == KeyPurpose.OPENPGP_REPOSITORY:
+            raise ValueError(
+                f"Key purpose may not be '{KeyPurpose.OPENPGP_REPOSITORY}'"
+                f" here (handled by SignRepositoryIndex task instead)"
+            )
+        return purpose
+
 
 class SignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Sign task."""

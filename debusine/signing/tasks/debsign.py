@@ -138,7 +138,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
 
         try:
             self._key = Key.objects.get(
-                purpose=KeyPurpose.OPENPGP, fingerprint=self.data.key
+                purpose=KeyPurpose.OPENPGP_UPLOAD, fingerprint=self.data.key
             )
         except Key.DoesNotExist:
             self.append_to_log_file(

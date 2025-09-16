@@ -1669,7 +1669,7 @@ class CliCreateAssetTests(BaseCliTests):
         asset_id = 2
         workspace = "test"
         data = SigningKeyData(
-            purpose=KeyPurpose.OPENPGP,
+            purpose=KeyPurpose.OPENPGP_UPLOAD,
             fingerprint="ABC123",
             public_key=(
                 "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
@@ -1787,7 +1787,7 @@ class CliListAssetTests(BaseCliTests):
             category=AssetCategory.SIGNING_KEY,
             workspace="test",
             data=SigningKeyData(
-                purpose=KeyPurpose.OPENPGP,
+                purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint="ABC123",
                 public_key=(
                     "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"

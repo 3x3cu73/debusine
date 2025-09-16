@@ -705,7 +705,7 @@ class AssetSerializerTests(TestCase):
                     description="A Test Key",
                     fingerprint="ABC123",
                     public_key="PUBLIC KEY",
-                    purpose=KeyPurpose.OPENPGP,
+                    purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
                 "work_request": work_request.id,
             },
@@ -727,7 +727,7 @@ class AssetSerializerTests(TestCase):
                     description="A Test Key",
                     fingerprint="ABC123",
                     public_key="PUBLIC KEY",
-                    purpose=KeyPurpose.OPENPGP,
+                    purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
             },
         )

@@ -541,7 +541,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNone(asset.created_by_work_request)
         data_model = asset.data_model
         assert isinstance(data_model, SigningKeyData)
-        self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP)
+        self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP_UPLOAD)
         self.assertGreater(len(data_model.fingerprint), 8)
         self.assertTrue(
             data_model.public_key.startswith(
