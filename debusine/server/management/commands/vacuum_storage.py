@@ -585,8 +585,8 @@ class Command(DebusineBaseCommand):
         for store in FileStore.objects.order_by("id"):
             # TODO: We should do this in a way that doesn't require holding
             # both sets in memory.
-            entries_in_storage = set(store.get_backend_object().list_entries())
             entries_in_db = self._entries_from_files_in_file_store_db(store)
+            entries_in_storage = set(store.get_backend_object().list_entries())
             orphan_entries = entries_in_db - entries_in_storage
 
             for orphan_entry in orphan_entries:
