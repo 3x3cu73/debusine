@@ -10,10 +10,11 @@
 """Tests for base workflow code."""
 
 import logging
+from typing import ClassVar
 from unittest import mock
 
-from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest
+from debusine.artifacts.models import CollectionCategory, TaskTypes
+from debusine.db.models import Collection, WorkRequest
 from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
@@ -28,6 +29,16 @@ from debusine.test.test_utils import preserve_task_registry
 
 class OrchestrateWorkflowTests(TestCase):
     """Test orchestrate_workflow()."""
+
+    task_configuration_collection: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.task_configuration_collection = Collection.objects.get(
+            name="default", category=CollectionCategory.TASK_CONFIGURATION
+        )
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""
@@ -75,83 +86,6 @@ class OrchestrateWorkflowTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
-
-    @preserve_task_registry()
-    def test_workflow_callback_computes_dynamic_data(self) -> None:
-        """Dynamic task data is computed for workflow callbacks."""
-
-        class ExampleDynamicData(BaseDynamicTaskData):
-            dynamic: str
-
-        class ExampleWorkflow(
-            SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
-        ):
-            TASK_NAME = "example"
-
-            def compute_dynamic_data(
-                self, task_database: TaskDatabaseInterface  # noqa: U100
-            ) -> ExampleDynamicData:
-                return ExampleDynamicData(dynamic="foo")
-
-            def populate(self) -> None:
-                """Unused abstract method from Workflow."""
-                raise NotImplementedError()
-
-        parent = self.playground.create_workflow(task_name="example")
-        parent.mark_running()
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-
-        with mock.patch.object(ExampleWorkflow, "callback") as mock_callback:
-            orchestrate_workflow(wr)
-
-        mock_callback.assert_called_once_with(wr)
-        parent.refresh_from_db()
-        self.assertEqual(parent.dynamic_task_data, {"dynamic": "foo"})
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
-
-    @preserve_task_registry()
-    def test_workflow_callback_computes_dynamic_data_only_once(self) -> None:
-        """If a workflow already has dynamic data, it is left alone."""
-
-        class ExampleDynamicData(BaseDynamicTaskData):
-            dynamic: str
-
-        class ExampleWorkflow(
-            SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
-        ):
-            TASK_NAME = "example"
-
-            def populate(self) -> None:
-                """Unused abstract method from Workflow."""
-                raise NotImplementedError()
-
-        WorkRequest.objects.all().delete()
-        parent = self.playground.create_workflow(task_name="example")
-        parent.dynamic_task_data = {"dynamic": "foo"}
-        parent.save()
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-
-        with (
-            mock.patch.object(
-                ExampleWorkflow, "compute_dynamic_data"
-            ) as mock_compute_dynamic_data,
-            mock.patch.object(ExampleWorkflow, "callback") as mock_callback,
-        ):
-            orchestrate_workflow(wr)
-
-        mock_compute_dynamic_data.assert_not_called()
-        mock_callback.assert_called_once_with(wr)
-        parent.refresh_from_db()
-        self.assertEqual(parent.dynamic_task_data, {"dynamic": "foo"})
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
     def test_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow is skipped."""

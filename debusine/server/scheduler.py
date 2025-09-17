@@ -285,6 +285,8 @@ def schedule_internal() -> list[WorkRequest]:
                     continue
                 running_workflow_callback_parents.add(work_request.parent)
 
+                work_request.prepare_for_running()
+
                 # Workflow callbacks are handled by the corresponding
                 # workflow orchestrator.  This may take a while, so we
                 # delegate it to a Celery task.
@@ -319,6 +321,7 @@ def schedule_internal() -> list[WorkRequest]:
         .order_by("id")
         .select_for_update()
     ):
+        workflow_root.prepare_for_running()
         # Workflows are populated by the corresponding workflow
         # orchestrator.  This may take a while, so we delegate it to a
         # Celery task.

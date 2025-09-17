@@ -32,7 +32,6 @@ from debusine.client.models import (
 from debusine.db.models import (
     Collection,
     CollectionItem,
-    TaskDatabase,
     User,
     WorkRequest,
     Workspace,
@@ -55,7 +54,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
 
@@ -120,20 +118,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         types.
         """
         # Do nothing by default
-
-    def ensure_dynamic_data(self, task_database: TaskDatabaseInterface) -> None:
-        """Ensure that this workflow's dynamic task data has been computed."""
-        if self.work_request.dynamic_task_data is None:
-            dynamic_task_data = self.compute_dynamic_data(task_database)
-            self.work_request.dynamic_task_data = (
-                model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
-                )
-            )
-            self.work_request.save()
-            self.dynamic_data = self.dynamic_task_data_type(
-                **self.work_request.dynamic_task_data
-            )
 
     @abstractmethod
     def populate(self) -> None:
@@ -413,6 +397,18 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         )
 
 
+def ensure_prepared_for_running(work_request: WorkRequest) -> None:
+    """
+    Make sure the work request has been prepared for running.
+
+    Call ``work_request.prepare_for_running()`` if ``configured_task_data`` is
+    None, do nothing otherwise.
+    """
+    if work_request.configured_task_data is not None:
+        return
+    work_request.prepare_for_running()
+
+
 def orchestrate_workflow(work_request: WorkRequest) -> None:
     """
     Orchestrate a workflow in whatever way is appropriate.
@@ -422,12 +418,16 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     children, but leave the workflow running until all its children have
     finished.  For any other work request, raise an error.
     """
+    ensure_prepared_for_running(work_request)
     work_request.mark_running()
 
     try:
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
                 try:
+                    # Don't assume orchestrator is the task described in
+                    # work_request: get_task can return the parent workflow's
+                    # task for workflow callbacks
                     orchestrator = work_request.get_task()
                 except InternalTaskError as exc:
                     raise WorkflowRunError(
@@ -451,22 +451,6 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
 
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow"):
-                parent = orchestrator.work_request
-                try:
-                    orchestrator.ensure_dynamic_data(TaskDatabase(parent))
-                except Exception as exc:
-                    # Workflow callbacks compute dynamic data for their
-                    # parent workflow.  If this fails, it's probably least
-                    # confusing to log information about both the workflow
-                    # callback and the workflow.
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Failed to compute dynamic data for "
-                        f"{parent.task_type}/{parent.task_name} ({parent.id}): "
-                        f"{exc}",
-                        "dynamic-data-failed",
-                    ) from exc
-
                 try:
                     orchestrator.callback(work_request)
                 except Exception as exc:
@@ -479,17 +463,6 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
             case (TaskTypes.WORKFLOW, _):
-                try:
-                    orchestrator.ensure_dynamic_data(
-                        TaskDatabase(orchestrator.work_request)
-                    )
-                except Exception as exc:
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Failed to compute dynamic data: {exc}",
-                        "dynamic-data-failed",
-                    ) from exc
-
                 match work_request.status:
                     case (
                         WorkRequest.Statuses.RUNNING
