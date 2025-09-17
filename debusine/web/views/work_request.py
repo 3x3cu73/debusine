@@ -9,6 +9,7 @@
 
 """debusine WorkRequest view."""
 import abc
+import copy
 import functools
 from datetime import timedelta
 from typing import Any, cast
@@ -25,7 +26,7 @@ from rest_framework import status
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
-from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
+from debusine.db.models import Artifact, User, WorkRequest
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -520,9 +521,8 @@ class WorkRequestCreateView(
         self.object = form.save(commit=False)
 
         try:
-            self.object.get_task().compute_dynamic_data(
-                TaskDatabase(self.object)
-            )
+            object_copy = copy.deepcopy(self.object)
+            object_copy.prepare_for_running()
         except Exception as exc:
             form.add_error("task_data", f"Invalid task data: {exc}")
             return self.form_invalid(form)

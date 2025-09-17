@@ -2509,6 +2509,56 @@ class WorkRequest(models.Model):
             dynamic_task_data, exclude_unset=True
         )
 
+    def refresh_dynamic_data(self, worker: Optional["Worker"] = None) -> None:
+        """
+        Recompute dynamic data.
+
+        This leaves task configuration intact: use ``prepare_for_running`` if
+        you also need to reapply task configurationh.
+
+        This method can be used, for example, to refresh dynamic data after
+        significant new artifacts have been created.
+        """
+        # Import here to prevent a circular import loop
+        from debusine.db.models.task_database import TaskDatabase
+
+        if self.configured_task_data is None:
+            raise AssertionError(
+                "refresh_dynamic_data called on an unconfigured task"
+                " (missing configured_task_data)"
+            )
+        if self.dynamic_task_data is None:
+            raise AssertionError(
+                "refresh_dynamic_data called on an unconfigured task"
+                " (missing dynamic_task_data)"
+            )
+
+        # Save the previous task configuration ID, that would not appear in the
+        # recomputed task data
+        task_configuration_id = self.dynamic_task_data.get(
+            "task_configuration_id"
+        )
+
+        # Instantiate the task
+        try:
+            configured_task = self.get_task(worker=worker)
+        except TaskConfigError as exc:
+            exc.add_parent_message("Configured task data is invalid")
+            raise
+
+        # Compute the final dynamic data after applying task configuration
+        dynamic_task_data = configured_task.compute_dynamic_data(
+            TaskDatabase(self)
+        )
+
+        # Add the task configuration ID back to the dynamic task data
+        if task_configuration_id is not None:
+            dynamic_task_data.task_configuration_id = task_configuration_id
+
+        self.dynamic_task_data = model_to_json_serializable_dict(
+            dynamic_task_data, exclude_unset=True
+        )
+
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
         self.prepare_for_running(worker)

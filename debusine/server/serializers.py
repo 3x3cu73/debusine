@@ -10,7 +10,7 @@
 """Mapping database models to REST Api support."""
 
 from collections.abc import Callable
-from copy import copy
+from copy import copy, deepcopy
 from typing import (
     Any,
     NamedTuple,
@@ -51,7 +51,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     File,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -303,17 +302,13 @@ class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
         data = super().to_representation(instance)
 
         try:
-            task = instance.get_task()
-            dynamic_task_data = task.compute_dynamic_data(
-                TaskDatabase(instance)
-            )
-            data["dynamic_task_data"] = (
-                None
-                if dynamic_task_data is None
-                else model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
-                )
-            )
+            # Make a copy to avoid modifying instance
+            instance_copy = deepcopy(instance)
+            if instance_copy.configured_task_data is not None:
+                instance_copy.refresh_dynamic_data()
+            else:
+                instance_copy.prepare_for_running()
+            data["dynamic_task_data"] = instance_copy.dynamic_task_data
         except Exception as exc:
             raise ValidationError(detail=f"Cannot process task data: {exc}")
 

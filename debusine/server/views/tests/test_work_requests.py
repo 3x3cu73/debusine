@@ -28,6 +28,7 @@ from rest_framework import status
 from debusine.artifacts.models import (
     ArtifactCategory,
     ArtifactData,
+    CollectionCategory,
     DebianSourcePackage,
     DebianUpload,
     TaskTypes,
@@ -35,6 +36,7 @@ from debusine.artifacts.models import (
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
     Token,
     WorkRequest,
     Worker,
@@ -63,6 +65,16 @@ from debusine.test.test_utils import date_time_to_isoformat_rest_framework
 
 class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
+
+    task_configuration_collection: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.task_configuration_collection = Collection.objects.get(
+            name="default", category=CollectionCategory.TASK_CONFIGURATION
+        )
 
     def check_response_for_work_request(
         self,
@@ -2188,7 +2200,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "task_configuration_id": self.task_configuration_collection.id,
+                "unsigned_id": self.unsigned.id,
+            },
         )
 
     def test_get_different_user(self) -> None:
@@ -2204,7 +2219,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "task_configuration_id": self.task_configuration_collection.id,
+                "unsigned_id": self.unsigned.id,
+            },
         )
 
     def test_get_honours_scope(self) -> None:
@@ -2480,7 +2498,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "task_configuration_id": self.task_configuration_collection.id,
+                "unsigned_id": self.unsigned.id,
+            },
         )
         self.assertEqual(
             self.work_request.status, WorkRequest.Statuses.COMPLETED

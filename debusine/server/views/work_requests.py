@@ -32,7 +32,6 @@ from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     NotificationChannel,
-    TaskDatabase,
     WorkRequest,
 )
 from debusine.db.models.work_requests import (
@@ -169,7 +168,7 @@ class WorkRequestView(
             task_name, request.auth.user.is_superuser
         )
 
-        # Return an error if compute_dynamic_data() raise an exception
+        # Return an error if prepare_for_running() raises an exception
         # (otherwise it happens during the scheduler() and the user
         # doesn't know why)
         #
@@ -178,7 +177,7 @@ class WorkRequestView(
         w = work_request_deserialized.save(task_type=task_type)
 
         try:
-            w.get_task().compute_dynamic_data(TaskDatabase(w))
+            w.prepare_for_running()
         except Exception as exc:
             if isinstance(exc, AssertionError):
                 logger.exception(
