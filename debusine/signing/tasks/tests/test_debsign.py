@@ -211,7 +211,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_fetch_input_permission_denied(self) -> None:
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
             fingerprint="0" * 64,
             private_key={},
             public_key=b"",
@@ -258,7 +258,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_run_error(self) -> None:
         """run() raises an exception if signing fails."""
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
             fingerprint="0" * 64,
             private_key={},
             public_key=b"",
@@ -292,7 +292,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_run_success(self) -> None:
         """run() records a successful result if signing succeeds."""
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
             fingerprint="0" * 64,
             private_key={},
             public_key=b"",
@@ -347,7 +347,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             open(os.devnull, "wb") as log_file,
         ):
             key = Key.objects.generate(
-                Key.Purpose.OPENPGP, "An OpenPGP key", 1, log_file
+                Key.Purpose.OPENPGP_UPLOAD, "An OpenPGP key", 1, log_file
             )
         return key
 

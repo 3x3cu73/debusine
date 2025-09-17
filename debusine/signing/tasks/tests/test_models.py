@@ -11,8 +11,45 @@
 
 from unittest import TestCase
 
+from debusine.assets.models import KeyPurpose
 from debusine.signing.models import SigningMode
-from debusine.signing.tasks.models import SignRepositoryIndexData
+from debusine.signing.tasks.models import SignData, SignRepositoryIndexData
+from debusine.tasks.models import LookupMultiple
+
+
+class SignDataTests(TestCase):
+    """Tests for Sign task data."""
+
+    def test_purpose_uefi(self) -> None:
+        """``purpose=KeyPurpose.UEFI`` is accepted."""
+        data = SignData(
+            purpose=KeyPurpose.UEFI,
+            unsigned=LookupMultiple.parse_obj([1]),
+            key="ABC123",
+        )
+        self.assertEqual(data.dict()["purpose"], KeyPurpose.UEFI)
+
+    def test_purpose_openpgp_upload(self) -> None:
+        """``purpose=KeyPurpose.OPENPGP_UPLOAD`` is accepted."""
+        data = SignData(
+            purpose=KeyPurpose.OPENPGP_UPLOAD,
+            unsigned=LookupMultiple.parse_obj([1]),
+            key="ABC123",
+        )
+        self.assertEqual(data.dict()["purpose"], KeyPurpose.OPENPGP_UPLOAD)
+
+    def test_purpose_openpgp_repository(self) -> None:
+        """``purpose=KeyPurpose.OPENPGP_REPOSITORY`` is rejected."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Key purpose may not be 'openpgp-repository' here"
+            r" \(handled by SignRepositoryIndex task instead\)",
+        ):
+            SignData(
+                purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                unsigned=LookupMultiple.parse_obj([1]),
+                key="ABC123",
+            )
 
 
 class SignRepositoryIndexDataTests(TestCase):

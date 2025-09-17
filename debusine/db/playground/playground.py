@@ -1238,7 +1238,7 @@ class Playground(ArtifactPlayground):
 
     def create_signing_key_asset(
         self,
-        purpose: KeyPurpose = KeyPurpose.OPENPGP,
+        purpose: KeyPurpose = KeyPurpose.OPENPGP_UPLOAD,
         fingerprint: str | None = None,
         public_key: str | None = None,
         description: str | None = "Test Key",

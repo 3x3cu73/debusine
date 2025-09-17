@@ -97,7 +97,7 @@ class AssetViewTests(TestCase):
         public_key: str,
         workspace: Workspace,
         description: str | None = None,
-        purpose: KeyPurpose = KeyPurpose.OPENPGP,
+        purpose: KeyPurpose = KeyPurpose.OPENPGP_UPLOAD,
         work_request_id: int | None = None,
     ) -> dict[str, Any]:
         """Generate an asset creation request dict."""

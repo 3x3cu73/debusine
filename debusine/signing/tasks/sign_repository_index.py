@@ -114,7 +114,7 @@ class SignRepositoryIndex(
 
         self._keys = []
         for key in self.dynamic_data.signing_keys:
-            asset_slug = f"{KeyPurpose.OPENPGP}:{key}"
+            asset_slug = f"{KeyPurpose.OPENPGP_REPOSITORY}:{key}"
             permission_check = self.debusine.asset_permission_check(
                 asset_category=AssetCategory.SIGNING_KEY,
                 asset_slug=asset_slug,
@@ -150,7 +150,9 @@ class SignRepositoryIndex(
 
             try:
                 self._keys.append(
-                    Key.objects.get(purpose=KeyPurpose.OPENPGP, fingerprint=key)
+                    Key.objects.get(
+                        purpose=KeyPurpose.OPENPGP_REPOSITORY, fingerprint=key
+                    )
                 )
             except Key.DoesNotExist:
                 self.append_to_log_file(

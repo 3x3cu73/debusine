@@ -202,7 +202,7 @@ class AssetTests(TestCase):
             category=AssetCategory.SIGNING_KEY,
             workspace=self.playground.get_default_workspace(),
             data=SigningKeyData(
-                purpose=KeyPurpose.OPENPGP,
+                purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint="ABC123",
                 public_key="PUBLIC KEY",
                 description="A Description",
