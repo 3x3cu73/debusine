@@ -920,7 +920,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         work_request_completed_mocked.assert_called_once()
         call_args = work_request_completed_mocked.call_args[0]
 
-        self.assertIsInstance(call_args[0], Debusine)  # (the self arg)
+        client = call_args[0]  # the self arg
+        self.assertEqual(client.scope, "testscope")
         self.assertEqual(call_args[1], task.work_request_id)
         self.assertEqual(call_args[2], json_result)
 

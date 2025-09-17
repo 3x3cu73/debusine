@@ -167,9 +167,12 @@ class Worker:
         # Set to True if the retry_attempt_number should be reset
         self._reset_retry_attempt_number: bool = False
 
-    def _create_client(self) -> Debusine:
+    def _create_client(self, scope: str | None = None) -> Debusine:
         return Debusine(
-            self._config.api_url, self._config.token, logger=logging.getLogger()
+            self._config.api_url,
+            self._config.token,
+            logger=logging.getLogger(),
+            scope=scope,
         )
 
     def _setup_logging(self) -> None:
@@ -413,7 +416,7 @@ class Worker:
 
         work_request = await self._request_work_request()
         if work_request:
-            client = self._create_client()
+            client = self._create_client(scope=work_request.scope)
             await self._execute_work_request_and_submit_result(
                 work_request, client
             )
