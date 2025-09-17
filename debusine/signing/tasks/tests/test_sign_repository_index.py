@@ -596,7 +596,7 @@ class SignRepositoryIndexIntegrationTests(
                 mock.call(
                     asset_category=AssetCategory.SIGNING_KEY,
                     asset_slug=f"openpgp-repository:{key.fingerprint}",
-                    permission_name="sign_with",
+                    permission_name="sign_repository_with",
                     artifact_id=unsigned_id,
                     work_request_id=task.work_request_id,
                     workspace=task.workspace_name,
@@ -744,7 +744,7 @@ class SignRepositoryIndexIntegrationTests(
                 mock.call(
                     asset_category=AssetCategory.SIGNING_KEY,
                     asset_slug=f"openpgp-repository:{key.fingerprint}",
-                    permission_name="sign_with",
+                    permission_name="sign_repository_with",
                     artifact_id=unsigned_id,
                     work_request_id=task.work_request_id,
                     workspace=task.workspace_name,

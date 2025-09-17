@@ -15,19 +15,34 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
-from debusine.artifacts.models import ArtifactCategory, TaskTypes
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
-from debusine.db.models import Artifact, Asset, Scope, WorkRequest, Workspace
+from debusine.db.models import (
+    Artifact,
+    Asset,
+    AssetUsage,
+    Collection,
+    Scope,
+    WorkRequest,
+    Workspace,
+)
 from debusine.db.models.assets import AssetUsageRoles
 from debusine.db.models.scopes import ScopeRoles
 from debusine.db.playground import scenarios
 from debusine.db.playground.playground import SourceUploadArtifacts
 from debusine.server.views.assets import AssetPermissionCheckView, log
+from debusine.signing.models import SigningMode
 from debusine.signing.tasks.models import (
     DebsignData,
     DebsignDynamicData,
     SignData,
     SignDynamicData,
+    SignRepositoryIndexData,
+    SignRepositoryIndexDynamicData,
 )
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase, TestResponseType
@@ -434,6 +449,63 @@ class AssetPermissionCheckViewTests(TestCase):
                 "version": "1.0-1",
             },
         )
+
+    def create_sign_repository_index_work_request(
+        self, asset: Asset, suite: Collection, index: Artifact, **kwargs: Any
+    ) -> WorkRequest:
+        """Create a SignRepositoryIndex work request."""
+        asset_model = asset.data_model
+        assert isinstance(asset_model, SigningKeyData)
+        return self.playground.create_work_request(
+            task_type=TaskTypes.SIGNING,
+            task_name="signrepositoryindex",
+            task_data=SignRepositoryIndexData(
+                suite_collection=f"{suite.name}@{CollectionCategory.SUITE}",
+                unsigned=index.id,
+                mode=SigningMode.CLEAR,
+                signed_name="InRelease",
+            ),
+            dynamic_task_data=SignRepositoryIndexDynamicData(
+                signing_keys=[asset_model.fingerprint], unsigned_id=index.id
+            ).dict(),
+            mark_running=True,
+            **kwargs,
+        )
+
+    def test_permission_check_on_repository_index(self) -> None:
+        workspace = self.playground.get_default_workspace()
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        AssetUsage.objects.create(asset=asset, workspace=workspace)
+        suite = self.playground.create_collection(
+            "suite", CollectionCategory.SUITE
+        )
+        index, _ = self.playground.create_artifact(
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            paths=["Release"],
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        work_request = self.create_sign_repository_index_work_request(
+            asset, suite, index
+        )
+
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_repository_with",
+            token_key=token.key,
+            data={
+                "artifact_id": index.id,
+                "work_request_id": work_request.id,
+                "workspace": workspace.name,
+            },
+        )
+        body = self.assertAPIResponseOk(response)
+        self.assertFalse(body["has_permission"])
+        self.assertEqual(body["username"], work_request.created_by.username)
+        self.assertEqual(body["user_id"], work_request.created_by.id)
+        self.assertEqual(body["resource"], {"path": "Release"})
 
     def test_permission_check_missing_asset(self) -> None:
         token = self.playground.create_worker_token()

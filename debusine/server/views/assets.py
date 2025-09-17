@@ -233,19 +233,22 @@ class AssetPermissionCheckView(BaseAPIView):
                 title="workspace does not match work request"
             )
 
-        if permission_name != "sign_with":
-            # Other permission checks are possible, but at the moment this
-            # is the only one we implement.
-            raise DebusineAPIException(
-                title=f"Unknown permission '{permission_name}'"
-            )
+        match permission_name:
+            case "sign_with":
+                predicate_name = "can_sign_with"
+            case "sign_repository_with":
+                predicate_name = "can_sign_repository_with"
+            case _:
+                raise DebusineAPIException(
+                    title=f"Unknown permission '{permission_name}'"
+                )
 
         try:
             asset_usage = asset.usage.get(workspace=workspace)
         except AssetUsage.DoesNotExist:
             has_permission = False
         else:
-            has_permission = asset_usage.can_sign_with(user)
+            has_permission = getattr(asset_usage, predicate_name)(user)
 
         response = AssetPermissionCheckResponse(
             data={

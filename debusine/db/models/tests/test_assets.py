@@ -22,7 +22,7 @@ from debusine.assets import (
     SigningKeyData,
 )
 from debusine.db.context import context
-from debusine.db.models import Asset, Workspace
+from debusine.db.models import Asset, Scope, Workspace
 from debusine.db.models.assets import (
     AssetRoles,
     AssetUsage,
@@ -49,9 +49,20 @@ class AssetUsageRolesTests(RolesTestCase[AssetUsageRoles]):
         for value, expected in (
             ([], []),
             (["signer"], [AssetUsage.Roles.SIGNER]),
+            (["repository_signer"], [AssetUsage.Roles.REPOSITORY_SIGNER]),
             ([AssetUsage.Roles.SIGNER], [AssetUsage.Roles.SIGNER]),
             (
-                ["signer", "signer", AssetUsage.Roles.SIGNER],
+                [AssetUsage.Roles.REPOSITORY_SIGNER],
+                [AssetUsage.Roles.REPOSITORY_SIGNER],
+            ),
+            (["signer", "repository_signer"], [AssetUsage.Roles.SIGNER]),
+            (
+                [
+                    "signer",
+                    "signer",
+                    AssetUsage.Roles.SIGNER,
+                    AssetUsage.Roles.REPOSITORY_SIGNER,
+                ],
                 [AssetUsage.Roles.SIGNER],
             ),
         ):
@@ -65,11 +76,26 @@ class AssetUsageRolesTests(RolesTestCase[AssetUsageRoles]):
         self.assertChoices()
 
     def test_values(self) -> None:
-        self.assertEqual(AssetUsageRoles.SIGNER.label, "Signer")
+        role = AssetUsage.Roles.SIGNER
+        self.assertEqual(role.label, "Signer")
+        self.assertEqual(role.implied_by_scope_roles, frozenset([]))
+        self.assertEqual(role.implied_by_workspace_roles, frozenset([]))
+        self.assertEqual(role.implied_by_asset_usage_roles, frozenset([role]))
+        self.assertTrue(role.implies(AssetUsage.Roles.REPOSITORY_SIGNER))
+
+        role = AssetUsage.Roles.REPOSITORY_SIGNER
+        self.assertEqual(role.label, "Repository signer")
         self.assertEqual(
-            AssetUsageRoles.SIGNER.implied_by_asset_usage_roles,
-            frozenset([AssetUsageRoles.SIGNER]),
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
         )
+        self.assertEqual(
+            role.implied_by_workspace_roles, frozenset([Workspace.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_asset_usage_roles,
+            frozenset([role, AssetUsageRoles.SIGNER]),
+        )
+        self.assertFalse(role.implies(AssetUsage.Roles.SIGNER))
 
     def test_init_invalid_implication(self) -> None:
         r = AssetUsageRoleBase("test", implied_by=[None])
@@ -396,6 +422,7 @@ class AssetUsageTests(TestCase):
             (user, [], [], False),
             (user, [Workspace.Roles.OWNER], [], False),
             (user, [], [AssetUsage.Roles.SIGNER], True),
+            (user, [], [AssetUsage.Roles.REPOSITORY_SIGNER], False),
         ):
             with (
                 self.subTest(
@@ -410,4 +437,30 @@ class AssetUsageTests(TestCase):
             ):
                 self.assertPermissionPredicate(
                     asset_usage.can_sign_with, u, expected
+                )
+
+    def test_can_sign_repository_with(self) -> None:
+        user = self.scenario.user
+        asset = self.playground.create_signing_key_asset()
+        asset_usage = self.playground.create_asset_usage(resource=asset)
+        for u, workspace_roles, asset_usage_roles, expected in (
+            (AnonymousUser(), [], [], False),
+            (user, [], [], False),
+            (user, [Workspace.Roles.OWNER], [], True),
+            (user, [], [AssetUsage.Roles.SIGNER], True),
+            (user, [], [AssetUsage.Roles.REPOSITORY_SIGNER], True),
+        ):
+            with (
+                self.subTest(
+                    user=repr(u),
+                    workspace_roles=repr(workspace_roles),
+                    asset_usage_roles=repr(asset_usage_roles),
+                ),
+                self.scenario.assign_role(
+                    self.scenario.workspace, *workspace_roles
+                ),
+                self.scenario.assign_role(asset_usage, *asset_usage_roles),
+            ):
+                self.assertPermissionPredicate(
+                    asset_usage.can_sign_repository_with, u, expected
                 )
