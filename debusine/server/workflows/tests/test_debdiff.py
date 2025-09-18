@@ -124,8 +124,7 @@ class DebDiffWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 for arch in sbuild_architectures:
-                    sbuild = self.work_request_ensure_child(
-                        task_type=TaskTypes.WORKER,
+                    sbuild = self.work_request_ensure_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -148,8 +147,7 @@ class DebDiffWorkflowTests(TestCase):
                         },
                     )
 
-                debdiff = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                debdiff = self.work_request_ensure_child_workflow(
                     task_name="debdiff",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(

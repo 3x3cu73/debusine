@@ -317,7 +317,7 @@ class ArtifactViewTests(TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
     def test_create_artifact_created_by_work_request(self) -> None:
         """Request include a work request id. Artifact get created with it."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         token = self.playground.create_worker_token()
 
         response = self.post_artifact_create(
@@ -337,7 +337,7 @@ class ArtifactViewTests(TestCase):
 
         Only workers can set the Artifact.created_by_work_request().
         """
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         response = self.post_artifact_create(
             token_key=self.scenario.user_token.key,

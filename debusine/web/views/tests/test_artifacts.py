@@ -331,7 +331,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_files_list(self) -> None:
         """View shows a list of files."""
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         with context.disable_permission_checks():
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
@@ -476,7 +476,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_source_with_work_request(self) -> None:
         """Check UI shortcuts for artifact with a work request."""
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         artifact = self.playground.create_source_artifact(
             work_request=work_request
         )
@@ -503,7 +503,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log_with_work_request(self) -> None:
         """Check UI shortcuts for build logs part of a work request."""
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         artifact = self.playground.create_build_log_artifact(
             work_request=work_request
         )
@@ -518,7 +518,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_related_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         with context.disable_permission_checks():
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
@@ -537,7 +537,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_multiple_build_log(self) -> None:
         """Check UI shortcuts for a work request with multiple build logs."""
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         with context.disable_permission_checks():
             self.artifact.created_by_work_request = work_request
             self.artifact.save()
@@ -612,7 +612,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
     def test_origin_work_request_no_workflow(self) -> None:
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="noop", assign_new_worker=True
         )
         with context.disable_permission_checks():
@@ -670,7 +670,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     def test_origin_work_request_workflow(self) -> None:
         workflow = self.playground.create_workflow()
 
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="noop", assign_new_worker=True, parent=workflow
         )
         with context.disable_permission_checks():

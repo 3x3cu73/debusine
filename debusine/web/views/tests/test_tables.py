@@ -188,7 +188,7 @@ class WorkflowTableTests(TestCase):
         self.workflow_1.save()
         self.workflow_2.status = WorkRequest.Statuses.RUNNING
         self.workflow_2.save()
-        self.workflow_1.create_child(
+        self.workflow_1.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.BLOCKED,
         )
@@ -202,7 +202,7 @@ class WorkflowTableTests(TestCase):
         """
         self.workflow_1.status = WorkRequest.Statuses.RUNNING
         self.workflow_1.save()
-        self.workflow_1.create_child(
+        self.workflow_1.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.BLOCKED,
         )
@@ -218,7 +218,7 @@ class WorkflowTableTests(TestCase):
 
     def test_list_filtering_with_failed_work_requests(self) -> None:
         """View detail filters by with failed work requests."""
-        wr = self.workflow_1.create_child("noop")
+        wr = self.workflow_1.create_child_worker("noop")
         wr.result = WorkRequest.Results.FAILURE
         wr.save()
         self.assert_filtered(self.workflow_1, with_failed_work_requests="1")

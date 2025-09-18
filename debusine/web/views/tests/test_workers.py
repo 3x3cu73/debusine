@@ -54,13 +54,13 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_signing.name = "c-third-one"
         worker_signing.save()
 
-        work_request_1 = self.playground.create_work_request(
+        work_request_1 = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
             workspace=self.scenario.workspace,
         )
-        work_request_2 = self.playground.create_work_request(
+        work_request_2 = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -162,7 +162,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_external.save()
         worker_external.mark_connected()
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -187,7 +187,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_external.save()
         worker_external.mark_connected()
 
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -407,7 +407,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
     def test_work_requests_visible(self) -> None:
         """Check the list of assigned work requests."""
         worker = self.playground.create_worker()
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         work_request.assign_worker(worker)
 
         self.client.force_login(self.scenario.user)
@@ -422,7 +422,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         worker = self.playground.create_worker()
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         work_request.assign_worker(worker)
 
         self.client.force_login(self.scenario.user)

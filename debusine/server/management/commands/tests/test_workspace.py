@@ -359,7 +359,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
                 architecture=architecture,
                 workspace=workspace,
             )
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace, task_name="noop"
         )
         collection = self.playground.create_collection(

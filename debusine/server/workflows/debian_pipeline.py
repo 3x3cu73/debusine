@@ -16,7 +16,6 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import TaskTypes
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.server.collections.lookup import lookup_single
@@ -286,9 +285,8 @@ class DebianPipelineWorkflow(
         signing_template_names: dict[str, list[str]],
     ) -> None:
         """Create work request for sbuild workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="sbuild",
-            task_type=TaskTypes.WORKFLOW,
             task_data=SbuildWorkflowData(
                 input=SbuildInput(source_artifact=source_artifact),
                 target_distribution=target_distribution,
@@ -355,9 +353,8 @@ class DebianPipelineWorkflow(
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="qa",
-            task_type=TaskTypes.WORKFLOW,
             task_data=data,
             workflow_data=WorkRequestWorkflowData(
                 display_name="QA",
@@ -420,9 +417,8 @@ class DebianPipelineWorkflow(
                 )
 
         signing_template_artifacts = LookupMultiple.parse_obj(signing_artifacts)
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="make_signed_source",
-            task_type=TaskTypes.WORKFLOW,
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=binary_artifacts,
                 signing_template_artifacts=signing_template_artifacts,
@@ -465,9 +461,8 @@ class DebianPipelineWorkflow(
         subject: str,
     ) -> None:
         """Create work request for package upload workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="package_upload",
-            task_type=TaskTypes.WORKFLOW,
             task_data=PackageUploadWorkflowData(
                 source_artifact=(
                     source_artifact if include_source or signed_source else None
@@ -517,9 +512,8 @@ class DebianPipelineWorkflow(
         subject: str,
     ) -> None:
         """Create work request for package publish workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="package_publish",
-            task_type=TaskTypes.WORKFLOW,
             task_data=PackagePublishWorkflowData(
                 source_artifact=source_artifact,
                 binary_artifacts=binary_artifacts,

@@ -118,8 +118,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
                 assert isinstance(source_data, DebianSourcePackage)
                 assert architectures is not None
 
-                sbuild = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                sbuild = self.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -132,7 +131,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
                 )
                 sbuild.mark_running()
                 for arch in architectures:
-                    child = sbuild.create_child(
+                    child = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -154,8 +153,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
                     )
                 sbuild.unblock_workflow_children()
 
-                blhc = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                blhc = self.work_request_ensure_child_workflow(
                     task_name="blhc",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(
@@ -231,7 +229,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int((timestamp or timezone.now()).timestamp()),
-                "work_request_id": self.playground.create_work_request(
+                "work_request_id": self.playground.create_worker_task(
                     task_name="blhc", result=WorkRequest.Results.SUCCESS
                 ).id,
             },

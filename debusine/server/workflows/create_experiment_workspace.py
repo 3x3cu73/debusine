@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 """Workflow that creates an experiment workspace from the one it's run on."""
 
-from debusine.artifacts.models import TaskTypes
 from debusine.server.tasks.models import CreateExperimentWorkspaceData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -34,8 +33,7 @@ class CreateExperimentWorkspaceWorkflow(
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
         task_data = CreateExperimentWorkspaceData(**self.data.dict())
-        self.work_request_ensure_child(
-            task_type=TaskTypes.SERVER,
+        self.work_request_ensure_child_server(
             task_name="create_experiment_workspace",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(

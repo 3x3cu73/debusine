@@ -318,20 +318,51 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 )
                 work_request.add_dependency(work_request_dependency)
 
-    def work_request_ensure_child(
+    def work_request_ensure_child_worker(
         self,
         *,
-        task_type: TaskTypes = TaskTypes.WORKER,
         task_name: str,
         task_data: BaseTaskData | None = None,
-        task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
     ) -> WorkRequest:
         """
+        Create a child WORKER work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WORKER,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_worker(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                status=WorkRequest.Statuses.BLOCKED,
+                relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_server(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        task_data_filter: Q | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
         Create a child work request if one does not already exist.
 
-        :param task_type: the task type for the child work request.
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param task_data_filter: if given, use these conditions to test
@@ -339,9 +370,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
           default, look for work requests that exactly match the given
           ``task_data``.
         :param workflow_data: the workflow data for the child work request.
-        :param relative_priority: if creating a new work request, set the
-          base priority of the child to the effective priority of this
-          workflow plus this relative priority.
         :return: new or existing :py:class:`WorkRequest`.
         """
         if task_data_filter is None:
@@ -355,14 +383,78 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_data_filter,
                 task_name=task_name,
                 workflow_data_json=workflow_data.dict(exclude_unset=True),
-                task_type=task_type,
+                task_type=TaskTypes.SERVER,
             )
         except WorkRequest.DoesNotExist:
-            return self.work_request.create_child(
+            return self.work_request.create_child_server(
                 task_name=task_name,
-                task_data=task_data or {},
+                task_data=task_data,
                 workflow_data=workflow_data,
-                task_type=task_type,
+                status=WorkRequest.Statuses.BLOCKED,
+            )
+
+    def work_request_ensure_child_internal(
+        self,
+        *,
+        task_name: str,
+        workflow_data: WorkRequestWorkflowData,
+        relative_priority: int = 0,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.INTERNAL,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_internal(
+                task_name=task_name,
+                workflow_data=workflow_data,
+                status=WorkRequest.Statuses.BLOCKED,
+                relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_workflow(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        workflow_data: WorkRequestWorkflowData,
+        relative_priority: int = 0,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WORKFLOW,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_workflow(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
                 # If we're creating a sub-workflow, then the parent must
                 # already be running and therefore the child should be
                 # unblocked.  In most cases dependencies will be handled at
@@ -373,12 +465,69 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 # the sub-workflow pending to give the parent orchestrator a
                 # chance to add those dependencies before marking the
                 # sub-workflow running.
-                status=(
-                    WorkRequest.Statuses.PENDING
-                    if task_type == TaskTypes.WORKFLOW
-                    else WorkRequest.Statuses.BLOCKED
-                ),
+                status=WorkRequest.Statuses.PENDING,
                 relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_signing(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.SIGNING,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_signing(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                status=WorkRequest.Statuses.BLOCKED,
+            )
+
+    def work_request_ensure_child_wait(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WAIT,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_wait(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                status=WorkRequest.Statuses.BLOCKED,
             )
 
     def lookup_singleton_collection(

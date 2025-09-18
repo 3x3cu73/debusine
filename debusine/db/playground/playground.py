@@ -10,12 +10,12 @@
 """Infrastructure to create test scenarios in the database."""
 
 import contextlib
+import datetime as dt
 import tempfile
 import textwrap
 import time
 from collections.abc import Generator
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from secrets import token_hex
 from typing import Any, Literal, TYPE_CHECKING, assert_never, overload
@@ -488,10 +488,13 @@ class Playground(ArtifactPlayground):
                 task_name.upper(),
                 f"{task_name}-template",
             )
+            templates = WorkflowTemplate.objects.filter(
+                name=workflow_template_name
+            )
+            if workspace is not None:
+                templates = templates.filter(workspace=workspace)
             try:
-                template = WorkflowTemplate.objects.get(
-                    name=workflow_template_name
-                )
+                template = templates.get()
             except WorkflowTemplate.DoesNotExist:
                 template = self.create_workflow_template(
                     name=workflow_template_name,
@@ -519,7 +522,7 @@ class Playground(ArtifactPlayground):
                 )
 
     @context.disable_permission_checks()
-    def create_work_request(
+    def create_worker_task(
         self,
         mark_running: bool = False,
         assign_new_worker: bool = False,
@@ -529,10 +532,11 @@ class Playground(ArtifactPlayground):
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         assign_contributor_role: bool = False,
+        completed_at: dt.datetime | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
         """
-        Return a new instance of WorkRequest.
+        Return a new instance of WorkRequest, for a worker task.
 
         :param mark_running: if True call mark_running() method
         :param assign_new_worker: if True assign worker to the work request
@@ -541,8 +545,11 @@ class Playground(ArtifactPlayground):
           (created_at: 1 year ago, expiration_delay: 1 day)
         :param assign_contributor_role: assign the ``CONTRIBUTOR`` role on
           the workspace to the creator of the work request
+        :param completed_at: if present, set completed_at after creation
         :param kwargs: use them when creating the WorkRequest model
         """
+        assert "task_type" not in kwargs
+
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
         # the tests don't have access to the created FileStore / Workspace
@@ -555,26 +562,21 @@ class Playground(ArtifactPlayground):
         defaults: dict[str, Any] = {
             "task_name": task_name,
             "workspace": workspace,
+            "task_data": task_data,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
         if expired:
             defaults.update(
-                created_at=timezone.now() - timedelta(days=365),
-                expiration_delay=timedelta(days=1),
+                created_at=timezone.now() - dt.timedelta(days=365),
+                expiration_delay=dt.timedelta(days=1),
             )
-        if isinstance(task_data, BaseTaskData):
-            defaults["task_data"] = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
-        else:
-            defaults["task_data"] = task_data or {}
 
         defaults.update(kwargs)
 
         created_at = defaults.pop("created_at", None)
 
-        work_request = WorkRequest.objects.create(**defaults)
+        work_request = WorkRequest.objects.create_worker(**defaults)
 
         # created_at is set to now automatically by create via auto_now_add, so
         # if a specific value was requested we need to set it after creation
@@ -598,9 +600,118 @@ class Playground(ArtifactPlayground):
         if result is not None:
             work_request.mark_completed(result)
 
-        if completed_at := kwargs.get("completed_at"):
+        if completed_at is not None:
             work_request.completed_at = completed_at
             work_request.save()
+
+        return work_request
+
+    @context.disable_permission_checks()
+    def create_server_task(
+        self,
+        task_name: str = "noop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+    ) -> WorkRequest:
+        """Return a new instance of WorkRequest, for a server task."""
+        return WorkRequest.objects.create_server(
+            task_name=task_name,
+            task_data=task_data,
+            created_by=self.get_default_user(),
+            workspace=self.create_workspace(public=True),
+        )
+
+    @context.disable_permission_checks()
+    def create_internal_task(
+        self,
+        task_name: str = "noop",
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+    ) -> WorkRequest:
+        """Return a new instance of WorkRequest, for an internal task."""
+        return WorkRequest.objects.create_internal(
+            task_name=task_name,
+            workspace=self.create_workspace(public=True),
+            created_by=self.get_default_user(),
+            status=status,
+        )
+
+    @context.disable_permission_checks()
+    def create_signing_task(
+        self,
+        mark_running: bool = False,
+        workspace: Workspace | None = None,
+        task_name: str = "noop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """
+        Return a new instance of WorkRequest, for a signing task.
+
+        :param mark_running: if True call mark_running() method
+        :param kwargs: use them when creating the WorkRequest model
+        """
+        assert "task_type" not in kwargs
+
+        # FileStore and Workspace are usually created by the migrations
+        # When using a TransactionTestCase with async methods
+        # the tests don't have access to the created FileStore / Workspace
+        # yet (need verification, but they seem to be in a non-committed
+        # transaction and the test code is in a different thread because
+        # of the implementation of database_sync_to_async
+        if workspace is None:
+            workspace = self.create_workspace(public=True)
+
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": workspace,
+        }
+        if "created_by" not in kwargs:
+            defaults["created_by"] = self.get_default_user()
+        if isinstance(task_data, BaseTaskData):
+            defaults["task_data"] = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            defaults["task_data"] = task_data or {}
+
+        defaults.update(kwargs)
+
+        work_request = WorkRequest.objects.create_signing(**defaults)
+
+        if mark_running:
+            work_request.mark_running()
+
+        return work_request
+
+    @context.disable_permission_checks()
+    def create_wait_task(
+        self,
+        *,
+        task_name: str = "noop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        mark_running: bool = False,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """
+        Return a new instance of WorkRequest, for a wait task.
+
+        :param mark_running: if True call mark_running() method
+        :param kwargs: use them when creating the WorkRequest model
+        """
+        assert "task_type" not in kwargs
+
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": self.create_workspace(public=True),
+            "task_data": task_data,
+        }
+        if "created_by" not in kwargs:
+            defaults["created_by"] = self.get_default_user()
+        defaults.update(kwargs)
+
+        work_request = WorkRequest.objects.create_wait(**defaults)
+
+        if mark_running:
+            work_request.mark_running()
 
         return work_request
 
@@ -810,7 +921,7 @@ class Playground(ArtifactPlayground):
             workspace=workspace,
             data=raw_data,
             expiration_delay=(
-                timedelta(expiration_delay)
+                dt.timedelta(expiration_delay)
                 if expiration_delay is not None
                 else None
             ),
@@ -1471,7 +1582,7 @@ class Playground(ArtifactPlayground):
             ],
         )
         if workflow:
-            return workflow.create_child(
+            return workflow.create_child_worker(
                 task_name="sbuild",
                 task_data=task_data,
                 workflow_data=WorkRequestWorkflowData(
@@ -1484,7 +1595,7 @@ class Playground(ArtifactPlayground):
                 "For an Sbuild task (not workflow): host_architecture must "
                 "be a real architecture (e.g. amd64)"
             )
-            return self.create_work_request(
+            return self.create_worker_task(
                 task_name="sbuild",
                 task_data=task_data,
                 workspace=workspace or self.get_default_workspace(),

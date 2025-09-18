@@ -606,8 +606,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
 
                 def populate(self) -> None:
                     """Populate the pipeline."""
-                    sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    sbuild = self.work_request.create_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -618,7 +617,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         ),
                     )
                     for architecture in ("all", *architectures):
-                        child = sbuild.create_child(
+                        child = sbuild.create_child_worker(
                             task_name="sbuild",
                             task_data=SbuildData(
                                 input=SbuildInput(
@@ -638,8 +637,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                             },
                         )
 
-                    rdep_autopkgtest = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    rdep_autopkgtest = self.work_request.create_child_workflow(
                         task_name="reverse_dependencies_autopkgtest",
                         task_data=ReverseDependenciesAutopkgtestWorkflowData(
                             source_artifact=source_artifact.id,

@@ -221,7 +221,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//p[@id='task_data_not_configured']"))
 
     def test_get_work_request_no_input_output_artifacts(self) -> None:
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
@@ -626,7 +626,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         grandchildren = []
         for i in range(2):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 parent=child,
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Lintian {i + 1}",
@@ -713,7 +713,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         grandchildren = []
         for i in range(2):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 parent=child,
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Lintian {i + 1}",
@@ -836,8 +836,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def test_external_debsign_requires_signature(self) -> None:
         """A running `ExternalDebsign` work request shows a prompt."""
         user = self.playground.get_default_user()
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
@@ -874,8 +873,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_wrong_user(self) -> None:
         """A running `ExternalDebsign` only shows a prompt to its creator."""
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -1038,7 +1036,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
     def test_dependencies_tab_dependencies(self) -> None:
-        dependency = self.playground.create_work_request()
+        dependency = self.playground.create_worker_task()
         self.work_request.dependencies.add(dependency)
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -1050,7 +1048,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertWorkRequestRow(table.tbody.tr[0], dependency)
 
     def test_dependencies_tab_reverse_dependencies(self) -> None:
-        dependent = self.playground.create_work_request()
+        dependent = self.playground.create_worker_task()
         dependent.dependencies.add(self.work_request)
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -1106,11 +1104,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_get_work_requests_workspace_filter(self) -> None:
         """Two work requests in different workspaces."""
         private_workspace = self.playground.create_workspace(name="Private")
-        public_work_request = self.playground.create_work_request(
+        public_work_request = self.playground.create_worker_task(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
         )
-        private_work_request = self.playground.create_work_request(
+        private_work_request = self.playground.create_worker_task(
             task_name="noop", workspace=private_workspace
         )
 
@@ -1168,7 +1166,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_pagination(self) -> None:
         """Pagination is set up and rendered by the template."""
-        self.playground.create_work_request(task_name="noop")
+        self.playground.create_worker_task(task_name="noop")
 
         response = self.client.get(
             reverse(
@@ -1184,23 +1182,23 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_filter_by_status(self) -> None:
         """Test get_queryset() with status=XX returns expected WorkRequests."""
         work_requests = {
-            "pending": self.playground.create_work_request(
+            "pending": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.PENDING,
                 task_name="noop",
             ),
-            "running": self.playground.create_work_request(
+            "running": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.RUNNING,
                 task_name="noop",
             ),
-            "completed": self.playground.create_work_request(
+            "completed": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.COMPLETED,
                 task_name="noop",
             ),
-            "aborted": self.playground.create_work_request(
+            "aborted": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.ABORTED,
                 task_name="noop",
             ),
-            "blocked": self.playground.create_work_request(
+            "blocked": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.BLOCKED,
                 task_name="noop",
             ),
@@ -1227,7 +1225,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         It also adds a Message to the page.
         """
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
         )
@@ -1260,7 +1258,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_queryset_filter_by_architecture_wrong_status(self) -> None:
         """Test get_queryset() filters by architecture only for pending."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING,
             task_name="noop",
         )
@@ -1295,7 +1293,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_filter_by_architecture(self) -> None:
         """Test filtering by architecture."""
         # Create two amd64 work requests
-        work_request_amd64_1 = self.playground.create_work_request(
+        work_request_amd64_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "amd64"},
@@ -1303,7 +1301,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
         )
-        work_request_amd64_2 = self.playground.create_work_request(
+        work_request_amd64_2 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
@@ -1319,13 +1317,13 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         # Create two i386 work requests
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "i386"},
         )
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
@@ -1338,7 +1336,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         # Create a work request for which "WorkRequest.get_task()" raise
         # TaskConfigError.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="sbuild",
         )
@@ -1486,11 +1484,9 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         # Get the error message
         try:
-            work_request = WorkRequest.objects.create(
+            work_request = self.playground.create_worker_task(
                 task_name=name,
-                workspace=workspace,
                 task_data=yaml.safe_load(task_data_yaml),
-                created_by=self.scenario.user,
             )
             work_request.get_task().compute_dynamic_data(
                 TaskDatabase(work_request)
@@ -1514,7 +1510,7 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(),
             status=WorkRequest.Statuses.ABORTED,
@@ -1601,7 +1597,7 @@ class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop", task_data=NoopData()
         )
 
@@ -1875,7 +1871,7 @@ class WorkRequestPluginTests(TestCase):
             task_type = TaskTypes.WORKER
             task_name = "noop"
 
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         self.plugin = NoopPlugin(work_request)
 
     def tearDown(self) -> None:

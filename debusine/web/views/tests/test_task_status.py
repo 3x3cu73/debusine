@@ -73,22 +73,22 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "i386"},
             status=WorkRequest.Statuses.RUNNING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(task_name="sbuild")
+        self.playground.create_worker_task(task_name="sbuild")
 
         response = self.client.get(reverse("task-status"))
         tree = self.assertResponseHTML(response)

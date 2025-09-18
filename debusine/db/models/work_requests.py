@@ -9,13 +9,13 @@
 
 """Data models for db work requests."""
 
+import datetime as dt
 import enum
 import logging
 import re
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
 from enum import Enum, auto
 from itertools import chain
 from typing import (
@@ -156,6 +156,21 @@ class WorkRequestRetryReason(Enum):
 
     #: A user requested a retry.  Reset the (automatic) retry count.
     MANUAL = auto()
+
+
+class _WorkRequestStatuses(models.TextChoices):
+    """Choices for WorkRequest.status."""
+
+    PENDING = "pending", "Pending"
+    RUNNING = "running", "Running"
+    COMPLETED = "completed", "Completed"
+    ABORTED = "aborted", "Aborted"
+    BLOCKED = "blocked", "Blocked"
+
+
+class _UnblockStrategy(models.TextChoices):
+    DEPS = "deps", "Dependencies have completed"
+    MANUAL = "manual", "Manually unblocked"
 
 
 class WorkRequestRoleBase(permissions.RoleBase):
@@ -417,16 +432,6 @@ class WorkflowTemplate(models.Model):
             )
 
 
-class _WorkRequestStatuses(models.TextChoices):
-    """Choices for WorkRequest.status."""
-
-    PENDING = "pending", "Pending"
-    RUNNING = "running", "Running"
-    COMPLETED = "completed", "Completed"
-    ABORTED = "aborted", "Aborted"
-    BLOCKED = "blocked", "Blocked"
-
-
 class WorkRequestQuerySet(
     CTEQuerySet,  # type: ignore[misc]
     QuerySet["WorkRequest", A],
@@ -587,7 +592,7 @@ class WorkRequestQuerySet(
             )
         )
 
-    def expired(self, at: datetime) -> "WorkRequestQuerySet[Any]":
+    def expired(self, at: dt.datetime) -> "WorkRequestQuerySet[Any]":
         """
         Return queryset with work requests that have expired.
 
@@ -601,7 +606,7 @@ class WorkRequestQuerySet(
                     "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=timedelta(0))
+            .exclude(effective_expiration_delay=dt.timedelta(0))
             .filter(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__lte=(
@@ -697,6 +702,199 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Use the custom QuerySet."""
         return WorkRequestQuerySet(self.model, using=self._db)
 
+    def create_worker(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        workspace: Workspace,
+        created_by: "User",
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
+        started_at: dt.datetime | None = None,
+        parent: Optional["WorkRequest"] = None,
+        worker: Optional["Worker"] = None,
+        unblock_strategy: str = _UnblockStrategy.DEPS,
+        priority_base: int = 0,
+        expiration_delay: int | dt.timedelta | None = None,
+        event_reactions: EventReactions | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a WorkRequest with type=WORKER."""
+        if isinstance(task_data, BaseTaskData):
+            task_data = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            task_data = task_data or {}
+
+        kwargs: dict[str, Any] = {}
+        if event_reactions is not None:
+            kwargs["event_reactions_json"] = event_reactions.dict(
+                exclude_unset=True
+            )
+        if workflow_data is not None:
+            kwargs["workflow_data_json"] = workflow_data.dict(
+                exclude_unset=True
+            )
+
+        return self.create(
+            workspace=workspace,
+            task_type=TaskTypes.WORKER,
+            task_name=task_name,
+            task_data=task_data,
+            created_by=created_by,
+            started_at=started_at,
+            status=status,
+            parent=parent,
+            worker=worker,
+            unblock_strategy=unblock_strategy,
+            priority_base=priority_base,
+            expiration_delay=expiration_delay,
+            **kwargs,
+        )
+
+    def create_server(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        workspace: Workspace,
+        created_by: "User",
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
+        parent: Optional["WorkRequest"] = None,
+        priority_base: int = 0,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a WorkRequest with type=SERVER."""
+        if isinstance(task_data, BaseTaskData):
+            task_data = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            task_data = task_data or {}
+
+        kwargs: dict[str, Any] = {}
+        if workflow_data is not None:
+            kwargs["workflow_data_json"] = workflow_data.dict(
+                exclude_unset=True
+            )
+
+        return self.create(
+            workspace=workspace,
+            task_type=TaskTypes.SERVER,
+            task_name=task_name,
+            task_data=task_data,
+            created_by=created_by,
+            status=status,
+            parent=parent,
+            priority_base=priority_base,
+            **kwargs,
+        )
+
+    @staticmethod
+    def _serialize_task_data(
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Serialize an input task_data to be stored in a JSONField."""
+        if isinstance(task_data, BaseTaskData):
+            return model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            return task_data or {}
+
+    def create_signing(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        workspace: Workspace,
+        created_by: "User",
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
+        parent: Optional["WorkRequest"] = None,
+        priority_base: int = 0,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a WorkRequest with type=SIGNING."""
+        kwargs: dict[str, Any] = {}
+        if workflow_data is not None:
+            kwargs["workflow_data_json"] = workflow_data.dict(
+                exclude_unset=True
+            )
+
+        return self.create(
+            workspace=workspace,
+            task_type=TaskTypes.SIGNING,
+            task_name=task_name,
+            task_data=self._serialize_task_data(task_data),
+            created_by=created_by,
+            status=status,
+            parent=parent,
+            priority_base=priority_base,
+            **kwargs,
+        )
+
+    def create_internal(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        workspace: Workspace,
+        created_by: "User",
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
+        parent: Optional["WorkRequest"] = None,
+        priority_base: int = 0,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a WorkRequest with type=INTERNAL."""
+        kwargs: dict[str, Any] = {}
+        if workflow_data is not None:
+            kwargs["workflow_data_json"] = workflow_data.dict(
+                exclude_unset=True
+            )
+        return self.create(
+            workspace=workspace,
+            task_type=TaskTypes.INTERNAL,
+            task_name=task_name,
+            task_data=self._serialize_task_data(task_data),
+            created_by=created_by,
+            status=status,
+            parent=parent,
+            priority_base=priority_base,
+            **kwargs,
+        )
+
+    def create_wait(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        workspace: Workspace,
+        created_by: "User",
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
+        parent: Optional["WorkRequest"] = None,
+        priority_base: int = 0,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a WorkRequest with type=WAIT."""
+        kwargs: dict[str, Any] = {}
+        if workflow_data is not None:
+            kwargs["workflow_data_json"] = workflow_data.dict(
+                exclude_unset=True
+            )
+
+        return self.create(
+            workspace=workspace,
+            task_type=TaskTypes.WAIT,
+            task_name=task_name,
+            task_data=self._serialize_task_data(task_data),
+            created_by=created_by,
+            status=status,
+            parent=parent,
+            priority_base=priority_base,
+            **kwargs,
+        )
+
     def create_workflow_callback(
         self,
         *,
@@ -717,18 +915,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        return self.create(
+        return self.create_internal(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
             status=status or WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.INTERNAL,
             task_name="workflow",
-            task_data={},
             priority_base=parent.priority_effective,
-            workflow_data_json=WorkRequestWorkflowData(
+            workflow_data=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step, visible=visible
-            ).dict(exclude_unset=True),
+            ),
         )
 
     def create_workflow(
@@ -810,18 +1006,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        return self.create(
+        return self.create_internal(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
             status=status or WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.INTERNAL,
             task_name="synchronization_point",
-            task_data={},
             priority_base=parent.priority_effective,
-            workflow_data_json=WorkRequestWorkflowData(
+            workflow_data=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step
-            ).dict(exclude_unset=True),
+            ),
         )
 
 
@@ -889,10 +1083,7 @@ class WorkRequest(models.Model):
     Statuses: TypeAlias = _WorkRequestStatuses
     RuntimeStatuses: TypeAlias = _RuntimeStatuses
     Results: TypeAlias = WorkRequestResults
-
-    class UnblockStrategy(models.TextChoices):
-        DEPS = "deps", "Dependencies have completed"
-        MANUAL = "manual", "Manually unblocked"
+    UnblockStrategy: TypeAlias = _UnblockStrategy
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1299,37 +1490,141 @@ class WorkRequest(models.Model):
         finally:
             del self._disable_signals
 
-    def create_child(
-        self,
-        task_name: str,
-        status: Statuses = Statuses.BLOCKED,
-        task_type: TaskTypes = TaskTypes.WORKER,
-        task_data: BaseTaskData | dict[str, Any] | None = None,
-        workflow_data: Optional["WorkRequestWorkflowData"] = None,
-        event_reactions: EventReactions | None = None,
-        relative_priority: int = 0,
-    ) -> "WorkRequest":
-        """Create a child WorkRequest."""
-        if self.task_type != TaskTypes.WORKFLOW:
-            raise ValueError("Only workflows may have child work requests.")
-        if isinstance(task_data, BaseTaskData):
+    def _child_task_data(
+        self, task_data: BaseTaskData | None = None
+    ) -> dict[str, Any]:
+        """Annotate task_data with the current task_configuration value."""
+        if task_data is not None:
             task_data_json = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
             )
         else:
-            task_data_json = task_data or {}
-        if "task_configuration" not in task_data_json and (
-            current_task_config := self.task_data.get("task_configuration")
+            task_data_json = {}
+
+        if (
+            # If this workflow does not define a special task configuration,
+            # we have nothing to do
+            "task_configuration" in self.task_data
+            and self.task_data["task_configuration"]
+            != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
+        ) and (
+            # If task_data does define a special task configuration, leave it be
+            "task_configuration" not in task_data_json
+            or task_data_json["task_configuration"]
+            == BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
         ):
-            task_data_json["task_configuration"] = current_task_config
+            task_data_json["task_configuration"] = self.task_data[
+                "task_configuration"
+            ]
+        return task_data_json
+
+    def create_child_worker(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_data: BaseTaskData | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        event_reactions: EventReactions | None = None,
+        relative_priority: int = 0,
+    ) -> "WorkRequest":
+        """Create a child WORKER WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
+        child = WorkRequest.objects.create_worker(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_name=task_name,
+            task_data=self._child_task_data(task_data),
+            priority_base=self.priority_effective + relative_priority,
+            workflow_data=workflow_data,
+            event_reactions=event_reactions,
+        )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
+
+    def create_child_server(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_data: BaseTaskData | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a child SERVER WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
+        child = WorkRequest.objects.create_server(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_name=task_name,
+            task_data=self._child_task_data(task_data),
+            priority_base=self.priority_effective,
+            workflow_data=workflow_data,
+        )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
+
+    def create_child_internal(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        relative_priority: int = 0,
+    ) -> "WorkRequest":
+        """Create a child INTERNAL WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
+        child = WorkRequest.objects.create_internal(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_name=task_name,
+            task_data=self._child_task_data(None),
+            priority_base=self.priority_effective + relative_priority,
+            workflow_data=workflow_data,
+        )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
+
+    def create_child_workflow(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_data: BaseTaskData | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        event_reactions: EventReactions | None = None,
+        relative_priority: int = 0,
+    ) -> "WorkRequest":
+        """Create a child WORKFLOW WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
         child = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
             status=status,
-            task_type=task_type,
+            task_type=TaskTypes.WORKFLOW,
             task_name=task_name,
-            task_data=task_data_json,
+            task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective + relative_priority,
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
@@ -1337,6 +1632,62 @@ class WorkRequest(models.Model):
             event_reactions_json=(
                 event_reactions.dict() if event_reactions else {}
             ),
+        )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
+
+    def create_child_signing(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_data: BaseTaskData | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a child SIGNING WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
+        child = WorkRequest.objects.create_signing(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_name=task_name,
+            task_data=self._child_task_data(task_data),
+            priority_base=self.priority_effective,
+            workflow_data=workflow_data,
+        )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
+
+    def create_child_wait(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_data: BaseTaskData | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a child WAIT WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
+        child = WorkRequest.objects.create_wait(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_name=task_name,
+            task_data=self._child_task_data(task_data),
+            workflow_data=workflow_data,
+            priority_base=self.priority_effective,
         )
         child.full_clean()
 
@@ -2158,19 +2509,18 @@ class WorkRequest(models.Model):
             assert m is not None
             match m.group(2):
                 case "m":
-                    delay = timedelta(minutes=int(m.group(1)))
+                    delay = dt.timedelta(minutes=int(m.group(1)))
                 case "h":
-                    delay = timedelta(hours=int(m.group(1)))
+                    delay = dt.timedelta(hours=int(m.group(1)))
                 case "d":
-                    delay = timedelta(days=int(m.group(1)))
+                    delay = dt.timedelta(days=int(m.group(1)))
                 case "w":
-                    delay = timedelta(weeks=int(m.group(1)))
+                    delay = dt.timedelta(weeks=int(m.group(1)))
                 case _ as unreachable:
                     raise AssertionError(
                         f"Unexpected delay unit: {unreachable}"
                     )
-            wr_delay = self.parent.create_child(
-                task_type=TaskTypes.WAIT,
+            wr_delay = self.parent.create_child_wait(
                 task_name="delay",
                 task_data=DelayData(delay_until=timezone.now() + delay),
                 status=self.Statuses.PENDING,
@@ -2657,7 +3007,7 @@ class WorkRequest(models.Model):
             }
         ).exists()
 
-    def effective_expiration_delay(self) -> timedelta:
+    def effective_expiration_delay(self) -> dt.timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
@@ -2666,10 +3016,10 @@ class WorkRequest(models.Model):
         return expiration_delay
 
     @property
-    def expire_at(self) -> datetime | None:
+    def expire_at(self) -> dt.datetime | None:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
-        if delay == timedelta(0):
+        if delay == dt.timedelta(0):
             return None
         return self.created_at + delay
 
@@ -2804,7 +3154,7 @@ def workflow_flattened(
     return flattened
 
 
-def compute_workflow_last_activity(workflow: WorkRequest) -> datetime | None:
+def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:
     """
     Compute the last activity timestamp of a workflow.
 
@@ -2820,7 +3170,7 @@ def compute_workflow_last_activity(workflow: WorkRequest) -> datetime | None:
     )[
         "last_activity"
     ]
-    assert last_activity is None or isinstance(last_activity, datetime)
+    assert last_activity is None or isinstance(last_activity, dt.datetime)
     return last_activity
 
 

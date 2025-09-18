@@ -30,7 +30,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
-    TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
@@ -40,7 +39,6 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
-    default_workspace,
 )
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
@@ -174,7 +172,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         self, assign_to: Worker | None = None
     ) -> WorkRequest:
         """Create and return a WorkRequest."""
-        work_request = self.playground.create_work_request(task_name='sbuild')
+        work_request = self.playground.create_worker_task(task_name='sbuild')
         work_request.task_data = dict(self.SAMPLE_TASK_DATA)
         work_request.save()
 
@@ -216,16 +214,11 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_only_unhandled_work_requests_available(self) -> None:
         """schedule() returns nothing when no work request is available."""
         self._create_worker(enabled=True)
-        user = self.playground.get_default_user()
         WorkRequest.objects.all().delete()
 
-        WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
+        self.playground.create_internal_task(
             status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.INTERNAL,
             task_name="unhandled",
-            task_data={},
         )
 
         self.assertEqual(schedule(), [])
@@ -304,10 +297,9 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         parent = self.playground.create_workflow(
             status=WorkRequest.Statuses.RUNNING
         )
-        return parent.create_child(
+        return parent.create_child_wait(
             task_name="delay",
             status=status,
-            task_type=TaskTypes.WAIT,
             task_data=DelayData(delay_until=timezone.now() + delay_offset),
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
@@ -362,10 +354,9 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         parent = self.playground.create_workflow(
             status=WorkRequest.Statuses.RUNNING
         )
-        work_request = parent.create_child(
+        work_request = parent.create_child_wait(
             task_name="waitnoop",
             status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.WAIT,
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
 
@@ -585,7 +576,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's host architecture.
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="lintian",
             task_data=LintianData(
                 input=LintianInput(source_artifact=1),
@@ -706,8 +697,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             enabled=True, worker_type=WorkerType.SIGNING
         )
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.SIGNING,
+            work_request = self.playground.create_signing_task(
                 task_name="generatekey",
                 task_data=GenerateKeyData(
                     purpose=KeyPurpose.UEFI, description="A UEFI key"
@@ -759,13 +749,13 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         }
 
         for _ in range(3):
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.SERVER, task_name="servernoop"
+            work_request = self.playground.create_server_task(
+                task_name="servernoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
+        work_request = self.playground.create_server_task(
+            task_name="servernoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
 
@@ -942,8 +932,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
+        work_request = self.playground.create_server_task(
+            task_name="servernoop"
         )
 
         with mock.patch(
@@ -1019,7 +1009,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         )
         # A running work request in the same parent workflow that isn't a
         # workflow callback doesn't stop the workflow callback running.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             parent=workflows[-1], assign_new_worker=True, mark_running=True
         )
 
@@ -1221,7 +1211,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         self.playground.create_workflow(parent=roots[-1])
         # A running work request in the same parent workflow that isn't a
         # sub-workflow doesn't stop the sub-workflow running.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             parent=roots[-1], assign_new_worker=True, mark_running=True
         )
 

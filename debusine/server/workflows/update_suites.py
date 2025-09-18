@@ -149,8 +149,7 @@ class UpdateSuitesWorkflow(
         ).order_by("name")
 
     def _populate_generate_key(self) -> WorkRequest:
-        generate_key = self.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
+        generate_key = self.work_request_ensure_child_signing(
             task_name="generatekey",
             task_data=GenerateKeyData(
                 purpose=KeyPurpose.OPENPGP_REPOSITORY,
@@ -161,8 +160,7 @@ class UpdateSuitesWorkflow(
                 step="generate-signing-key",
             ),
         )
-        generated_key = self.work_request_ensure_child(
-            task_type=TaskTypes.INTERNAL,
+        generated_key = self.work_request_ensure_child_internal(
             task_name="workflow",
             workflow_data=WorkRequestWorkflowData(
                 display_name="Record generated key", step="generated-key"
@@ -176,8 +174,7 @@ class UpdateSuitesWorkflow(
 
     def _populate_main(self, generated_key: WorkRequest | None) -> None:
         for suite in self._find_stale_suites():
-            update_suite = self.work_request_ensure_child(
-                task_type=TaskTypes.WORKFLOW,
+            update_suite = self.work_request_ensure_child_workflow(
                 task_name="update_suite",
                 task_data=UpdateSuiteData(suite_collection=suite.id),
                 workflow_data=WorkRequestWorkflowData(

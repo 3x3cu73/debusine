@@ -291,7 +291,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             build_dep_resolver=build_dep_resolver,
             aspcud_criteria=aspcud_criteria,
         )
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="sbuild",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(

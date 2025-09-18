@@ -29,9 +29,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
-            task_name="sbuild"
-        )
+        cls.work_request = cls.playground.create_worker_task(task_name="sbuild")
 
     def test_list_work_requests_not_assigned(self) -> None:
         """Test a non-assigned work request output."""

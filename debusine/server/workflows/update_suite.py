@@ -15,11 +15,7 @@ from functools import cached_property
 from django.db import connection
 from django.db.models import Q
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    TaskTypes,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, WorkRequest
 from debusine.server.collections.lookup import lookup_single
@@ -87,8 +83,7 @@ class UpdateSuiteWorkflow(
         # TODO: It would be useful to be able to run this workflow for a
         # given timestamp in order to backfill history.
         now = self._get_current_transaction_timestamp()
-        generate_task = self.work_request_ensure_child(
-            task_type=TaskTypes.SERVER,
+        generate_task = self.work_request_ensure_child_server(
             task_name="generatesuiteindexes",
             task_data=GenerateSuiteIndexesData(
                 suite_collection=self.data.suite_collection, generate_at=now
@@ -121,8 +116,7 @@ class UpdateSuiteWorkflow(
             (SigningMode.DETACHED, "Release.gpg"),
             (SigningMode.CLEAR, "InRelease"),
         ):
-            sign_tasks[signed_name] = self.work_request_ensure_child(
-                task_type=TaskTypes.SIGNING,
+            sign_tasks[signed_name] = self.work_request_ensure_child_signing(
                 task_name="signrepositoryindex",
                 task_data=SignRepositoryIndexData(
                     suite_collection=self.data.suite_collection,

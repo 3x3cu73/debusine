@@ -71,7 +71,7 @@ class LintianViewTests(TestCase):
             workspace=cls.workspace,
         )
 
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS,
             task_data=LintianData(
                 input=LintianInput(

@@ -310,16 +310,15 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 0, active="0", issuer="salsa")
 
     def test_count_work_requests(self) -> None:
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_signing_task(
             task_name="noop",
             status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.SIGNING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={
                 "host_architecture": "amd64",
@@ -397,7 +396,7 @@ class DebusineCollectorTests(TestCase):
             worker_type=WorkerType.SIGNING,
         )
         worker3.mark_connected()
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.RUNNING,
             worker=worker3,
