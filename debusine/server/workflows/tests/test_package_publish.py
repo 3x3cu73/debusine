@@ -23,6 +23,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.server.celery import run_server_task
 from debusine.server.workflows import PackagePublishWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -79,6 +80,11 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         """Set up common data for tests."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
+        cls.playground.create_group_role(
+            cls.playground.get_default_workspace(),
+            Workspace.Roles.OWNER,
+            users=[cls.user],
+        )
 
     def create_suite_collection(
         self, name: str, *, workspace: Workspace | None = None
@@ -201,6 +207,53 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             },
         )
 
+    def assert_updates_indexes(
+        self, package_publish: WorkRequest, target_suite: Collection
+    ) -> None:
+        """Assert that the workflow updates indexes after copying."""
+        copy_collection_items = package_publish.children.get(
+            task_type=TaskTypes.SERVER, task_name="copycollectionitems"
+        )
+        trigger_update_suites = package_publish.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="trigger-update-suites",
+        )
+
+        self.assertQuerySetEqual(
+            trigger_update_suites.dependencies.all(), [copy_collection_items]
+        )
+
+        copy_collection_items_result = run_server_task.apply(
+            args=(copy_collection_items.id,)
+        )
+        self.assertFalse(copy_collection_items_result.failed())
+        self.assertTrue(copy_collection_items_result.result)
+
+        trigger_update_suites.refresh_from_db()
+        self.assertEqual(
+            trigger_update_suites.status, WorkRequest.Statuses.PENDING
+        )
+
+        self.schedule_and_run_workflow_callback(package_publish)
+        trigger_update_suites.refresh_from_db()
+        self.assertEqual(
+            trigger_update_suites.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(
+            trigger_update_suites.result, WorkRequest.Results.SUCCESS
+        )
+
+        update_suites = target_suite.workspace.workrequest_set.get(
+            task_type=TaskTypes.WORKFLOW, task_name="update_suites"
+        )
+        self.assertEqual(update_suites.status, WorkRequest.Statuses.PENDING)
+
+        self.schedule_and_run_workflow(update_suites)
+        update_suites.refresh_from_db()
+        self.assertEqual(update_suites.status, WorkRequest.Statuses.RUNNING)
+        self.assertTrue(update_suites.children.exists())
+
     @preserve_task_registry()
     def test_populate_source_and_binary(self) -> None:
         """Test population with both source and binary artifacts."""
@@ -251,6 +304,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
                 for binary_artifact in binaries[arch]
             ]
         self.assert_copies(copy_collection_items, target_suite, expected)
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_source_only(self) -> None:
@@ -295,6 +349,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             target_suite,
             [ExpectedCopy(source_artifact, "main", "misc")],
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_source_upload_only(self) -> None:
@@ -329,6 +384,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             target_suite,
             [ExpectedCopy(upload_artifacts.source, "main", "editors")],
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_missing_binary_fields(self) -> None:
@@ -387,6 +443,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             target_suite,
             [ExpectedCopy(binary_artifact, "main", "misc", "optional")],
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_non_main_component(self) -> None:
@@ -421,6 +478,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             target_suite,
             [ExpectedCopy(upload_artifacts.source, "contrib", "games")],
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_honours_suite_variables(self) -> None:
@@ -475,6 +533,49 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
                 for artifact in (source_artifact, binary_artifact)
             ],
         )
+        self.assert_updates_indexes(package_publish, target_suite)
+
+    @preserve_task_registry()
+    def test_populate_no_update_indexes(self) -> None:
+        """The workflow can be told not to update indexes."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            src_name="hello",
+            src_architectures={"any", "all"},
+            binary=False,
+            section="editors",
+        )
+        target_suite = self.create_suite_collection("bookworm")
+
+        root = self.orchestrate(
+            task_data=PackagePublishWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                target_suite=(
+                    f"{target_suite.name}@{CollectionCategory.SUITE}"
+                ),
+                update_indexes=False,
+            ),
+            source_artifact=upload_artifacts.source,
+            architectures=[],
+        )
+        package_publish = root.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        copy_collection_items = package_publish.children.get(
+            task_name="copycollectionitems"
+        )
+
+        self.assert_copies(
+            copy_collection_items,
+            target_suite,
+            [ExpectedCopy(upload_artifacts.source, "main", "editors")],
+        )
+        self.assertFalse(
+            package_publish.children.filter(
+                task_type=TaskTypes.INTERNAL,
+                task_name="workflow",
+                workflow_data_json__step="trigger-update-suites",
+            ).exists()
+        )
 
     @preserve_task_registry()
     def test_populate_package_build_logs(self) -> None:
@@ -486,6 +587,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         target_workspace = self.playground.create_workspace(name="target")
         self.playground.create_group_role(
             target_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
+        self.playground.create_singleton_collection(
+            CollectionCategory.ARCHIVE, workspace=target_workspace
         )
         source_workspace.set_inheritance([target_workspace])
         target_suite = self.create_suite_collection(
@@ -580,6 +684,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         self.assertEqual(
             copy_collection_items.task_data, {"copies": expected_copies}
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     @preserve_task_registry()
     def test_populate_package_task_history(self) -> None:
@@ -591,6 +696,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         target_workspace = self.playground.create_workspace(name="target")
         self.playground.create_group_role(
             target_workspace, Workspace.Roles.OWNER, users=[self.user]
+        )
+        self.playground.create_singleton_collection(
+            CollectionCategory.ARCHIVE, workspace=target_workspace
         )
         source_workspace.set_inheritance([target_workspace])
         target_suite = self.create_suite_collection(
@@ -682,6 +790,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         self.assertEqual(
             copy_collection_items.task_data, {"copies": expected_copies}
         )
+        self.assert_updates_indexes(package_publish, target_suite)
 
     def test_compute_dynamic_data_binary_package(self) -> None:
         upload_artifact = (

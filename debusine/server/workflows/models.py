@@ -567,6 +567,7 @@ class PackagePublishWorkflowData(BaseWorkflowData):
     unembargo: bool = False
     replace: bool = False
     suite_variables: dict[str, Any] = {}
+    update_indexes: bool = True
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
