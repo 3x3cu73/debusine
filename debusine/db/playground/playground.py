@@ -73,6 +73,7 @@ from debusine.db.models import (
     Scope,
     Token,
     User,
+    WellKnownWorkflowTemplate,
     WorkRequest,
     Worker,
     WorkerPool,
@@ -482,7 +483,11 @@ class Playground(ArtifactPlayground):
         if isinstance(task_name, WorkflowTemplate):
             template = task_name
         else:
-            workflow_template_name = f"{task_name}-template"
+            workflow_template_name = getattr(
+                WellKnownWorkflowTemplate,
+                task_name.upper(),
+                f"{task_name}-template",
+            )
             try:
                 template = WorkflowTemplate.objects.get(
                     name=workflow_template_name

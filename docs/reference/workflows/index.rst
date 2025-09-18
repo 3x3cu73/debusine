@@ -20,4 +20,5 @@ technical details.  There is also documentation of the :ref:`internal API
     event-reactions
     group
     template
+    well-known
     specs

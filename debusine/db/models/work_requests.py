@@ -40,6 +40,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models, transaction
 from django.db.models import (
     Case,
+    CheckConstraint,
     DateTimeField,
     Exists,
     ExpressionWrapper,
@@ -252,6 +253,17 @@ class WorkRequestRoles(permissions.Roles, WorkRequestRoleBase, enum.ReprEnum):
 WorkRequestRoles.setup()
 
 
+class WellKnownWorkflowTemplate(enum.StrEnum):
+    """
+    Track well-known workflow template names for use by Debusine itself.
+
+    Enumeration member names should be upper-cased versions of the
+    corresponding workflow task names.
+    """
+
+    UPDATE_SUITES = "update-suites"
+
+
 class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
     """Custom QuerySet for WorkflowTemplate."""
 
@@ -307,6 +319,13 @@ class WorkflowTemplate(models.Model):
             UniqueConstraint(
                 fields=["name", "workspace"],
                 name="%(app_label)s_%(class)s_unique_name_workspace",
+            ),
+            CheckConstraint(
+                check=(
+                    ~Q(task_name="update_suites")
+                    | Q(name=WellKnownWorkflowTemplate.UPDATE_SUITES)
+                ),
+                name="%(app_label)s_%(class)s_update_suites",
             ),
         ]
 

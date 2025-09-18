@@ -24,7 +24,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.utils import timezone
 
@@ -4999,6 +4999,21 @@ class WorkflowTemplateTests(TestCase):
             raised.exception.message_dict,
             {"task_data": messages},
         )
+
+    def test_update_suites_with_well_known_name(self) -> None:
+        """``update_suites`` can be created with the expected name."""
+        self.playground.create_workflow_template(
+            name="update-suites", task_name="update_suites"
+        )
+
+    def test_update_suites_without_well_known_name(self) -> None:
+        """``update_suites`` cannot be created with an unexpected name."""
+        with self.assertRaisesRegex(
+            IntegrityError, "db_workflowtemplate_update_suites"
+        ):
+            self.playground.create_workflow_template(
+                name="wrong", task_name="update_suites"
+            )
 
     def test_clean_task_data_must_be_dict(self) -> None:
         """Ensure that task_data is a dict."""
