@@ -88,6 +88,9 @@ class Worker:
     """Worker class: waits for commands from the debusine server."""
 
     DEFAULT_LOG_LEVEL = logging.INFO
+    AFTER_WORK_REQUEST_HOOK_DIR = Path(
+        "/etc/debusine/worker/hooks/after-work-request.d"
+    )
 
     def __init__(
         self,
@@ -779,7 +782,18 @@ class Worker:
                 # Exit so that the worker will try to reconnect.
                 self._exit_worker()
         finally:
+            await self._run_after_work_request_hook()
             self._reset_state()
+
+    async def _run_after_work_request_hook(self) -> None:
+        """Run any sysadmin configured post-work-request hooks."""
+        hook_dir = self.AFTER_WORK_REQUEST_HOOK_DIR
+        if not hook_dir.exists() or not any(hook_dir.iterdir()):
+            logging.debug("No hooks in %r, skipping execution", str(hook_dir))
+            return
+        p = await asyncio.create_subprocess_exec("run-parts", str(hook_dir))
+        if await p.wait() != 0:
+            logging.warning("Hooks failed to execute in %r", str(hook_dir))
 
     @staticmethod
     def log_forced_exit(signum: signal.Signals) -> None:

@@ -23,6 +23,7 @@ from collections.abc import AsyncGenerator, Awaitable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, Literal
 from unittest import mock
 from unittest.mock import MagicMock
@@ -143,6 +144,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             worker_type=worker_type,
             config=config,
         )
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = Path("/nonexistent")
 
         try:
             # If the caller of setup_worker created an event loop
@@ -1917,3 +1919,64 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(task_statistics_poller.cancelling())
         self.assertIsNone(self.worker._task_statistics_poller)
+
+    async def test_run_after_work_request_hook(self) -> None:
+        """Run a simple script via _run_after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        hook_dir = Path(self.create_temporary_directory())
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = hook_dir
+
+        marker = hook_dir / "marker"
+        script = hook_dir / "hook"
+        script.write_text(
+            dedent(
+                f"""\
+                #!/bin/sh
+                touch {marker}
+                """
+            )
+        )
+        script.chmod(0o755)
+        await self.worker._run_after_work_request_hook()
+        self.assertTrue(marker.exists())
+
+    async def test_run_after_work_request_hook_error(self) -> None:
+        """Run a simple failing script via _run_after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        hook_dir = Path(self.create_temporary_directory())
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = hook_dir
+
+        script = hook_dir / "hook"
+        script.write_text(
+            dedent(
+                """\
+                #!/bin/sh
+                exit 1
+                """
+            )
+        )
+        script.chmod(0o755)
+        with self.assertLogsContains(
+            f"Hooks failed to execute in {str(hook_dir)!r}",
+            level=logging.WARNING,
+        ):
+            await self.worker._run_after_work_request_hook()
+
+    async def test_send_task_result_runs_after_work_request_hook(self) -> None:
+        """Assert that _send_task_result calls _after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        self.worker._task_name = "Noop"
+        self.worker._task_running = Noop({"result": False})
+        self.worker._initialize_statistics()
+        self.worker._task_running.abort()
+
+        with self.assertLogsContains(
+            "No hooks in '/nonexistent'", level=logging.DEBUG
+        ):
+            await self.worker._send_task_result(11, concurrent.futures.Future())
