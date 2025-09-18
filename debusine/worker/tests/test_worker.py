@@ -1975,8 +1975,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.worker._task_running = Noop({"result": False})
         self.worker._initialize_statistics()
         self.worker._task_running.abort()
+        client = self.worker._create_client()
 
         with self.assertLogsContains(
             "No hooks in '/nonexistent'", level=logging.DEBUG
         ):
-            await self.worker._send_task_result(11, concurrent.futures.Future())
+            await self.worker._send_task_result(
+                11, concurrent.futures.Future(), client=client
+            )
