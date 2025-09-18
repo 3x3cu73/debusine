@@ -156,7 +156,7 @@ class DebianSuiteManagerTests(TestCase):
         """Signing keys may be configured directly on the suite."""
         self.assertIsNone(self.manager.get_signing_keys())
 
-        suite_fingerprint = ["0" * 40]
+        suite_fingerprint = "0" * 40
         self.collection.data["signing_keys"] = [suite_fingerprint]
         self.collection.save()
 
@@ -171,7 +171,7 @@ class DebianSuiteManagerTests(TestCase):
 
         self.assertIsNone(self.manager.get_signing_keys())
 
-        archive_fingerprint = ["1" * 40]
+        archive_fingerprint = "1" * 40
         archive.data["signing_keys"] = [archive_fingerprint]
         archive.save()
 
