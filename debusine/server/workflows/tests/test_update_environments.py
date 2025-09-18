@@ -27,7 +27,10 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.tasks.models import BaseDynamicTaskData
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    BaseDynamicTaskData,
+)
 
 
 class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
@@ -118,16 +121,11 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             ],
         }
         expected_bookworm_reactions = [
-            {
-                "action": "update-collection-with-artifacts",
-                "artifact_filters": {
-                    "category": ArtifactCategory.SYSTEM_TARBALL
-                },
-                "collection": "debian@debian:environments",
-                "created_at": None,
-                "name_template": None,
-                "variables": {"codename": "bookworm"},
-            }
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.SYSTEM_TARBALL},
+                collection="debian@debian:environments",
+                variables={"codename": "bookworm"},
+            )
         ]
 
         self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
@@ -166,18 +164,15 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             },
         }
         expected_trixie_reactions = [
-            {
-                "action": "update-collection-with-artifacts",
-                "artifact_filters": {"category": ArtifactCategory.SYSTEM_IMAGE},
-                "collection": "debian@debian:environments",
-                "created_at": None,
-                "name_template": None,
-                "variables": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.SYSTEM_IMAGE},
+                collection="debian@debian:environments",
+                variables={
                     "codename": codename,
                     "backend": backend,
                     **({} if variant is None else {"variant": variant}),
                 },
-            }
+            )
             for codename, variant, backend in (
                 ("trixie", None, "unshare"),
                 ("trixie", None, "incus-lxc"),

@@ -45,6 +45,8 @@ from debusine.server.workflows.tests.helpers import (
 )
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
     LintianFailOnSeverity,
@@ -1121,49 +1123,40 @@ class LintianWorkflowTests(WorkflowTestBase):
                 ordered=False,
             )
 
-            qa_result_action = {
-                "action": "update-collection-with-artifacts",
-                "collection": f"trixie@{CollectionCategory.QA_RESULTS}",
-                "name_template": None,
-                "variables": {
+            qa_result_action = ActionUpdateCollectionWithArtifacts(
+                collection=f"trixie@{CollectionCategory.QA_RESULTS}",
+                variables={
                     "package": "hello",
                     "version": self.source_artifact.data["version"],
                     "$architecture": "architecture",
                     "timestamp": int(source_item.created_at.timestamp()),
                     "work_request_id": lintian.id,
                 },
-                "artifact_filters": {"category": ArtifactCategory.LINTIAN},
-                "created_at": None,
-            }
+                artifact_filters={"category": ArtifactCategory.LINTIAN},
+            )
             self.assert_work_request_event_reactions(
                 lintian,
                 on_assignment=[
-                    {
-                        "action": "skip-if-lookup-result-changed",
-                        "lookup": (
+                    ActionSkipIfLookupResultChanged(
+                        lookup=(
                             f"trixie@{CollectionCategory.QA_RESULTS}/"
                             f"latest:lintian_hello_{architecture}"
                         ),
-                        "collection_item_id": None,
-                        "promise_name": (
+                        collection_item_id=None,
+                        promise_name=(
                             f"reference-qa-result|lintian-{architecture}"
                         ),
-                    }
+                    )
                 ],
                 on_failure=[qa_result_action],
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": (
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=(
                             f"reference-qa-result|lintian-{architecture}"
                         ),
-                        "variables": None,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.LINTIAN
-                        },
-                        "created_at": None,
-                    },
+                        artifact_filters={"category": ArtifactCategory.LINTIAN},
+                    ),
                     qa_result_action,
                 ],
             )

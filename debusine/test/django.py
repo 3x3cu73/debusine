@@ -22,7 +22,7 @@ import traceback
 import unittest
 from collections.abc import Callable
 from collections.abc import Collection as AbcCollection
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from operator import itemgetter
 from pathlib import Path
 from typing import (
@@ -73,6 +73,7 @@ from debusine.db.models.permissions import (
     resolve_roles_list,
 )
 from debusine.db.playground.scenarios import Scenario
+from debusine.tasks.models import BaseTaskDataModel
 from debusine.test.playground import Playground
 
 # Relative import needed to break an import loop
@@ -1073,11 +1074,11 @@ class TestCase(
         self,
         work_request: WorkRequest,
         *,
-        on_creation: list[dict[str, Any]] | None = None,
-        on_unblock: list[dict[str, Any]] | None = None,
-        on_assignment: list[dict[str, Any]] | None = None,
-        on_success: list[dict[str, Any]] | None = None,
-        on_failure: list[dict[str, Any]] | None = None,
+        on_creation: Sequence[BaseTaskDataModel] | None = None,
+        on_unblock: Sequence[BaseTaskDataModel] | None = None,
+        on_assignment: Sequence[BaseTaskDataModel] | None = None,
+        on_success: Sequence[BaseTaskDataModel] | None = None,
+        on_failure: Sequence[BaseTaskDataModel] | None = None,
     ) -> None:
         """
         Assert that a work request has the given event reactions.
@@ -1087,23 +1088,23 @@ class TestCase(
         the empty list, meaning that they are required to be empty.
         """
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_creation", []),
+            work_request.event_reactions.on_creation or [],
             on_creation or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_unblock", []),
+            work_request.event_reactions.on_unblock or [],
             on_unblock or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_assignment", []),
+            work_request.event_reactions.on_assignment or [],
             on_assignment or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_success", []),
+            work_request.event_reactions.on_success or [],
             on_success or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_failure", []),
+            work_request.event_reactions.on_failure or [],
             on_failure or [],
         )
 

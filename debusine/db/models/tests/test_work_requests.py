@@ -3883,9 +3883,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.add_event_reaction(
             "on_success", update_collection_with_artifacts
         )
-        self.assertEqual(
-            self.work_request.event_reactions,
-            EventReactions(on_success=[update_collection_with_artifacts]),
+        assert self.work_request.event_reactions == EventReactions(
+            on_success=[update_collection_with_artifacts]
         )
 
         self.work_request.add_event_reaction(

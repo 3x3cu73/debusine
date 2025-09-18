@@ -934,6 +934,51 @@ class AssembleSignedSourceDataTests(TestCase):
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
 
+    def test_serialize_exclude_unset(self) -> None:
+        update_collection_with_artifacts = (
+            task_models.ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template="test",
+                artifact_filters={"category": ArtifactCategory.TEST},
+            )
+        )
+        value = task_models.EventReactions(
+            on_success=[update_collection_with_artifacts]
+        )
+        self.assertEqual(
+            value.dict(exclude_unset=True),
+            {
+                "on_success": [
+                    update_collection_with_artifacts.dict(exclude_unset=True)
+                ],
+            },
+        )
+
+        # Try deserializing the serialized version
+        value1 = task_models.EventReactions(**value.dict(exclude_unset=True))
+        self.assertEqual(value1, value)
+
+    def test_add_reaction(self) -> None:
+        update_collection_with_artifacts = (
+            task_models.ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template="test",
+                artifact_filters={"category": ArtifactCategory.TEST},
+            )
+        )
+
+        value = task_models.EventReactions()
+        value.add_reaction("on_success", update_collection_with_artifacts)
+
+        self.assertEqual(
+            value.dict(exclude_unset=True),
+            {
+                "on_success": [
+                    update_collection_with_artifacts.dict(exclude_unset=True)
+                ],
+            },
+        )
+
     def test_deserialize(self) -> None:
         """Test basic deserialization."""
         task_models.EventReactions.parse_raw(
