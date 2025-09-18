@@ -26,6 +26,7 @@ source debian/tests/utils/add-debusine-log-files-to-artifacts.sh
 adduser debusine-worker sbuild
 
 debian/tests/utils/integration-tests-setup-debusine-all.sh
+debian/tests/utils/integration-tests-setup-debusine-signing.sh
 
 # To make autopkgtest faster on salsa: use xz faster compression
 mkdir /lib/systemd/system/debusine-worker.service.d/

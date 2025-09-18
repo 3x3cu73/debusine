@@ -17,6 +17,7 @@ Test signing service.
 
 import base64
 import json
+import socket
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -371,3 +372,36 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         self.assert_successful_assembly(
             assemble_signed_source_task_id, signed_package_name
         )
+
+    def test_sign_repository_indexes(self) -> None:
+        """Generate and sign indexes for a package repository."""
+        suite_name = "signing-experiment"
+        self.create_suite(
+            suite_name, {"components": ["main"], "architectures": ["amd64"]}
+        )
+        self.add_suite_to_archive(suite_name)
+
+        workflow_template_result = Client.execute_command(
+            "create-workflow-template",
+            "update-suites",
+            "update_suites",
+            stdin=yaml.safe_dump({}),
+        )
+        assert workflow_template_result.returncode == 0
+
+        workflow_id = Client.execute_command(
+            "create-workflow",
+            "update-suites",
+            stdin=yaml.safe_dump({"force_basic_indexes": True}),
+        )["workflow_id"]
+        assert Client.wait_for_work_request_completed(workflow_id, "success")
+
+        # Check that APT is happy with the resulting archive.
+        archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
+        with self.apt_indexes(
+            suite_name,
+            url=archive_url,
+            signed_by=self.get_archive_signing_key(),
+            architectures=["amd64"],
+        ):
+            pass

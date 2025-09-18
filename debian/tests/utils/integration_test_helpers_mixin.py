@@ -380,3 +380,33 @@ class IntegrationTestHelpersMixin(TestCase):
             ),
         )
         self.assertEqual(result.returncode, 0)
+
+    def get_archive_signing_key(self) -> str:
+        """Get the signing key for our workspace's archive."""
+        # TODO: We don't have a sensible command to do this yet.
+        result = DebusineServer.execute_command(
+            "shell",
+            "-c",
+            dedent(
+                """\
+                import base64
+
+                from debusine.assets.models import AssetCategory, KeyPurpose
+                from debusine.db.models import default_workspace
+
+                workspace = default_workspace()
+                signing_key = workspace.asset_set.filter(
+                    category=AssetCategory.SIGNING_KEY,
+                    data__purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                ).latest("created_at")
+                print(
+                    base64.b64decode(
+                        signing_key.data["public_key"].encode()
+                    ).decode(),
+                    end="",
+                )
+                """
+            ),
+        )
+        self.assertEqual(result.returncode, 0)
+        return result.stdout

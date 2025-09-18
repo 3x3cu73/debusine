@@ -1836,8 +1836,6 @@ class WorkRequest(models.Model):
         self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as completed", self.pk)
-        # mark dependencies ready before sending notification
-        self.unblock_reverse_dependencies()
         match self.result:
             case self.Results.SUCCESS:
                 self.process_event_reactions("on_success")
@@ -1847,6 +1845,7 @@ class WorkRequest(models.Model):
                 pass
             case _ as unreachable:
                 assert_never(unreachable)
+        self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         return True

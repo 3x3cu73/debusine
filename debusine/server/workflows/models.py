@@ -608,6 +608,12 @@ class ExperimentWorkspaceData(BaseWorkflowData):
         return data
 
 
+class UpdateSuiteData(BaseWorkflowData):
+    """``update_suite`` workflow data."""
+
+    suite_collection: LookupSingle
+
+
 class UpdateSuitesData(BaseWorkflowData):
     """``update_suites`` workflow data."""
 
