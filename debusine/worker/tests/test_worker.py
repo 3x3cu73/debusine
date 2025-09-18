@@ -917,11 +917,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(debusine_server.token, self.config.token)
         self.assertEqual(debusine_server.base_api_url, self.config.api_url)
 
-        work_request_completed_mocked.assert_called_once_with(
-            task.work_request_id, json_result, mock.ANY
-        )
+        work_request_completed_mocked.assert_called_once()
+        call_args = work_request_completed_mocked.call_args[0]
 
-        output_data = work_request_completed_mocked.call_args[0][2]
+        client = call_args[0]  # the self arg
+        self.assertEqual(client.scope, "testscope")
+        self.assertEqual(call_args[1], task.work_request_id)
+        self.assertEqual(call_args[2], json_result)
+
+        output_data = call_args[3]
         self.assertIsInstance(output_data, OutputData)
         runtime_statistics = output_data.runtime_statistics
         assert runtime_statistics is not None
@@ -1151,9 +1155,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 await self.worker.connect()
 
         work_request_completed_mocked.assert_called_once_with(
-            mock.ANY, "error", mock.ANY
+            mock.ANY, mock.ANY, "error", mock.ANY
         )
-        work_request_id, _, output_data = (
+        _, work_request_id, _, output_data = (
             work_request_completed_mocked.call_args[0]
         )
         self.assertIsInstance(work_request_id, int)
@@ -1382,13 +1386,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:
-        """Patch self.worker._debusine. Return its mock."""
+        """Patch Debusine.work_request_completed_update. Return its mock."""
         # setup_worker must be called first.
         assert self.worker is not None
 
-        patcher = mock.patch.object(
-            self.worker._debusine,
-            "work_request_completed_update",
+        patcher = mock.patch(
+            "debusine.client.debusine.Debusine.work_request_completed_update",
             autospec=True,
         )
         mocked = patcher.start()
@@ -1412,8 +1415,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1422,11 +1426,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         log_message = "Disconnected. Reason: 'unknown'"
 
         with self.assertLogsContains(log_message):
-            message_processed = await self.worker._process_message(msg)
+            message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1441,9 +1446,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertRaises(TokenDisabledError) as exc:
-            await self.worker._process_message(msg)
+            await self.worker._process_message(msg, client)
 
         self.assertEqual(str(exc.exception), "Disabled token")
 
@@ -1458,9 +1464,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertRaises(TokenDisabledError) as exc:
-            await self.worker._process_message(msg)
+            await self.worker._process_message(msg, client)
 
         self.assertEqual(str(exc.exception), "Unknown")
 
@@ -1477,9 +1484,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertLogsContains('SOMETHING_NOT_IMPLEMENTED'):
-            processed = await self.worker._process_message(msg)
+            processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(processed)
 
@@ -1488,8 +1496,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         msg = WSMessage(WSMsgType.PING, None, None)
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1499,6 +1508,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         log_message = (
             "Worker._process_message: unexpected type: <class 'str'> is not an "
@@ -1506,7 +1516,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             message_processed = await self.worker._process_message(
-                msg  # type: ignore[arg-type]
+                msg, client  # type: ignore[arg-type]
             )
 
         self.assertFalse(message_processed)
@@ -1517,8 +1527,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1796,6 +1807,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """Assert that _send_task_result does not send the result (aborted)."""
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         work_request_completed_update = (
             self.patch_debusine_work_request_completed_update()
@@ -1809,7 +1821,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Noop has been aborted", level=logging.INFO
         ):
-            await self.worker._send_task_result(11, concurrent.futures.Future())
+            await self.worker._send_task_result(
+                11, concurrent.futures.Future(), client
+            )
 
         work_request_completed_update.assert_not_called()
 

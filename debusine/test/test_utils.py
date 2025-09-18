@@ -160,6 +160,7 @@ def create_work_request_response(
         "priority_base": 0,
         "priority_adjustment": 0,
         "artifacts": [],
+        "scope": "testscope",
         "workspace": "Testing",
     }
     defaults.update(kwargs)

@@ -1,0 +1,1 @@
+Parse the scope in work request responses, when available (server >= 0.12).

@@ -2237,6 +2237,7 @@ class CliWorkRequestListTests(BaseCliTests):
                         "priority_base": 0,
                         "priority_adjustment": 0,
                         "artifacts": [],
+                        "scope": work_request_response.scope,
                         "workspace": work_request_response.workspace,
                     }
                     for work_request_response in (
@@ -2336,6 +2337,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
                     work_request_response.priority_adjustment
                 ),
                 "artifacts": expected_artifacts,
+                "scope": work_request_response.scope,
                 "workspace": work_request_response.workspace,
             },
             sort_keys=False,

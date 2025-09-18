@@ -182,10 +182,7 @@ class Debusine:
         self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
-        # TODO: Currently Workers don't have access to a
-        # WorkRequestResponse's scope in and can't set it here.
-        # Also Workers reuse a Debusine client instance for multiple
-        # requests with different scopes.
+        # TODO: Currently Workers require the use of an unscoped client.
         # Ideally 'scope' will become a constructor parameter, where
         # self.scope can't be None, simplifying/hardening the code.
         self.scope: str | None = scope

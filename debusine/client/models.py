@@ -73,6 +73,7 @@ class WorkRequestResponse(StrictBaseModel):
     priority_base: int
     priority_adjustment: int
     artifacts: list[int]
+    scope: str | None = None  # Server >= 0.12 specifies scope
     workspace: str
 
     def __str__(self) -> str:

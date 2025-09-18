@@ -167,10 +167,12 @@ class Worker:
         # Set to True if the retry_attempt_number should be reset
         self._reset_retry_attempt_number: bool = False
 
-    @functools.cached_property
-    def _debusine(self) -> Debusine:
+    def _create_client(self, scope: str | None = None) -> Debusine:
         return Debusine(
-            self._config.api_url, self._config.token, logger=logging.getLogger()
+            self._config.api_url,
+            self._config.token,
+            logger=logging.getLogger(),
+            scope=scope,
         )
 
     def _setup_logging(self) -> None:
@@ -285,14 +287,6 @@ class Worker:
 
         if status == HTTPCreated.status_code:
             self._config.write_token(token)
-
-            # If we already had a cached client, invalidate it so that we
-            # start using the new token.
-            try:
-                del self._debusine
-            except AttributeError:
-                pass
-
             return True
         else:
             self._log_server_error(status, body)
@@ -342,6 +336,7 @@ class Worker:
             headers = {'token': self._config.token}
 
             try:
+                client = self._create_client()
                 # Set at the top of Worker.connect.
                 assert self._aiohttp_client_session is not None
                 async with self._aiohttp_client_session.ws_connect(
@@ -350,7 +345,7 @@ class Worker:
                     self._reset_retry_attempt_number = True
                     msg: aiohttp.WSMessage
                     async for msg in ws:  # pragma: no branch
-                        await self._process_message(msg)
+                        await self._process_message(msg, client)
 
                     # The server disconnected the worker
                     self._raise_try_again()
@@ -421,12 +416,17 @@ class Worker:
 
         work_request = await self._request_work_request()
         if work_request:
-            await self._execute_work_request_and_submit_result(work_request)
+            client = self._create_client(scope=work_request.scope)
+            await self._execute_work_request_and_submit_result(
+                work_request, client
+            )
         else:
             logging.debug('No work request available')
             self._task_lock.release()
 
-    async def _process_message(self, msg: aiohttp.WSMessage) -> bool:
+    async def _process_message(
+        self, msg: aiohttp.WSMessage, client: Debusine
+    ) -> bool:
         """
         Process messages pushed by the debusine server to the client.
 
@@ -442,7 +442,7 @@ class Worker:
         ) -> None:
             await self._request_and_execute_work_request()
 
-        return await self._debusine.process_async_message(
+        return await client.process_async_message(
             msg,
             {
                 "connected": connected,
@@ -582,7 +582,7 @@ class Worker:
         self._task_start_cpu_time = cpu_time()
 
     async def _execute_work_request_and_submit_result(
-        self, work_request: WorkRequestResponse
+        self, work_request: WorkRequestResponse, client: Debusine
     ) -> None:
         task_type = TaskTypes(work_request.task_type)
         match self._worker_type:
@@ -598,7 +598,7 @@ class Worker:
             error_args = (work_request.task_name, task_type, expected_task_type)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -622,7 +622,7 @@ class Worker:
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -646,7 +646,7 @@ class Worker:
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -664,11 +664,7 @@ class Worker:
         assert self._task_running.TASK_TYPE == work_request.task_type
         assert isinstance(self._task_running, BaseExternalTask)
 
-        logger = logging.getLogger()
-
-        self._task_running.configure_server_access(
-            Debusine(self._config.api_url, self._config.token, logger=logger)
-        )
+        self._task_running.configure_server_access(client)
         self._task_running.work_request_id = work_request.id
         self._task_running.workspace_name = work_request.workspace
         self._task_running.worker_host_architecture = host_architecture()
@@ -683,7 +679,9 @@ class Worker:
         def send_task_result(task_exec_future: Future[bool]) -> None:
             assert self._main_event_loop is not None
             asyncio.run_coroutine_threadsafe(
-                self._send_task_result(work_request.id, task_exec_future),
+                self._send_task_result(
+                    work_request.id, task_exec_future, client
+                ),
                 self._main_event_loop,
             )
 
@@ -712,7 +710,10 @@ class Worker:
         raise SystemExit(1)
 
     async def _send_task_result(
-        self, work_request_id: int, task_exec_future: Future[bool]
+        self,
+        work_request_id: int,
+        task_exec_future: Future[bool],
+        client: Debusine,
     ) -> None:
         """
         Send the result of the task to the debusine server.
@@ -761,7 +762,7 @@ class Worker:
 
             try:
                 await asyncio.to_thread(
-                    self._debusine.work_request_completed_update,
+                    client.work_request_completed_update,
                     work_request_id,
                     result,
                     output_data,
