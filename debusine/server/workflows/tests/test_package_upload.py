@@ -46,6 +46,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildData,
@@ -239,14 +240,11 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             make_source,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": "package-upload-source",
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    name_template="package-upload-source",
+                )
             ],
         )
 
@@ -519,14 +517,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=signed_name,
+                    variables=None,
+                )
             ],
         )
 
@@ -608,14 +605,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=signed_name,
+                    variables=None,
+                )
             ],
         )
 
@@ -676,14 +672,11 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             source_signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": source_signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    name_template=source_signed_name,
+                )
             ],
         )
 
@@ -709,14 +702,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             binary_signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": binary_signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=binary_signed_name,
+                    variables=None,
+                )
             ],
         )
 

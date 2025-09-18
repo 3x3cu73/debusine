@@ -34,6 +34,7 @@ from debusine.server.workflows.tests.helpers import (
     WorkflowTestBase,
 )
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
@@ -288,22 +289,18 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
             self.assert_work_request_event_reactions(
                 extract_for_signing,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
-                            "category": "debusine:signing-input"
-                        },
-                        "collection": "internal@collections",
-                        "created_at": None,
-                        "name_template": (
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": "debusine:signing-input"},
+                        collection="internal@collections",
+                        name_template=(
                             "extracted-for-signing-{architecture}-"
                             "{binary_package_name}"
                         ),
-                        "variables": {
+                        variables={
                             "$binary_package_name": "binary_package_name",
                             "architecture": arch,
                         },
-                    }
+                    )
                 ],
             )
 
@@ -340,23 +337,21 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
             self.assert_work_request_event_reactions(
                 sign,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={
                             "category": "debusine:signing-output"
                         },
-                        "collection": "internal@collections",
-                        "created_at": None,
-                        "name_template": (
+                        collection="internal@collections",
+                        name_template=(
                             "signed-{architecture}-{template_name}-"
                             "{binary_package_name}"
                         ),
-                        "variables": {
+                        variables={
                             "$binary_package_name": "binary_package_name",
                             "architecture": arch,
                             "template_name": template_name,
                         },
-                    }
+                    )
                 ],
             )
 
@@ -399,16 +394,11 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
             self.assert_work_request_event_reactions(
                 assemble_signed_source,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:upload"},
-                        "collection": "internal@collections",
-                        "created_at": None,
-                        "name_template": (
-                            f"signed-source-{arch}-{template_name}"
-                        ),
-                        "variables": None,
-                    }
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": "debian:upload"},
+                        collection="internal@collections",
+                        name_template=(f"signed-source-{arch}-{template_name}"),
+                    )
                 ],
             )
 

@@ -26,7 +26,7 @@ from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (
-    ActionTypes,
+    ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     LookupMultiple,
 )
@@ -147,17 +147,15 @@ class WorkflowTests(TestCase):
             },
         )
         on_success = [
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "collection": "internal@collections",
-                "name_template": name,
-                "variables": data,
-                "artifact_filters": {
+            ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=name,
+                variables=data,
+                artifact_filters={
                     **artifact_filters,
                     "category": category,
                 },
-                "created_at": None,
-            }
+            )
         ]
         self.assert_work_request_event_reactions(child, on_success=on_success)
 

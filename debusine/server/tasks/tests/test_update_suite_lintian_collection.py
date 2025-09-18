@@ -30,7 +30,12 @@ from debusine.server.tasks.update_derived_collection import (
     DerivedCollectionChange,
     DerivedCollectionChangeKind,
 )
-from debusine.tasks.models import LintianData, LintianInput, LookupMultiple
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    LintianData,
+    LintianInput,
+    LookupMultiple,
+)
 from debusine.test.django import TestCase
 
 
@@ -272,13 +277,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assert_work_request_event_reactions(
             child_work_request,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
-                    "collection": (
-                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                    ),
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.LINTIAN},
+                    collection=f"bookworm@{CollectionCategory.SUITE_LINTIAN}",
+                )
             ],
         )
 
@@ -323,13 +325,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assert_work_request_event_reactions(
             child_work_request,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
-                    "collection": (
-                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                    ),
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.LINTIAN},
+                    collection=f"bookworm@{CollectionCategory.SUITE_LINTIAN}",
+                )
             ],
         )
 
@@ -368,13 +367,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assert_work_request_event_reactions(
             child_work_request,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
-                    "collection": (
-                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                    ),
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.LINTIAN},
+                    collection=(f"bookworm@{CollectionCategory.SUITE_LINTIAN}"),
+                )
             ],
         )
 
@@ -563,15 +559,12 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             self.assert_work_request_event_reactions(
                 child_work_request,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
-                            "category": ArtifactCategory.LINTIAN
-                        },
-                        "collection": (
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": ArtifactCategory.LINTIAN},
+                        collection=(
                             f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
                         ),
-                    }
+                    )
                 ],
             )
         # The task removed items that were planned to be removed.

@@ -38,6 +38,8 @@ from debusine.server.workflows.models import (
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
     LookupMultiple,
     OutputData,
@@ -505,26 +507,22 @@ class PiupartsWorkflowTests(TestCase):
             "timestamp": int(source_item.created_at.timestamp()),
             "work_request_id": child.id,
         }
-        qa_result_action = {
-            "action": "update-collection-with-data",
-            "category": BareDataCategory.QA_RESULT,
-            "collection": f"sid@{CollectionCategory.QA_RESULTS}",
-            "created_at": None,
-            "data": qa_result_data,
-            "name_template": None,
-        }
+        qa_result_action = ActionUpdateCollectionWithData(
+            category=BareDataCategory.QA_RESULT,
+            collection=f"sid@{CollectionCategory.QA_RESULTS}",
+            data=qa_result_data,
+        )
         self.assert_work_request_event_reactions(
             child,
             on_assignment=[
-                {
-                    "action": "skip-if-lookup-result-changed",
-                    "lookup": (
+                ActionSkipIfLookupResultChanged(
+                    lookup=(
                         f"sid@{CollectionCategory.QA_RESULTS}/"
                         f"latest:piuparts_hello_amd64"
                     ),
-                    "collection_item_id": None,
-                    "promise_name": None,
-                }
+                    collection_item_id=None,
+                    promise_name=None,
+                )
             ],
             on_failure=[qa_result_action],
             on_success=[qa_result_action],

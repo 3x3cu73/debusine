@@ -1123,9 +1123,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             wr.event_reactions_json,
             {
-                "on_creation": [],
-                "on_unblock": [],
-                "on_assignment": [],
                 "on_success": [
                     {
                         "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
@@ -1133,7 +1130,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                             "category": ArtifactCategory.UPLOAD
                         },
                         "collection": "internal@collections",
-                        "created_at": None,
                         "name_template": "build-all",
                         "variables": {
                             "architecture": "all",
@@ -1142,7 +1138,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                         },
                     }
                 ],
-                "on_failure": [],
             },
         )
 

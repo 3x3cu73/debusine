@@ -50,6 +50,8 @@ from debusine.server.workflows.tests.helpers import (
     WorkflowTestBase,
 )
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithArtifacts,
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
@@ -587,16 +589,13 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": f"autopkgtest-{architecture}",
-                        "variables": None,
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=f"autopkgtest-{architecture}",
+                        artifact_filters={
                             "category": ArtifactCategory.AUTOPKGTEST
                         },
-                        "created_at": None,
-                    }
+                    )
                 ],
             )
             self.assertQuerySetEqual(
@@ -703,16 +702,13 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": f"autopkgtest-{architecture}",
-                        "variables": None,
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=f"autopkgtest-{architecture}",
+                        artifact_filters={
                             "category": ArtifactCategory.AUTOPKGTEST
                         },
-                        "created_at": None,
-                    }
+                    )
                 ],
             )
             self.assertQuerySetEqual(
@@ -872,45 +868,36 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 "timeout": None,
             },
         )
-        qa_result_action = {
-            "action": "update-collection-with-artifacts",
-            "collection": f"sid@{CollectionCategory.QA_RESULTS}",
-            "name_template": None,
-            "variables": {
+        qa_result_action = ActionUpdateCollectionWithArtifacts(
+            collection=f"sid@{CollectionCategory.QA_RESULTS}",
+            variables={
                 "package": "hello",
                 "version": "1.0-1",
                 "architecture": "amd64",
                 "timestamp": int(source_item.created_at.timestamp()),
                 "work_request_id": child.id,
             },
-            "artifact_filters": {"category": ArtifactCategory.AUTOPKGTEST},
-            "created_at": None,
-        }
+            artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+        )
         self.assert_work_request_event_reactions(
             child,
             on_assignment=[
-                {
-                    "action": "skip-if-lookup-result-changed",
-                    "lookup": (
+                ActionSkipIfLookupResultChanged(
+                    lookup=(
                         f"sid@{CollectionCategory.QA_RESULTS}/"
                         f"latest:autopkgtest_hello_amd64"
                     ),
-                    "collection_item_id": old_qa_result.id,
-                    "promise_name": "reference-qa-result|autopkgtest-amd64",
-                }
+                    collection_item_id=old_qa_result.id,
+                    promise_name="reference-qa-result|autopkgtest-amd64",
+                )
             ],
             on_failure=[qa_result_action],
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "collection": "internal@collections",
-                    "name_template": "reference-qa-result|autopkgtest-amd64",
-                    "variables": None,
-                    "artifact_filters": {
-                        "category": ArtifactCategory.AUTOPKGTEST
-                    },
-                    "created_at": None,
-                },
+                ActionUpdateCollectionWithArtifacts(
+                    collection="internal@collections",
+                    name_template="reference-qa-result|autopkgtest-amd64",
+                    artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+                ),
                 qa_result_action,
             ],
         )

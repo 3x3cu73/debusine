@@ -538,6 +538,49 @@ class EventReactions(BaseTaskDataModel):
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 
+    def dict(self, **kwargs: Any) -> dict[str, Any]:
+        """Wrap pydantic's dict to ensure discriminators are serializers."""
+        # TODO: from python 3.5, docstrings are inherited from the parent
+        # class, which would be the right thing here. However, flake8 doesn't
+        # like it.
+
+        # Mark discriminators as always set.
+        # See: https://github.com/pydantic/pydantic/issues/6465
+        for name in (
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
+        ):
+            for item in getattr(self, name):
+                item.__fields_set__.add("action")
+
+        return super().dict(**kwargs)
+
+    def add_reaction(
+        self,
+        name: Literal[
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
+        ],
+        action: EventReaction,
+    ) -> None:
+        """
+        Add an EventReaction to the named event.
+
+        This is a noop if the named event already contains this EventReaction.
+        """
+        current = getattr(self, name)
+        if action not in current:
+            current.append(action)
+            # Let pydantic know we modified the field.
+            # See: https://github.com/pydantic/pydantic/issues/9866
+            self.__fields_set__.add(name)
+
 
 class BaseTaskData(BaseTaskDataModel):
     """

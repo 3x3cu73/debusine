@@ -1251,7 +1251,7 @@ class WorkRequest(models.Model):
     @event_reactions.setter
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
-        self.event_reactions_json = value.dict()
+        self.event_reactions_json = value.dict(exclude_unset=True)
 
     def add_event_reaction(
         self,
@@ -1266,10 +1266,9 @@ class WorkRequest(models.Model):
     ) -> None:
         """Add an event reaction."""
         event_reactions = self.event_reactions
-        if action not in getattr(event_reactions, event_name):
-            getattr(event_reactions, event_name).append(action)
-            self.event_reactions = event_reactions
-            self.save()
+        event_reactions.add_reaction(event_name, action)
+        self.event_reactions = event_reactions
+        self.save()
 
     @contextmanager
     def scheduling_disabled(self) -> Generator[None, None, None]:

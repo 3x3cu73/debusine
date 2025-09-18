@@ -42,6 +42,8 @@ from debusine.server.workflows.reverse_dependencies_autopkgtest import (
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithArtifacts,
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
@@ -802,16 +804,13 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             self.assert_work_request_event_reactions(
                 grandchild,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": f"{source}|autopkgtest-amd64",
-                        "variables": None,
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=f"{source}|autopkgtest-amd64",
+                        artifact_filters={
                             "category": ArtifactCategory.AUTOPKGTEST
                         },
-                        "created_at": None,
-                    }
+                    )
                 ],
             )
             self.assertQuerySetEqual(
@@ -934,49 +933,40 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 "timeout": None,
             },
         )
-        qa_result_action = {
-            "action": "update-collection-with-artifacts",
-            "collection": f"sid@{CollectionCategory.QA_RESULTS}",
-            "name_template": None,
-            "variables": {
+        qa_result_action = ActionUpdateCollectionWithArtifacts(
+            collection=f"sid@{CollectionCategory.QA_RESULTS}",
+            variables={
                 "package": "depends",
                 "version": "1.0",
                 "architecture": "amd64",
                 "timestamp": int(binary_item.created_at.timestamp()),
                 "work_request_id": grandchild.id,
             },
-            "artifact_filters": {"category": ArtifactCategory.AUTOPKGTEST},
-            "created_at": None,
-        }
+            artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+        )
         self.assert_work_request_event_reactions(
             grandchild,
             on_assignment=[
-                {
-                    "action": "skip-if-lookup-result-changed",
-                    "lookup": (
+                ActionSkipIfLookupResultChanged(
+                    lookup=(
                         f"sid@{CollectionCategory.QA_RESULTS}/"
                         f"latest:autopkgtest_depends_amd64"
                     ),
-                    "collection_item_id": None,
-                    "promise_name": (
+                    promise_name=(
                         "reference-qa-result|depends_1.0|autopkgtest-amd64"
                     ),
-                }
+                    collection_item_id=None,
+                )
             ],
             on_failure=[qa_result_action],
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "collection": "internal@collections",
-                    "name_template": (
+                ActionUpdateCollectionWithArtifacts(
+                    collection="internal@collections",
+                    name_template=(
                         "reference-qa-result|depends_1.0|autopkgtest-amd64"
                     ),
-                    "variables": None,
-                    "artifact_filters": {
-                        "category": ArtifactCategory.AUTOPKGTEST
-                    },
-                    "created_at": None,
-                },
+                    artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+                ),
                 qa_result_action,
             ],
         )

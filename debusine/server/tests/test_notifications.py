@@ -127,20 +127,12 @@ class NotifyWorkRequestCompletedTests(TestCase):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
-        event_reactions = EventReactions.parse_obj(
-            {
-                event_name: [
-                    {
-                        "action": "send-notification",
-                        "channel": notification_channel_name,
-                    }
-                ]
-            }
-        )
+        action = ActionSendNotification(channel=notification_channel_name)
         if notification_data is not None:
-            getattr(event_reactions, event_name)[
-                0
-            ].data = notification_data.dict()
+            action.data = notification_data
+
+        event_reactions = EventReactions()
+        setattr(event_reactions, event_name, [action])
 
         work_request: WorkRequest = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions

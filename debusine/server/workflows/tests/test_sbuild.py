@@ -35,6 +35,8 @@ from debusine.server.workflows.models import SbuildWorkflowData
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
+    ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
     BackendType,
     BaseDynamicTaskData,
     SbuildInput,
@@ -341,34 +343,28 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.UPLOAD
-                        },
-                        "collection": "internal@collections",
-                        "created_at": None,
-                        "name_template": f"build-{expected_arch}",
-                        "variables": {
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": ArtifactCategory.UPLOAD},
+                        collection="internal@collections",
+                        name_template=f"build-{expected_arch}",
+                        variables={
                             "binary_names": ["hello", "hello-dev"],
                             "source_package_name": "hello",
                             "architecture": expected_arch,
                         },
-                    },
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                        "artifact_filters": {
+                    ),
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={
                             "category": ArtifactCategory.PACKAGE_BUILD_LOG
                         },
-                        "collection": "internal@collections",
-                        "name_template": f"buildlog-{expected_arch}",
-                        "variables": {
+                        collection="internal@collections",
+                        name_template=f"buildlog-{expected_arch}",
+                        variables={
                             "source_package_name": "hello",
                             "source_package_version": "1.0",
                             "architecture": expected_arch,
                         },
-                        "created_at": None,
-                    },
+                    ),
                 ],
             )
             self.assertQuerySetEqual(child.dependencies.all(), [])
@@ -534,12 +530,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assert_work_request_event_reactions(
             child,
             on_creation=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                    "collection": build_logs.id,
-                    "category": BareDataCategory.PACKAGE_BUILD_LOG,
-                    "name_template": None,
-                    "data": {
+                ActionUpdateCollectionWithData(
+                    collection=build_logs.id,
+                    category=BareDataCategory.PACKAGE_BUILD_LOG,
+                    data={
                         "work_request_id": child.id,
                         "vendor": "debian",
                         "codename": "bookworm",
@@ -547,42 +541,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                    "created_at": None,
-                },
+                ),
             ],
             on_unblock=[],
             on_success=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": "build-amd64",
-                    "variables": {
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.UPLOAD},
+                    collection="internal@collections",
+                    name_template="build-amd64",
+                    variables={
                         "binary_names": ["hello", "hello-dev"],
                         "architecture": "amd64",
                         "source_package_name": "hello",
                     },
-                },
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "artifact_filters": {
+                ),
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                    "collection": "internal@collections",
-                    "name_template": "buildlog-amd64",
-                    "variables": {
+                    collection="internal@collections",
+                    name_template="buildlog-amd64",
+                    variables={
                         "source_package_name": "hello",
                         "source_package_version": "1.0",
                         "architecture": "amd64",
                     },
-                    "created_at": None,
-                },
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "collection": build_logs.id,
-                    "name_template": None,
-                    "variables": {
+                ),
+                ActionUpdateCollectionWithArtifacts(
+                    collection=build_logs.id,
+                    variables={
                         "work_request_id": child.id,
                         "vendor": "debian",
                         "codename": "bookworm",
@@ -590,11 +577,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                    "artifact_filters": {
+                    artifact_filters={
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                    "created_at": None,
-                },
+                ),
             ],
             on_failure=[],
         )
@@ -660,19 +646,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                "collection": "internal@collections",
-                "created_at": None,
-                "name_template": "build-amd64",
-                "variables": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.UPLOAD},
+                collection="internal@collections",
+                created_at=None,
+                name_template="build-amd64",
+                variables={
                     "binary_names": ["hello", "hello-dev"],
                     "architecture": "amd64",
                     "source_package_name": "hello",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
         self.assertIn(
             {
@@ -723,36 +708,34 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(child.task_type, TaskTypes.WORKER)
         self.assertEqual(child.task_name, "sbuild")
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                "collection": "internal@collections",
-                "created_at": None,
-                "name_template": "build-amd64",
-                "variables": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.UPLOAD},
+                collection="internal@collections",
+                created_at=None,
+                name_template="build-amd64",
+                variables={
                     "binary_names": ["hello-unsigned"],
                     "architecture": "amd64",
                     "source_package_name": "hello",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={
                     "category": ArtifactCategory.BINARY_PACKAGE,
                     "data__deb_fields__Package": "hello-unsigned",
                 },
-                "collection": "internal@collections",
-                "created_at": None,
-                "name_template": "signing-template-amd64-hello-unsigned",
-                "variables": {
+                collection="internal@collections",
+                created_at=None,
+                name_template="signing-template-amd64-hello-unsigned",
+                variables={
                     "architecture": "amd64",
                     "binary_package_name": "hello-unsigned",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
 
     def test_source_package_error_handling(self) -> None:
