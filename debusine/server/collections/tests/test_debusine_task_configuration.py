@@ -472,7 +472,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         apply_configuration(
             task_data, self.collection, TaskTypes.WORKER, "noop", None, None
         )
-        self.assertEqual(task_data, {})
+        self.assertEqual(task_data, {"task_configuration": self.collection.pk})
 
     def test_with_config(self) -> None:
         """Test with overrides to apply."""
@@ -493,7 +493,12 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         )
         self.assertEqual(
             task_data,
-            {"key": "value", "override": "overridden", "default": "added"},
+            {
+                "key": "value",
+                "override": "overridden",
+                "default": "added",
+                "task_configuration": self.collection.pk,
+            },
         )
 
     def test_defaults_with_none(self) -> None:
@@ -509,4 +514,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         apply_configuration(
             task_data, self.collection, TaskTypes.WORKER, "noop", None, None
         )
-        self.assertEqual(task_data, {"default": "added"})
+        self.assertEqual(
+            task_data,
+            {"default": "added", "task_configuration": self.collection.pk},
+        )

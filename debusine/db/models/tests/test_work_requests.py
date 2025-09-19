@@ -5470,7 +5470,6 @@ class ConfigureForWorkerTests(TestCase):
 
     scenario = scenarios.DefaultContext()
 
-    default_config_collection: ClassVar[Collection]
     config_collection: ClassVar[Collection]
     environment: ClassVar[Artifact]
     source: ClassVar[Artifact]
@@ -5517,13 +5516,15 @@ class ConfigureForWorkerTests(TestCase):
         self.work_request.save()
         self.work_request.configure_for_worker(self.worker)
         self.assertEqual(
-            self.work_request.configured_task_data, self.work_request.task_data
+            self.work_request.configured_task_data,
+            self.work_request.task_data
+            | {
+                "task_configuration": (
+                    self.scenario.default_task_configuration_collection.pk
+                )
+            },
         )
         assert self.work_request.dynamic_task_data is not None
-        self.assertEqual(
-            self.work_request.dynamic_task_data.get("task_configuration_id"),
-            self.scenario.default_task_configuration_collection.pk,
-        )
 
     def test_task_configuration_missing(self) -> None:
         """Test with task_configuration unset and the collection is missing."""
@@ -5577,7 +5578,10 @@ class ConfigureForWorkerTests(TestCase):
         }
         self.work_request.configure_for_worker(self.worker)
         self.assertEqual(self.work_request.task_data, task_data)
-        self.assertEqual(self.work_request.configured_task_data, task_data)
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            task_data | {"task_configuration": self.config_collection.pk},
+        )
         self.assertEqual(
             self.work_request.dynamic_task_data,
             {
@@ -5591,7 +5595,6 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": "any:amd64:amd64",
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1",
-                "task_configuration_id": self.config_collection.pk,
             },
         )
 
@@ -5620,7 +5623,11 @@ class ConfigureForWorkerTests(TestCase):
         # It is found in configured_task_data
         self.assertEqual(
             self.work_request.configured_task_data,
-            task_data | {"build_profiles": ["nodoc"]},
+            task_data
+            | {
+                "build_profiles": ["nodoc"],
+                "task_configuration": self.config_collection.pk,
+            },
         )
         # It also affects dynamic_task_data
         self.assertEqual(
@@ -5638,7 +5645,6 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": None,
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1",
-                "task_configuration_id": self.config_collection.pk,
             },
         )
 
@@ -5682,7 +5688,7 @@ class ConfigureForWorkerTests(TestCase):
                 "environment": self.environment.pk,
                 "host_architecture": "amd64",
                 "input": {"source_artifact": self.source.pk},
-                "task_configuration": "test@debusine:task-configuration",
+                "task_configuration": self.config_collection.pk,
             },
         )
         # It also affects dynamic_task_data
@@ -5701,7 +5707,6 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": None,
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1",
-                "task_configuration_id": self.config_collection.pk,
             },
         )
 

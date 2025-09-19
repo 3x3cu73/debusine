@@ -595,7 +595,8 @@ class BaseTaskData(BaseTaskDataModel):
         "default@debusine:task-configuration"
     )
 
-    #: debusine:task-configuration collection to use to configure the task
+    #: debusine:task-configuration collection to use to configure the task.
+    #: This is resolved to an ID when configuration is applied
     task_configuration: LookupSingle | None = DEFAULT_TASK_CONFIGURATION_LOOKUP
 
 

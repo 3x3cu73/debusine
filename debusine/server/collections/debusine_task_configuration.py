@@ -243,3 +243,6 @@ def apply_configuration(
 
     # Apply overrides
     task_data.update(override_values)
+
+    # Store the ID of the task configuration collection that was used
+    task_data["task_configuration"] = config_collection.id
