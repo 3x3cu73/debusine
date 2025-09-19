@@ -15,7 +15,6 @@ from unittest import mock
 
 from debusine.artifacts.models import (
     BareDataCategory,
-    CollectionCategory,
     DebusineTaskConfiguration,
     TaskTypes,
 )
@@ -46,11 +45,7 @@ class TaskConfigTestCase(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.collection = cls.scenario.workspace.get_collection(
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
-            user=cls.scenario.user,
-        )
+        cls.collection = cls.scenario.default_task_configuration_collection
         cls.manager = DebusineTaskConfigurationManager(
             collection=cls.collection
         )
