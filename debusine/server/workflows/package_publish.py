@@ -21,7 +21,14 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, Collection, Workspace
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    WellKnownWorkflowTemplate,
+    WorkRequest,
+    WorkflowTemplate,
+    Workspace,
+)
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
@@ -30,6 +37,7 @@ from debusine.server.tasks.models import (
 from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
+    UpdateSuitesData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple
@@ -44,6 +52,17 @@ class PackagePublishWorkflow(
     """Publish packages to a target suite."""
 
     TASK_NAME = "package_publish"
+
+    @property
+    def target_suite(self) -> Collection:
+        """Look up the target suite."""
+        return lookup_single(
+            lookup=self.data.target_suite,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
 
     def _split_component_and_section(
         self, component_and_section: str
@@ -309,13 +328,11 @@ class PackagePublishWorkflow(
 
     def populate(self) -> None:
         """Create work requests."""
-        target_suite = lookup_single(
-            lookup=self.data.target_suite,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.COLLECTION,
-        ).collection
+        assert self.dynamic_data is not None
+        subject = self.dynamic_data.subject
+        assert subject is not None
+
+        target_suite = self.target_suite
         target_workspace = target_suite.workspace
 
         copies: list[CopyCollectionItemsCopies] = []
@@ -337,16 +354,54 @@ class PackagePublishWorkflow(
         self._add_build_logs(copies, target_workspace)
         self._add_task_history(copies, target_workspace)
 
-        wr = self.work_request_ensure_child(
+        copy_collection_items = self.work_request_ensure_child(
             task_type=TaskTypes.SERVER,
             task_name="copycollectionitems",
             task_data=CopyCollectionItemsData(copies=copies),
+            # TODO: Include subject in workflow data.
             workflow_data=WorkRequestWorkflowData(
-                display_name="Copy collection items",
+                display_name="Copy packages into target suite",
                 step="copy-collection-items",
             ),
         )
-        self.requires_artifact(wr, copies[0].source_items)
+        self.requires_artifact(copy_collection_items, copies[0].source_items)
+
+        if self.data.update_indexes:
+            update_suites_callback = self.work_request_ensure_child(
+                task_type=TaskTypes.INTERNAL,
+                task_name="workflow",
+                # TODO: Include subject in workflow data.
+                workflow_data=WorkRequestWorkflowData(
+                    display_name="Start workflow to update repository indexes",
+                    step="trigger-update-suites",
+                ),
+            )
+            update_suites_callback.add_dependency(copy_collection_items)
+            self.orchestrate_child(update_suites_callback)
+
+    def callback_trigger_update_suites(self) -> None:
+        """
+        Update suites once the items have been copied.
+
+        We have to run this in the target workspace, which might not be the
+        same as this workflow's workspace.  That involves triggering a
+        separate workflow using a well-known template.
+        """
+        # TODO: At the moment, this only works for users who have the OWNER
+        # role on the target workspace.
+        # https://salsa.debian.org/freexian-team/debusine/-/issues/634 is
+        # needed to fix this.
+        template, _ = WorkflowTemplate.objects.get_or_create(
+            name=WellKnownWorkflowTemplate.UPDATE_SUITES,
+            task_name="update_suites",
+            workspace=self.target_suite.workspace,
+        )
+        WorkRequest.objects.create_workflow(
+            template=template,
+            data=UpdateSuitesData(only_suites=[self.target_suite.name]).dict(
+                exclude_unset=True
+            ),
+        )
 
     def build_dynamic_data(
         self,

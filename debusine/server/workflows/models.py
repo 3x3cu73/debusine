@@ -567,6 +567,7 @@ class PackagePublishWorkflowData(BaseWorkflowData):
     unembargo: bool = False
     replace: bool = False
     suite_variables: dict[str, Any] = {}
+    update_indexes: bool = True
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -618,3 +619,4 @@ class UpdateSuitesData(BaseWorkflowData):
     """``update_suites`` workflow data."""
 
     force_basic_indexes: bool = False
+    only_suites: list[str] | None = None

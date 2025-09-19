@@ -1484,7 +1484,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 )
         self.assertQuerySetEqual(
             package_publish.children.order_by("id").values_list(
-                "task_type", "task_name", "task_data", "status"
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
             [
                 (
@@ -1492,7 +1497,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                     "copycollectionitems",
                     {"copies": expected_copies},
                     WorkRequest.Statuses.PENDING,
-                )
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
             ],
         )
 
@@ -1615,7 +1630,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 )
         self.assertQuerySetEqual(
             package_publish_source.children.order_by("id").values_list(
-                "task_type", "task_name", "task_data", "status"
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
             [
                 (
@@ -1623,7 +1643,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                     "copycollectionitems",
                     {"copies": expected_copies},
                     WorkRequest.Statuses.PENDING,
-                )
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
             ],
         )
 
@@ -1757,7 +1787,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         ]
         self.assertQuerySetEqual(
             package_publish_signed_amd64.children.order_by("id").values_list(
-                "task_type", "task_name", "task_data", "status"
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
             [
                 (
@@ -1765,7 +1800,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                     "copycollectionitems",
                     {"copies": expected_signed_copies},
                     WorkRequest.Statuses.PENDING,
-                )
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
             ],
         )
 

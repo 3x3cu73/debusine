@@ -435,21 +435,16 @@ class IntegrationWorkflowDebianPipelineTests(
         )["workflow_id"]
         assert Client.wait_for_work_request_completed(workflow_id, "success")
 
-        update_suites_template_name = "test-publish-update-suites"
-        workflow_template_result = Client.execute_command(
-            "create-workflow-template",
-            update_suites_template_name,
-            "update_suites",
-            stdin=yaml.safe_dump({}),
+        work_requests = Client.execute_command("list-work-requests")
+        update_suites_id = next(
+            wr
+            for wr in work_requests["results"]
+            if wr["task_type"] == "Workflow"
+            and wr["task_name"] == "update_suites"
+        )["id"]
+        assert Client.wait_for_work_request_completed(
+            update_suites_id, "success"
         )
-        assert workflow_template_result.returncode == 0
-
-        workflow_id = Client.execute_command(
-            "create-workflow",
-            update_suites_template_name,
-            stdin=yaml.safe_dump({}),
-        )["workflow_id"]
-        assert Client.wait_for_work_request_completed(workflow_id, "success")
 
         archive_url = f"http://deb.{socket.getfqdn()}/debusine/System"
         with (

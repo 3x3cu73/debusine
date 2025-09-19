@@ -81,6 +81,8 @@ Workflow definition
   * ``suite_variables`` (dictionary, optional): pass these variables when
     adding items to the target suite collection; see
     :collection:`debian:suite` for the available variable names
+  * ``update_indexes`` (boolean, defaults to True): if True, update indexes
+    in the target suite after copying items
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -158,3 +160,8 @@ then the workflow also adds an entry to ``copies`` as follows:
 * ``target_collection``: target task history collection
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
+
+If ``update_indexes`` is True, then once the :task:`CopyCollectionItems`
+task has completed, the workflow triggers an :workflow:`update_suites`
+workflow in the target workspace, with ``only_suites`` set to a list
+containing the name of the target suite.

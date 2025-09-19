@@ -9,6 +9,9 @@ will just involve generating basic indexes for each of the suites in those
 archives that have been changed, but later it may also generate
 supplementary files such as ``Contents-*``.
 
+This workflow has the :ref:`well-known <workflow-well-known>` template name
+"update-suites".
+
 The workflow operates on the workspace in which it was created.  It does
 nothing if that workspace does not have a (singleton)
 :collection:`debian:archive` collection.
@@ -25,6 +28,8 @@ Only owners of the corresponding workspace may run this workflow.
     regenerate basic indexes (``Packages``, ``Sources``, ``Release``, and
     their variants) even if the state of the archive does not seem to have
     changed since they were last generated
+  * ``only_suites`` (list of strings, optional): if set, limit updates to
+    suites with these names
 
 Key generation stage
 --------------------
