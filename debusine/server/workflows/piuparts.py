@@ -13,7 +13,7 @@ from typing import Any
 
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
 from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import workflow_utils
@@ -25,7 +25,7 @@ from debusine.server.workflows.regression_tracking import (
     RegressionTrackingWorkflow,
 )
 from debusine.tasks.models import (
-    ActionUpdateCollectionWithData,
+    ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
     PiupartsData,
@@ -147,6 +147,8 @@ class PiupartsWorkflow(
         # dependencies. Binary promises must include an architecture field
         # in their data.
         self.requires_artifact(wr, arch_subset_binary_artifacts)
+        promise_name = f"{self.data.prefix}piuparts-{architecture}"
+        self.provides_artifact(wr, ArtifactCategory.PIUPARTS, promise_name)
 
         if self.data.update_qa_results:
             # Checked by a model validator.
@@ -160,10 +162,9 @@ class PiupartsWorkflow(
             )
 
             # Record results in the reference collection.
-            action = ActionUpdateCollectionWithData(
+            action = ActionUpdateCollectionWithArtifacts(
                 collection=self.data.reference_qa_results,
-                category=BareDataCategory.QA_RESULT,
-                data={
+                variables={
                     "package": source_data.name,
                     "version": source_data.version,
                     "architecture": architecture,
@@ -172,6 +173,7 @@ class PiupartsWorkflow(
                     ),
                     "work_request_id": wr.id,
                 },
+                artifact_filters={"category": ArtifactCategory.PIUPARTS},
             )
             wr.add_event_reaction("on_success", action)
             wr.add_event_reaction("on_failure", action)

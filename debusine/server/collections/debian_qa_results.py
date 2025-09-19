@@ -43,6 +43,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
             ArtifactCategory.AUTOPKGTEST,
             ArtifactCategory.BLHC,
             ArtifactCategory.LINTIAN,
+            ArtifactCategory.PIUPARTS,
         }
     )
 
