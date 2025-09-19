@@ -1625,7 +1625,7 @@ class WorkspaceTests(TestCase):
         """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = datetime.timedelta(days=3)
         self.a.save()
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS, workspace=self.a
         )
         wr.completed_at = self.a.created_at + datetime.timedelta(days=42)
@@ -1933,7 +1933,7 @@ class WorkspaceDeleteTests(TestCase):
             workflow = self.playground.create_workflow(
                 task_name=template, workspace=workspace
             )
-            wr = workflow.create_child(
+            wr = workflow.create_child_worker(
                 "noop", status=WorkRequest.Statuses.PENDING
             )
             wr.assign_worker(self.playground.create_worker())
@@ -1973,7 +1973,9 @@ class WorkspaceDeleteTests(TestCase):
         workflow = self.playground.create_workflow(
             task_name="noop", workspace=experiment_workspace
         )
-        wr = workflow.create_child("noop", status=WorkRequest.Statuses.PENDING)
+        wr = workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.PENDING
+        )
         wr.add_event_reaction(
             "on_success",
             ActionUpdateCollectionWithArtifacts(

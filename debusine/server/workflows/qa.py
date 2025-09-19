@@ -9,7 +9,6 @@
 
 """qa workflow."""
 
-from debusine.artifacts.models import TaskTypes
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -190,9 +189,8 @@ class QAWorkflow(
         arch_all_host_architecture: str,
     ) -> None:
         """Create work request for autopkgtest workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="autopkgtest",
-            task_type=TaskTypes.WORKFLOW,
             task_data=AutopkgtestWorkflowData(
                 prefix=prefix,
                 source_artifact=source_artifact,
@@ -234,9 +232,8 @@ class QAWorkflow(
         arch_all_host_architecture: str,
     ) -> None:
         """Create work request for reverse_dependencies_autopkgtest workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="reverse_dependencies_autopkgtest",
-            task_type=TaskTypes.WORKFLOW,
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
                 prefix=prefix,
                 source_artifact=source_artifact,
@@ -279,9 +276,8 @@ class QAWorkflow(
         fail_on_severity: LintianFailOnSeverity,
     ) -> None:
         """Create work request for lintian workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="lintian",
-            task_type=TaskTypes.WORKFLOW,
             task_data=LintianWorkflowData(
                 prefix=prefix,
                 source_artifact=source_artifact,
@@ -339,9 +335,8 @@ class QAWorkflow(
         )
         if environment is not None:
             data.environment = environment
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="piuparts",
-            task_type=TaskTypes.WORKFLOW,
             task_data=data,
             workflow_data=WorkRequestWorkflowData(
                 display_name="piuparts",
@@ -370,9 +365,8 @@ class QAWorkflow(
             codename=codename,
         )
 
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="debdiff",
-            task_type=TaskTypes.WORKFLOW,
             task_data=data,
             workflow_data=WorkRequestWorkflowData(
                 display_name="DebDiff",
@@ -399,9 +393,8 @@ class QAWorkflow(
         codename: str,
         arch_all_host_architecture: str,
     ) -> None:
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="blhc",
-            task_type=TaskTypes.WORKFLOW,
             task_data=BlhcWorkflowData(
                 prefix=prefix,
                 package_build_logs=package_build_logs,

@@ -29,6 +29,7 @@ from debusine.artifacts.models import TaskTypes
 from debusine.db.models import SYSTEM_USER_NAME, User, WorkRequest
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.management_utils import get_workspace
+from debusine.tasks.models import EventReactions
 
 
 class Command(DebusineBaseCommand):
@@ -84,15 +85,29 @@ class Command(DebusineBaseCommand):
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the work request."""
         task_type = TaskTypes[options["task_type"].upper()]
+        assert task_type in (
+            TaskTypes.WORKER,
+            TaskTypes.SERVER,
+            TaskTypes.SIGNING,
+        )
+
         task_name = options["task_name"]
         created_by_name = options["created_by"]
         data = self.parse_yaml_data(options["data"].read()) or {}
         if options["event_reactions"] is not None:
-            event_reactions = (
-                self.parse_yaml_data(options["event_reactions"].read()) or {}
+            if task_type in (TaskTypes.SERVER, TaskTypes.SIGNING):
+                raise CommandError(
+                    "Event reactions are not supported"
+                    f" for {task_type.name} tasks"
+                )
+            event_reactions = EventReactions(
+                **(
+                    self.parse_yaml_data(options["event_reactions"].read())
+                    or {}
+                )
             )
         else:
-            event_reactions = {}
+            event_reactions = EventReactions()
 
         try:
             created_by = get_user_model().objects.get(username=created_by_name)
@@ -105,14 +120,34 @@ class Command(DebusineBaseCommand):
 
         with transaction.atomic():
             try:
-                work_request = WorkRequest.objects.create(
-                    workspace=workspace,
-                    created_by=created_by,
-                    task_type=task_type,
-                    task_name=task_name,
-                    task_data=data,
-                    event_reactions_json=event_reactions,
-                )
+                match task_type:
+                    case TaskTypes.WORKER:
+                        work_request = WorkRequest.objects.create_worker(
+                            workspace=workspace,
+                            created_by=created_by,
+                            task_name=task_name,
+                            task_data=data,
+                            event_reactions=event_reactions,
+                        )
+                    case TaskTypes.SERVER:
+                        work_request = WorkRequest.objects.create_server(
+                            workspace=workspace,
+                            created_by=created_by,
+                            task_name=task_name,
+                            task_data=data,
+                        )
+                    case TaskTypes.SIGNING:
+                        work_request = WorkRequest.objects.create_signing(
+                            workspace=workspace,
+                            created_by=created_by,
+                            task_name=task_name,
+                            task_data=data,
+                        )
+                    case _:  # pragma: no cover
+                        # This should already be caught by the assertion at the
+                        # top of the method, but mypy doesn't seem to
+                        # understand it
+                        assert False  # pragma: no cover
                 work_request.full_clean()
             except Exception as e:
                 raise CommandError(

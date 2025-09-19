@@ -58,7 +58,7 @@ class RegressionTrackingWorkflowTests(TestCase):
                 if ref_status is None:
                     reference = None
                 else:
-                    reference = self.playground.create_work_request()
+                    reference = self.playground.create_worker_task()
                     reference.status = ref_status
                     if ref_result is not None:
                         reference.result = ref_result
@@ -66,7 +66,7 @@ class RegressionTrackingWorkflowTests(TestCase):
                 if new_status is None:
                     new = None
                 else:
-                    new = self.playground.create_work_request()
+                    new = self.playground.create_worker_task()
                     new.status = new_status
                     if new_result is not None:
                         new.result = new_result

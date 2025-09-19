@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, WorkRequest, default_workspace
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -117,7 +118,7 @@ class WorkflowTests(TestCase):
 
         workflow_root = self.playground.create_workflow()
 
-        child = workflow_root.create_child("noop")
+        child = workflow_root.create_child_worker("noop")
 
         workflow = ExampleWorkflow(child)
 
@@ -198,7 +199,7 @@ class WorkflowTests(TestCase):
 
         workflow_root = self.playground.create_workflow()
 
-        child = workflow_root.create_child("noop")
+        child = workflow_root.create_child_worker("noop")
 
         workflow = ExampleWorkflow(child)
 
@@ -224,7 +225,7 @@ class WorkflowTests(TestCase):
 
         workflow_root = self.playground.create_workflow()
 
-        child = workflow_root.create_child("noop")
+        child = workflow_root.create_child_worker("noop")
 
         workflow = ExampleWorkflow(child)
 
@@ -251,13 +252,13 @@ class WorkflowTests(TestCase):
         workflow_root = self.playground.create_workflow()
 
         # Provides the relevant artifact
-        child_provides_1 = workflow_root.create_child("noop")
+        child_provides_1 = workflow_root.create_child_worker("noop")
 
         # Provides a non-relevant artifact (for the Lookup query of
         # the requires_artifact()
-        child_provides_2 = workflow_root.create_child("noop")
+        child_provides_2 = workflow_root.create_child_worker("noop")
 
-        child_requires = workflow_root.create_child("noop")
+        child_requires = workflow_root.create_child_worker("noop")
 
         workflow = ExampleWorkflow(child_provides_1)
 
@@ -304,11 +305,11 @@ class WorkflowTests(TestCase):
         assert workflow_root.internal_collection is not None
 
         # Providers that will match
-        child_provides_1 = workflow_root.create_child("noop")
-        child_provides_2 = workflow_root.create_child("noop")
+        child_provides_1 = workflow_root.create_child_worker("noop")
+        child_provides_2 = workflow_root.create_child_worker("noop")
 
         # Requirer
-        child_requires = workflow_root.create_child("noop")
+        child_requires = workflow_root.create_child_worker("noop")
 
         workflow = ExampleWorkflow(child_provides_1)
 
@@ -378,35 +379,61 @@ class WorkflowTests(TestCase):
 
         self.assertEqual(w.work_request.children.count(), 0)
 
-        wr_created = w.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
-            task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test"),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
+        workflow_data = WorkRequestWorkflowData(
+            display_name="Example step",
+            step="example",
         )
 
-        # One work_request got created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        # Try creating a new one (same task_name, task_data, workflow_data...)
-        wr_returned = w.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
-            task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test"),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
+        for method, kwargs in (
+            ("worker", {"task_name": "noop", "workflow_data": workflow_data}),
+            (
+                "server",
+                {"task_name": "servernoop", "workflow_data": workflow_data},
             ),
-        )
+            (
+                "internal",
+                {"task_name": "workflow", "workflow_data": workflow_data},
+            ),
+            (
+                "signing",
+                {
+                    "task_name": "debsign",
+                    "task_data": DebsignData(unsigned=10, key="test"),
+                    "workflow_data": workflow_data,
+                },
+            ),
+            (
+                "wait",
+                {
+                    "task_name": "externaldebsign",
+                    "task_data": ExternalDebsignData(unsigned="test"),
+                    "workflow_data": WorkRequestWorkflowData(
+                        display_name="Example step",
+                        step="example",
+                        needs_input=False,
+                    ),
+                },
+            ),
+        ):
+            with self.subTest(method=method, kwargs=kwargs):
+                w.work_request.children.all().delete()
+                factory_method = getattr(
+                    w, f"work_request_ensure_child_{method}"
+                )
+                wr_created = factory_method(**kwargs)
 
-        # No new work request created
-        self.assertEqual(w.work_request.children.count(), 1)
+                # One work_request got created
+                self.assertEqual(w.work_request.children.count(), 1)
 
-        # Returned the same as had been created
-        self.assertEqual(wr_created, wr_returned)
+                # Try creating a new one (same task_name, task_data,
+                # workflow_data...)
+                wr_returned = factory_method(**kwargs)
+
+                # No new work request created
+                self.assertEqual(w.work_request.children.count(), 1)
+
+                # Returned the same as had been created
+                self.assertEqual(wr_created, wr_returned)
 
     @preserve_task_registry()
     def test_get_label(self) -> None:

@@ -88,7 +88,7 @@ class PiupartsWorkflowTests(TestCase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int(timezone.now().timestamp()),
-                "work_request_id": self.playground.create_work_request(
+                "work_request_id": self.playground.create_worker_task(
                     task_name="piuparts", result=WorkRequest.Results.SUCCESS
                 ).id,
             },
@@ -731,8 +731,7 @@ class PiupartsWorkflowTests(TestCase):
 
                 def populate(self) -> None:
                     """Populate the pipeline."""
-                    sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    sbuild = self.work_request.create_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -742,7 +741,7 @@ class PiupartsWorkflowTests(TestCase):
                             architectures=["amd64"],
                         ),
                     )
-                    sbuild = sbuild.create_child(
+                    sbuild = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -776,8 +775,7 @@ class PiupartsWorkflowTests(TestCase):
                         },
                     )
 
-                    self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    self.work_request.create_child_workflow(
                         task_name="piuparts",
                         task_data=PiupartsWorkflowData(
                             source_artifact=source_artifact.id,

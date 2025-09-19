@@ -172,7 +172,7 @@ class UpdateEnvironmentsWorkflow(
         step = f"{task_name}-{codename}-{architecture}"
         display_name = f"{display_name_prefix} for {codename}/{architecture}"
 
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name=task_name,
             task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(

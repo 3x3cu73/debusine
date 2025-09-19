@@ -11,7 +11,7 @@
 
 from functools import cached_property
 
-from debusine.artifacts.models import ArtifactCategory, TaskTypes
+from debusine.artifacts.models import ArtifactCategory
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
@@ -186,7 +186,7 @@ class MakeSignedSourceWorkflow(
         :returns: A tuple of the ExtractForSigning work request and a lookup
           of the extracted artifacts in the collection.
         """
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="extractforsigning",
             task_data=ExtractForSigningData(
                 environment=environment,
@@ -248,8 +248,7 @@ class MakeSignedSourceWorkflow(
         :returns: A tuple of the Sign work request and a lookup of the
           signed artifacts in the collection.
         """
-        wr = self.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
+        wr = self.work_request_ensure_child_signing(
             task_name="sign",
             task_data=SignData(purpose=purpose, unsigned=unsigned, key=key),
             workflow_data=WorkRequestWorkflowData(
@@ -304,7 +303,7 @@ class MakeSignedSourceWorkflow(
 
         :returns: Lookup of the assembled signed artifact
         """
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="assemblesignedsource",
             task_data=AssembleSignedSourceData(
                 environment=environment, template=template, signed=signed
@@ -334,8 +333,7 @@ class MakeSignedSourceWorkflow(
         template_name: str,
     ) -> None:
         """Populate SbuildWorkflow."""
-        wr = self.work_request_ensure_child(
-            task_type=TaskTypes.WORKFLOW,
+        wr = self.work_request_ensure_child_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
                 prefix=f"signed-source-{architecture}-{template_name}|",

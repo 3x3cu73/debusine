@@ -25,7 +25,7 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_no_work_request(self) -> None:
         """The Celery task fails if the work request does not exist."""
-        work_request_id = self.playground.create_work_request().id + 1
+        work_request_id = self.playground.create_worker_task().id + 1
 
         with self.assertLogsContains(
             f"Work request {work_request_id} does not exist",
@@ -170,7 +170,7 @@ class RunWorkflowTaskTests(TestCase):
         wr.mark_running()
 
         def populate() -> None:
-            wr.create_child("noop")
+            wr.create_child_worker("noop")
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.populate",

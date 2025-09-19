@@ -709,7 +709,7 @@ class TestCaseTests(TestCase):
             name="workspace", scope=scope
         )
         user = self.playground.get_default_user()
-        work_request = self.playground.create_work_request(workspace=workspace)
+        work_request = self.playground.create_worker_task(workspace=workspace)
         self.assertPermissionWhenRole(
             scope.can_create_workspace, user, roles="owner"
         )

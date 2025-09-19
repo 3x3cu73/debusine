@@ -218,7 +218,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
             environment=environment_item.artifact.id,
         )
 
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             worker=self.worker,
             task_name="sbuild",
             task_data=task_data,
@@ -440,7 +440,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             environment=environment_item.artifact.id,
         )
 
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             worker=cls.worker,
             task_name='sbuild',
             task_data=task_data,
@@ -556,7 +556,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             environment=environment_item.artifact.id,
         )
 
-        another_work_request = self.playground.create_work_request(
+        another_work_request = self.playground.create_worker_task(
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,

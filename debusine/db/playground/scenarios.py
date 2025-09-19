@@ -326,7 +326,7 @@ class UIPlayground(DefaultContext):
         self.add_results_to_suite(wr)
 
         # Create a variety of work requests
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.SUCCESS,
             task_name="noop",
@@ -334,22 +334,22 @@ class UIPlayground(DefaultContext):
         wr.task_data = {"result": False}
         wr.configured_task_data = {"result": True}
         wr.save()
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.FAILURE,
             task_name="noop",
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.ERROR,
             task_name="noop",
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.ABORTED,
             task_name="noop",
         )
 
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
         wr.assign_worker(self.worker_in_pool_busy)
         wr.mark_running()
 

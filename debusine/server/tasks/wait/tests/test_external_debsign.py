@@ -59,7 +59,7 @@ class ExternalDebsignTaskTests(TestCase):
         task = ExternalDebsign(
             task_data={"unsigned": 1}, dynamic_task_data={"unsigned_id": 1}
         )
-        task.set_work_request(self.playground.create_work_request())
+        task.set_work_request(self.playground.create_worker_task())
         self.assertTrue(task.execute())
 
     def test_label(self) -> None:

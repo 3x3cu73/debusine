@@ -630,11 +630,12 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
     }
 
     def test_get_context_data_no_artifacts(self) -> None:
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff",
             task_data=self.SAMPLE_TASK_DATA,
-            dynamic_task_data={"environment_id": 1},
         )
+        work_request.dynamic_task_data = {"environment_id": 1}
+        work_request.save()
         plugin = DebDiffViewWorkRequestPlugin(work_request)
 
         self.assertEqual(
@@ -649,7 +650,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         )
 
     def test_get_context_data(self) -> None:
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
         )
         work_request.dynamic_task_data = {
@@ -712,7 +713,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
 
     def test_get_context_data_description_data_empty(self) -> None:
         """'description_data' is {}: 'dynamic_data' is None."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
         )
         self.assertIsNone(work_request.dynamic_task_data)

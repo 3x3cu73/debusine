@@ -94,9 +94,14 @@ the most important parameters to the workflow for display in the web UI.
 The ``populate`` method does the bulk of the orchestrator's work.  Usually,
 it looks up any artifacts or collections needed from ``self.data``, decides
 which child work requests it needs to create, and calls
-:py:meth:`self.work_request_ensure_child
-<debusine.server.workflows.base.Workflow.work_request_ensure_child>` to
-create them.  It may also call :py:meth:`self.provides_artifact
+``self.work_request_ensure_child_*`` methods (
+:py:meth:`self.work_request_ensure_child_worker <debusine.server.workflows.base.Workflow.work_request_ensure_child_worker>`
+:py:meth:`self.work_request_ensure_child_server <debusine.server.workflows.base.Workflow.work_request_ensure_child_server>`
+:py:meth:`self.work_request_ensure_child_internal <debusine.server.workflows.base.Workflow.work_request_ensure_child_internal>`
+:py:meth:`self.work_request_ensure_child_workflow <debusine.server.workflows.base.Workflow.work_request_ensure_child_workflow>`
+:py:meth:`self.work_request_ensure_child_signing <debusine.server.workflows.base.Workflow.work_request_ensure_child_signing>`
+:py:meth:`self.work_request_ensure_child_wait <debusine.server.workflows.base.Workflow.work_request_ensure_child_wait>`
+) to create them.  It may also call :py:meth:`self.provides_artifact
 <debusine.server.workflows.base.Workflow.provides_artifact>` and/or
 :py:meth:`self.requires_artifact
 <debusine.server.workflows.base.Workflow.requires_artifact>` to indicate
@@ -111,7 +116,7 @@ this:
 .. code-block:: python
 
     def populate(self) -> None:
-        wr = self.work_request_ensure_child(...)
+        wr = self.work_request_ensure_child_workflow(...)
         self.orchestrate_child(wr)
 
 In some exceptional cases the sub-workflow's orchestrator may not be able to
@@ -122,7 +127,7 @@ sort of structure:
 .. code-block:: python
 
     def populate(self) -> None:
-        wr = self.work_request_ensure_child(task_type=TaskTypes.WORKFLOW, ...)
+        wr = self.work_request_ensure_child_workflow(...)
         self.requires_artifact(wr, ...)
         self.orchestrate_child(wr)
 

@@ -30,7 +30,6 @@ from debusine.artifacts.models import (
     ArtifactData,
     DebianSourcePackage,
     DebianUpload,
-    TaskTypes,
 )
 from debusine.db.models import (
     Artifact,
@@ -266,7 +265,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self, workspace: Workspace | None = None
     ) -> WorkRequest:
         """Create a work request for testing."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
@@ -1269,7 +1268,7 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop", workspace=cls.scenario.workspace
         )
 
@@ -1383,7 +1382,7 @@ class WorkRequestRetryViewTests(TestCase):
             users=[self.scenario.user],
         )
 
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace,
             task_name="noop",
             status=WorkRequest.Statuses.ABORTED,
@@ -1450,7 +1449,7 @@ class WorkRequestAbortViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop", workspace=cls.scenario.workspace
         )
 
@@ -1540,7 +1539,7 @@ class WorkRequestAbortViewTests(WorkRequestTestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace, task_name="noop"
         )
 
@@ -1734,7 +1733,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.BLOCKED,
             unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
@@ -1987,9 +1986,8 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             create_files=True,
             skip_add_files_in_store=True,
         )
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_wait_task(
             mark_running=True,
-            task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             task_data=ExternalDebsignData(
                 unsigned=f"{cls.unsigned.id}@artifacts"
@@ -2140,9 +2138,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_get_wrong_work_request(self) -> None:
         """A `GET` request requires the right kind of work request."""
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WORKER, task_name="noop"
-        )
+        work_request = self.playground.create_worker_task(task_name="noop")
 
         response = self.get(work_request_id=work_request.id)
 
@@ -2199,8 +2195,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         token = self.playground.create_user_token(user=user)
 
         response = self.get(token=token)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertAPIResponseOk(response)
         self.check_response_for_work_request(
             response,
             self.work_request,
@@ -2303,9 +2298,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_wrong_work_request(self) -> None:
         """A `POST` request requires the right kind of work request."""
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WORKER, task_name="noop"
-        )
+        work_request = self.playground.create_worker_task(task_name="noop")
         artifact = self.create_signed_artifact()
 
         response = self.post(
@@ -2390,7 +2383,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     def test_post_signed_artifact_already_created_by_work_request(self) -> None:
         """The signed artifact must not have been created by a work request."""
         signed = self.create_signed_artifact()
-        signed.created_by_work_request = self.playground.create_work_request()
+        signed.created_by_work_request = self.playground.create_worker_task()
         signed.save()
 
         response = self.post(signed=signed)

@@ -12,7 +12,6 @@
 import logging
 from unittest import mock
 
-from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import (
     WorkflowRunError,
@@ -155,9 +154,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow is skipped."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.INTERNAL, task_name="workflow"
-        )
+        wr = self.playground.create_internal_task(task_name="workflow")
         expected_message = "Workflow callback is not contained in a workflow"
 
         with (
@@ -285,7 +282,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr.mark_running()
 
         def populate() -> None:
-            wr.create_child("noop")
+            wr.create_child_worker("noop")
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.populate",
@@ -331,7 +328,7 @@ class OrchestrateWorkflowTests(TestCase):
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:
-                self.work_request.create_child("noop")
+                self.work_request.create_child_worker("noop")
 
         wr = self.playground.create_workflow(task_name="example")
         wr.mark_running()
@@ -475,7 +472,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr.mark_running()
 
         def populate() -> None:
-            children = [wr.create_child("noop") for _ in range(2)]
+            children = [wr.create_child_worker("noop") for _ in range(2)]
             children[1].add_dependency(children[0])
 
         with mock.patch(
@@ -495,7 +492,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_wrong_task_type(self) -> None:
         """Attempts to orchestrate non-workflows are logged."""
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         expected_message = "Does not have a workflow orchestrator"
 
         with (

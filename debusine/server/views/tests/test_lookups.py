@@ -40,7 +40,7 @@ class LookupSingleViewTests(TestCase):
         cls.worker = Worker.objects.create_with_fqdn(
             "worker-test", token=cls.playground.create_bare_token()
         )
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             worker=cls.worker,
             task_name="noop",
             workspace=cls.workspace,
@@ -95,7 +95,7 @@ class LookupSingleViewTests(TestCase):
         another_worker = Worker.objects.create_with_fqdn(
             "another-worker-test", token=self.playground.create_bare_token()
         )
-        another_work_request = self.playground.create_work_request(
+        another_work_request = self.playground.create_worker_task(
             worker=another_worker, task_name="noop"
         )
 
@@ -286,7 +286,7 @@ class LookupMultipleViewTests(TestCase):
         cls.worker = Worker.objects.create_with_fqdn(
             "worker-test", token=cls.playground.create_bare_token()
         )
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             worker=cls.worker, task_name="noop", workspace=cls.workspace
         )
 
@@ -339,7 +339,7 @@ class LookupMultipleViewTests(TestCase):
         another_worker = Worker.objects.create_with_fqdn(
             "another-worker-test", token=self.playground.create_bare_token()
         )
-        another_work_request = self.playground.create_work_request(
+        another_work_request = self.playground.create_worker_task(
             worker=another_worker, task_name="noop"
         )
 

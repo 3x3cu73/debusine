@@ -68,7 +68,7 @@ class AutopkgtestViewTests(TestCase):
                 [context_artifact.id for context_artifact in context_artifacts]
             )
 
-        return self.playground.create_work_request(
+        return self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS,
             task_data=AutopkgtestData(
                 host_architecture="amd64",

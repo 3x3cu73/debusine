@@ -149,7 +149,7 @@ class PiupartsWorkflow(
                 # task failures never cause the parent workflow or dependent
                 # tasks to fail.
                 workflow_data_kwargs["allow_failure"] = True
-            wr = self.work_request_ensure_child(
+            wr = self.work_request_ensure_child_worker(
                 task_name="piuparts",
                 task_data=PiupartsData(
                     backend=backend,

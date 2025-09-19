@@ -456,7 +456,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user = User.objects.create_user(
             username="custom", email="custom@example.org"
         )
-        work_request = playground.create_work_request(created_by=user)
+        work_request = playground.create_worker_task(created_by=user)
         buildlog = playground.create_build_log_artifact(
             source="test",
             version="2.0",
@@ -487,7 +487,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user = User.objects.create_user(
             username="custom", email="custom@example.org"
         )
-        work_request = playground.create_work_request()
+        work_request = playground.create_worker_task()
         buildlog = playground.create_build_log_artifact(
             work_request=work_request,
             created_by=user,
@@ -1151,7 +1151,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_work_request(self) -> None:
         """Test create_work_request return a saved work request."""
         playground = Playground()
-        work_request = playground.create_work_request()
+        work_request = playground.create_worker_task()
         work_request.refresh_from_db()
         self.assertIsInstance(work_request, WorkRequest)
         self.assertEqual(
@@ -1162,14 +1162,14 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         """Test create_work_request use created_by Token."""
         playground = Playground()
         user = playground.create_user("testuser")
-        work_request = playground.create_work_request(created_by=user)
+        work_request = playground.create_worker_task(created_by=user)
         work_request.refresh_from_db()
         self.assertEqual(work_request.created_by, user)
 
     def test_create_work_request_expired(self) -> None:
         """Test create_work_request expired=True."""
         playground = Playground()
-        work_request = playground.create_work_request(expired=True)
+        work_request = playground.create_worker_task(expired=True)
 
         self.assertIsNotNone(work_request.expire_at)
         assert work_request.expire_at is not None

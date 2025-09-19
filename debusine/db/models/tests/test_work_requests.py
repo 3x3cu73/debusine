@@ -198,7 +198,7 @@ class WorkRequestRolesTests(RolesTestCase[WorkRequestRoles]):
 
     def test_q_non_authenticated(self) -> None:
         """Test generating Q objects with anonymous users."""
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         for role, expected in (
             (WorkRequestRoles.OWNER, False),
             (WorkRequestRoles.CREATOR, False),
@@ -482,15 +482,10 @@ class WorkRequestManagerTests(TestCase):
         """Synchronization points are created correctly."""
         user = self.playground.get_default_user()
 
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-            task_data={},
-            priority_base=5,
-            priority_adjustment=1,
-        )
+        parent = self.playground.create_workflow("noop")
+        parent.priority_base = 5
+        parent.priority_adjustment = 1
+        parent.save()
 
         wr = WorkRequest.objects.create_synchronization_point(
             parent=parent, step="test"
@@ -517,15 +512,9 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test", public=True)
 
-        parent = WorkRequest.objects.create(
-            workspace=workspace,
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-            task_data={},
-        )
+        parent = self.playground.create_workflow("noop", workspace=workspace)
         wr = WorkRequest.objects.create_synchronization_point(
             parent=parent,
             step="test",
@@ -555,13 +544,7 @@ class WorkRequestManagerTests(TestCase):
         """Workflow callbacks are created correctly."""
         user = self.playground.get_default_user()
 
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-            task_data={},
-        )
+        parent = self.playground.create_workflow("noop")
 
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -588,17 +571,12 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test", public=True)
 
-        parent = WorkRequest.objects.create(
-            workspace=workspace,
-            created_by=user,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-            task_data={},
-            priority_base=20,
-            priority_adjustment=10,
-        )
+        parent = self.playground.create_workflow("noop", workspace=workspace)
+        parent.priority_base = 20
+        parent.priority_adjustment = 10
+        parent.save()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent,
             status=WorkRequest.Statuses.PENDING,
@@ -627,15 +605,15 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending(self) -> None:
         """WorkRequestManager.pending() returns pending WorkRequests."""
-        work_request_1 = self.playground.create_work_request(
+        work_request_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING
         )
 
-        work_request_2 = self.playground.create_work_request(
+        work_request_2 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING
         )
 
-        self.playground.create_work_request(status=WorkRequest.Statuses.ABORTED)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
@@ -664,7 +642,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_filter_by_worker(self) -> None:
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -672,7 +650,7 @@ class WorkRequestManagerTests(TestCase):
             "computer.lan", token=Token.objects.create()
         )
 
-        work_request_2 = self.playground.create_work_request(
+        work_request_2 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
@@ -698,7 +676,7 @@ class WorkRequestManagerTests(TestCase):
         It excludes work requests that are assigned to a worker.
         """
         # Pending, not assigned to a worker WorkRequest
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -728,19 +706,19 @@ class WorkRequestManagerTests(TestCase):
 
     def test_running(self) -> None:
         """WorkRequestManager.running() returns running WorkRequests."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING
         )
-        self.playground.create_work_request(status=WorkRequest.Statuses.ABORTED)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerySetEqual(WorkRequest.objects.running(), [work_request])
 
     def test_completed(self) -> None:
         """WorkRequestManager.completed() returns completed WorkRequests."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.COMPLETED
         )
-        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.completed(), [work_request]
@@ -748,22 +726,22 @@ class WorkRequestManagerTests(TestCase):
 
     def test_aborted(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.ABORTED
         )
-        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(WorkRequest.objects.aborted(), [work_request])
 
     def test_aborted_or_failed(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
-        wr_aborted = self.playground.create_work_request(
+        wr_aborted = self.playground.create_worker_task(
             status=WorkRequest.Statuses.ABORTED
         )
-        wr_failed = self.playground.create_work_request(
+        wr_failed = self.playground.create_worker_task(
             result=WorkRequest.Results.FAILURE,
         )
-        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.aborted_or_failed(), [wr_aborted, wr_failed]
@@ -771,7 +749,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_expired(self) -> None:
         """Test expired() method."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
 
         wr.created_at = timezone.now() - timedelta(days=2)
         wr.expiration_delay = timedelta(days=1)
@@ -818,7 +796,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_in_current_scope(self) -> None:
         """Test the in_current_scope() QuerySet filter."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         with context.local():
             context.set_scope(self.scenario.scope)
             self.assertQuerySetEqual(
@@ -843,7 +821,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_in_current_workspace(self) -> None:
         """Test the in_current_workspace() QuerySet filter."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
@@ -873,10 +851,8 @@ class WorkRequestManagerTests(TestCase):
         ws_public = self.scenario.workspace
         ws_private = self.playground.create_workspace(name="private")
         work_requests: dict[str, WorkRequest] = {
-            "public": self.playground.create_work_request(workspace=ws_public),
-            "private": self.playground.create_work_request(
-                workspace=ws_private
-            ),
+            "public": self.playground.create_worker_task(workspace=ws_public),
+            "private": self.playground.create_worker_task(workspace=ws_private),
         }
 
         self.assertRoleAnnotations(
@@ -915,28 +891,28 @@ class WorkRequestManagerTests(TestCase):
         )
 
         work_requests: dict[str, WorkRequest] = {
-            "created_public": self.playground.create_work_request(
+            "created_public": self.playground.create_worker_task(
                 workspace=ws_public
             ),
-            "other_public": self.playground.create_work_request(
+            "other_public": self.playground.create_worker_task(
                 workspace=ws_public, created_by=other
             ),
-            "created_private": self.playground.create_work_request(
+            "created_private": self.playground.create_worker_task(
                 workspace=ws_private
             ),
-            "other_private": self.playground.create_work_request(
+            "other_private": self.playground.create_worker_task(
                 workspace=ws_private, created_by=other
             ),
-            "created_contributed": self.playground.create_work_request(
+            "created_contributed": self.playground.create_worker_task(
                 workspace=ws_contributed
             ),
-            "other_contributed": self.playground.create_work_request(
+            "other_contributed": self.playground.create_worker_task(
                 workspace=ws_contributed, created_by=other
             ),
-            "created_owned": self.playground.create_work_request(
+            "created_owned": self.playground.create_worker_task(
                 workspace=ws_owned
             ),
-            "other_owned": self.playground.create_work_request(
+            "other_owned": self.playground.create_worker_task(
                 workspace=ws_owned, created_by=other
             ),
         }
@@ -1001,7 +977,7 @@ class WorkRequestManagerTests(TestCase):
             name="test", task_name="noop"
         )
         workflow = self.playground.create_workflow(template, task_data={})
-        self.playground.create_work_request()
+        self.playground.create_worker_task()
         self.assertQuerySetEqual(WorkRequest.objects.workflows(), [workflow])
 
     def test_needs_input(self) -> None:
@@ -1019,7 +995,7 @@ class WorkRequestManagerTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_unsuperseded(self) -> None:
         wr_old, wr_untouched = (
-            self.playground.create_work_request() for _ in range(2)
+            self.playground.create_worker_task() for _ in range(2)
         )
         wr_old.mark_aborted()
         wr_retried = wr_old.retry()
@@ -1031,15 +1007,15 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_terminated(self) -> None:
-        wr_completed = self.playground.create_work_request(
+        wr_completed = self.playground.create_worker_task(
             status=WorkRequest.Statuses.COMPLETED
         )
-        wr_aborted = self.playground.create_work_request(
+        wr_aborted = self.playground.create_worker_task(
             status=WorkRequest.Statuses.ABORTED
         )
-        self.playground.create_work_request(status=WorkRequest.Statuses.PENDING)
-        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
-        self.playground.create_work_request(status=WorkRequest.Statuses.BLOCKED)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.PENDING)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_worker_task(status=WorkRequest.Statuses.BLOCKED)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.terminated(),
@@ -1048,7 +1024,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_with_workflow_root_id(self) -> None:
-        standalone = self.playground.create_work_request()
+        standalone = self.playground.create_worker_task()
         expected_pairs: list[tuple[int, int | None]] = [(standalone.id, None)]
 
         roots = [self.playground.create_workflow() for _ in range(2)]
@@ -1056,11 +1032,11 @@ class WorkRequestManagerTests(TestCase):
 
         for root in roots:
             for _c in range(2):
-                child = root.create_child("noop", task_type=TaskTypes.WORKFLOW)
+                child = root.create_child_workflow("noop")
                 expected_pairs.append((child.id, root.id))
 
                 for _g in range(2):
-                    grandchild = child.create_child("noop")
+                    grandchild = child.create_child_worker("noop")
                     expected_pairs.append((grandchild.id, root.id))
 
         self.assertQuerySetEqual(
@@ -1106,7 +1082,7 @@ class WorkRequestTests(TestCase):
         )
 
     def test_get_absolute_url(self) -> None:
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         self.assertEqual(
             wr.get_absolute_url(),
             f"/{wr.workspace.scope.name}/{wr.workspace.name}"
@@ -1117,7 +1093,7 @@ class WorkRequestTests(TestCase):
         """``get_absolute_url`` works in another scope."""
         other_scope = self.playground.get_or_create_scope(name="other")
         other_workspace = self.playground.create_workspace(scope=other_scope)
-        wr = self.playground.create_work_request(workspace=other_workspace)
+        wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url(),
             f"/{other_scope.name}/{other_workspace.name}"
@@ -1125,7 +1101,7 @@ class WorkRequestTests(TestCase):
         )
 
     def test_get_absolute_url_retry(self) -> None:
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         self.assertEqual(
             wr.get_absolute_url_retry(),
             f"/{wr.workspace.scope.name}/{wr.workspace.name}"
@@ -1136,7 +1112,7 @@ class WorkRequestTests(TestCase):
         """``get_absolute_url_retry`` works in another scope."""
         other_scope = self.playground.get_or_create_scope(name="other")
         other_workspace = self.playground.create_workspace(scope=other_scope)
-        wr = self.playground.create_work_request(workspace=other_workspace)
+        wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url_retry(),
             f"/{other_scope.name}/{other_workspace.name}"
@@ -1144,7 +1120,7 @@ class WorkRequestTests(TestCase):
         )
 
     def test_get_absolute_url_abort(self) -> None:
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         self.assertEqual(
             wr.get_absolute_url_abort(),
             f"/{wr.workspace.scope.name}/{wr.workspace.name}"
@@ -1155,7 +1131,7 @@ class WorkRequestTests(TestCase):
         """``get_absolute_url_abort`` works in another scope."""
         other_scope = self.playground.get_or_create_scope(name="other")
         other_workspace = self.playground.create_workspace(scope=other_scope)
-        wr = self.playground.create_work_request(workspace=other_workspace)
+        wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url_abort(),
             f"/{other_scope.name}/{other_workspace.name}"
@@ -1163,7 +1139,7 @@ class WorkRequestTests(TestCase):
         )
 
     def test_get_absolute_url_unblock(self) -> None:
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         self.assertEqual(
             wr.get_absolute_url_unblock(),
             f"/{wr.workspace.scope.name}/{wr.workspace.name}"
@@ -1174,7 +1150,7 @@ class WorkRequestTests(TestCase):
         """``get_absolute_url_unblock`` works in another scope."""
         other_scope = self.playground.get_or_create_scope(name="other")
         other_workspace = self.playground.create_workspace(scope=other_scope)
-        wr = self.playground.create_work_request(workspace=other_workspace)
+        wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url_unblock(),
             f"/{other_scope.name}/{other_workspace.name}"
@@ -1183,7 +1159,7 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_data_must_be_dict(self) -> None:
         """Ensure that task_data is a dict."""
-        wr = WorkRequest.objects.create(
+        wr = WorkRequest.objects.create_worker(
             workspace=default_workspace(),
             created_by=self.scenario.user,
             task_name="noop",
@@ -1214,7 +1190,7 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_name_must_be_valid_worker(self) -> None:
         """Check validation of worker task names."""
-        wr = WorkRequest.objects.create(
+        wr = WorkRequest.objects.create_worker(
             workspace=default_workspace(),
             created_by=self.scenario.user,
             task_name="noop",
@@ -1246,13 +1222,7 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_name_must_be_valid_server(self) -> None:
         """Check validation of server task names."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.scenario.user,
-            task_type=TaskTypes.SERVER,
-            task_name="servernoop",
-            task_data={},
-        )
+        wr = self.playground.create_server_task(task_name="servernoop")
         wr.full_clean()
 
         wr.task_name = "does-not-exist"
@@ -1266,12 +1236,8 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_name_must_be_valid_internal(self) -> None:
         """Check validation of internal task names."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.scenario.user,
-            task_type=TaskTypes.INTERNAL,
-            task_name="synchronization_point",
-            task_data={},
+        wr = self.playground.create_internal_task(
+            task_name="synchronization_point"
         )
         wr.full_clean()
 
@@ -1311,10 +1277,7 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_name_must_be_valid_signing(self) -> None:
         """Check validation of signing task names."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.scenario.user,
-            task_type=TaskTypes.SIGNING,
+        wr = self.playground.create_signing_task(
             task_name="generatekey",
             task_data={"purpose": "uefi", "description": "A UEFI key"},
         )
@@ -1356,7 +1319,7 @@ class WorkRequestTests(TestCase):
                 },
             }
 
-        wr = WorkRequest.objects.create(
+        wr = WorkRequest.objects.create_worker(
             created_by=self.scenario.user,
             workspace=default_workspace(),
             task_name="sbuild",
@@ -1382,13 +1345,7 @@ class WorkRequestTests(TestCase):
 
     def test_clean_workflow_data_raise_validation_error(self) -> None:
         """Check validation of workflow data."""
-        wr = WorkRequest.objects.create(
-            created_by=self.scenario.user,
-            workspace=default_workspace(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={},
-        )
+        wr = self.playground.create_workflow("noop")
         wr.full_clean()
 
         wr.task_data["spurious"] = True
@@ -1400,13 +1357,10 @@ class WorkRequestTests(TestCase):
 
     def test_wait_without_needs_input_raise_validation_error(self) -> None:
         """WAIT tasks must specify needs_input in their workflow_data."""
-        wr = WorkRequest.objects.create(
-            created_by=self.scenario.user,
-            workspace=self.scenario.workspace,
-            task_type=TaskTypes.WAIT,
+        wr = self.playground.create_wait_task(
             task_name="delay",
             task_data={"delay_until": timezone.now().isoformat()},
-            workflow_data_json={"needs_input": False},
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
         wr.full_clean()
 
@@ -1418,27 +1372,21 @@ class WorkRequestTests(TestCase):
 
     def test_workflow_data_accessors(self) -> None:
         """Test the custom pydantic accessors for workflow_data."""
-        common_args = {
-            "created_by": self.scenario.user,
-            "workspace": default_workspace(),
-            "task_type": TaskTypes.WORKER,
-            "task_name": "noop",
-            "task_data": {},
-        }
-
         # Empty workflow_data
-        wr = WorkRequest.objects.create(**common_args)
+        wr = self.playground.create_worker_task(task_name="noop")
         self.assertEqual(wr.workflow_data_json, {})
         self.assertEqual(wr.workflow_data, WorkRequestWorkflowData())
 
-        wr = WorkRequest.objects.create(**common_args)
+        wr = self.playground.create_worker_task(task_name="noop")
         self.assertEqual(wr.workflow_data_json, {})
         self.assertEqual(wr.workflow_data, WorkRequestWorkflowData())
 
         # Filled workflow data
-        wr = WorkRequest.objects.create(
-            workflow_data_json={"display_name": "Test", "step": "test"},
-            **common_args,
+        wr = self.playground.create_worker_task(
+            task_name="noop",
+            workflow_data=WorkRequestWorkflowData(
+                display_name="Test", step="test"
+            ),
         )
         self.assertEqual(
             wr.workflow_data_json,
@@ -1467,11 +1415,11 @@ class WorkRequestTests(TestCase):
 
     def test_supersedes(self) -> None:
         """Test behaviour of the supersedes field."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
         self.assertIsNone(wr.supersedes)
         self.assertFalse(hasattr(wr, "superseded"))
 
-        wr1 = self.playground.create_work_request(task_name="noop")
+        wr1 = self.playground.create_worker_task(task_name="noop")
         wr1.supersedes = wr
         wr1.save()
 
@@ -1492,11 +1440,11 @@ class WorkRequestTests(TestCase):
 
     def test_supersedes_expired(self) -> None:
         """Test expiring a superseded work request."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
         wr.created_at = timezone.now() - timedelta(days=365)
         wr.expiration_delay = timedelta(days=7)
         wr.save()
-        wr1 = self.playground.create_work_request(task_name="noop")
+        wr1 = self.playground.create_worker_task(task_name="noop")
         wr1.supersedes = wr
         wr1.save()
 
@@ -1518,12 +1466,12 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_superseded(self) -> None:
         """Superseded work requests cannot be retried."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.save()
         self.assertTrue(wr.verify_retry())
 
-        wr1 = self.workflow.create_child("noop")
+        wr1 = self.workflow.create_child_worker("noop")
         wr1.supersedes = wr
         self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(
@@ -1534,7 +1482,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_aborted_failed(self) -> None:
         """Only aborted/failed work requests can be retried."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
@@ -1576,7 +1524,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_task_type(self) -> None:
         """Only some task types can be retried."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
@@ -1597,7 +1545,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_invalid_task_data(self) -> None:
         """Work request with invalid task data cannot be retried."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.task_name = "sbuild"
@@ -1611,7 +1559,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.save()
@@ -1633,7 +1581,7 @@ class WorkRequestTests(TestCase):
                 )
                 return BaseDynamicTaskData()
 
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             task_name="lookuptask",
             task_data=NoopData(),
             status=WorkRequest.Statuses.ABORTED,
@@ -1665,22 +1613,22 @@ class WorkRequestTests(TestCase):
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
 
-        wr_failed = self.workflow.create_child("noop")
+        wr_failed = self.workflow.create_child_worker("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
 
         # Two reverse dependencies
-        wr_dep1 = self.workflow.create_child(
+        wr_dep1 = self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.PENDING
         )
         wr_dep1.dependencies.add(wr_failed)
-        wr_dep2 = self.workflow.create_child(
+        wr_dep2 = self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         wr_dep2.dependencies.add(wr_failed)
         # One forward dependency
-        wr_fdep1 = self.workflow.create_child(
+        wr_fdep1 = self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         wr_failed.dependencies.add(wr_fdep1)
@@ -1743,10 +1691,10 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.ABORTED
         )
-        wr_dep = self.workflow.create_child("noop")
+        wr_dep = self.workflow.create_child_worker("noop")
         wr.dependencies.add(wr_dep)
 
         wr_new = wr.retry()
@@ -1765,7 +1713,7 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.ABORTED
         )
         wr.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
@@ -1786,7 +1734,7 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.ABORTED,
             workflow_data=WorkRequestWorkflowData(
@@ -1806,7 +1754,7 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.ABORTED,
             workflow_data=WorkRequestWorkflowData(retry_count=1),
@@ -1823,7 +1771,7 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.ABORTED,
             workflow_data=WorkRequestWorkflowData(
@@ -1845,7 +1793,7 @@ class WorkRequestTests(TestCase):
         self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
-        wr = self.workflow.create_child(
+        wr = self.workflow.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.ABORTED,
             workflow_data=WorkRequestWorkflowData(
@@ -1867,7 +1815,7 @@ class WorkRequestTests(TestCase):
         self.workflow.completed_at = now
         self.workflow.save()
 
-        wr_failed = self.workflow.create_child("noop")
+        wr_failed = self.workflow.create_child_worker("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
@@ -1890,7 +1838,7 @@ class WorkRequestTests(TestCase):
         self.workflow.completed_at = now
         self.workflow.save()
 
-        wr_failed = self.workflow.create_child("noop")
+        wr_failed = self.workflow.create_child_worker("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
@@ -1938,8 +1886,8 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
-        wr_completed = self.workflow.create_child("noop")
-        wr_aborted = self.workflow.create_child("noop")
+        wr_completed = self.workflow.create_child_worker("noop")
+        wr_aborted = self.workflow.create_child_worker("noop")
 
         # Simulate the previous workflow lifecycle
         self.assertTrue(self.workflow.mark_running())
@@ -1997,7 +1945,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow_calls(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
-        wr_aborted = self.workflow.create_child("noop")
+        wr_aborted = self.workflow.create_child_worker("noop")
 
         # Simulate the previous workflow lifecycle
         self.assertTrue(self.workflow.mark_running())
@@ -2027,9 +1975,9 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow_child_fails(self) -> None:
         """Test retrying a workflow with a child that cannot retry."""
-        wr_aborted1 = self.workflow.create_child("noop")
-        wr_unretriable = self.workflow.create_child("noop")
-        wr_aborted2 = self.workflow.create_child("noop")
+        wr_aborted1 = self.workflow.create_child_worker("noop")
+        wr_unretriable = self.workflow.create_child_worker("noop")
+        wr_aborted2 = self.workflow.create_child_worker("noop")
 
         self.assertTrue(self.workflow.mark_running())
         self.workflow.unblock_workflow_children()
@@ -2172,12 +2120,12 @@ class WorkRequestTests(TestCase):
         collection = workflow.internal_collection
         assert collection is not None
 
-        wr_to_retry = self.playground.create_work_request(
+        wr_to_retry = self.playground.create_worker_task(
             parent=workflow,
             task_name="noop",
         )
         assert wr_to_retry.parent_id is not None
-        wr_aborted = self.playground.create_work_request(
+        wr_aborted = self.playground.create_worker_task(
             parent=workflow,
             task_name="noop",
         )
@@ -2226,7 +2174,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_abort", DenyAll)
     def test_verify_abort_no_permission(self) -> None:
         """Aborting a work request without permission fails."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
@@ -2239,13 +2187,13 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_abort", AllowAll)
     def test_verify_abort_superseded(self) -> None:
         """Superseded work requests cannot be aborted."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
         self.assertTrue(wr.verify_abort())
 
-        wr1 = self.workflow.create_child("noop")
+        wr1 = self.workflow.create_child_worker("noop")
         wr1.supersedes = wr
         self.assertFalse(wr.verify_abort())
         with self.assertRaisesRegex(
@@ -2256,7 +2204,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_abort", AllowAll)
     def test_verify_abort_pending_blocked_running(self) -> None:
         """Only pending/blocked/running work requests can be aborted."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
         msg = r"^Only pending, blocked, or running tasks can be aborted$"
@@ -2278,7 +2226,7 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_abort", AllowAll)
     def test_abort_non_workflow(self) -> None:
         """A non-workflow work request can be aborted."""
-        wr = self.workflow.create_child("noop")
+        wr = self.workflow.create_child_worker("noop")
         worker = self.playground.create_worker()
         wr.assign_worker(worker)
         context.set_scope(self.scenario.scope)
@@ -2295,15 +2243,13 @@ class WorkRequestTests(TestCase):
     @override_permission(WorkRequest, "can_abort", AllowAll)
     def test_abort_workflow(self) -> None:
         """Aborting a workflow aborts all its child work requests as well."""
-        child1 = self.workflow.create_child(
-            "noop", task_type=TaskTypes.WORKFLOW
-        )
-        grandchild1 = child1.create_child("noop")
-        grandchild2 = child1.create_child("noop")
-        grandchild3 = child1.create_child(
+        child1 = self.workflow.create_child_workflow("noop")
+        grandchild1 = child1.create_child_worker("noop")
+        grandchild2 = child1.create_child_worker("noop")
+        grandchild3 = child1.create_child_worker(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
-        child2 = self.workflow.create_child("noop")
+        child2 = self.workflow.create_child_worker("noop")
         child3 = WorkRequest.objects.create_workflow_callback(
             parent=self.workflow, step="invisible", visible=False
         )
@@ -2338,13 +2284,13 @@ class WorkRequestTests(TestCase):
 
     def test_is_workflow_child(self) -> None:
         """A WORKER work request is not a workflow, even if it's part of one."""
-        wr = self.playground.create_work_request(parent=self.workflow)
+        wr = self.playground.create_worker_task(parent=self.workflow)
 
         self.assertFalse(wr.is_workflow)
 
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
 
         self.assertFalse(wr.is_part_of_workflow)
 
@@ -2354,13 +2300,13 @@ class WorkRequestTests(TestCase):
 
     def test_is_part_of_workflow_child(self) -> None:
         """A work request with a parent is part of a workflow."""
-        wr = self.playground.create_work_request(parent=self.workflow)
+        wr = self.playground.create_worker_task(parent=self.workflow)
 
         self.assertTrue(wr.is_part_of_workflow)
 
     def test_get_workflow_root_standalone(self) -> None:
         """A standalone work request has no workflow root."""
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
 
         self.assertIsNone(wr.get_workflow_root())
 
@@ -2370,7 +2316,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
-        wr = self.playground.create_work_request(parent=self.workflow)
+        wr = self.playground.create_worker_task(parent=self.workflow)
 
         self.assertEqual(wr.get_workflow_root(), self.workflow)
 
@@ -2386,14 +2332,14 @@ class WorkRequestTests(TestCase):
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
         )
-        wr = self.playground.create_work_request(parent=child)
+        wr = self.playground.create_worker_task(parent=child)
 
         self.assertEqual(wr.get_workflow_root(), root)
 
     def test_is_workflow_root(self) -> None:
         """Tests for is_workflow_root()."""
         # Standalone work request is not a workflow
-        self.assertFalse(self.playground.create_work_request().is_workflow_root)
+        self.assertFalse(self.playground.create_worker_task().is_workflow_root)
 
         root_workflow = self.playground.create_workflow()
         self.assertTrue(root_workflow.is_workflow_root)
@@ -2407,7 +2353,7 @@ class WorkRequestTests(TestCase):
 
     def test_workflow_display_name_explicit(self) -> None:
         """`workflow_display_name` returns an explicitly-set display name."""
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             workflow_data=WorkRequestWorkflowData(
                 display_name="Foo", step="foo"
             )
@@ -2417,14 +2363,13 @@ class WorkRequestTests(TestCase):
 
     def test_workflow_display_name_task_name(self) -> None:
         """`workflow_display_name` defaults to the task name."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
 
         self.assertEqual(wr.workflow_display_name, "noop")
 
     def test_requires_signature_running_external_debsign(self) -> None:
         """A running `Wait/ExternalDebsign` task requires a signature."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        wr = self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -2434,8 +2379,7 @@ class WorkRequestTests(TestCase):
 
     def test_requires_signature_completed_external_debsign(self) -> None:
         """A completed `Wait/ExternalDebsign` task requires no signature."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        wr = self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.COMPLETED,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -2445,13 +2389,13 @@ class WorkRequestTests(TestCase):
 
     def test_requires_signature_other_task(self) -> None:
         """A non-`Wait/ExternalDebsign` task requires no signature."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
 
         self.assertFalse(wr.requires_signature)
 
     def test_effective_expiration_delay(self) -> None:
         """Test WorkRequest.effective_expiration_delay() method."""
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
 
         wr.expiration_delay = timedelta(days=1)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
@@ -2511,9 +2455,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_internal_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow cannot be instantiated."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.INTERNAL, task_name="workflow"
-        )
+        wr = self.playground.create_internal_task(task_name="workflow")
         with self.assertRaisesRegex(
             InternalTaskError,
             "Workflow callback is not contained in a workflow",
@@ -2522,8 +2464,8 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_internal_not_workflow_callback(self) -> None:
         """A non-workflow-callback internal task cannot be instantiated."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+        wr = self.playground.create_internal_task(
+            task_name="synchronization_point"
         )
         with self.assertRaisesRegex(
             InternalTaskError,
@@ -2534,9 +2476,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_worker_host_architecture(self) -> None:
         """get_task() sets worker_host_architecture if it has a worker."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.WORKER, task_name="noop"
-        )
+        wr = self.playground.create_worker_task(task_name="noop")
         worker = self.playground.create_worker(
             extra_dynamic_metadata={"system:host_architecture": "i386"}
         )
@@ -2547,9 +2487,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_no_worker_host_architecture(self) -> None:
         """get_task() skips worker_host_architecture if it has no worker."""
-        wr = self.playground.create_work_request(
-            task_type=TaskTypes.WORKER, task_name="noop"
-        )
+        wr = self.playground.create_worker_task(task_name="noop")
 
         task = wr.get_task()
 
@@ -2619,12 +2557,12 @@ class WorkRequestTests(TestCase):
         work_requests: dict[str, WorkRequest] = {}
         for ws_name, ws in workspaces.items():
             work_requests[f"created_{ws_name}"] = (
-                self.playground.create_work_request(
+                self.playground.create_worker_task(
                     workspace=ws, created_by=self.scenario.user
                 )
             )
             work_requests[f"other_{ws_name}"] = (
-                self.playground.create_work_request(
+                self.playground.create_worker_task(
                     workspace=ws, created_by=other
                 )
             )
@@ -2712,7 +2650,7 @@ class WorkRequestTests(TestCase):
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         predicate = wr.can_display
         self.assertPermissionPredicate(predicate, AnonymousUser(), True)
         self.assertPermissionPredicate(predicate, self.scenario.user, True)
@@ -2730,7 +2668,7 @@ class WorkRequestTests(TestCase):
         other = self.playground.create_user("other")
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         predicate = wr.can_display
         self.assertPermissionPredicate(predicate, AnonymousUser(), False)
         for creator, roles, expected in (
@@ -2757,7 +2695,7 @@ class WorkRequestTests(TestCase):
     def test_can_retry(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
         user = self.scenario.user
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         for u, roles, expected in (
             (AnonymousUser(), [], False),
             (user, [], False),
@@ -2859,14 +2797,12 @@ class WorkRequestTests(TestCase):
 
     def test_flattened(self) -> None:
         """Test workflow_flattened."""
-        child_1 = self.workflow.create_child(task_name="noop")
-        child_2 = self.workflow.create_child(
-            task_type=TaskTypes.WORKFLOW, task_name="noop"
-        )
+        child_1 = self.workflow.create_child_worker(task_name="noop")
+        child_2 = self.workflow.create_child_workflow(task_name="noop")
         child_3 = WorkRequest.objects.create_workflow_callback(
             parent=self.workflow, step="invisible", visible=False
         )
-        child_4 = child_2.create_child(task_name="noop")
+        child_4 = child_2.create_child_worker(task_name="noop")
 
         self.assertQuerySetEqual(
             workflow_flattened(self.workflow), [child_1, child_4], ordered=False
@@ -2887,7 +2823,7 @@ class WorkRequestTests(TestCase):
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
         """Test mark_aborted() propagates last_activity_at to workflow."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.workflow.create_child("noop")
+            wr = self.workflow.create_child_worker("noop")
 
             wr.mark_aborted()
 
@@ -2901,7 +2837,7 @@ class WorkRequestTests(TestCase):
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 assign_new_worker=True, parent=self.workflow, task_name="noop"
             )
 
@@ -2915,7 +2851,7 @@ class WorkRequestTests(TestCase):
     def test_mark_completed_propagates_last_activity_at(self) -> None:
         """Test mark_completed() propagates last_activity_at to workflow."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
                 parent=self.workflow,
@@ -2934,7 +2870,7 @@ class WorkRequestTests(TestCase):
     def test_mark_aborted_updates_runtime_status(self) -> None:
         """Test mark_aborted() updates workflow's runtime status."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
                 parent=self.workflow,
@@ -2954,7 +2890,7 @@ class WorkRequestTests(TestCase):
     def test_mark_completed_updates_runtime_status(self) -> None:
         """Test mark_completed() updates workflow's runtime status."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
                 parent=self.workflow,
@@ -2974,7 +2910,7 @@ class WorkRequestTests(TestCase):
     def test_mark_pending_updates_runtime_status(self) -> None:
         """Test mark_pending() updates workflow's runtime status."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
                 parent=self.workflow,
@@ -2996,7 +2932,7 @@ class WorkRequestTests(TestCase):
     def test_mark_running_updates_runtime_status(self) -> None:
         """Test mark_running() updates workflow's runtime status."""
         with self.captureOnCommitCallbacks(execute=True):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 assign_new_worker=True,
                 parent=self.workflow,
                 task_name="noop",
@@ -3023,14 +2959,15 @@ class WorkRequestTests(TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        self.workflow.create_child(
+        self.workflow.create_child_wait(
             "waitnoop",
-            task_type=TaskTypes.WAIT,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3039,13 +2976,14 @@ class WorkRequestTests(TestCase):
 
     def test_compute_workflow_runtime_status_running(self) -> None:
         """Test compute_workflow_runtime_status returns RUNNING."""
-        self.workflow.create_child(
+        self.workflow.create_child_worker(
             "noop",
-            task_type=TaskTypes.WORKER,
             status=WorkRequest.Statuses.RUNNING,
         )
 
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3064,14 +3002,15 @@ class WorkRequestTests(TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        self.workflow.create_child(
+        self.workflow.create_child_wait(
             "waitnoop",
-            task_type=TaskTypes.WAIT,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
 
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3080,9 +3019,13 @@ class WorkRequestTests(TestCase):
 
     def test_compute_workflow_runtime_status_pending(self) -> None:
         """Test compute_workflow_runtime_status returns PENDING."""
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.PENDING)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.PENDING
+        )
 
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3091,7 +3034,9 @@ class WorkRequestTests(TestCase):
 
     def test_compute_workflow_runtime_status_aborted(self) -> None:
         """Test compute_workflow_runtime_status returns ABORTED."""
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3100,7 +3045,7 @@ class WorkRequestTests(TestCase):
 
     def test_compute_workflow_runtime_status_completed(self) -> None:
         """Test compute_workflow_runtime_status returns COMPLETED."""
-        self.workflow.create_child(
+        self.workflow.create_child_worker(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
 
@@ -3111,8 +3056,12 @@ class WorkRequestTests(TestCase):
 
     def test_compute_workflow_runtime_status_blocked(self) -> None:
         """Test compute_workflow_runtime_status returns BLOCKED."""
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.BLOCKED)
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.BLOCKED
+        )
+        self.workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3153,7 +3102,7 @@ class WorkRequestTests(TestCase):
             parent=self.workflow,
             task_name="noop",
         )
-        wr = sub_workflow.create_child("noop")
+        wr = sub_workflow.create_child_worker("noop")
 
         with (
             mock.patch(
@@ -3197,7 +3146,7 @@ class WorkRequestTests(TestCase):
         workspace = self.playground.create_workspace(
             scope=scope, name="test", public=True
         )
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace, created_by=user
         )
         work_request.set_current()
@@ -3220,7 +3169,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         cls.worker = Worker.objects.create_with_fqdn(
             "computer.lan", token=Token.objects.create()
         )
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name='noop',
             worker=cls.worker,
             status=WorkRequest.Statuses.PENDING,
@@ -3266,7 +3215,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
-        other_work_request = self.playground.create_work_request(
+        other_work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING, worker=self.work_request.worker
         )
 
@@ -3329,10 +3278,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        sub_workflow = workflow.create_child(
-            task_name="noop", task_type=TaskTypes.WORKFLOW
-        )
-        child = sub_workflow.create_child(task_name="noop")
+        sub_workflow = workflow.create_child_workflow(task_name="noop")
+        child = sub_workflow.create_child_worker(task_name="noop")
 
         child.mark_completed(WorkRequest.Results.SUCCESS)
         workflow.refresh_from_db()
@@ -3397,10 +3344,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        sub_workflow = workflow.create_child(
-            task_name="noop", task_type=TaskTypes.WORKFLOW
-        )
-        child = sub_workflow.create_child(task_name="noop")
+        sub_workflow = workflow.create_child_workflow(task_name="noop")
+        child = sub_workflow.create_child_worker(task_name="noop")
 
         child.mark_running()
         workflow.refresh_from_db()
@@ -3430,7 +3375,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """`maybe_finish_workflow` does nothing if it was already aborted."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        workflow.create_child("noop", status=WorkRequest.Statuses.COMPLETED)
+        workflow.create_child_worker(
+            "noop", status=WorkRequest.Statuses.COMPLETED
+        )
         self.assertTrue(workflow.mark_aborted())
 
         self.assertFalse(workflow.maybe_finish_workflow())
@@ -3442,7 +3389,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """`maybe_finish_workflow` does nothing if a child is in progress."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child_worker("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
         children[0].refresh_from_db()
@@ -3457,7 +3404,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """All children succeeded: COMPLETED/SUCCESS or COMPLETED/SKIPPED."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(3)]
+        children = [workflow.create_child_worker("noop") for _ in range(3)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
 
@@ -3479,7 +3426,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
         children = [
-            workflow.create_child(
+            workflow.create_child_worker(
                 "noop",
                 workflow_data=WorkRequestWorkflowData(
                     allow_failure=True, display_name="test", step="test"
@@ -3507,7 +3454,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Some children failed: COMPLETED/FAILURE."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child_worker("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
 
@@ -3526,7 +3473,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Some children were aborted: `maybe_finish_workflow` sets ABORTED."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child_worker("noop") for _ in range(2)]
         workflow.mark_running()
         workflow.unblock_workflow_children()
 
@@ -3544,7 +3491,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Some aborted children were superseded: ignores them."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child_worker("noop") for _ in range(2)]
         workflow.started_at = timezone.now()
         workflow.status = WorkRequest.Statuses.RUNNING
         workflow.save()
@@ -3563,7 +3510,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertLess(workflow.completed_at, timezone.now())
         prev_completed_at = workflow.completed_at
 
-        new_wr = workflow.create_child("noop")
+        new_wr = workflow.create_child_worker("noop")
         new_wr.supersedes = children[0]
         new_wr.status = WorkRequest.Statuses.COMPLETED
         new_wr.result = WorkRequest.Results.SUCCESS
@@ -3716,7 +3663,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             name="test", workspace=default_workspace(), task_name="noop"
         )
         workflow = self.playground.create_workflow(template, task_data={})
-        children = [workflow.create_child("noop") for _ in range(2)]
+        children = [workflow.create_child_worker("noop") for _ in range(2)]
 
         children[0].add_dependency(children[1])
 
@@ -3728,8 +3675,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             name="test", workspace=default_workspace(), task_name="noop"
         )
         workflow = self.playground.create_workflow(template, task_data={})
-        child = workflow.create_child("noop")
-        outside = self.playground.create_work_request()
+        child = workflow.create_child_worker("noop")
+        outside = self.playground.create_worker_task()
 
         with self.assertRaisesRegex(
             ValueError,
@@ -3740,13 +3687,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_add_dependency_auto_block(self) -> None:
         """`add_dependency` automatically blocks PENDING/DEPS work requests."""
-        rdep = self.playground.create_work_request()
+        rdep = self.playground.create_worker_task()
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
 
     def test_add_dependency_no_auto_block_not_pending(self) -> None:
         """`add_dependency` doesn't automatically block non-PENDING requests."""
-        rdep = self.playground.create_work_request()
+        rdep = self.playground.create_worker_task()
         rdep.status = WorkRequest.Statuses.ABORTED
         rdep.save()
         rdep.add_dependency(self.work_request)
@@ -3754,7 +3701,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_add_dependency_no_auto_block_not_deps(self) -> None:
         """`add_dependency` doesn't automatically block non-DEPS requests."""
-        rdep = self.playground.create_work_request()
+        rdep = self.playground.create_worker_task()
         rdep.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         rdep.save()
         rdep.add_dependency(self.work_request)
@@ -3763,13 +3710,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_add_dependency_no_auto_block_already_completed(self) -> None:
         """`add_dependency` doesn't auto-block on completed dependencies."""
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        rdep = self.playground.create_work_request()
+        rdep = self.playground.create_worker_task()
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
     def create_rdep(self) -> WorkRequest:
         """Create a reverse-dependency for the default work request."""
-        rdep = self.playground.create_work_request(
+        rdep = self.playground.create_worker_task(
             task_name='rdep', worker=self.work_request.worker
         )
         rdep.add_dependency(self.work_request)
@@ -3838,7 +3785,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_success_more_deps(self) -> None:
         """Success result with something else to do keeps rdep blocked."""
         rdep = self.create_rdep()
-        work_request2 = self.playground.create_work_request(
+        work_request2 = self.playground.create_worker_task(
             task_name='request-02',
             worker=self.work_request.worker,
             status=WorkRequest.Statuses.RUNNING,
@@ -3852,7 +3799,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Parent workflow that isn't running yet keeps rdep blocked."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        rdep = workflow.create_child("noop")
+        rdep = workflow.create_child_worker("noop")
         self.work_request.parent = workflow
         self.work_request.save()
         rdep.add_dependency(self.work_request)
@@ -3864,7 +3811,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Parent workflow in running status gets rdep pending."""
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
-        rdep = workflow.create_child("noop")
+        rdep = workflow.create_child_worker("noop")
         self.work_request.parent = workflow
         self.work_request.save()
         rdep.add_dependency(self.work_request)
@@ -3913,17 +3860,29 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_create_child_non_workflow(self) -> None:
         """Non-WORKFLOW work requests may not have children."""
-        with self.assertRaisesRegex(
-            ValueError, r"Only workflows may have child work requests\."
+        for method in (
+            "worker",
+            "server",
+            "internal",
+            "workflow",
+            "signing",
+            "wait",
         ):
-            self.work_request.create_child("noop")
+            with self.subTest(method=method):
+                with self.assertRaisesRegex(
+                    ValueError, r"Only workflows may have child work requests\."
+                ):
+                    factory_method = getattr(
+                        self.work_request, f"create_child_{method}"
+                    )
+                    factory_method("noop")
 
     def test_create_child_validates_work_request(self) -> None:
         """Creating a child validates the resulting work request."""
         workflow_root = self.playground.create_workflow(task_name="noop")
 
         with self.assertRaises(ValidationError) as raised:
-            workflow_root.create_child(task_name="does-not-exist")
+            workflow_root.create_child_worker(task_name="does-not-exist")
 
         self.assertEqual(
             raised.exception.message_dict,
@@ -3937,7 +3896,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent.priority_adjustment = 1
         parent.save()
 
-        wr = parent.create_child(task_name="noop")
+        wr = parent.create_child_worker(task_name="noop")
         self.assertEqual(wr.priority_base, 6)
 
     def test_create_child_relative_priority(self) -> None:
@@ -3947,7 +3906,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent.priority_adjustment = 1
         parent.save()
 
-        wr = parent.create_child(task_name="noop", relative_priority=-2)
+        wr = parent.create_child_worker(task_name="noop", relative_priority=-2)
         self.assertEqual(wr.priority_base, 4)
 
     def test_create_child_inherits_task_configuration(self) -> None:
@@ -3956,7 +3915,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent.task_data["task_configuration"] = "test"
         parent.save()
 
-        wr = parent.create_child(task_name="noop")
+        wr = parent.create_child_worker(task_name="noop")
         self.assertEqual(wr.task_data["task_configuration"], "test")
 
     def test_create_child_inherits_task_configuration_default(self) -> None:
@@ -3964,7 +3923,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent = self.playground.create_workflow()
         parent.save()
 
-        wr = parent.create_child(task_name="noop")
+        wr = parent.create_child_worker(task_name="noop")
         self.assertNotIn("task_configuration", wr.task_data)
 
     def test_create_child_can_override_task_configuration(self) -> None:
@@ -3972,8 +3931,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent.task_data["task_configuration"] = "test"
         parent.save()
 
-        wr = parent.create_child(
-            task_name="noop", task_data={"task_configuration": "other"}
+        wr = parent.create_child_worker(
+            task_name="noop", task_data=BaseTaskData(task_configuration="other")
         )
         self.assertEqual(wr.task_data["task_configuration"], "other")
 
@@ -3982,8 +3941,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         parent.task_data["task_configuration"] = "test"
         parent.save()
 
-        wr = parent.create_child(
-            task_name="noop", task_data={"task_configuration": None}
+        wr = parent.create_child_worker(
+            task_name="noop", task_data=BaseTaskData(task_configuration=None)
         )
         self.assertEqual(wr.task_data["task_configuration"], None)
 
@@ -4017,7 +3976,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             ActionRecordInTaskHistory()
         )
 
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             task_name="eventreactionstask", task_data=NoopData()
         )
         self.assertEqual(wr.get_triggered_actions("on_success"), base_actions)
@@ -4051,7 +4010,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_skip_if_lookup_result_changed_with_no_change(self) -> None:
         """Don't skip work request if lookup result did not change."""
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         self.playground.create_collection("test", CollectionCategory.TEST)
@@ -4069,7 +4028,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_skip_if_lookup_result_changed_with_change(self) -> None:
         """Skip work request if lookup result changed."""
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         collection = self.playground.create_collection(
@@ -4104,7 +4063,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_skip_if_lookup_result_changed_invalid_lookup(self) -> None:
         """Log an error and don't skip work request if the lookup is invalid."""
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         self.playground.create_collection("test", CollectionCategory.TEST)
@@ -4128,7 +4087,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     ) -> None:
         """Skip if lookup result changed: resolve promise with artifact."""
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         collection = self.playground.create_collection(
@@ -4190,7 +4149,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     ) -> None:
         """Skip if lookup result changed: resolve promise with bare data."""
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         collection = self.playground.create_collection(
@@ -4237,16 +4196,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_artifacts(self) -> None:
         """Update collection with artifacts on task completion."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
-        c = self.playground.create_collection(
-            name=f"workflow-{wr.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
+        wr = self.playground.create_workflow("noop")
+        c = wr.internal_collection
+        assert c is not None
         cm = CollectionManagerInterface.get_manager_for(c)
         a_replaced, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST,
@@ -4342,12 +4294,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
         """Without name_template, variables are passed through."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
+        wr = self.playground.create_workflow("noop")
         c = Collection.objects.create(
             name="debian",
             category=CollectionCategory.ENVIRONMENTS,
@@ -4381,7 +4328,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_update_collection_with_artifacts_created_at(self) -> None:
         sid = self.playground.create_collection("sid", CollectionCategory.SUITE)
         yesterday = timezone.now() - timedelta(days=1)
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             event_reactions=EventReactions(
                 on_success=[
                     ActionUpdateCollectionWithArtifacts(
@@ -4412,16 +4359,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self,
     ) -> None:
         """Violating collection constraints is an error."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
-        self.playground.create_collection(
-            name=f"workflow-{wr.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
+        wr = self.playground.create_workflow(task_name="noop")
         self.playground.create_artifact(
             category=ArtifactCategory.TEST, work_request=wr
         )
@@ -4443,16 +4381,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self,
     ) -> None:
         """A failure to filter artifacts is an error."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
-        self.playground.create_collection(
-            name=f"workflow-{wr.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
+        wr = self.playground.create_workflow(task_name="noop")
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {"xxx": "yyy"},
@@ -4469,16 +4398,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_artifacts_invalid_variables(self) -> None:
         """A failure to expand variables is an error."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
-        self.playground.create_collection(
-            name=f"workflow-{wr.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
+        wr = self.playground.create_workflow(task_name="noop")
         self.playground.create_artifact(
             category=ArtifactCategory.TEST, work_request=wr
         )
@@ -4500,13 +4420,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_artifacts_different_workspace(self) -> None:
         """The updated collection must be in the same workspace."""
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        wr = self.playground.create_workflow(task_name="noop")
+        different_workspace = self.playground.create_workspace(
+            name="test", public=True
         )
-        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -4537,17 +4454,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         `update-collection-with-artifacts` is usually more useful in that
         case.
         """
-        workflow = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        workflow = self.playground.create_workflow(task_name="noop")
+        assert workflow.internal_collection is not None
+        cm = CollectionManagerInterface.get_manager_for(
+            workflow.internal_collection
         )
-        c = self.playground.create_collection(
-            name=f"workflow-{workflow.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
-        cm = CollectionManagerInterface.get_manager_for(c)
 
         action = ActionUpdateCollectionWithData.parse_obj(
             {
@@ -4557,7 +4468,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
                 "data": {"package": "hello", "version": "1.0-1"},
             }
         )
-        workflow.create_child(
+        workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_creation=[action])
         )
         item = cm.lookup("name:hello_1.0-1")
@@ -4566,17 +4477,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_data_on_unblock(self) -> None:
         """Update collection with data when a work request is unblocked."""
-        workflow = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        workflow = self.playground.create_workflow(task_name="noop")
+        assert workflow.internal_collection is not None
+        cm = CollectionManagerInterface.get_manager_for(
+            workflow.internal_collection
         )
-        c = self.playground.create_collection(
-            name=f"workflow-{workflow.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
-        cm = CollectionManagerInterface.get_manager_for(c)
 
         action = ActionUpdateCollectionWithData.parse_obj(
             {
@@ -4586,7 +4491,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
                 "data": {"package": "hello", "version": "1.0-1"},
             }
         )
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_unblock=[action])
         )
         wr.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
@@ -4605,7 +4510,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             CollectionCategory.PACKAGE_BUILD_LOGS
         )
         yesterday = timezone.now() - timedelta(days=1)
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         wr.event_reactions = EventReactions(
             on_success=[
                 ActionUpdateCollectionWithData(
@@ -4631,16 +4536,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_data_no_name_template(self) -> None:
         """Without name_template, name=None is passed."""
-        workflow = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
-        )
-        c = self.playground.create_collection(
-            name=f"workflow-{workflow.id}",
-            category=CollectionCategory.WORKFLOW_INTERNAL,
-        )
+        workflow = self.playground.create_workflow(task_name="noop")
 
         action = ActionUpdateCollectionWithData.parse_obj(
             {
@@ -4654,23 +4550,21 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         # is reasonably distinctive.
         with self.assertLogsContains(
             f"Cannot replace or add bare data of category "
-            f"{BareDataCategory.TEST} to collection {c}",
+            f"{BareDataCategory.TEST} to collection"
+            f" {workflow.internal_collection}",
             logger="debusine.db.models",
             level=logging.ERROR,
         ):
-            workflow.create_child(
+            workflow.create_child_worker(
                 "noop", event_reactions=EventReactions(on_creation=[action])
             )
 
     def test_update_collection_with_data_different_workspace(self) -> None:
         """The updated collection must be in the same workspace."""
-        workflow = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=self.playground.get_default_user(),
-            task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+        workflow = self.playground.create_workflow(task_name="noop")
+        different_workspace = self.playground.create_workspace(
+            name="test", public=True
         )
-        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -4690,7 +4584,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             logger="debusine.db.models",
             level=logging.ERROR,
         ):
-            workflow.create_child(
+            workflow.create_child_worker(
                 "noop", event_reactions=EventReactions(on_creation=[action])
             )
 
@@ -4702,7 +4596,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         action = ActionRetryWithDelays(
             delays=["5m", "30m", "1h", "2h", "2d", "1w"]
         )
-        wr = workflow.create_child(
+        wr = workflow.create_child_worker(
             "noop",
             status=WorkRequest.Statuses.PENDING,
             event_reactions=EventReactions(on_failure=[action]),
@@ -4749,7 +4643,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_retry_with_delays_outside_workflow(self) -> None:
         """The retry-with-delays action may only be used in a workflow."""
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             event_reactions=EventReactions(
                 on_failure=[ActionRetryWithDelays(delays=["1m"])]
             )
@@ -4763,7 +4657,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_record_in_task_history(self) -> None:
         """Record a task run in a task-history collection."""
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             assign_new_worker=True, mark_running=True
         )
         assert wr.started_at is not None
@@ -4802,7 +4696,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_record_in_task_history_no_collection(self) -> None:
         """We don't record a task run if there's no task-history collection."""
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             assign_new_worker=True, mark_running=True
         )
         wr.workspace.get_singleton_collection(
@@ -4824,7 +4718,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_record_in_task_history_bad_task_data(self) -> None:
         """We record a task run even if the task data is bad."""
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             assign_new_worker=True, mark_running=True
         )
         assert wr.started_at is not None
@@ -4875,7 +4769,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         source_artifact = self.playground.create_source_artifact(name="hello")
         environment = self.playground.create_debian_environment()
         assert environment.artifact_id is not None
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             assign_new_worker=True,
             mark_running=True,
             task_name="sbuild",
@@ -5094,7 +4988,7 @@ class WorkflowTemplateTests(TestCase):
     def test_can_display_public_workspace(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
         user = self.scenario.user
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         for u, roles, expected in (
             (AnonymousUser(), [], True),
             (user, [], True),
@@ -5119,7 +5013,7 @@ class WorkflowTemplateTests(TestCase):
         user = self.scenario.user
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         for u, creator, roles, expected in (
             (AnonymousUser(), False, [], False),
             (user, False, [], False),
@@ -5316,7 +5210,7 @@ class DeleteUnusedTests(TestCase):
 
     def test_one(self) -> None:
         """One work request to delete."""
-        wr1 = self.playground.create_work_request()
+        wr1 = self.playground.create_worker_task()
         to_delete = DeleteUnused(WorkRequest.objects.all())
         self.assertEqual(to_delete.work_requests, {wr1})
         self.assertEqual(to_delete.collections, set())
@@ -5325,9 +5219,9 @@ class DeleteUnusedTests(TestCase):
 
     def test_multiple(self) -> None:
         """Multiple work requests to delete."""
-        wr1 = self.playground.create_work_request()
-        wr2 = self.playground.create_work_request()
-        wr3 = self.playground.create_work_request(parent=wr2)
+        wr1 = self.playground.create_worker_task()
+        wr2 = self.playground.create_worker_task()
+        wr3 = self.playground.create_worker_task(parent=wr2)
         to_delete = DeleteUnused(WorkRequest.objects.all())
         self.assertEqual(to_delete.work_requests, {wr1, wr2, wr3})
         self.assertEqual(to_delete.collections, set())
@@ -5343,20 +5237,10 @@ class DeleteUnusedTests(TestCase):
         - CollectionItem.removed_by_workflow -> FK WorkRequest
         - CollectionItem.id != WorkRequest.internal_collection.id
         """
-        collection_1 = self.playground.create_collection(
-            "internal-1", CollectionCategory.WORKFLOW_INTERNAL
-        )
-        collection_2 = self.playground.create_collection(
-            "internal-2", CollectionCategory.WORKFLOW_INTERNAL
-        )
-
-        work_request_keep = self.playground.create_work_request(
-            internal_collection=collection_2,
-        )
-
-        work_request_delete = self.playground.create_work_request(
-            internal_collection=collection_1,
-        )
+        work_request_keep = self.playground.create_workflow()
+        work_request_delete = self.playground.create_workflow()
+        collection_1 = work_request_delete.internal_collection
+        assert collection_1 is not None
 
         # Ensure all work requests are up for deletion (they are not
         # referenced by any CollectionItem yet)
@@ -5414,9 +5298,9 @@ class DeleteUnusedTests(TestCase):
 
     def test_valid_parent(self) -> None:
         """Keep work requests with non-unused parent."""
-        wr1 = self.playground.create_work_request()
-        wr2 = self.playground.create_work_request(parent=wr1)
-        wr3 = self.playground.create_work_request()
+        wr1 = self.playground.create_worker_task()
+        wr2 = self.playground.create_worker_task(parent=wr1)
+        wr3 = self.playground.create_worker_task()
         to_delete = DeleteUnused(
             WorkRequest.objects.filter(pk__in=[wr2.pk, wr3.pk])
         )
@@ -5429,8 +5313,8 @@ class DeleteUnusedTests(TestCase):
 
     def test_valid_child(self) -> None:
         """Keep work requests with non-unused child."""
-        wr1 = self.playground.create_work_request()
-        wr2 = self.playground.create_work_request(parent=wr1)
+        wr1 = self.playground.create_worker_task()
+        wr2 = self.playground.create_worker_task(parent=wr1)
         to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
         self.assertEqual(to_delete.work_requests, set())
         self.assertEqual(to_delete.collections, set())
@@ -5442,8 +5326,8 @@ class DeleteUnusedTests(TestCase):
     def test_unused_child_with_build_log(self) -> None:
         """Keep unused work requests unused child which has a build log."""
         user = self.playground.get_default_user()
-        wr1 = self.playground.create_work_request()
-        wr2 = self.playground.create_work_request(parent=wr1)
+        wr1 = self.playground.create_worker_task()
+        wr2 = self.playground.create_worker_task(parent=wr1)
         build_log = self.playground.create_build_log_artifact()
         build_logs = wr2.workspace.get_singleton_collection(
             user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
@@ -5474,10 +5358,9 @@ class DeleteUnusedTests(TestCase):
 
     def test_with_collection(self) -> None:
         """Also delete internal collections."""
-        c1 = self.playground.create_collection(
-            "Collection-1", CollectionCategory.TEST
-        )
-        wr1 = self.playground.create_work_request(internal_collection=c1)
+        wr1 = self.playground.create_workflow()
+        c1 = wr1.internal_collection
+        assert c1 is not None
         to_delete = DeleteUnused(WorkRequest.objects.all())
         self.assertEqual(to_delete.work_requests, {wr1})
         self.assertEqual(to_delete.collections, {c1})
@@ -5487,13 +5370,9 @@ class DeleteUnusedTests(TestCase):
 
     def test_delete_with_internal_collection(self) -> None:
         """Delete a work request referenced by an internal collection item."""
-        collection = self.playground.create_collection(
-            "internal", CollectionCategory.WORKFLOW_INTERNAL
-        )
-
-        work_request = self.playground.create_work_request(
-            internal_collection=collection
-        )
+        work_request = self.playground.create_workflow()
+        collection = work_request.internal_collection
+        assert collection is not None
 
         collection.manager.add_bare_data(
             name="Item",
@@ -5544,7 +5423,7 @@ class DeleteUnusedTests(TestCase):
     def test_delete_work_request_with_build_logs(self) -> None:
         """Work requests referenced by build logs are kept."""
         user = self.playground.get_default_user()
-        wr1 = self.playground.create_work_request()
+        wr1 = self.playground.create_worker_task()
         build_log = self.playground.create_build_log_artifact()
         build_logs = wr1.workspace.get_singleton_collection(
             user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS

@@ -114,8 +114,7 @@ class LintianWorkflowTests(WorkflowTestBase):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                sbuild = self.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -129,7 +128,7 @@ class LintianWorkflowTests(WorkflowTestBase):
                 sbuild.mark_running()
 
                 for arch in architectures:
-                    child = sbuild.create_child(
+                    child = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -148,8 +147,7 @@ class LintianWorkflowTests(WorkflowTestBase):
                     )
                 sbuild.unblock_workflow_children()
 
-                lintian = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                lintian = self.work_request.create_child_workflow(
                     task_name="lintian",
                     task_data=task_data,
                     status=WorkRequest.Statuses.PENDING,
@@ -210,7 +208,7 @@ class LintianWorkflowTests(WorkflowTestBase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int(timezone.now().timestamp()),
-                "work_request_id": self.playground.create_work_request(
+                "work_request_id": self.playground.create_worker_task(
                     task_name="lintian", result=WorkRequest.Results.SUCCESS
                 ).id,
             },

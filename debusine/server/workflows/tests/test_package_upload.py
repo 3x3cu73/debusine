@@ -347,7 +347,7 @@ class PackageUploadWorkflowTests(TestCase):
         architectures = ("amd64", "i386")
         source = self.create_source_package()
         for architecture in architectures:
-            sbuild = parent.create_child(
+            sbuild = parent.create_child_worker(
                 task_name="sbuild",
                 task_data=SbuildData(
                     input=SbuildInput(source_artifact=source.id),

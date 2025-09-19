@@ -130,6 +130,19 @@ class UpdateSuiteLintianCollection(
             artifact_id for artifact_id in binary_artifacts_ids
         ]
 
+        event_reactions = EventReactions.parse_obj(
+            {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
+                        "collection": self.data.derived_collection,
+                    }
+                ]
+            }
+        )
         params: dict[str, Any] = {
             "task_name": "lintian",
             "task_data": model_to_json_serializable_dict(
@@ -138,22 +151,17 @@ class UpdateSuiteLintianCollection(
             "workspace": self.workspace,
             "created_by": self.work_request.created_by,
             "parent": self.work_request,
-            "event_reactions_json": EventReactions.parse_obj(
-                {
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": ArtifactCategory.LINTIAN
-                            },
-                            "collection": self.data.derived_collection,
-                        }
-                    ]
-                }
-            ).dict(exclude_unset=True),
         }
-        if force or not WorkRequest.objects.filter(**params).exists():
-            return WorkRequest.objects.create(**params)
+        if (
+            force
+            or not WorkRequest.objects.filter(
+                event_reactions_json=event_reactions.dict(exclude_unset=True),
+                **params,
+            ).exists()
+        ):
+            return WorkRequest.objects.create_worker(
+                event_reactions=event_reactions, **params
+            )
         else:
             return None
 

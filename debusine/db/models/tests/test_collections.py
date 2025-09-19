@@ -448,7 +448,7 @@ class CollectionItemManagerTests(TestCase):
             category=CollectionCategory.ENVIRONMENTS,
             workspace=cls.workspace,
         )
-        cls.workflow = cls.playground.create_work_request(task_name="noop")
+        cls.workflow = cls.playground.create_worker_task(task_name="noop")
 
     def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""

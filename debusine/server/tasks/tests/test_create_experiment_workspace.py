@@ -52,7 +52,7 @@ class CreateExperimentWorkspaceTests(TestCase):
         """Create a CreateExperimentWorkspace task."""
         workspace = self.scenario.workspace
         data = CreateExperimentWorkspaceData(**kwargs)
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace,
             task_name="create_experiment_workspace",
             task_data=data,

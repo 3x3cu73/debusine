@@ -15,11 +15,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    TaskTypes,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import (
     Artifact,
@@ -213,7 +209,7 @@ class AssetViewTests(TestCase):
     def test_list_asset_by_work_request(self) -> None:
         """List an asset by work request."""
         workspace = self.playground.get_default_workspace()
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         asset = self.playground.create_signing_key_asset(
             created_by_work_request=work_request
         )
@@ -310,19 +306,20 @@ class AssetPermissionCheckViewTests(TestCase):
         """Create a debsign WorkRequest using asset and upload_artifacts."""
         asset_model = asset.data_model
         assert isinstance(asset_model, SigningKeyData)
-        return self.playground.create_work_request(
-            task_type=TaskTypes.SIGNING,
+        wr = self.playground.create_signing_task(
             task_name="debsign",
             task_data=DebsignData(
                 unsigned=upload_artifacts.upload.id,
                 key=asset_model.fingerprint,
             ),
-            dynamic_task_data=DebsignDynamicData(
-                unsigned_id=upload_artifacts.upload.id
-            ).dict(),
             mark_running=True,
             **kwargs,
         )
+        wr.dynamic_task_data = DebsignDynamicData(
+            unsigned_id=upload_artifacts.upload.id
+        ).dict()
+        wr.save()
+        return wr
 
     def test_permission_check_on_upload(self) -> None:
         workspace = self.playground.get_default_workspace()
@@ -398,20 +395,21 @@ class AssetPermissionCheckViewTests(TestCase):
         signing_input_ids = [
             signing_input.id for signing_input in signing_input_artifacts
         ]
-        return self.playground.create_work_request(
-            task_type=TaskTypes.SIGNING,
+        wr = self.playground.create_signing_task(
             task_name="sign",
             task_data=SignData(
                 purpose=KeyPurpose.UEFI,
                 unsigned=LookupMultiple.parse_obj(signing_input_ids),
                 key=asset_model.fingerprint,
             ),
-            dynamic_task_data=SignDynamicData(
-                unsigned_ids=signing_input_ids,
-            ).dict(),
             mark_running=True,
             **kwargs,
         )
+        wr.dynamic_task_data = SignDynamicData(
+            unsigned_ids=signing_input_ids
+        ).dict()
+        wr.save()
+        return wr
 
     def test_permission_check_on_signing_input(self) -> None:
         workspace = self.playground.get_default_workspace()
@@ -456,8 +454,7 @@ class AssetPermissionCheckViewTests(TestCase):
         """Create a SignRepositoryIndex work request."""
         asset_model = asset.data_model
         assert isinstance(asset_model, SigningKeyData)
-        return self.playground.create_work_request(
-            task_type=TaskTypes.SIGNING,
+        wr = self.playground.create_signing_task(
             task_name="signrepositoryindex",
             task_data=SignRepositoryIndexData(
                 suite_collection=f"{suite.name}@{CollectionCategory.SUITE}",
@@ -465,12 +462,14 @@ class AssetPermissionCheckViewTests(TestCase):
                 mode=SigningMode.CLEAR,
                 signed_name="InRelease",
             ),
-            dynamic_task_data=SignRepositoryIndexDynamicData(
-                signing_keys=[asset_model.fingerprint], unsigned_id=index.id
-            ).dict(),
             mark_running=True,
             **kwargs,
         )
+        wr.dynamic_task_data = SignRepositoryIndexDynamicData(
+            signing_keys=[asset_model.fingerprint], unsigned_id=index.id
+        ).dict()
+        wr.save()
+        return wr
 
     def test_permission_check_on_repository_index(self) -> None:
         workspace = self.playground.get_default_workspace()

@@ -9,8 +9,6 @@
 
 """Tests for queue and worker pool summaries."""
 
-from itertools import product
-
 from django.test import override_settings
 
 from debusine.artifacts.models import TaskTypes
@@ -89,14 +87,13 @@ class WorkerStatusTests(TestCase):
 
     def test_counts_tasks_by_type(self) -> None:
         """Test that a tasks counts tasks by type."""
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_signing_task(
             task_name="noop",
             status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.SIGNING,
         )
 
         status = WorkerStatus.get_status()
@@ -139,12 +136,21 @@ class WorkerStatusTests(TestCase):
 
         For a WorkRequest with host_architecture specified in task_data.
         """
-        for task_type, wr_status in product(
-            [TaskTypes.WORKER, TaskTypes.SIGNING],
-            [WorkRequest.Statuses.PENDING, WorkRequest.Statuses.RUNNING],
+        for wr_status in (
+            WorkRequest.Statuses.PENDING,
+            WorkRequest.Statuses.RUNNING,
         ):
-            self.playground.create_work_request(
-                task_type=task_type,
+            self.playground.create_worker_task(
+                task_name="noop",
+                task_data={"host_architecture": "amd64"},
+                status=wr_status,
+            )
+
+        for wr_status in (
+            WorkRequest.Statuses.PENDING,
+            WorkRequest.Statuses.RUNNING,
+        ):
+            self.playground.create_signing_task(
                 task_name="noop",
                 task_data={"host_architecture": "amd64"},
                 status=wr_status,
@@ -183,12 +189,12 @@ class WorkerStatusTests(TestCase):
         )
         expected_architecture = task_data.bootstrap_options.architecture
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="mmdebstrap",
             task_data=task_data,
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="mmdebstrap",
             task_data=task_data,
             status=WorkRequest.Statuses.RUNNING,
@@ -209,11 +215,11 @@ class WorkerStatusTests(TestCase):
         Work request without "host_architecture" in task_data and
         host_architecture() returns None.
         """
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.RUNNING,
         )
@@ -237,7 +243,7 @@ class WorkerStatusTests(TestCase):
         Work request without "host_architecture" in task_data and fails to
         configure. Will immediately fail, without even getting scheduled.
         """
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"foo": "bar"},
             status=WorkRequest.Statuses.PENDING,
@@ -361,7 +367,7 @@ class WorkerStatusTests(TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.RUNNING,
@@ -387,7 +393,7 @@ class WorkerStatusTests(TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
@@ -432,7 +438,7 @@ class WorkerStatusTests(TestCase):
 
     def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
         """We populate external_workers_arch for all queued architectures."""
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
@@ -464,17 +470,17 @@ class WorkerStatusTests(TestCase):
     def test_full_example(self) -> None:
         """Test the full data output of a non-trivial example state."""
         # Create three work requests of type sbuild
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
         )
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "arm64"},
             status=WorkRequest.Statuses.PENDING,
@@ -519,7 +525,7 @@ class WorkerStatusTests(TestCase):
         ).mark_connected()
 
         # Create a running task
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "arm64"},
             status=WorkRequest.Statuses.RUNNING,
@@ -527,8 +533,7 @@ class WorkerStatusTests(TestCase):
         )
 
         # Create a running wait task
-        self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
         )

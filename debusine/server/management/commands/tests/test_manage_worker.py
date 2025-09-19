@@ -52,17 +52,17 @@ class ManageWorkerCommandTests(TestCase):
         self.token.enable()
         self.token.refresh_from_db()
 
-        work_request_running = self.playground.create_work_request(
+        work_request_running = self.playground.create_worker_task(
             worker=self.worker,
             status=WorkRequest.Statuses.RUNNING,
             started_at=timezone.now(),
         )
-        work_request_pending = self.playground.create_work_request(
+        work_request_pending = self.playground.create_worker_task(
             worker=self.worker,
             status=WorkRequest.Statuses.PENDING,
             started_at=timezone.now(),
         )
-        work_request_finished = self.playground.create_work_request(
+        work_request_finished = self.playground.create_worker_task(
             worker=self.worker,
             status=WorkRequest.Statuses.COMPLETED,
             started_at=timezone.now(),

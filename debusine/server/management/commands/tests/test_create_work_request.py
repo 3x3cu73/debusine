@@ -18,11 +18,7 @@ from django.core.management import CommandError
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, default_workspace, system_user
 from debusine.django.management.tests import call_command
-from debusine.tasks.models import (
-    ActionSendNotification,
-    ActionUpdateCollectionWithArtifacts,
-    EventReactions,
-)
+from debusine.tasks.models import ActionSendNotification, EventReactions
 from debusine.test.django import TestCase
 
 
@@ -114,7 +110,28 @@ class CreateWorkRequestCommandTests(TestCase):
         self.assertEqual(exit_code, 0)
 
     def test_server(self) -> None:
-        """`create_work_request` can create server work requests."""
+        data = {"result": True}
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "server",
+            "servernoop",
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.SERVER, task_name="servernoop"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, system_user())
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(work_request.event_reactions, EventReactions())
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_server_no_event_reactions(self) -> None:
         data = {"result": True}
         event_reactions = {
             "on_success": [
@@ -128,39 +145,43 @@ class CreateWorkRequestCommandTests(TestCase):
         event_reactions_file = self.create_temporary_file(
             contents=yaml.safe_dump(event_reactions).encode()
         )
+        with self.assertRaisesRegex(
+            CommandError, r"^Event reactions are not supported for SERVER tasks"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "server",
+                "servernoop",
+                "--event-reactions",
+                str(event_reactions_file),
+                stdin=io.StringIO(yaml.safe_dump(data)),
+            )
+        self.assertEqual(exc.exception.returncode, 1)
+
+    def test_signing(self) -> None:
+        """`create_work_request` can create signing work requests."""
+        data = {"purpose": "uefi", "description": "A UEFI key"}
         stdout, stderr, exit_code = call_command(
             "create_work_request",
-            "server",
-            "servernoop",
-            "--event-reactions",
-            str(event_reactions_file),
+            "signing",
+            "generatekey",
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
         work_request = WorkRequest.objects.get(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
+            task_type=TaskTypes.SIGNING, task_name="generatekey"
         )
         self.assertEqual(work_request.workspace, default_workspace())
         self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
-        self.assertEqual(
-            work_request.event_reactions,
-            EventReactions(
-                on_success=[
-                    ActionUpdateCollectionWithArtifacts(
-                        collection=123, artifact_filters={"category": "test"}
-                    )
-                ]
-            ),
-        )
+        self.assertEqual(work_request.event_reactions, EventReactions())
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_signing(self) -> None:
-        """`create_work_request` can create signing work requests."""
+    def test_signing_no_event_reactions(self) -> None:
         data = {"purpose": "uefi", "description": "A UEFI key"}
         event_reactions = {
             "on_success": [
@@ -174,36 +195,40 @@ class CreateWorkRequestCommandTests(TestCase):
         event_reactions_file = self.create_temporary_file(
             contents=yaml.safe_dump(event_reactions).encode()
         )
-        stdout, stderr, exit_code = call_command(
-            "create_work_request",
-            "signing",
-            "generatekey",
-            "--event-reactions",
-            str(event_reactions_file),
-            stdin=io.StringIO(yaml.safe_dump(data)),
-        )
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Event reactions are not supported for SIGNING tasks",
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "signing",
+                "generatekey",
+                "--event-reactions",
+                str(event_reactions_file),
+                stdin=io.StringIO(yaml.safe_dump(data)),
+            )
+        self.assertEqual(exc.exception.returncode, 1)
 
-        work_request = WorkRequest.objects.get(
-            task_type=TaskTypes.SIGNING, task_name="generatekey"
-        )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(
-            work_request.event_reactions,
-            EventReactions(
-                on_success=[
-                    ActionUpdateCollectionWithArtifacts(
-                        collection=123, artifact_filters={"category": "test"}
-                    )
-                ]
+    def test_wait_not_implemented(self) -> None:
+        """`create_work_request` refuses to create wait work requests."""
+        data = {"result": True}
+        with self.assertRaisesRegex(
+            CommandError, r"^Error: argument task_type: invalid choice: 'wait'"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "wait",
+                "externaldebsign",
+                stdin=io.StringIO(yaml.safe_dump(data)),
+            )
+        self.assertEqual(exc.exception.returncode, 1)
+
+        self.assertQuerySetEqual(
+            WorkRequest.objects.filter(
+                task_type=TaskTypes.WAIT, task_name="externaldebsign"
             ),
+            [],
         )
-
-        expected = yaml.safe_dump({"work_request_id": work_request.id})
-        self.assertEqual(stdout, f"---\n{expected}\n")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
 
     def test_empty_data(self) -> None:
         """`create_work_request` defaults data to {}."""

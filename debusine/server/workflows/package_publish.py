@@ -18,7 +18,6 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
-    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
@@ -354,8 +353,7 @@ class PackagePublishWorkflow(
         self._add_build_logs(copies, target_workspace)
         self._add_task_history(copies, target_workspace)
 
-        copy_collection_items = self.work_request_ensure_child(
-            task_type=TaskTypes.SERVER,
+        copy_collection_items = self.work_request_ensure_child_server(
             task_name="copycollectionitems",
             task_data=CopyCollectionItemsData(copies=copies),
             # TODO: Include subject in workflow data.
@@ -367,8 +365,7 @@ class PackagePublishWorkflow(
         self.requires_artifact(copy_collection_items, copies[0].source_items)
 
         if self.data.update_indexes:
-            update_suites_callback = self.work_request_ensure_child(
-                task_type=TaskTypes.INTERNAL,
+            update_suites_callback = self.work_request_ensure_child_internal(
                 task_name="workflow",
                 # TODO: Include subject in workflow data.
                 workflow_data=WorkRequestWorkflowData(

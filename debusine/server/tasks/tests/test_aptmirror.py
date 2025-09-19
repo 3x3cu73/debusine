@@ -663,7 +663,7 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to replace sources in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -748,7 +748,7 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to remove sources from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -829,7 +829,7 @@ class APTMirrorTests(TestCase):
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -894,7 +894,7 @@ class APTMirrorTests(TestCase):
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("trixie")
@@ -967,7 +967,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1145,7 +1145,7 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1226,7 +1226,7 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to remove binaries from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1357,7 +1357,7 @@ class APTMirrorTests(TestCase):
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1425,7 +1425,7 @@ class APTMirrorTests(TestCase):
         """`add_binary` renames downloaded binary packages if necessary."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1492,7 +1492,7 @@ class APTMirrorTests(TestCase):
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1551,7 +1551,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1609,7 +1609,7 @@ class APTMirrorTests(TestCase):
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("trixie")
@@ -1703,7 +1703,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -1897,7 +1897,7 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to replace indexes in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1980,7 +1980,7 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to remove indexes from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -2042,7 +2042,7 @@ class APTMirrorTests(TestCase):
         """``add_index`` adds a repository index."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -2081,7 +2081,7 @@ class APTMirrorTests(TestCase):
         """``update_indexes`` executes a plan to update repository indexes."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             assign_contributor_role=True
         )
         task = self.create_apt_mirror_task("bookworm")
@@ -2200,7 +2200,7 @@ class APTMirrorTests(TestCase):
             )
 
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         self.playground.create_group_role(
             work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -2321,7 +2321,7 @@ class APTMirrorTests(TestCase):
     def test_execute_lock_error(self) -> None:
         """The task fails if its lock is already held."""
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 

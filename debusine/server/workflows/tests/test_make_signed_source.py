@@ -122,8 +122,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
                         *architectures,
                         *(extra_sbuild_architectures or []),
                     ]
-                    sbuild = self.work_request_ensure_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    sbuild = self.work_request_ensure_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -142,8 +141,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
                     )
                     self.orchestrate_child(sbuild)
 
-                make_signed_source = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                make_signed_source = self.work_request_ensure_child_workflow(
                     task_name="make_signed_source",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(

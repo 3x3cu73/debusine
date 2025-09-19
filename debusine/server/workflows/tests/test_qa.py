@@ -93,8 +93,7 @@ class QAWorkflowTests(WorkflowTestBase):
                     if sbuild_workflow_source_artifact is not None
                     else 20
                 )
-                sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                sbuild = self.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact_id),
@@ -105,7 +104,7 @@ class QAWorkflowTests(WorkflowTestBase):
 
                 if architectures is not None:
                     for arch in architectures:
-                        child = sbuild.create_child(
+                        child = sbuild.create_child_worker(
                             task_name="sbuild",
                             task_data=SbuildData(
                                 input=SbuildInput(
@@ -150,8 +149,7 @@ class QAWorkflowTests(WorkflowTestBase):
                     "codename": "bookworm",
                 }
 
-                qa = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                qa = self.work_request_ensure_child_workflow(
                     task_name="qa",
                     task_data=QAWorkflowData(**{**data, **extra_data}),
                     workflow_data=WorkRequestWorkflowData(

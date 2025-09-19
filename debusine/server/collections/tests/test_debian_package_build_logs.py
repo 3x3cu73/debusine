@@ -36,7 +36,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         """Set up tests."""
         super().setUp()
         self.user = self.playground.get_default_user()
-        self.workflow = self.playground.create_work_request(task_name="noop")
+        self.workflow = self.playground.create_worker_task(task_name="noop")
         self.workspace = default_workspace()
         self.collection = self.workspace.get_singleton_collection(
             user=self.user, category=CollectionCategory.PACKAGE_BUILD_LOGS
@@ -187,7 +187,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises an error for duplicate names."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -223,7 +223,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         This isn't very useful in practice, but it allows its interface to
         be more like `do_add_bare_data`.
         """
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -248,12 +248,12 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_different_work_request_ids(self) -> None:
         """Adding artifacts with different work request IDs is OK."""
-        work_request_1 = self.playground.create_work_request()
+        work_request_1 = self.playground.create_worker_task()
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
         )
-        work_request_2 = self.playground.create_work_request()
+        work_request_2 = self.playground.create_worker_task()
         artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -287,7 +287,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_replace_bare_data(self) -> None:
         """`do_add_artifact` can replace an existing bare data item."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         data = {
             "work_request_id": work_request.id,
             "vendor": "debian",
@@ -337,7 +337,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         """`do_add_artifact` can replace an existing artifact."""
         worker_1 = self.playground.create_worker()
         worker_2 = self.playground.create_worker()
-        work_request = self.playground.create_work_request(worker=worker_1)
+        work_request = self.playground.create_worker_task(worker=worker_1)
         artifact_old, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -385,7 +385,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -438,7 +438,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_remove_item_artifact(self) -> None:
         """`do_remove_item` removes an artifact item."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -475,9 +475,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_lookup_filter_same_work_request_single(self) -> None:
         """`do_lookup_filter`: `same_work_request` with a single lookup."""
-        work_requests = [
-            self.playground.create_work_request() for _ in range(2)
-        ]
+        work_requests = [self.playground.create_worker_task() for _ in range(2)]
         upload, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD, work_request=work_requests[0]
         )
@@ -550,9 +548,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_lookup_filter_same_work_request_multiple(self) -> None:
         """`do_lookup_filter`: `same_work_request` with a multiple lookup."""
-        work_requests = [
-            self.playground.create_work_request() for _ in range(3)
-        ]
+        work_requests = [self.playground.create_worker_task() for _ in range(3)]
         uploads = [
             self.playground.create_artifact(
                 category=ArtifactCategory.UPLOAD, work_request=work_request

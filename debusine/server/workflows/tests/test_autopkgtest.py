@@ -145,7 +145,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int((timestamp or timezone.now()).timestamp()),
-                "work_request_id": self.playground.create_work_request(
+                "work_request_id": self.playground.create_worker_task(
                     task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
                 ).id,
             },
@@ -169,8 +169,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                sbuild = self.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -190,7 +189,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 )
                 sbuild.mark_running()
                 for architecture in ("all", *architectures):
-                    child = sbuild.create_child(
+                    child = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(source_artifact=source_artifact),
@@ -206,8 +205,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                     )
                 sbuild.unblock_workflow_children()
 
-                autopkgtest = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                autopkgtest = self.work_request.create_child_workflow(
                     task_name="autopkgtest",
                     task_data=task_data,
                     status=WorkRequest.Statuses.PENDING,
