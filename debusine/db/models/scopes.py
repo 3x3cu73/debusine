@@ -228,7 +228,8 @@ class Scope(models.Model):
         """
         Find the file stores in this scope where `fileobj` can be uploaded.
 
-        The returned query set is in descending order of upload priority.
+        The returned query set is in descending order of upload priority,
+        breaking ties by ascending file store IDs.
 
         :param enforce_soft_limits: Enforce `soft_max_size` policies as well
           as `max_size`.
@@ -242,7 +243,8 @@ class Scope(models.Model):
             self.file_stores.exclude(filestoreinscope__read_only=True)
             .exclude(max_size__lt=F("total_size") + fileobj.size)
             .order_by(
-                F("filestoreinscope__upload_priority").desc(nulls_last=True)
+                F("filestoreinscope__upload_priority").desc(nulls_last=True),
+                "id",
             )
         )
         if enforce_soft_limits:
@@ -267,7 +269,8 @@ class Scope(models.Model):
         Find the file stores in this scope that have `fileobj`, if any.
 
         The returned query set is in descending order of download priority,
-        breaking ties in descending order of upload priority.
+        breaking ties in descending order of upload priority and then by
+        ascending file store IDs.
         """
         return (
             self.file_stores.exclude(filestoreinscope__write_only=True)
@@ -275,6 +278,7 @@ class Scope(models.Model):
             .order_by(
                 F("filestoreinscope__download_priority").desc(nulls_last=True),
                 F("filestoreinscope__upload_priority").desc(nulls_last=True),
+                "id",
             )
         )
 
