@@ -226,3 +226,6 @@ def compute_default_settings(target: dict[str, Any]) -> None:
             dbconf['TEST']['NAME'] = os.path.join(
                 target['DEBUSINE_DATA_PATH'], dbconf['TEST']['NAME']
             )
+
+
+LOGGING_CONFIG = "debusine.django.django_utils.test_data_override"
