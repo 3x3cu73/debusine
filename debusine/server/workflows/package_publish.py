@@ -359,7 +359,7 @@ class PackagePublishWorkflow(
             task_data=CopyCollectionItemsData(copies=copies),
             # TODO: Include subject in workflow data.
             workflow_data=WorkRequestWorkflowData(
-                display_name="Copy collection items",
+                display_name="Copy packages into target suite",
                 step="copy-collection-items",
             ),
         )
