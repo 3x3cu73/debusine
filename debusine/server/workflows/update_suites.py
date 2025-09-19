@@ -141,6 +141,9 @@ class UpdateSuitesWorkflow(
                 .filter(changed=True)
             )
 
+        if self.data.only_suites is not None:
+            suites = suites.filter(name__in=self.data.only_suites)
+
         return suites.filter(
             workspace=self.workspace, category=CollectionCategory.SUITE
         ).order_by("name")

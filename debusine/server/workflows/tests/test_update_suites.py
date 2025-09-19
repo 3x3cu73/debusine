@@ -172,6 +172,28 @@ class UpdateSuitesWorkflowTests(TestCase):
             [suites[name] for name in sorted(["one", "two", "three"])],
         )
 
+    def test_find_stale_suites_only_suites(self) -> None:
+        """``only_suites`` limits to suites with the given names."""
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        suites = {
+            name: self.playground.create_collection(
+                name, CollectionCategory.SUITE
+            )
+            for name in ("one", "two", "three")
+        }
+        for suite in suites.values():
+            self.create_binary_package_item(suite)
+        workflow = self.playground.create_workflow(
+            task_name="update_suites", task_data={"only_suites": ["one", "two"]}
+        )
+
+        self.assertQuerySetEqual(
+            UpdateSuitesWorkflow(workflow)._find_stale_suites(),
+            [suites[name] for name in sorted(["one", "two"])],
+        )
+
     def test_populate(self) -> None:
         """``populate`` creates child work requests for all stale suites."""
         workspace = self.scenario.workspace

@@ -28,6 +28,8 @@ Only owners of the corresponding workspace may run this workflow.
     regenerate basic indexes (``Packages``, ``Sources``, ``Release``, and
     their variants) even if the state of the archive does not seem to have
     changed since they were last generated
+  * ``only_suites`` (list of strings, optional): if set, limit updates to
+    suites with these names
 
 Key generation stage
 --------------------

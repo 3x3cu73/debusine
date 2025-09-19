@@ -37,6 +37,7 @@ from debusine.server.tasks.models import (
 from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
+    UpdateSuitesData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple
@@ -395,7 +396,12 @@ class PackagePublishWorkflow(
             task_name="update_suites",
             workspace=self.target_suite.workspace,
         )
-        WorkRequest.objects.create_workflow(template=template, data={})
+        WorkRequest.objects.create_workflow(
+            template=template,
+            data=UpdateSuitesData(only_suites=[self.target_suite.name]).dict(
+                exclude_unset=True
+            ),
+        )
 
     def build_dynamic_data(
         self,

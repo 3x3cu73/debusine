@@ -163,4 +163,5 @@ then the workflow also adds an entry to ``copies`` as follows:
 
 If ``update_indexes`` is True, then once the :task:`CopyCollectionItems`
 task has completed, the workflow triggers an :workflow:`update_suites`
-workflow in the target workspace.
+workflow in the target workspace, with ``only_suites`` set to a list
+containing the name of the target suite.

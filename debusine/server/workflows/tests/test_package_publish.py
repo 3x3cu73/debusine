@@ -248,6 +248,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
             task_type=TaskTypes.WORKFLOW, task_name="update_suites"
         )
         self.assertEqual(update_suites.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(
+            update_suites.task_data, {"only_suites": [target_suite.name]}
+        )
 
         self.schedule_and_run_workflow(update_suites)
         update_suites.refresh_from_db()

@@ -619,3 +619,4 @@ class UpdateSuitesData(BaseWorkflowData):
     """``update_suites`` workflow data."""
 
     force_basic_indexes: bool = False
+    only_suites: list[str] | None = None
