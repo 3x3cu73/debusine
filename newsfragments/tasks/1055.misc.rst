@@ -1,0 +1,5 @@
+Internal APi change: split WorkRequest factory methods into one method per task type:
+
+* ``WorkRequest.objects.create`` became ``WorkRequest.objects.create_<type>``
+* ``WorkRequest.objects.create_child`` became ``WorkRequest.objects.create_child_<type>``
+* ``Workflow.work_request_ensure_child`` became ``Workflow.work_request_ensure_child_<type>``
