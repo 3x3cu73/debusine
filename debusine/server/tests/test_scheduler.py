@@ -64,6 +64,9 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildInput,
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo
@@ -94,17 +97,16 @@ class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
-    SAMPLE_TASK_DATA = {
-        "input": {
-            "source_artifact": 10,
-        },
-        "environment": "debian/match:codename=sid",
-        "host_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
+    SAMPLE_TASK_DATA = SbuildData(
+        input=SbuildInput(source_artifact=10),
+        environment="debian/match:codename=sid",
+        host_architecture="amd64",
+        build_components=[
+            SbuildBuildComponent("any"),
+            SbuildBuildComponent.ANY,
+            SbuildBuildComponent.ALL,
         ],
-    }
+    )
 
     single_lookups: dict[
         tuple[LookupSingle, CollectionCategory | None], ArtifactInfo
@@ -172,13 +174,11 @@ class SchedulerTestCase(PlaygroundTestCase):
         self, assign_to: Worker | None = None
     ) -> WorkRequest:
         """Create and return a WorkRequest."""
-        work_request = self.playground.create_worker_task(task_name='sbuild')
-        work_request.task_data = dict(self.SAMPLE_TASK_DATA)
-        work_request.save()
-
+        work_request = self.playground.create_worker_task(
+            task_name='sbuild', task_data=self.SAMPLE_TASK_DATA
+        )
         if assign_to:
             work_request.assign_worker(assign_to)
-
         return work_request
 
     def set_tasks_allowlist(self, allowlist: list[str]) -> None:
@@ -219,6 +219,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         self.playground.create_internal_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="unhandled",
+            validate=False,
         )
 
         self.assertEqual(schedule(), [])

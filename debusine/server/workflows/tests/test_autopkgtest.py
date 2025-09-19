@@ -135,6 +135,11 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
         timestamp: datetime | None = None,
     ) -> CollectionItem:
         """Add an autopkgtest result to a ``debian:qa-results`` collection."""
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+        )
         return qa_results.manager.add_artifact(
             self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST
@@ -145,9 +150,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int((timestamp or timezone.now()).timestamp()),
-                "work_request_id": self.playground.create_worker_task(
-                    task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
-                ).id,
+                "work_request_id": work_request.id,
             },
         )
 

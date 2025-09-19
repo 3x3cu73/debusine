@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for task status view."""
+
 from django.template.loader import get_template
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
@@ -78,17 +79,20 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="noop",
             task_data={"host_architecture": "i386"},
             status=WorkRequest.Statuses.RUNNING,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
-        self.playground.create_worker_task(task_name="sbuild")
+        self.playground.create_worker_task(task_name="sbuild", validate=False)
 
         response = self.client.get(reverse("task-status"))
         tree = self.assertResponseHTML(response)

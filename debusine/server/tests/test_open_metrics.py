@@ -318,6 +318,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             status=WorkRequest.Statuses.RUNNING,
         )
+        # Disable validation to allow setting an arbitrary task data
         self.playground.create_worker_task(
             task_name="noop",
             task_data={
@@ -325,6 +326,7 @@ class DebusineCollectorTests(TestCase):
                 "backend": BackendType.UNSHARE,
             },
             status=WorkRequest.Statuses.RUNNING,
+            validate=False,
         )
         gauge = self.collector().count_work_requests()
         self.assertEqual(gauge.name, "work_requests")

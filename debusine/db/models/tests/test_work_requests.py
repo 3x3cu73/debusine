@@ -86,6 +86,7 @@ from debusine.server.management.commands.delete_expired import (
 from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait import Delay
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -458,7 +459,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "extra fields not permitted"
+            ValidationError, "extra fields not permitted"
         ):
             self.playground.create_workflow(template, task_data={"noise": 1})
 
@@ -643,7 +644,7 @@ class WorkRequestManagerTests(TestCase):
     def test_pending_filter_by_worker(self) -> None:
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING, task_name="sbuild"
+            status=WorkRequest.Statuses.PENDING, task_name="noop"
         )
 
         worker = Worker.objects.create_with_fqdn(
@@ -677,7 +678,7 @@ class WorkRequestManagerTests(TestCase):
         """
         # Pending, not assigned to a worker WorkRequest
         work_request = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING, task_name="sbuild"
+            status=WorkRequest.Statuses.PENDING, task_name="noop"
         )
 
         # Is returned as expected
@@ -2372,6 +2373,7 @@ class WorkRequestTests(TestCase):
         wr = self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
+            task_data=ExternalDebsignData(unsigned=1),
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
@@ -2381,6 +2383,7 @@ class WorkRequestTests(TestCase):
         """A completed `Wait/ExternalDebsign` task requires no signature."""
         wr = self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=1),
             status=WorkRequest.Statuses.COMPLETED,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
@@ -3717,7 +3720,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def create_rdep(self) -> WorkRequest:
         """Create a reverse-dependency for the default work request."""
         rdep = self.playground.create_worker_task(
-            task_name='rdep', worker=self.work_request.worker
+            task_name='noop', worker=self.work_request.worker
         )
         rdep.add_dependency(self.work_request)
         return rdep
@@ -3786,7 +3789,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Success result with something else to do keeps rdep blocked."""
         rdep = self.create_rdep()
         work_request2 = self.playground.create_worker_task(
-            task_name='request-02',
+            task_name='noop',
             worker=self.work_request.worker,
             status=WorkRequest.Statuses.RUNNING,
         )

@@ -108,17 +108,20 @@ class ServiceStatusViewTests(TestCase):
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.RUNNING,
             worker=worker_amd64_1,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "arm64"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
 
         self.assertServiceStatus(
