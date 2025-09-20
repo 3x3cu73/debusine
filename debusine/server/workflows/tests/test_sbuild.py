@@ -61,6 +61,28 @@ class SbuildWorkflowTests(
             task_data=task_data or {},
         )
 
+    def create_sbuild_workflow(
+        self,
+        template: WorkflowTemplate,
+        source: Artifact,
+        target_distribution: str = "debian:bookworm",
+        architectures: list[str] = ["amd64"],
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        return self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {
+                    "source_artifact": source.pk,
+                },
+                "target_distribution": target_distribution,
+                "architectures": architectures,
+                **kwargs,
+            },
+            validate=validate,
+        )
+
     def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
         source_artifact = self.playground.create_source_artifact()
@@ -750,94 +772,80 @@ class SbuildWorkflowTests(
         """Test source_package error handling."""
         template = self.create_sbuild_template()
 
-        def create_orchestrator(
-            source: Artifact,
-            target_distribution: str = "debian:bookworm",
-            architectures: list[str] = ["amd64"],
-            **kwargs: Any,
-        ) -> SbuildWorkflow:
-            workflow = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {
-                        "source_artifact": source.pk,
-                    },
-                    "target_distribution": target_distribution,
-                    "architectures": architectures,
-                    **kwargs,
-                },
-                validate=False,
-            )
-            orchestrator = self.get_workflow(workflow)
-            return orchestrator
-
         invalid_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^input.source_artifact: unexpected artifact category: "
             r"'debusine:test'. Valid categories: "
             r"\['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow_utils.source_package_data(orchestrator)
+            self.create_sbuild_workflow(template, invalid_artifact)
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": ""}
         )
-        orchestrator = create_orchestrator(source)
+        wr = self.create_sbuild_workflow(template, source, validate=False)
         with self.assertRaisesRegex(
             WorkflowValidationError, "package architecture list is empty"
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-armhf"}
         )
-        orchestrator = create_orchestrator(
-            source, architectures=["kfreebsd-i386"]
+        wr = self.create_sbuild_workflow(
+            template, source, architectures=["kfreebsd-i386"], validate=False
         )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
         # wildcards support
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-amd64"}
         )
-        orchestrator = create_orchestrator(
-            source, architectures=["i386", "hurd-amd64"]
+        wr = self.create_sbuild_workflow(
+            template,
+            source,
+            architectures=["i386", "hurd-amd64"],
+            validate=False,
         )
-        self.assertEqual(orchestrator.architectures, {"hurd-amd64"})
+        self.assertEqual(self.get_workflow(wr).architectures, {"hurd-amd64"})
 
         # wildcards are for packages, not workflows
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "amd64"}
         )
-        orchestrator = create_orchestrator(source, architectures=["any"])
+        wr = self.create_sbuild_workflow(
+            template, source, architectures=["any"], validate=False
+        )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
-        orchestrator = create_orchestrator(source, backend="qemu")
-
+        wr = self.create_sbuild_workflow(
+            template, source, backend="qemu", validate=False
+        )
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             WorkflowValidationError, "environment not found for"
         ):
-            orchestrator._get_environment("any")
+            self.get_workflow(wr)._get_environment("any")
 
-        orchestrator = create_orchestrator(source, target_distribution="Ubuntu")
+        wr = self.create_sbuild_workflow(
+            template, source, target_distribution="Ubuntu", validate=False
+        )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "target_distribution must be in vendor:codename format",
         ):
-            orchestrator.validate_input()
+            self.get_workflow(wr).validate_input()
 
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload artifacts."""

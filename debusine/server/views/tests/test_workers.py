@@ -283,6 +283,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
             datetime(2022, 1, 5, 11, 14, 22, 242178, tz.utc),
         )
         work_request_running.task_data = {"invalid": True}
+        work_request_running.configured_task_data = {"invalid": True}
         work_request_running.save()
 
         with self.assertLogsContains(
@@ -295,10 +296,10 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
                 reverse('api:work-request-get-next'),
                 headers={"token": self.token.key},
             )
+            self.assertAPIResponseOk(response)
 
         # The running work request was aborted but could not be retried; we
         # got the pending one.
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
         work_request_running.refresh_from_db()
         self.assertEqual(
             work_request_running.status, WorkRequest.Statuses.ABORTED

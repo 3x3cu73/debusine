@@ -21,7 +21,7 @@ from django_pglocks import advisory_lock
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.locks import LockError, LockType
-from debusine.db.models import Artifact, Collection, CollectionItem
+from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks import GenerateSuiteIndexes
 from debusine.server.tasks.generate_suite_indexes import IndexInfo
@@ -31,8 +31,6 @@ from debusine.server.tasks.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupSingle, WorkerType
-from debusine.tasks.server import CollectionInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -52,14 +50,14 @@ class GenerateSuiteIndexesTests(TestCase):
             name=name, category=CollectionCategory.SUITE, data=data
         )
 
-    def create_task(
+    def create_work_request(
         self,
         *,
         suite_collection: LookupSingle,
         generate_at: datetime | None = None,
         assign_new_worker: bool = True,
-    ) -> GenerateSuiteIndexes:
-        """Create an instance of the :py:class:`GenerateSuiteIndexes` task."""
+    ) -> WorkRequest:
+        """Create a :py:class:`GenerateSuiteIndexes` work request."""
         if generate_at is None:
             generate_at = datetime.now(timezone.utc)
         work_request = self.playground.create_server_task(
@@ -72,28 +70,40 @@ class GenerateSuiteIndexesTests(TestCase):
             work_request.assign_worker(
                 self.playground.create_worker(worker_type=WorkerType.CELERY)
             )
+        return work_request
+
+    def create_task(
+        self,
+        *,
+        suite_collection: LookupSingle,
+        generate_at: datetime | None = None,
+        assign_new_worker: bool = True,
+    ) -> GenerateSuiteIndexes:
+        """Create an instance of the :py:class:`GenerateSuiteIndexes` task."""
+        work_request = self.create_work_request(
+            suite_collection=suite_collection,
+            generate_at=generate_at,
+            assign_new_worker=assign_new_worker,
+        )
         task = work_request.get_task()
         assert isinstance(task, GenerateSuiteIndexes)
         return task
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
+        collection = self.create_suite_collection("bookworm")
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
-        task_db = FakeTaskDatabase(
-            single_collection_lookups={
-                # suite_collection
-                (suite_collection, None): CollectionInfo(
-                    id=1, category=CollectionCategory.SUITE, data={}
-                )
-            }
-        )
-        task = self.create_task(
+        work_request = self.create_work_request(
             suite_collection=suite_collection, assign_new_worker=False
         )
-
+        work_request.configure_for_worker(
+            self.playground.create_worker(worker_type=WorkerType.CELERY)
+        )
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
-            GenerateSuiteIndexesDynamicData(suite_collection_id=1),
+            work_request.dynamic_task_data,
+            GenerateSuiteIndexesDynamicData(
+                suite_collection_id=collection.pk
+            ).dict(exclude_unset=True),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

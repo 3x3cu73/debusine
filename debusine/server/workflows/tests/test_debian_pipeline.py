@@ -60,7 +60,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
     ) -> DebianPipelineWorkflow:
         """Create a debian pipeline workflow."""
         task_data = {
-            "source_artifact": 10,
+            "source_artifact": self.source_artifact.id,
             "vendor": "debian",
             "codename": "bookworm",
         }
@@ -74,7 +74,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
     def orchestrate(self, extra_data: dict[str, Any]) -> WorkRequest:
         """Create and orchestrate a DebianPipelineWorkflow."""
         data = {
-            "source_artifact": 10,
+            "source_artifact": self.source_artifact.id,
             "vendor": "debian",
             "codename": "bookworm",
             "enable_autopkgtest": False,
@@ -144,20 +144,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=artifact.id, vendor="debian", codename="sid"
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow.compute_dynamic_data(TaskDatabase(wr))
+            self.playground.create_workflow(
+                task_name="debian_pipeline",
+                task_data=DebianPipelineWorkflowData(
+                    source_artifact=artifact.id, vendor="debian", codename="sid"
+                ),
+            )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Return source artifact id."""

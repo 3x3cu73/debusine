@@ -78,10 +78,11 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
         self,
         *,
         extra_task_data: dict[str, Any] | None = None,
+        validate: bool = True,
     ) -> LintianWorkflow:
         """Create a lintian workflow."""
         task_data = {
-            "source_artifact": 20,
+            "source_artifact": self.source_artifact.pk,
             "binary_artifacts": [
                 "internal@collections/name:build-amd64",
                 "internal@collections/name:build-i386",
@@ -92,7 +93,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
         if extra_task_data is not None:
             task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="lintian", task_data=task_data, validate=False
+            task_name="lintian", task_data=task_data, validate=validate
         )
         return self.get_workflow(wr)
 
@@ -226,7 +227,8 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         w = self.create_lintian_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"}
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -240,7 +242,8 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
         w = self.create_lintian_workflow(
             extra_task_data={
                 "reference_qa_results": "nonexistent@debian:qa-results"
-            }
+            },
+            validate=False,
         )
 
         with self.assertRaisesRegex(

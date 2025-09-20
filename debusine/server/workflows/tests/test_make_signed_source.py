@@ -9,6 +9,7 @@
 
 """Unit tests for the make_signed_source workflow."""
 from collections.abc import Sequence
+from typing import ClassVar
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -43,6 +44,26 @@ from debusine.test.test_utils import preserve_task_registry
 
 class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
+
+    source_artifact: ClassVar[Artifact]
+    binary_amd64: ClassVar[Artifact]
+    binary_i386: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+        cls.binary_amd64 = (
+            cls.playground.create_minimal_binary_package_artifact(
+                architecture="amd64"
+            )
+        )
+        cls.binary_i386 = cls.playground.create_minimal_binary_package_artifact(
+            architecture="i386"
+        )
 
     def create_signing_template_artifact(self, architecture: str) -> Artifact:
         """

@@ -714,7 +714,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         started_at: dt.datetime | None = None,
         parent: Optional["WorkRequest"] = None,
-        worker: Optional["Worker"] = None,
         unblock_strategy: str = _UnblockStrategy.DEPS,
         priority_base: int = 0,
         expiration_delay: int | dt.timedelta | None = None,
@@ -748,13 +747,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             started_at=started_at,
             status=status,
             parent=parent,
-            worker=worker,
             unblock_strategy=unblock_strategy,
             priority_base=priority_base,
             expiration_delay=expiration_delay,
             **kwargs,
         )
         wr.full_clean()
+
+        # Worker tasks are not configured on creation, because configuring them
+        # requires knowing their assigned worker
+
         return wr
 
     def create_server(
@@ -795,6 +797,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             **kwargs,
         )
         wr.full_clean()
+        if status != WorkRequest.Statuses.BLOCKED:
+            wr.apply_task_configuration()
+            wr.save()
+
         return wr
 
     @staticmethod
@@ -840,6 +846,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             **kwargs,
         )
         wr.full_clean()
+        if status != WorkRequest.Statuses.BLOCKED:
+            wr.apply_task_configuration()
+            wr.save()
+
         return wr
 
     def create_internal(
@@ -872,6 +882,12 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             **kwargs,
         )
         wr.full_clean()
+
+        # FIXME: Configuring internal tasks leads to an error:
+        # "Internal tasks other than workflow callbacks cannot be instantiated"
+        # Is there a use case to configure workflow callbacks, or should
+        # configuration be skipped for internal tasks?
+
         return wr
 
     def create_wait(
@@ -905,6 +921,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             **kwargs,
         )
         wr.full_clean()
+        if status != WorkRequest.Statuses.BLOCKED:
+            wr.apply_task_configuration()
+            wr.save()
+
         return wr
 
     def create_workflow_callback(
@@ -989,6 +1009,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         work_request.full_clean()
         work_request._validate_workflow()
+        work_request.apply_task_configuration()
+        work_request.save()
 
         return work_request
 
@@ -2186,6 +2208,17 @@ class WorkRequest(models.Model):
                 )
                 return False
 
+        if self.configured_task_data is None:
+            match self.task_type:
+                case TaskTypes.INTERNAL:
+                    pass
+                case TaskTypes.WORKFLOW:
+                    self.apply_task_configuration()
+                case _:
+                    raise AssertionError(
+                        f"Unconfigured {self.task_type} task marked running"
+                    )
+
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING
         self.save()
@@ -2621,6 +2654,12 @@ class WorkRequest(models.Model):
             )
             return False
         self.status = self.Statuses.PENDING
+
+        if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
+            # WORKER tasks require a worker to configure
+            # INTERNAL tasks configuration needs are currently unclear
+            self.apply_task_configuration()
+
         self.save()
 
         self.schedule_workflow_update()
@@ -2821,7 +2860,9 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def apply_task_configuration(self, worker: "Worker") -> None:
+    def apply_task_configuration(
+        self, worker: Optional["Worker"] = None
+    ) -> None:
         """Apply task configuration, filling configured_task_data."""
         from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (

@@ -524,6 +524,12 @@ class Playground(ArtifactPlayground):
                 stack.enter_context(
                     mock.patch("debusine.db.models.WorkRequest.full_clean")
                 )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
+                )
             return WorkRequest.objects.create_workflow(
                 template=template,
                 data=task_data or {},
@@ -544,6 +550,7 @@ class Playground(ArtifactPlayground):
         assign_contributor_role: bool = False,
         completed_at: dt.datetime | None = None,
         validate: bool = True,
+        worker: Worker | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -607,8 +614,9 @@ class Playground(ArtifactPlayground):
                 users=[work_request.created_by],
             )
 
-        if assign_new_worker:
-            work_request.assign_worker(self.create_worker())
+        assert not (worker and assign_new_worker)
+        if worker or assign_new_worker:
+            self.assign_worker(work_request, worker, validate=validate)
 
         if mark_running:
             work_request.mark_running()
@@ -622,11 +630,36 @@ class Playground(ArtifactPlayground):
 
         return work_request
 
+    def assign_worker(
+        self,
+        work_request: WorkRequest,
+        worker: Worker | None = None,
+        validate: bool = True,
+    ) -> None:
+        """
+        Assign a worker to a WorkRequest.
+
+        :param worker: the worker to assign. If None, a new worker will be
+          created.
+        """
+        if worker is None:
+            worker = self.create_worker()
+
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest.configure_for_worker"
+                    )
+                )
+            work_request.assign_worker(worker)
+
     @context.disable_permission_checks()
     def create_server_task(
         self,
         task_name: str = "servernoop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for a server task."""
         return WorkRequest.objects.create_server(
@@ -634,6 +667,7 @@ class Playground(ArtifactPlayground):
             task_data=task_data,
             created_by=self.get_default_user(),
             workspace=self.create_workspace(public=True),
+            status=status,
         )
 
     @context.disable_permission_checks()
@@ -703,6 +737,12 @@ class Playground(ArtifactPlayground):
                 stack.enter_context(
                     mock.patch("debusine.db.models.WorkRequest.full_clean")
                 )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
+                )
             work_request = WorkRequest.objects.create_signing(**defaults)
 
         if mark_running:
@@ -741,6 +781,12 @@ class Playground(ArtifactPlayground):
             if not validate:
                 stack.enter_context(
                     mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
                 )
             work_request = WorkRequest.objects.create_wait(**defaults)
 

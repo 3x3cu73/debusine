@@ -10,7 +10,7 @@
 """Unit tests for the piuparts workflow."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from django.utils import timezone
 
@@ -62,22 +62,49 @@ from debusine.test.test_utils import preserve_task_registry
 class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
     """Unit tests for :py:class:`PiupartsWorkflow`."""
 
+    source_artifact: ClassVar[Artifact]
+    binary_artifact1: ClassVar[Artifact]
+    binary_artifact2: ClassVar[Artifact]
+    binary_artifact3: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+        cls.binary_artifact1 = (
+            cls.playground.create_minimal_binary_package_artifact("hello1")
+        )
+        cls.binary_artifact2 = (
+            cls.playground.create_minimal_binary_package_artifact("hello2")
+        )
+        cls.binary_artifact3 = (
+            cls.playground.create_minimal_binary_package_artifact("hello3")
+        )
+
     def create_piuparts_workflow(
         self,
         *,
         extra_task_data: dict[str, Any] | None = None,
+        validate: bool = True,
     ) -> PiupartsWorkflow:
         """Create a piuparts workflow."""
         task_data = {
-            "source_artifact": 1,
-            "binary_artifacts": [39, 46, 53],
+            "source_artifact": self.source_artifact.pk,
+            "binary_artifacts": [
+                self.binary_artifact1.pk,
+                self.binary_artifact2.pk,
+                self.binary_artifact3.pk,
+            ],
             "vendor": "debian",
             "codename": "bookworm",
         }
         if extra_task_data is not None:
             task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="piuparts", task_data=task_data, validate=False
+            task_name="piuparts", task_data=task_data, validate=validate
         )
         return self.get_workflow(wr)
 
@@ -203,7 +230,8 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         w = self.create_piuparts_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"}
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -217,7 +245,8 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         w = self.create_piuparts_workflow(
             extra_task_data={
                 "reference_qa_results": "nonexistent@debian:qa-results"
-            }
+            },
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -1058,25 +1087,22 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         binary_artifact = (
             self.playground.create_debian_environments_collection()
         )
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [f"{binary_artifact.id}@collections"]
-                ),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         with self.assertRaisesRegex(
             LookupError,
             f"^'{binary_artifact.id}@collections' is of type 'collection' "
             f"instead of expected 'artifact_or_promise'",
         ):
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            self.playground.create_workflow(
+                task_name="piuparts",
+                task_data=PiupartsWorkflowData(
+                    source_artifact=source_artifact.id,
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        [f"{binary_artifact.id}@collections"]
+                    ),
+                    vendor="debian",
+                    codename="trixie",
+                ),
+            )
 
     def test_compute_dynamic_data_binary_promises(self) -> None:
         source_artifact = self.playground.create_source_artifact()

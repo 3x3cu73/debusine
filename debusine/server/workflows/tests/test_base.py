@@ -10,14 +10,21 @@
 """Tests for base workflow code."""
 
 import logging
+from typing import ClassVar
 from unittest import mock
 
 from debusine.db.models import WorkRequest
+from debusine.db.playground import scenarios
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows.base import (
+    Workflow,
     WorkflowRunError,
     orchestrate_workflow,
 )
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    WorkRequestWorkflowData,
+)
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -117,7 +124,7 @@ class OrchestrateWorkflowTests(TestCase):
         """If a workflow already has dynamic data, it is left alone."""
 
         class ExampleDynamicData(BaseDynamicTaskData):
-            dynamic: str
+            dynamic: str = "unset"
 
         class ExampleWorkflow(
             SampleWorkflow[BaseWorkflowData, ExampleDynamicData]
@@ -349,6 +356,7 @@ class OrchestrateWorkflowTests(TestCase):
         # migrated.)
         wr = self.playground.create_workflow(task_name="noop")
         wr.task_data = {"nonsense": ""}
+        wr.configured_task_data = {"nonsense": ""}
         wr.save()
         wr.mark_running()
         expected_message = "Failed to configure: 1 validation error"
@@ -512,3 +520,71 @@ class OrchestrateWorkflowTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+
+
+class TaskConfigurationTests(TestCase):
+    """test :py:class:`Workflow` task configuration handling."""
+
+    scenario = scenarios.DefaultContext()
+
+    workflow_wr: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Add a sample user to the test fixture."""
+        super().setUpTestData()
+        cls.workflow_wr = cls.playground.create_workflow()
+
+    def setUp(self) -> None:
+        super().setUp()
+        workflow = self.workflow_wr.get_task()
+        assert isinstance(workflow, Workflow)
+        self.workflow = workflow
+
+    def test_ensure_child_worker(self) -> None:
+        wr = self.workflow.work_request_ensure_child_worker(
+            task_name="noop", workflow_data=WorkRequestWorkflowData()
+        )
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_ensure_child_server(self) -> None:
+        wr = self.workflow.work_request_ensure_child_server(
+            task_name="servernoop", workflow_data=WorkRequestWorkflowData()
+        )
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_ensure_child_internal(self) -> None:
+        wr = self.workflow.work_request_ensure_child_internal(
+            task_name="workflow", workflow_data=WorkRequestWorkflowData()
+        )
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_ensure_child_workflow(self) -> None:
+        wr = self.workflow.work_request_ensure_child_workflow(
+            task_name="noop", workflow_data=WorkRequestWorkflowData()
+        )
+        # Child workflows are special in that they are created as pending, but
+        # unconfigured, as the parent orchestrator will still want to add extra
+        # dependencies to them
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+
+    def test_work_request_ensure_child_signing(self) -> None:
+        wr = self.workflow.work_request_ensure_child_signing(
+            task_name="noop", workflow_data=WorkRequestWorkflowData()
+        )
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_work_request_ensure_child_wait(self) -> None:
+        package = self.playground.create_minimal_binary_package_artifact()
+        wr = self.workflow.work_request_ensure_child_wait(
+            task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=package.pk),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+        self.assertIsNone(wr.configured_task_data)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)

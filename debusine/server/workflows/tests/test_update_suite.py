@@ -154,6 +154,20 @@ class UpdateSuiteWorkflowTests(TestCase):
             workflow_data_json__step="generate-suite-indexes-sid"
         )
         release_item = self.create_release_item(suite, generate_suite_indexes)
+
+        # Resolve the promise in the internal collection
+        # FIXME: is there a better way to do this in tests?
+        assert workflow.internal_collection is not None
+        assert release_item.artifact is not None
+        workflow.internal_collection.manager.add_artifact(
+            release_item.artifact,
+            user=release_item.created_by_user,
+            workflow=workflow,
+            name="generated-release-sid",
+            variables=release_item.data,
+            replace=True,
+        )
+
         self.assertQuerySetEqual(
             suite.child_items.values_list("artifact", "data__path"),
             [(release_item.artifact_id, "Release")],

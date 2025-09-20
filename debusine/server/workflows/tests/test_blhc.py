@@ -422,7 +422,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
             data={
                 "promise_work_request_id": 2,
                 "promise_workflow_id": 1,
-                "promise_category": ArtifactCategory.TEST,
+                "promise_category": ArtifactCategory.PACKAGE_BUILD_LOG,
                 "source_package_name": "hello",
                 "source_package_version": "1.0-1",
             },

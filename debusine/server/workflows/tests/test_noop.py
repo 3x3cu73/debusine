@@ -21,4 +21,4 @@ class NoopWorkflowTests(WorkflowTestBase[NoopWorkflow]):
         """Test instantiating a NoopWorkflow."""
         wr = self.playground.create_workflow(task_name="noop")
         wf = self.get_workflow(wr)
-        self.assertEqual(wf.data, BaseWorkflowData())
+        self.assertIsInstance(wf.data, BaseWorkflowData)

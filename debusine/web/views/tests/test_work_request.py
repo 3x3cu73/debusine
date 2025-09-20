@@ -839,7 +839,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         user = self.playground.get_default_user()
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
-            task_data=ExternalDebsignData(unsigned=1),
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -877,7 +877,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A running `ExternalDebsign` only shows a prompt to its creator."""
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
-            task_data=ExternalDebsignData(unsigned=1),
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )

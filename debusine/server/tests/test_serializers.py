@@ -63,6 +63,7 @@ class WorkRequestSerializerTests(TestCase):
     work_request: ClassVar[WorkRequest]
     work_request_serializer: ClassVar[WorkRequestSerializer]
     workspace: ClassVar[Workspace]
+    source_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -70,6 +71,10 @@ class WorkRequestSerializerTests(TestCase):
         super().setUpTestData()
 
         cls.token = cls.playground.create_user_token()
+        cls.source_artifact = cls.playground.create_source_artifact()
+        cls.playground.create_debian_environment(
+            codename="sid", architecture="amd64"
+        )
 
         worker = Worker.objects.create_with_fqdn(
             'worker.lan', token=cls.playground.create_bare_token()
@@ -83,8 +88,8 @@ class WorkRequestSerializerTests(TestCase):
             worker=worker,
             task_name='sbuild',
             task_data=SbuildData(
-                input=SbuildInput(source_artifact=1),
-                host_architecture="x64",
+                input=SbuildInput(source_artifact=cls.source_artifact.pk),
+                host_architecture="amd64",
                 environment="debian/match:codename=sid",
             ),
             created_by=cls.token.user,
