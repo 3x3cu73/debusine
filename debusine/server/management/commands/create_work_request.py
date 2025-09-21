@@ -148,7 +148,6 @@ class Command(DebusineBaseCommand):
                         # top of the method, but mypy doesn't seem to
                         # understand it
                         assert False  # pragma: no cover
-                work_request.full_clean()
             except Exception as e:
                 raise CommandError(
                     f"Failed to create work request: {e}", returncode=3

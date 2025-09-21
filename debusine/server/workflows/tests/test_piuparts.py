@@ -80,6 +80,11 @@ class PiupartsWorkflowTests(TestCase):
         architecture: str,
     ) -> CollectionItem:
         """Add a piuparts result to a ``debian:qa-results`` collection."""
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+        )
         return qa_results.manager.add_bare_data(
             BareDataCategory.QA_RESULT,
             user=self.playground.get_default_user(),
@@ -88,9 +93,7 @@ class PiupartsWorkflowTests(TestCase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int(timezone.now().timestamp()),
-                "work_request_id": self.playground.create_worker_task(
-                    task_name="piuparts", result=WorkRequest.Results.SUCCESS
-                ).id,
+                "work_request_id": work_request.id,
             },
         )
 

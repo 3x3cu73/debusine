@@ -737,7 +737,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 exclude_unset=True
             )
 
-        return self.create(
+        wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.WORKER,
             task_name=task_name,
@@ -752,6 +752,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             expiration_delay=expiration_delay,
             **kwargs,
         )
+        wr.full_clean()
+        return wr
 
     def create_server(
         self,
@@ -779,7 +781,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 exclude_unset=True
             )
 
-        return self.create(
+        wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.SERVER,
             task_name=task_name,
@@ -790,6 +792,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             priority_base=priority_base,
             **kwargs,
         )
+        wr.full_clean()
+        return wr
 
     @staticmethod
     def _serialize_task_data(
@@ -822,7 +826,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 exclude_unset=True
             )
 
-        return self.create(
+        wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.SIGNING,
             task_name=task_name,
@@ -833,6 +837,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             priority_base=priority_base,
             **kwargs,
         )
+        wr.full_clean()
+        return wr
 
     def create_internal(
         self,
@@ -852,7 +858,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             kwargs["workflow_data_json"] = workflow_data.dict(
                 exclude_unset=True
             )
-        return self.create(
+        wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.INTERNAL,
             task_name=task_name,
@@ -863,6 +869,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             priority_base=priority_base,
             **kwargs,
         )
+        wr.full_clean()
+        return wr
 
     def create_wait(
         self,
@@ -883,7 +891,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 exclude_unset=True
             )
 
-        return self.create(
+        wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.WAIT,
             task_name=task_name,
@@ -894,6 +902,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             priority_base=priority_base,
             **kwargs,
         )
+        wr.full_clean()
+        return wr
 
     def create_workflow_callback(
         self,
@@ -934,11 +944,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         data: dict[str, Any],
         parent: Optional["WorkRequest"] = None,
         status: _WorkRequestStatuses | None = None,
-        validate: bool = True,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
-        from debusine.server.workflows import Workflow
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
         enforce(template.can_run)
@@ -977,15 +985,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             )
             work_request.save()
 
-        if validate:
-            # Lookup the orchestrator
-            workflow_cls = Workflow.from_name(template.task_name)
-
-            # Instantiate the orchestrator
-            orchestrator = workflow_cls(work_request)
-
-            # Thorough input validation
-            orchestrator.validate_input()
+        work_request.full_clean()
+        work_request._validate_workflow()
 
         return work_request
 
@@ -1541,7 +1542,6 @@ class WorkRequest(models.Model):
             workflow_data=workflow_data,
             event_reactions=event_reactions,
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -1569,7 +1569,6 @@ class WorkRequest(models.Model):
             priority_base=self.priority_effective,
             workflow_data=workflow_data,
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -1597,7 +1596,6 @@ class WorkRequest(models.Model):
             priority_base=self.priority_effective + relative_priority,
             workflow_data=workflow_data,
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -1633,7 +1631,6 @@ class WorkRequest(models.Model):
                 event_reactions.dict() if event_reactions else {}
             ),
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -1661,7 +1658,6 @@ class WorkRequest(models.Model):
             priority_base=self.priority_effective,
             workflow_data=workflow_data,
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -1689,7 +1685,6 @@ class WorkRequest(models.Model):
             workflow_data=workflow_data,
             priority_base=self.priority_effective,
         )
-        child.full_clean()
 
         workflow_status = compute_workflow_runtime_status(self)
         self.workflow_runtime_status = workflow_status
@@ -2052,6 +2047,25 @@ class WorkRequest(models.Model):
                 # Without this pass, python coverage is currently unable to
                 # detect that code does flow through here
                 pass
+
+    def _validate_workflow(self) -> None:
+        """Perform validation of workflow data."""
+        # Import here to prevent circular imports
+        from debusine.server.workflows import Workflow
+
+        if self.workflow_template is None:
+            raise AssertionError(
+                "workflow_template is unset in a workflow WorkRequest"
+            )
+
+        # Lookup the orchestrator
+        workflow_cls = Workflow.from_name(self.workflow_template.task_name)
+
+        # Instantiate the orchestrator
+        orchestrator = workflow_cls(self)
+
+        # Thorough input validation
+        orchestrator.validate_input()
 
     def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
         """

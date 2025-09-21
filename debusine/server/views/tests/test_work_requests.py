@@ -49,6 +49,7 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestWorkflowData,
 )
+from debusine.tasks.models import SbuildBuildComponent, SbuildData, SbuildInput
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -268,7 +269,15 @@ class WorkRequestViewTests(WorkRequestTestCase):
         work_request = self.playground.create_worker_task(
             worker=self.worker_01,
             task_name='sbuild',
-            task_data={'architecture': 'amd64'},
+            task_data=SbuildData(
+                input=SbuildInput(source_artifact=10),
+                environment="debian/match:codename=sid",
+                host_architecture="amd64",
+                build_components=[
+                    SbuildBuildComponent.ANY,
+                    SbuildBuildComponent.ALL,
+                ],
+            ),
             status=WorkRequest.Statuses.PENDING,
             workspace=workspace,
         )

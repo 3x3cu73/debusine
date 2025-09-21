@@ -144,6 +144,7 @@ class WorkerStatusTests(TestCase):
                 task_name="noop",
                 task_data={"host_architecture": "amd64"},
                 status=wr_status,
+                validate=False,
             )
 
         for wr_status in (
@@ -154,6 +155,7 @@ class WorkerStatusTests(TestCase):
                 task_name="noop",
                 task_data={"host_architecture": "amd64"},
                 status=wr_status,
+                validate=False,
             )
 
         status = WorkerStatus.get_status()
@@ -247,6 +249,7 @@ class WorkerStatusTests(TestCase):
             task_name="sbuild",
             task_data={"foo": "bar"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
 
         status = WorkerStatus.get_status()
@@ -372,6 +375,7 @@ class WorkerStatusTests(TestCase):
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.RUNNING,
             worker=worker,
+            validate=False,
         )
 
         status = WorkerStatus.get_status()
@@ -398,6 +402,7 @@ class WorkerStatusTests(TestCase):
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
+            validate=False,
         )
 
         status = WorkerStatus.get_status()
@@ -442,6 +447,7 @@ class WorkerStatusTests(TestCase):
             task_name="noop",
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
         status = WorkerStatus.get_status()
         self.assertIn("arch1", status.external_workers_arch)
@@ -474,16 +480,19 @@ class WorkerStatusTests(TestCase):
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
             task_data={"host_architecture": "arm64"},
             status=WorkRequest.Statuses.PENDING,
+            validate=False,
         )
 
         # Create three connected workers
@@ -530,12 +539,14 @@ class WorkerStatusTests(TestCase):
             task_data={"host_architecture": "arm64"},
             status=WorkRequest.Statuses.RUNNING,
             worker=worker_arm64_1,
+            validate=False,
         )
 
         # Create a running wait task
         self.playground.create_wait_task(
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
+            validate=False,
         )
 
         actual = WorkerStatus.get_status()

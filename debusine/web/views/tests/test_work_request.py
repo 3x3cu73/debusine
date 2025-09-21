@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from datetime import timedelta
 from itertools import zip_longest
 from typing import Any, ClassVar, Literal
-from unittest.mock import patch
+from unittest import mock
 
 import lxml
 import yaml
@@ -47,6 +47,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.playground import scenarios
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
@@ -838,6 +839,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         user = self.playground.get_default_user()
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=1),
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -875,6 +877,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A running `ExternalDebsign` only shows a prompt to its creator."""
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=1),
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
@@ -1058,6 +1061,21 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, "//table[@id='reverse_dependencies-work_request-list']"
         )
         self.assertWorkRequestRow(table.tbody.tr[0], dependent)
+
+    def test_validation_error_message(self) -> None:
+        wr = self.playground.create_worker_task()
+        wr.task_data = {"invalid": True}
+        wr.save()
+        response = self.client.get(wr.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        el = self.assertHasElement(tree, "//div[@id='validation-error']")
+        self.assertTextContentEqual(
+            el,
+            "{'task_data': ['invalid Worker task data: 1 validation error"
+            " for NoopData\\ninvalid\\n  extra fields not permitted"
+            " (type=value_error.extra)']}",
+            dump_on_error=True,
+        )
 
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
@@ -1297,6 +1315,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "amd64"},
+            validate=False,
         )
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
@@ -1321,6 +1340,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "i386"},
+            validate=False,
         )
 
         self.playground.create_worker_task(
@@ -1339,6 +1359,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="sbuild",
+            validate=False,
         )
 
         response = self.client.get(
@@ -1883,7 +1904,7 @@ class WorkRequestPluginTests(TestCase):
         """Return value from do_get_description_data() (dynamic_data is set)."""
         self.plugin.task.dynamic_data = BaseDynamicTaskData()
 
-        with patch.object(
+        with mock.patch.object(
             self.plugin, "do_get_description_data", return_value="X"
         ) as mocked:
             self.assertEqual(self.plugin.get_description_data(), "X")
@@ -1893,7 +1914,9 @@ class WorkRequestPluginTests(TestCase):
         """Return empty dictionary (dynamic data is None)."""
         self.plugin.task.dynamic_data = None
 
-        with patch.object(self.plugin, "do_get_description_data") as mocked:
+        with mock.patch.object(
+            self.plugin, "do_get_description_data"
+        ) as mocked:
             result = self.plugin.get_description_data()
             self.assertEqual(result, {})
             mocked.assert_not_called()

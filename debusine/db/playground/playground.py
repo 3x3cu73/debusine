@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from secrets import token_hex
 from typing import Any, Literal, TYPE_CHECKING, assert_never, overload
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -473,8 +474,8 @@ class Playground(ArtifactPlayground):
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
         created_by: User | None = None,
-        validate: bool = True,
         workspace: Workspace | None = None,
+        validate: bool = True,
     ) -> WorkRequest:
         """Create a workflow."""
         if created_by is None:
@@ -507,19 +508,28 @@ class Playground(ArtifactPlayground):
                 task_data, exclude_unset=True
             )
 
-        with context.local():
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(context.local())
             context.reset()
             context.set_scope(template.workspace.scope)
             context.set_user(created_by)
             template.workspace.set_current()
-            with context.disable_permission_checks():
-                return WorkRequest.objects.create_workflow(
-                    template=template,
-                    data=task_data or {},
-                    parent=parent,
-                    status=status,
-                    validate=validate,
+            stack.enter_context(context.disable_permission_checks())
+            if not validate:
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest._validate_workflow"
+                    )
                 )
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            return WorkRequest.objects.create_workflow(
+                template=template,
+                data=task_data or {},
+                parent=parent,
+                status=status,
+            )
 
     @context.disable_permission_checks()
     def create_worker_task(
@@ -533,6 +543,7 @@ class Playground(ArtifactPlayground):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         assign_contributor_role: bool = False,
         completed_at: dt.datetime | None = None,
+        validate: bool = True,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -576,7 +587,12 @@ class Playground(ArtifactPlayground):
 
         created_at = defaults.pop("created_at", None)
 
-        work_request = WorkRequest.objects.create_worker(**defaults)
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            work_request = WorkRequest.objects.create_worker(**defaults)
 
         # created_at is set to now automatically by create via auto_now_add, so
         # if a specific value was requested we need to set it after creation
@@ -625,14 +641,20 @@ class Playground(ArtifactPlayground):
         self,
         task_name: str = "noop",
         status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        validate: bool = True,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for an internal task."""
-        return WorkRequest.objects.create_internal(
-            task_name=task_name,
-            workspace=self.create_workspace(public=True),
-            created_by=self.get_default_user(),
-            status=status,
-        )
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            return WorkRequest.objects.create_internal(
+                task_name=task_name,
+                workspace=self.create_workspace(public=True),
+                created_by=self.get_default_user(),
+                status=status,
+            )
 
     @context.disable_permission_checks()
     def create_signing_task(
@@ -641,6 +663,7 @@ class Playground(ArtifactPlayground):
         workspace: Workspace | None = None,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
+        validate: bool = True,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -675,7 +698,12 @@ class Playground(ArtifactPlayground):
 
         defaults.update(kwargs)
 
-        work_request = WorkRequest.objects.create_signing(**defaults)
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            work_request = WorkRequest.objects.create_signing(**defaults)
 
         if mark_running:
             work_request.mark_running()
@@ -689,6 +717,7 @@ class Playground(ArtifactPlayground):
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         mark_running: bool = False,
+        validate: bool = True,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -708,7 +737,12 @@ class Playground(ArtifactPlayground):
             defaults["created_by"] = self.get_default_user()
         defaults.update(kwargs)
 
-        work_request = WorkRequest.objects.create_wait(**defaults)
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            work_request = WorkRequest.objects.create_wait(**defaults)
 
         if mark_running:
             work_request.mark_running()
