@@ -32,6 +32,7 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
@@ -41,11 +42,12 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
 
-class SbuildWorkflowTests(CollectionTestMixin, TestCase):
+class SbuildWorkflowTests(
+    CollectionTestMixin, WorkflowTestBase[SbuildWorkflow]
+):
     """Unit tests for SbuildWorkflow class."""
 
     def create_sbuild_template(
@@ -61,19 +63,24 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
+        source_artifact = self.playground.create_source_artifact()
+        self.playground.create_debian_environment(
+            vendor="debian", codename="bookworm"
+        )
         task_data: dict[str, Any] = {
             "input": {
-                "source_artifact": 42,
+                "source_artifact": source_artifact.id,
             },
             "target_distribution": "debian:bookworm",
             "architectures": ["all", "amd64"],
         }
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
             task_data=task_data,
             workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
-        self.assertEqual(w.data.input.source_artifact, 42)
+        w = self.get_workflow(wr)
+        self.assertEqual(w.data.input.source_artifact, source_artifact.id)
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
@@ -91,11 +98,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "components": ["main", "non-free"],
             },
         ]
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
             task_data=task_data,
             workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
+        w = self.get_workflow(wr)
         assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
         assert w.data.extra_repositories is not None
@@ -115,7 +123,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 architectures=["all"],
             ),
         )
-        workflow = SbuildWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -147,7 +155,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
 
-        o = SbuildWorkflow(wr)
+        o = self.get_workflow(wr)
         self.assertEqual(workflow_utils.source_package(o), source)
         self.assertEqual(o.architectures, {"all"})
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
@@ -177,7 +185,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "environment_variant": "buildd",
             },
         )
-        o = SbuildWorkflow(wr)
+        o = self.get_workflow(wr)
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
@@ -204,7 +212,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
             for wr_archs in (["amd64"], ["all"], ["arm64", "all"]):
                 with self.subTest("", dsc_arch=dsc_arch, wr_archs=wr_archs):
-                    o = SbuildWorkflow(
+                    o = self.get_workflow(
                         self.playground.create_workflow(
                             template,
                             task_data={
@@ -377,7 +385,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             )
 
         # populate() idempotence
-        orchestrator = SbuildWorkflow(wr)
+        orchestrator = self.get_workflow(wr)
         orchestrator.populate()
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
@@ -760,7 +768,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
                 validate=False,
             )
-            orchestrator = SbuildWorkflow(workflow)
+            orchestrator = self.get_workflow(workflow)
             return orchestrator
 
         invalid_artifact, _ = self.playground.create_artifact(
@@ -846,7 +854,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 architectures=["amd64"],
             ),
         )
-        SbuildWorkflow(wf).populate()
+        self.get_workflow(wf).populate()
 
         children = list(WorkRequest.objects.filter(parent=wf))
         self.assertEqual(len(children), 1)
@@ -875,7 +883,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 architectures=["all"],
             ),
         )
-        SbuildWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
         children = list(wr.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
@@ -910,5 +918,5 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
 
-        workflow = SbuildWorkflow(wr)
+        workflow = self.get_workflow(wr)
         self.assertEqual(workflow.get_label(), "sbuild")

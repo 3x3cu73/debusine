@@ -38,7 +38,7 @@ from debusine.artifacts.models import (
     DebianUpload,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
@@ -162,9 +162,8 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     TASK_NAME = "reverse_dependencies_autopkgtest"
 
-    def __init__(self, work_request: "WorkRequest") -> None:
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 

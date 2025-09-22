@@ -22,7 +22,6 @@ from debusine.db.models import (
     TaskDatabase,
     WorkRequest,
 )
-from debusine.server.workflows import UpdateSuiteWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import UpdateSuiteData
 from debusine.signing.models import SigningMode
@@ -56,10 +55,9 @@ class UpdateSuiteWorkflowTests(TestCase):
                 suite_collection=f"sid@{CollectionCategory.SUITE}"
             ),
         )
-        workflow = UpdateSuiteWorkflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            wr.get_task().compute_dynamic_data(TaskDatabase(wr)),
             BaseDynamicTaskData(subject="sid"),
         )
 

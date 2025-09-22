@@ -625,7 +625,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_server_task(
         self,
-        task_name: str = "noop",
+        task_name: str = "servernoop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for a server task."""

@@ -39,7 +39,10 @@ from debusine.server.workflows.reverse_dependencies_autopkgtest import (
     _BinaryPackage,
     _SourcePackage,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
@@ -53,11 +56,12 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
+class ReverseDependenciesAutopkgtestWorkflowTests(
+    WorkflowTestBase[ReverseDependenciesAutopkgtestWorkflow]
+):
     """Unit tests for :py:class:`ReverseDependenciesAutopkgtestWorkflow`."""
 
     sid: ClassVar[Collection]
@@ -92,7 +96,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             parent=parent,
             validate=validate,
         )
-        return ReverseDependenciesAutopkgtestWorkflow(wr)
+        return self.get_workflow(wr)
 
     def create_source_package(
         self,
@@ -830,7 +834,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             )
 
         # Population is idempotent.
-        ReverseDependenciesAutopkgtestWorkflow(rdep_autopkgtest).populate()
+        self.get_workflow(rdep_autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=rdep_autopkgtest))
         self.assertEqual(len(children), 2)
 
@@ -988,7 +992,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         )
 
         # Population is idempotent.
-        ReverseDependenciesAutopkgtestWorkflow(rdep_autopkgtest).populate()
+        self.get_workflow(rdep_autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=rdep_autopkgtest))
         self.assertEqual(len(children), 1)
 
@@ -1009,7 +1013,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 qa_suite="sid@debian:suite",
             ),
         )
-        workflow = ReverseDependenciesAutopkgtestWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

@@ -48,7 +48,7 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class QAWorkflowTests(WorkflowTestBase):
+class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
     """Unit tests for :py:class:`QAWorkflow`."""
 
     def create_qa_workflow(
@@ -70,7 +70,7 @@ class QAWorkflowTests(WorkflowTestBase):
         wr = self.playground.create_workflow(
             task_name="qa", task_data=task_data, validate=validate
         )
-        return QAWorkflow(wr)
+        return self.get_workflow(wr)
 
     def orchestrate(
         self,
@@ -223,7 +223,7 @@ class QAWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = QAWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -251,7 +251,7 @@ class QAWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = QAWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -275,7 +275,7 @@ class QAWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = QAWorkflow(wr)
+        workflow = self.get_workflow(wr)
         self.assertEqual(
             workflow_utils.source_package(workflow), upload_artifacts.source
         )

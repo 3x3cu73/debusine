@@ -11,14 +11,14 @@
 
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.test.django import TestCase
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 
 
-class NoopWorkflowTests(TestCase):
+class NoopWorkflowTests(WorkflowTestBase[NoopWorkflow]):
     """Unit tests for NoopWorkflow class."""
 
     def test_create(self) -> None:
         """Test instantiating a NoopWorkflow."""
         wr = self.playground.create_workflow(task_name="noop")
-        wf = NoopWorkflow(wr)
+        wf = self.get_workflow(wr)
         self.assertEqual(wf.data, BaseWorkflowData())

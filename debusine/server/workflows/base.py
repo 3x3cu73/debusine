@@ -92,13 +92,21 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     work_request: WorkRequest
     workspace: Workspace
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
+    def __init__(
+        self,
+        *,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Initialize Workflow."""
         super().__init__(
-            task_data=work_request.used_task_data,
-            dynamic_task_data=work_request.dynamic_task_data,
+            task_data=task_data, dynamic_task_data=dynamic_task_data
         )
-        self.set_work_request(work_request)
+        self.post_init()
+
+    def post_init(self) -> None:
+        """Specific post-init code."""
+        pass
 
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any, Any]']:

@@ -54,9 +54,8 @@ class AutopkgtestWorkflow(
 
     TASK_NAME = "autopkgtest"
 
-    def __init__(self, work_request: WorkRequest) -> None:
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Workflow initialization."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 

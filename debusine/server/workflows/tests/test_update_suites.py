@@ -32,10 +32,10 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.test.django import TestCase
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 
 
-class UpdateSuitesWorkflowTests(TestCase):
+class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
     """Unit tests for :py:class:`UpdateSuitesWorkflow`."""
 
     scenario = scenarios.DefaultContext()
@@ -70,8 +70,7 @@ class UpdateSuitesWorkflowTests(TestCase):
         workflow = self.playground.create_workflow(
             task_name="update_suites", workspace=self.scenario.workspace
         )
-
-        UpdateSuitesWorkflow(workflow).validate_input()
+        self.get_workflow(workflow).validate_input()
 
     def test_validate_input_not_workspace_owner(self) -> None:
         """Only a workspace owner may run this workflow."""
@@ -85,7 +84,7 @@ class UpdateSuitesWorkflowTests(TestCase):
             WorkflowValidationError,
             'Only a workspace owner may run the "update_suites" workflow',
         ):
-            UpdateSuitesWorkflow(workflow).validate_input()
+            self.get_workflow(workflow).validate_input()
 
     def test_find_stale_suites(self) -> None:
         """Suites with changes after their latest Release file are selected."""
@@ -127,7 +126,7 @@ class UpdateSuitesWorkflowTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            UpdateSuitesWorkflow(workflow)._find_stale_suites(),
+            self.get_workflow(workflow)._find_stale_suites(),
             [
                 suites[name]
                 for name in sorted(
@@ -168,7 +167,7 @@ class UpdateSuitesWorkflowTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            UpdateSuitesWorkflow(workflow)._find_stale_suites(),
+            self.get_workflow(workflow)._find_stale_suites(),
             [suites[name] for name in sorted(["one", "two", "three"])],
         )
 
@@ -190,7 +189,7 @@ class UpdateSuitesWorkflowTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            UpdateSuitesWorkflow(workflow)._find_stale_suites(),
+            self.get_workflow(workflow)._find_stale_suites(),
             [suites[name] for name in sorted(["one", "two"])],
         )
 

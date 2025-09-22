@@ -33,7 +33,9 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="create_experiment_workspace", task_data=task_data
         )
-        return CreateExperimentWorkspaceWorkflow(wr)
+        workflow = wr.get_task()
+        assert isinstance(workflow, CreateExperimentWorkspaceWorkflow)
+        return workflow
 
     def test_compute_dynamic_data(self) -> None:
         workflow = self.create_workflow({"experiment_name": "test"})

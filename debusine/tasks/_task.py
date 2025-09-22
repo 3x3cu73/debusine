@@ -53,6 +53,8 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
+    from debusine.db.models import WorkRequest
+
 
 from debian.debian_support import Version
 
@@ -264,6 +266,11 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         self._debug_log_files_directory: None | (
             tempfile.TemporaryDirectory[str]
         ) = None
+
+    def set_work_request(self, work_request: "WorkRequest") -> None:
+        """Set this task's work_request_id and workspace_name."""
+        self.work_request_id = work_request.id
+        self.workspace_name = work_request.workspace.name
 
     def instantiate_with_new_data(
         self,

@@ -61,8 +61,6 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
         ) from exc
     assert isinstance(task, BaseServerTask)
 
-    task.set_work_request(work_request)
-
     try:
         with ExitStack() as stack:
             if not task.TASK_MANAGES_TRANSACTIONS:

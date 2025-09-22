@@ -11,7 +11,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 from django.test import override_settings
 
@@ -23,17 +23,35 @@ from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseTask
 from debusine.test.django import TestCase
+from debusine.utils import extract_generic_type_arguments
 
 WD = TypeVar("WD", bound=BaseWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
+W = TypeVar("W", bound=Workflow[Any, Any])
 
 
 class SampleWorkflow(Workflow[WD, DTD], SampleBaseTask[WD, DTD]):
     """Common test implementation of Workflow methods."""
 
 
-class WorkflowTestBase(TestCase):
+class WorkflowTestBase(TestCase, Generic[W]):
     """Base class for workflow tests."""
+
+    workflow_type: type[W]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Extract the type argument."""
+        super().__init_subclass__(**kwargs)
+        [cls.workflow_type] = extract_generic_type_arguments(
+            cls, WorkflowTestBase
+        )
+
+    @classmethod
+    def get_workflow(cls, work_request: WorkRequest) -> W:
+        """Create and return a suitable Workflow for this work request."""
+        task = work_request.get_task()
+        assert isinstance(task, cls.workflow_type)
+        return cast(W, task)
 
     @contextmanager
     def schedule_and_run(self) -> Generator[list[WorkRequest]]:
@@ -88,9 +106,10 @@ class WorkflowTestBase(TestCase):
         :return: A dictionary mapping architectures to the artifacts created
           for them.
         """
-        source_data = workflow_utils.source_package_data(
-            SbuildWorkflow(sbuild_workflow)
-        )
+        sbuild_workflow_task = sbuild_workflow.get_task()
+        assert isinstance(sbuild_workflow_task, SbuildWorkflow)
+        source_data = workflow_utils.source_package_data(sbuild_workflow_task)
+
         binaries: dict[str, list[Artifact]] = {}
         for sbuild in sbuild_workflow.children.filter(
             task_type=TaskTypes.WORKER,

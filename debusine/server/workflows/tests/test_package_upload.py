@@ -13,6 +13,8 @@ from collections.abc import Sequence
 from typing import Any
 from unittest.mock import call, patch
 
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -52,10 +54,9 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 
 
-class PackageUploadWorkflowTests(TestCase):
+class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
     """Unit tests for :py:class:`PackageUploadWorkflow`."""
 
     def create_package_upload_workflow(
@@ -73,7 +74,7 @@ class PackageUploadWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="package_upload", task_data=task_data, validate=validate
         )
-        return PackageUploadWorkflow(wr)
+        return self.get_workflow(wr)
 
     def create_source_package(self, *, name: str = "hello") -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
@@ -817,7 +818,7 @@ class PackageUploadWorkflowTests(TestCase):
             "debusine.db.models.collections.CollectionItem._meta.ordering",
             ["-id"],
         ):
-            PackageUploadWorkflow(wr).populate()
+            self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
@@ -836,7 +837,7 @@ class PackageUploadWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PackageUploadWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -865,7 +866,7 @@ class PackageUploadWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PackageUploadWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

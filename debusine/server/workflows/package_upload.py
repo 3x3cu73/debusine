@@ -59,12 +59,10 @@ class PackageUploadWorkflow(
     """Run package uploads for a set of architectures."""
 
     TASK_NAME = "package_upload"
+    _artifacts_pending_upload: list[tuple[LookupSingle, bool]]
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
-
-        # list of (lookup, contains-binaries)
+    def post_init(self) -> None:
+        """Initialize."""
         self._artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
 
     @cached_property
