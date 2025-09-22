@@ -11,6 +11,8 @@
 
 import shutil
 import sys
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
@@ -35,11 +37,19 @@ class Command(test.Command):
         try:
             super().handle(*args, **kwargs)
         finally:
+            data_path = Path(settings.DEBUSINE_DATA_PATH)
             if kwargs["keepdata"]:
                 if kwargs["verbosity"] >= 1:
                     sys.stderr.write(
-                        "Preserving test data directory '%s'...\n"
-                        % settings.DEBUSINE_DATA_PATH
+                        f"Preserving test data directory "
+                        f"{str(data_path)!r}...\n"
                     )
             else:
-                shutil.rmtree(settings.DEBUSINE_DATA_PATH)
+                temp_root = Path(tempfile.gettempdir())
+                if data_path.is_relative_to(temp_root):
+                    shutil.rmtree(data_path)
+                else:
+                    sys.stderr.write(
+                        f"Not deleting test directory {str(data_path)!r} "
+                        f"(outside {str(temp_root)!r}).\n"
+                    )
