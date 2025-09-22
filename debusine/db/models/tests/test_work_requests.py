@@ -2438,7 +2438,7 @@ class WorkRequestTests(TestCase):
                 Delay,
             ),
         ):
-            with self.subTest(factory=factory):
+            with self.subTest(factory=repr(factory)):
                 wr = factory()
 
                 task = wr.get_task()
