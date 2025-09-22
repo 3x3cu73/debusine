@@ -42,7 +42,6 @@ from debusine.artifacts.models import (
     DebianSystemImage,
     DebianSystemTarball,
     DoseDistCheck,
-    get_source_package_name,
 )
 from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import (
@@ -87,10 +86,12 @@ class Sbuild(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """
+        r"""
         Resolve artifact lookups for this task.
 
-        :subject: source package name
+        :subject: package name of ``input.source_artifact``
+        :parameter_summary: package name of
+          ``input.source_artifact``\_"version"
         :runtime_context:
           ``$build_components:$host_architecture:$build_architecture`` or
           None if ``build_options`` is provided
@@ -137,6 +138,9 @@ class Sbuild(
                 f"{self._build_architecture}"
             )
 
+        source_package_name = input_source_artifact.data.name
+        source_version = input_source_artifact.data.version
+
         return SbuildDynamicData(
             environment_id=environment.id,
             input_source_artifact_id=input_source_artifact.id,
@@ -146,7 +150,8 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=get_source_package_name(input_source_artifact.data),
+            subject=source_package_name,
+            parameter_summary=f"{source_package_name}_{source_version}",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )

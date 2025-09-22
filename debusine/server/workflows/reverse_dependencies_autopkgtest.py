@@ -436,19 +436,14 @@ class ReverseDependenciesAutopkgtestWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """
+        r"""
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :parameter_summary: package name of ``source_artifact``\_"version"
         """
         source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "run autopkgtests of reverse-dependencies"

@@ -1550,8 +1550,3 @@ class LintianWorkflowTests(WorkflowTestBase):
                 for architecture, status, details in expected_analysis
             },
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        w = self.create_lintian_workflow(extra_task_data={})
-        self.assertEqual(w.get_label(), "run lintian")

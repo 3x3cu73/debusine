@@ -840,7 +840,9 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello → sftp://example.org"
+            ),
         )
 
     def test_compute_dynamic_data_binary_artifacts(self) -> None:
@@ -867,18 +869,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello → sftp://example.org"
+            ),
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        source = self.create_source_package()
-        w = self.create_package_upload_workflow(
-            extra_task_data={
-                "source_artifact": source.id,
-                "target_distribution": "debian:bookworm",
-                "vendor": "debian",
-                "codename": "bookworm",
-            }
-        )
-        self.assertEqual(w.get_label(), "run package uploads")

@@ -2421,15 +2421,6 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class TestTestTaskMixin(TestCase):
-    """Test TestTaskMixin."""
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = SampleBaseTask1({})
-        self.assertEqual(task.get_label(), "test")
-
-
 class DefaultDynamicDataTest(TestCase):
     """Test DefaultDynamicData."""
 

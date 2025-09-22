@@ -285,7 +285,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         assert item is not None
         self.assertEqual(item.artifact, tarball)
 
-    def test_compute_dynamic_data(self) -> None:
+    def test_compute_dynamic_data_one_target(self) -> None:
         wr = WorkRequest(
             task_data={
                 "vendor": "debian",
@@ -303,27 +303,13 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(
             w.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="debian"),
+            BaseDynamicTaskData(
+                subject="debian",
+                parameter_summary="debian (1 target)",
+            ),
         )
 
-    def test_label(self) -> None:
-        """Test get_label."""
-        wr = WorkRequest(
-            task_data={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {},
-                    }
-                ],
-            },
-            workspace=default_workspace(),
-        )
-        w = UpdateEnvironmentsWorkflow(wr)
-        self.assertEqual(w.get_label(), "update 1 debian environment")
-
+    def test_compute_dynamic_data_two_targets(self) -> None:
         wr = WorkRequest(
             task_data={
                 "vendor": "debian",
@@ -334,8 +320,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                         "mmdebstrap_template": {},
                     },
                     {
-                        "codenames": ["sid"],
-                        "architectures": ["amd64"],
+                        "codenames": ["bookworm"],
+                        "architectures": ["arm64"],
                         "mmdebstrap_template": {},
                     },
                 ],
@@ -343,4 +329,11 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = UpdateEnvironmentsWorkflow(wr)
-        self.assertEqual(w.get_label(), "update 2 debian environments")
+
+        self.assertEqual(
+            w.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(
+                subject="debian",
+                parameter_summary="debian (2 targets)",
+            ),
+        )

@@ -552,7 +552,7 @@ class SystemBootstrapTests(
         with self.assertRaisesRegex(ValueError, msg):
             SystemBootstrap._list_components_for_suite(mirror_url, suite)
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "bootstrap a system tarball")
 

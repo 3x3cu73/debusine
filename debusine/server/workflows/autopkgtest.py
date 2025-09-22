@@ -399,9 +399,3 @@ class AutopkgtestWorkflow(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "run autopkgtests"

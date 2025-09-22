@@ -678,6 +678,6 @@ class SimpleSystemImageBuildTests(
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "bootstrap a system image")

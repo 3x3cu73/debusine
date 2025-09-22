@@ -81,10 +81,6 @@ minimum, that class should look like this:
         def populate(self) -> None:
             """Create work requests."""
 
-        def get_label(self) -> str:
-            """Return the task label."""
-            return "..."
-
 The ``build_dynamic_data`` method is typically less complex for workflows
 than for tasks.  In the workflow case, it usually just needs to compute a
 reasonable ``subject`` for a workflow instance based on ``self.data`` (see

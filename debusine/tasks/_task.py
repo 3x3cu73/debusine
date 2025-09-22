@@ -654,13 +654,11 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         only set during task execution.
         """
 
-    @abstractmethod
     def get_label(self) -> str:
-        """
-        Return a short human-readable label for the task.
+        """Return a short human-readable label for the task."""
+        from debusine.db.models import WorkRequest
 
-        :return: None if no label could be computed from task data
-        """
+        return WorkRequest.objects.get(id=self.work_request_id).get_label()
 
     def get_subject(self) -> str | None:
         """Return the subject if known or None."""

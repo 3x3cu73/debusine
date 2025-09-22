@@ -12,12 +12,12 @@
 from typing import Any
 
 from debusine.client.models import model_to_json_serializable_dict
-from debusine.db.models import WorkRequest, Workspace
+from debusine.db.models import TaskDatabase, WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateExperimentWorkspaceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import ExperimentWorkspaceData
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.test.django import TestCase
 
 
@@ -35,11 +35,29 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
         )
         return CreateExperimentWorkspaceWorkflow(wr)
 
-    def test_get_label(self) -> None:
-        """Test get_label."""
+    def test_compute_dynamic_data(self) -> None:
         workflow = self.create_workflow({"experiment_name": "test"})
+
         self.assertEqual(
-            workflow.get_label(), "create experiment workspace 'test'"
+            workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
+            BaseDynamicTaskData(subject="test", parameter_summary="test"),
+        )
+
+    def test_get_label_without_parameter_summary(self) -> None:
+        """Test get_label."""
+        workflow = self.create_workflow({"experiment_name": "test_1"})
+        self.assertEqual(
+            workflow.get_label(), "create_experiment_workspace-template"
+        )
+
+    def test_get_label_with_parameter_summary(self) -> None:
+        """Test get_label."""
+        root = self.orchestrate(
+            task_data=ExperimentWorkspaceData(experiment_name="test_2")
+        )
+
+        self.assertEqual(
+            root.get_label(), "create_experiment_workspace-template: test_2"
         )
 
     def test_create_orchestrator(self) -> None:

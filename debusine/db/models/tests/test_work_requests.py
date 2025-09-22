@@ -2525,17 +2525,27 @@ class WorkRequestTests(TestCase):
             display_name="Test",
             status=WorkRequest.Statuses.BLOCKED,
         )
-        self.assertEqual(wr.get_label(), "Test")
+        self.assertEqual(wr.get_label(), "synchronization_point")
 
-    def test_get_label_from_data_reuse_model(self) -> None:
-        """Test getting label reusing the model instance."""
-        wr = WorkRequest(
-            task_type=TaskTypes.WORKER,
-            task_name="blhc",
-            task_data={"artifact": "TODO"},
+    def test_get_label_workflow_template_name(self) -> None:
+        self.workflow.workflow_data_json["workflow_template_name"] = (
+            "template-name"
         )
-        task = Noop({})
-        self.assertEqual(wr.get_label(task), "noop")
+        self.workflow.save()
+
+        self.assertEqual(
+            self.workflow.get_label(),
+            "template-name",
+        )
+
+    def test_get_label_workflow_include_parameter_summary(self) -> None:
+        self.workflow.dynamic_task_data = {"parameter_summary": "hello/amd64"}
+        self.workflow.save()
+
+        self.assertEqual(
+            self.workflow.get_label(),
+            "test: hello/amd64",
+        )
 
     def test_get_roles(self) -> None:
         other = self.playground.create_user("other")
@@ -5581,6 +5591,7 @@ class ConfigureForWorkerTests(TestCase):
                 "input_source_artifact_id": self.source.pk,
                 "runtime_context": "any:amd64:amd64",
                 "subject": "hello",
+                "parameter_summary": "hello_1.0-1",
                 "task_configuration_id": self.config_collection.pk,
             },
         )
@@ -5627,6 +5638,7 @@ class ConfigureForWorkerTests(TestCase):
                 # build_profiles to nodoc
                 "runtime_context": None,
                 "subject": "hello",
+                "parameter_summary": "hello_1.0-1",
                 "task_configuration_id": self.config_collection.pk,
             },
         )
@@ -5689,6 +5701,7 @@ class ConfigureForWorkerTests(TestCase):
                 # build_profiles to nodoc
                 "runtime_context": None,
                 "subject": "hello",
+                "parameter_summary": "hello_1.0-1",
                 "task_configuration_id": self.config_collection.pk,
             },
         )

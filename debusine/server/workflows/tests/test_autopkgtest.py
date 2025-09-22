@@ -1249,8 +1249,3 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 subject="hello", parameter_summary="hello_1.0-1"
             ),
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        w = self.create_autopkgtest_workflow()
-        self.assertEqual(w.get_label(), "run autopkgtests")

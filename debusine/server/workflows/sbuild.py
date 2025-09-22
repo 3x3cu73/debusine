@@ -57,10 +57,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """
+        r"""
         Compute dynamic data for this workflow.
 
         :subject: package name of ``input.source_artifact``
+        :parameter_summary: package name of
+          ``input.source_artifact``\_"version"
         """
         source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(

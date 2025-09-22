@@ -224,7 +224,3 @@ class UpdateSuitesWorkflow(
         assert isinstance(signing_key_data, SigningKeyData)
         archive.data["signing_keys"] = [signing_key_data.fingerprint]
         archive.save()
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "update all stale suites"

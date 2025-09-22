@@ -1853,8 +1853,3 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
             ],
             [True, True],
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        w = self.create_debian_pipeline_workflow()
-        self.assertEqual(w.get_label(), "debian_pipeline-template")

@@ -151,6 +151,7 @@ class PackageUploadWorkflow(
 
         :subject: source package names (separated by spaces) of
           ``binary_artifacts`` and ``source_artifact``
+        :parameter_summary: package names (same as subject) -> target
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -190,7 +191,12 @@ class PackageUploadWorkflow(
                 set(source_package_names) | set(source_artifact_names)
             )
 
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
+        package_names = " ".join(source_package_names)
+
+        return BaseDynamicTaskData(
+            subject=package_names,
+            parameter_summary=f"{package_names} → {self.data.target}",
+        )
 
     def _populate_make_source_package_upload(
         self,
@@ -382,7 +388,3 @@ class PackageUploadWorkflow(
             self.requires_artifact(uploader, upload)
             if split_binary_signing and source_uploader is not None:
                 uploader.add_dependency(source_uploader)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run package uploads"

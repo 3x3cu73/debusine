@@ -59,6 +59,8 @@ class MakeSignedSourceWorkflow(
         Compute dynamic data.
 
         :subject: source package names separated by spaces
+        :parameter_summary: source package names separated by spaces followed
+          by "for ``vendor``:``codename``"
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -68,15 +70,21 @@ class MakeSignedSourceWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        source_package_names = workflow_utils.get_source_package_names(
-            binaries,
-            configuration_key="binary_artifacts",
-            artifact_expected_categories=(
-                ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.UPLOAD,
-            ),
+        source_package_names = " ".join(
+            workflow_utils.get_source_package_names(
+                binaries,
+                configuration_key="binary_artifacts",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
         )
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
+        return BaseDynamicTaskData(
+            subject=source_package_names,
+            parameter_summary=f"{source_package_names} for "
+            f"{self.data.vendor}:{self.data.codename}",
+        )
 
     @cached_property
     def architectures(self) -> set[str]:
@@ -352,7 +360,3 @@ class MakeSignedSourceWorkflow(
         )
         self.requires_artifact(wr, assembled)
         self.orchestrate_child(wr)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run sign source"

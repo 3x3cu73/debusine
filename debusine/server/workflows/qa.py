@@ -410,7 +410,3 @@ class QAWorkflow(
             ),
         )
         self.orchestrate_child(wr)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run QA"
