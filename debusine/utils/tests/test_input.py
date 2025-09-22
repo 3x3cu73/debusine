@@ -30,7 +30,9 @@ class YamlEditorTests(TestCase):
     ) -> YamlEditor[dict[str, Any]]:
         if value is None:
             value = {}
-        return YamlEditor(value, help_text=help_text)
+        editor = YamlEditor(value, help_text=help_text)
+        self.addCleanup(editor.cleanup)
+        return editor
 
     def test_init(self) -> None:
         editor = self._editor()
@@ -241,4 +243,9 @@ class YamlEditorTests(TestCase):
         self.assertEqual(editor.value, {"test": 42})
 
         mock_open_editor.assert_has_calls([mock.call()] * 2)
+        self.assertFalse(editor.editor_file.exists())
+
+    def test_cleanup(self) -> None:
+        editor = self._editor()
+        editor.cleanup()
         self.assertFalse(editor.editor_file.exists())
