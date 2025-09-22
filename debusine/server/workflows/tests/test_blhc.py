@@ -884,8 +884,3 @@ class BlhcWorkflowTests(WorkflowTestBase):
             workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
             BaseDynamicTaskData(subject="hello hello-traditional"),
         )
-
-    @preserve_task_registry()
-    def test_get_label(self) -> None:
-        w = self.create_blhc_workflow()
-        self.assertEqual(w.get_label(), "run blhc")

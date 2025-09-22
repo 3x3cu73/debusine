@@ -212,6 +212,7 @@ class PiupartsWorkflow(
 
         :subject: source package names of ``binary_artifacts`` separated
           by spaces
+        :parameter_summary: "subject" in ``vendor``:``codename``
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -220,18 +221,20 @@ class PiupartsWorkflow(
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
-        source_package_names = workflow_utils.get_source_package_names(
-            binaries,
-            configuration_key="binary_artifacts",
-            artifact_expected_categories=(
-                ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
-                ArtifactCategory.UPLOAD,
-            ),
+        source_package_names = " ".join(
+            workflow_utils.get_source_package_names(
+                binaries,
+                configuration_key="binary_artifacts",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
         )
 
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run piuparts"
+        return BaseDynamicTaskData(
+            subject=source_package_names,
+            parameter_summary=f"{source_package_names} in "
+            f"{self.data.vendor}:{self.data.codename}",
+        )

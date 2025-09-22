@@ -9,7 +9,6 @@
 
 """Unit tests for the make_signed_source workflow."""
 from collections.abc import Sequence
-from typing import Any
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -44,30 +43,6 @@ from debusine.test.test_utils import preserve_task_registry
 
 class MakeSignedSourceWorkflowTests(WorkflowTestBase):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
-
-    def create_make_signed_source_workflow(
-        self,
-        *,
-        extra_task_data: dict[str, Any],
-    ) -> MakeSignedSourceWorkflow:
-        """Create a make_signed_source workflow."""
-        task_data = {
-            "binary_artifacts": [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ],
-            "signing_template_artifacts": [200, 201],
-            "architectures": ["amd64", "i386"],
-            "vendor": "debian",
-            "codename": "bookworm",
-            "purpose": "uefi",
-            "key": "ABC123",
-        }
-        task_data.update(extra_task_data)
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source", task_data=task_data
-        )
-        return MakeSignedSourceWorkflow(wr)
 
     def create_signing_template_artifact(self, architecture: str) -> Artifact:
         """
@@ -187,7 +162,10 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello linux-base"),
+            BaseDynamicTaskData(
+                subject="hello linux-base",
+                parameter_summary="hello linux-base for debian:trixie",
+            ),
         )
 
     @preserve_task_registry()
@@ -578,8 +556,3 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
             task_name="extractforsigning"
         )
         self.assertEqual(extract_for_signings.count(), len(architectures))
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_make_signed_source_workflow(extra_task_data={})
-        self.assertEqual(w.get_label(), "run sign source")

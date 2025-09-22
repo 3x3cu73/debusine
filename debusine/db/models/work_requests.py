@@ -31,6 +31,7 @@ from typing import (
     cast,
 )
 
+import pydantic
 from django.core.exceptions import (
     FieldError,
     ImproperlyConfigured,
@@ -92,6 +93,7 @@ from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
+    BaseDynamicTaskData,
     BaseTaskData,
     EventReaction,
     EventReactions,
@@ -1028,6 +1030,11 @@ class _RuntimeStatuses(models.TextChoices):
     ABORTED = "aborted", "Aborted"
     COMPLETED = "completed", "Completed"
     BLOCKED = "blocked", "Blocked"
+
+
+class _DynamicTaskDataExtraFields(BaseDynamicTaskData):
+    class Config(BaseDynamicTaskData.Config):
+        extra = pydantic.Extra.allow  # type: ignore[assignment]
 
 
 class WorkRequest(models.Model):
@@ -3037,25 +3044,34 @@ class WorkRequest(models.Model):
             return None
         return self.created_at + delay
 
-    def get_label(self, task: BaseTask[Any, Any] | None = None) -> str:
+    def get_label(self) -> str:
         """
-        Return a label for this work request.
+        Return a label for this work request: "{name}: {parameter_summary}".
 
-        Optionally reuse an already instantiated task.
+        Where "parameter_summary" is optional.
+
+        - "name":
+          * workflow: `workflow_template_name` else `task_name`
+          * task: `task_name`
         """
-        try:
-            if task is None:
-                task = self.get_task()
-        except TaskConfigError:
-            # This task has invalid data, so we can't render a proper label
-            # for it; but we don't need to log the validation error here,
-            # since it should be displayed elsewhere.
-            return self.workflow_display_name
-        except InternalTaskError:
-            # Internal tasks can't be instantiated, but it's still useful to
-            # be able to render some kind of label for them.
-            return self.workflow_display_name
-        return task.get_label()
+        name = None
+        if self.is_workflow:
+            name = self.workflow_data.workflow_template_name
+
+        if name is None:
+            name = self.task_name
+
+        if self.dynamic_task_data is None:
+            return name
+
+        dynamic_task_data = _DynamicTaskDataExtraFields(
+            **self.dynamic_task_data
+        )
+
+        if dynamic_task_data.parameter_summary is None:
+            return name
+
+        return f"{name}: {dynamic_task_data.parameter_summary}"
 
 
 #: Regexp matching the structure of notification channel names

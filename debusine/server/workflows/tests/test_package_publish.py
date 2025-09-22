@@ -809,17 +809,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
-        )
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_package_publish_workflow(
-            {
-                "source_artifact": 2,
-                "target_suite": f"bookworm@{CollectionCategory.SUITE}",
-            }
-        )
-        self.assertEqual(
-            w.get_label(), f"publish to bookworm@{CollectionCategory.SUITE}"
+            BaseDynamicTaskData(
+                subject="hello",
+                parameter_summary="hello → "
+                f"bookworm@{CollectionCategory.SUITE}",
+            ),
         )

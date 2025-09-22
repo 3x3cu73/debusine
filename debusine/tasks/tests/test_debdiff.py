@@ -878,6 +878,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             [call(2, 1, "relates-to"), call(2, 2, "relates-to")]
         )
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "debdiff")

@@ -8,11 +8,10 @@
 # contained in the LICENSE file.
 
 """Unit tests for the NoopWorkflow class."""
-from django.test import TestCase
 
-from debusine.db.models import WorkRequest, default_workspace
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.test.django import TestCase
 
 
 class NoopWorkflowTests(TestCase):
@@ -20,12 +19,6 @@ class NoopWorkflowTests(TestCase):
 
     def test_create(self) -> None:
         """Test instantiating a NoopWorkflow."""
-        wr = WorkRequest(task_data={}, workspace=default_workspace())
+        wr = self.playground.create_workflow(task_name="noop")
         wf = NoopWorkflow(wr)
         self.assertEqual(wf.data, BaseWorkflowData())
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        wr = WorkRequest(task_data={}, workspace=default_workspace())
-        wf = NoopWorkflow(wr)
-        self.assertEqual(wf.get_label(), "noop")

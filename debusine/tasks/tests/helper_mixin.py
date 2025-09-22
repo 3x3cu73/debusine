@@ -605,10 +605,6 @@ DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 class SampleBaseTask(BaseTask[TD, DTD]):
     """Common test implementation of abstract task methods."""
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "test"
-
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100

@@ -636,7 +636,9 @@ class PiupartsWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello in debian:trixie"
+            ),
         )
 
     def test_compute_dynamic_data_binary_packages(self) -> None:
@@ -659,7 +661,9 @@ class PiupartsWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello in debian:trixie"
+            ),
         )
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
@@ -690,7 +694,10 @@ class PiupartsWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello linux-base"),
+            BaseDynamicTaskData(
+                subject="hello linux-base",
+                parameter_summary="hello linux-base in debian:trixie",
+            ),
         )
 
     def test_compute_dynamic_data_collection_raise_error(self) -> None:
@@ -806,10 +813,9 @@ class PiupartsWorkflowTests(TestCase):
                 TaskDatabase(piuparts)
             )
             self.assertEqual(
-                computed_data, BaseDynamicTaskData(subject="hello linux-base")
+                computed_data,
+                BaseDynamicTaskData(
+                    subject="hello linux-base",
+                    parameter_summary="hello linux-base in debian:sid",
+                ),
             )
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_piuparts_workflow(extra_task_data={})
-        self.assertEqual(w.get_label(), "run piuparts")

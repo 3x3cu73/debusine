@@ -1221,6 +1221,6 @@ class AssembleSignedSourceTests(
             assert vmlinuz_sig_file is not None
             self.assertEqual(vmlinuz_sig_file.read(), b"signed vmlinuz\n")
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "assemble signed source")

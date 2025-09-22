@@ -958,8 +958,3 @@ class DebDiffWorkflowTests(TestCase):
     def test_validate_input_invalid_original(self) -> None:
         with self.assertRaisesRegex(WorkflowRunError, "non-existing"):
             self.create_debdiff_workflow(original="non-existing")
-
-    @preserve_task_registry()
-    def test_get_label(self) -> None:
-        w = self.create_debdiff_workflow()
-        self.assertEqual(w.get_label(), "debdiff")

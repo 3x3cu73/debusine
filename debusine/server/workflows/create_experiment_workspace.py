@@ -45,9 +45,13 @@ class CreateExperimentWorkspaceWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        return BaseDynamicTaskData()
+        """
+        Compute dynamic data for this workflow.
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"create experiment workspace {self.data.experiment_name!r}"
+        :subject: experiment name
+        :parameter_summary: experiment name
+        """
+        return BaseDynamicTaskData(
+            subject=self.data.experiment_name,
+            parameter_summary=self.data.experiment_name,
+        )

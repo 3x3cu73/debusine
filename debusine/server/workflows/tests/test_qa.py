@@ -1293,8 +1293,3 @@ class QAWorkflowTests(WorkflowTestBase):
                 },
             },
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_qa_workflow()
-        self.assertEqual(w.get_label(), "run QA")

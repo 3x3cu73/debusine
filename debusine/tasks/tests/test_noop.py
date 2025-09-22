@@ -48,7 +48,7 @@ class NoopTests(TestCase):
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             Noop({"result": "True", "input": {}})
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         noop = Noop({"result": True})
         self.assertEqual(noop.get_label(), "noop")

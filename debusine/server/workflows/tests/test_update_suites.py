@@ -510,17 +510,3 @@ class UpdateSuitesWorkflowTests(TestCase):
         )
         for child in workflow.children.all():
             self.assertTrue(child.children.exists())
-
-    def test_get_label(self) -> None:
-        """Test ``get_label``."""
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
-        workflow = self.playground.create_workflow(
-            task_name="update_suites", workspace=self.scenario.workspace
-        )
-
-        self.assertEqual(
-            UpdateSuitesWorkflow(workflow).get_label(),
-            "update all stale suites",
-        )

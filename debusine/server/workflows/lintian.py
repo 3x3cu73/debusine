@@ -423,7 +423,3 @@ class LintianWorkflow(
 
         self.work_request.output_data = output_data
         self.work_request.save()
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run lintian"

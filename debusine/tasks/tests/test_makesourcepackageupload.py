@@ -368,6 +368,6 @@ class MakeSourcePackageUploadTests(
         debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
         debusine_mock.relation_create.assert_has_calls(relation_create_calls)
 
-    def test_label(self) -> None:
+    def test_get_label(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "prepare source package upload")
