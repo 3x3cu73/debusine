@@ -1,6 +1,7 @@
 debusine (0.12.2) UNRELEASED; urgency=medium
 
   * Add myself to uploaders.
+  * Bump Standards-Version to 4.7.2, no changes needed.
 
  -- Stefano Rivera <stefanor@debian.org>  Mon, 22 Sep 2025 12:47:02 +0200
 
