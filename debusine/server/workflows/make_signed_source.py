@@ -48,10 +48,6 @@ class MakeSignedSourceWorkflow(
 
     TASK_NAME = "make_signed_source"
 
-    def __init__(self, work_request: WorkRequest):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
-
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:

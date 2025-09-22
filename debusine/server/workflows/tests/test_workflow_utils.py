@@ -23,7 +23,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import ArtifactRelation, CollectionItem
+from debusine.db.models import ArtifactRelation, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import (
     LintianWorkflow,
@@ -48,6 +48,13 @@ from debusine.test.django import TestCase
 class WorkflowUtilsTests(TestCase):
     """Tests for functions in workflows.workflow_utils."""
 
+    @staticmethod
+    def get_noop_workflow(work_request: WorkRequest) -> NoopWorkflow:
+        """Return NoopWorkflow from work_request."""
+        workflow = work_request.get_task()
+        assert isinstance(workflow, NoopWorkflow)
+        return workflow
+
     def test_source_package_input_and_source_package_data(self) -> None:
         source_package = self.playground.create_source_artifact(
             name="hello", version="1.0"
@@ -65,7 +72,8 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-        workflow = SbuildWorkflow(work_request)
+        workflow = work_request.get_task()
+        assert isinstance(workflow, SbuildWorkflow)
 
         artifact = workflow_utils.source_package(workflow)
         self.assertEqual(artifact, source_package)
@@ -96,7 +104,8 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-        workflow = LintianWorkflow(work_request)
+        workflow = work_request.get_task()
+        assert isinstance(workflow, LintianWorkflow)
 
         source_package_data = workflow_utils.source_package_data(workflow)
 
@@ -662,7 +671,9 @@ class WorkflowUtilsTests(TestCase):
             workflow_utils.lookup_result_binary_package_name(result)
 
     def test_filter_artifact_lookup_by_arch(self) -> None:
-        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
         assert wf.work_request.internal_collection
         for architecture in ("amd64", "i386"):
             wf.work_request.internal_collection.manager.add_bare_data(
@@ -714,7 +725,9 @@ class WorkflowUtilsTests(TestCase):
         )
 
     def test_get_architectures(self) -> None:
-        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
         assert wf.work_request.internal_collection
         wf.work_request.internal_collection.manager.add_bare_data(
             name="hello-amd64",
@@ -932,7 +945,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_locate_debian_source_package_lookup_srcpkg(self) -> None:
         """Test locate_debian_source_package_lookup() with a source package."""
-        workflow = NoopWorkflow(
+        workflow = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
         source_artifact = self.playground.create_source_artifact()
@@ -945,7 +958,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_locate_debian_source_package_lookup_upload(self) -> None:
         """Test locate_debian_source_package_lookup() with a debian:upload."""
-        workflow = NoopWorkflow(
+        workflow = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
         artifacts = self.playground.create_upload_artifacts()
@@ -1080,7 +1093,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_get_available_architectures(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environment(
             codename="bookworm", architecture="amd64"
         )
@@ -1096,7 +1109,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_get_available_architectures_no_environment(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -1108,7 +1121,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_configure_for_overlay_suite_experimental(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environment(
             codename="sid",
             variant="sbuild",
@@ -1144,7 +1157,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_configure_for_overlay_suite_no_overlay(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         extra_repositories = [
             ExtraRepository(
                 url=pydantic.parse_obj_as(

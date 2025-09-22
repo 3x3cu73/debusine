@@ -26,7 +26,6 @@ class CloudProvisioningTests(TestCase):
         task = work_request.get_task()
         self.assertIsInstance(task, CloudProvisioning)
         assert isinstance(task, CloudProvisioning)
-        task.set_work_request(work_request)
         return task
 
     def test_get_label(self) -> None:

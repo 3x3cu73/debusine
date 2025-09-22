@@ -61,7 +61,7 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class LintianWorkflowTests(WorkflowTestBase):
+class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -94,7 +94,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         wr = self.playground.create_workflow(
             task_name="lintian", task_data=task_data, validate=False
         )
-        return LintianWorkflow(wr)
+        return self.get_workflow(wr)
 
     def orchestrate(
         self,
@@ -277,7 +277,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="amd64", host_architecture="amd64"
             )
         )
@@ -310,7 +310,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="amd64", host_architecture="amd64"
             )
         )
@@ -343,7 +343,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="amd64", host_architecture="amd64"
             )
         )
@@ -373,7 +373,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="amd64", host_architecture="amd64"
             )
         )
@@ -406,7 +406,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="amd64", host_architecture="amd64"
             )
         )
@@ -441,7 +441,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="all", host_architecture="amd64"
             )
         )
@@ -449,7 +449,7 @@ class LintianWorkflowTests(WorkflowTestBase):
         self.add_lintian_binary(sid_suite, "2.117.0", architecture="amd64")
 
         self.assertFalse(
-            LintianWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 architecture="all", host_architecture="amd64"
             )
         )
@@ -1228,7 +1228,7 @@ class LintianWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        LintianWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         racing_qa_result = self.add_qa_result(
             trixie_qa_results, "hello", "1.0-1", "amd64", "2.116.3"
@@ -1279,11 +1279,11 @@ class LintianWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        LintianWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         children = set(wr.children.all())
 
-        LintianWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
@@ -1304,7 +1304,7 @@ class LintianWorkflowTests(WorkflowTestBase):
                 codename="trixie",
             ),
         )
-        workflow = LintianWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

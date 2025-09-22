@@ -66,7 +66,7 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class AutopkgtestWorkflowTests(WorkflowTestBase):
+class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
 
     def create_autopkgtest_workflow(
@@ -89,7 +89,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             parent=parent,
             validate=False,
         )
-        return AutopkgtestWorkflow(wr)
+        return self.get_workflow(wr)
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -183,9 +183,11 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                     ),
                     status=WorkRequest.Statuses.PENDING,
                 )
+                sbuild_workflow = sbuild.get_task()
+                assert isinstance(sbuild_workflow, SbuildWorkflow)
                 source_artifact = (
                     workflow_utils.locate_debian_source_package_lookup(
-                        SbuildWorkflow(sbuild),
+                        sbuild_workflow,
                         "input.source_artifact",
                         task_data.source_artifact,
                     )
@@ -405,7 +407,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
@@ -434,7 +436,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_too_old(self) -> None:
@@ -479,7 +481,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_current(self) -> None:
@@ -508,7 +510,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     @preserve_task_registry()
@@ -618,7 +620,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             )
 
         # Population is idempotent.
-        AutopkgtestWorkflow(autopkgtest).populate()
+        self.get_workflow(autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
@@ -731,7 +733,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             )
 
         # Population is idempotent.
-        AutopkgtestWorkflow(autopkgtest).populate()
+        self.get_workflow(autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
@@ -753,7 +755,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 codename="experimental",
             ),
         )
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
         children = list(wr.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
@@ -793,7 +795,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), [])
 
@@ -842,7 +844,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         [child] = wr.children.all()
         self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
@@ -954,7 +956,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         racing_qa_result = self.add_qa_result(
             sid_qa_results, "hello", "1.0-1", "amd64"
@@ -1241,7 +1243,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase):
                 codename="trixie",
             ),
         )
-        workflow = AutopkgtestWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

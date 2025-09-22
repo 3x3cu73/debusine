@@ -21,7 +21,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.models import BaseTaskDataModel
 
-_backends = {}
+_backends: dict[str, type["ExecutorInterface"]] = {}
 
 
 class InstanceRunning(Exception):

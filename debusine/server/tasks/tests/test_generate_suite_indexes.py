@@ -74,7 +74,6 @@ class GenerateSuiteIndexesTests(TestCase):
             )
         task = work_request.get_task()
         assert isinstance(task, GenerateSuiteIndexes)
-        task.set_work_request(work_request)
         return task
 
     def test_compute_dynamic_data(self) -> None:

@@ -38,7 +38,10 @@ from debusine.server.workflows.models import (
     DebDiffWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
@@ -47,11 +50,10 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class DebDiffWorkflowTests(TestCase):
+class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     """Unit tests for :py:class:`DebDiffWorkflow`."""
 
     origin_source_artifact: ClassVar[Artifact]
@@ -535,7 +537,7 @@ class DebDiffWorkflowTests(TestCase):
         # path should never be reached in production
         source_artifact = self.playground.create_source_artifact()
         work_request = self.create_debdiff_workflow()
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         # Make workflow.data.binary_artifacts contain an artifact of an
         # unexpected category
@@ -802,7 +804,7 @@ class DebDiffWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_compute_dynamic_data_from_source(self) -> None:
         work_request = self.create_debdiff_workflow()
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
@@ -835,7 +837,7 @@ class DebDiffWorkflowTests(TestCase):
             add_origin_source_artifact=False
         )
 
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
@@ -853,7 +855,7 @@ class DebDiffWorkflowTests(TestCase):
             add_origin_binary_artifacts_archs=[],
         )
 
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),

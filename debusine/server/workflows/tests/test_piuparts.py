@@ -36,7 +36,10 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
 )
 from debusine.server.workflows.piuparts import PiupartsWorkflow
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithData,
@@ -46,11 +49,10 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class PiupartsWorkflowTests(TestCase):
+class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
     """Unit tests for :py:class:`PiupartsWorkflow`."""
 
     def create_piuparts_workflow(
@@ -70,7 +72,7 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts", task_data=task_data, validate=False
         )
-        return PiupartsWorkflow(wr)
+        return self.get_workflow(wr)
 
     def add_qa_result(
         self,
@@ -159,7 +161,7 @@ class PiupartsWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            PiupartsWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
@@ -192,7 +194,7 @@ class PiupartsWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            PiupartsWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_current(self) -> None:
@@ -225,7 +227,7 @@ class PiupartsWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            PiupartsWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     @preserve_task_registry()
@@ -268,7 +270,7 @@ class PiupartsWorkflowTests(TestCase):
                 ],
             },
         )
-        PiupartsWorkflow(o).populate()
+        self.get_workflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
             task_type=TaskTypes.WORKER,
@@ -360,7 +362,7 @@ class PiupartsWorkflowTests(TestCase):
                 "environment": "debian/match:codename=trixie",
             },
         )
-        PiupartsWorkflow(o).populate()
+        self.get_workflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
             task_type=TaskTypes.WORKER,
@@ -445,7 +447,7 @@ class PiupartsWorkflowTests(TestCase):
             ),
         )
 
-        PiupartsWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), [])
 
@@ -484,7 +486,7 @@ class PiupartsWorkflowTests(TestCase):
             ),
         )
 
-        PiupartsWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         [child] = wr.children.all()
         self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
@@ -582,7 +584,7 @@ class PiupartsWorkflowTests(TestCase):
             ),
         )
 
-        PiupartsWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         racing_qa_result = self.add_qa_result(
             sid_qa_results, "hello", "1.0-1", "amd64"
@@ -632,7 +634,7 @@ class PiupartsWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -657,7 +659,7 @@ class PiupartsWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -690,7 +692,7 @@ class PiupartsWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -716,7 +718,7 @@ class PiupartsWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         with self.assertRaisesRegex(
             LookupError,
@@ -809,7 +811,7 @@ class PiupartsWorkflowTests(TestCase):
                 task_name="piuparts",
             )
 
-            computed_data = PiupartsWorkflow(piuparts).compute_dynamic_data(
+            computed_data = self.get_workflow(piuparts).compute_dynamic_data(
                 TaskDatabase(piuparts)
             )
             self.assertEqual(

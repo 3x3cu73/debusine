@@ -41,7 +41,7 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class MakeSignedSourceWorkflowTests(WorkflowTestBase):
+class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
 
     def create_signing_template_artifact(self, architecture: str) -> Artifact:
@@ -158,7 +158,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase):
                 key="ABC123",
             ),
         )
-        workflow = MakeSignedSourceWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

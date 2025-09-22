@@ -39,7 +39,7 @@ from debusine.tasks.models import (
 )
 
 
-class DebianPipelineWorkflowTests(WorkflowTestBase):
+class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -69,7 +69,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
         wr = self.playground.create_workflow(
             task_name="debian_pipeline", task_data=task_data, validate=validate
         )
-        return DebianPipelineWorkflow(wr)
+        return self.get_workflow(wr)
 
     def orchestrate(self, extra_data: dict[str, Any]) -> WorkRequest:
         """Create and orchestrate a DebianPipelineWorkflow."""
@@ -128,7 +128,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -150,7 +150,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 source_artifact=artifact.id, vendor="debian", codename="sid"
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -170,7 +170,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         # workflow.dynamic_data is None: return []
         self.assertIsNone(workflow.dynamic_data)
@@ -199,7 +199,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
         self.assertEqual(
             workflow_utils.source_package(workflow), upload_artifacts.source
         )

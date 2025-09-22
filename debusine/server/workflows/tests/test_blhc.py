@@ -65,7 +65,7 @@ from debusine.test.test_utils import preserve_task_registry
 Architecture = NewType("Architecture", str)
 
 
-class BlhcWorkflowTests(WorkflowTestBase):
+class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
     """Unit tests for :py:class:`BlhcWorkflow`."""
 
     package_build_log_artifacts: ClassVar[dict[Architecture, Artifact]]
@@ -204,7 +204,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         work_request = example_pipeline.children.get(
             task_name="blhc", task_type=TaskTypes.WORKFLOW
         )
-        return BlhcWorkflow(work_request)
+        return self.get_workflow(work_request)
 
     def add_qa_result(
         self,
@@ -295,7 +295,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            BlhcWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
                     artifact=build_log,
@@ -329,7 +329,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         )
 
         self.assertFalse(
-            BlhcWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
                     artifact=build_log,
@@ -363,7 +363,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         )
 
         with self.assertRaisesRegex(ValueError, r"^Unexpected result"):
-            BlhcWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
                     artifact=self.playground.create_artifact()[0],
@@ -396,7 +396,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            BlhcWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
                     result_type=CollectionItem.Types.ARTIFACT,
                     artifact=build_log,
@@ -444,7 +444,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
         )
 
         self.assertTrue(
-            BlhcWorkflow(wr)._has_current_reference_qa_result(
+            self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
                     collection_item=build_log_promise,
@@ -518,7 +518,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        BlhcWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), [])
 
@@ -557,7 +557,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        BlhcWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         [child] = wr.children.all()
         self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
@@ -653,7 +653,7 @@ class BlhcWorkflowTests(WorkflowTestBase):
             ),
         )
 
-        BlhcWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         racing_qa_result = self.add_qa_result(
             sid_qa_results, "hello", "1.0-1", "amd64"

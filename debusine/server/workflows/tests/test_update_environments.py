@@ -11,8 +11,6 @@
 
 from typing import Any
 
-from django.test import TestCase
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -27,13 +25,16 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
 )
 
 
-class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
+class UpdateEnvironmentsWorkflowTests(
+    CollectionTestMixin, WorkflowTestBase[UpdateEnvironmentsWorkflow]
+):
     """Unit tests for UpdateEnvironmentsWorkflow."""
 
     def create_update_environments_template(
@@ -51,7 +52,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_orchestrator(self) -> None:
         """Instantiate an UpdateEnvironmentsWorkflow."""
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
             task_data={
                 "vendor": "debian",
                 "targets": [
@@ -63,8 +64,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 ],
             },
             workspace=default_workspace(),
+            task_name="update_environments",
         )
-        w = UpdateEnvironmentsWorkflow(wr)
+        w = self.get_workflow(wr)
         self.assertEqual(w.data.vendor, "debian")
         self.assertEqual(len(w.data.targets), 1)
         self.assertEqual(w.data.targets[0].codenames, ["bookworm"])
@@ -242,7 +244,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         )
 
         # populate() is idempotent.
-        orchestrator = UpdateEnvironmentsWorkflow(wr)
+        orchestrator = self.get_workflow(wr)
         orchestrator.populate()
         self.assertEqual(wr.children.count(), 3)
 
@@ -286,7 +288,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(item.artifact, tarball)
 
     def test_compute_dynamic_data_one_target(self) -> None:
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
             task_data={
                 "vendor": "debian",
                 "targets": [
@@ -298,8 +300,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 ],
             },
             workspace=default_workspace(),
+            task_name="update_environments",
         )
-        w = UpdateEnvironmentsWorkflow(wr)
+        w = self.get_workflow(wr)
 
         self.assertEqual(
             w.compute_dynamic_data(TaskDatabase(wr)),
@@ -310,7 +313,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         )
 
     def test_compute_dynamic_data_two_targets(self) -> None:
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
             task_data={
                 "vendor": "debian",
                 "targets": [
@@ -327,8 +330,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 ],
             },
             workspace=default_workspace(),
+            task_name="update_environments",
         )
-        w = UpdateEnvironmentsWorkflow(wr)
+        w = self.get_workflow(wr)
 
         self.assertEqual(
             w.compute_dynamic_data(TaskDatabase(wr)),

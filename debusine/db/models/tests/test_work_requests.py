@@ -13,6 +13,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 from enum import ReprEnum
+from functools import partial
 from typing import Any, ClassVar, Literal
 from unittest import mock
 
@@ -83,10 +84,10 @@ from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
-from debusine.server.tasks import ServerNoop
+from debusine.server.tasks import BaseServerTask, ServerNoop
 from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait import Delay
-from debusine.server.tasks.wait.models import ExternalDebsignData
+from debusine.server.tasks.wait.models import DelayData, ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -2422,30 +2423,35 @@ class WorkRequestTests(TestCase):
 
     def test_get_task(self) -> None:
         """Test get_task with various task types."""
-        workspace = self.playground.get_default_workspace()
-        for task_type, task_name, expected_class, task_data, workflow_data in (
-            (TaskTypes.WORKER, "noop", Noop, {}, {}),
-            (TaskTypes.SERVER, "servernoop", ServerNoop, {}, {}),
-            (TaskTypes.SIGNING, "noop", SigningNoop, {}, {}),
-            (TaskTypes.WORKFLOW, "noop", NoopWorkflow, {}, {}),
+        for factory, expected_class in (
+            (self.playground.create_worker_task, Noop),
+            (self.playground.create_server_task, ServerNoop),
+            (self.playground.create_signing_task, SigningNoop),
+            (self.playground.create_workflow, NoopWorkflow),
             (
-                TaskTypes.WAIT,
-                "delay",
+                partial(
+                    self.playground.create_wait_task,
+                    task_name="delay",
+                    task_data=DelayData(delay_until=timezone.now()),
+                    workflow_data=WorkRequestWorkflowData(needs_input=False),
+                ),
                 Delay,
-                {"delay_until": timezone.now().isoformat()},
-                {"needs_input": False},
             ),
         ):
-            with self.subTest(task_type=task_type.value):
-                wr = WorkRequest(
-                    workspace=workspace,
-                    task_type=task_type,
-                    task_name=task_name,
-                    task_data=task_data,
-                    workflow_data_json=workflow_data,
-                )
+            with self.subTest(factory=factory):
+                wr = factory()
+
                 task = wr.get_task()
                 self.assertIsInstance(task, expected_class)
+
+                self.assertEqual(task.work_request_id, wr.pk)
+                self.assertEqual(task.workspace_name, wr.workspace.name)
+
+                if isinstance(task, BaseServerTask):
+                    assert task.work_request is not None
+                    self.assertEqual(task.work_request, wr)
+                    self.assertEqual(task.work_request.workspace, wr.workspace)
+                    self.assertIsNotNone(task.worker_host_architecture)
 
     def test_get_task_internal_workflow_callback(self) -> None:
         """A workflow callback is instantiated as its workflow."""
@@ -2498,9 +2504,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
-        wr = WorkRequest(
-            task_type=TaskTypes.WORKER, task_name="noop", task_data={}
-        )
+        wr = self.playground.create_worker_task(task_name="noop")
         self.assertEqual(wr.get_label(), "noop")
 
     def test_get_label_from_bad_task_data(self) -> None:

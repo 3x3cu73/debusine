@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
@@ -48,9 +48,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
     TASK_NAME = "sbuild"
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 

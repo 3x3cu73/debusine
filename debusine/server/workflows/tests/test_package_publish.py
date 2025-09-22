@@ -70,7 +70,7 @@ class ExpectedCopy:
         return variables
 
 
-class PackagePublishWorkflowTests(WorkflowTestBase):
+class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
 
     user: ClassVar[User]
@@ -101,7 +101,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
         wr = self.playground.create_workflow(
             task_name="package_publish", task_data=task_data
         )
-        return PackagePublishWorkflow(wr)
+        return self.get_workflow(wr)
 
     def test_create_orchestrator(self) -> None:
         """A PackagePublishWorkflow can be instantiated."""
@@ -805,7 +805,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase):
                 target_suite=f"bookworm@{CollectionCategory.SUITE}",
             ),
         )
-        workflow = PackagePublishWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),

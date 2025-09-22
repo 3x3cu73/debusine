@@ -2012,7 +2012,7 @@ class WorkRequest(models.Model):
                 from debusine.server.workflows import Workflow
 
                 try:
-                    workflow_cls = Workflow.from_name(self.task_name)
+                    Workflow.from_name(self.task_name)
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
                         {
@@ -2022,7 +2022,7 @@ class WorkRequest(models.Model):
                     ) from e
 
                 try:
-                    workflow_cls(self)
+                    self.get_task()
                 except TaskConfigError as e:
                     raise ValidationError(
                         {"task_data": f"invalid workflow data: {e}"}
@@ -2069,7 +2069,10 @@ class WorkRequest(models.Model):
         workflow_cls = Workflow.from_name(self.workflow_template.task_name)
 
         # Instantiate the orchestrator
-        orchestrator = workflow_cls(self)
+        orchestrator = workflow_cls(
+            task_data=self.task_data, dynamic_task_data=self.dynamic_task_data
+        )
+        orchestrator.set_work_request(self)
 
         # Thorough input validation
         orchestrator.validate_input()
@@ -2101,17 +2104,26 @@ class WorkRequest(models.Model):
                     task_data=self.used_task_data,
                     dynamic_task_data=self.dynamic_task_data,
                 )
+                task.set_work_request(self)
+
             case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
-                task = workflow_cls(self)
+                task = workflow_cls(
+                    task_data=self.used_task_data,
+                    dynamic_task_data=self.dynamic_task_data,
+                )
+                task.set_work_request(self)
+
             case (TaskTypes.INTERNAL, "workflow"):
                 if (workflow := self.parent) is None:
                     raise InternalTaskError(
                         "Workflow callback is not contained in a workflow"
                     )
                 assert workflow.task_type == TaskTypes.WORKFLOW
-                workflow_cls = Workflow.from_name(workflow.task_name)
-                task = workflow_cls(workflow)
+                task = workflow.get_task()
+                # No need to call task.set_work_request(self) because
+                # it is not a new instantiated task
+
             case (TaskTypes.INTERNAL, _):
                 raise InternalTaskError(
                     "Internal tasks other than workflow callbacks cannot be "

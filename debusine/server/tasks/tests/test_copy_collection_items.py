@@ -643,8 +643,6 @@ class CopyCollectionItemsTests(TestCase):
         worker = self.playground.create_worker(worker_type=WorkerType.CELERY)
         copy_collection_items.assign_worker(worker)
         task = copy_collection_items.get_task()
-        assert isinstance(task, CopyCollectionItems)
-        task.set_work_request(copy_collection_items)
 
         self.assertTrue(task.execute())
 
