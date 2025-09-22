@@ -6,6 +6,197 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.12.2:
+
+0.12.2 (2025-09-22)
+-------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- :task:`APTMirror`: Reuse source and binary packages from other suites in the
+  same archive. (:issue:`392`)
+- Add a new ``REPOSITORY_SIGNER`` role on signing keys, which is currently
+  implied by the ``OWNER`` role on workspaces using the key. (:issue:`756`)
+- Added an API to change the name or configuration of a collection.
+  (:issue:`788`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- ``debusine-admin vacuum_storage`` does not report missing files added during
+  the vacuum process. (:issue:`933`)
+- Filter out more null labels in the open-metrics endpoint, fixing a 500.
+  (:issue:`1022`)
+- Do not fail task configuration when deleted entries exist. (:issue:`1054`)
+- Enable console-based logging for daphne to have better diagnosis information
+  in systemd's journal for debusine-server.service.
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Improved OIDC documentation, fixing some mistakes.
+- Provide basic documentation for configuration with alternative webservers.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Integrate the new logo. (:issue:`593`)
+- Wrap work request errors for readability. (:issue:`821`)
+- Added web UI to edit a workspace inheritance chain. (:issue:`978`)
+- Improve layout of toasts for error messages.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Improve messages when configured or dynamic task data are missing.
+  (:issue:`1012`)
+- Fix server error (HTTP 500) when browsing server tasks. (:issue:`1029`)
+- Only show statistics of bare data in a collection view. (:issue:`1038`)
+- Render empty files as text. (:issue:`1069`)
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Parse the scope in work request responses, when available (server >= 0.12).
+  (:issue:`1080`)
+- Support uploading to ``trixie`` and ``trixie-security`` in the ``dput-ng``
+  profile.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Improve error handling in ``debusine workspace-inheritance``. (:issue:`1057`)
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :workflow:`blhc`: Require ``vendor`` and ``codename`` parameters, used to
+  build the ``environment`` lookup for :task:`Blhc`. (:issue:`1052`)
+
+
+Features
+^^^^^^^^
+
+- :workflow:`debian_pipeline`: Support publishing to a Debusine-managed
+  :collection:`debian:suite` collection. (:issue:`577`)
+- :workflow:`package_publish`: Default component/section/priority to the values
+  in the packages being published. (:issue:`577`)
+- Improve workflow labels. (:issue:`687`)
+- :workflow:`update_suites`: Implement signing of repository indexes, using a
+  new :workflow:`update_suite` sub-workflow. (:issue:`756`)
+- :workflow:`package_publish`: Update repository indexes after the items have
+  been copied. (:issue:`758`)
+- :workflow:`blhc`, :workflow:`lintian`: Implement
+  ``enable_regression_tracking`` parameter to perform regression analysis
+  against reference results. (:issue:`908`)
+- :workflow:`blhc`: Support updating a :collection:`debian:qa-results`
+  collection with reference QA results. (:issue:`1047`)
+- :workflow:`autopkgtest`, :workflow:`blhc`, :workflow:`debdiff`,
+  :workflow:`debian_pipeline`, :workflow:`lintian`,
+  :workflow:`make_signed_source`: Sort child work requests by architecture when
+  populating them, where possible. (:issue:`1072`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`debdiff`: Include new architecture ``all`` artifacts in the
+  parameters to :task:`DebDiff`. (:issue:`1053`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :task:`Blhc`: Require ``environment`` and ``host_architecture`` parameters.
+  (:issue:`1052`)
+
+
+Features
+^^^^^^^^
+
+- :task:`Piuparts`: Generate :artifact:`debian:piuparts` artifacts.
+  (:issue:`805`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`MakeSourcePackageUpload`: Ensure that ``dpkg-dev`` is installed in the
+  environment. (:issue:`1036`)
+- :task:`Blhc`: Only use the ``--debian`` option if we have a new enough
+  ``blhc`` version. (:issue:`1067`)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- :issue:`1055`
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add a mechanism for sysadmins to execute scripts after worker task
+  completion. (:issue:`1070`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Retry requests for new work from the server, if they fail. (:issue:`1030`)
+- Workaround an `sbuild bug <https://bugs.debian.org/1110102>`__ with its
+  autopkgtest backend. (:issue:`1056`)
+- Allow executing tasks in a non-default scope (requires server >= 0.12).
+  (:issue:`1080`)
+
+
+Signing
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Restrict the ``openpgp`` key purpose to signing Debian upload ``.changes``
+  files.
+  Add a new key purpose ``openpgp-repository`` for signing Debian repository
+  indexes using OpenPGP.
+
+
+General
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Update installation tutorial to be based on Debian 13 trixie.
+
+
 .. _release-0.12.1:
 
 0.12.1 (2025-08-21)

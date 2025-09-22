@@ -1,1 +1,0 @@
-:workflow:`debdiff`: Include new architecture ``all`` artifacts in the parameters to :task:`DebDiff`.

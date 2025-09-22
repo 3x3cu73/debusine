@@ -1,1 +1,0 @@
-Added web UI to edit a workspace inheritance chain.

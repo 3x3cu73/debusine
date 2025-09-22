@@ -1,1 +1,0 @@
-Only show statistics of bare data in a collection view.

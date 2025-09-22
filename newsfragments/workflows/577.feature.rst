@@ -1,1 +1,0 @@
-:workflow:`package_publish`: Default component/section/priority to the values in the packages being published.

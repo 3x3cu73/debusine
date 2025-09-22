@@ -1,1 +1,0 @@
-Fix server error (HTTP 500) when browsing server tasks.
