@@ -5482,11 +5482,6 @@ class ConfigureForWorkerTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.default_config_collection = Collection.objects.get(
-            workspace=cls.scenario.workspace,
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
-        )
         cls.config_collection = cls.playground.create_collection(
             "test", CollectionCategory.TASK_CONFIGURATION
         )
@@ -5527,12 +5522,12 @@ class ConfigureForWorkerTests(TestCase):
         assert self.work_request.dynamic_task_data is not None
         self.assertEqual(
             self.work_request.dynamic_task_data.get("task_configuration_id"),
-            self.default_config_collection.pk,
+            self.scenario.default_task_configuration_collection.pk,
         )
 
     def test_task_configuration_missing(self) -> None:
         """Test with task_configuration unset and the collection is missing."""
-        self.default_config_collection.delete()
+        self.scenario.default_task_configuration_collection.delete()
         self.work_request.task_data["task_configuration"] = "invalid"
         self.work_request.save()
         with self.assertRaisesRegex(
@@ -5545,7 +5540,7 @@ class ConfigureForWorkerTests(TestCase):
 
     def test_task_configuration_unspecified_and_missing(self) -> None:
         """Test with task_configuration unset and the collection is missing."""
-        self.default_config_collection.delete()
+        self.scenario.default_task_configuration_collection.delete()
         del self.work_request.task_data["task_configuration"]
         self.work_request.save()
         self.work_request.configure_for_worker(self.worker)

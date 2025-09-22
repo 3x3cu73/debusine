@@ -143,11 +143,19 @@ class DefaultContext(DefaultScopeUser):
     """
 
     workspace: Workspace
+    default_task_configuration_collection: Collection
 
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
         super().build(playground)
         self.workspace = self.playground.get_default_workspace()
+        self.default_task_configuration_collection, _ = (
+            Collection.objects.get_or_create(
+                workspace=self.workspace,
+                name="default",
+                category=CollectionCategory.TASK_CONFIGURATION,
+            )
+        )
 
     def set_current(self) -> None:
         """Set the current user and workspace from the scenario."""
@@ -477,16 +485,7 @@ class UIPlayground(DefaultContext):
         workflow_needs_input.save()
 
         # Create and populate the default task-configuration collection
-        try:
-            task_config_collection = self.workspace.collections.get(
-                name="default", category=CollectionCategory.TASK_CONFIGURATION
-            )
-        except Collection.DoesNotExist:
-            task_config_collection = self.playground.create_collection(
-                "default",
-                CollectionCategory.TASK_CONFIGURATION,
-                workspace=self.workspace,
-            )
+        task_config_collection = self.default_task_configuration_collection
         task_config_collection.manager.add_bare_data(
             BareDataCategory.TASK_CONFIGURATION,
             user=self.user,

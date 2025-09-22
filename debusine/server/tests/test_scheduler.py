@@ -33,13 +33,13 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
-    Collection,
     CollectionItem,
     TaskDatabase,
     Token,
     WorkRequest,
     Worker,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
@@ -371,6 +371,8 @@ class SchedulerTests(SchedulerTestCase, TestCase):
 class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     """Test schedule_for_worker()."""
 
+    scenario = scenarios.DefaultContext()
+
     def setUp(self) -> None:
         """Initialize test case."""
         super().setUp()
@@ -605,10 +607,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 data=create_system_tarball_data(),
             ),
         }
-        task_config_collection = Collection.objects.get(
-            workspace=self.playground.get_default_workspace(),
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
+        task_config_collection = (
+            self.scenario.default_task_configuration_collection
         )
 
         result = schedule_for_worker(self.worker)

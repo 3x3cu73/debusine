@@ -415,10 +415,7 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
-        cls.collection = cls.scenario.workspace.collections.get(
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
-        )
+        cls.collection = cls.scenario.default_task_configuration_collection
 
     @classmethod
     def add_config(cls, entry: DebusineTaskConfiguration) -> None:
