@@ -431,7 +431,7 @@ class WorkflowTests(TestCase):
                 },
             ),
         ):
-            with self.subTest(method=method, kwargs=kwargs):
+            with self.subTest(method=method, kwargs=repr(kwargs)):
                 w.work_request.children.all().delete()
                 factory_method = getattr(
                     w, f"work_request_ensure_child_{method}"
