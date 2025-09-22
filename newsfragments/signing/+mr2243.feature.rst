@@ -1,0 +1,2 @@
+Restrict the ``openpgp`` key purpose to signing Debian upload ``.changes`` files.
+Add a new key purpose ``openpgp-repository`` for signing Debian repository indexes using OpenPGP.
