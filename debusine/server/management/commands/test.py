@@ -9,15 +9,15 @@
 
 """Decorate 'test' command."""
 
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 from django.core.management import CommandParser
 from django.core.management.commands import test
+
+from debusine.django.django_utils import cleanup_temp_directory
 
 
 class Command(test.Command):
@@ -45,11 +45,4 @@ class Command(test.Command):
                         f"{str(data_path)!r}...\n"
                     )
             else:
-                temp_root = Path(tempfile.gettempdir())
-                if data_path.is_relative_to(temp_root):
-                    shutil.rmtree(data_path)
-                else:
-                    sys.stderr.write(
-                        f"Not deleting test directory {str(data_path)!r} "
-                        f"(outside {str(temp_root)!r}).\n"
-                    )
+                cleanup_temp_directory()
