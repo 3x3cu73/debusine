@@ -433,6 +433,32 @@ class UnshareInstanceTests(TestCase):
         self.assertEqual(stderr_file_path.read_text(), stderr_contents)
         self.assertEqual(stdout_file_path.read_text(), stdout_contents)
 
+    def test_run_unshare_command_environment(self) -> None:
+        """run_unshare_command() runs a command in a sanitized environment."""
+        self.run_unshare_command_patcher.stop()
+        # Yes, this runs "env env", but "sh -c env" would (annoyingly) set PWD
+        self.patch_unshare_command_args("env", [])
+
+        completed = UnshareInstance._run_unshare_command(["env"], text=True)
+        output = (
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            "\n"
+        )
+        self.assertEqual(completed.stdout, output)
+        self.assertEqual(completed.returncode, 0)
+
+    def test_run_unshare_command_environment_override(self) -> None:
+        """run_unshare_command() lets the caller specify an environment."""
+        self.run_unshare_command_patcher.stop()
+        self.patch_unshare_command_args("env", [])
+
+        completed = UnshareInstance._run_unshare_command(
+            ["env"], text=True, env={"FOO": "BAR"}
+        )
+        output = "FOO=BAR\n"
+        self.assertEqual(completed.stdout, output)
+        self.assertEqual(completed.returncode, 0)
+
     def test_root(self) -> None:
         """_root property returns self._extracted / root."""
         self.instance._extracted = self.create_temporary_directory()
