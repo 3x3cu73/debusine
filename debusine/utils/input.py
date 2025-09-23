@@ -143,5 +143,9 @@ class YamlEditor(Generic[T]):
                     self.message(f"Edits left in {self.editor_file}")
                     return False
             else:
-                self.editor_file.unlink(missing_ok=True)
+                self.cleanup()
                 return True
+
+    def cleanup(self) -> None:
+        """Delete the temporary file we created."""
+        self.editor_file.unlink(missing_ok=True)

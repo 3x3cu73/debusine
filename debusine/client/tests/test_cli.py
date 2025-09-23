@@ -4305,6 +4305,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
     def test_edit(self) -> None:
         def mock_edit(self_: YamlEditor[list[Any]]) -> bool:
             self_.value = self.chain(el3, el2, el1).dict()["chain"]
+            self_.cleanup()
             return True
 
         El = WorkspaceInheritanceChainElement
@@ -4322,6 +4323,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
     def test_edit_failed(self) -> None:
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
             self_.value = self.chain(el3, el2, el1).dict()
+            self_.cleanup()
             return False
 
         El = WorkspaceInheritanceChainElement

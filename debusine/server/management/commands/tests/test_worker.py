@@ -315,12 +315,12 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
             self_.value = {"distributions": ["buster", "bullseye"]}
+            self_.cleanup()
             return True
 
         with patch(
             "debusine.utils.input.YamlEditor.edit",
-            side_effect=mock_edit,
-            autospec=True,
+            new=mock_edit,
         ):
             stdout, stderr, exit_code = call_command(
                 "worker",
@@ -344,7 +344,11 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
         self.worker.static_metadata = {"distributions": ["potato"]}
         self.worker.save()
 
-        with patch("debusine.utils.input.YamlEditor.edit", return_value=False):
+        def fake_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.cleanup()
+            return False
+
+        with patch("debusine.utils.input.YamlEditor.edit", new=fake_edit):
             call_command(
                 "worker",
                 "edit_metadata",
