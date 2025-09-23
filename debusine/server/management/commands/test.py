@@ -9,13 +9,15 @@
 
 """Decorate 'test' command."""
 
-import shutil
 import sys
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 from django.core.management import CommandParser
 from django.core.management.commands import test
+
+from debusine.django.django_utils import cleanup_temp_directory
 
 
 class Command(test.Command):
@@ -35,11 +37,12 @@ class Command(test.Command):
         try:
             super().handle(*args, **kwargs)
         finally:
+            data_path = Path(settings.DEBUSINE_DATA_PATH)
             if kwargs["keepdata"]:
                 if kwargs["verbosity"] >= 1:
                     sys.stderr.write(
-                        "Preserving test data directory '%s'...\n"
-                        % settings.DEBUSINE_DATA_PATH
+                        f"Preserving test data directory "
+                        f"{str(data_path)!r}...\n"
                     )
             else:
-                shutil.rmtree(settings.DEBUSINE_DATA_PATH)
+                cleanup_temp_directory()

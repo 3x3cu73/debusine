@@ -10,8 +10,10 @@
 """Common utilities for Django-based packages."""
 
 import os
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
@@ -55,6 +57,20 @@ def setup_temp_data_directories() -> None:
     # https://docs.djangoproject.com/en/3.2/ref/signals/#django.test.signals.setting_changed
     # but we're early in the start-up process, this complexifies the code,
     # and it's hard to assess the side effects, so let's not.
+
+
+def cleanup_temp_directory() -> None:
+    """Cleanup a temporary DEBUSINE_DATA_PATH that we created for tests."""
+    data_path = Path(settings.DEBUSINE_DATA_PATH)
+
+    temp_root = Path(tempfile.gettempdir())
+    if data_path.is_relative_to(temp_root):
+        shutil.rmtree(data_path)
+    else:
+        raise AssertionError(
+            f"Not deleting test directory {str(data_path)!r} "
+            f"(outside {str(temp_root)!r}).\n",
+        )
 
 
 def test_data_override(config: dict[str, Any]) -> None:
