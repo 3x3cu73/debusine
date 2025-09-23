@@ -1,0 +1,2 @@
+Sanitize the environment of command execution under ``unshare``.
+Set ``PATH`` under ``unshare`` to support pre-usr-merge environments.

@@ -384,4 +384,14 @@ class UnshareInstance(InstanceInterface):
         if "stdout" not in kwargs:
             extra_kwargs["stdout"] = subprocess.PIPE
 
+        if "env" not in kwargs:
+            # Run commands in a pristine environment.
+            # Include split-/usr paths to support older releases (< bookworm)
+            extra_kwargs["env"] = {
+                "PATH": (
+                    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+                    ":/sbin:/bin"
+                )
+            }
+
         return subprocess.run(cmd, **kwargs, **extra_kwargs)
