@@ -1,1 +1,0 @@
-Enable console-based logging for daphne to have better diagnosis information in systemd's journal for debusine-server.service.

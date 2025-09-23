@@ -1,1 +1,0 @@
-``debusine-admin vacuum_storage`` does not report missing files added during the vacuum process.

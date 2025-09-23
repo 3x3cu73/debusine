@@ -1,1 +1,0 @@
-Allow executing tasks in a non-default scope (requires server >= 0.12).
