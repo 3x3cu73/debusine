@@ -118,7 +118,7 @@ class WorkRequestView(
             status=status.HTTP_200_OK,
         )
 
-    def post(self, request: Request) -> Response:  # noqa: C901
+    def post(self, request: Request) -> Response:
         """Create a new work request."""
         data = request.data.copy()
 
@@ -150,19 +150,11 @@ class WorkRequestView(
         self.set_current_workspace(workspace)
         self.enforce(workspace.can_create_work_requests)
 
-        # only accept send-notification actions
-        for event, reactions in work_request_deserialized.validated_data.get(
-            "event_reactions_json", {}
-        ).items():
-            for action in reactions:
-                if action["action"] != ActionTypes.SEND_NOTIFICATION:
-                    raise DebusineAPIException(
-                        title="Invalid event_reactions",
-                        detail=(
-                            f"Action type {action['action']!r} is not allowed "
-                            f"here"
-                        ),
-                    )
+        self._validate_event_reactions(
+            work_request_deserialized.validated_data.get(
+                "event_reactions_json", {}
+            )
+        )
 
         if len(non_existing_channels := self._non_existing_channels(data)) > 0:
             raise DebusineAPIException(
@@ -221,6 +213,21 @@ class WorkRequestView(
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
         )
+
+    def _validate_event_reactions(
+        self, event_reactions: dict[str, Any]
+    ) -> None:
+        """Only accept send-notification actions."""
+        for event, reactions in event_reactions.items():
+            for action in reactions:
+                if action["action"] != ActionTypes.SEND_NOTIFICATION:
+                    raise DebusineAPIException(
+                        title="Invalid event_reactions",
+                        detail=(
+                            f"Action type {action['action']!r} is not allowed "
+                            f"here"
+                        ),
+                    )
 
     def _validate_task_name(
         self, task_name: str, is_superuser: bool
