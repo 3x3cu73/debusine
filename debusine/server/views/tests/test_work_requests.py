@@ -49,6 +49,7 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestWorkflowData,
 )
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import SbuildBuildComponent, SbuildData, SbuildInput
 from debusine.test.django import (
     AllowAll,
@@ -747,7 +748,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            "Cannot deserialize task_data",
+            "Cannot create task",
             detail_pattern=(
                 r"Task data: {'foo': 'bar'} Error: "
                 r"ValidationError\(model='NoopData',.*"
@@ -760,6 +761,34 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(
             response.json()["validation_errors"],
             {'foo': ['extra fields not permitted']},
+        )
+
+    def test_post_work_request_task_data_task_config_error(self) -> None:
+        """Post request causes TaskConfigError without validation errors."""
+        # Nothing would currently generate a TaskConfigError that isn't
+        # wrapping a ValidationError (covered by
+        # test_post_work_request_invalid_task_data, above). But we want to
+        # ensure that exceptions aren't swallowed.
+        work_request_serialized = {
+            'task_name': 'noop',
+            'task_data': {},
+        }
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        with (
+            self.assert_model_count_unchanged(WorkRequest),
+            mock.patch(
+                "debusine.tasks.noop.Noop._configure",
+                side_effect=TaskConfigError("OOPS!"),
+            ),
+        ):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create task",
+            detail_pattern=r"Task data: {} Error: TaskConfigError\('OOPS!'\)",
         )
 
     def test_post_work_request_invalid_channel(self) -> None:

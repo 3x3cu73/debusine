@@ -118,7 +118,7 @@ class WorkRequestView(
             status=status.HTTP_200_OK,
         )
 
-    def post(self, request: Request) -> Response:
+    def post(self, request: Request) -> Response:  # noqa: C901
         """Create a new work request."""
         data = request.data.copy()
 
@@ -183,19 +183,23 @@ class WorkRequestView(
         w = work_request_deserialized.save(task_type=task_type)
 
         try:
-            w.get_task().compute_dynamic_data(TaskDatabase(w))
+            task = w.get_task()
+        except TaskConfigError as exc:
+            exception: Exception = exc
+            errors = None
+            if isinstance(exc.original_exception, pydantic.ValidationError):
+                exception = exc.original_exception
+                errors = exc.original_exception.errors()
+
+            raise DebusineAPIException(
+                title='Cannot create task',
+                detail=f"Task data: {w.task_data} Error: {exception!r}",
+                pydantic_validation_errors=errors,
+            )
+
+        try:
+            task.compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
-            if isinstance(exc, TaskConfigError) and isinstance(
-                exc.original_exception, pydantic.ValidationError
-            ):
-                raise DebusineAPIException(
-                    title='Cannot deserialize task_data',
-                    detail=(
-                        f"Task data: {w.task_data} Error: "
-                        f"{exc.original_exception!r}"
-                    ),
-                    pydantic_validation_errors=exc.original_exception.errors(),
-                )
             if isinstance(exc, AssertionError):
                 logger.exception(
                     (
