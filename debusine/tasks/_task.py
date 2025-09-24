@@ -230,13 +230,13 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         dynamic_task_data: dict[str, Any] | None = None,
     ) -> None:
         """Initialize the task."""
-        #: Validated task data submitted through :py:meth:`configure` without
-        # BaseTask generic data
-        self._configure(task_data, dynamic_task_data)
-
         #: A :py:class:`logging.Logger` instance that can be used in child
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
+
+        #: Validated task data submitted through :py:meth:`configure` without
+        # BaseTask generic data
+        self._configure(task_data, dynamic_task_data)
 
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
