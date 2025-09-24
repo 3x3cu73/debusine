@@ -13,6 +13,11 @@ import itertools
 import logging
 from typing import Any
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from django.http import Http404
 from django.http.response import HttpResponseBase
 from rest_framework import status
@@ -63,7 +68,7 @@ from debusine.server.views.rest import (
     IsTokenUserAuthenticated,
     IsWorkerAuthenticated,
 )
-from debusine.tasks import BaseTask
+from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import ActionTypes
 
 logger = logging.getLogger(__name__)
@@ -180,6 +185,17 @@ class WorkRequestView(
         try:
             w.get_task().compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
+            if isinstance(exc, TaskConfigError) and isinstance(
+                exc.original_exception, pydantic.ValidationError
+            ):
+                raise DebusineAPIException(
+                    title='Cannot deserialize task_data',
+                    detail=(
+                        f"Task data: {w.task_data} Error: "
+                        f"{exc.original_exception!r}"
+                    ),
+                    pydantic_validation_errors=exc.original_exception.errors(),
+                )
             if isinstance(exc, AssertionError):
                 logger.exception(
                     (

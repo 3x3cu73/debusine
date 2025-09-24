@@ -715,17 +715,52 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_data': {'foo': 'bar'},
             'result': 'SUCCESS',
         }
-        response = self.post_work_requests(work_request_serialized)
 
         with self.assert_model_count_unchanged(WorkRequest):
-            self.assertResponseProblem(
-                response,
-                "Cannot deserialize work request",
-                validation_errors_pattern="Invalid fields: result",
-            )
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize work request",
+            validation_errors_pattern="Invalid fields: result",
+        )
 
         assert isinstance(response, JSONResponseProtocol)
         self.assertIsInstance(response.json()["validation_errors"], dict)
+        self.assertEqual(
+            response.json()["validation_errors"],
+            {'non_field_errors': ['Invalid fields: result']},
+        )
+
+    def test_post_work_request_invalid_task_data(self) -> None:
+        """Post request with invalid task_data: returns HTTP 400 and error."""
+        work_request_serialized = {
+            'task_name': 'noop',
+            'task_data': {'foo': 'bar'},
+        }
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+
+        with self.assert_model_count_unchanged(WorkRequest):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize task_data",
+            detail_pattern=(
+                r"Task data: {'foo': 'bar'} Error: "
+                r"ValidationError\(model='NoopData',.*"
+            ),
+            validation_errors_pattern=r"extra fields not permitted",
+        )
+
+        assert isinstance(response, JSONResponseProtocol)
+        self.assertIsInstance(response.json()["validation_errors"], dict)
+        self.assertEqual(
+            response.json()["validation_errors"],
+            {'foo': ['extra fields not permitted']},
+        )
 
     def test_post_work_request_invalid_channel(self) -> None:
         """Post request with an invalid channel: returns HTTP 400 and error."""
