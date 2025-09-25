@@ -13,19 +13,15 @@ from collections.abc import Sequence
 from operator import itemgetter
 from typing import Any
 
-from django.db.models import Window
-from django.db.models.fields.json import KT
-from django.db.models.functions import Rank
 from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     DebianPackageBuildLog,
-    TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
@@ -264,46 +260,9 @@ class BlhcWorkflow(
         to handle cases where there isn't a one-to-one mapping between the
         reference results and the new results.
         """
-        # This workflow callback is only created when
-        # enable_regression_tracking is true, in which case these are
-        # checked by model validators.
-        assert self.reference_qa_results is not None
-        assert self.data.source_artifact is not None
-
-        source_data = workflow_utils.source_package_data(self)
         # Select the newest result for each architecture.
-        reference_artifacts = {
-            result.data["architecture"]: result.artifact
-            for result in self.reference_qa_results.child_items.filter(
-                child_type=CollectionItem.Types.ARTIFACT,
-                artifact__isnull=False,
-                data__task_name="blhc",
-                data__package=source_data.name,
-                data__version=source_data.version,
-                data__has_key="architecture",
-            )
-            .annotate(
-                rank_by_architecture=Window(
-                    Rank(),
-                    partition_by=KT("data__architecture"),
-                    order_by="-data__timestamp",
-                )
-            )
-            .filter(rank_by_architecture=1)
-            .select_related("artifact__created_by_work_request")
-        }
-        new_artifacts = {
-            artifact.data["architecture"]: artifact
-            for artifact in Artifact.objects.filter(
-                created_by_work_request__in=(
-                    self.work_request.children.unsuperseded()
-                    .terminated()
-                    .filter(task_type=TaskTypes.WORKER, task_name="blhc")
-                ),
-                category=ArtifactCategory.BLHC,
-                data__has_key="architecture",
-            ).select_related("created_by_work_request")
-        }
+        reference_artifacts = self.find_reference_artifacts("blhc")
+        new_artifacts = self.find_new_artifacts("blhc", ArtifactCategory.BLHC)
 
         output_data = self.work_request.output_data or OutputData()
         output_data.regression_analysis = {}

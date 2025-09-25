@@ -14,12 +14,15 @@ from datetime import datetime
 from functools import cached_property
 from typing import TypeAlias, TypeVar
 
-from django.db.models import Max
-from django.db.models.functions import Greatest
+from django.db.models import Max, Window
+from django.db.models.fields.json import KT
+from django.db.models.functions import Greatest, Rank
 
+from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
+from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import RegressionTrackingWorkflowData
 from debusine.tasks.models import (
@@ -116,6 +119,55 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
                 promise_name=promise_name,
             ),
         )
+
+    def find_reference_artifacts(self, task_name: str) -> dict[str, Artifact]:
+        """Find the latest reference result for each architecture."""
+        # This should be called from a workflow callback that is only
+        # created when enable_regression_tracking is true, in which case
+        # this is checked by a model validator.
+        assert self.reference_qa_results is not None
+
+        source_data = workflow_utils.source_package_data(self)
+        reference_artifacts: dict[str, Artifact] = {}
+        for result in (
+            self.reference_qa_results.child_items.filter(
+                child_type=CollectionItem.Types.ARTIFACT,
+                artifact__isnull=False,
+                data__task_name=task_name,
+                data__package=source_data.name,
+                data__version=source_data.version,
+                data__has_key="architecture",
+            )
+            .annotate(
+                rank_by_architecture=Window(
+                    Rank(),
+                    partition_by=KT("data__architecture"),
+                    order_by="-data__timestamp",
+                )
+            )
+            .filter(rank_by_architecture=1)
+            .select_related("artifact__created_by_work_request")
+        ):
+            assert result.artifact is not None
+            reference_artifacts[result.data["architecture"]] = result.artifact
+        return reference_artifacts
+
+    def find_new_artifacts(
+        self, task_name: str, category: ArtifactCategory
+    ) -> dict[str, Artifact]:
+        """Find the new result for each architecture."""
+        return {
+            artifact.data["architecture"]: artifact
+            for artifact in Artifact.objects.filter(
+                created_by_work_request__in=(
+                    self.work_request.children.unsuperseded()
+                    .terminated()
+                    .filter(task_type=TaskTypes.WORKER, task_name=task_name)
+                ),
+                category=category,
+                data__has_key="architecture",
+            ).select_related("created_by_work_request")
+        }
 
     @staticmethod
     def compare_qa_results(
