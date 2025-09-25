@@ -83,8 +83,6 @@ class WorkRequestSerializerTests(TestCase):
         cls.work_request = cls.playground.create_worker_task(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.SUCCESS,
             worker=worker,
             task_name='sbuild',
             task_data=SbuildData(
@@ -93,6 +91,7 @@ class WorkRequestSerializerTests(TestCase):
                 environment="debian/match:codename=sid",
             ),
             created_by=cls.token.user,
+            result=WorkRequest.Results.SUCCESS,
         )
 
         cls.work_request_serializer = WorkRequestSerializer(cls.work_request)

@@ -1209,12 +1209,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 task_name="noop",
             ),
             "completed": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.COMPLETED,
-                task_name="noop",
+                task_name="noop", result=WorkRequest.Results.SUCCESS
             ),
             "aborted": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.ABORTED,
-                task_name="noop",
+                task_name="noop", mark_aborted=True
             ),
             "blocked": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.BLOCKED,
@@ -1534,8 +1532,8 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
         cls.work_request = cls.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(),
-            status=WorkRequest.Statuses.ABORTED,
         )
+        cls.work_request.mark_aborted()
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""

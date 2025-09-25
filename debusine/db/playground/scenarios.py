@@ -335,26 +335,23 @@ class UIPlayground(DefaultContext):
 
         # Create a variety of work requests
         wr = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.SUCCESS,
+            status=WorkRequest.Statuses.PENDING,
             task_name="noop",
         )
         wr.task_data = {"result": False}
         wr.configured_task_data = {"result": True}
+        wr.mark_completed(result=WorkRequest.Results.SUCCESS)
         wr.save()
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.FAILURE,
-            task_name="noop",
+            task_name="noop", result=WorkRequest.Results.FAILURE
         )
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.ERROR,
-            task_name="noop",
+            task_name="noop", result=WorkRequest.Results.ERROR
         )
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.ABORTED,
+            status=WorkRequest.Statuses.PENDING,
             task_name="noop",
+            mark_aborted=True,
         )
 
         wr = self.playground.create_worker_task(task_name="noop")

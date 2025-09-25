@@ -721,6 +721,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WORKER."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         if isinstance(task_data, BaseTaskData):
             task_data = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
@@ -772,6 +777,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SERVER."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         if isinstance(task_data, BaseTaskData):
             task_data = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
@@ -828,6 +838,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SIGNING."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
             kwargs["workflow_data_json"] = workflow_data.dict(
@@ -865,6 +880,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=INTERNAL."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
             kwargs["workflow_data_json"] = workflow_data.dict(
@@ -903,6 +923,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WAIT."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
             kwargs["workflow_data_json"] = workflow_data.dict(
@@ -975,6 +1000,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         created_by = context.require_user()
         assert created_by.is_authenticated
 
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
+
         # Merge user provided data into template data
         task_data = self._serialize_task_data(data)
         task_data.update(template.task_data)
@@ -1020,7 +1050,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         parent: "WorkRequest",
         step: str,
         display_name: str | None = None,
-        status: _WorkRequestStatuses | None = None,
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
     ) -> "WorkRequest":
         """
         Create a synchronization point WorkRequest.
@@ -1035,7 +1065,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
-            status=status or WorkRequest.Statuses.PENDING,
+            status=status,
             task_name="synchronization_point",
             priority_base=parent.priority_effective,
             workflow_data=WorkRequestWorkflowData(
@@ -1642,6 +1672,10 @@ class WorkRequest(models.Model):
         relative_priority: int = 0,
     ) -> "WorkRequest":
         """Create a child WORKFLOW WorkRequest."""
+        assert status not in (
+            WorkRequest.Statuses.COMPLETED,
+            WorkRequest.Statuses.ABORTED,
+        )
         if self.task_type != TaskTypes.WORKFLOW:
             raise ValueError("Only workflows may have child work requests.")
         child = WorkRequest.objects.create(

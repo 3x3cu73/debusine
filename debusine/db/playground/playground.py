@@ -476,8 +476,27 @@ class Playground(ArtifactPlayground):
         created_by: User | None = None,
         workspace: Workspace | None = None,
         validate: bool = True,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
     ) -> WorkRequest:
-        """Create a workflow."""
+        """
+        Create a workflow.
+
+        :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
+        :param result: if not None call mark_completed(result)
+        """
+        match status:
+            case WorkRequest.Statuses.ABORTED:
+                raise AssertionError(
+                    "use mark_aborted instead of status=ABORTED"
+                )
+            case WorkRequest.Statuses.COMPLETED:
+                raise AssertionError(
+                    "use mark_completed instead of status=COMPLETED"
+                )
+
         if created_by is None:
             created_by = self.get_default_user()
 
@@ -530,19 +549,77 @@ class Playground(ArtifactPlayground):
                         ".apply_task_configuration"
                     )
                 )
-            return WorkRequest.objects.create_workflow(
+            work_request = WorkRequest.objects.create_workflow(
                 template=template,
                 data=task_data or {},
                 parent=parent,
                 status=status,
             )
+            self._postprocess_work_request(
+                work_request,
+                mark_running=mark_running,
+                mark_aborted=mark_aborted,
+                result=result,
+            )
+            return work_request
+
+    def assign_worker(
+        self,
+        work_request: WorkRequest,
+        worker: Worker | None = None,
+        validate: bool = True,
+    ) -> None:
+        """
+        Assign a worker to a WorkRequest.
+
+        :param worker: the worker to assign. If None, a new worker will be
+          created.
+        """
+        if worker is None:
+            worker = self.create_worker()
+
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest.configure_for_worker"
+                    )
+                )
+            work_request.assign_worker(worker)
+
+    def _postprocess_work_request(
+        self,
+        work_request: WorkRequest,
+        *,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
+        completed_at: dt.datetime | None = None,
+    ) -> None:
+        """
+        Postprocess a newly created WorkRequest.
+
+        :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
+        :param result: if not None call mark_completed(result)
+        """
+        if mark_running:
+            assert work_request.mark_running()
+        if mark_aborted:
+            assert work_request.mark_aborted()
+        if result is not None:
+            assert work_request.mark_completed(result)
+        if completed_at is not None:
+            work_request.completed_at = completed_at
+            work_request.save()
 
     @context.disable_permission_checks()
     def create_worker_task(
         self,
         mark_running: bool = False,
-        assign_new_worker: bool = False,
+        mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
+        assign_new_worker: bool = False,
         expired: bool = False,
         workspace: Workspace | None = None,
         task_name: str = "noop",
@@ -551,12 +628,14 @@ class Playground(ArtifactPlayground):
         completed_at: dt.datetime | None = None,
         validate: bool = True,
         worker: Worker | None = None,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         **kwargs: Any,
     ) -> WorkRequest:
         """
         Return a new instance of WorkRequest, for a worker task.
 
         :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
         :param assign_new_worker: if True assign worker to the work request
         :param result: if not None call mark_completed(result)
         :param expired: True to create an expired work request
@@ -567,6 +646,15 @@ class Playground(ArtifactPlayground):
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs
+        match status:
+            case WorkRequest.Statuses.ABORTED:
+                raise AssertionError(
+                    "use mark_aborted instead of status=ABORTED"
+                )
+            case WorkRequest.Statuses.COMPLETED:
+                raise AssertionError(
+                    "use mark_completed instead of status=COMPLETED"
+                )
 
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
@@ -581,6 +669,7 @@ class Playground(ArtifactPlayground):
             "task_name": task_name,
             "workspace": workspace,
             "task_data": task_data,
+            "status": status,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -618,41 +707,15 @@ class Playground(ArtifactPlayground):
         if worker or assign_new_worker:
             self.assign_worker(work_request, worker, validate=validate)
 
-        if mark_running:
-            work_request.mark_running()
-
-        if result is not None:
-            work_request.mark_completed(result)
-
-        if completed_at is not None:
-            work_request.completed_at = completed_at
-            work_request.save()
+        self._postprocess_work_request(
+            work_request,
+            mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
+            completed_at=completed_at,
+        )
 
         return work_request
-
-    def assign_worker(
-        self,
-        work_request: WorkRequest,
-        worker: Worker | None = None,
-        validate: bool = True,
-    ) -> None:
-        """
-        Assign a worker to a WorkRequest.
-
-        :param worker: the worker to assign. If None, a new worker will be
-          created.
-        """
-        if worker is None:
-            worker = self.create_worker()
-
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest.configure_for_worker"
-                    )
-                )
-            work_request.assign_worker(worker)
 
     @context.disable_permission_checks()
     def create_server_task(
@@ -757,21 +820,35 @@ class Playground(ArtifactPlayground):
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
         validate: bool = True,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         **kwargs: Any,
     ) -> WorkRequest:
         """
         Return a new instance of WorkRequest, for a wait task.
 
         :param mark_running: if True call mark_running() method
+        :param result: if not None call mark_completed(result)
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs
+        match status:
+            case WorkRequest.Statuses.ABORTED:
+                raise AssertionError(
+                    "use mark_aborted instead of status=ABORTED"
+                )
+            case WorkRequest.Statuses.COMPLETED:
+                raise AssertionError(
+                    "use mark_completed instead of status=COMPLETED"
+                )
 
         defaults: dict[str, Any] = {
             "task_name": task_name,
             "workspace": self.create_workspace(public=True),
             "task_data": task_data,
+            "status": status,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -790,8 +867,12 @@ class Playground(ArtifactPlayground):
                 )
             work_request = WorkRequest.objects.create_wait(**defaults)
 
-        if mark_running:
-            work_request.mark_running()
+        self._postprocess_work_request(
+            work_request,
+            mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
+        )
 
         return work_request
 

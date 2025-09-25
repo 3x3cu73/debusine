@@ -1473,9 +1473,7 @@ class WorkRequestRetryViewTests(TestCase):
         )
 
         work_request = self.playground.create_worker_task(
-            workspace=workspace,
-            task_name="noop",
-            status=WorkRequest.Statuses.ABORTED,
+            workspace=workspace, task_name="noop", mark_aborted=True
         )
 
         response = self.post(work_request_id=work_request.id, scope=scope2.name)

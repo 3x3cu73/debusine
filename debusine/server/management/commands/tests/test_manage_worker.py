@@ -64,8 +64,8 @@ class ManageWorkerCommandTests(TestCase):
         )
         work_request_finished = self.playground.create_worker_task(
             worker=self.worker,
-            status=WorkRequest.Statuses.COMPLETED,
             started_at=timezone.now(),
+            result=WorkRequest.Results.SUCCESS,
         )
 
         self.assertTrue(self.token.enabled)

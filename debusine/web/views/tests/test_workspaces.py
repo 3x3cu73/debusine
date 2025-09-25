@@ -230,8 +230,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         # 3 completed workflow
         for i in range(3):
             self.playground.create_workflow(
-                task_name="noop",
-                status=WorkRequest.Statuses.COMPLETED,
+                task_name="noop", result=WorkRequest.Results.SUCCESS
             )
 
         # 2 running workflows
@@ -291,8 +290,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
 
         # 1 completed workflow
         self.playground.create_workflow(
-            task_name="noop",
-            status=WorkRequest.Statuses.COMPLETED,
+            task_name="noop", result=WorkRequest.Results.SUCCESS
         )
 
         response = self.client.get(self.workspace_public.get_absolute_url())
