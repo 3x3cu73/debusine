@@ -14,17 +14,13 @@ from datetime import timezone as tz
 from functools import cached_property
 from typing import Any, TypeAlias
 
-from django.db.models import Window
-from django.db.models.fields.json import KT
-from django.db.models.functions import Rank
 from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianAutopkgtestResultStatus,
-    TaskTypes,
 )
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -311,45 +307,11 @@ class AutopkgtestWorkflow(
         to handle cases where there isn't a one-to-one mapping between the
         reference results and the new results.
         """
-        # This workflow callback is only created when
-        # enable_regression_tracking is true, in which case this is checked
-        # by a model validator.
-        assert self.reference_qa_results is not None
-
-        source_data = workflow_utils.source_package_data(self)
         # Select the newest result for each architecture.
-        reference_artifacts = {
-            result.data["architecture"]: result.artifact
-            for result in self.reference_qa_results.child_items.filter(
-                child_type=CollectionItem.Types.ARTIFACT,
-                artifact__isnull=False,
-                data__task_name="autopkgtest",
-                data__package=source_data.name,
-                data__version=source_data.version,
-                data__has_key="architecture",
-            )
-            .annotate(
-                rank_by_architecture=Window(
-                    Rank(),
-                    partition_by=KT("data__architecture"),
-                    order_by="-data__timestamp",
-                )
-            )
-            .filter(rank_by_architecture=1)
-            .select_related("artifact__created_by_work_request")
-        }
-        new_artifacts = {
-            artifact.data["architecture"]: artifact
-            for artifact in Artifact.objects.filter(
-                created_by_work_request__in=(
-                    self.work_request.children.unsuperseded()
-                    .terminated()
-                    .filter(task_type=TaskTypes.WORKER, task_name="autopkgtest")
-                ),
-                category=ArtifactCategory.AUTOPKGTEST,
-                data__has_key="architecture",
-            ).select_related("created_by_work_request")
-        }
+        reference_artifacts = self.find_reference_artifacts("autopkgtest")
+        new_artifacts = self.find_new_artifacts(
+            "autopkgtest", ArtifactCategory.AUTOPKGTEST
+        )
 
         output_data = self.work_request.output_data or OutputData()
         output_data.regression_analysis = {}
