@@ -472,7 +472,7 @@ class Playground(ArtifactPlayground):
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
         *,
         parent: WorkRequest | None = None,
-        status: WorkRequest.Statuses | None = None,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         created_by: User | None = None,
         workspace: Workspace | None = None,
         validate: bool = True,

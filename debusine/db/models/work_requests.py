@@ -963,9 +963,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         self,
         *,
         template: WorkflowTemplate,
-        data: dict[str, Any],
+        data: BaseTaskData | dict[str, Any] | None = None,
         parent: Optional["WorkRequest"] = None,
-        status: _WorkRequestStatuses | None = None,
+        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
@@ -976,8 +976,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         assert created_by.is_authenticated
 
         # Merge user provided data into template data
-        task_data: dict[str, Any] = {}
-        task_data.update(data)
+        task_data = self._serialize_task_data(data)
         task_data.update(template.task_data)
 
         # Build the WorkRequest
@@ -989,7 +988,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 workflow_template_name=template.name
             ).dict(exclude_unset=True),
             created_by=created_by,
-            status=status or WorkRequest.Statuses.PENDING,
+            status=status,
             task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
             task_data=task_data,
@@ -1009,7 +1008,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         work_request.full_clean()
         work_request._validate_workflow()
-        work_request.apply_task_configuration()
+        if work_request.status != WorkRequest.Statuses.BLOCKED:
+            work_request.apply_task_configuration()
         work_request.save()
 
         return work_request

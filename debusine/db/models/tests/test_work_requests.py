@@ -358,7 +358,6 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(by_wr, expected)
 
     def test_create_workflow(self) -> None:
-        """Workflows are created correctly."""
         user = self.playground.get_default_user()
 
         workflow_name = "workrequestmanagerteststestworkflow"
@@ -371,7 +370,7 @@ class WorkRequestManagerTests(TestCase):
             priority=10,
         )
 
-        wr = self.playground.create_workflow(template, task_data={})
+        wr = self.playground.create_workflow(template)
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.workflow_template, template)
@@ -385,6 +384,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 10)
         self.assertIsNone(wr.output_data)
+        self.assertIsNotNone(wr.configured_task_data)
         self.assertQuerySetEqual(wr.dependencies.all(), [])
         assert wr.internal_collection is not None
         self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
@@ -398,6 +398,22 @@ class WorkRequestManagerTests(TestCase):
             Collection.RetainsArtifacts.WORKFLOW,
         )
         self.assertEqual(wr.internal_collection.workflow, wr)
+
+    def test_create_workflow_blocked(self) -> None:
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            task_data={},
+            priority=10,
+        )
+
+        wr = self.playground.create_workflow(
+            template, status=WorkRequest.Statuses.BLOCKED
+        )
+        self.assertIsNone(wr.configured_task_data)
 
     def test_create_workflow_with_parent(self) -> None:
         """A sub-workflow does not have its own internal collection."""
