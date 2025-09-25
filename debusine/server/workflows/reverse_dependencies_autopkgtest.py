@@ -399,6 +399,10 @@ class ReverseDependenciesAutopkgtestWorkflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 prefix=f"{self.data.prefix}{source.name}_{source.version}|",
+                reference_prefix=(
+                    f"{self.data.reference_prefix}"
+                    f"{source.name}_{source.version}|"
+                ),
                 source_artifact=source.to_lookup(),
                 binary_artifacts=LookupMultiple.parse_obj(
                     sorted([binary.to_lookup() for binary in binaries])
@@ -406,6 +410,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 context_artifacts=context_lookup,
                 qa_suite=self.data.qa_suite,
                 reference_qa_results=self.data.reference_qa_results,
+                enable_regression_tracking=self.data.enable_regression_tracking,
                 update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,

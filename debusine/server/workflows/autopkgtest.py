@@ -19,6 +19,7 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianAutopkgtestResultStatus,
+    TaskTypes,
 )
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import workflow_utils
@@ -252,7 +253,9 @@ class AutopkgtestWorkflow(
         """Create autopkgtest work requests for all architectures."""
         assert self.work_request is not None
 
-        children = self.work_request.children.all()
+        children = self.work_request.children.filter(
+            task_type=TaskTypes.WORKER, task_name="autopkgtest"
+        )
         existing_architectures = {
             child.task_data["host_architecture"] for child in children
         }
