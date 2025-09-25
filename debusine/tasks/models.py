@@ -641,9 +641,6 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: alter the runtime behaviour of the task.
     runtime_context: str | None = None
 
-    #: Result of the collection lookup of the task_configuration field
-    task_configuration_id: int | None = None
-
     #: Name of the configuration context
     # This is a stable string representation of the main input artifacts and
     # parameters, that does not change across similar future invocations of the

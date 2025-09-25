@@ -5549,8 +5549,12 @@ class ConfigureForWorkerTests(TestCase):
             self.work_request.configured_task_data, self.work_request.task_data
         )
         assert self.work_request.dynamic_task_data is not None
+        assert self.work_request.configured_task_data is not None
         self.assertNotIn(
             "task_configuration_id", self.work_request.dynamic_task_data
+        )
+        self.assertNotIn(
+            "task_configuration", self.work_request.configured_task_data
         )
 
     def test_task_configuration_explicit_none(self) -> None:
