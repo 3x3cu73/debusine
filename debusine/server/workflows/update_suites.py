@@ -185,7 +185,10 @@ class UpdateSuitesWorkflow(
         for update_suite in self.work_request.children.filter(
             task_type=TaskTypes.WORKFLOW,
             task_name="update_suite",
-            status=WorkRequest.Statuses.PENDING,
+            status__in=(
+                WorkRequest.Statuses.BLOCKED,
+                WorkRequest.Statuses.PENDING,
+            ),
         ):
             self.orchestrate_child(update_suite)
 

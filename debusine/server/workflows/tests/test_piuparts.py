@@ -183,7 +183,8 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                sbuild.mark_running()
+                sbuild.mark_pending()
+                assert sbuild.mark_running()
                 for architecture in architectures:
                     child = sbuild.create_child_worker(
                         task_name="sbuild",
@@ -871,10 +872,12 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            sbuild.mark_pending()
             self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            sbuild.mark_pending()
             self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
 
         reference_piuparts_workflow = reference.children.get(

@@ -129,7 +129,8 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                sbuild.mark_running()
+                sbuild.mark_pending()
+                assert sbuild.mark_running()
                 for arch in architectures:
                     child = sbuild.create_child_worker(
                         task_name="sbuild",
