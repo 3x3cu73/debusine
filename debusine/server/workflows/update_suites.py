@@ -209,7 +209,7 @@ class UpdateSuitesWorkflow(
             generated_key = self._populate_generate_key()
         self._populate_main(generated_key)
 
-    def callback_generated_key(self) -> None:
+    def callback_generated_key(self) -> bool:
         """Configure the generated key."""
         # Configure the archive to use the new key.
         archive = self.get_archive()
@@ -224,3 +224,4 @@ class UpdateSuitesWorkflow(
         assert isinstance(signing_key_data, SigningKeyData)
         archive.data["signing_keys"] = [signing_key_data.fingerprint]
         archive.save()
+        return True

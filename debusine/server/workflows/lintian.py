@@ -333,7 +333,7 @@ class LintianWorkflow(
 
         return status, details
 
-    def callback_regression_analysis(self) -> None:
+    def callback_regression_analysis(self) -> bool:
         """
         Analyze regressions compared to reference results.
 
@@ -386,3 +386,4 @@ class LintianWorkflow(
 
         self.work_request.output_data = output_data
         self.work_request.save()
+        return True

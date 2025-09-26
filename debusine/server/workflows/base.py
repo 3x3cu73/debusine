@@ -156,7 +156,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         :py:class:`WorkRequest` structure as calling it once.
         """
 
-    def callback(self, work_request: "WorkRequest") -> None:
+    def callback(self, work_request: "WorkRequest") -> bool:
         """
         Perform an orchestration step.
 
@@ -174,6 +174,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Subclasses may provide ``callback_{step.replace('-', '_')}`` methods
         to implement workflow callbacks with the corresponding ``step`` set
         in their workflow data.
+
+        :return: True if the callback succeeded, otherwise False.
         """
         step = work_request.workflow_data.step
         if step is None:
@@ -187,7 +189,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             raise NotImplementedError(
                 f"Unhandled workflow callback step: {step}"
             )
-        callback_method()
+        succeeded = callback_method()
+        assert isinstance(succeeded, bool)
+        return succeeded
 
     def orchestrate_child(self, work_request: WorkRequest) -> None:
         """
@@ -618,7 +622,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     ) from exc
 
                 try:
-                    orchestrator.callback(work_request)
+                    succeeded = orchestrator.callback(work_request)
                 except Exception as exc:
                     raise WorkflowRunError(
                         work_request,
@@ -626,7 +630,11 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                         "orchestrator-failed",
                     ) from exc
 
-                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                work_request.mark_completed(
+                    WorkRequest.Results.SUCCESS
+                    if succeeded
+                    else WorkRequest.Results.FAILURE
+                )
 
             case (TaskTypes.WORKFLOW, _):
                 try:

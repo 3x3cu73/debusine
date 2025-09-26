@@ -249,7 +249,7 @@ class BlhcWorkflow(
                 pass
             callback.add_dependency(wr)
 
-    def callback_regression_analysis(self) -> None:
+    def callback_regression_analysis(self) -> bool:
         """
         Analyze regressions compared to reference results.
 
@@ -286,3 +286,4 @@ class BlhcWorkflow(
 
         self.work_request.output_data = output_data
         self.work_request.save()
+        return True
