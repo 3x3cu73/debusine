@@ -1080,6 +1080,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_blhc": True,
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
