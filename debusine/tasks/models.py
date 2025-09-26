@@ -595,7 +595,8 @@ class BaseTaskData(BaseTaskDataModel):
         "default@debusine:task-configuration"
     )
 
-    #: debusine:task-configuration collection to use to configure the task
+    #: debusine:task-configuration collection to use to configure the task.
+    #: This is resolved to an ID when configuration is applied
     task_configuration: LookupSingle | None = DEFAULT_TASK_CONFIGURATION_LOOKUP
 
 
@@ -639,9 +640,6 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: meant to represent some of the task parameters that can significantly
     #: alter the runtime behaviour of the task.
     runtime_context: str | None = None
-
-    #: Result of the collection lookup of the task_configuration field
-    task_configuration_id: int | None = None
 
     #: Name of the configuration context
     # This is a stable string representation of the main input artifacts and

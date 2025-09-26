@@ -865,15 +865,17 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         source = Artifact.objects.get(
             pk=wr.task_data["input"]["source_artifact"]
         )
+        task_data = {
+            'backend': BackendType.UNSHARE,
+            'build_components': [SbuildBuildComponent.ANY],
+            'environment': environment.pk,
+            'host_architecture': 'amd64',
+            'input': {'source_artifact': source.pk},
+        }
+        assert wr.task_data == task_data
         self.assertEqual(
-            wr.task_data,
-            {
-                'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ANY],
-                'environment': environment.pk,
-                'host_architecture': 'amd64',
-                'input': {'source_artifact': source.pk},
-            },
+            wr.configured_task_data,
+            task_data | {"task_configuration": task_config_collection.id},
         )
         self.assertEqual(
             SbuildDynamicData.parse_obj(wr.dynamic_task_data),
@@ -887,7 +889,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 parameter_summary="hello_1.0-1",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
-                task_configuration_id=task_config_collection.id,
             ),
         )
         self.assertIsNone(wr.parent)

@@ -2821,8 +2821,8 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def configure_for_worker(self, worker: "Worker") -> None:
-        """Populate configured and dynamic task_data for this worker."""
+    def apply_task_configuration(self, worker: "Worker") -> None:
+        """Apply task configuration, filling configured_task_data."""
         from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
@@ -2880,7 +2880,11 @@ class WorkRequest(models.Model):
                 early_dynamic_task_data.configuration_context,
             )
 
-        # Reinstantiate using configured_task_data
+    def configure_for_worker(self, worker: "Worker") -> None:
+        """Populate configured and dynamic task_data for this worker."""
+        from debusine.db.models.task_database import TaskDatabase
+
+        self.apply_task_configuration(worker)
         try:
             configured_task = self.get_task(worker=worker)
         except TaskConfigError as exc:
@@ -2890,8 +2894,6 @@ class WorkRequest(models.Model):
         dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
         )
-        if config_collection is not None:
-            dynamic_task_data.task_configuration_id = config_collection.pk
         self.dynamic_task_data = model_to_json_serializable_dict(
             dynamic_task_data, exclude_unset=True
         )

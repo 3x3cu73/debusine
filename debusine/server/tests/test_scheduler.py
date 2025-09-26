@@ -617,6 +617,11 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.assertEqual(result, work_request)
         self.assertEqual(result.worker, self.worker)
         self.assertEqual(
+            result.configured_task_data,
+            work_request.task_data
+            | {"task_configuration": task_config_collection.pk},
+        )
+        self.assertEqual(
             result.dynamic_task_data,
             {
                 "input_source_artifact_id": 1,
@@ -625,7 +630,6 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "subject": "hello",
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
-                "task_configuration_id": task_config_collection.pk,
             },
         )
 
