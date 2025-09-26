@@ -95,9 +95,7 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
-        self.workflow.create_child_worker(
-            "noop", status=WorkRequest.Statuses.ABORTED
-        )
+        self.workflow.create_child_worker("noop").mark_aborted()
 
         actual = workflow_runtime_status_small(self.workflow)
 

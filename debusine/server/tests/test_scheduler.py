@@ -244,8 +244,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         WorkRequest.objects.create_synchronization_point(
             parent=parent,
             step="completed",
-            status=WorkRequest.Statuses.COMPLETED,
-        )
+        ).mark_completed(result=WorkRequest.Results.SUCCESS)
 
         self.assertCountEqual(schedule(), pending)
         for wr in pending:

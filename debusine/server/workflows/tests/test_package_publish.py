@@ -19,10 +19,10 @@ from debusine.db.models import (
     Artifact,
     Collection,
     TaskDatabase,
-    User,
     WorkRequest,
     Workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.server.celery import run_server_task
 from debusine.server.workflows import PackagePublishWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
@@ -73,17 +73,24 @@ class ExpectedCopy:
 class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
 
-    user: ClassVar[User]
+    scenario = scenarios.DefaultContext()
+    source_artifact: ClassVar[Artifact]
+    binary_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.user = cls.playground.get_default_user()
         cls.playground.create_group_role(
-            cls.playground.get_default_workspace(),
+            cls.scenario.workspace,
             Workspace.Roles.OWNER,
-            users=[cls.user],
+            users=[cls.scenario.user],
+        )
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+        cls.binary_artifact = (
+            cls.playground.create_minimal_binary_package_artifact("hello")
         )
 
     def create_suite_collection(
@@ -105,8 +112,8 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
     def test_create_orchestrator(self) -> None:
         """A PackagePublishWorkflow can be instantiated."""
-        source_artifact = 1
-        binary_artifacts = ["internal@collections/name:build-amd64"]
+        source_artifact = self.source_artifact.pk
+        binary_artifacts = [self.binary_artifact.pk]
         target_suite = f"bookworm@{CollectionCategory.SUITE}"
 
         workflow = self.create_package_publish_workflow(
@@ -583,11 +590,11 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         """Test population with binary artifacts and copying build logs."""
         source_workspace = self.playground.create_workspace(name="source")
         self.playground.create_group_role(
-            source_workspace, Workspace.Roles.OWNER, users=[self.user]
+            source_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         target_workspace = self.playground.create_workspace(name="target")
         self.playground.create_group_role(
-            target_workspace, Workspace.Roles.OWNER, users=[self.user]
+            target_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE, workspace=target_workspace
@@ -692,11 +699,11 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         """Test population with binary artifacts and copying build logs."""
         source_workspace = self.playground.create_workspace(name="source")
         self.playground.create_group_role(
-            source_workspace, Workspace.Roles.OWNER, users=[self.user]
+            source_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         target_workspace = self.playground.create_workspace(name="target")
         self.playground.create_group_role(
-            target_workspace, Workspace.Roles.OWNER, users=[self.user]
+            target_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE, workspace=target_workspace

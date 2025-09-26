@@ -51,6 +51,7 @@ from debusine.server.serializers import (
     WorkRequestExternalDebsignRequestSerializer,
     WorkRequestExternalDebsignSerializer,
     WorkRequestSerializer,
+    WorkRequestSerializerWithConfiguredTaskData,
     WorkRequestUnblockSerializer,
     WorkRequestUpdateSerializer,
 )
@@ -88,7 +89,7 @@ class WorkRequestView(
     permission_classes = [
         IsTokenUserAuthenticated | IsWorkerAuthenticated & IsGet
     ]
-    serializer_class = WorkRequestSerializer
+    serializer_class = WorkRequestSerializerWithConfiguredTaskData
     filter_backends = [CanDisplayFilterBackend]
     pagination_class = WorkRequestPagination
     lookup_url_kwarg = "work_request_id"
@@ -114,7 +115,7 @@ class WorkRequestView(
             return super().get(request)
 
         return Response(
-            WorkRequestSerializer(self.get_object()).data,
+            self.serializer_class(self.get_object()).data,
             status=status.HTTP_200_OK,
         )
 
@@ -123,7 +124,7 @@ class WorkRequestView(
         data = request.data.copy()
 
         data["created_by"] = request.auth.user.id
-        work_request_deserialized = WorkRequestSerializer(
+        work_request_deserialized = self.serializer_class(
             data=data,
             only_fields=[
                 'task_name',
@@ -211,7 +212,7 @@ class WorkRequestView(
         w.refresh_from_db()
 
         return Response(
-            WorkRequestSerializer(w).data, status=status.HTTP_200_OK
+            self.serializer_class(w).data, status=status.HTTP_200_OK
         )
 
     def _validate_event_reactions(

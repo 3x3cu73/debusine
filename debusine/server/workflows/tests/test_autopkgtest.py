@@ -11,7 +11,7 @@
 
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from django.utils import timezone
 
@@ -69,14 +69,25 @@ from debusine.test.test_utils import preserve_task_registry
 class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
 
+    source_artifact: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+
     def create_autopkgtest_workflow(
         self,
         extra_task_data: dict[str, Any] | None = None,
         parent: WorkRequest | None = None,
+        validate: bool = True,
     ) -> AutopkgtestWorkflow:
         """Create an autopkgtest workflow."""
         task_data = {
-            "source_artifact": 1,
+            "source_artifact": self.source_artifact.pk,
             "binary_artifacts": ["internal@collections/name:build-amd64"],
             "vendor": "debian",
             "codename": "sid",
@@ -87,7 +98,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
             task_name="autopkgtest",
             task_data=task_data,
             parent=parent,
-            validate=False,
+            validate=validate,
         )
         return self.get_workflow(wr)
 
@@ -226,7 +237,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
 
     def test_create_orchestrator(self) -> None:
         """An AutopkgtestWorkflow can be instantiated."""
-        source_artifact = 2
+        source_artifact = self.source_artifact.pk
         binary_artifacts = ["internal@collections/name:build-arm64"]
         vendor = "debian"
         codename = "trixie"
@@ -236,7 +247,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                 "binary_artifacts": binary_artifacts,
                 "vendor": vendor,
                 "codename": codename,
-            }
+            },
+            validate=False,
         )
 
         self.assertEqual(w.data.source_artifact, source_artifact)
@@ -250,7 +262,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
     def test_create_orchestrator_explicit_backend(self) -> None:
         """An AutopkgtestWorkflow can be instantiated with a backend."""
         w = self.create_autopkgtest_workflow(
-            extra_task_data={"backend": "incus-lxc"}
+            extra_task_data={"backend": "incus-lxc"}, validate=False
         )
 
         self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
@@ -264,7 +276,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                     f"internal@collections/name:build-{architecture}"
                     for architecture in architectures
                 ]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -279,7 +292,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                     f"internal@collections/name:build-{architecture}"
                     for architecture in architectures
                 ]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -290,7 +304,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         w = self.create_autopkgtest_workflow(
             extra_task_data={
                 "binary_artifacts": ["internal@collections/name:build-all"]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, ["all"])
 
@@ -304,7 +319,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
             extra_task_data={
                 "binary_artifacts": ["internal@collections/name:build-all"],
                 "arch_all_host_architecture": "s390x",
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, ["all"])
 
@@ -320,7 +336,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                     for architecture in architectures
                 ],
                 "architectures": ["amd64", "i386"],
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -328,7 +345,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        w = self.create_autopkgtest_workflow()
+        w = self.create_autopkgtest_workflow(validate=False)
         self.add_uploads(w.work_request, ("amd64",))
 
         w.validate_input()
@@ -336,7 +353,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         w = self.create_autopkgtest_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"}
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -350,7 +368,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         w = self.create_autopkgtest_workflow(
             extra_task_data={
                 "reference_qa_results": "nonexistent@debian:qa-results"
-            }
+            },
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -361,7 +380,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
 
     def test_validate_input_architecture_errors(self) -> None:
         """validate_input raises errors in computing architectures."""
-        w = self.create_autopkgtest_workflow()
+        w = self.create_autopkgtest_workflow(validate=False)
         assert w.work_request.internal_collection is not None
         # Create a promise with no architecture.
         self.playground.create_bare_data_item(

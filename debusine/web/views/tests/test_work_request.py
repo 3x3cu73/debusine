@@ -839,7 +839,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         user = self.playground.get_default_user()
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
-            task_data=ExternalDebsignData(unsigned=1),
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -877,7 +877,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A running `ExternalDebsign` only shows a prompt to its creator."""
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
-            task_data=ExternalDebsignData(unsigned=1),
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
@@ -1209,12 +1209,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                 task_name="noop",
             ),
             "completed": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.COMPLETED,
-                task_name="noop",
+                task_name="noop", result=WorkRequest.Results.SUCCESS
             ),
             "aborted": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.ABORTED,
-                task_name="noop",
+                task_name="noop", mark_aborted=True
             ),
             "blocked": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.BLOCKED,
@@ -1534,8 +1532,8 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
         cls.work_request = cls.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(),
-            status=WorkRequest.Statuses.ABORTED,
         )
+        cls.work_request.mark_aborted()
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""

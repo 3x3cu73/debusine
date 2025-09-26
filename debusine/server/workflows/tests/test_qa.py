@@ -9,7 +9,7 @@
 
 """Unit tests for the qa workflow."""
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -51,6 +51,22 @@ from debusine.test.test_utils import preserve_task_registry
 class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
     """Unit tests for :py:class:`QAWorkflow`."""
 
+    source_artifact: ClassVar[Artifact]
+    binary_artifact: ClassVar[Artifact]
+    package_build_log: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+        cls.binary_artifact = (
+            cls.playground.create_minimal_binary_package_artifact()
+        )
+        cls.package_build_log = cls.playground.create_build_log_artifact()
+
     def create_qa_workflow(
         self,
         *,
@@ -59,9 +75,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
     ) -> QAWorkflow:
         """Create a qa workflow."""
         task_data = {
-            "source_artifact": 2,
-            "binary_artifacts": [3],
-            "package_build_logs": [4],
+            "source_artifact": self.source_artifact.pk,
+            "binary_artifacts": [self.binary_artifact.pk],
+            "package_build_logs": [self.package_build_log.pk],
             "vendor": "debian",
             "codename": "bookworm",
         }
@@ -77,7 +93,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         extra_data: dict[str, Any],
         *,
         architectures: Sequence[str] | None = None,
-        sbuild_workflow_source_artifact: Artifact | None = None,
+        sbuild_workflow_source_artifact: Artifact,
     ) -> WorkRequest:
         """Create a QAWorkflow and call orchestrate_workflow."""
 
@@ -237,28 +253,25 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    ["internal@collections/name:build-amd64"]
-                ),
-                package_build_logs=LookupMultiple.parse_obj(
-                    ["internal@collections/name:buildlog-amd64"]
-                ),
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow.compute_dynamic_data(TaskDatabase(wr))
+            self.playground.create_workflow(
+                task_name="qa",
+                task_data=QAWorkflowData(
+                    source_artifact=artifact.id,
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        ["internal@collections/name:build-amd64"]
+                    ),
+                    package_build_logs=LookupMultiple.parse_obj(
+                        ["internal@collections/name:buildlog-amd64"]
+                    ),
+                    vendor="debian",
+                    codename="sid",
+                ),
+            )
 
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
@@ -300,6 +313,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 ],
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -491,7 +505,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             extra_data={
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": [binary_artifact.id],
-            }
+            },
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -517,6 +532,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_lintian": False,
                 "enable_piuparts": False,
             },
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         self.assertFalse(
@@ -600,6 +616,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": True,
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         rdep_autopkgtest = workflow.children.get(
@@ -741,6 +758,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_blhc": True,
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -1062,6 +1080,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_blhc": True,
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -1202,6 +1221,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "architectures": ["amd64", "i386"],
                 "architectures_allowlist": ["i386"],
             },
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -1254,6 +1274,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "architectures_denylist": ["i386"],
             },
             architectures=["amd64", "i386"],
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -1298,7 +1319,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "lintian_fail_on_severity": LintianFailOnSeverity.PEDANTIC,
                 "piuparts_backend": BackendType.INCUS_LXC,
                 "piuparts_environment": "debian/match:codename=trixie",
-            }
+            },
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         autopkgtest = workflow.children.get(
@@ -1478,6 +1500,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_blhc": True,
             },
             architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
         )
 
         blhc_workflow = workflow.children.get(

@@ -65,6 +65,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
     """Unit tests for :py:class:`ReverseDependenciesAutopkgtestWorkflow`."""
 
     sid: ClassVar[Collection]
+    source_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -72,6 +73,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         super().setUpTestData()
         cls.sid = cls.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
+        )
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
         )
 
     def create_rdep_autopkgtest_workflow(
@@ -82,7 +86,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
     ) -> ReverseDependenciesAutopkgtestWorkflow:
         """Create a reverse_dependencies_autopkgtest workflow."""
         task_data = {
-            "source_artifact": 1,
+            "source_artifact": self.source_artifact.pk,
             "binary_artifacts": ["internal@collections/name:build-amd64"],
             "qa_suite": "sid@debian:suite",
             "vendor": "debian",
@@ -176,7 +180,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         self.playground.create_collection(
             name="trixie", category=CollectionCategory.SUITE
         )
-        source_artifact = 2
+        source_artifact = self.source_artifact.pk
         binary_artifacts = ["internal@collections/name:build-arm64"]
         qa_suite = "trixie@debian:suite"
         vendor = "debian"
@@ -324,16 +328,15 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"source_artifact": artifact.id}
-        )
 
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow.get_reverse_dependencies()
+            self.create_rdep_autopkgtest_workflow(
+                extra_task_data={"source_artifact": artifact.id}
+            )
 
     def assert_reverse_dependencies(
         self,

@@ -9,6 +9,7 @@
 
 """Unit tests for the base Workflow classes."""
 import abc
+from unittest import mock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -17,6 +18,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, default_workspace
+from debusine.db.playground import scenarios
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.models import (
@@ -38,6 +40,8 @@ from debusine.test.test_utils import preserve_task_registry
 class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
 
+    scenario = scenarios.DefaultContext()
+
     @preserve_task_registry()
     def test_create(self) -> None:
         """Test instantiating a Workflow."""
@@ -58,7 +62,14 @@ class WorkflowTests(TestCase):
         )
         wf = wr.get_task()
         assert isinstance(wf, ExampleWorkflow)
-        self.assertEqual(wf.data, BaseWorkflowData())
+        self.assertEqual(
+            wf.data,
+            BaseWorkflowData(
+                task_configuration=(
+                    self.scenario.default_task_configuration_collection.pk
+                )
+            ),
+        )
         self.assertEqual(wf.work_request, wr)
         self.assertEqual(wf.workspace, default_workspace())
         self.assertEqual(wf.work_request_id, wr.id)
@@ -400,6 +411,11 @@ class WorkflowTests(TestCase):
             step="example",
         )
 
+        self.enterContext(
+            mock.patch(
+                "debusine.db.models.WorkRequest.apply_task_configuration"
+            )
+        )
         for method, kwargs in (
             ("worker", {"task_name": "noop", "workflow_data": workflow_data}),
             (

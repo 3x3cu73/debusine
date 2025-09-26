@@ -11,15 +11,7 @@
 
 from collections.abc import Callable
 from copy import copy
-from typing import (
-    Any,
-    NamedTuple,
-    Never,
-    NoReturn,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-)
+from typing import Any, NamedTuple, Never, TYPE_CHECKING, TypeAlias, TypeVar
 
 from django.conf import settings
 from django.db.models import QuerySet
@@ -231,14 +223,6 @@ class WorkRequestSerializer(
 class WorkRequestSerializerWithConfiguredTaskData(WorkRequestSerializer):
     """Specialization of WorkRequestSerializer to feed task data to workers."""
 
-    def update(self, instance: Any, validated_data: dict[str, Any]) -> NoReturn:
-        """Disable update."""
-        raise NotImplementedError('`update()` must be implemented.')
-
-    def create(self, validated_data: dict[str, Any]) -> NoReturn:
-        """Disable create."""
-        raise NotImplementedError('`create()` must be implemented.')
-
     def to_representation(self, instance: WorkRequest) -> dict[str, Any]:
         """
         Use configured_task_data instead of task_data.
@@ -289,7 +273,9 @@ class WorkRequestUnblockSerializer(
         return data
 
 
-class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
+class WorkRequestExternalDebsignSerializer(
+    WorkRequestSerializerWithConfiguredTaskData
+):
     """
     Serializer for an `ExternalDebsign` work request.
 

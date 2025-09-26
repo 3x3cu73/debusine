@@ -195,8 +195,8 @@ class WorkRequestTestCase(TestCase):
                     'duration': work_request.duration,
                     'worker': work_request.worker_id,
                     'task_type': work_request.task_type,
-                    'task_data': work_request.task_data,
-                    'dynamic_task_data': None,
+                    'task_data': work_request.configured_task_data,
+                    'dynamic_task_data': work_request.dynamic_task_data,
                     'priority_base': work_request.priority_base,
                     'priority_adjustment': work_request.priority_adjustment,
                     'workflow_data': work_request.workflow_data_json,
@@ -244,16 +244,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
     scenario = scenarios.DefaultContextAPI()
+    worker_01: ClassVar[Worker]
     artifact: ClassVar[Artifact]
 
     def setUp(self) -> None:
         """Set up common data."""
         super().setUp()
-        self.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01", token=self.playground.create_bare_token()
-        )
-        self.playground.create_worker_token(self.worker_01)
-
         # This token would be used by a debusine client using the API
         self.token = self.playground.create_user_token()
 
@@ -261,17 +257,26 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
+        cls.worker_01 = Worker.objects.create_with_fqdn(
+            "worker-01", token=cls.playground.create_bare_token()
+        )
+        cls.playground.create_worker_token(cls.worker_01)
         cls.artifact = cls.playground.create_source_artifact()
+        cls.playground.create_debian_environment(
+            codename="sid", architecture="amd64"
+        )
 
     def create_test_work_request(
-        self, workspace: Workspace | None = None
+        self, artifact: Artifact | None = None
     ) -> WorkRequest:
         """Create a work request for testing."""
+        if artifact is None:
+            artifact = self.artifact
         work_request = self.playground.create_worker_task(
             worker=self.worker_01,
             task_name='sbuild',
             task_data=SbuildData(
-                input=SbuildInput(source_artifact=10),
+                input=SbuildInput(source_artifact=artifact.id),
                 environment="debian/match:codename=sid",
                 host_architecture="amd64",
                 build_components=[
@@ -280,9 +285,23 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ],
             ),
             status=WorkRequest.Statuses.PENDING,
-            workspace=workspace,
+            workspace=artifact.workspace,
         )
         return work_request
+
+    def create_source_artifact_in_workspace(
+        self, workspace: Workspace
+    ) -> Artifact:
+        """
+        Create a source artifact in the given workspace.
+
+        Populate the workspace with the needed artifacts to run a sbuild task.
+        """
+        artifact = self.playground.create_source_artifact(workspace=workspace)
+        self.playground.create_debian_environment(
+            codename="sid", architecture="amd64", workspace=workspace
+        )
+        return artifact
 
     def create_superuser_token(self) -> Token:
         """Create a token for a superuser."""
@@ -418,7 +437,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
-        work_request = self.create_test_work_request(workspace=workspace)
+        artifact = self.create_source_artifact_in_workspace(workspace)
+        work_request = self.create_test_work_request(artifact)
 
         response = self.client.get(
             reverse(
@@ -454,10 +474,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_private_workspace_unauthorized(self) -> None:
         """Work requests in private workspaces 404 to the unauthorized."""
-        private_workspace = self.playground.create_workspace(name="Private")
-        work_request = self.create_test_work_request(
-            workspace=private_workspace
-        )
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        work_request = self.create_test_work_request()
 
         response = self.client.get(
             reverse(
@@ -466,7 +485,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
 
@@ -479,13 +498,14 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_private_workspace_authorized(self) -> None:
         """Work requests in private workspaces 200 to the authorized."""
-        private_workspace = self.playground.create_workspace(name="Private")
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
-        work_request = self.create_test_work_request(
-            workspace=private_workspace
-        )
+        work_request = self.create_test_work_request()
 
         response = self.client.get(
             reverse(
@@ -494,7 +514,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
 
@@ -985,12 +1005,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
         work_requests: dict[str, list[WorkRequest]] = {}
         for workspace in (workspace1, workspace2):
+            artifact = self.create_source_artifact_in_workspace(workspace)
             work_requests[str(workspace)] = list(
                 reversed(
-                    [
-                        self.create_test_work_request(workspace=workspace)
-                        for _ in range(3)
-                    ]
+                    [self.create_test_work_request(artifact) for _ in range(3)]
                 )
             )
 
@@ -1012,14 +1030,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_list_work_request_private_workspace(self) -> None:
         """Listing work requests only shows those that can be displayed."""
         assert self.worker_01.token is not None
-        private_workspace = self.playground.create_workspace(name="Private")
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
         work_requests = list(
-            reversed(
-                [
-                    self.create_test_work_request(workspace=private_workspace)
-                    for _ in range(3)
-                ]
-            )
+            reversed([self.create_test_work_request() for _ in range(3)])
         )
 
         # An unprivileged user sees nothing.
@@ -1027,7 +1041,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             reverse("api:work-requests"),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1038,7 +1052,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             reverse("api:work-requests"),
             headers={
                 "Token": self.worker_01.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1047,13 +1061,15 @@ class WorkRequestViewTests(WorkRequestTestCase):
         # A user with permission to see the private workspace sees its work
         # requests.
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         response = self.client.get(
             reverse("api:work-requests"),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1127,7 +1143,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertAPIResponseOk(response)
         work_request.refresh_from_db()
         self.assertEqual(work_request.priority_adjustment, 0)
         self.check_response_for_work_request(response, work_request)
@@ -1139,7 +1155,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
-        work_request = self.create_test_work_request(workspace=workspace)
+        artifact = self.create_source_artifact_in_workspace(workspace)
+        work_request = self.create_test_work_request(artifact)
         token = self.playground.create_user_token()
 
         response = self.client.patch(
@@ -1195,10 +1212,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_private_workspace_unauthorized(self) -> None:
         """Work requests in private workspaces 404 to the unauthorized."""
-        private_workspace = self.playground.create_workspace(name="Private")
-        work_request = self.create_test_work_request(
-            workspace=private_workspace
-        )
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        work_request = self.create_test_work_request()
 
         response = self.client.patch(
             reverse(
@@ -1207,7 +1223,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
 
@@ -1220,13 +1236,14 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_private_workspace_authorized(self) -> None:
         """Work requests in private workspaces 200 to the authorized."""
-        private_workspace = self.playground.create_workspace(name="Private")
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
-        work_request = self.create_test_work_request(
-            workspace=private_workspace
-        )
+        work_request = self.create_test_work_request()
 
         response = self.client.patch(
             reverse(
@@ -1235,7 +1252,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
             headers={
                 "Token": self.token.key,
-                "X-Debusine-Scope": private_workspace.scope.name,
+                "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
 
@@ -1456,9 +1473,7 @@ class WorkRequestRetryViewTests(TestCase):
         )
 
         work_request = self.playground.create_worker_task(
-            workspace=workspace,
-            task_name="noop",
-            status=WorkRequest.Statuses.ABORTED,
+            workspace=workspace, task_name="noop", mark_aborted=True
         )
 
         response = self.post(work_request_id=work_request.id, scope=scope2.name)
@@ -2239,6 +2254,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     def test_get_bad_task_data(self) -> None:
         """A `GET` request fails on bad task data."""
         self.work_request.task_data = {"unsigned": ""}
+        self.work_request.configured_task_data = {"unsigned": ""}
         self.work_request.save()
 
         response = self.get()
@@ -2403,6 +2419,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     def test_post_bad_task_data(self) -> None:
         """A `POST` request fails on bad task data."""
         self.work_request.task_data = {"unsigned": ""}
+        self.work_request.configured_task_data = {"unsigned": ""}
         self.work_request.save()
 
         response = self.post(signed=self.create_signed_artifact())
