@@ -1933,11 +1933,8 @@ class WorkspaceDeleteTests(TestCase):
             workflow = self.playground.create_workflow(
                 task_name=template, workspace=workspace
             )
-            wr = workflow.create_child_worker(
-                "noop", status=WorkRequest.Statuses.PENDING
-            )
-            wr.assign_worker(self.playground.create_worker())
-            self.assertTrue(wr.mark_running())
+            wr = workflow.create_child_worker("noop")
+            self.playground.advance_work_request(wr, mark_running=True)
             self.assertTrue(
                 wr.mark_completed(
                     WorkRequest.Results.SUCCESS,
@@ -1973,9 +1970,8 @@ class WorkspaceDeleteTests(TestCase):
         workflow = self.playground.create_workflow(
             task_name="noop", workspace=experiment_workspace
         )
-        wr = workflow.create_child_worker(
-            "noop", status=WorkRequest.Statuses.PENDING
-        )
+        wr = workflow.create_child_worker("noop")
+        self.playground.advance_work_request(wr, mark_pending=True)
         wr.add_event_reaction(
             "on_success",
             ActionUpdateCollectionWithArtifacts(

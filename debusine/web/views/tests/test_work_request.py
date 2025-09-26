@@ -106,9 +106,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             environment=environment,
             workspace=cls.scenario.workspace,
         )
-        cls.work_request.mark_running()
-        cls.work_request.assign_worker(cls.playground.create_worker())
-        cls.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        cls.playground.advance_work_request(
+            cls.work_request,
+            mark_running=True,
+            result=WorkRequest.Results.SUCCESS,
+        )
         cls.work_request.started_at = started_at
         cls.work_request.completed_at = completed_at
         cls.work_request.save()

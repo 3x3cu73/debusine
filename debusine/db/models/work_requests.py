@@ -1581,7 +1581,6 @@ class WorkRequest(models.Model):
     def create_child_worker(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         task_data: BaseTaskData | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         event_reactions: EventReactions | None = None,
@@ -1594,7 +1593,7 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective + relative_priority,
@@ -1611,7 +1610,6 @@ class WorkRequest(models.Model):
     def create_child_server(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         task_data: BaseTaskData | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
@@ -1622,7 +1620,7 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective,
@@ -1638,7 +1636,6 @@ class WorkRequest(models.Model):
     def create_child_internal(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         relative_priority: int = 0,
     ) -> "WorkRequest":
@@ -1649,7 +1646,7 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(None),
             priority_base=self.priority_effective + relative_priority,
@@ -1704,7 +1701,6 @@ class WorkRequest(models.Model):
     def create_child_signing(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         task_data: BaseTaskData | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
@@ -1715,7 +1711,7 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective,
@@ -1731,7 +1727,6 @@ class WorkRequest(models.Model):
     def create_child_wait(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         task_data: BaseTaskData | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
@@ -1742,7 +1737,7 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             workflow_data=workflow_data,
@@ -2623,9 +2618,9 @@ class WorkRequest(models.Model):
             wr_delay = self.parent.create_child_wait(
                 task_name="delay",
                 task_data=DelayData(delay_until=timezone.now() + delay),
-                status=self.Statuses.PENDING,
                 workflow_data=WorkRequestWorkflowData(needs_input=False),
             )
+            wr_delay.mark_pending()
             wr_retried = self.retry(reason=WorkRequestRetryReason.DELAY)
             wr_retried.add_dependency(wr_delay)
 
