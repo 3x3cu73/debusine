@@ -35,7 +35,7 @@ from debusine.test.test_utils import preserve_task_registry
 class OrchestrateWorkflowTests(TestCase):
     """Test orchestrate_workflow()."""
 
-    def test_workflow_callback(self) -> None:
+    def test_workflow_callback_success(self) -> None:
         """A workflow callback is run and marked as completed."""
         parent = self.playground.create_workflow(task_name="noop")
         parent.mark_running()
@@ -46,6 +46,7 @@ class OrchestrateWorkflowTests(TestCase):
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback_test",
             create=True,
+            return_value=True,
         ) as mock_noop_callback_test:
             orchestrate_workflow(wr)
 
@@ -53,6 +54,26 @@ class OrchestrateWorkflowTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
+
+    def test_workflow_callback_failure(self) -> None:
+        """A workflow callback that returns False is marked as failed."""
+        parent = self.playground.create_workflow(task_name="noop")
+        parent.mark_running()
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback_test",
+            create=True,
+            return_value=False,
+        ) as mock_noop_callback_test:
+            orchestrate_workflow(wr)
+
+        mock_noop_callback_test.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
 
     def test_workflow_callback_step_not_implemented(self) -> None:
         """A workflow callback must have a matching ``callback_*`` method."""
@@ -66,6 +87,7 @@ class OrchestrateWorkflowTests(TestCase):
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.callback_other",
                 create=True,
+                return_value=True,
             ) as mock_noop_callback_other,
             self.assertRaises(WorkflowRunError) as raised,
         ):

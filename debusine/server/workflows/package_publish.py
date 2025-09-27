@@ -376,7 +376,7 @@ class PackagePublishWorkflow(
             update_suites_callback.add_dependency(copy_collection_items)
             self.orchestrate_child(update_suites_callback)
 
-    def callback_trigger_update_suites(self) -> None:
+    def callback_trigger_update_suites(self) -> bool:
         """
         Update suites once the items have been copied.
 
@@ -399,6 +399,7 @@ class PackagePublishWorkflow(
                 exclude_unset=True
             ),
         )
+        return True
 
     def build_dynamic_data(
         self,

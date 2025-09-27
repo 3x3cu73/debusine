@@ -299,7 +299,7 @@ class AutopkgtestWorkflow(
                     details[test_name] = "stable"
         return details
 
-    def callback_regression_analysis(self) -> None:
+    def callback_regression_analysis(self) -> bool:
         """
         Analyze regressions compared to reference results.
 
@@ -349,6 +349,7 @@ class AutopkgtestWorkflow(
 
         self.work_request.output_data = output_data
         self.work_request.save()
+        return True
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
