@@ -170,6 +170,9 @@ class Worker:
         # Set to True if the retry_attempt_number should be reset
         self._reset_retry_attempt_number: bool = False
 
+        # Set to True to stop the main loop from looping
+        self._shutting_down: bool = False
+
     def _create_client(self, scope: str | None = None) -> Debusine:
         return Debusine(
             self._config.api_url,
@@ -240,6 +243,7 @@ class Worker:
 
     async def close(self) -> None:
         """Close the AioHTTP session."""
+        self._shutting_down = True
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
@@ -350,8 +354,9 @@ class Worker:
                     async for msg in ws:  # pragma: no branch
                         await self._process_message(msg, client)
 
-                    # The server disconnected the worker
-                    self._raise_try_again()
+                    if not self._shutting_down:
+                        # The server disconnected the worker
+                        self._raise_try_again()
 
             except TokenDisabledError as exc:
                 # The server disconnected the worker because the token is
