@@ -360,7 +360,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
                 relative_priority=relative_priority,
             )
 
@@ -402,7 +401,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
             )
 
     def work_request_ensure_child_internal(
@@ -433,7 +431,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             return self.work_request.create_child_internal(
                 task_name=task_name,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
                 relative_priority=relative_priority,
             )
 
@@ -510,7 +507,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
             )
 
     def work_request_ensure_child_wait(
@@ -539,7 +535,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
             )
 
     def lookup_singleton_collection(

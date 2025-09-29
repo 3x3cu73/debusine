@@ -291,7 +291,6 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def create_wait_delay_task(
         self,
         delay_offset: timedelta,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
     ) -> WorkRequest:
         """Create a Wait/Delay task in a workflow."""
         parent = self.playground.create_workflow(
@@ -299,7 +298,6 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         )
         return parent.create_child_wait(
             task_name="delay",
-            status=status,
             task_data=DelayData(delay_until=timezone.now() + delay_offset),
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
@@ -308,6 +306,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_wait_delay_task_past(self) -> None:
         """schedule() marks expired Wait/Delay tasks as completed."""
         work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+        work_request.mark_pending()
 
         result = schedule()
 
@@ -320,6 +319,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_wait_delay_task_future(self) -> None:
         """schedule() leaves non-expired Wait/Delay tasks running."""
         work_request = self.create_wait_delay_task(timedelta(hours=1))
+        work_request.mark_pending()
 
         result = schedule()
 
@@ -330,9 +330,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_blocked(self) -> None:
         """schedule() skips blocked Wait/Delay tasks."""
-        work_request = self.create_wait_delay_task(
-            timedelta(seconds=-1), status=WorkRequest.Statuses.BLOCKED
-        )
+        work_request = self.create_wait_delay_task(timedelta(seconds=-1))
 
         result = schedule()
 
@@ -356,9 +354,9 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         )
         work_request = parent.create_child_wait(
             task_name="waitnoop",
-            status=WorkRequest.Statuses.PENDING,
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
+        work_request.mark_pending()
 
         result = schedule()
 

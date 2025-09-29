@@ -39,6 +39,7 @@ from debusine.artifacts.models import (
     DebusineSigningInput,
     DebusineSigningOutput,
     SigningResult,
+    TaskTypes,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
@@ -555,7 +556,7 @@ class Playground(ArtifactPlayground):
                 parent=parent,
                 status=status,
             )
-            self._postprocess_work_request(
+            self.advance_work_request(
                 work_request,
                 mark_running=mark_running,
                 mark_aborted=mark_aborted,
@@ -587,10 +588,11 @@ class Playground(ArtifactPlayground):
                 )
             work_request.assign_worker(worker)
 
-    def _postprocess_work_request(
+    def advance_work_request(
         self,
         work_request: WorkRequest,
         *,
+        mark_pending: bool = False,
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
@@ -603,7 +605,16 @@ class Playground(ArtifactPlayground):
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
         """
+        if mark_pending:
+            assert work_request.mark_pending()
         if mark_running:
+            if work_request.status == WorkRequest.Statuses.BLOCKED:
+                assert work_request.mark_pending()
+            if (
+                work_request.task_type == TaskTypes.WORKER
+                and work_request.worker is None
+            ):
+                self.assign_worker(work_request)
             assert work_request.mark_running()
         if mark_aborted:
             assert work_request.mark_aborted()
@@ -616,6 +627,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_worker_task(
         self,
+        mark_pending: bool = False,
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
@@ -707,8 +719,9 @@ class Playground(ArtifactPlayground):
         if worker or assign_new_worker:
             self.assign_worker(work_request, worker, validate=validate)
 
-        self._postprocess_work_request(
+        self.advance_work_request(
             work_request,
+            mark_pending=mark_pending,
             mark_running=mark_running,
             mark_aborted=mark_aborted,
             result=result,
@@ -867,7 +880,7 @@ class Playground(ArtifactPlayground):
                 )
             work_request = WorkRequest.objects.create_wait(**defaults)
 
-        self._postprocess_work_request(
+        self.advance_work_request(
             work_request,
             mark_running=mark_running,
             mark_aborted=mark_aborted,
