@@ -514,6 +514,35 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertRaises(exception):
             await self.worker.connect()
 
+    async def test_close_exits_connect_loop(self) -> None:
+        """The main loop in connect() stops if we explicitly close."""
+        self.setup_valid_token()
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['token_disabled_error']
+        ]
+
+        self.setup_worker(disable_endless_retry=False)
+        assert self.worker is not None
+
+        async def process_message(
+            msg: aiohttp.WSMessage, client: Debusine  # noqa: U100
+        ) -> bool:
+            assert self.worker is not None
+            await self.worker.close()
+            return False
+
+        with (
+            mock.patch.object(
+                self.worker, "_process_message", side_effect=process_message
+            ),
+            mock.patch.object(
+                self.worker, "_raise_try_again"
+            ) as try_again_mock,
+        ):
+            await self.worker.connect()
+
+        try_again_mock.assert_not_called()
+
     async def test_connection_error_token_disabled_try_again(self) -> None:
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
