@@ -56,6 +56,7 @@ from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
+    BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
     EventReactions,
@@ -527,7 +528,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_with_failing_compute_dynamic_data(self) -> None:
         """schedule_for_worker() handles failure to compute dynamic data."""
         work_request = self.create_sample_sbuild_work_request()
-        work_request.task_data["backend"] = "unshare"
+        work_request.task_data["backend"] = BackendType.UNSHARE
         work_request.task_data["environment"] = "bad-lookup"
         work_request.save()
         self.worker.dynamic_metadata["executor:unshare:available"] = True

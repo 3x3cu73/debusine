@@ -28,6 +28,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
+    BackendType,
     BaseDynamicTaskData,
 )
 
@@ -92,7 +93,10 @@ class UpdateEnvironmentsWorkflowTests(
                         "codenames": ["trixie"],
                         "codename_aliases": {"trixie": ["sid"]},
                         "variants": [None, "autopkgtest", "sbuild"],
-                        "backends": ["unshare", "incus-lxc"],
+                        "backends": [
+                            BackendType.UNSHARE,
+                            BackendType.INCUS_LXC,
+                        ],
                         "architectures": ["amd64", "arm64"],
                         "simplesystemimagebuild_template": {
                             "bootstrap_options": {"variant": "minbase"},
@@ -176,18 +180,18 @@ class UpdateEnvironmentsWorkflowTests(
                 },
             )
             for codename, variant, backend in (
-                ("trixie", None, "unshare"),
-                ("trixie", None, "incus-lxc"),
-                ("trixie", "autopkgtest", "unshare"),
-                ("trixie", "autopkgtest", "incus-lxc"),
-                ("trixie", "sbuild", "unshare"),
-                ("trixie", "sbuild", "incus-lxc"),
-                ("sid", None, "unshare"),
-                ("sid", None, "incus-lxc"),
-                ("sid", "autopkgtest", "unshare"),
-                ("sid", "autopkgtest", "incus-lxc"),
-                ("sid", "sbuild", "unshare"),
-                ("sid", "sbuild", "incus-lxc"),
+                ("trixie", None, BackendType.UNSHARE),
+                ("trixie", None, BackendType.INCUS_LXC),
+                ("trixie", "autopkgtest", BackendType.UNSHARE),
+                ("trixie", "autopkgtest", BackendType.INCUS_LXC),
+                ("trixie", "sbuild", BackendType.UNSHARE),
+                ("trixie", "sbuild", BackendType.INCUS_LXC),
+                ("sid", None, BackendType.UNSHARE),
+                ("sid", None, BackendType.INCUS_LXC),
+                ("sid", "autopkgtest", BackendType.UNSHARE),
+                ("sid", "autopkgtest", BackendType.INCUS_LXC),
+                ("sid", "sbuild", BackendType.UNSHARE),
+                ("sid", "sbuild", BackendType.INCUS_LXC),
             )
         ]
 

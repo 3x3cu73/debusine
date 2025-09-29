@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.tasks.models import BackendType
 from utils.client import Client
 from utils.common import Configuration
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
@@ -361,11 +362,11 @@ class IntegrationWorkflowDebianPipelineTests(
             "vendor": "debian",
             "codename": "trixie",
             "architectures": [self.architecture],
-            "sbuild_backend": "unshare",
+            "sbuild_backend": BackendType.UNSHARE,
             "qa_suite": f"{suite_name}@{CollectionCategory.SUITE}",
-            "autopkgtest_backend": "unshare",
-            "lintian_backend": "unshare",
-            "piuparts_backend": "unshare",
+            "autopkgtest_backend": BackendType.UNSHARE,
+            "lintian_backend": BackendType.UNSHARE,
+            "piuparts_backend": BackendType.UNSHARE,
             "enable_debdiff": True,
         }
         workflow_template_result = Client.execute_command(

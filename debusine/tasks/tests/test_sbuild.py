@@ -38,6 +38,7 @@ from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import (
+    BackendType,
     SbuildBuildComponent,
     SbuildDynamicData,
     WorkerType,
@@ -116,7 +117,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Dynamic data receives relevant artifact IDs."""
         self.configure_task(
             override={
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -181,7 +182,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.configure_task(
             override={
                 "build_profiles": ["nodoc", "nocheck"],
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -847,7 +848,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Ensure cmdline builds correct arguments for unshare executor."""
         self.configure_task(
             override={
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -879,7 +880,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_uses_autopkgtest_virtserver_build_args(self) -> None:
         """Ensure cmdline supports autopkgtest-virt-server executors."""
         data = self.configuration("amd64", ["any"])
-        data["backend"] = "incus-lxc"
+        data["backend"] = BackendType.INCUS_LXC
         data["environment"] = 1
         self.configure_task(data)
 
@@ -914,7 +915,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """execute() backend "unshare" succeeds."""
         self.configure_task(
             task_data=self.configuration("amd64", ["any"]),
-            override={"backend": "unshare", "environment": 42},
+            override={"backend": BackendType.UNSHARE, "environment": 42},
         )
         self.task.work_request_id = 5
         self.patch_sbuild_debusine()
@@ -1305,14 +1306,18 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """can_run_on returns True: using unshare."""
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:unshare:available"] = True
-        self.configure_task(override={"backend": "unshare", "environment": 42})
+        self.configure_task(
+            override={"backend": BackendType.UNSHARE, "environment": 42}
+        )
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
     def test_can_run_on_unshare_requires_unshare(self) -> None:
         """can_run_on returns False: missing unshare executor."""
         worker_metadata = self.worker_metadata()
-        self.configure_task(override={"backend": "unshare", "environment": 42})
+        self.configure_task(
+            override={"backend": BackendType.UNSHARE, "environment": 42}
+        )
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
@@ -1322,7 +1327,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["autopkgtest:available"] = True
         self.configure_task(
-            override={"backend": "incus-lxc", "environment": 42}
+            override={"backend": BackendType.INCUS_LXC, "environment": 42}
         )
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
@@ -1332,7 +1337,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:incus-lxc:available"] = True
         self.configure_task(
-            override={"backend": "incus-lxc", "environment": 42}
+            override={"backend": BackendType.INCUS_LXC, "environment": 42}
         )
 
         self.assertFalse(self.task.can_run_on(worker_metadata))

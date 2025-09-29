@@ -24,6 +24,7 @@ from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.tasks.models import BackendType
 from debusine.test import TestCase
 from utils.client import Client
 from utils.server import DebusineServer
@@ -292,7 +293,7 @@ class IntegrationTestHelpersMixin(TestCase):
 
     @staticmethod
     def create_system_images_mmdebstrap(
-        suites: list[str], backend: str = "unshare"
+        suites: list[str], backend: str = BackendType.UNSHARE
     ) -> None:
         """
         Create debian:system-image artifacts and add them to a collection.

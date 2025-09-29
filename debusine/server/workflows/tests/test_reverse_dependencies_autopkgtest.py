@@ -208,7 +208,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
     def test_create_orchestrator_explicit_backend(self) -> None:
         """A ReverseDependenciesAutopkgtestWorkflow can take a backend."""
         workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"backend": "incus-lxc"}
+            extra_task_data={"backend": BackendType.INCUS_LXC}
         )
 
         self.assertEqual(workflow.data.backend, BackendType.INCUS_LXC)

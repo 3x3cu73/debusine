@@ -19,6 +19,7 @@ from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestDynamicData,
     AutopkgtestInput,
+    BackendType,
     LookupMultiple,
     LookupSingle,
 )
@@ -50,7 +51,7 @@ class AutopkgtestViewTests(TestCase):
             environments_collection.manager.add_artifact(
                 environment_artifact,
                 user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
+                variables={"backend": BackendType.UNSHARE},
             )
             environment_lookup = "{vendor}/match:codename={codename}".format(
                 **environment_artifact.data
@@ -153,7 +154,7 @@ class AutopkgtestViewTests(TestCase):
             context_data,
             {
                 "request_data": {
-                    "backend": "auto",
+                    "backend": BackendType.AUTO,
                     "binary_artifacts": {
                         "lookup": [binary_artifact_1.id, binary_artifact_2.id],
                         "artifacts": [

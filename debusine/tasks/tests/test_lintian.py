@@ -42,6 +42,7 @@ from debusine.client.models import (
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
+    BackendType,
     LintianDynamicData,
     LintianFailOnSeverity,
     LookupMultiple,
@@ -690,12 +691,12 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     def test_configure_without_backend(self) -> None:
         """Configuration does not include "backend". Check default is "auto"."""
         self.configure_task()
-        self.assertEqual(self.task.data.backend, "auto")
+        self.assertEqual(self.task.data.backend, BackendType.AUTO)
 
     def test_configure_include_backend_unshare(self) -> None:
         """Configuration with backend unshare is valid."""
-        self.configure_task(override={"backend": "unshare"})
-        self.assertEqual(self.task.data.backend, "unshare")
+        self.configure_task(override={"backend": BackendType.UNSHARE})
+        self.assertEqual(self.task.data.backend, BackendType.UNSHARE)
 
     def test_configure_without_any_input(self) -> None:
         """Configuration invalid: needs a source."""

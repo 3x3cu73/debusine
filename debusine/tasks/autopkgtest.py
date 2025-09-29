@@ -39,7 +39,11 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
+from debusine.tasks.models import (
+    AutopkgtestData,
+    AutopkgtestDynamicData,
+    BackendType,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 
 log = logging.getLogger(__name__)
@@ -337,7 +341,10 @@ class Autopkgtest(
                 if timeout is not None:
                     cmd.append(f"--timeout-{key}={timeout}")
 
-        if self.backend == "unshare" and Path("/etc/resolv.conf").is_file():
+        if (
+            self.backend == BackendType.UNSHARE
+            and Path("/etc/resolv.conf").is_file()
+        ):
             # autopkgtest >= 5.31 copies /etc/resolv.conf from the host, but
             # earlier versions don't.  Force this, since we can't rely on
             # resolver configuration built into the system tarball.

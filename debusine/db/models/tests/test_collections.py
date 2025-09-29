@@ -36,6 +36,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebianSuiteManager
+from debusine.tasks.models import BackendType
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -1310,7 +1311,7 @@ class CollectionItemTests(TestCase):
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_4,
             created_by_user=self.user,
-            data={**data, "backend": "unshare"},
+            data={**data, "backend": BackendType.UNSHARE},
         )
 
         # Can be created: duplicated but in a different collection

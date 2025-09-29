@@ -1243,7 +1243,7 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
     """Entry in ImageCacheUsageLog for cached executor images."""
 
     filename: str
-    backend: str | None = None
+    backend: BackendType | None = None
     timestamp: datetime
 
     @pydantic.validator("timestamp")
@@ -1260,7 +1260,7 @@ class ImageCacheUsageLog(BaseTaskDataModel):
     """Usage log for cached executor images."""
 
     version: int = 1
-    backends: set[str] = pydantic.Field(default_factory=set)
+    backends: set[BackendType] = pydantic.Field(default_factory=set)
     usage: list[ImageCacheUsageLogEntry] = pydantic.Field(default_factory=list)
 
     @pydantic.validator("version")
@@ -1294,8 +1294,8 @@ class ExtractForSigningData(BaseTaskDataWithExecutor):
         """Ensure that the backend is "auto"."""
         if backend != BackendType.AUTO:
             raise ValueError(
-                f'ExtractForSigning only accepts backend "auto", not '
-                f'"{backend}"'
+                f'ExtractForSigning only accepts backend '
+                f'"{BackendType.AUTO}", not "{backend}"'
             )
         return backend
 
@@ -1327,8 +1327,8 @@ class AssembleSignedSourceData(BaseTaskDataWithExecutor):
         """Ensure that the backend is "auto"."""
         if backend != BackendType.AUTO:
             raise ValueError(
-                f'AssembleSignedSource only accepts backend "auto", not '
-                f'"{backend}"'
+                f'AssembleSignedSource only accepts backend '
+                f'"{BackendType.AUTO}", not "{backend}"'
             )
         return backend
 

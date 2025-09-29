@@ -168,8 +168,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 # TODO: This duplicates logic from
                 # BaseTaskWithExecutor.backend.
                 backend=(
-                    "unshare"
-                    if self.data.backend == "auto"
+                    BackendType.UNSHARE
+                    if self.data.backend == BackendType.AUTO
                     else self.data.backend
                 ),
                 default_category=CollectionCategory.ENVIRONMENTS,

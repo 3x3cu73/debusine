@@ -41,7 +41,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import Identity
 from debusine.tasks import DebDiff
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import BackendType, WorkerType
 
 if TYPE_CHECKING:
     from debusine.db.playground.playground import Playground
@@ -568,7 +568,7 @@ class UIPlayground(DefaultContext):
                 "input": {
                     "source_artifact": source.pk,
                 },
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },

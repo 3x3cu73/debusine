@@ -193,7 +193,7 @@ class SbuildWorkflowTests(
         # add with explicit :variant
         tarball_item = self.playground.create_debian_environment(
             environment=tarball_item.artifact,
-            variables={"variant": "buildd", "backend": "unshare"},
+            variables={"variant": "buildd", "backend": BackendType.UNSHARE},
         )
 
         wr = self.playground.create_workflow(
@@ -274,7 +274,7 @@ class SbuildWorkflowTests(
             environments.manager.add_artifact(
                 tarballs[arch],
                 user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
+                variables={"backend": BackendType.UNSHARE},
             )
         default_workspace().collections.filter(
             category=CollectionCategory.PACKAGE_BUILD_LOGS
@@ -297,7 +297,7 @@ class SbuildWorkflowTests(
                 "input": {
                     "source_artifact": source.pk,
                 },
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
@@ -343,7 +343,7 @@ class SbuildWorkflowTests(
             self.assertEqual(
                 child.task_data,
                 {
-                    'backend': 'unshare',
+                    'backend': BackendType.UNSHARE,
                     'environment': 'debian/match:codename=bookworm',
                     'input': {'source_artifact': source.pk},
                     'binnmu': None,
@@ -428,7 +428,7 @@ class SbuildWorkflowTests(
             environments.manager.add_artifact(
                 tarballs[arch],
                 user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
+                variables={"backend": BackendType.UNSHARE},
             )
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
@@ -440,7 +440,7 @@ class SbuildWorkflowTests(
                 "input": {
                     "source_artifact": source.pk,
                 },
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
                 "arch_all_host_architecture": "s390x",
@@ -491,7 +491,7 @@ class SbuildWorkflowTests(
         environments.manager.add_artifact(
             tarball,
             user=self.playground.get_default_user(),
-            variables={"backend": "unshare"},
+            variables={"backend": BackendType.UNSHARE},
         )
         build_logs = default_workspace().get_singleton_collection(
             user=self.playground.get_default_user(),
@@ -513,7 +513,7 @@ class SbuildWorkflowTests(
             template,
             task_data={
                 "input": {"source_artifact": source.pk},
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
             },
@@ -536,7 +536,7 @@ class SbuildWorkflowTests(
                 "extra_repositories": None,
                 "build_dep_resolver": None,
                 "aspcud_criteria": None,
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -632,7 +632,7 @@ class SbuildWorkflowTests(
         environments.manager.add_artifact(
             tarball,
             user=self.playground.get_default_user(),
-            variables={"backend": "unshare"},
+            variables={"backend": BackendType.UNSHARE},
         )
         source = self.create_source_package(
             "hello",
@@ -647,7 +647,7 @@ class SbuildWorkflowTests(
             template,
             task_data={
                 "input": {"source_artifact": source.pk},
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
                 "retry_delays": ["1h", "1d"],
@@ -671,7 +671,7 @@ class SbuildWorkflowTests(
                 "extra_repositories": None,
                 "build_dep_resolver": None,
                 "aspcud_criteria": None,
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -709,7 +709,7 @@ class SbuildWorkflowTests(
         environments.manager.add_artifact(
             tarball,
             user=self.playground.get_default_user(),
-            variables={"backend": "unshare"},
+            variables={"backend": BackendType.UNSHARE},
         )
         source = self.create_source_package(
             "hello",
@@ -724,7 +724,7 @@ class SbuildWorkflowTests(
             template,
             task_data={
                 "input": {"source_artifact": source.pk},
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
                 "signing_template_names": {"amd64": ["hello-unsigned"]},
@@ -830,7 +830,7 @@ class SbuildWorkflowTests(
             self.get_workflow(wr).architectures
 
         wr = self.create_sbuild_workflow(
-            template, source, backend="qemu", validate=False
+            template, source, backend=BackendType.QEMU, validate=False
         )
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(

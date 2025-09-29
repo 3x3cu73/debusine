@@ -48,6 +48,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
+    BackendType,
     BaseDynamicTaskData,
     LookupMultiple,
     OutputData,
@@ -435,7 +436,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
                     "binary_artifacts": sorted(
                         [
@@ -476,7 +477,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
                     "binary_artifacts": sorted(
                         [
@@ -546,7 +547,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
                     "binary_artifacts": [
                         f"{binaries_all.id}@artifacts",
@@ -670,7 +671,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         self.assertEqual(
             child.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "base_tgz": "debian/match:codename=sid",
                 "environment": "debian/match:codename=sid",
                 "extra_repositories": None,

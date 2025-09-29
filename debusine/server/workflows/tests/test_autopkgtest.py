@@ -262,7 +262,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
     def test_create_orchestrator_explicit_backend(self) -> None:
         """An AutopkgtestWorkflow can be instantiated with a backend."""
         w = self.create_autopkgtest_workflow(
-            extra_task_data={"backend": "incus-lxc"}, validate=False
+            extra_task_data={"backend": BackendType.INCUS_LXC}, validate=False
         )
 
         self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
@@ -598,7 +598,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                             "components": ["main"],
                         }
                     ],
-                    "backend": "unshare",
+                    "backend": BackendType.UNSHARE,
                     "include_tests": [],
                     "exclude_tests": [],
                     "debug_level": 0,
@@ -711,7 +711,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                             "components": ["main"],
                         }
                     ],
-                    "backend": "unshare",
+                    "backend": BackendType.UNSHARE,
                     "include_tests": [],
                     "exclude_tests": [],
                     "debug_level": 0,
@@ -880,7 +880,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                 "host_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "extra_repositories": None,
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "include_tests": [],
                 "exclude_tests": [],
                 "debug_level": 0,

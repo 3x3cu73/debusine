@@ -299,7 +299,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_configure_backend_choices(self) -> None:
         """Field "backend" accept correct values."""
-        for backend in ["auto", "incus-lxc", "incus-vm", "unshare"]:
+        for backend in [
+            BackendType.AUTO,
+            BackendType.INCUS_LXC,
+            BackendType.INCUS_VM,
+            BackendType.UNSHARE,
+        ]:
             self.configure_task(override={"backend": backend})
 
     def test_configure_backend_invalid_choice(self) -> None:
@@ -310,7 +315,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     def test_configure_backend_default_value(self) -> None:
         """Field "backend" default value is "auto"."""
         self.configure_task(remove=["backend"])
-        self.assertEqual(self.task.data.backend, "auto")
+        self.assertEqual(self.task.data.backend, BackendType.AUTO)
 
     def test_configure_backend_include_tests(self) -> None:
         """Field "include_tests" is allowed."""
@@ -1025,7 +1030,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         assert self.task.executor
 
-        self.assertEqual(self.task.executor.backend_name, "unshare")
+        self.assertEqual(self.task.executor.backend_name, BackendType.UNSHARE)
 
     def test_environment_codename_executor(self) -> None:
         """Test _environment_codename gets the executor distribution."""

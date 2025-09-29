@@ -19,7 +19,11 @@ from fasteners import InterProcessLock  # type: ignore
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import ExecutorImageCategory, _backends
-from debusine.tasks.models import ImageCacheUsageLog, ImageCacheUsageLogEntry
+from debusine.tasks.models import (
+    BackendType,
+    ImageCacheUsageLog,
+    ImageCacheUsageLogEntry,
+)
 
 CACHE_SIZE = 10
 USAGE_LOG = "usage.json"
@@ -36,7 +40,7 @@ class ImageCache:
 
     image_cache_path: Path = Path.home() / "system-images"
     image_category: ExecutorImageCategory
-    backend: str | None = None
+    backend: BackendType | None = None
 
     def __init__(
         self, debusine_api: Debusine, image_category: ExecutorImageCategory
@@ -55,7 +59,10 @@ class ImageCache:
         return self.image_cache_path / str(artifact_id)
 
     def cache_artifact_image_path(
-        self, artifact_id: int, filename: str, backend: str | None = None
+        self,
+        artifact_id: int,
+        filename: str,
+        backend: BackendType | None = None,
     ) -> Path:
         """Return the path to the cached image for filename, for backend."""
         cache_path = self.cache_artifact_path(artifact_id)
@@ -193,14 +200,14 @@ class ImageCache:
                         )
                 rmtree(self.cache_artifact_path(artifact_id))
 
-    def _find_least_used_images(self) -> list[tuple[int, set[str]]]:
+    def _find_least_used_images(self) -> list[tuple[int, set[BackendType]]]:
         """
         Find the least recently used images in the cache.
 
         Return a list of (artifact_id, [backends]) tuples.
         """
         last_used: dict[int, datetime] = {}
-        backends: dict[int, set[str]] = {}
+        backends: dict[int, set[BackendType]] = {}
         unknown: list[int] = []
 
         for path in self.image_cache_path.iterdir():

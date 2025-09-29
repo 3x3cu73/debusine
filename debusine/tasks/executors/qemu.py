@@ -25,9 +25,10 @@ from debusine.tasks.executors.base import (
     InstanceInterface,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import BackendType
 
 
-class QemuExecutor(ExecutorInterface, backend_name="qemu"):
+class QemuExecutor(ExecutorInterface, backend_name=BackendType.QEMU):
     """Support the qemu(1) executor."""
 
     system_image: ArtifactResponse

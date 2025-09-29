@@ -32,9 +32,10 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import BackendType
 
 
-class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
+class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
     """Support the unshare(1) executor."""
 
     system_image: ArtifactResponse

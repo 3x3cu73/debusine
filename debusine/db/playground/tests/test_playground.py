@@ -662,7 +662,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': None,
             },
@@ -709,7 +709,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': 'apt',
             },
@@ -763,7 +763,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': None,
             },
