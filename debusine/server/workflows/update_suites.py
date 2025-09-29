@@ -30,7 +30,6 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server.workflows import Workflow, WorkflowValidationError
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     UpdateSuiteData,
     UpdateSuitesData,
@@ -167,9 +166,7 @@ class UpdateSuitesWorkflow(
             ),
         )
         generated_key.add_dependency(generate_key)
-        if generated_key.status == WorkRequest.Statuses.PENDING:
-            generated_key.mark_running()
-            orchestrate_workflow(generated_key)
+        self.orchestrate_child(generated_key)
         return generated_key
 
     def _populate_main(self, generated_key: WorkRequest | None) -> None:
@@ -190,8 +187,7 @@ class UpdateSuitesWorkflow(
             task_name="update_suite",
             status=WorkRequest.Statuses.PENDING,
         ):
-            update_suite.mark_running()
-            orchestrate_workflow(update_suite)
+            self.orchestrate_child(update_suite)
 
     def populate(self) -> None:
         """Create child work requests for all stale suites."""
