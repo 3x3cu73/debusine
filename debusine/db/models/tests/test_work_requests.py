@@ -3211,13 +3211,36 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Test WorkerRequest.__str__ return WorkRequest.id."""
         self.assertEqual(self.work_request.__str__(), str(self.work_request.id))
 
+    def test_mark_pending_from_aborted(self) -> None:
+        """Test WorkRequest.mark_pending() doesn't change (was aborted)."""
+        self.work_request.assign_worker(self.worker)
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        with self.assertLogsContains(
+            f"Cannot mark WorkRequest {self.work_request.pk} as pending: "
+            f"current status is aborted",
+            logger="debusine.db.models",
+            level=logging.WARNING,
+        ):
+            self.assertFalse(self.work_request.mark_pending())
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+
     def test_mark_running_from_aborted(self) -> None:
         """Test WorkRequest.mark_running() doesn't change (was aborted)."""
         self.work_request.assign_worker(self.worker)
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        self.assertFalse(self.work_request.mark_running())
+        with self.assertLogsContains(
+            f"Cannot mark WorkRequest {self.work_request.pk} as running: "
+            f"current status is aborted",
+            logger="debusine.db.models",
+            level=logging.WARNING,
+        ):
+            self.assertFalse(self.work_request.mark_running())
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3255,11 +3278,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
 
         with self.assertLogsContains(
-            f"Cannot mark WorkRequest {self.work_request.pk} as running - the "
+            f"Cannot mark WorkRequest {self.work_request.pk} as running: the "
             f"assigned worker {self.work_request.worker} is running too many "
             f"other WorkRequests: [{other_work_request!r}]",
             logger="debusine.db.models",
-            level=logging.DEBUG,
+            level=logging.WARNING,
         ):
             self.assertFalse(self.work_request.mark_running())
 
@@ -3268,7 +3291,14 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.worker = None
         self.work_request.save()
-        self.assertFalse(self.work_request.mark_running())
+
+        with self.assertLogsContains(
+            f"Cannot mark WorkRequest {self.work_request.pk} as running: "
+            f"it does not have an assigned worker",
+            logger="debusine.db.models",
+            level=logging.WARNING,
+        ):
+            self.assertFalse(self.work_request.mark_running())
 
     def test_mark_running_fails_unconfigured_with_worker(self) -> None:
         self.work_request.worker = self.worker
@@ -3285,9 +3315,15 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         self.work_request.refresh_from_db()
 
-        self.assertFalse(
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        with self.assertLogsContains(
+            f"Cannot mark WorkRequest {self.work_request.pk} as completed: "
+            f"current status is aborted",
+            logger="debusine.db.models",
+            level=logging.WARNING,
+        ):
+            self.assertFalse(
+                self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            )
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3650,7 +3686,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
 
         with self.assertLogsContains(
-            log_msg, logger="debusine.db.models", level=logging.DEBUG
+            log_msg, logger="debusine.db.models", level=logging.WARNING
         ):
             self.assertFalse(self.work_request.de_assign_worker())
 
