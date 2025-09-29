@@ -3375,6 +3375,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
 
+        self.assertIsNotNone(sub_workflow.workflow_last_activity_at)
+        self.assertIsNotNone(workflow.workflow_last_activity_at)
         self.assertEqual(workflow.workflow_last_activity_at, child.completed_at)
         self.assertEqual(
             sub_workflow.workflow_last_activity_at, child.completed_at
@@ -3441,6 +3443,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
 
+        self.assertIsNotNone(sub_workflow.workflow_last_activity_at)
+        self.assertIsNotNone(workflow.workflow_last_activity_at)
         self.assertEqual(workflow.workflow_last_activity_at, child.started_at)
         self.assertEqual(
             sub_workflow.workflow_last_activity_at, child.started_at
