@@ -964,7 +964,7 @@ def get_environment(
     lookup: LookupSingle,
     *,
     architecture: str | None = None,
-    backend: str | None = None,
+    backend: BackendType | None = None,
     default_category: CollectionCategory | None = None,
     image_category: ExecutorImageCategory | None = None,
     try_variant: str | None = None,
@@ -1150,10 +1150,10 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         self.executor_instance.start()
 
     @property
-    def backend(self) -> str:
+    def backend(self) -> BackendType:
         """Return the backend name to use."""
         backend = self.data.backend
-        if backend == "auto":
+        if backend == BackendType.AUTO:
             backend = self.DEFAULT_BACKEND
         return backend
 

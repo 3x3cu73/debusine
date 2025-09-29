@@ -30,6 +30,7 @@ from debusine.tasks.executors.base import (
     executor_class,
 )
 from debusine.tasks.executors.unshare import UnshareExecutor, UnshareInstance
+from debusine.tasks.models import BackendType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
@@ -47,7 +48,7 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_backend_name(self) -> None:
         """Test that the backend_name attribute was set."""
-        self.assertEqual(UnshareExecutor.backend_name, "unshare")
+        self.assertEqual(UnshareExecutor.backend_name, BackendType.UNSHARE)
 
     def test_available(self) -> None:
         """Test that available() returns True if unshare is available."""
@@ -108,7 +109,7 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_executor_class_finds_unshare(self) -> None:
         """Test that executor_class() supports unshare."""
-        instance = executor_class("unshare")
+        instance = executor_class(BackendType.UNSHARE)
         self.assertEqual(instance, UnshareExecutor)
 
     def test_create(self) -> None:

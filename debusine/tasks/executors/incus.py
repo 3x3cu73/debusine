@@ -46,6 +46,7 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import BackendType
 
 # https://linuxcontainers.org/incus/docs/main/architectures/
 DEB_TO_INCUS_ARCH = {
@@ -254,7 +255,7 @@ class IncusImageCache(ImageCache):
 class IncusLXCImageCache(IncusImageCache):
     """Process LXC container images on import."""
 
-    backend = "incus-lxc"
+    backend = BackendType.INCUS_LXC
 
     def prepare_incus_image(
         self, source: Path, dest: TarFile, artifact: ArtifactResponse
@@ -345,7 +346,7 @@ class IncusLXCImageCache(IncusImageCache):
 class IncusVMImageCache(IncusImageCache):
     """Process VM container images on import."""
 
-    backend = "incus-vm"
+    backend = BackendType.INCUS_VM
 
     def convert_raw_image(self, source: Path) -> Path:
         """Convert a raw image to qcow2."""
@@ -540,7 +541,7 @@ class IncusExecutorMixin:
 
 
 class IncusLXCExecutor(
-    IncusExecutorMixin, ExecutorInterface, backend_name="incus-lxc"
+    IncusExecutorMixin, ExecutorInterface, backend_name=BackendType.INCUS_LXC
 ):
     """Support the Incus LXC Container executor."""
 
@@ -555,7 +556,7 @@ class IncusLXCExecutor(
 
 
 class IncusVMExecutor(
-    IncusExecutorMixin, ExecutorInterface, backend_name="incus-vm"
+    IncusExecutorMixin, ExecutorInterface, backend_name=BackendType.INCUS_VM
 ):
     """Support the Incus VM executor."""
 

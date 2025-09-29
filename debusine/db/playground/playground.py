@@ -1715,7 +1715,7 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
         if variables is None:
-            variables = {"backend": "unshare", "variant": variant}
+            variables = {"backend": BackendType.UNSHARE, "variant": variant}
 
         try:
             return CollectionItem.objects.active().get(

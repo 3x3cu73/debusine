@@ -35,6 +35,7 @@ from debusine.server.workflows.tests.helpers import (
 )
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
+    BackendType,
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
@@ -414,7 +415,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 {
                     "prefix": f"signed-source-{arch}-{template_name}|",
                     "architectures": ["all", "amd64", "i386"],
-                    "backend": "auto",
+                    "backend": BackendType.AUTO,
                     "input": {
                         "source_artifact": (
                             f"internal@collections/"

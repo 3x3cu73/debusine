@@ -50,6 +50,7 @@ from debusine.tasks import (
     RunCommandTask,
 )
 from debusine.tasks.models import (
+    BackendType,
     SbuildBuildComponent,
     SbuildData,
     SbuildDynamicData,
@@ -206,7 +207,7 @@ class Sbuild(
         executor_available_key = f"executor:{self.backend}:available"
         if not worker_metadata.get(executor_available_key, False):
             return False
-        if self.backend != "unshare":
+        if self.backend != BackendType.UNSHARE:
             if not worker_metadata.get("autopkgtest:available", False):
                 return False
 
@@ -334,7 +335,7 @@ class Sbuild(
         args: list[str] = [f"--dist={distribution}"]
 
         assert self.executor
-        if self.backend == "unshare":
+        if self.backend == BackendType.UNSHARE:
             args += [
                 "--chroot-mode=unshare",
                 f"--chroot={self.executor.image_name()}",

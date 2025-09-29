@@ -104,6 +104,7 @@ from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
+    BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
     EventReaction,
@@ -5621,7 +5622,7 @@ class ConfigureForWorkerTests(TestCase):
     def test_no_task_config(self) -> None:
         """Test without configuration to apply."""
         task_data = {
-            "backend": "unshare",
+            "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
             "host_architecture": "amd64",
@@ -5662,7 +5663,7 @@ class ConfigureForWorkerTests(TestCase):
         self._add_config(entry)
 
         task_data = {
-            "backend": "unshare",
+            "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
             "host_architecture": "amd64",
@@ -5720,7 +5721,7 @@ class ConfigureForWorkerTests(TestCase):
         self.assertEqual(
             self.work_request.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "build_components": ["any"],
                 "build_profiles": None,
                 "environment": self.environment.pk,
@@ -5733,7 +5734,7 @@ class ConfigureForWorkerTests(TestCase):
         self.assertEqual(
             self.work_request.configured_task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "binnmu": {"changelog": "", "suffix": "+b1"},
                 "build_components": ["any"],
                 "build_profiles": ["nodoc"],

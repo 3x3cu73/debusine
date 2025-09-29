@@ -26,6 +26,7 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.executors.images import log as images_log
+from debusine.tasks.models import BackendType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
@@ -65,12 +66,12 @@ class ImageCacheMetadataTests(ImageCacheTest):
         """Test that cache_artifact_image_path builds a correct backend path."""
         self.assertEqual(
             self.image_cache.cache_artifact_image_path(
-                42, "foo.img", backend="bar"
+                42, "foo.img", backend=BackendType.UNSHARE
             ),
             self.image_cache.image_cache_path
             / "42"
             / "backends"
-            / "bar"
+            / "unshare"
             / "foo.img",
         )
 
@@ -302,7 +303,7 @@ class ImageCacheTests(ImageCacheTest):
         self,
         artifact_id: int,
         timestamp: datetime | None = None,
-        backends: set[str] | None = None,
+        backends: set[BackendType] | None = None,
     ) -> None:
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
@@ -337,10 +338,13 @@ class ImageCacheTests(ImageCacheTest):
         for i in range(CACHE_SIZE):
             self.write_image_usage_log(i)
         self.write_image_usage_log(
-            99, datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc), {"foo"}
+            99,
+            datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc),
+            {BackendType.UNSHARE},
         )
         self.assertEqual(
-            self.image_cache._find_least_used_images(), [(99, {"foo"})]
+            self.image_cache._find_least_used_images(),
+            [(99, {BackendType.UNSHARE})],
         )
 
     @patch("debusine.tasks.executors.images.rmtree")
