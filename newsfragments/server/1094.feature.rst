@@ -1,0 +1,1 @@
+Log warnings on invalid work request state transitions, in preparation for raising exceptions instead.

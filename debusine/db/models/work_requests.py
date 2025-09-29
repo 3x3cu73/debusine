@@ -2199,7 +2199,7 @@ class WorkRequest(models.Model):
             in {TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING}
             and self.worker is None
         ):
-            logger.debug(
+            logger.warning(
                 "Cannot mark WorkRequest %s as running: it does not have "
                 "an assigned worker",
                 self.pk,
@@ -2211,8 +2211,10 @@ class WorkRequest(models.Model):
             return True
 
         if self.status != self.Statuses.PENDING:
-            logger.debug(
-                "Cannot mark as running - current status %s", self.status
+            logger.warning(
+                "Cannot mark WorkRequest %s as running: current status is %s",
+                self.pk,
+                self.status,
             )
             return False
 
@@ -2228,8 +2230,8 @@ class WorkRequest(models.Model):
                 work_requests_running_for_worker.count()
                 >= self.worker.concurrency
             ):
-                logger.debug(
-                    "Cannot mark WorkRequest %s as running - the assigned "
+                logger.warning(
+                    "Cannot mark WorkRequest %s as running: the assigned "
                     "worker %s is running too many other WorkRequests: %s",
                     self.pk,
                     self.worker,
@@ -2264,7 +2266,7 @@ class WorkRequest(models.Model):
     ) -> bool:
         """Worker has finished executing the task."""
         if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
-            logger.debug(
+            logger.warning(
                 "Cannot mark WorkRequest %s as completed: current status is %s",
                 self.pk,
                 self.status,
@@ -2676,7 +2678,7 @@ class WorkRequest(models.Model):
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
         if self.status != self.Statuses.BLOCKED:
-            logger.debug(
+            logger.warning(
                 "Cannot mark WorkRequest %s as pending: current status is %s",
                 self.pk,
                 self.status,
@@ -2986,7 +2988,7 @@ class WorkRequest(models.Model):
             WorkRequest.Statuses.RUNNING,
             WorkRequest.Statuses.PENDING,
         }:
-            logger.debug(
+            logger.warning(
                 "WorkRequest %d cannot be de-assigned: current status: %s",
                 self.pk,
                 self.status,
