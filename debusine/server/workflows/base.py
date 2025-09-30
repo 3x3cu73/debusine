@@ -470,7 +470,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                status=WorkRequest.Statuses.BLOCKED,
                 relative_priority=relative_priority,
             )
 

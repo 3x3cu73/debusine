@@ -5946,29 +5946,13 @@ class TaskConfigurationTests(TestCase):
 
     def test_workflow_create_child(self) -> None:
         workflow = self.playground.create_workflow()
-        for status in (
-            WorkRequest.Statuses.PENDING,
-            WorkRequest.Statuses.RUNNING,
-            WorkRequest.Statuses.BLOCKED,
-        ):
-            with self.subTest(status=str(status)):
-                wr = workflow.create_child_workflow("noop", status=status)
-                self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                workflow.create_child_workflow("noop", status=status)
+        wr = workflow.create_child_workflow("noop")
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertIsNone(wr.configured_task_data)
 
     def test_workflow_unblock_configures(self) -> None:
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child_workflow(
-            "noop", status=WorkRequest.Statuses.BLOCKED
-        )
+        wr = workflow.create_child_workflow("noop")
         self.assertIsNone(wr.configured_task_data)
         self.assertTrue(wr.mark_pending())
         self.assertIsNotNone(wr.configured_task_data)
