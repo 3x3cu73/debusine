@@ -192,8 +192,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                         target_distribution="debian:sid",
                         architectures=["all", *architectures],
                     ),
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                sbuild.mark_pending()
                 sbuild_workflow = sbuild.get_task()
                 assert isinstance(sbuild_workflow, SbuildWorkflow)
                 source_artifact = (
@@ -224,8 +224,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
                 autopkgtest = self.work_request.create_child_workflow(
                     task_name="autopkgtest",
                     task_data=task_data,
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                autopkgtest.mark_pending()
                 self.orchestrate_child(autopkgtest)
 
         root = self.playground.create_workflow(

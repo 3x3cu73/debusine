@@ -1694,9 +1694,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        cls.workflow = cls.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        cls.workflow = cls.playground.create_workflow(mark_running=True)
 
         cls.work_request = WorkRequest.objects.create_synchronization_point(
             parent=cls.workflow,

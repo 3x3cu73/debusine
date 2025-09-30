@@ -785,7 +785,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         template = self.playground.create_workflow_template("test", "noop")
         root = self.playground.create_workflow(
-            template, task_data={}, status=WorkRequest.Statuses.RUNNING
+            template, task_data={}, mark_running=True
         )
         work_request = WorkRequest.objects.create_synchronization_point(
             parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
@@ -1704,9 +1704,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = cls.playground.create_workflow(
-            template,
-            task_data={},
-            status=WorkRequest.Statuses.RUNNING,
+            template, task_data={}, mark_running=True
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(
             parent=cls.workflow,

@@ -473,10 +473,10 @@ class Playground(ArtifactPlayground):
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
         *,
         parent: WorkRequest | None = None,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         created_by: User | None = None,
         workspace: Workspace | None = None,
         validate: bool = True,
+        mark_pending: bool = True,
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
@@ -488,16 +488,6 @@ class Playground(ArtifactPlayground):
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
         """
-        match status:
-            case WorkRequest.Statuses.ABORTED:
-                raise AssertionError(
-                    "use mark_aborted instead of status=ABORTED"
-                )
-            case WorkRequest.Statuses.COMPLETED:
-                raise AssertionError(
-                    "use mark_completed instead of status=COMPLETED"
-                )
-
         if created_by is None:
             created_by = self.get_default_user()
 
@@ -554,10 +544,11 @@ class Playground(ArtifactPlayground):
                 template=template,
                 data=task_data or {},
                 parent=parent,
-                status=status,
+                status=WorkRequest.Statuses.BLOCKED,
             )
             self.advance_work_request(
                 work_request,
+                mark_pending=mark_pending,
                 mark_running=mark_running,
                 mark_aborted=mark_aborted,
                 result=result,

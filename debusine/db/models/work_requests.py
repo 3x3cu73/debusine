@@ -2239,16 +2239,13 @@ class WorkRequest(models.Model):
                 )
                 return False
 
-        if self.configured_task_data is None:
-            match self.task_type:
-                case TaskTypes.INTERNAL:
-                    pass
-                case TaskTypes.WORKFLOW:
-                    self.apply_task_configuration()
-                case _:
-                    raise AssertionError(
-                        f"Unconfigured {self.task_type} task marked running"
-                    )
+        if (
+            self.configured_task_data is None
+            and self.task_type != TaskTypes.INTERNAL
+        ):
+            raise AssertionError(
+                f"Unconfigured {self.task_type} task marked running"
+            )
 
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING

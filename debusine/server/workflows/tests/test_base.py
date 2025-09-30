@@ -441,7 +441,7 @@ class OrchestrateWorkflowTests(TestCase):
     def test_workflow_wrong_status(self) -> None:
         """A workflow in the wrong status is skipped."""
         wr = self.playground.create_workflow(
-            task_name="noop", status=WorkRequest.Statuses.BLOCKED
+            task_name="noop", mark_pending=False
         )
         expected_message = "Work request is in status blocked, not running"
 

@@ -411,9 +411,7 @@ class WorkRequestManagerTests(TestCase):
             priority=10,
         )
 
-        wr = self.playground.create_workflow(
-            template, status=WorkRequest.Statuses.BLOCKED
-        )
+        wr = self.playground.create_workflow(template, mark_pending=False)
         self.assertIsNone(wr.configured_task_data)
 
     def test_create_workflow_with_parent(self) -> None:
@@ -3105,9 +3103,11 @@ class WorkRequestTests(TestCase):
     def test_schedule_workflow_update(self) -> None:
         """Test schedule_workflow_update()."""
         sub_workflow = self.playground.create_workflow(
-            parent=self.workflow,
-            task_name="noop",
+            parent=self.workflow, task_name="noop", mark_pending=False
         )
+        # FIXME: the test fails if we call mark_pending
+        sub_workflow.status = WorkRequest.Statuses.PENDING
+        sub_workflow.save()
 
         self.assertIsNone(sub_workflow.workflow_runtime_status)
         self.assertIsNone(self.workflow.workflow_runtime_status)
@@ -4655,9 +4655,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_retry_with_delays(self) -> None:
         """Automatically retry a work request on failure, with a delay."""
-        workflow = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        workflow = self.playground.create_workflow(mark_running=True)
         action = ActionRetryWithDelays(
             delays=["5m", "30m", "1h", "2h", "2d", "1w"]
         )
@@ -5220,7 +5218,7 @@ class WorkflowTemplateTests(TestCase):
     def test_running_workflows(self) -> None:
         """Test running_workflows()."""
         template = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
+            mark_running=True
         ).workflow_template
 
         assert template
@@ -5231,9 +5229,7 @@ class WorkflowTemplateTests(TestCase):
 
     def test_needs_input_workflows(self) -> None:
         """Test needs_input_workflows()."""
-        workflow = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        workflow = self.playground.create_workflow(mark_running=True)
 
         workflow.workflow_runtime_status = (
             WorkRequest.RuntimeStatuses.NEEDS_INPUT
@@ -5977,14 +5973,15 @@ class TaskConfigurationTests(TestCase):
         self.assertTrue(wr.mark_pending())
         self.assertIsNotNone(wr.configured_task_data)
 
-    def test_workflow_mark_running_configures(self) -> None:
+    def test_workflow_mark_running_wants_configure(self) -> None:
         workflow = self.playground.create_workflow()
-        wr = workflow.create_child_workflow(
-            "noop", status=WorkRequest.Statuses.PENDING
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_running())
-        self.assertIsNotNone(wr.configured_task_data)
+        # Set it back to unconfigured
+        workflow.configured_task_data = None
+        workflow.save()
+        with self.assertRaisesRegex(
+            AssertionError, r"Unconfigured Workflow task marked running"
+        ):
+            self.assertTrue(workflow.mark_running())
 
     @override_permission(WorkflowTemplate, "can_run", AllowAll)
     def test_workflow_create_workflow(self) -> None:

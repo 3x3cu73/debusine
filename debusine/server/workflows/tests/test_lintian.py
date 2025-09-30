@@ -124,8 +124,8 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
                         target_distribution="debian:sid",
                         architectures=list(architectures) or ["all"],
                     ),
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                sbuild.mark_pending()
                 sbuild.mark_running()
 
                 for arch in architectures:
@@ -151,8 +151,8 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
                 lintian = self.work_request.create_child_workflow(
                     task_name="lintian",
                     task_data=task_data,
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                lintian.mark_pending()
                 self.orchestrate_child(lintian)
 
         root = self.playground.create_workflow(
