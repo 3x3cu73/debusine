@@ -441,7 +441,7 @@ class OrchestrateWorkflowTests(TestCase):
     def test_workflow_wrong_status(self) -> None:
         """A workflow in the wrong status is skipped."""
         wr = self.playground.create_workflow(
-            task_name="noop", status=WorkRequest.Statuses.BLOCKED
+            task_name="noop", mark_pending=False
         )
         expected_message = "Work request is in status blocked, not running"
 
@@ -586,13 +586,11 @@ class TaskConfigurationTests(TestCase):
 
     def test_ensure_child_workflow(self) -> None:
         wr = self.workflow.work_request_ensure_child_workflow(
-            task_name="noop", workflow_data=WorkRequestWorkflowData()
+            task_name="noop",
+            workflow_data=WorkRequestWorkflowData(),
         )
-        # Child workflows are special in that they are created as pending, but
-        # unconfigured, as the parent orchestrator will still want to add extra
-        # dependencies to them
         self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
 
     def test_work_request_ensure_child_signing(self) -> None:
         wr = self.workflow.work_request_ensure_child_signing(

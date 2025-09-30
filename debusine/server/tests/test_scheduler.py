@@ -229,9 +229,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         """schedule() marks pending synchronization points as completed."""
         WorkRequest.objects.all().delete()
 
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        parent = self.playground.create_workflow(mark_running=True)
 
         pending = [
             WorkRequest.objects.create_synchronization_point(
@@ -294,9 +292,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         delay_offset: timedelta,
     ) -> WorkRequest:
         """Create a Wait/Delay task in a workflow."""
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        parent = self.playground.create_workflow(mark_running=True)
         return parent.create_child_wait(
             task_name="delay",
             task_data=DelayData(delay_until=timezone.now() + delay_offset),
@@ -350,9 +346,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        parent = self.playground.create_workflow(mark_running=True)
         work_request = parent.create_child_wait(
             task_name="waitnoop",
             workflow_data=WorkRequestWorkflowData(needs_input=False),

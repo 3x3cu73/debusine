@@ -661,8 +661,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                         codename="sid",
                         **(extra_data or {}),
                     ),
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                rdep_autopkgtest.mark_pending()
                 self.orchestrate_child(rdep_autopkgtest)
 
         root = self.playground.create_workflow(

@@ -199,6 +199,12 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         Silently skips non-pending/running work requests.
         """
+        if (
+            work_request.status == WorkRequest.Statuses.BLOCKED
+            and work_request.can_be_automatically_unblocked()
+        ):
+            assert work_request.mark_pending()
+
         if work_request.status in {
             WorkRequest.Statuses.PENDING,
             WorkRequest.Statuses.RUNNING,
@@ -464,17 +470,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                # If we're creating a sub-workflow, then the parent must
-                # already be running and therefore the child should be
-                # unblocked.  In most cases dependencies will be handled at
-                # the level of individual non-workflow work requests;
-                # however, in some cases the sub-workflow itself needs a
-                # dependency because it needs more information before being
-                # able to create its own child work requests, so we leave
-                # the sub-workflow pending to give the parent orchestrator a
-                # chance to add those dependencies before marking the
-                # sub-workflow running.
-                status=WorkRequest.Statuses.PENDING,
                 relative_priority=relative_priority,
             )
 

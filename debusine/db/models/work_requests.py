@@ -1662,24 +1662,19 @@ class WorkRequest(models.Model):
     def create_child_workflow(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
         task_data: BaseTaskData | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         event_reactions: EventReactions | None = None,
         relative_priority: int = 0,
     ) -> "WorkRequest":
         """Create a child WORKFLOW WorkRequest."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
         if self.task_type != TaskTypes.WORKFLOW:
             raise ValueError("Only workflows may have child work requests.")
         child = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_type=TaskTypes.WORKFLOW,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
@@ -2239,16 +2234,13 @@ class WorkRequest(models.Model):
                 )
                 return False
 
-        if self.configured_task_data is None:
-            match self.task_type:
-                case TaskTypes.INTERNAL:
-                    pass
-                case TaskTypes.WORKFLOW:
-                    self.apply_task_configuration()
-                case _:
-                    raise AssertionError(
-                        f"Unconfigured {self.task_type} task marked running"
-                    )
+        if (
+            self.configured_task_data is None
+            and self.task_type != TaskTypes.INTERNAL
+        ):
+            raise AssertionError(
+                f"Unconfigured {self.task_type} task marked running"
+            )
 
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING

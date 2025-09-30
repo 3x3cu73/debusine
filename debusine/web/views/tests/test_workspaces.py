@@ -235,15 +235,11 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
 
         # 2 running workflows
         for i in range(2):
-            self.playground.create_workflow(
-                task_name="noop",
-                status=WorkRequest.Statuses.RUNNING,
-            )
+            self.playground.create_workflow(task_name="noop", mark_running=True)
 
         # 1 needs input workflow
         workflow_needs_input = self.playground.create_workflow(
-            task_name="noop",
-            status=WorkRequest.Statuses.RUNNING,
+            task_name="noop", mark_running=True
         )
         workflow_needs_input.workflow_runtime_status = (
             WorkRequest.RuntimeStatuses.NEEDS_INPUT
