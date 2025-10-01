@@ -1663,6 +1663,9 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.task_name, wr_failed.task_name)
         self.assertEqual(wr_new.task_data, wr_failed.task_data)
         self.assertIsNone(wr_new.dynamic_task_data)
+        # Previous configuration is cleared, so the new WorkRequest is
+        # reconfigured before running
+        self.assertIsNone(wr_new.configured_task_data)
         self.assertEqual(wr_new.priority_base, wr_failed.priority_base)
         self.assertEqual(
             wr_new.priority_adjustment, wr_failed.priority_adjustment
