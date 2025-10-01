@@ -1,0 +1,293 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Debusine command line interface, class-based subparsers."""
+
+import abc
+import argparse
+import http
+import inspect
+import logging
+import math
+import sys
+from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, ClassVar, NoReturn, Optional
+
+import yaml
+
+from debusine.client import exceptions
+from debusine.client.client_utils import copy_file
+from debusine.client.config import ConfigHandler
+from debusine.client.debusine import Debusine
+from debusine.client.models import FileResponse
+
+
+def _get_help(obj: Any) -> str | None:
+    """Extract the first line from an object's docstring."""
+    if obj.__doc__ is None:
+        raise AssertionError(f"{obj!r} lacks a docstring")
+    assert isinstance(obj.__doc__, str)
+    return " ".join(
+        stripped
+        for line in obj.__doc__.splitlines()
+        if (stripped := line.strip())
+    ).rstrip(".")
+
+
+class Command(abc.ABC):
+    """
+    Base class for defining argparse subparsers as classes.
+
+    Subcommands are self-registering and self-documenting:
+
+    * The subcommand name is the lowercased class name by default, or the
+      ``name`` attribute of the class if present.
+    * The help string is the first line of the class docstring.
+    * ``Command.add_subparsers`` adds all registered subparsers to an existing
+      ``ArgumentParser.add_subparsers`` instance
+    """
+
+    name: ClassVar[str]
+    commands_by_group: dict[str | None, list[type["Command"]]] = defaultdict(
+        list
+    )
+
+    def __init_subclass__(
+        cls, name: str | None = None, group: str | None = None, **kwargs: Any
+    ) -> None:
+        """Register this class as a subcommand."""
+        super().__init_subclass__(**kwargs)
+        if inspect.isabstract(cls):
+            return
+        cls.name = name or cls.__name__.lower()
+        cls.commands_by_group[group].append(cls)
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Make the parsed arguments available as ``self.args``."""
+        self.args = args
+
+    @classmethod
+    def add_subparser(
+        cls,
+        subparsers: "argparse._SubParsersAction[Any]",
+        group: str,
+        *,
+        argument: str | None = None,
+        argument_help: str,
+        subparser_help: str,
+    ) -> None:
+        """
+        Add a subparser with entries from a Command group.
+
+        :param group: the group name
+        :param argument: the subcommand name for the parser (defaults to the
+          group name)
+        :param argument_help: help string for the subcommand
+        :param subparser_help: help string for the subparser
+        """
+        parser = subparsers.add_parser(argument or group, help=argument_help)
+        parser_commands = parser.add_subparsers(
+            help=subparser_help, required=True
+        )
+        cls.add_parsers(parser_commands, group)
+
+    @classmethod
+    def add_parsers(
+        cls,
+        subparsers: "argparse._SubParsersAction[Any]",
+        group: str | None = None,
+    ) -> None:
+        """Add all registered Command subclasses to the subparsers instance."""
+        if group not in cls.commands_by_group:
+            raise KeyError(
+                f"Command group {group!r} not found in "
+                + ', '.join(repr(x) for x in cls.commands_by_group.keys())
+            )
+        for command_cls in cls.commands_by_group[group]:
+            subparser = subparsers.add_parser(
+                command_cls.name, help=_get_help(command_cls)
+            )
+            subparser.set_defaults(command_cls=command_cls)
+            command_cls.configure(subparser)
+
+    @classmethod
+    def create(cls, args: argparse.Namespace) -> Optional["Command"]:
+        """
+        Run the command activated by the parsed command line.
+
+        :param args: the parsed command line arguments
+        :returns: True if a command was selected and run, False otherwise
+        """
+        if (command_cls := getattr(args, "command_cls", None)) is not None:
+            assert isinstance(command_cls, type)
+            assert issubclass(command_cls, Command)
+            return command_cls(args)
+        return None
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        # Nothing is added by default
+
+    @abc.abstractmethod
+    def run(self) -> None:
+        """Run the command."""
+
+    @staticmethod
+    def _fail(error: object, *, summary: str | None = None) -> NoReturn:
+        print(error, file=sys.stderr)
+        if summary is not None:
+            print(summary, file=sys.stderr)
+        raise SystemExit(3)
+
+
+class DebusineCommand(Command, abc.ABC):
+    """Command that uses a debusine object."""
+
+    debusine: Debusine
+
+    def _build_debusine_object(self) -> Debusine:
+        """Return the debusine object matching the command line parameters."""
+        configuration = ConfigHandler(
+            server_name=self.args.server, config_file_path=self.args.config_file
+        )
+
+        try:
+            server_configuration = configuration.server_configuration()
+        except ValueError as exc:
+            self._fail(exc)
+
+        logging_level = logging.WARNING if self.args.silent else logging.INFO
+
+        logger = logging.getLogger("debusine")
+        logger.propagate = False
+        logger.setLevel(logging_level)
+
+        handler = logging.StreamHandler(sys.stderr)
+        formatter = logging.Formatter('%(message)s')
+        handler.setFormatter(formatter)
+
+        logger.addHandler(handler)
+
+        return Debusine(
+            base_api_url=server_configuration['api-url'],
+            scope=self.args.scope or server_configuration['scope'],
+            api_token=server_configuration['token'],
+            logger=logger,
+        )
+
+    def _setup_http_logging(self) -> None:
+        if self.args.debug:
+            """Do setup urllib3&requests traces."""
+            # https://docs.python-requests.org/en/latest/api/#api-changes
+            # Debug connection establishment
+            # Use a separate DEBUG logger
+            urllib3_log = logging.getLogger("urllib3")
+            urllib3_log.setLevel(logging.DEBUG)
+            sh = logging.StreamHandler()
+            sh.setLevel(logging.DEBUG)
+            sh.setFormatter(logging.Formatter(logging.BASIC_FORMAT))
+            urllib3_log.addHandler(sh)
+
+            # Debug at http.client level (requests->urllib3->http.client)
+            # Use a separate DEBUG logger
+            # Display the REQUEST, including HEADERS and DATA, and
+            # RESPONSE with HEADERS but without DATA.  The only thing
+            # missing will be the response.body which is not logged.
+            http.client.HTTPConnection.debuglevel = 1
+            # Divert to new logger (stderr) to avoid polluting CLI output
+            requests_log = logging.getLogger("requests")
+            requests_log.setLevel(logging.DEBUG)
+            requests_log.addHandler(sh)
+
+            def print_to_log(*args: str) -> None:
+                requests_log.debug(" ".join(args))
+
+            setattr(http.client, "print", print_to_log)
+
+    @staticmethod
+    def _print_yaml(data: Any) -> None:
+        """Print data to stdout as yaml."""
+        output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
+        print(output, end="")
+
+    @contextmanager
+    def _api_call_or_fail(self) -> Generator[None, None, None]:
+        """
+        Context manager to handle failures from calling a method.
+
+        :raises: exceptions.NotFoundError: server returned 404.
+        :raises: UnexpectedResponseError: e.g. invalid JSON.
+        :raises: ClientConnectionError: e.g. cannot connect to the server.
+        :raises: DebusineError (via method() call) when debusine server
+          reports an error.
+        """
+        try:
+            yield
+        except exceptions.NotFoundError as exc:
+            self._fail(exc)
+        except exceptions.UnexpectedResponseError as exc:
+            self._fail(exc)
+        except exceptions.ClientForbiddenError as server_error:
+            self._fail(f'Server rejected connection: {server_error}')
+        except exceptions.ClientConnectionError as client_error:
+            self._fail(f'Error connecting to debusine: {client_error}')
+
+    @classmethod
+    def _parse_yaml_data(cls, data_yaml: str | None) -> dict[str, Any]:
+        if data_yaml is not None:
+            if data_yaml.strip() == "":
+                cls._fail("Error: data must be a dictionary. It is empty")
+            try:
+                data = yaml.safe_load(data_yaml)
+            except yaml.YAMLError as err:
+                cls._fail(
+                    f"Error parsing YAML: {err}",
+                    summary="Fix the YAML data",
+                )
+
+            if (data_type := type(data)) != dict:
+                cls._fail(
+                    f"Error: data must be a dictionary. "
+                    f"It is: {data_type.__name__}"
+                )
+        else:
+            data = {}
+
+        assert isinstance(data, dict)
+        return data
+
+    def _fetch_local_file(
+        self, src: Path, dest: Path, artifact_file: FileResponse
+    ) -> None:
+        """Copy src to dest and verify that its hash matches artifact_file."""
+        if not src.exists():
+            self._fail(f"{str(src)!r} does not exist.")
+        hashes = copy_file(src, dest, artifact_file.checksums.keys())
+        if hashes["size"] != artifact_file.size:
+            self._fail(
+                f"{str(src)!r} size mismatch (expected {artifact_file.size} "
+                f"bytes)"
+            )
+
+        for hash_name, expected_value in artifact_file.checksums.items():
+            if hashes[hash_name] != expected_value:
+                self._fail(
+                    f"{str(src)!r} hash mismatch (expected {hash_name} "
+                    f"= {expected_value})"
+                )
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Make the parsed arguments available as ``self.args``."""
+        self.args = args
+        self.debusine = self._build_debusine_object()
+        self._setup_http_logging()
