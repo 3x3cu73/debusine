@@ -13,6 +13,7 @@ import datetime
 import itertools
 import math
 import os
+import select
 import shlex
 import signal
 import subprocess
@@ -1344,11 +1345,17 @@ class RunCommandTaskForTesting(
         wait_popen_timeouts: Iterator[int | float] | None = None,
         wait_popen_sigkill: bool = False,
         pids_directory: Path | None = None,
-        wait_for_sigusr1: bool = True,
         send_signal_to_cmd: signal.Signals | None = None,
     ) -> None:
         """
         Initialize object used in the tests.
+
+        This class can drive a test script that supports a simple test
+        protocol, by setting pids_directory and send_signal_to_cmd. Once the
+        test script is ready for execution, it creates its $PID.pid file. Then
+        on the second iteration of the busy loop (via checks of the aborted
+        property) send_signal_to_cmd will be sent to the test script,
+        instructing it to succeed or fail.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
@@ -1358,11 +1365,8 @@ class RunCommandTaskForTesting(
           will do super()._wait_popen() AND also kill the process group.
         :param pids_directory: the directory where the PID.log files are
           expected to appear.
-        :param wait_for_sigusr1: if True on the first _wait_popen will
-          block until SIGUSR1 is received
-        :param send_signal_to_cmd: if it's a signal (SIGUSR1, SIGUSR2) will
-          run the command normally. When self.aborted is accessed twice it
-          will send the signal to the command
+        :param send_signal_to_cmd: When self.aborted is accessed twice, send
+          this signal to the command.
         """
         super().__init__({})
 
@@ -1372,7 +1376,6 @@ class RunCommandTaskForTesting(
         )
         self._wait_popen_sigkill = wait_popen_sigkill
         self._pids_directory = pids_directory
-        self._wait_for_sigusr1 = wait_for_sigusr1
         self._send_signal_to_cmd = send_signal_to_cmd
 
         self._children_initialized = False
@@ -1398,24 +1401,30 @@ class RunCommandTaskForTesting(
 
         return self.aborted_call_count > self._abort_after_aborted_calls
 
-    def _do_wait_for_sigusr1(self) -> None:
-        """
-        Will wait up to 5 seconds to receive SIGUSR1.
-
-        SIGUSR1 is sent by the signal-logger.sh when the last process
-        is spawned.
-        """
+    def _do_wait_for_pid_file(self, pid: int) -> None:
+        """Will wait up to 5 seconds for the PID file to be written to."""
         if self._children_initialized:
             return
 
-        result = signal.sigtimedwait({signal.SIGUSR1}, 5)
+        assert self._pids_directory
+        # Create the file, so that we can select() it, even if it doesn't exist
+        # yet
+        with (self._pids_directory / f"{pid}.pid").open("a+") as f:
+            f.seek(0)
+            timeout = 5
+            end_time = time.monotonic() + timeout
+            fileno = f.fileno()
+            size = 0
+            while size == 0 and time.monotonic() < end_time:
+                select.select([f], [], [], end_time - time.monotonic())
+                size = os.fstat(fileno).st_size
 
-        if result is None:  # pragma: no cover
-            # No signal received after the timeout. This should never
+        if not size:  # pragma: no cover
+            # No data received after the timeout. This should never
             # happen: signal-logger.sh should have sent on time.
             # (the timeout is to fail faster in case that signal-logger.sh
             # is not working)
-            raise RuntimeError("SIGUSR1 not received")
+            raise RuntimeError("PID file not written to")
 
         self._children_initialized = True
 
@@ -1441,8 +1450,8 @@ class RunCommandTaskForTesting(
 
         self._popen = popen  # Used by wait_cmd_zombie_process()
 
-        if self._wait_for_sigusr1:
-            self._do_wait_for_sigusr1()
+        if self._pids_directory:
+            self._do_wait_for_pid_file(popen.pid)
 
         try:
             return super()._wait_popen(popen, next(self._wait_popen_timeouts))
@@ -1555,41 +1564,21 @@ class RunCommandTaskTests(
         self, task: RunCommandTaskForTesting, options: list[str]
     ) -> int | None:
         """Run signal logger in task with options."""
-        # Block SIGUSR1 signal in case that it is delivered before
-        # _do_wait_for_sigusr1 collects it
-
-        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
         script_path = self.write_signal_logger()
 
-        try:
-            return task.run_cmd(
-                [
-                    str(script_path),
-                    str(self.temp_directory),
-                    str(os.getpid()),
-                    *options,
-                ],
-                self.temp_directory,
-            )
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        return task.run_cmd(
+            [str(script_path), str(self.temp_directory), *options],
+            self.temp_directory,
+        )
 
     def run_success_failure(self, task: RunCommandTaskForTesting) -> int | None:
         """Run success/failure script in task."""
-        # Block SIGUSR1 signal in case that it is delivered before
-        # _do_wait_for_sigusr1 collects it
-
-        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
         script_path = self.write_success_failure()
 
-        try:
-            return task.run_cmd(
-                [str(script_path), str(os.getpid())], self.temp_directory
-            )
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        return task.run_cmd(
+            [str(script_path), str(self.temp_directory)],
+            self.temp_directory,
+        )
 
     @staticmethod
     def pid_exist_not_zombie(pid: int) -> bool:
@@ -1662,7 +1651,9 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_cancelled_killed_with_sigterm(self) -> None:
         """Execute script, kills with SIGTERM. No processes running after."""
-        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=2)
+        self.task = RunCommandTaskForTesting(
+            abort_after_aborted_calls=2, pids_directory=self.temp_directory
+        )
 
         # Create three processes
         result = self.run_signal_logger(self.task, ["3"])
@@ -1675,7 +1666,9 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self) -> None:
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
-        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=1)
+        self.task = RunCommandTaskForTesting(
+            abort_after_aborted_calls=1, pids_directory=self.temp_directory
+        )
 
         result = self.run_signal_logger(self.task, ["2", "TERM"])
 
@@ -1737,6 +1730,7 @@ class RunCommandTaskTests(
         """Execute script. No abort, cmd return code is 0 (success)."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
+            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGHUP,
         )
 
@@ -1757,6 +1751,7 @@ class RunCommandTaskTests(
         """Execute script. No abort, result and log file existence."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
+            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGUSR2,
         )
 
@@ -1790,10 +1785,8 @@ class RunCommandTaskTests(
                 #!/bin/sh
 
                 # Arguments:
-                # $1: PID of the process to send a SIGUSR1 when the
-                # busy-wait state is reached
-
-                pid_to_notify="$1"
+                # $1: output directory for the log files. Must exist
+                output_directory="$1"
 
                 trap "exit 0" HUP
                 trap "exit 1" USR2
@@ -1801,10 +1794,10 @@ class RunCommandTaskTests(
                 echo "{self.stdout_output}"
                 echo "{self.stderr_output}" >&2
 
+                echo Ready > "$output_directory/$$.pid"
+
                 starttime=$(date +%s)
                 timeout=10
-
-                kill -s USR1 $pid_to_notify
 
                 while true
                 do
@@ -1839,10 +1832,8 @@ class RunCommandTaskTests(
 
             # Arguments:
             # $1: output directory for the log files. Must exist
-            # $2: PID of the process to send a SIGUSR1 when all children
-            #     has been created
-            # $3: number of generation of processes to launch
-            # $4: (optional) If "TERM": traps TERM signal (logs it) and do not
+            # $2: number of generation of processes to launch
+            # $3: (optional) If "TERM": traps TERM signal (logs it) and do not
             #                die
 
             log() {
@@ -1850,25 +1841,26 @@ class RunCommandTaskTests(
             }
 
             output_directory="$1"
-            pid_to_notify="$2"
-            to_spawn="$3"
-            term="$4"
+            to_spawn="$2"
+            term="$3"
 
             if [ "$term" = "TERM" ]
             then
                 trap "log SIGTERM" TERM
             fi
 
-            log "Started $$"
-
             if [ "$to_spawn" -gt 1 ]
             then
                 to_spawn=$((to_spawn-1))
                 cmd="$0 $output_directory $pid_to_notify $to_spawn $term"
                 $cmd &
+                while [ ! -s "$output_directory/$!.pid" ]
+                    do
+                    true
+                done
                 log "$$ launched $!"
             else
-                kill -s USR1 $pid_to_notify
+                log "Started $$"
             fi
 
             starttime=$(date +%s)
@@ -1947,7 +1939,7 @@ class RunCommandTaskTests(
             ),
         ]
 
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting()
 
         returncode = self.task.run_cmd(command, self.temp_directory)
 
@@ -1961,7 +1953,7 @@ class RunCommandTaskTests(
 
     def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting()
 
         self.task.run_cmd(["true"], self.temp_directory)
         self.task.run_cmd(["false"], self.temp_directory)
@@ -1986,7 +1978,7 @@ class RunCommandTaskTests(
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
         self.task = RunCommandTaskForTesting(
-            wait_popen_timeouts=itertools.repeat(5), wait_for_sigusr1=False
+            wait_popen_timeouts=itertools.repeat(5)
         )
 
         stdout_filename = "stdout.txt"
