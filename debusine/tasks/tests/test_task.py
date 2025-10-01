@@ -1801,13 +1801,19 @@ class RunCommandTaskTests(
                 echo "{self.stdout_output}"
                 echo "{self.stderr_output}" >&2
 
+                starttime=$(date +%s)
+                timeout=10
+
                 kill -s USR1 $pid_to_notify
 
                 while true
                 do
-                    true
-                    # with a sleep there is a delay until the script
-                    # process the signals
+                    # if we used sleep, that would just increase our delay until
+                    # processing signals
+                    if [ $(date +%s) -gt $((starttime + timeout)) ]
+                    then
+                        exit 2
+                    fi
                 done
                 """
                 )
@@ -1865,9 +1871,16 @@ class RunCommandTaskTests(
                 kill -s USR1 $pid_to_notify
             fi
 
+            starttime=$(date +%s)
+            timeout=10
+
             while true
             do
                 sleep 1
+                if [ $(date +%s) -gt $((starttime + timeout)) ]
+                then
+                    exit 2
+                fi
             done
             """
                 )
