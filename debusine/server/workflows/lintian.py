@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     LintianWorkflowData,
@@ -268,21 +268,24 @@ class LintianWorkflow(
             # Checked by a model validator.
             assert self.data.reference_prefix
 
-            callback = WorkRequest.objects.create_workflow_callback(
-                parent=self.work_request,
-                step="regression-analysis",
-                display_name=f"Regression analysis for {architecture}",
-                visible=False,
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
             )
             try:
                 self.requires_artifact(
-                    callback,
+                    regression_analysis,
                     f"internal@collections/name:"
                     f"{self.data.reference_prefix}lintian-{architecture}",
                 )
             except KeyError:
                 pass
-            callback.add_dependency(wr)
+            regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100

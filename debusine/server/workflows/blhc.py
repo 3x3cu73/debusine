@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
     DebianPackageBuildLog,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
@@ -233,21 +232,24 @@ class BlhcWorkflow(
             # Checked by a model validator.
             assert self.data.reference_prefix
 
-            callback = WorkRequest.objects.create_workflow_callback(
-                parent=self.work_request,
-                step="regression-analysis",
-                display_name=f"Regression analysis for {architecture}",
-                visible=False,
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
             )
             try:
                 self.requires_artifact(
-                    callback,
+                    regression_analysis,
                     f"internal@collections/name:"
                     f"{self.data.reference_prefix}blhc-{architecture}",
                 )
             except KeyError:
                 pass
-            callback.add_dependency(wr)
+            regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
 
     def callback_regression_analysis(self) -> bool:
         """
