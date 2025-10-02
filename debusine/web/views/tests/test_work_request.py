@@ -26,6 +26,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
 from django.core.validators import ProhibitNullCharactersValidator
 from django.template.response import SimpleTemplateResponse
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timesince import timesince
@@ -65,6 +66,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepository,
 )
 from debusine.test.django import AllowAll, TestCase, override_permission
+from debusine.web.icons import Icons
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -165,14 +167,18 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         metadata = self.assertHasElement(tree, f"//div[@id='{div_id}']")
         return json.loads("".join(metadata.div[0].itertext()))
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = WorkRequestDetailView()
         view.object = self.work_request
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
         self.assertEqual(
-            view.get_title(),
+            place.title,
             f"{self.work_request.pk}: {self.work_request.get_label()}",
         )
+        self.assertEqual(place.url, self.work_request.get_absolute_url())
+        self.assertEqual(place.icon, Icons.WORK_REQUEST)
+        self.assertEqual(place.icon_title, self.work_request.task_name)
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""

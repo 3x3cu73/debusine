@@ -11,12 +11,6 @@
     </script>
     {% include "web/_tab_selector.html" %}
 {% endblock %}
-{% block pagetitle %}
-    <h1 class="mb-4" title="{{ work_request.task_name }}">
-        <span class="bi {% icon "work_request" %}" title="Work request"></span>
-        {{ title }}
-    </h1>
-{% endblock %}
 {% block content %}
     {% ui work_request as work_request_ui %}
     <nav>

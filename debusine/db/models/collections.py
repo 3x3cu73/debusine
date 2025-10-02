@@ -53,12 +53,14 @@ from debusine.db.models.permissions import (
 from debusine.db.models.workspaces import Workspace
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.artifacts import Artifact
     from debusine.db.models.auth import User
     from debusine.db.models.work_requests import WorkRequest
     from debusine.server.collections import CollectionManagerInterface
+    from debusine.web.views.ui.collections import CollectionItemUI, CollectionUI
 else:
     TypedModelMeta = object
 
@@ -207,6 +209,12 @@ class Collection(models.Model):
         from debusine.server.collections import CollectionManagerInterface
 
         return CollectionManagerInterface.get_manager_for(self)
+
+    def ui(self, request: "HttpRequest") -> "CollectionUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.collections import CollectionUI
+
+        return CollectionUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the collection."""
@@ -553,6 +561,12 @@ class CollectionItem(models.Model):
     ) -> str:
         """Format item name following item_template."""
         return name_template.format(**expanded_variables)
+
+    def ui(self, request: "HttpRequest") -> "CollectionItemUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.collections import CollectionItemUI
+
+        return CollectionItemUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the item."""

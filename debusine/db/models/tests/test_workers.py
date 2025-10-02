@@ -12,6 +12,7 @@
 import datetime
 from typing import ClassVar
 
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker, WorkerPool
@@ -585,6 +586,13 @@ class WorkerTests(TestCase):
             self.worker.__str__(),
             f"Id: {self.worker.id} Name: {self.worker.name}",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.workers import WorkerUI
+
+        request = RequestFactory().get("/")
+        ui = self.worker.ui(request)
+        self.assertIsInstance(ui, WorkerUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""

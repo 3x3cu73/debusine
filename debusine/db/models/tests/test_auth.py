@@ -21,6 +21,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
+from django.test import RequestFactory
 from django.utils import timezone
 
 import debusine.db.models.auth as auth
@@ -314,6 +315,13 @@ class UserTests(TestCase):
             allowed=self.user,
             denied=self.scenario.user,
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.auth import UserUI
+
+        request = RequestFactory().get("/")
+        ui = self.scenario.user.ui(request)
+        self.assertIsInstance(ui, UserUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
@@ -616,6 +624,13 @@ class GroupTests(TestCase):
             self.other_group.get_absolute_url(),
             "/other/-/groups/other/",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.auth import GroupUI
+
+        request = RequestFactory().get("/")
+        ui = self.group.ui(request)
+        self.assertIsInstance(ui, GroupUI)
 
     def test_defaults(self) -> None:
         """Test default values."""

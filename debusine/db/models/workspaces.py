@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
-    from debusine.web.views.ui.workspace import WorkspaceUI
+    from debusine.web.views.ui.workspaces import WorkspaceUI
 else:
     TypedModelMeta = object
 
@@ -483,7 +483,7 @@ class Workspace(models.Model):
 
     def ui(self, request: "HttpRequest") -> "WorkspaceUI":
         """Return a UI helper for this instance."""
-        from debusine.web.views.ui.workspace import WorkspaceUI
+        from debusine.web.views.ui.workspaces import WorkspaceUI
 
         return WorkspaceUI.get(request, self)
 

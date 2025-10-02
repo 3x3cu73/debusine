@@ -1094,8 +1094,8 @@ class WorkRequestTests(TestCase):
             {"task_data": messages},
         )
 
-    def test_get_ui(self) -> None:
-        from debusine.web.views.ui.work_request import WorkRequestUI
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.work_requests import WorkRequestUI
 
         wr = self.playground.create_worker_task()
         request = RequestFactory().get("/")
@@ -5353,6 +5353,14 @@ class WorkflowTemplateTests(TestCase):
         assert workflow.workflow_template
 
         self.assertEqual(workflow.workflow_template.needs_input_workflows(), 1)
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.work_requests import WorkflowTemplateUI
+
+        template = self.playground.create_workflow_template("test", "noop")
+        request = RequestFactory().get("/")
+        ui = template.ui(request)
+        self.assertIsInstance(ui, WorkflowTemplateUI)
 
     def test_get_absolute_url(self) -> None:
         """Test for get_absolute_url."""

@@ -43,7 +43,8 @@ from debusine.web.views.base import (
     UpdateViewBase,
     WorkspaceView,
 )
-from debusine.web.views.ui.workspace import WorkspaceUI
+from debusine.web.views.places import Place
+from debusine.web.views.ui.workspaces import WorkspaceUI
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
@@ -61,9 +62,9 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         assert context.workspace is not None
         return context.workspace
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Workspace {self.object.name}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return self.object.ui(self.request).place
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
@@ -119,9 +120,9 @@ class WorkspaceUpdateView(
         assert context.workspace is not None
         return context.workspace
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Configure workspace {self.object.name}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return context.require_workspace().ui(self.request).place_update
 
 
 class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
@@ -131,10 +132,6 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
     template_name = "web/task-configuration-inspector.html"
     context_object_name = "workspace"
 
-    def get_title(self) -> str:
-        """Get the page title."""
-        return f"Task configuration inspector for {self.object.name} workspace"
-
     def get_object(
         self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
     ) -> Workspace:
@@ -142,6 +139,12 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
         # Enforced by WorkspaceView.init()
         assert context.workspace is not None
         return context.workspace
+
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return (
+            context.require_workspace().ui(self.request).place_config_inspector
+        )
 
     def get_collections(self) -> list[Collection]:
         """Return all accessible task-configuration collections."""
@@ -272,9 +275,13 @@ class WorkspaceUpdateInheritanceView(
         assert context.workspace is not None
         return context.workspace
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Configure inheritance of workspace {self.object.name}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return (
+            context.require_workspace()
+            .ui(self.request)
+            .place_update_inheritance
+        )
 
     def get_context_data(
         self, *args: Any, **kwargs: Any

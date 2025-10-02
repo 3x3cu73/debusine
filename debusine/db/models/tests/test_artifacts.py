@@ -16,6 +16,7 @@ import django.db.utils
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
@@ -279,6 +280,14 @@ class ArtifactTests(TestCase):
             f"Workspace: {artifact.workspace.id}",
         )
 
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.artifacts import ArtifactUI
+
+        artifact, _ = self.playground.create_artifact()
+        request = RequestFactory().get("/")
+        ui = artifact.ui(request)
+        self.assertIsInstance(ui, ArtifactUI)
+
     @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
@@ -476,6 +485,14 @@ class FileInArtifactTests(TestCase):
             f"Path: {file_in_artifact.path} "
             f"File: {file_in_artifact.file.id}",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.artifacts import FileInArtifactUI
+
+        file_in_artifact = self.create_file_in_artifact()
+        request = RequestFactory().get("/")
+        ui = file_in_artifact.ui(request)
+        self.assertIsInstance(ui, FileInArtifactUI)
 
     def test_get_absolute_url(self) -> None:
         """Test FileInArtifact.get_absolute_url."""

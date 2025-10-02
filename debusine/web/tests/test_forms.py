@@ -62,7 +62,7 @@ from debusine.web.forms import (
     WorkspaceInheritanceForm,
     WorkspaceInheritanceFormSet,
 )
-from debusine.web.views.ui.workspace import WorkspaceUI
+from debusine.web.views.ui.workspaces import WorkspaceUI
 
 
 class BootstrapMixinForm(BootstrapMixin, forms.Form):

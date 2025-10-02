@@ -45,7 +45,10 @@ from debusine.db.models.worker_pools import WorkerPool
 from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.web.views.ui.workers import WorkerUI
 else:
     TypedModelMeta = object
 
@@ -393,6 +396,12 @@ class Worker(models.Model):
     def __str__(self) -> str:
         """Return the id and name of the Worker."""
         return f"Id: {self.id} Name: {self.name}"
+
+    def ui(self, request: "HttpRequest") -> "WorkerUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.workers import WorkerUI
+
+        return WorkerUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this worker."""

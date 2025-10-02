@@ -61,7 +61,10 @@ from debusine.server import notifications
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.web.views.ui.auth import GroupUI, UserUI
 
     # https://github.com/typeddjango/django-stubs/issues/2112
     AbstractUserMeta = TypedModelMeta
@@ -309,6 +312,12 @@ class User(AbstractUser):
         assert user is not None  # enforced by decorator
         return self.pk == user.pk
 
+    def ui(self, request: "HttpRequest") -> "UserUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.auth import UserUI
+
+        return UserUI.get(request, self)
+
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this user."""
         return reverse("user:detail", kwargs={"username": self.username})
@@ -530,6 +539,12 @@ class Group(models.Model):
             self.add_audit_log(GroupAuditLogCreated.create(self))
         else:
             self.add_audit_log(GroupAuditLogUpdated.create_diff(old, self))
+
+    def ui(self, request: "HttpRequest") -> "GroupUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.auth import GroupUI
+
+        return GroupUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this user."""

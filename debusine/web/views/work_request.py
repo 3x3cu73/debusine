@@ -50,6 +50,7 @@ from debusine.web.views.base import (
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
+from debusine.web.views.places import Place
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import ArtifactTable, WorkRequestTable
 from debusine.web.views.view_utils import format_json, format_yaml
@@ -132,9 +133,9 @@ class WorkRequestDetailView(
         items.append(sidebar.create_expire_at(self.object.expire_at))
         return items
 
-    def get_title(self) -> str:
-        """Get the title for the page."""
-        return f"{self.object.id}: {self.object.get_label()}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return self.object.ui(self.request).place
 
     def get_manual_unblock_log(self) -> list[dict[str, Any]]:
         """Get a representation of the manual unblock log."""
