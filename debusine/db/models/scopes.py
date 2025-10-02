@@ -29,10 +29,12 @@ from debusine.db.models.permissions import (
 )
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
     from debusine.server.file_backend.interface import FileBackendInterface
+    from debusine.web.views.ui.scope import ScopeUI
 else:
     TypedModelMeta = object
 
@@ -179,6 +181,12 @@ class Scope(models.Model):
     def __str__(self) -> str:
         """Return basic information of Scope."""
         return self.name
+
+    def ui(self, request: "HttpRequest") -> "ScopeUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.scope import ScopeUI
+
+        return ScopeUI.get(request, self)
 
     @permission_check(
         "{user} cannot display scope {resource}",

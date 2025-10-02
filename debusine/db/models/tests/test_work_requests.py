@@ -26,7 +26,7 @@ from django.core.exceptions import (
     ValidationError,
 )
 from django.db import IntegrityError, transaction
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 from django.utils import timezone
 
 try:
@@ -1091,6 +1091,14 @@ class WorkRequestTests(TestCase):
             raised.exception.message_dict,
             {"task_data": messages},
         )
+
+    def test_get_ui(self) -> None:
+        from debusine.web.views.ui.work_request import WorkRequestUI
+
+        wr = self.playground.create_worker_task()
+        request = RequestFactory().get("/")
+        ui = wr.ui(request)
+        self.assertIsInstance(ui, WorkRequestUI)
 
     def test_get_absolute_url(self) -> None:
         wr = self.playground.create_worker_task()

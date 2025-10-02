@@ -102,6 +102,7 @@ from debusine.tasks.models import (
 )
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
@@ -110,6 +111,7 @@ if TYPE_CHECKING:
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,
     )
+    from debusine.web.views.ui.work_request import WorkRequestUI
 else:
     TypedModelMeta = object
 
@@ -1336,6 +1338,12 @@ class WorkRequest(models.Model):
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
         return str(self.id)
+
+    def ui(self, request: "HttpRequest") -> "WorkRequestUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.work_request import WorkRequestUI
+
+        return WorkRequestUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this work request."""

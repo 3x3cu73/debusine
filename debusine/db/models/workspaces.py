@@ -66,9 +66,11 @@ from debusine.db.models.scopes import Scope, ScopeRoles
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
+    from debusine.web.views.ui.workspace import WorkspaceUI
 else:
     TypedModelMeta = object
 
@@ -478,6 +480,12 @@ class Workspace(models.Model):
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    def ui(self, request: "HttpRequest") -> "WorkspaceUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.workspace import WorkspaceUI
+
+        return WorkspaceUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this workspace."""

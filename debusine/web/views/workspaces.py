@@ -241,7 +241,7 @@ class WorkspaceUpdateInheritanceView(
     @cached_property
     def helper(self) -> WorkspaceUI:
         """Return the UI helper for the current workspace."""
-        return WorkspaceUI.get(self.request, self.object)
+        return self.object.ui(self.request)
 
     def get_form_class(self) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
         """Build the form class to use."""
