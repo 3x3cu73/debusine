@@ -70,7 +70,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(h1, "Welcome to Debusine!")
 
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Homepage")
+        self.assertTextContentEqual(title, "Debusine - Welcome to Debusine!")
 
         self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
@@ -221,7 +221,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         with self.custom_template("web/homepage.html") as template:
             template.write_text(
                 "{% extends 'web/homepage.html' %}"
-                "{% block introduction %}"
+                "{% block pagetitle %}"
                 "<h1>Welcome to a custom Debusine</h1>"
                 "{% endblock %}"
             )

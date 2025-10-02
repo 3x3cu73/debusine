@@ -506,11 +506,11 @@ class UserTokenCreateViewTests(ViewTestMixin, TestCase):
                 kwargs={"username": self.user.username},
             )
         )
-
-        self.assertContains(
-            response, "<title>Debusine - Create token</title>", html=True
-        )
-        self.assertContains(response, "<h1>Create token</h1>", html=True)
+        tree = self.assertResponseHTML(response)
+        title = self.assertHasElement(tree, "//title")
+        self.assertTextContentEqual(title, "Debusine - Create token")
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, "Create token")
         self.assertContains(
             response,
             '<input class="btn btn-primary btn-sm" '
@@ -629,11 +629,12 @@ class UserTokenUpdateViewTests(TestCase):
                 },
             )
         )
+        tree = self.assertResponseHTML(response)
+        title = self.assertHasElement(tree, "//title")
+        self.assertTextContentEqual(title, "Debusine - Edit token")
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, "Edit token")
 
-        self.assertContains(
-            response, "<title>Debusine - Edit token</title>", html=True
-        )
-        self.assertContains(response, "<h1>Edit token</h1>", html=True)
         self.assertContains(
             response,
             '<input class="btn btn-primary btn-sm" type="submit" value="Edit">',

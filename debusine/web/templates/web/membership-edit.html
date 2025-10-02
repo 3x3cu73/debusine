@@ -1,6 +1,5 @@
 {% extends base_template %}
 {% block content %}
-    <h1>{{ title }}</h1>
     <p id="intro">
         {% if object.user == user %}
             Update <b>your</b> role in group <b>{{ object.group }}</b>.

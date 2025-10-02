@@ -44,8 +44,10 @@ Create a ``/var/lib/debusine/server/templates/web/homepage.html`` template that
 For example, to change the introduction::
 
     {% extends "web/homepage.html" %}
+    {% block pagetitle %}
+        <h1 class="mb-4">Welcome to a custom instance Debusine!</h1>
+    {% endblock %}
     {% block introduction %}
-        <h1 class="mb-3">Welcome to a custom instance Debusine!</h1>
         <div class="row">
             <div class="col-10 col-xxl-8">
                 <p>

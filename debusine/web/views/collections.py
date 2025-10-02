@@ -122,6 +122,10 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
     template_name = "web/collection-detail.html"
     context_object_name = "collection"
 
+    def get_title(self) -> str:
+        """Return page title."""
+        return f"{self.object.name}@{self.object.category} collection"
+
     def get_object(
         self, queryset: QuerySet[Collection] | None = None  # noqa: U100
     ) -> Collection:
@@ -187,6 +191,13 @@ class CollectionSearchView(
     form_class = CollectionSearchForm
     table_class = CollectionItemTable
     paginate_by = 50
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return (
+            f"Search {self.collection.name}@{self.collection.category}"
+            " collection"
+        )
 
     def get_queryset(self) -> QuerySet[CollectionItem]:
         """Filter items based on the search form."""

@@ -6,11 +6,13 @@
     {{ block.super }}
     {% include "web/_tab_selector.html" %}
 {% endblock %}
-{% block content %}
+{% block pagetitle %}
     <h1 class="mb-4" title="{{ artifact.category }}">
         <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
         {{ title }}
     </h1>
+{% endblock %}
+{% block content %}
     <nav>
         <div class="nav nav-tabs mb-3" id="nav-tab" role="tablist">
             {% if specialized_tab %}

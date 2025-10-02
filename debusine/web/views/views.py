@@ -56,7 +56,7 @@ class HomepageView(BaseUIView, TemplateView):
 
     base_template = "web/_base_unscoped.html"
     template_name = "web/homepage.html"
-    title = "Homepage"
+    title = "Welcome to Debusine!"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
