@@ -16,7 +16,7 @@ from debusine.db.models import Workspace
 from debusine.web.views.ui.base import UI
 
 
-class WorkspaceUIHelper(UI[Workspace]):
+class WorkspaceUI(UI[Workspace]):
     """UI helpers for Workspace instances."""
 
     @cached_property

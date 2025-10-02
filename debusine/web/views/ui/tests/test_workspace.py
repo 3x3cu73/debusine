@@ -14,19 +14,19 @@ from django.test import RequestFactory
 from debusine.db.models import Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
-from debusine.web.views.ui.workspace import WorkspaceUIHelper
+from debusine.web.views.ui.workspace import WorkspaceUI
 
 
-class WorkspaceUIHelperTests(TestCase):
-    """Test the :py:class:`WorkspaceUIHelper` class."""
+class WorkspaceUITests(TestCase):
+    """Test the :py:class:`WorkspaceUI` class."""
 
     scenario = scenarios.DefaultContext(set_current=True)
 
-    def get_helper(self, workspace: Workspace) -> WorkspaceUIHelper:
+    def get_helper(self, workspace: Workspace) -> WorkspaceUI:
         """Instantiate a UI helper for a workspace."""
         factory = RequestFactory()
         request = factory.get("/")
-        return WorkspaceUIHelper(request, workspace)
+        return WorkspaceUI(request, workspace)
 
     def test_candidate_parents_empty(self) -> None:
         helper = self.get_helper(self.scenario.workspace)
