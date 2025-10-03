@@ -385,16 +385,14 @@ class TableOrderings(Generic[M]):
     def add(self, what: str, ordering: Ordering) -> list[TableOrdering[M]]:
         """Add an ordering definition."""
         added: list[TableOrdering[M]] = []
-        query = self.table.request.GET.copy()
         for idx, (how, sort) in enumerate(ordering.options.items()):
-            query[self.field_name] = f"{what}.{how}"
             table_ordering = TableOrdering(
                 orderings=self,
                 sort=sort,
                 what=what,
                 how=how,
                 label_what=ordering.label or pretty_name(what),
-                query_string=query.urlencode(),
+                query_string=self.table.make_link(order=f"{what}.{how}"),
             )
             added.append(table_ordering)
 

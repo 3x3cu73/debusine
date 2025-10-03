@@ -292,3 +292,15 @@ class Table(Generic[M]):
             return self.orderings.order_queryset(queryset)
         else:
             return queryset
+
+    def make_link(self, **kwargs: Any) -> str:
+        """
+        Make a link to the page, with query string elements changed.
+
+        :param kwargs: key/value pairs to change in the URL. Keys are
+          automatically prepended with table_prefix
+        """
+        query = self.request.GET.copy()
+        for key, value in kwargs.items():
+            query[self.prefix + key] = value
+        return query.urlencode()
