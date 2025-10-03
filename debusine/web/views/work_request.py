@@ -10,6 +10,7 @@
 """debusine WorkRequest view."""
 import abc
 import functools
+import itertools
 from datetime import timedelta
 from typing import Any, cast
 
@@ -26,6 +27,7 @@ from rest_framework import status
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
+from debusine.db.models.artifacts import ArtifactQuerySet
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -49,7 +51,7 @@ from debusine.web.views.base import (
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.table import TableMixin
-from debusine.web.views.tables import WorkRequestTable
+from debusine.web.views.tables import ArtifactTable, WorkRequestTable
 from debusine.web.views.view_utils import format_json, format_yaml
 
 
@@ -203,31 +205,46 @@ class WorkRequestDetailView(
             task = self.object.get_task()
         except (TaskConfigError, InternalTaskError):
             task = None
-        input_artifacts: list[Artifact] = []
+
+        input_artifacts: ArtifactQuerySet[Any] = Artifact.objects.none()
         if task and (input_artifact_ids := task.get_input_artifacts_ids()):
-            input_artifacts.extend(
-                Artifact.objects.filter(pk__in=input_artifact_ids)
-                .order_by("id")
-                .annotate_complete()
-            )
+            input_artifacts = Artifact.objects.filter(
+                pk__in=input_artifact_ids
+            ).annotate_complete()
 
-        context["input_artifacts"] = input_artifacts
-
-        built_artifacts = list(
-            Artifact.objects.filter(created_by_work_request=self.object)
-            .annotate_complete()
-            .order_by("category", "id")
+        input_artifacts_table = ArtifactTable(
+            self.request,
+            input_artifacts,
+            prefix="input_artifacts",
         )
+        input_artifacts_table_paginator = input_artifacts_table.get_paginator(
+            per_page=20
+        )
+        context["input_artifacts_table"] = input_artifacts_table_paginator
+
+        built_artifacts_table = ArtifactTable(
+            self.request,
+            Artifact.objects.filter(
+                created_by_work_request=self.object
+            ).annotate_complete(),
+            prefix="built_artifacts",
+        )
+        built_artifacts_table_paginator = built_artifacts_table.get_paginator(
+            per_page=20
+        )
+        context["built_artifacts_table"] = built_artifacts_table_paginator
 
         # Generate UI shortcuts for artifacts
-        for artifact in input_artifacts + built_artifacts:
+        for artifact in itertools.chain(
+            input_artifacts_table_paginator.page_obj.object_list,
+            built_artifacts_table_paginator.page_obj.object_list,
+        ):
             self.add_object_ui_shortcuts(
                 artifact,
                 ui_shortcuts.create_artifact_view(artifact),
                 ui_shortcuts.create_artifact_download(artifact),
             )
 
-        context["built_artifacts"] = built_artifacts
         context["task_data"] = format_yaml(self.object.task_data)
 
         if (dynamic_task_data := self.object.dynamic_task_data) is not None:
