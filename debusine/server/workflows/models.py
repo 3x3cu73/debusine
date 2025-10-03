@@ -388,6 +388,14 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
         return values
 
 
+class QAFailOn(StrEnum):
+    """Conditions to trigger a failure of the whole QA workflow."""
+
+    FAILURE = "failure"
+    REGRESSION = "regression"
+    NEVER = "never"
+
+
 class QAWorkflowData(RegressionTrackingWorkflowData):
     """`qa` workflow data."""
 
@@ -422,6 +430,10 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
 
     enable_debdiff: bool = False
     enable_blhc: bool = False
+
+    # This fake default is just to avoid too much mypy fallout.  The real
+    # default is set by `default_fail_on` below.
+    fail_on: QAFailOn = QAFailOn.FAILURE
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -461,6 +473,20 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
         ):
             raise ValueError(
                 '"package_build_logs" is required if "enable_blhc" is set'
+            )
+        return values
+
+    # TODO: Once we require pydantic v2, this dynamic default can be handled
+    # using default_factory instead of a validator.
+    @pydantic.root_validator(pre=True, allow_reuse=True)
+    @classmethod
+    def default_fail_on(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Set default for ``fail_on``."""
+        if "fail_on" not in values:
+            values["fail_on"] = (
+                QAFailOn.REGRESSION
+                if values.get("enable_regression_tracking")
+                else QAFailOn.FAILURE
             )
         return values
 

@@ -11,6 +11,8 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
+from django.utils import timezone
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -117,6 +119,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                         architectures=list(architectures or ["all"]),
                     ),
                 )
+                sbuild.mark_pending()
+                sbuild.mark_running()
 
                 if architectures is not None:
                     for arch in architectures:
@@ -155,6 +159,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                                 "source_package_version": "1.0-1",
                             },
                         )
+
+                sbuild.unblock_workflow_children()
 
                 data = {
                     "source_artifact": source_artifact_id,
@@ -349,7 +355,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             autopkgtest.workflow_data_json,
-            {"display_name": "autopkgtest", "step": "autopkgtest"},
+            {
+                "allow_failure": False,
+                "display_name": "autopkgtest",
+                "step": "autopkgtest",
+            },
         )
         self.assertQuerySetEqual(autopkgtest.dependencies.all(), [])
 
@@ -406,7 +416,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             lintian.workflow_data_json,
-            {"display_name": "lintian", "step": "lintian"},
+            {
+                "allow_failure": False,
+                "display_name": "lintian",
+                "step": "lintian",
+            },
         )
         self.assertQuerySetEqual(lintian.dependencies.all(), [])
         # LintianWorkflow.populate() was called and created its tasks
@@ -462,7 +476,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
         self.assertEqual(
             piuparts.workflow_data_json,
-            {"display_name": "piuparts", "step": "piuparts"},
+            {
+                "allow_failure": False,
+                "display_name": "piuparts",
+                "step": "piuparts",
+            },
         )
         self.assertQuerySetEqual(piuparts.dependencies.all(), [])
 
@@ -648,6 +666,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             rdep_autopkgtest.workflow_data_json,
             {
+                "allow_failure": False,
                 "display_name": "autopkgtests of reverse-dependencies",
                 "step": "reverse-dependencies-autopkgtest",
             },
@@ -788,7 +807,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             autopkgtest.workflow_data_json,
-            {"display_name": "autopkgtest", "step": "autopkgtest"},
+            {
+                "allow_failure": False,
+                "display_name": "autopkgtest",
+                "step": "autopkgtest",
+            },
         )
         self.assertQuerySetEqual(autopkgtest.dependencies.all(), [])
 
@@ -841,6 +864,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             rdep_autopkgtest.workflow_data_json,
             {
+                "allow_failure": False,
                 "display_name": "autopkgtests of reverse-dependencies",
                 "step": "reverse-dependencies-autopkgtest",
             },
@@ -900,7 +924,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             lintian.workflow_data_json,
-            {"display_name": "lintian", "step": "lintian"},
+            {
+                "allow_failure": False,
+                "display_name": "lintian",
+                "step": "lintian",
+            },
         )
         self.assertQuerySetEqual(lintian.dependencies.all(), [])
 
@@ -951,7 +979,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
         self.assertEqual(
             piuparts.workflow_data_json,
-            {"display_name": "piuparts", "step": "piuparts"},
+            {
+                "allow_failure": False,
+                "display_name": "piuparts",
+                "step": "piuparts",
+            },
         )
         self.assertQuerySetEqual(piuparts.dependencies.all(), [])
 
@@ -981,7 +1013,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             blhc.workflow_data_json,
-            {"display_name": "build log hardening check", "step": "blhc"},
+            {
+                "allow_failure": False,
+                "display_name": "build log hardening check",
+                "step": "blhc",
+            },
         )
         self.assertQuerySetEqual(blhc.dependencies.all(), [])
 
@@ -1098,7 +1134,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             autopkgtest.workflow_data_json,
-            {"display_name": "autopkgtest", "step": "autopkgtest"},
+            {
+                "allow_failure": True,
+                "display_name": "autopkgtest",
+                "step": "autopkgtest",
+            },
         )
         self.assertQuerySetEqual(autopkgtest.dependencies.all(), [])
         self.assertTrue(autopkgtest.children.exists())
@@ -1120,6 +1160,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             rdep_autopkgtest.workflow_data_json,
             {
+                "allow_failure": True,
                 "display_name": "autopkgtests of reverse-dependencies",
                 "step": "reverse-dependencies-autopkgtest",
             },
@@ -1151,7 +1192,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             lintian.workflow_data_json,
-            {"display_name": "lintian", "step": "lintian"},
+            {
+                "allow_failure": True,
+                "display_name": "lintian",
+                "step": "lintian",
+            },
         )
         self.assertQuerySetEqual(lintian.dependencies.all(), [])
         self.assertTrue(lintian.children.exists())
@@ -1171,7 +1216,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             piuparts.workflow_data_json,
-            {"display_name": "piuparts", "step": "piuparts"},
+            {
+                "allow_failure": True,
+                "display_name": "piuparts",
+                "step": "piuparts",
+            },
         )
         self.assertQuerySetEqual(piuparts.dependencies.all(), [])
         self.assertTrue(piuparts.children.exists())
@@ -1191,10 +1240,38 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.assertEqual(
             blhc.workflow_data_json,
-            {"display_name": "build log hardening check", "step": "blhc"},
+            {
+                "allow_failure": True,
+                "display_name": "build log hardening check",
+                "step": "blhc",
+            },
         )
         self.assertQuerySetEqual(blhc.dependencies.all(), [])
         self.assertTrue(blhc.children.exists())
+
+        regression_analysis = workflow.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+        )
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.BLOCKED
+        )
+        regression_analysis_callbacks = [
+            wr.children.get(workflow_data_json__step="regression-analysis")
+            for wr in (
+                autopkgtest,
+                sub_autopkgtest,
+                lintian,
+                piuparts,
+                blhc,
+            )
+        ]
+        self.assertQuerySetEqual(
+            regression_analysis.dependencies.all(),
+            regression_analysis_callbacks,
+            ordered=False,
+        )
 
     @preserve_task_registry()
     def test_populate_architectures_allowed(self) -> None:
@@ -1412,7 +1489,6 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         sbuild_worker_amd64 = sbuild_workflow.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKER
         )
-        self.assertTrue(sbuild_worker_amd64.mark_pending())
 
         debdiff_workflow = workflow.children.get(
             task_name="debdiff", task_type=TaskTypes.WORKFLOW
@@ -1531,3 +1607,158 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 },
             },
         )
+
+    def _prepare_test_callback_regression_analysis(self) -> WorkRequest:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        sid_qa_results = self.playground.create_collection(
+            name="sid", category=CollectionCategory.QA_RESULTS
+        )
+
+        reference_autopkgtest_task = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+        )
+        sid_qa_results.manager.add_artifact(
+            self.playground.create_artifact(
+                category=ArtifactCategory.AUTOPKGTEST,
+                data={
+                    "results": {"upstream": {"status": "PASS"}},
+                    "architecture": "amd64",
+                },
+                workspace=reference_autopkgtest_task.workspace,
+                work_request=reference_autopkgtest_task,
+            )[0],
+            user=self.playground.get_default_user(),
+            variables={
+                "package": "hello",
+                "version": "1.0-1",
+                "architecture": "amd64",
+                "timestamp": int(timezone.now().timestamp()),
+                "work_request_id": reference_autopkgtest_task.id,
+            },
+        )
+        reference_autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
+
+        return self.orchestrate(
+            extra_data={
+                "reference_prefix": "reference-qa-result|",
+                "source_artifact": source_artifact.id,
+                # This would normally be the corresponding binary artifacts
+                # in qa_suite, but that doesn't really matter for testing
+                # purposes.
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "architectures": ["amd64"],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "enable_regression_tracking": True,
+                # Simplify this test by only enabling autopkgtests.
+                "enable_autopkgtest": True,
+                "enable_lintian": False,
+                "enable_piuparts": False,
+                "enable_blhc": False,
+            },
+            architectures=["amd64"],
+            sbuild_workflow_source_artifact=source_artifact,
+        )
+
+    @preserve_task_registry()
+    def test_callback_regression_analysis_success(self) -> None:
+        """The collation callback succeeds if there were no regressions."""
+        workflow = self._prepare_test_callback_regression_analysis()
+        assert workflow.parent is not None
+
+        self.assertTrue(
+            workflow.parent.children.get(
+                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+            )
+            .children.get(task_type=TaskTypes.WORKER, task_name="sbuild")
+            .mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        autopkgtest = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        autopkgtest_task = autopkgtest.children.get(
+            task_type=TaskTypes.WORKER, task_name="autopkgtest"
+        )
+        self.playground.create_artifact(
+            category=ArtifactCategory.AUTOPKGTEST,
+            data={
+                "results": {"upstream": {"status": "PASS"}},
+                "architecture": "amd64",
+            },
+            workspace=autopkgtest_task.workspace,
+            work_request=autopkgtest_task,
+        )
+        autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.schedule_and_run_workflow_callback(autopkgtest)
+        self.schedule_and_run_workflow_callback(workflow)
+
+        regression_analysis = workflow.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+        )
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(
+            regression_analysis.result, WorkRequest.Results.SUCCESS
+        )
+        autopkgtest.refresh_from_db()
+        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(autopkgtest.result, WorkRequest.Results.SUCCESS)
+
+    @preserve_task_registry()
+    def test_callback_regression_analysis_failure(self) -> None:
+        """The collation callback fails if there were regressions."""
+        workflow = self._prepare_test_callback_regression_analysis()
+        assert workflow.parent is not None
+
+        self.assertTrue(
+            workflow.parent.children.get(
+                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+            )
+            .children.get(task_type=TaskTypes.WORKER, task_name="sbuild")
+            .mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        autopkgtest = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        autopkgtest_task = autopkgtest.children.get(
+            task_type=TaskTypes.WORKER, task_name="autopkgtest"
+        )
+        self.playground.create_artifact(
+            category=ArtifactCategory.AUTOPKGTEST,
+            data={
+                "results": {"upstream": {"status": "FAIL"}},
+                "architecture": "amd64",
+            },
+            workspace=autopkgtest_task.workspace,
+            work_request=autopkgtest_task,
+        )
+        autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.schedule_and_run_workflow_callback(autopkgtest)
+        self.schedule_and_run_workflow_callback(workflow)
+
+        regression_analysis = workflow.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+        )
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(
+            regression_analysis.result, WorkRequest.Results.FAILURE
+        )
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(workflow.result, WorkRequest.Results.FAILURE)

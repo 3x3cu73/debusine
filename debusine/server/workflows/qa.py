@@ -9,6 +9,10 @@
 
 """qa workflow."""
 
+from django.db.models import Q, QuerySet
+
+from debusine.artifacts.models import TaskTypes
+from debusine.db.models import WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -16,6 +20,7 @@ from debusine.server.workflows.models import (
     DebDiffWorkflowData,
     LintianWorkflowData,
     PiupartsWorkflowData,
+    QAFailOn,
     QAWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
     WorkRequestWorkflowData,
@@ -29,6 +34,7 @@ from debusine.tasks.models import (
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
+    RegressionAnalysisStatus,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -81,6 +87,11 @@ class QAWorkflow(
             )
         )
 
+        allow_failure = self.data.fail_on in {
+            QAFailOn.NEVER,
+            QAFailOn.REGRESSION,
+        }
+
         if self.data.enable_autopkgtest:
             self._populate_autopkgtest(
                 prefix=self.data.prefix,
@@ -96,6 +107,7 @@ class QAWorkflow(
                 backend=self.data.autopkgtest_backend,
                 architectures=effective_architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                allow_failure=allow_failure,
             )
 
         if self.data.enable_reverse_dependencies_autopkgtest:
@@ -116,6 +128,7 @@ class QAWorkflow(
                 backend=self.data.autopkgtest_backend,
                 architectures=effective_architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                allow_failure=allow_failure,
             )
 
         if self.data.enable_lintian:
@@ -134,6 +147,7 @@ class QAWorkflow(
                 architectures=effective_architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 fail_on_severity=self.data.lintian_fail_on_severity,
+                allow_failure=allow_failure,
             )
 
         if self.data.enable_piuparts:
@@ -152,6 +166,7 @@ class QAWorkflow(
                 backend=self.data.piuparts_backend,
                 environment=self.data.piuparts_environment,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                allow_failure=allow_failure,
             )
 
         if self.data.enable_debdiff:
@@ -164,6 +179,7 @@ class QAWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 original=self.data.qa_suite,
+                allow_failure=allow_failure,
             )
 
         if self.data.enable_blhc:
@@ -182,7 +198,11 @@ class QAWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                allow_failure=allow_failure,
             )
+
+        if self.data.fail_on == QAFailOn.REGRESSION:
+            self._populate_regression_analysis_callback()
 
     def _populate_autopkgtest(
         self,
@@ -200,6 +220,7 @@ class QAWorkflow(
         backend: BackendType,
         architectures: list[str],
         arch_all_host_architecture: str,
+        allow_failure: bool,
     ) -> None:
         """Create work request for autopkgtest workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -223,6 +244,7 @@ class QAWorkflow(
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",
                 step="autopkgtest",
+                allow_failure=allow_failure,
             ),
         )
         # The autopkgtest workflow's children will have dependencies on the
@@ -247,6 +269,7 @@ class QAWorkflow(
         backend: BackendType,
         architectures: list[str],
         arch_all_host_architecture: str,
+        allow_failure: bool,
     ) -> None:
         """Create work request for reverse_dependencies_autopkgtest workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -270,6 +293,7 @@ class QAWorkflow(
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtests of reverse-dependencies",
                 step="reverse-dependencies-autopkgtest",
+                allow_failure=allow_failure,
             ),
         )
         # The reverse_dependencies_autopkgtest workflow's descendants will have
@@ -295,6 +319,7 @@ class QAWorkflow(
         architectures: list[str],
         arch_all_host_architecture: str,
         fail_on_severity: LintianFailOnSeverity,
+        allow_failure: bool,
     ) -> None:
         """Create work request for lintian workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -318,6 +343,7 @@ class QAWorkflow(
             workflow_data=WorkRequestWorkflowData(
                 display_name="lintian",
                 step="lintian",
+                allow_failure=allow_failure,
             ),
         )
         # The lintian workflow's descendants will have dependencies on the work
@@ -343,6 +369,7 @@ class QAWorkflow(
         backend: BackendType,
         environment: LookupSingle | None,
         arch_all_host_architecture: str,
+        allow_failure: bool,
     ) -> None:
         data = PiupartsWorkflowData(
             prefix=prefix,
@@ -368,6 +395,7 @@ class QAWorkflow(
             workflow_data=WorkRequestWorkflowData(
                 display_name="piuparts",
                 step="piuparts",
+                allow_failure=allow_failure,
             ),
         )
         # The piuparts workflow's descendants will have dependencies on the
@@ -383,6 +411,7 @@ class QAWorkflow(
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         original: LookupSingle,
+        allow_failure: bool,
     ) -> None:
         data = DebDiffWorkflowData(
             original=original,
@@ -398,6 +427,7 @@ class QAWorkflow(
             workflow_data=WorkRequestWorkflowData(
                 display_name="DebDiff",
                 step="debdiff",
+                allow_failure=allow_failure,
             ),
         )
 
@@ -422,6 +452,7 @@ class QAWorkflow(
         vendor: str,
         codename: str,
         arch_all_host_architecture: str,
+        allow_failure: bool,
     ) -> None:
         wr = self.work_request_ensure_child_workflow(
             task_name="blhc",
@@ -439,7 +470,68 @@ class QAWorkflow(
                 arch_all_host_architecture=arch_all_host_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
-                display_name="build log hardening check", step="blhc"
+                display_name="build log hardening check",
+                step="blhc",
+                allow_failure=allow_failure,
             ),
         )
         self.orchestrate_child(wr)
+
+    def _find_regression_analysis_sources(self) -> QuerySet[WorkRequest]:
+        """Find descendants that contribute regression analysis results."""
+        return WorkRequest.objects.filter(
+            Q(task_type=TaskTypes.WORKFLOW)
+            & (
+                # Most of the relevant tasks are children of this work
+                # request.
+                Q(parent=self.work_request)
+                # Reverse-dependency autopkgtests are grandchildren of this
+                # work request.
+                | Q(parent__parent=self.work_request)
+            )
+        )
+
+    def _populate_regression_analysis_callback(self) -> None:
+        """Create a final callback to collate regression analysis results."""
+        wr = self.work_request_ensure_child_internal(
+            task_name="workflow",
+            workflow_data=WorkRequestWorkflowData(
+                allow_failure=False,
+                display_name="Regression analysis",
+                step="regression-analysis",
+                visible=True,
+            ),
+        )
+        for callback in WorkRequest.objects.filter(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+            parent__in=self._find_regression_analysis_sources(),
+        ):
+            # Each individual regression analysis callback is a descendant
+            # of this work request, and therefore must be in the same
+            # workflow as the final callback.
+            wr.add_dependency(callback, skip_same_workflow_check=True)
+
+    def callback_regression_analysis(self) -> bool:
+        """Collate regression analysis results."""
+        # TODO: Ideally we'd do this entirely in SQL to avoid pulling so
+        # much data back into Python, but the structure makes that
+        # difficult: querying
+        # output_data_json__regression_analysis__*__status is awkward.  This
+        # at least only requires a single query.
+        for (
+            analysis_by_architecture
+        ) in self._find_regression_analysis_sources().values_list(
+            "output_data_json__regression_analysis", flat=True
+        ):
+            if any(
+                analysis["status"]
+                in {
+                    RegressionAnalysisStatus.ERROR,
+                    RegressionAnalysisStatus.REGRESSION,
+                }
+                for analysis in analysis_by_architecture.values()
+            ):
+                return False
+        return True

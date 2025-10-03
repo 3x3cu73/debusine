@@ -2691,9 +2691,24 @@ class WorkRequest(models.Model):
         self.process_event_reactions("on_unblock")
         return True
 
-    def add_dependency(self, dependency: "WorkRequest") -> None:
-        """Make this work request depend on another one."""
-        if self.is_part_of_workflow:
+    def add_dependency(
+        self,
+        dependency: "WorkRequest",
+        *,
+        skip_same_workflow_check: bool = False,
+    ) -> None:
+        """
+        Make this work request depend on another one.
+
+        :param dependency: the work request to add as a new dependency; if
+          this work request is part of a workflow, then the new dependency
+          must be part of the same workflow.
+        :param skip_same_workflow_check: when adding a large number of
+          dependencies, checking that they are all part of the same workflow
+          may be slow; if this is True, the caller promises that it has
+          already ensured that.
+        """
+        if not skip_same_workflow_check and self.is_part_of_workflow:
             # Work requests in a workflow may only depend on other work
             # requests in the same workflow.
             my_root = self.get_workflow_root()
