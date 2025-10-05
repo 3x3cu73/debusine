@@ -151,6 +151,7 @@
                 </noscript>
             {% endif %}
             {% block main-layout %}
+                {% block pagetitle %}<h1 class="mb-4">{{ title }}</h1>{% endblock %}
                 {% block content %}{% endblock %}
             {% endblock %}
         </div>
