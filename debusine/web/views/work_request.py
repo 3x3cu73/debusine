@@ -216,6 +216,7 @@ class WorkRequestDetailView(
             self.request,
             input_artifacts,
             prefix="input_artifacts",
+            fragment="work_request",
         )
         input_artifacts_table_paginator = input_artifacts_table.get_paginator(
             per_page=20
@@ -228,6 +229,7 @@ class WorkRequestDetailView(
                 created_by_work_request=self.object
             ).annotate_complete(),
             prefix="built_artifacts",
+            fragment="output",
         )
         built_artifacts_table_paginator = built_artifacts_table.get_paginator(
             per_page=20

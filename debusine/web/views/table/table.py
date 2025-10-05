@@ -148,6 +148,7 @@ class Table(Generic[M]):
         prefix: str = "",
         default_order: str | None = None,
         preview: bool = False,
+        fragment: str | None = None,
     ) -> None:
         """
         Build the table definition.
@@ -164,6 +165,7 @@ class Table(Generic[M]):
         :param preview: if True, activate preview mode: filtering and ordering
                         are disabled, only the first page is shown, and the
                         page navigation is replaced by a small summary
+        :param fragment: if set, append ``#fragment`` to generated URLs
         """
         #: Current request
         self.request = request
@@ -189,6 +191,9 @@ class Table(Generic[M]):
         # footer in preview mode. Example use case: link to the view with the
         # full table
         self.is_preview = preview
+
+        #: Optional fragment to append to generated URLs
+        self.fragment = fragment
 
         # Override definition default with user-provided column name
         if default_order is not None:
@@ -303,4 +308,7 @@ class Table(Generic[M]):
         query = self.request.GET.copy()
         for key, value in kwargs.items():
             query[self.prefix + key] = value
-        return query.urlencode()
+        res = query.urlencode()
+        if self.fragment is not None:
+            res += f"#{self.fragment}"
+        return res
