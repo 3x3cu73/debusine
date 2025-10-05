@@ -369,9 +369,11 @@ class TableOrderings(Generic[M]):
         # Resolve the default ordering
         default_ordering = self._find(self.table.default_order)
         if default_ordering is None:
+            options = ", ".join(str(to) for to in self.options)
             raise ImproperlyConfigured(
                 f"default_order {self.table.default_order!r}"
                 " does not match available ordering options"
+                f" ({options})"
             )
 
         # Resolve the requested ordering and pick the current one
