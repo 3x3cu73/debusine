@@ -10,6 +10,7 @@
 """Unit tests for the base Task classes."""
 import abc
 import datetime
+import errno
 import itertools
 import math
 import os
@@ -1352,10 +1353,10 @@ class RunCommandTaskForTesting(
 
         This class can drive a test script that supports a simple test
         protocol, by setting pids_directory and send_signal_to_cmd. Once the
-        test script is ready for execution, it creates its $PID.pid file. Then
-        on the second iteration of the busy loop (via checks of the aborted
-        property) send_signal_to_cmd will be sent to the test script,
-        instructing it to succeed or fail.
+        test script is ready for execution, it creates its $PID.pid file and
+        writes a single line to it. Then on the second iteration of the busy
+        loop (via checks of the aborted property) send_signal_to_cmd will be
+        sent to the test script, instructing it to succeed or fail.
 
         This replaces the use of signals to be able to integrate with
         pytest-xdist. execnet creates has a separate thread that we have no
@@ -1412,19 +1413,30 @@ class RunCommandTaskForTesting(
             return
 
         assert self._pids_directory
-        # Create the file, so that we can select() it, even if it doesn't exist
-        # yet
-        with (self._pids_directory / f"{pid}.pid").open("a+") as f:
-            f.seek(0)
+        pid_file = self._pids_directory / f"{pid}.pid"
+        # We're in a race with the test process. If we win the race, create a
+        # FIFO so we can block until the test process is ready.
+        try:
+            os.mkfifo(pid_file)
+        except OSError as e:  # pragma: no cover
+            if e.errno != errno.EEXIST:
+                raise
+        # Open read-write so that select() will block on an empty FIFO
+        with pid_file.open("r+b", buffering=0) as f:
             timeout = 5
             end_time = time.monotonic() + timeout
-            fileno = f.fileno()
-            size = 0
-            while size == 0 and time.monotonic() < end_time:
-                select.select([f], [], [], end_time - time.monotonic())
-                size = os.fstat(fileno).st_size
+            written = False
+            while not written and time.monotonic() < end_time:
+                read_set, _, _ = select.select(
+                    [f], [], [], end_time - time.monotonic()
+                )
+                if f in read_set:  # pragma: no cover
+                    # Empty the FIFO, we're only expecting a single line
+                    while f.read(1) != b"\n":
+                        pass
+                    written = True
 
-        if not size:  # pragma: no cover
+        if not written:  # pragma: no cover
             # No data received after the timeout. This should never
             # happen: signal-logger.sh should have sent on time.
             # (the timeout is to fail faster in case that signal-logger.sh
@@ -1842,7 +1854,7 @@ class RunCommandTaskTests(
             #                die
 
             log() {
-                echo "$1" >> "$output_directory/$$.pid"
+                echo "$1" >> "$output_directory/$$.log"
             }
 
             output_directory="$1"
@@ -1864,9 +1876,9 @@ class RunCommandTaskTests(
                     true
                 done
                 log "$$ launched $!"
-            else
-                log "Started $$"
             fi
+
+            echo Ready > "$output_directory/$$.pid"
 
             starttime=$(date +%s)
             timeout=10
