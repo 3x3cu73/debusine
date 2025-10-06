@@ -67,6 +67,7 @@ server = [
   "django-cte",                     # deb: python3-django-cte
   "django-pglocks",                 # deb: python3-django-pglocks
   "django-pgtrigger",               # deb: python3-django-pgtrigger
+  "django-prometheus",              # deb: python3-django-prometheus
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
   "hcloud",                         # deb: python3-hcloud
