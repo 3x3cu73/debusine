@@ -1816,10 +1816,9 @@ class RunCommandTaskTests(
                 starttime=$(date +%s)
                 timeout=10
 
-                while true
+                # Short sleep so we respond to signals fast
+                while sleep 0.001
                 do
-                    # if we used sleep, that would just increase our delay until
-                    # processing signals
                     if [ $(date +%s) -gt $((starttime + timeout)) ]
                     then
                         exit 2
@@ -1873,7 +1872,7 @@ class RunCommandTaskTests(
                 $cmd &
                 while [ ! -s "$output_directory/$!.pid" ]
                     do
-                    true
+                    sleep 0.01
                 done
                 log "$$ launched $!"
             fi
