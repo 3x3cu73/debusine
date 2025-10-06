@@ -566,9 +566,14 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     children, but leave the workflow running until all its children have
     finished.  For any other work request, raise an error.
     """
-    work_request.mark_running()
-
     try:
+        if not work_request.mark_running():
+            raise WorkflowRunError(
+                work_request,
+                "Failed to mark work request as running",
+                "status-change-failed",
+            )
+
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
                 try:
@@ -637,21 +642,6 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                         f"Failed to compute dynamic data: {exc}",
                         "dynamic-data-failed",
                     ) from exc
-
-                match work_request.status:
-                    case (
-                        WorkRequest.Statuses.RUNNING
-                        | WorkRequest.Statuses.COMPLETED
-                        | WorkRequest.Statuses.ABORTED
-                    ):
-                        pass
-                    case _:
-                        raise WorkflowRunError(
-                            work_request,
-                            f"Work request is in status {work_request.status}, "
-                            f"not running",
-                            "wrong-status",
-                        )
 
                 try:
                     orchestrator.populate()

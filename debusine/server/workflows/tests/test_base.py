@@ -443,16 +443,15 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="noop", mark_pending=False
         )
-        expected_message = "Work request is in status blocked, not running"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
             self.assertLogsContains(
-                f"Error running work request Workflow/noop ({wr.id}): "
-                f"{expected_message}",
-                logger="debusine.server.workflows.base",
+                f"Cannot mark WorkRequest {wr.pk} as running:"
+                " current status is blocked",
+                logger="debusine.db.models.work_requests",
                 level=logging.WARNING,
             ),
             self.assertRaises(WorkflowRunError) as raised,
@@ -461,8 +460,10 @@ class OrchestrateWorkflowTests(TestCase):
 
         mock_noop_populate.assert_not_called()
         self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "wrong-status")
+        self.assertEqual(
+            raised.exception.message, "Failed to mark work request as running"
+        )
+        self.assertEqual(raised.exception.code, "status-change-failed")
         wr.refresh_from_db()
         # The work request remains blocked.
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
@@ -522,7 +523,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_wrong_task_type(self) -> None:
         """Attempts to orchestrate non-workflows are logged."""
-        wr = self.playground.create_worker_task()
+        wr = self.playground.create_worker_task(assign_new_worker=True)
         expected_message = "Does not have a workflow orchestrator"
 
         with (
