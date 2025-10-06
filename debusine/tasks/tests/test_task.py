@@ -1359,7 +1359,7 @@ class RunCommandTaskForTesting(
         sent to the test script, instructing it to succeed or fail.
 
         This replaces the use of signals to be able to integrate with
-        pytest-xdist. execnet creates has a separate thread that we have no
+        pytest-xdist. execnet creates a separate thread that we have no
         control over, that could win a race receiving our signal, and crash the
         xdist worker.
 
