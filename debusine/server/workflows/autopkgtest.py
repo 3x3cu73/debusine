@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResultStatus,
     TaskTypes,
 )
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -233,11 +233,13 @@ class AutopkgtestWorkflow(
             # Checked by a model validator.
             assert self.data.reference_prefix
 
-            regression_analysis = WorkRequest.objects.create_workflow_callback(
-                parent=self.work_request,
-                step="regression-analysis",
-                display_name=f"Regression analysis for {architecture}",
-                visible=False,
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
             )
             try:
                 self.requires_artifact(
@@ -248,6 +250,7 @@ class AutopkgtestWorkflow(
             except KeyError:
                 pass
             regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
 
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""

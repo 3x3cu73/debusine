@@ -99,6 +99,15 @@ Workflow ``qa``
   * ``enable_blhc`` (boolean, defaults to False): whether to include ``blhc``
     tasks for the build logs
 
+  * ``fail_on`` (string, optional): indicate the conditions to trigger a
+    failure of the whole workflow.  Allowed values are ``failure``,
+    ``regression``, ``never``.  With ``failure``, the workflow is marked as
+    failed if one of the QA task fails.  With ``regression``, the workflow
+    fails only if one of the QA result is a regression compared to the
+    former result.  With ``never``, the workflow always succeeds.  The
+    default value is ``regression`` if ``enable_regression_tracking`` is
+    True, otherwise it is ``failure``.
+
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::

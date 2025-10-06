@@ -20,6 +20,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     PackagePublishWorkflowData,
     PiupartsWorkflowData,
+    QAFailOn,
     QAWorkflowData,
     RegressionTrackingWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
@@ -305,6 +306,19 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
             '"package_build_logs" is required if "enable_blhc" is set',
         ):
             self.make_data(package_build_logs=None, enable_blhc=True)
+
+    def test_default_fail_on(self) -> None:
+        """Test default for ``fail_on``."""
+        self.assertEqual(self.make_data().fail_on, QAFailOn.FAILURE)
+        self.assertEqual(
+            self.make_data(
+                reference_prefix="reference-qa-result|",
+                qa_suite="sid@debian:suite",
+                reference_qa_results="sid@debian:qa-results",
+                enable_regression_tracking=True,
+            ).fail_on,
+            QAFailOn.REGRESSION,
+        )
 
 
 class DebianPipelineWorkflowDataTests(TestCase):

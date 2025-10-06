@@ -28,7 +28,10 @@ from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
 )
-from debusine.server.workflows.models import DebianPipelineWorkflowData
+from debusine.server.workflows.models import (
+    DebianPipelineWorkflowData,
+    QAFailOn,
+)
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
@@ -396,6 +399,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -448,6 +452,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -501,6 +506,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -554,6 +560,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -615,6 +622,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": True,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
@@ -679,6 +687,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,
