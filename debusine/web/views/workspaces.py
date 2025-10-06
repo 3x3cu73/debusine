@@ -43,7 +43,7 @@ from debusine.web.views.base import (
     UpdateViewBase,
     WorkspaceView,
 )
-from debusine.web.views.ui.workspace import WorkspaceUIHelper
+from debusine.web.views.ui.workspace import WorkspaceUI
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
@@ -239,9 +239,9 @@ class WorkspaceUpdateInheritanceView(
     template_name = "web/workspace-inheritance.html"
 
     @cached_property
-    def helper(self) -> WorkspaceUIHelper:
+    def helper(self) -> WorkspaceUI:
         """Return the UI helper for the current workspace."""
-        return WorkspaceUIHelper.get(self.request, self.object)
+        return self.object.ui(self.request)
 
     def get_form_class(self) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
         """Build the form class to use."""

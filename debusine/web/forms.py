@@ -66,7 +66,7 @@ from debusine.db.models import (
 from debusine.tasks import BaseTask
 
 if TYPE_CHECKING:
-    from debusine.web.views.ui.workspace import WorkspaceUIHelper
+    from debusine.web.views.ui.workspace import WorkspaceUI
 
     BaseFormSetBase = BaseFormSet
     ModelFormBase = ModelForm
@@ -604,7 +604,7 @@ class WorkspaceInheritanceForm(BootstrapMixin, Form):
     parent = ChoiceField()
 
     def __init__(
-        self, workspace_ui: "WorkspaceUIHelper", *args: Any, **kwargs: Any
+        self, workspace_ui: "WorkspaceUI", *args: Any, **kwargs: Any
     ) -> None:
         """Set help texts for the fields."""
         super().__init__(*args, **kwargs)
@@ -621,23 +621,23 @@ class WorkspaceInheritanceFormSet(BaseFormSetBase[WorkspaceInheritanceForm]):
     deletion_widget = DeletionWidget
 
     def __init__(
-        self, *args: Any, workspace_ui: "WorkspaceUIHelper", **kwargs: Any
+        self, *args: Any, workspace_ui: "WorkspaceUI", **kwargs: Any
     ) -> None:
-        """Store a WorkspaceUIHelper to use to fill in form choices."""
+        """Store a WorkspaceUI to use to fill in form choices."""
         super().__init__(*args, **kwargs)
         self.workspace_ui = workspace_ui
 
     def get_form_kwargs(self, index: int | None) -> dict[str, Any]:
-        """Pass the WorkspaceUIHelper to use to fill in form choices."""
+        """Pass the WorkspaceUI to use to fill in form choices."""
         kwargs = super().get_form_kwargs(index)
         kwargs["workspace_ui"] = self.workspace_ui
         return kwargs
 
     @classmethod
     def formset_factory(
-        cls, workspace_ui: "WorkspaceUIHelper"
+        cls, workspace_ui: "WorkspaceUI"
     ) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
-        """Create a Form class for a WorkspaceUIHelper."""
+        """Create a Form class for a WorkspaceUI."""
 
         class Partial(WorkspaceInheritanceFormSet):
             def __init__(
@@ -645,7 +645,7 @@ class WorkspaceInheritanceFormSet(BaseFormSetBase[WorkspaceInheritanceForm]):
                 *args: Any,
                 **kwargs: Any,
             ) -> None:
-                """Store a WorkspaceUIHelper to use to fill in form choices."""
+                """Store a WorkspaceUI to use to fill in form choices."""
                 super().__init__(*args, workspace_ui=workspace_ui, **kwargs)
 
         return formset_factory(

@@ -17,7 +17,7 @@ from debusine.web.helps import DOCS_BASE_URL
 from debusine.web.views.ui.base import UI
 
 
-class WorkflowTemplateUIHelper(UI[WorkflowTemplate]):
+class WorkflowTemplateUI(UI[WorkflowTemplate]):
     """UI helpers for WorkflowTemplate instances."""
 
     def get_help_url(self) -> str:
@@ -31,7 +31,7 @@ class WorkflowTemplateUIHelper(UI[WorkflowTemplate]):
         )
 
 
-class WorkRequestUIHelper(UI[WorkRequest]):
+class WorkRequestUI(UI[WorkRequest]):
     """UI helpers for WorkRequest instances."""
 
     @cached_property

@@ -62,7 +62,7 @@ from debusine.web.forms import (
     WorkspaceInheritanceForm,
     WorkspaceInheritanceFormSet,
 )
-from debusine.web.views.ui.workspace import WorkspaceUIHelper
+from debusine.web.views.ui.workspace import WorkspaceUI
 
 
 class BootstrapMixinForm(BootstrapMixin, forms.Form):
@@ -945,9 +945,9 @@ class WorkspaceInheritanceFormTests(TestCase):
         factory = RequestFactory()
         self.request = factory.get("/")
 
-    def get_helper(self, workspace: Workspace) -> WorkspaceUIHelper:
+    def get_helper(self, workspace: Workspace) -> WorkspaceUI:
         """Get the UI helper for a workspace."""
-        return WorkspaceUIHelper.get(self.request, workspace)
+        return WorkspaceUI.get(self.request, workspace)
 
     def get_form(
         self, workspace: Workspace, **kwargs: Any
@@ -984,9 +984,9 @@ class WorkspaceInheritanceFormSetTests(TestCase):
         factory = RequestFactory()
         self.request = factory.get("/")
 
-    def get_helper(self, workspace: Workspace) -> WorkspaceUIHelper:
+    def get_helper(self, workspace: Workspace) -> WorkspaceUI:
         """Get the UI helper for a workspace."""
-        return WorkspaceUIHelper.get(self.request, workspace)
+        return WorkspaceUI.get(self.request, workspace)
 
     def get_formset_factory(
         self, workspace: Workspace, **kwargs: Any

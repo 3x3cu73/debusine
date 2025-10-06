@@ -21,6 +21,7 @@ from django.core.exceptions import (
 )
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -652,6 +653,13 @@ class WorkspaceTests(TestCase):
         expected_queries = 1 if hits_database else 0
         with self.assertNumQueries(expected_queries):
             self.assertFalse(workspace.has_role(user, role))
+
+    def test_get_ui(self) -> None:
+        from debusine.web.views.ui.workspace import WorkspaceUI
+
+        request = RequestFactory().get("/")
+        ui = self.scenario.workspace.ui(request)
+        self.assertIsInstance(ui, WorkspaceUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
