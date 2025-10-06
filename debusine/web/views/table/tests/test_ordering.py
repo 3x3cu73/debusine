@@ -11,6 +11,7 @@
 
 from typing import Any, cast
 from unittest import mock
+from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
@@ -359,6 +360,7 @@ class TableOrderingsTests(TestCase):
         if order is not None:
             data[f"{prefix}order"] = order
         table.request = RequestFactory().get("/", data=data)
+        table.make_link = lambda **kwargs: urlencode(kwargs)
         return TableOrderings(table)
 
     def test_init(self) -> None:

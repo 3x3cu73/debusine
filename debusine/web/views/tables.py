@@ -14,6 +14,7 @@ from typing import Any, TypeVar
 from django.db.models import Model, Q, QuerySet
 
 from debusine.db.models import (
+    Artifact,
     CollectionItem,
     User,
     WorkRequest,
@@ -289,4 +290,18 @@ class CollectionItemTable(Table[CollectionItem]):
     details = Column("Details")
 
     template_name = "web/_collection_item-list.html"
+    default_order = "category"
+
+
+class ArtifactTable(Table[Artifact]):
+    """Table set up for Artifact."""
+
+    category = StringColumn(
+        "Type",
+        ordering=Ordering(asc=["category", "id"], desc=["-category", "id"]),
+    )
+    name = StringColumn("Name")
+    links = Column("")
+
+    template_name = "web/_artifact-list.html"
     default_order = "category"

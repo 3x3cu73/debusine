@@ -125,11 +125,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def assertArtifacts(
         self,
         tree: lxml.objectify.ObjectifiedElement,
-        table_id: Literal["input-artifacts", "output-artifacts"],
+        table_id: Literal[
+            "input_artifacts-artifact-list", "built_artifacts-artifact-list"
+        ],
         artifacts: Iterable[Artifact],
     ) -> None:
         """Ensure that the given artifacts are listed."""
-        table = tree.xpath(f"//table[@id='{table_id}']")[0]
+        table = self.assertHasElement(tree, f"//table[@id='{table_id}']")
         tbody = table.tbody[0]
 
         for tr, artifact in zip_longest(tbody.tr, artifacts):
@@ -203,16 +205,16 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertArtifacts(
             tree,
-            "input-artifacts",
+            "input_artifacts-artifact-list",
             Artifact.objects.filter(
                 pk__in=self.work_request.get_task().get_input_artifacts_ids()
-            ).order_by("id"),
+            ).order_by("category", "id"),
         )
         self.assertEqual(
             tree.xpath("//p[@id='generic-description']")[0],
             "Task implementing a Debian package build with sbuild.",
         )
-        self.assertArtifacts(tree, "output-artifacts", [artifact])
+        self.assertArtifacts(tree, "built_artifacts-artifact-list", [artifact])
 
         # Not in a workflow
         self.assertNotContains(
@@ -324,12 +326,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertArtifacts(
             tree,
-            "input-artifacts",
+            "input_artifacts-artifact-list",
             Artifact.objects.filter(
                 pk__in=self.work_request.get_task().get_input_artifacts_ids()
-            ).order_by("id"),
+            ).order_by("category", "id"),
         )
-        self.assertArtifacts(tree, "output-artifacts", [artifact])
+        self.assertArtifacts(tree, "built_artifacts-artifact-list", [artifact])
 
     def test_get_work_request_private_workspace_unauthenticated(self) -> None:
         """Work requests in private workspaces 403 to the unauthenticated."""
