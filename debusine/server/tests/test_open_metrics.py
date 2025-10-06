@@ -9,11 +9,12 @@
 
 """Tests for OpenMetrics statistics in Debusine."""
 
-import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
+from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
-from django.test.utils import freeze_time
 from django.utils import timezone
 from prometheus_client.core import Metric
 
@@ -226,22 +227,28 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 1, active="1")
         self.assertMetricEquals(gauge, 1, active="0")
 
-    @freeze_time(time.time())
-    def test_count_user_activity(self) -> None:
-        for username, ages in (
-            ("user1", (0, 365)),
-            ("user2", (4, 5)),
-            ("user3", (364,)),
-            ("user4", (365 * 2,)),
-            ("user5", ()),
-        ):
-            user = self.playground.create_user(username)
-            for days in ages:
-                wr = self.playground.create_workflow(created_by=user)
-                wr.created_at = timezone.now() - timedelta(days=days)
-                wr.save()
+    @contextmanager
+    def freeze_time(self) -> Iterator[None]:
+        frozen_time = timezone.now()
+        with mock.patch("django.utils.timezone.now", return_value=frozen_time):
+            yield
 
-        gauge = self.collector().count_user_activity()
+    def test_count_user_activity(self) -> None:
+        with self.freeze_time():
+            for username, ages in (
+                ("user1", (0, 365)),
+                ("user2", (4, 5)),
+                ("user3", (364,)),
+                ("user4", (365 * 2,)),
+                ("user5", ()),
+            ):
+                user = self.playground.create_user(username)
+                for days in ages:
+                    wr = self.playground.create_workflow(created_by=user)
+                    wr.created_at = timezone.now() - timedelta(days=days)
+                    wr.save()
+
+            gauge = self.collector().count_user_activity()
         self.assertEqual(gauge.name, "user_activity")
 
         scope = self.playground.get_default_scope().name
@@ -254,31 +261,31 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 3, scope=scope, le="365")
         self.assertMetricEquals(gauge, 4, scope=scope, le="+Inf")
 
-    @freeze_time(time.time())
     @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
     def test_count_user_identities_activity(self) -> None:
-        for username, issuer, ages in (
-            ("user1", "salsa", (0, 365)),
-            ("user2", None, (4, 5)),
-            ("user3", "salsa", (364,)),
-            ("user5", "salsa", ()),
-            (None, "salsa", (45,)),
-        ):
-            user: User | None = None
-            subject = "ex-user"
-            if username:
-                user = self.playground.create_user(username)
-                subject = username
-            if issuer:
-                Identity.objects.create(
-                    user=user, issuer=issuer, subject=subject, claims={}
-                )
-            for days in ages:
-                wr = self.playground.create_workflow(created_by=user)
-                wr.created_at = timezone.now() - timedelta(days=days)
-                wr.save()
+        with self.freeze_time():
+            for username, issuer, ages in (
+                ("user1", "salsa", (0, 365)),
+                ("user2", None, (4, 5)),
+                ("user3", "salsa", (364,)),
+                ("user5", "salsa", ()),
+                (None, "salsa", (45,)),
+            ):
+                user: User | None = None
+                subject = "ex-user"
+                if username:
+                    user = self.playground.create_user(username)
+                    subject = username
+                if issuer:
+                    Identity.objects.create(
+                        user=user, issuer=issuer, subject=subject, claims={}
+                    )
+                for days in ages:
+                    wr = self.playground.create_workflow(created_by=user)
+                    wr.created_at = timezone.now() - timedelta(days=days)
+                    wr.save()
 
-        gauge = self.collector().count_user_identities_activity()
+            gauge = self.collector().count_user_identities_activity()
         self.assertEqual(gauge.name, "user_identities_activity")
 
         scope = self.playground.get_default_scope().name
@@ -468,39 +475,41 @@ class DebusineCollectorTests(TestCase):
         )
         self.assertNoNullLabels(gauge)
 
-    @freeze_time(time.time())
     def test_count_worker_pool_runtime(self) -> None:
-        worker_pool = self.playground.create_worker_pool("test")
-        worker_pool_2 = self.playground.create_worker_pool(
-            "test2", provider_account=worker_pool.provider_account
-        )
+        with self.freeze_time():
+            worker_pool = self.playground.create_worker_pool("test")
+            worker_pool_2 = self.playground.create_worker_pool(
+                "test2", provider_account=worker_pool.provider_account
+            )
 
-        worker = self.playground.create_worker(worker_pool=worker_pool)
-        worker.instance_created_at = timezone.now() - timedelta(seconds=120)
-        worker.save()
-        worker2 = self.playground.create_worker(worker_pool=worker_pool)
-        worker2.instance_created_at = timezone.now() - timedelta(seconds=60)
-        worker2.save()
-        # Not part of the pool:
-        worker3 = self.playground.create_worker()
-        worker3.instance_created_at = timezone.now() - timedelta(seconds=9999)
-        worker3.save()
+            worker = self.playground.create_worker(worker_pool=worker_pool)
+            worker.instance_created_at = timezone.now() - timedelta(seconds=120)
+            worker.save()
+            worker2 = self.playground.create_worker(worker_pool=worker_pool)
+            worker2.instance_created_at = timezone.now() - timedelta(seconds=60)
+            worker2.save()
+            # Not part of the pool:
+            worker3 = self.playground.create_worker()
+            worker3.instance_created_at = timezone.now() - timedelta(
+                seconds=9999
+            )
+            worker3.save()
 
-        WorkerPoolStatistics.objects.create(
-            worker_pool=worker_pool,
-            worker=worker,
-            runtime=30,
-        )
-        WorkerPoolStatistics.objects.create(
-            worker_pool=worker_pool,
-            runtime=15,
-        )
-        WorkerPoolStatistics.objects.create(
-            worker_pool=worker_pool_2,
-            runtime=42,
-        )
+            WorkerPoolStatistics.objects.create(
+                worker_pool=worker_pool,
+                worker=worker,
+                runtime=30,
+            )
+            WorkerPoolStatistics.objects.create(
+                worker_pool=worker_pool,
+                runtime=15,
+            )
+            WorkerPoolStatistics.objects.create(
+                worker_pool=worker_pool_2,
+                runtime=42,
+            )
 
-        gauge = self.collector().count_worker_pool_runtime()
+            gauge = self.collector().count_worker_pool_runtime()
         self.assertEqual(gauge.name, "worker_pool_runtime")
         self.assertMetricEquals(gauge, 120 + 15 + 60 + 30, worker_pool="test")
         self.assertMetricEquals(gauge, 42, worker_pool="test2")
