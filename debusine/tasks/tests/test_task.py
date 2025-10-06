@@ -1357,6 +1357,11 @@ class RunCommandTaskForTesting(
         property) send_signal_to_cmd will be sent to the test script,
         instructing it to succeed or fail.
 
+        This replaces the use of signals to be able to integrate with
+        pytest-xdist. execnet creates has a separate thread that we have no
+        control over, that could win a race receiving our signal, and crash the
+        xdist worker.
+
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
         :param wait_popen_timeouts: a sequence of timeouts to use for
