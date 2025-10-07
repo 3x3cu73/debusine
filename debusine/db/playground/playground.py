@@ -894,7 +894,7 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.filter(
                 worker_type=worker_type,
                 worker_pool=worker_pool,
-            ).latest("registered_at")
+            ).latest("registered_at", "id")
         else:
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
