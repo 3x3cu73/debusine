@@ -52,12 +52,17 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_available(self) -> None:
         """Test that available() returns True if unshare is available."""
-        self.mock_is_command_available({"unshare": True})
+        self.mock_is_command_available({"unshare": True, "ip": True})
         self.assertTrue(UnshareExecutor.available())
 
     def test_available_no_unshare(self) -> None:
         """Test that available() returns False if unshare is not available."""
-        self.mock_is_command_available({"unshare": False})
+        self.mock_is_command_available({"unshare": False, "ip": True})
+        self.assertFalse(UnshareExecutor.available())
+
+    def test_available_no_iproute2(self) -> None:
+        """Test that available() returns False if unshare is not available."""
+        self.mock_is_command_available({"unshare": True, "ip": False})
         self.assertFalse(UnshareExecutor.available())
 
     def test_instantiation_fetches_artifact(self) -> None:

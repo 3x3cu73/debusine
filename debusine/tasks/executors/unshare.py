@@ -58,7 +58,10 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
     @classmethod
     def available(cls) -> bool:
         """Determine whether this executor is available for operation."""
-        return utils.is_command_available(UnshareInstance.unshare_command)
+        return all(
+            utils.is_command_available(cmd)
+            for cmd in (UnshareInstance.unshare_command, "ip")
+        )
 
     def download_image(self) -> str:
         """

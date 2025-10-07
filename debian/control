@@ -193,6 +193,7 @@ Recommends:
  dosfstools,
  e2fsprogs,
  fdisk,
+ iproute2,
  mmdebstrap,
  mount,
  mtools,
