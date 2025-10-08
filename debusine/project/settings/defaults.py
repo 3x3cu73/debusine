@@ -87,6 +87,7 @@ py:data:`STATIC_ROOT`
 More settings:
 
 """
+import os
 import os.path
 import socket
 from datetime import timedelta
@@ -190,6 +191,7 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE: list[str] = [
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'debusine.server.middlewares.virtual_hosts.VirtualHostMiddleware',
     # Introduces correct scoping for contextvars
     'debusine.server.middlewares.context.ContextMiddleware',
@@ -206,6 +208,7 @@ MIDDLEWARE: list[str] = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -241,6 +244,7 @@ INSTALLED_APPS: list[str] = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django_celery_results',
+    'django_prometheus',
     'channels',
     'pgtrigger',
     'rest_framework',
@@ -429,6 +433,12 @@ CELERY_TASK_ROUTES = {
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 EMAIL_TIMEOUT = 5
+
+# https://github.com/django-commons/django-prometheus/issues/281
+PROMETHEUS_EXPORT_MIGRATIONS = False
+
+# *_created Prometheus metrics are useless to us.  Disable them.
+os.environ.setdefault("PROMETHEUS_DISABLE_CREATED_SERIES", "1")
 
 # === Debusine specific settings ===
 

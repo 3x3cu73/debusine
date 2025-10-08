@@ -94,6 +94,7 @@ repos:
           - django-cte
           - django-pglocks
           - django-pgtrigger
+          - django-prometheus
           - djangorestframework
           - email_validator
           - fabric
