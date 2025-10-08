@@ -203,7 +203,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             work_request.status == WorkRequest.Statuses.BLOCKED
             and work_request.can_be_automatically_unblocked()
         ):
-            assert work_request.mark_pending()
+            result = work_request.mark_pending()
+            if not result:
+                raise AssertionError("Failed to mark request pending")
 
         if work_request.status in {
             WorkRequest.Statuses.PENDING,
