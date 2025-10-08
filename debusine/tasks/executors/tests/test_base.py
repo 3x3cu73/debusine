@@ -94,7 +94,7 @@ class ExecutorTests(TestCase):
 
     def test_analyze_worker_all_executors_unshare_available(self) -> None:
         """analyze_worker_all_executors reports available backends."""
-        self.mock_is_command_available({"unshare": True})
+        self.mock_is_command_available({"unshare": True, "ip": True})
         executors_metadata = analyze_worker_all_executors()
         self.assertTrue(executors_metadata["executor:unshare:available"])
 
