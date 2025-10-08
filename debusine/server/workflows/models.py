@@ -433,7 +433,7 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
 
     # This fake default is just to avoid too much mypy fallout.  The real
     # default is set by `default_fail_on` below.
-    fail_on: QAFailOn = QAFailOn.FAILURE
+    fail_on: QAFailOn = QAFailOn.NEVER
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -486,7 +486,9 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
             values["fail_on"] = (
                 QAFailOn.REGRESSION
                 if values.get("enable_regression_tracking")
-                else QAFailOn.FAILURE
+                # TODO: Once regression tracking works properly end to end,
+                # this should probably become QAFailOn.FAILURE.
+                else QAFailOn.NEVER
             )
         return values
 
