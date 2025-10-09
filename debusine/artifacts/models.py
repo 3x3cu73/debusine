@@ -12,7 +12,7 @@
 import abc
 import enum
 import urllib.parse
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeAlias, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -831,10 +831,69 @@ def get_source_package_name(
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
 
 
-def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str | None:
+def get_source_package_version(
+    artifact_data: (
+        DebianSourcePackage
+        | DebianBinaryPackage
+        | DebianBinaryPackages
+        | DebianUpload
+        | DebianPackageBuildLog
+    ),
+) -> str:
+    """Retrieve the version of a package."""
+    match artifact_data:
+        case DebianSourcePackage():
+            return artifact_data.version
+        case DebianBinaryPackage():
+            return artifact_data.srcpkg_version
+        case DebianBinaryPackages():
+            return artifact_data.srcpkg_version
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields["Version"])
+        case DebianPackageBuildLog():
+            return artifact_data.version
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_version(
+    artifact_data: DebianUpload | DebianBinaryPackage,
+) -> str:
+    """Retrieve the binary package version."""
+    match artifact_data:
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields["Version"])
+        case DebianBinaryPackage():
+            return cast(str, artifact_data.deb_fields["Version"])
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str:
     """Retrieve the binary package name."""
     match artifact_data:
         case DebianBinaryPackage():
-            return artifact_data.deb_fields.get("Package")
+            return cast(str, artifact_data.deb_fields.get("Package"))
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+ArtifactDataWithArch: TypeAlias = (
+    DebianBinaryPackages
+    | DebianBinaryPackage
+    | DebianPackageBuildLog
+    | DebianUpload
+)
+
+
+def get_architecture(artifact_data: ArtifactDataWithArch) -> str:
+    """Retrieve the architecture of the package."""
+    match artifact_data:
+        case DebianBinaryPackages() | DebianPackageBuildLog():
+            return cast(str, artifact_data.architecture)
+        case DebianBinaryPackage():
+            return cast(str, artifact_data.deb_fields.get("Architecture"))
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields.get("Architecture"))
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")

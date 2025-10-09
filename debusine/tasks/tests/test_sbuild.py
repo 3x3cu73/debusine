@@ -155,7 +155,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                parameter_summary="hello_1.0",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="all+any:amd64:amd64",
                 configuration_context="sid",
             ),
@@ -2549,19 +2549,3 @@ broken-packages: 4
             input_extra_binary_artifacts_ids=[3, 4],
         )
         self.assertEqual(self.task.get_input_artifacts_ids(), [2, 1, 3, 4])
-
-    def test_get_label_subject_is_none(self) -> None:
-        """Test get_label if dynamic_data.subject is None."""
-        self.assertEqual(self.task.get_label(), "build a package")
-
-    def test_get_label_dynamic_data_is_none(self) -> None:
-        """Test get_label if dynamic_data is None."""
-        self.task.dynamic_data = None
-        self.assertEqual(self.task.get_label(), "build a package")
-
-    def test_get_label_package_subject(self) -> None:
-        """Test get_label if dynamic_data.subject is set."""
-        self.task.dynamic_data = SbuildDynamicData(
-            input_source_artifact_id=1, environment_id=2, subject="hello"
-        )
-        self.assertEqual(self.task.get_label(), "build hello")

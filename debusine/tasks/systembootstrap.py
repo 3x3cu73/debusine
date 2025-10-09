@@ -215,6 +215,7 @@ class SystemBootstrap(
         Compute dynamic data.
 
         :subject: suite name in the first ``bootstrap_repositories``
+        :parameter_summary: subject (architecture-variant)
         :runtime_context: ``$architecture:$variant:$extra_packages`` of
           ``bootstrap_options``
         :configuration_context: ``architecture`` of ``bootstrap_options``
@@ -226,8 +227,14 @@ class SystemBootstrap(
         extra_packages = ",".join(
             sorted(self.data.bootstrap_options.extra_packages)
         )
+        if variant is None:
+            parameter_summary = f"{suite_name} ({architecture})"
+        else:
+            parameter_summary = f"{suite_name} ({architecture}-{variant})"
+
         return BaseDynamicTaskData(
             subject=suite_name,
+            parameter_summary=parameter_summary,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
             configuration_context=architecture,
         )
@@ -304,10 +311,6 @@ class SystemBootstrap(
             self._customization_script.write_text(script)
 
         return True
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "bootstrap a system tarball"
 
     @staticmethod
     def _get_source_components(apt_sources: Path) -> list[str]:

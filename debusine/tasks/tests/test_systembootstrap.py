@@ -142,6 +142,7 @@ class SystemBootstrapTests(
             self.task.compute_dynamic_data(task_database),
             BaseDynamicTaskData(
                 subject="bookworm",
+                parameter_summary="bookworm (amd64-buildd)",
                 runtime_context="amd64:buildd:hello,python3",
                 configuration_context="amd64",
             ),
@@ -551,10 +552,6 @@ class SystemBootstrapTests(
         )
         with self.assertRaisesRegex(ValueError, msg):
             SystemBootstrap._list_components_for_suite(mirror_url, suite)
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system tarball")
 
     def test_get_source_components_reads_first_source(self) -> None:
         sources = self.create_temporary_file(

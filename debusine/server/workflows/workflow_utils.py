@@ -11,13 +11,14 @@
 import functools
 from collections.abc import Collection as AbcCollection
 from collections.abc import Iterable, Sequence
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, get_args
 
 from django.db.models import QuerySet
 
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
+    ArtifactDataWithArch,
     BareDataCategory,
     CollectionCategory,
     DebianBinaryPackage,
@@ -27,6 +28,7 @@ from debusine.artifacts.models import (
     DebianSystemTarball,
     DebianUpload,
     DebusinePromise,
+    get_architecture,
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
@@ -113,38 +115,24 @@ def lookup_result_artifact_category(result: LookupResult) -> str:
         )
 
 
-class ArtifactHasNoArchitecture(Exception):
-    """Raised if it's not possible to determine the artifact's architecture."""
-
-
 def lookup_result_architecture(result: LookupResult) -> str:
     """Get architecture from result of looking up an artifact."""
-    architecture: str | None
-
     if result.artifact is not None:
         artifact_data = result.artifact.create_data()
-        match artifact_data:
-            case DebianBinaryPackages() | DebianPackageBuildLog():
-                architecture = artifact_data.architecture
-            case DebianBinaryPackage():
-                architecture = artifact_data.deb_fields.get("Architecture")
-            case DebianUpload():
-                architecture = artifact_data.changes_fields.get("Architecture")
-            case _:
-                raise ArtifactHasNoArchitecture(f"{type(artifact_data)}")
+        if not isinstance(artifact_data, get_args(ArtifactDataWithArch)):
+            raise ValueError(f"Unexpected type: {type(artifact_data).__name__}")
+        return get_architecture(artifact_data)
     elif result.collection_item is not None:
         architecture = result.collection_item.data.get("architecture")
+        if type(architecture) is not str:
+            raise ValueError(
+                f"Cannot determine architecture for lookup result: {result}"
+            )
+        return architecture
     else:
         raise ValueError(
             "Unexpected result: must have collection_item or artifact"
         )
-
-    if not isinstance(architecture, str):
-        raise ValueError(
-            f"Cannot determine architecture for lookup result: {result}"
-        )
-
-    return architecture
 
 
 class ArtifactHasNoBinaryPackageName(Exception):

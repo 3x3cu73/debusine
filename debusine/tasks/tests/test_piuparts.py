@@ -75,6 +75,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         type="dpkg",
         changes_fields={
             "Architecture": "amd64",
+            "Version": "1.0",
             "Files": [{"name": "hello_1.0_amd64.deb"}],
             "Source": "hello",
         },
@@ -155,6 +156,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="sid:amd64",
                 configuration_context="sid",
             ),
@@ -211,10 +213,69 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="bookworm:amd64",
                 configuration_context="bookworm",
             ),
         )
+
+    def test_compute_dynamic_data_multiple_source_packages(self) -> None:
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["input"] = {"binary_artifacts": [421, 422]}
+        self.task = Piuparts({**task_data})
+
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 422])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    44,
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # base_tgz
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=45,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(codename="bookworm"),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self._binary_upload_data,
+                    ),
+                    ArtifactInfo(
+                        id=422,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Version": "2.0",
+                                "Files": [{"name": "bye_1.0-1_amd64.deb"}],
+                                "Source": "bye",
+                            },
+                        ),
+                    ),
+                ]
+            },
+        )
+
+        dynamic_data = self.task.compute_dynamic_data(task_db)
+
+        self.assertEqual(dynamic_data.subject, "bye hello")
+        self.assertEqual(dynamic_data.parameter_summary, "bye hello (amd64)")
 
     def test_compute_dynamic_raise_config_task_error_wrong_environment(
         self,
@@ -1001,24 +1062,3 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.task.executor.system_image = self.fake_system_tarball_artifact()
 
         self.task.upload_artifacts(download_directory, execution_success=True)
-
-    def test_get_label_dynamic_data_is_none(self) -> None:
-        """Test get_label if dynamic_data.subject is None."""
-        self.assertEqual(self.task.get_label(), "piuparts")
-
-    def test_get_label_dynamic_data_subject_is_none(self) -> None:
-        """Test get_label if dynamic_data is None."""
-        self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1, input_binary_artifacts_ids=[], base_tgz_id=2
-        )
-        self.assertEqual(self.task.get_label(), "piuparts")
-
-    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
-        """Test get_label if dynamic_data.subject is set."""
-        self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1,
-            input_binary_artifacts_ids=[],
-            base_tgz_id=2,
-            subject="hello",
-        )
-        self.assertEqual(self.task.get_label(), "piuparts hello")

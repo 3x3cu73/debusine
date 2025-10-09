@@ -109,7 +109,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     id=123,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                        name="hello", version="1.1", type="dpkg", dsc_fields={}
                     ),
                 ),
             }
@@ -122,6 +122,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 input_source_artifacts_ids=[421, 123],
                 input_binary_artifacts_ids=None,
                 subject="source:hello",
+                parameter_summary="hello: 1.0 → 1.1 (source)",
             ),
         )
 
@@ -150,6 +151,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                             changes_fields={
                                 "Architecture": "amd64",
                                 "Source": "hello",
+                                "Version": "1.0-1",
                                 "Files": [{"name": "hello.deb"}],
                             },
                         ),
@@ -164,6 +166,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                             changes_fields={
                                 "Architecture": "amd64",
                                 "Source": "hello",
+                                "Version": "1.1-1",
                                 "Files": [{"name": "hello.deb"}],
                             },
                         ),
@@ -183,6 +186,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 input_source_artifacts_ids=None,
                 input_binary_artifacts_ids=[[500], [501]],
                 subject="binary:hello",
+                parameter_summary="hello: 1.0-1 → 1.1-1 (amd64)",
             ),
         )
 
@@ -217,6 +221,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                             changes_fields={
                                 "Architecture": "amd64",
                                 "Source": "hello",
+                                "Version": "1.0-1",
                                 "Files": [{"name": "hello.deb"}],
                             },
                         ),
@@ -231,6 +236,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                             changes_fields={
                                 "Architecture": "amd64",
                                 "Source": "linux-base",
+                                "Version": "1.1-1",
                                 "Files": [{"name": "hello.deb"}],
                             },
                         ),
@@ -877,7 +883,3 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         debusine_mock.relation_create.assert_has_calls(
             [call(2, 1, "relates-to"), call(2, 2, "relates-to")]
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "debdiff")

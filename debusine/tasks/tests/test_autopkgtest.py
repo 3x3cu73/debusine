@@ -609,6 +609,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_binary_artifacts_ids=[10, 11],
                 input_context_artifacts_ids=[],
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="amd64:unshare",
                 configuration_context="sid",
             ),
@@ -689,6 +690,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_binary_artifacts_ids=[10, 11, 12],
                 input_context_artifacts_ids=[2, 3, 4],
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="amd64:unshare",
                 configuration_context="sid",
             ),
@@ -1359,26 +1361,3 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             self.task.check_directory_for_consistency_errors(build_directory),
             [],
         )
-
-    def test_get_label_dynamic_data_is_none(self) -> None:
-        """Test get_label if dynamic_data.subject is None."""
-        self.assertEqual(self.task.get_label(), "autopkgtest")
-
-    def test_get_label_dynamic_data_subject_is_none(self) -> None:
-        """Test get_label if dynamic_data is None."""
-        self.task.dynamic_data = AutopkgtestDynamicData(
-            environment_id=1,
-            input_source_artifact_id=2,
-            input_binary_artifacts_ids=[],
-        )
-        self.assertEqual(self.task.get_label(), "autopkgtest")
-
-    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
-        """Test get_label if dynamic_data.subject is set."""
-        self.task.dynamic_data = AutopkgtestDynamicData(
-            environment_id=1,
-            input_source_artifact_id=2,
-            input_binary_artifacts_ids=[],
-            subject="hello",
-        )
-        self.assertEqual(self.task.get_label(), "autopkgtest hello")

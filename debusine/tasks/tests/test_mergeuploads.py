@@ -122,12 +122,14 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
             MergeUploadsDynamicData(
-                input_uploads_ids=[421, 666], subject="hello"
+                input_uploads_ids=[421, 666],
+                subject="hello",
+                parameter_summary="hello (amd64, s390x)",
             ),
         )
 
-    def test_compute_dynamic_data_subject_is_none(self) -> None:
-        """Uploading packages with different source package names."""
+    def test_compute_dynamic_data_multiple_packages(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
         binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
         task_db = FakeTaskDatabase(
             multiple_lookups={
@@ -140,7 +142,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                             type="dpkg",
                             changes_fields={
                                 "Architecture": "amd64",
-                                "Files": [{"name": "hello_1.0_amd64.deb"}],
+                                "Files": [{"name": "hello_1.0-1_amd64.deb"}],
                                 "Source": "hello",
                             },
                         ),
@@ -152,8 +154,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                             type="dpkg",
                             changes_fields={
                                 "Architecture": "s390x",
-                                "Files": [{"name": "hello_1.0_s390x.deb"}],
-                                "Source": "python",
+                                "Files": [{"name": "bye_1.0-1_s390x.deb"}],
+                                "Source": "bye",
                             },
                         ),
                     ),
@@ -163,7 +165,11 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            MergeUploadsDynamicData(input_uploads_ids=[421, 666], subject=None),
+            MergeUploadsDynamicData(
+                input_uploads_ids=[421, 666],
+                subject=None,
+                parameter_summary=None,
+            ),
         )
 
     def test_compute_dynamic_raise_task_error_wrong_category(self) -> None:
@@ -764,7 +770,3 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 call(uploaded_artifacts[0].id, 2, "extends"),
             ]
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "merge package uploads")

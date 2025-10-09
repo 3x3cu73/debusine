@@ -21,6 +21,7 @@ from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
+    get_architecture,
     get_source_package_name,
 )
 from debusine.client.models import RelationType
@@ -60,12 +61,14 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         Resolve artifact lookups for this task.
 
         :subject: shared source package name across all uploads
+        :parameter_summary: subject (list of architectures)
         """
         upload_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.uploads
         )
 
         source_package_names = set()
+        architectures = set()
         for upload_artifact in upload_artifacts:
             self.ensure_artifact_categories(
                 configuration_key="input.uploads",
@@ -77,15 +80,26 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
             source_package_names.add(
                 get_source_package_name(upload_artifact.data)
             )
+            architectures.add(get_architecture(upload_artifact.data))
+
+        source_package_names_sorted = sorted(source_package_names)
+        architectures_sorted = ", ".join(sorted(architectures))
 
         subject = (
-            source_package_names.pop()
-            if len(source_package_names) == 1
+            source_package_names_sorted[0]
+            if len(source_package_names_sorted) == 1
             else None
         )
 
+        if subject is not None:
+            parameter_summary = f"{subject} ({architectures_sorted})"
+        else:
+            parameter_summary = None
+
         return MergeUploadsDynamicData(
-            input_uploads_ids=upload_artifacts.get_ids(), subject=subject
+            input_uploads_ids=upload_artifacts.get_ids(),
+            subject=subject,
+            parameter_summary=parameter_summary,
         )
 
     def get_input_artifacts_ids(self) -> list[int]:
@@ -318,7 +332,3 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
                 input_upload_id,
                 RelationType.EXTENDS,
             )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "merge package uploads"

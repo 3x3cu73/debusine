@@ -138,8 +138,12 @@ class AssembleSignedSourceTests(
                     category=ArtifactCategory.BINARY_PACKAGE,
                     data=DebianBinaryPackage(
                         srcpkg_name="template",
-                        srcpkg_version="1.0",
-                        deb_fields={"Package": "hello"},
+                        srcpkg_version="1.0-1",
+                        deb_fields={
+                            "Package": "hello",
+                            "Version": "1.0-1",
+                            "Architecture": "amd64",
+                        },
                         deb_control_files=[],
                     ),
                 ),
@@ -165,6 +169,7 @@ class AssembleSignedSourceTests(
                 template_id=11,
                 signed_ids=[12],
                 subject="hello",
+                parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context=None,
             ),
         )
@@ -1220,7 +1225,3 @@ class AssembleSignedSourceTests(
             )
             assert vmlinuz_sig_file is not None
             self.assertEqual(vmlinuz_sig_file.read(), b"signed vmlinuz\n")
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "assemble signed source")

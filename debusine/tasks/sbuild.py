@@ -92,7 +92,7 @@ class Sbuild(
 
         :subject: package name of ``input.source_artifact``
         :parameter_summary: package name of
-          ``input.source_artifact``\_"version"
+          ``input.source_artifact``\_"version" ("architecture")
         :runtime_context:
           ``$build_components:$host_architecture:$build_architecture`` or
           None if ``build_options`` is provided
@@ -152,7 +152,8 @@ class Sbuild(
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=source_package_name,
-            parameter_summary=f"{source_package_name}_{source_version}",
+            parameter_summary=f"{source_package_name}_{source_version} "
+            f"({self._build_architecture})",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
@@ -749,11 +750,3 @@ class Sbuild(
                     remote_binary_packages,
                     remote_signing_input,
                 )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"build {subject}"
-            if (subject := self.get_subject())
-            else "build a package"
-        )
