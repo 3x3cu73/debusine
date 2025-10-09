@@ -259,42 +259,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_raise_task_config_no_lookup_source(
-        self,
-    ) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifacts
-                ("internal@111", None): None,
-                ("internal@112", None): None,
-            }
-        )
-
-        self.configure_task(
-            override={
-                "input": {'source_artifacts': ["internal@111", "internal@112"]}
-            }
-        )
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            re.escape(
-                "Could not look up one of source_artifacts. "
-                "Source artifacts lookup result: [None, None]"
-            ),
-        ):
-            self.task.compute_dynamic_data(task_db)
-
     def test_compute_dynamic_data_raise_task_config_error_source(self) -> None:
         task_db = FakeTaskDatabase(
             single_lookups={

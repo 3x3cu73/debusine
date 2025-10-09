@@ -108,12 +108,6 @@ class DebDiff(
             for artifact in self.data.input.source_artifacts
         ]
 
-        if any(artifact is None for artifact in source_artifacts):
-            raise TaskConfigError(
-                f"Could not look up one of source_artifacts. "
-                f"Source artifacts lookup result: {source_artifacts}"
-            )
-
         package = None
         artifacts_ids = []
 
@@ -267,9 +261,7 @@ class DebDiff(
             else:
                 subject = f"binary:{package}"
 
-            parameter_summary = (
-                f"{package}: " f"{original_version} → {new_version}"
-            )
+            parameter_summary = f"{package}: {original_version} → {new_version}"
 
             if source_summary is not None:
                 parameter_summary += " (source)"

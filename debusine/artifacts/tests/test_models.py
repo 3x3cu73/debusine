@@ -716,7 +716,6 @@ class GetSourcePackageNameTests(TestCase):
     """Tests for function get_source_package_name."""
 
     def test_DebianSourcePackage(self) -> None:
-        """Test artifact_data is a DebianSourcePackage."""
         artifact_data = data_models.DebianSourcePackage(
             name="hello", version="1.0", type="dpkg", dsc_fields={}
         )
@@ -725,7 +724,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianUpload(self) -> None:
-        """Test artifact_data is a DebianUpload."""
         artifact_data = data_models.DebianUpload(
             type="dpkg",
             changes_fields={
@@ -739,7 +737,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianBinaryPackage(self) -> None:
-        """Test artifact_data is a DebianBinaryPackage."""
         artifact_data = data_models.DebianBinaryPackage(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -755,7 +752,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianBinaryPackages(self) -> None:
-        """Test artifact_data is a DebianBinaryPackages."""
         artifact_data = data_models.DebianBinaryPackages(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -768,7 +764,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_invalid_type(self) -> None:
-        """Test artifact_data is not supported."""
         artifact_data = data_models.EmptyArtifactData()
 
         with self.assertRaisesRegex(
@@ -783,7 +778,6 @@ class GetSourcePackageVersionTests(TestCase):
     """Tests for function get_source_package_version."""
 
     def test_DebianSourcePackage(self) -> None:
-        """Test artifact_data is a DebianSourcePackage."""
         artifact_data = data_models.DebianSourcePackage(
             name="hello", version="1.0", type="dpkg", dsc_fields={}
         )
@@ -850,7 +844,6 @@ class GetBinaryPackageNameTests(TestCase):
     """Tests for function get_binary_package_name."""
 
     def test_DebianBinaryPackage(self) -> None:
-        """Test artifact_data is a DebianBinaryPackage."""
         artifact_data = data_models.DebianBinaryPackage(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -866,7 +859,6 @@ class GetBinaryPackageNameTests(TestCase):
         )
 
     def test_invalid_type(self) -> None:
-        """Test artifact_data is not supported."""
         artifact_data = data_models.EmptyArtifactData()
 
         with self.assertRaisesRegex(
@@ -922,7 +914,7 @@ class GetBinaryPackageVersionTests(TestCase):
             )
 
 
-class GetArchitecture(TestCase):
+class GetArchitectureTests(TestCase):
     """Tests for function get_architecture."""
 
     def test_DebianBinaryPackages(self) -> None:
