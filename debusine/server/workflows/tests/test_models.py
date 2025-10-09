@@ -309,7 +309,7 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
 
     def test_default_fail_on(self) -> None:
         """Test default for ``fail_on``."""
-        self.assertEqual(self.make_data().fail_on, QAFailOn.FAILURE)
+        self.assertEqual(self.make_data().fail_on, QAFailOn.NEVER)
         self.assertEqual(
             self.make_data(
                 reference_prefix="reference-qa-result|",

@@ -30,6 +30,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
+    QAFailOn,
     QAWorkflowData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
@@ -356,7 +357,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "autopkgtest",
                 "step": "autopkgtest",
             },
@@ -417,7 +418,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             lintian.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "lintian",
                 "step": "lintian",
             },
@@ -477,7 +478,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             piuparts.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "piuparts",
                 "step": "piuparts",
             },
@@ -666,7 +667,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             rdep_autopkgtest.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "autopkgtests of reverse-dependencies",
                 "step": "reverse-dependencies-autopkgtest",
             },
@@ -808,7 +809,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "autopkgtest",
                 "step": "autopkgtest",
             },
@@ -864,7 +865,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             rdep_autopkgtest.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "autopkgtests of reverse-dependencies",
                 "step": "reverse-dependencies-autopkgtest",
             },
@@ -925,7 +926,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             lintian.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "lintian",
                 "step": "lintian",
             },
@@ -980,7 +981,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             piuparts.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "piuparts",
                 "step": "piuparts",
             },
@@ -1014,7 +1015,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             blhc.workflow_data_json,
             {
-                "allow_failure": False,
+                "allow_failure": True,
                 "display_name": "build log hardening check",
                 "step": "blhc",
             },
@@ -1039,6 +1040,30 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     "sbuild",
                 )
             ],
+        )
+
+    @preserve_task_registry()
+    def test_populate_fail_on_failure(self) -> None:
+        """The workflow can be configured to fail on sub-workflow failures."""
+        architectures = ["amd64"]
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "architectures": architectures,
+                "fail_on": QAFailOn.FAILURE,
+            },
+            architectures=architectures,
+            sbuild_workflow_source_artifact=source_artifact,
+        )
+
+        self.assertQuerySetEqual(
+            workflow.children.filter(task_type=TaskTypes.WORKFLOW).values_list(
+                "task_name", "workflow_data_json__allow_failure"
+            ),
+            {("autopkgtest", False), ("lintian", False), ("piuparts", False)},
+            ordered=False,
         )
 
     @preserve_task_registry()
