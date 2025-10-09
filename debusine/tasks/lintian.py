@@ -96,7 +96,7 @@ class Lintian(
 
         :subject: name of source package of ``input.source_artifact`` or
           ``input.binary_artifacts``
-        :parameter_summary: package name and Version
+        :parameter_summary: source package name and Version
         :runtime_context: ``what:distribution`` where ``what`` is what
           got analyzed (``source``, ``binary-all`` or ``binary-any``) and
           ``distribution`` is ``codename`` of ``environment``.

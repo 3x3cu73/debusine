@@ -65,7 +65,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
-        :parameter_summary: package_name: old_version → new_version
+        :parameter_summary: name of debian suite: old_version → new_version
         """
         new_source_data = workflow_utils.source_package_data(self)
         new_source_package_name = get_source_package_name(new_source_data)

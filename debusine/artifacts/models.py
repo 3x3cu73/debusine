@@ -840,18 +840,25 @@ def get_source_package_version(
         | DebianPackageBuildLog
     ),
 ) -> str:
-    """Retrieve the version of a package."""
+    """Retrieve the source version of a package."""
     match artifact_data:
         case DebianSourcePackage():
             return artifact_data.version
-        case DebianBinaryPackage():
-            return artifact_data.srcpkg_version
-        case DebianBinaryPackages():
+        case DebianBinaryPackage() | DebianBinaryPackages():
             return artifact_data.srcpkg_version
         case DebianUpload():
             return cast(str, artifact_data.changes_fields["Version"])
         case DebianPackageBuildLog():
             return artifact_data.version
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str:
+    """Retrieve the binary package name."""
+    match artifact_data:
+        case DebianBinaryPackage():
+            return cast(str, artifact_data.deb_fields.get("Package"))
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
 
@@ -865,15 +872,6 @@ def get_binary_package_version(
             return cast(str, artifact_data.changes_fields["Version"])
         case DebianBinaryPackage():
             return cast(str, artifact_data.deb_fields["Version"])
-
-    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
-
-
-def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str:
-    """Retrieve the binary package name."""
-    match artifact_data:
-        case DebianBinaryPackage():
-            return cast(str, artifact_data.deb_fields.get("Package"))
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
 
