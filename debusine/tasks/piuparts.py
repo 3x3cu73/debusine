@@ -39,6 +39,7 @@ from debusine.artifacts.models import (
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import (
@@ -92,6 +93,7 @@ class Piuparts(
 
         :subject: space-separated list of source package names from
           ``input.binary_artifact``
+        :parameter_summary: same as subject with the version (if one package)
         :runtime_context: ``codename:host_architecture`` where ``codename``
           is from ``base_tgz``
         :configuration_context: ``codename`` from ``base_tgz``
@@ -116,6 +118,7 @@ class Piuparts(
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         package_names = []
+        source_versions = set()
         for i, binary_artifact in enumerate(input_binary_artifacts):
             self.ensure_artifact_categories(
                 configuration_key=f"input.binary_artifacts[{i}]",
@@ -131,9 +134,21 @@ class Piuparts(
                 (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
+            source_versions.add(
+                get_source_package_version(binary_artifact.data)
+            )
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
         configuration_context = base_tgz.data.codename
+        package_names_sorted = sorted(package_names)
+
+        if len(package_names_sorted) == 1 and len(source_versions) == 1:
+            source_version = next(iter(source_versions))
+            parameter_summary = f"{package_names_sorted[0]}_{source_version}"
+        else:
+            parameter_summary = " ".join(package_names_sorted)
+
+        parameter_summary += f" ({self.host_architecture()})"
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(
@@ -143,7 +158,8 @@ class Piuparts(
             ).id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=" ".join(sorted(package_names)),
+            subject=" ".join(package_names_sorted),
+            parameter_summary=parameter_summary,
             runtime_context=runtime_context,
             configuration_context=configuration_context,
         )
@@ -527,11 +543,3 @@ class Piuparts(
                 source_artifact_id,
                 RelationType.RELATES_TO,
             )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"piuparts {subject}"
-            if (subject := self.get_subject())
-            else "piuparts"
-        )

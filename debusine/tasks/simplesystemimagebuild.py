@@ -61,10 +61,6 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
             "system:architectures", []
         )
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "bootstrap a system image"
-
     def _cmdline(self) -> list[str]:
         """
         Return debefivm-create command line.

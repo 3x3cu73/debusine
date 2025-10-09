@@ -620,6 +620,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "input_binary_artifacts_ids": [],
                 "environment_id": 2,
                 "subject": "hello",
+                "parameter_summary": "hello_1.0-1",
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
             },

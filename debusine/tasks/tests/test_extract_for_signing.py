@@ -141,7 +141,7 @@ class ExtractForSigningTests(
                     data=DebianBinaryPackage(
                         srcpkg_name="template",
                         srcpkg_version="1.0",
-                        deb_fields={"Package": "hello"},
+                        deb_fields={"Package": "hello", "Version": "1.0-1"},
                         deb_control_files=[],
                     ),
                 ),
@@ -155,7 +155,11 @@ class ExtractForSigningTests(
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",
                             srcpkg_version="1.0",
-                            deb_fields={"Package": "unsigned-1"},
+                            deb_fields={
+                                "Package": "unsigned-1",
+                                "Version": "2.0-1",
+                                "Architecture": "amd64",
+                            },
                             deb_control_files=[],
                         ),
                     ),
@@ -165,7 +169,11 @@ class ExtractForSigningTests(
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",
                             srcpkg_version="1.0",
-                            deb_fields={"Package": "unsigned-2"},
+                            deb_fields={
+                                "Package": "unsigned-2",
+                                "Version": "3.0-1",
+                                "Architecture": "arm64",
+                            },
                             deb_control_files=[],
                         ),
                     ),
@@ -180,6 +188,7 @@ class ExtractForSigningTests(
                 input_template_artifact_id=2,
                 input_binary_artifacts_ids=[3, 4],
                 subject="hello",
+                parameter_summary="hello_1.0-1 (amd64, arm64)",
             ),
         )
 
@@ -204,7 +213,7 @@ class ExtractForSigningTests(
                     data=DebianBinaryPackage(
                         srcpkg_name="template",
                         srcpkg_version="1.0",
-                        deb_fields={"Package": "hello"},
+                        deb_fields={"Package": "hello", "Version": "1.0-1"},
                         deb_control_files=[],
                     ),
                 ),
@@ -251,7 +260,10 @@ class ExtractForSigningTests(
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",
                             srcpkg_version="1.0",
-                            deb_fields={"Package": binary_package_name},
+                            deb_fields={
+                                "Package": binary_package_name,
+                                "Version": "1.0-1",
+                            },
                             deb_control_files=[],
                         ),
                     )
@@ -271,6 +283,7 @@ class ExtractForSigningTests(
                 input_template_artifact_id=2,
                 input_binary_artifacts_ids=[5, 6, 7],
                 subject="hello",
+                parameter_summary="hello_1.0-1 (all, amd64)",
             ),
         )
 
@@ -353,7 +366,7 @@ class ExtractForSigningTests(
                     data=DebianBinaryPackage(
                         srcpkg_name="template",
                         srcpkg_version="1.0",
-                        deb_fields={"Package": "hello"},
+                        deb_fields={"Package": "hello", "Version": "1.0-1"},
                         deb_control_files=[],
                     ),
                 ),
@@ -378,7 +391,10 @@ class ExtractForSigningTests(
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",
                             srcpkg_version="1.0",
-                            deb_fields={"Package": "unsigned-2"},
+                            deb_fields={
+                                "Package": "unsigned-2",
+                                "Version": "1.0-1",
+                            },
                             deb_control_files=[],
                         ),
                     ),
@@ -1003,7 +1019,3 @@ class ExtractForSigningTests(
             ).read_bytes(),
             b"grub",
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "extract signing input")

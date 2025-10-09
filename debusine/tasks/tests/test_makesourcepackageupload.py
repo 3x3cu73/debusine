@@ -85,6 +85,7 @@ class MakeSourcePackageUploadTests(
                 environment_id=1,
                 input_source_artifact_id=421,
                 subject="hello",
+                parameter_summary="hello_1.0",
             ),
         )
 
@@ -367,7 +368,3 @@ class MakeSourcePackageUploadTests(
         # Assert that the artifacts were uploaded and relations created
         debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
         debusine_mock.relation_create.assert_has_calls(relation_create_calls)
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "prepare source package upload")

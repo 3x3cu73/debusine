@@ -5654,7 +5654,7 @@ class ConfigureForWorkerTests(TestCase):
                 "input_source_artifact_id": self.source.pk,
                 "runtime_context": "any:amd64:amd64",
                 "subject": "hello",
-                "parameter_summary": "hello_1.0-1",
+                "parameter_summary": "hello_1.0-1 (amd64)",
             },
         )
 
@@ -5704,7 +5704,7 @@ class ConfigureForWorkerTests(TestCase):
                 # build_profiles to nodoc
                 "runtime_context": None,
                 "subject": "hello",
-                "parameter_summary": "hello_1.0-1",
+                "parameter_summary": "hello_1.0-1 (amd64)",
             },
         )
 
@@ -5766,7 +5766,7 @@ class ConfigureForWorkerTests(TestCase):
                 # build_profiles to nodoc
                 "runtime_context": None,
                 "subject": "hello",
-                "parameter_summary": "hello_1.0-1",
+                "parameter_summary": "hello_1.0-1 (amd64)",
             },
         )
 

@@ -76,6 +76,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             self.task.compute_dynamic_data(task_database),
             BaseDynamicTaskData(
                 subject="bookworm",
+                parameter_summary="bookworm (amd64)",
                 runtime_context="amd64:None:hello,python3",
                 configuration_context="amd64",
             ),

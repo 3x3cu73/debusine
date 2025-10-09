@@ -136,6 +136,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                 input_artifact_id=421,
                 input_artifact_data=build_log,
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context=None,
             ),
         )
@@ -403,7 +404,3 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         debusine_mock.relation_create.assert_called_once_with(
             2, 1, "relates-to"
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "blhc")

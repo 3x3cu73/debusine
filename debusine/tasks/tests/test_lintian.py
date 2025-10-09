@@ -744,6 +744,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 environment_id=1,
                 input_source_artifact_id=5,
                 subject="hello",
+                parameter_summary="hello_1.0",
                 runtime_context="binary-all+binary-any+source:sid",
                 configuration_context="sid",
             ),
@@ -771,6 +772,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                         type="dpkg",
                         changes_fields={
                             "Source": "hello",
+                            "Version": "1.0",
                             "Architecture": "amd64",
                             "Files": [{"name": "hello_1.0_amd64.deb"}],
                         },
@@ -805,6 +807,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                         type="dpkg",
                         changes_fields={
                             "Source": "hello",
+                            "Version": "1.0",
                             "Architecture": "amd64",
                             "Files": [{"name": "hello_1.0_amd64.deb"}],
                         },
@@ -856,6 +859,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                         changes_fields={
                             "Source": "hello",
                             "Architecture": "amd64",
+                            "Version": "1.0",
                             "Files": [{"name": "hello_1.0_amd64.deb"}],
                         },
                     ),
@@ -891,6 +895,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         dynamic_data = self.task.compute_dynamic_data(task_db)
         self.assertEqual(dynamic_data.subject, "hello")
+        self.assertEqual(dynamic_data.parameter_summary, "hello_1.0")
         self.assertEqual(
             dynamic_data.runtime_context, "binary-all+binary-any:sid"
         )
@@ -909,6 +914,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                         type="dpkg",
                         changes_fields={
                             "Source": "hello",
+                            "Version": "1.0",
                             "Architecture": "amd64",
                             "Files": [{"name": "hello_1.0_amd64.deb"}],
                         },
@@ -995,6 +1001,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                         type="dpkg",
                         changes_fields={
                             "Source": "hello",
+                            "Version": "1.0",
                             "Architecture": "amd64",
                             "Files": [{"name": "hello_1.0_amd64.deb"}],
                         },
@@ -1733,17 +1740,3 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             / "configure_for_execution.log"
         ).read_text()
         self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")
-
-    def test_get_label_dynamic_data_is_none(self) -> None:
-        """Test get_label if dynamic_data.subject is None."""
-        self.assertEqual(self.task.get_label(), "lintian")
-
-    def test_get_label_dynamic_data_subject_is_none(self) -> None:
-        """Test get_label if dynamic_data is None."""
-        self.task.dynamic_data = LintianDynamicData()
-        self.assertEqual(self.task.get_label(), "lintian")
-
-    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
-        """Test get_label if dynamic_data.subject is set."""
-        self.task.dynamic_data = LintianDynamicData(subject="hello")
-        self.assertEqual(self.task.get_label(), "lintian hello")

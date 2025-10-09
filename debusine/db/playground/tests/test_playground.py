@@ -886,7 +886,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
                 subject="hello",
-                parameter_summary="hello_1.0-1",
+                parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),
@@ -1038,7 +1038,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
                 subject="test",
-                parameter_summary="test_2.0",
+                parameter_summary="test_2.0 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),

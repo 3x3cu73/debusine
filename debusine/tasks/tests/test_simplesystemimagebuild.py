@@ -180,6 +180,7 @@ class SimpleSystemImageBuildTests(
             self.task.compute_dynamic_data(task_database),
             BaseDynamicTaskData(
                 subject="stable",
+                parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello",
                 configuration_context="amd64",
             ),
@@ -677,7 +678,3 @@ class SimpleSystemImageBuildTests(
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
-
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system image")
