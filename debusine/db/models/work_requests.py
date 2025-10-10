@@ -1399,6 +1399,16 @@ class WorkRequest(models.Model):
                 kwargs={"wname": self.workspace.name, "pk": self.pk},
             )
 
+    def get_absolute_url_confirm(self) -> str:
+        """Return an absolute URL to confirm this work request."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:work_requests:confirm",
+                kwargs={"wname": self.workspace.name, "pk": self.pk},
+            )
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the current instance."""
         if self._state.adding:
@@ -2909,6 +2919,17 @@ class WorkRequest(models.Model):
         return (
             self.task_type == TaskTypes.WAIT
             and self.task_name == "externaldebsign"
+            and self.status == self.Statuses.RUNNING
+        )
+
+    @property
+    def requires_confirmation(self) -> bool:
+        """True if this task is blocked on user confirmation."""
+        # TODO: At some point it may be worth having this delegate to a
+        # property on the task, but for now this is good enough.
+        return (
+            self.task_type == TaskTypes.WAIT
+            and self.task_name == "confirm"
             and self.status == self.Statuses.RUNNING
         )
 

@@ -31,15 +31,6 @@ The ``task_data`` for this task may contain the following keys:
 UI changes
 ~~~~~~~~~~
 
-When showing a running :task:`Confirm` work request, the web UI shows
-two buttons with the labels provided in the task data. It also shows
-a "Comment" field where the user can input some text justifying the
-choice made.
-
-When one of the buttons is clicked, it is equivalent to calling
-the ``confirm`` API view described below, with either ``confirm: True``
-or ``confirm: False`` depending on the button clicked.
-
 When showing a completed/aborted work request, the web UI displays:
 
 * the user who took the decision

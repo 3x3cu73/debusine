@@ -325,6 +325,16 @@ class WorkRequestUnblockForm(BootstrapMixin, Form):
     )
 
 
+class WorkRequestConfirmForm(BootstrapMixin, Form):
+    """Form for confirming a work request."""
+
+    # Django defaults to 10 rows, which is a bit much.  Just make it clear
+    # that we accept multi-line input.
+    comment = CharField(
+        required=False, empty_value=None, widget=Textarea(attrs={"rows": 3})
+    )
+
+
 class MultipleFileInput(ClearableFileInput):
     """ClearableFileInput allowing to select multiple files."""
 

@@ -1178,6 +1178,32 @@ class WorkRequestTests(TestCase):
             f"/work-request/{wr.pk}/unblock/",
         )
 
+    def test_get_absolute_url_confirm(self) -> None:
+        wr = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+        self.assertEqual(
+            wr.get_absolute_url_confirm(),
+            f"/{wr.workspace.scope.name}/{wr.workspace.name}"
+            f"/work-request/{wr.pk}/confirm/",
+        )
+
+    def test_get_absolute_url_confirm_different_scope(self) -> None:
+        """``get_absolute_url_confirm`` works in another scope."""
+        other_scope = self.playground.get_or_create_scope(name="other")
+        other_workspace = self.playground.create_workspace(scope=other_scope)
+        wr = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            workspace=other_workspace,
+        )
+        self.assertEqual(
+            wr.get_absolute_url_confirm(),
+            f"/{other_scope.name}/{other_workspace.name}"
+            f"/work-request/{wr.pk}/confirm/",
+        )
+
     def test_clean_task_data_must_be_dict(self) -> None:
         """Ensure that task_data is a dict."""
         wr = WorkRequest.objects.create_worker(
