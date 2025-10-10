@@ -2849,6 +2849,52 @@ class WorkRequestTests(TestCase):
             allowed=[self.workflow],
         )
 
+    def test_can_confirm(self) -> None:
+        """Test the can_confirm predicate."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
+        )
+
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
+        )
+
+        # Anonymous and unrelated users are not allowed.
+        self.assertPermission(
+            "can_confirm",
+            users=(AnonymousUser(), self.playground.create_user("unrelated")),
+            denied=self.workflow,
+        )
+        # Workers are not allowed.
+        self.assertPermission(
+            "can_confirm",
+            users=None,
+            token=self.playground.create_worker_token(),
+            denied=self.workflow,
+        )
+        # Work request creator has access.
+        self.assertPermission(
+            "can_confirm",
+            users=self.workflow.created_by,
+            allowed=[self.workflow],
+        )
+        # Scope owner has access.
+        self.assertPermission(
+            "can_confirm",
+            users=scope_owner,
+            allowed=[self.workflow],
+        )
+        # Workspace owner has access.
+        self.assertPermission(
+            "can_confirm",
+            users=workspace_owner,
+            allowed=[self.workflow],
+        )
+
     def test_flattened(self) -> None:
         """Test workflow_flattened."""
         child_1 = self.workflow.create_child_worker(task_name="noop")

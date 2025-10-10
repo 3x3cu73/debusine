@@ -536,6 +536,11 @@ class WorkRequestQuerySet(
         """Keep only WorkRequests that can be unblocked."""
         return self.with_role(user, WorkRequestRoles.OWNER)
 
+    @permission_filter()
+    def can_confirm(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be confirmed."""
+        return self.with_role(user, WorkRequestRoles.CREATOR)
+
     def pending(
         self, exclude_assigned: bool = False, worker: Optional["Worker"] = None
     ) -> "WorkRequestQuerySet[Any]":
@@ -1484,6 +1489,11 @@ class WorkRequest(models.Model):
     def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
         return self.has_role(user, WorkRequestRoles.OWNER)
+
+    @permission_check("{user} cannot confirm {resource}")
+    def can_confirm(self, user: PermissionUser) -> bool:
+        """Check if the work request can be confirmed."""
+        return self.has_role(user, WorkRequestRoles.CREATOR)
 
     def set_current(self) -> None:
         """Set the execution context to this scope/user/workspace."""
