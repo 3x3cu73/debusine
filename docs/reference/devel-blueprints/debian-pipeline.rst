@@ -54,15 +54,15 @@ Task data
   confirmation prompt only when something has gone wrong and we want to
   offer the possibility to recover from it, instead of aborting the rest
   of the dependency chain.
-* ``do_not_confirm_action`` (string, defaults to 'abort-workflow'): allowed
-  values are 'failure', 'abort', 'abort-workflow'. For 'failure', the
+* ``deny_action`` (string, defaults to 'abort-workflow'): allowed
+  values are 'fail', 'abort', 'abort-workflow'. For 'fail', the
   wait work request is completed with result set to FAILURE. For 'abort', the
   wait work request is "terminated" with status set to ABORTED. For
   'abort-workflow', the root workflow is aborted.
-* ``confirm_label`` (string, defaults to 'Continue the workflow'): the label
+* ``confirm_label`` (string, defaults to "Continue the workflow"): the label
   to show in the "Confirm" button
-* ``do_not_confirm_label`` (string, defaults to "Abort the workflow"): the
-  label to show in the "Do not confirm" button.
+* ``deny_label`` (string, defaults to "Abort the workflow"): the
+  label to show in the "Deny" button.
 
 .. tip::
 
@@ -96,7 +96,7 @@ allows handling the new :task:`Confirm` wait task.  The view takes two
 parameters:
 
 * ``confirm`` (boolean, defaults to True): True indicates a confirmation,
-  False a refusal to confirm
+  False a denial
 * ``comment`` (string, defaults to empty string): a textual message
   justifying the decision
 
@@ -109,7 +109,7 @@ The view works as follows:
 * when ``confirm`` is True, it terminates the work request with
   status=COMPLETED and result=SUCCESS
 * when ``confirm`` is False, the behaviour is dictated by the
-  ``do_not_confirm_action`` task data (see above)
+  ``deny_action`` task data (see above)
 * the ``output_data`` field of the work request is updated (so that
   the web UI can show information about who confirmed what & when, etc.)
 * it returns HTTP 200
