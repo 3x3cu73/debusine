@@ -28,11 +28,6 @@ The ``task_data`` for this task may contain the following keys:
 * ``deny_label`` (string, defaults to "Abort the workflow"): the label to
   show in the "Deny" button.
 
-.. tip::
-
-   Maybe the ``auto_confirm_if_no_failure`` behaviour can be implemented
-   with an automatically generated ``on_unblock`` event reaction.
-
 UI changes
 ~~~~~~~~~~
 

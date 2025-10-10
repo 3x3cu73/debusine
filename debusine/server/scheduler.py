@@ -38,7 +38,7 @@ from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import OutputData, OutputDataError
+from debusine.tasks.models import Confirmation, OutputData, OutputDataError
 
 logger = logging.getLogger(__name__)
 
@@ -330,20 +330,53 @@ def schedule_internal() -> list[WorkRequest]:
 
 
 @transaction.atomic
-def complete_delay_tasks() -> None:
-    """Mark running delay tasks as completed once their delay has expired."""
+def complete_wait_tasks() -> None:
+    """Mark certain wait tasks as completed."""
     for work_request in (
         WorkRequest.objects.running()
-        .filter(task_type=TaskTypes.WAIT, task_name="delay")
+        .filter(task_type=TaskTypes.WAIT)
+        .filter(
+            # Delay tasks complete automatically once their delay has
+            # expired.
+            Q(task_name="delay")
+            # Confirm tasks with auto_confirm_if_no_failure=True complete
+            # automatically if all their dependencies are successful.
+            | (
+                Q(
+                    task_name="confirm",
+                    task_data__auto_confirm_if_no_failure=True,
+                )
+                & ~Exists(
+                    WorkRequest.objects.filter(
+                        Q(reverse_dependencies=OuterRef("id"))
+                        & ~Q(
+                            status=WorkRequest.Statuses.COMPLETED,
+                            result=WorkRequest.Results.SUCCESS,
+                        )
+                    )
+                )
+            )
+        )
         .annotate(
             delay_until=Cast(
                 KT("task_data__delay_until"),
                 DateTimeField(blank=True, null=True),
             )
         )
-        .exclude(delay_until__gt=timezone.now())
+        .exclude(task_name="delay", delay_until__gt=timezone.now())
     ):
-        work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        match work_request.task_name:
+            case "delay":
+                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            case "confirm":
+                work_request.mark_completed(
+                    WorkRequest.Results.SUCCESS,
+                    output_data=OutputData(
+                        confirmation=Confirmation(confirmed=True)
+                    ),
+                )
+            case _ as unreachable:
+                raise AssertionError(f"Unexpected task name: {unreachable}")
 
 
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
@@ -382,7 +415,7 @@ def schedule() -> list[WorkRequest]:
         if work_request:
             result.append(work_request)
 
-    complete_delay_tasks()
+    complete_wait_tasks()
 
     return result
 

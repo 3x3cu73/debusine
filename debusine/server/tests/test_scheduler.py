@@ -50,7 +50,7 @@ from debusine.server.scheduler import (
 )
 from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
-from debusine.server.tasks.wait.models import DelayData
+from debusine.server.tasks.wait.models import ConfirmData, DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
@@ -59,6 +59,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    Confirmation,
     EventReactions,
     LintianData,
     LintianInput,
@@ -311,6 +312,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertIsNone(work_request.output_data)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_future(self) -> None:
@@ -328,6 +330,92 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_wait_delay_task_blocked(self) -> None:
         """schedule() skips blocked Wait/Delay tasks."""
         work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+
+        result = schedule()
+
+        self.assertEqual(result, [])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.BLOCKED)
+
+    def create_wait_confirm_task(
+        self, *, auto_confirm_if_no_failure: bool
+    ) -> WorkRequest:
+        """Create a Wait/Confirm task in a workflow."""
+        parent = self.playground.create_workflow(mark_running=True)
+        return parent.create_child_wait(
+            task_name="confirm",
+            task_data=ConfirmData(
+                auto_confirm_if_no_failure=auto_confirm_if_no_failure
+            ),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_auto_confirm_dep_success(self) -> None:
+        """schedule() handles auto-confirming tasks where all deps succeeded."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
+        )
+        assert work_request.parent is not None
+        dep = work_request.parent.create_child_worker(task_name="noop")
+        work_request.add_dependency(dep)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertEqual(
+            work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=True)),
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_auto_confirm_dep_failure(self) -> None:
+        """schedule() skips auto-confirming tasks where a dep failed."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
+        )
+        assert work_request.parent is not None
+        dep = work_request.parent.create_child_worker(
+            task_name="noop",
+            workflow_data=WorkRequestWorkflowData(allow_failure=True),
+        )
+        work_request.add_dependency(dep)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.FAILURE
+        )
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_non_auto_confirm(self) -> None:
+        """schedule() skips non-auto-confirming Confirm tasks."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=False
+        )
+        work_request.mark_pending()
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_blocked(self) -> None:
+        """schedule() skips blocked Wait/Confirm tasks."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
+        )
 
         result = schedule()
 
