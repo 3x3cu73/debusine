@@ -107,6 +107,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    Confirmation,
     EventReaction,
     EventReactions,
     NoopData,
@@ -3456,6 +3457,35 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         assert self.work_request.completed_at is not None
         self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_mark_aborted_sets_output_data(self) -> None:
+        """mark_aborted() can set output data if there is none."""
+        self.work_request.mark_aborted(
+            output_data=OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+    def test_mark_aborted_merges_output_data(self) -> None:
+        """mark_aborted() updates any existing output data."""
+        self.work_request.output_data = OutputData(
+            errors=[OutputDataError(message="message", code="code")],
+        )
+
+        self.work_request.mark_aborted(
+            output_data=OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(
+                errors=[OutputDataError(message="message", code="code")],
+                confirmation=Confirmation(confirmed=False),
+            ),
+        )
 
     def test_maybe_finish_workflow_not_workflow(self) -> None:
         """`maybe_finish_workflow` does nothing on non-workflows."""
