@@ -10,6 +10,7 @@
 """Models used by debusine wait tasks."""
 
 from datetime import datetime
+from enum import StrEnum
 
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -34,3 +35,20 @@ class ExternalDebsignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the ExternalDebsign task."""
 
     unsigned_id: int
+
+
+class DenyAction(StrEnum):
+    """The action to take when denying a Confirm task."""
+
+    FAIL = "fail"
+    ABORT = "abort"
+    ABORT_WORKFLOW = "abort-workflow"
+
+
+class ConfirmData(BaseTaskData):
+    """In-memory task data for the Confirm task."""
+
+    auto_confirm_if_no_failure: bool = False
+    deny_action: DenyAction = DenyAction.ABORT_WORKFLOW
+    confirm_label: str = "Continue the workflow"
+    deny_label: str = "Abort the workflow"

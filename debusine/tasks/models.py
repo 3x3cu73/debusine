@@ -680,6 +680,13 @@ class RegressionAnalysis(BaseTaskDataModel):
     details: dict[str, Any] | list[Any] | None = None
 
 
+class Confirmation(BaseTaskDataModel):
+    """A record that a work request was confirmed or denied by a user."""
+
+    confirmed: bool
+    comment: str | None = None
+
+
 class OutputData(BaseTaskDataModel):
     """Data produced when a task is completed."""
 
@@ -687,6 +694,7 @@ class OutputData(BaseTaskDataModel):
     errors: list[OutputDataError] | None = None
     skip_reason: str | None = None
     regression_analysis: dict[str, RegressionAnalysis] | None = None
+    confirmation: Confirmation | None = None
 
     def merge(self, other: "OutputData") -> "OutputData":
         """
