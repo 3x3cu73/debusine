@@ -46,29 +46,3 @@ When showing a completed/aborted work request, the web UI displays:
 * the actual decision taken (show the label of the button "clicked"?)
 * the timestamp of the confirmation
 * the action performed as a result
-
-API changes
-~~~~~~~~~~~
-
-A new ``/api/1.0/work-request/<int:work_request_id>/confirm/`` POST view
-allows handling the new :task:`Confirm` wait task.  The view takes two
-parameters:
-
-* ``confirm`` (boolean, defaults to True): True indicates a confirmation,
-  False a denial
-* ``comment`` (string, defaults to empty string): a textual message
-  justifying the decision
-
-The view works as follows:
-
-* it checks that the work request is ``WAIT/Confirm`` and is running, and
-  otherwise returns HTTP 400
-* it checks that the requesting user has the permissions to confirm (creator
-  or workspace owner), and otherwise returns HTTP 403
-* when ``confirm`` is True, it terminates the work request with
-  status=COMPLETED and result=SUCCESS
-* when ``confirm`` is False, the behaviour is dictated by the
-  ``deny_action`` task data (see above)
-* the ``output_data`` field of the work request is updated (so that
-  the web UI can show information about who confirmed what & when, etc.)
-* it returns HTTP 200

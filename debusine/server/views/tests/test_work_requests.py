@@ -50,7 +50,13 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import SbuildBuildComponent, SbuildData, SbuildInput
+from debusine.tasks.models import (
+    Confirmation,
+    OutputData,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildInput,
+)
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -2654,3 +2660,231 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             self.work_request.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+
+
+class WorkRequestConfirmViewTests(WorkRequestTestCase):
+    """Tests for :py:class:`WorkRequestConfirmView`."""
+
+    scenario = scenarios.DefaultContextAPI()
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.workflow = cls.playground.create_workflow(mark_running=True)
+
+        cls.work_request = cls.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            parent=cls.workflow,
+            mark_running=True,
+        )
+        # This token would be used by a debusine client using the API
+        cls.token = cls.scenario.user_token
+
+    def post(
+        self,
+        *,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
+        confirm: bool | None = None,
+        comment: str | None = None,
+    ) -> TestResponseType:
+        """Post work_request to the endpoint api:work-request-confirm."""
+        headers = {"Token": (token or self.token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
+        data: dict[str, Any] = {}
+        if confirm is not None:
+            data["confirm"] = confirm
+        if comment is not None:
+            data["comment"] = comment
+        return self.client.post(
+            reverse(
+                "api:work-request-confirm",
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data=data,
+            headers=headers,
+            content_type="application/json",
+        )
+
+    def test_post_token_must_be_enabled(self) -> None:
+        """An enabled token is needed to confirm a WorkRequest."""
+        self.token.disable()
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_token_must_have_user_associated(self) -> None:
+        """The token must have a user for confirming a WorkRequest."""
+        self.token.user = None
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_work_request_not_found(self) -> None:
+        """Return HTTP 404 if the WorkRequest id does not exist."""
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+
+        response = self.post(work_request_id=max_id + 1)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkRequest matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_wrong_work_request(self) -> None:
+        """A ``POST`` request requires the right kind of work request."""
+        work_request = self.playground.create_worker_task(task_name="noop")
+
+        response = self.post(work_request_id=work_request.id)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Expected work request to be Wait/Confirm; got Worker/noop"
+            ),
+        )
+
+    def test_post_work_request_not_running(self) -> None:
+        """A ``POST`` request requires that the work request be running."""
+        self.work_request.mark_aborted()
+
+        response = self.post()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Work request is not running. Status: aborted",
+        )
+
+    def test_post_wrong_user(self) -> None:
+        """The user must have the owner role on the work request."""
+        user = self.playground.create_user(username="another")
+        token = self.playground.create_user_token(user=user)
+
+        response = self.post(token=token)
+
+        self.assertResponseProblem(
+            response,
+            f"{user} cannot confirm {self.work_request}",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_confirm(self) -> None:
+        """Confirm a work request."""
+        response = self.post(work_request_id=self.work_request.id, confirm=True)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=True)),
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_deny(self) -> None:
+        """Deny a work request."""
+        response = self.post(
+            work_request_id=self.work_request.id,
+            confirm=False,
+            comment="Broken",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(
+                confirmation=Confirmation(confirmed=False, comment="Broken")
+            ),
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_honours_scope(self) -> None:
+        """Confirming a work request looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.work_request.workspace = workspace
+        self.work_request.save()
+
+        response = self.post(
+            work_request_id=self.work_request.id, scope=scope2.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id, scope=workspace.scope.name
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """Confirming in a private workspace 404s without `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """Confirming in a private workspace succeeds with `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )

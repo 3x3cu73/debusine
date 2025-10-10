@@ -28,6 +28,7 @@ from debusine.server.views.open_metrics import OpenMetricsView
 from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
     WorkRequestAbortView,
+    WorkRequestConfirmView,
     WorkRequestExternalDebsignView,
     WorkRequestRetryView,
     WorkRequestUnblockView,
@@ -95,6 +96,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/external-debsign/',
         WorkRequestExternalDebsignView.as_view(),
         name='work-request-external-debsign',
+    ),
+    path(
+        "1.0/work-request/<int:work_request_id>/confirm/",
+        WorkRequestConfirmView.as_view(),
+        name="work-request-confirm",
     ),
     path(
         "1.0/artifact/",
