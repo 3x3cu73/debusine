@@ -200,6 +200,7 @@ class WorkRequestSerializer(
             'task_name',
             'created_at',
             'created_by',
+            'completed_by',
             'aborted_by',
             'started_at',
             'completed_at',

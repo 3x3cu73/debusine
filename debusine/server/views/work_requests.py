@@ -33,6 +33,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from debusine.artifacts.models import TaskTypes
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -511,6 +512,10 @@ class WorkRequestExternalDebsignView(
     ) -> HttpResponseBase:
         """Complete an `ExternalDebsign` task."""
         work_request = self.get_object()
+        user = context.require_user()
+        # This view's permission_classes ensure that the user can't be
+        # anonymous by this point.
+        assert user.is_authenticated
         serializer = WorkRequestExternalDebsignRequestSerializer(
             data=request.data
         )
@@ -570,6 +575,6 @@ class WorkRequestExternalDebsignView(
         )
         signed.created_by_work_request = work_request
         signed.save()
-        work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        work_request.mark_completed(WorkRequest.Results.SUCCESS, user=user)
 
         return Response(self.get_serializer(work_request).data)

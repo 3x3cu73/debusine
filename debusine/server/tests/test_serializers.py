@@ -106,6 +106,7 @@ class WorkRequestSerializerTests(TestCase):
                 'aborted_by',
                 'artifacts',
                 'completed_at',
+                'completed_by',
                 'created_at',
                 'created_by',
                 'duration',

@@ -119,6 +119,11 @@ class WorkRequestTestCase(TestCase):
                 'scope': work_request.workspace.scope.name,
                 'workspace': work_request.workspace.name,
                 'created_by': work_request.created_by.id,
+                'completed_by': (
+                    None
+                    if work_request.completed_by is None
+                    else work_request.completed_by.id
+                ),
                 'aborted_by': (
                     None
                     if work_request.aborted_by is None
@@ -211,6 +216,11 @@ class WorkRequestTestCase(TestCase):
                     'scope': work_request.workspace.scope.name,
                     'workspace': work_request.workspace.name,
                     'created_by': work_request.created_by.id,
+                    'completed_by': (
+                        None
+                        if work_request.completed_by is None
+                        else work_request.completed_by.id
+                    ),
                     'aborted_by': (
                         None
                         if work_request.aborted_by is None
@@ -2567,6 +2577,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             self.work_request.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertEqual(self.work_request.completed_by, self.token.user)
         signed.refresh_from_db()
         self.assertEqual(signed.created_by_work_request, self.work_request)
 
