@@ -2,6 +2,7 @@
 {% load artifacts %}
 {% load debusine %}
 {% load static %}
+{% load users %}
 {% block tail_js %}
     {{ block.super }}
     {% include "web/_tab_selector.html" %}
@@ -226,10 +227,8 @@
              role="tabpanel"
              aria-labelledby="nav-origin-tab"
              tabindex="0">
-            {% if not artifact.created_by_work_request %}
-                <p id="artifact-created-by-user">
-                    Artifact created by <a href="{{ artifact.created_by.get_absolute_url }}">{{ artifact.created_by }}.</a>
-                </p>
+            {% if not artifact.created_by_work_request and artifact.created_by %}
+                <p id="artifact-created-by-user">Artifact created by {{ artifact.created_by|user_link }}.</p>
             {% else %}
                 {% with work_request=artifact.created_by_work_request %}
                     <h2>Work request</h2>
