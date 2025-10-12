@@ -47,7 +47,12 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.playground import scenarios
-from debusine.server.tasks.wait.models import ExternalDebsignData
+from debusine.server.tasks.wait import Confirm
+from debusine.server.tasks.wait.models import (
+    ConfirmData,
+    DenyAction,
+    ExternalDebsignData,
+)
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
@@ -933,6 +938,69 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertEqual(tree.xpath("//div[@id='confirm']"), [])
+
+    def test_confirmed(self) -> None:
+        """Show a confirmed ``Confirm`` work request."""
+        work_request = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            mark_running=True,
+        )
+        task = work_request.get_task()
+        assert isinstance(task, Confirm)
+        task.respond(user=self.scenario.user, confirm=True)
+        work_request.refresh_from_db()
+        assert work_request.completed_at is not None
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        confirmation = tree.xpath("//div[@id='confirmation']")[0]
+        self.assertEqual(len(list(confirmation.p)), 1)
+        self.assertTextContentEqual(
+            confirmation.p[0],
+            f"Confirmed"
+            f" at {work_request.completed_at.strftime('%Y-%m-%d %H:%M')} "
+            f" by {self.scenario.user}.",
+        )
+
+    def test_denied(self) -> None:
+        """Show a denied ``Confirm`` work request."""
+        for deny_action, deny_action_message in (
+            (DenyAction.FAIL, "Failed the work request."),
+            (DenyAction.ABORT, "Aborted the work request."),
+            (DenyAction.ABORT_WORKFLOW, "Aborted the workflow."),
+        ):
+            with self.subTest(deny_action=deny_action.value):
+                work_request = self.playground.create_wait_task(
+                    task_name="confirm",
+                    task_data=ConfirmData(deny_action=deny_action),
+                    workflow_data=WorkRequestWorkflowData(needs_input=True),
+                    mark_running=True,
+                )
+                task = work_request.get_task()
+                assert isinstance(task, Confirm)
+                task.respond(
+                    user=self.scenario.user, confirm=False, comment="Broken"
+                )
+                work_request.refresh_from_db()
+                assert work_request.completed_at is not None
+
+                self.client.force_login(self.scenario.user)
+                response = self.client.get(work_request.get_absolute_url())
+                tree = self.assertResponseHTML(response)
+                confirmation = tree.xpath("//div[@id='confirmation']")[0]
+                self.assertEqual(len(list(confirmation.p)), 3)
+                self.assertTextContentEqual(
+                    confirmation.p[0],
+                    f"Denied at"
+                    f" {work_request.completed_at.strftime('%Y-%m-%d %H:%M')} "
+                    f" by {self.scenario.user}. {deny_action_message}",
+                )
+                self.assertTextContentEqual(
+                    confirmation.p[1], f"Comment left by {self.scenario.user}:"
+                )
+                self.assertTextContentEqual(confirmation.p[2], "Broken")
 
     def test_internals_event_reactions_json(self) -> None:
         """Assert event_reactions_json card in "Internals" tab."""

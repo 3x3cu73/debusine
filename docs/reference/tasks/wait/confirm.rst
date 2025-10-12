@@ -27,13 +27,3 @@ The ``task_data`` for this task may contain the following keys:
   to show in the "Confirm" button
 * ``deny_label`` (string, defaults to "Abort the workflow"): the label to
   show in the "Deny" button.
-
-UI changes
-~~~~~~~~~~
-
-When showing a completed/aborted work request, the web UI displays:
-
-* the user who took the decision
-* the actual decision taken (show the label of the button "clicked"?)
-* the timestamp of the confirmation
-* the action performed as a result
