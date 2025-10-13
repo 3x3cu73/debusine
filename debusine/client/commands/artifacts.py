@@ -10,7 +10,6 @@
 """Debusine command line interface, artifact management commands."""
 
 import argparse
-import datetime as dt
 import os
 import sys
 from pathlib import Path
@@ -71,43 +70,27 @@ class Create(DebusineCommand, group="artifact"):
     def run(self) -> None:
         """Run the command."""
         if self.args.data is not None:
-            data = self.args.data.read()
+            data_yaml = self.args.data.read()
             self.args.data.close()
             if self.args.data == sys.stdin:
                 print("---")  # avoid confusion between input and output
         else:
-            data = None
+            data_yaml = None
 
-        self._create_artifact(
-            self.args.category,
-            self.args.workspace,
-            self.args.upload,
-            self.args.upload_base_directory,
-            self.args.expire_at,
-            data,
-        )
-
-    def _create_artifact(
-        self,
-        artifact_type: str,
-        workspace: str,
-        upload_paths: list[str],
-        upload_base_directory: str | None,
-        expire_at: dt.datetime | None,
-        data_yaml: str | None,
-    ) -> None:
+        workspace = self.args.workspace
+        expire_at = self.args.expire_at
         data = self._parse_yaml_data(data_yaml)
 
-        artifact_cls = LocalArtifact.class_from_category(artifact_type)
+        artifact_cls = LocalArtifact.class_from_category(self.args.category)
         local_artifact = artifact_cls(data=data)
 
-        if upload_base_directory is not None:
-            upload_base_dir = Path(upload_base_directory).absolute()
+        if self.args.upload_base_directory is not None:
+            upload_base_dir = Path(self.args.upload_base_directory).absolute()
         else:
             upload_base_dir = None
 
         try:
-            for upload_path in upload_paths:
+            for upload_path in self.args.upload:
                 local_artifact.add_local_file(
                     Path(upload_path), artifact_base_dir=upload_base_dir
                 )
@@ -161,11 +144,8 @@ class Show(DebusineCommand, group="artifact"):
 
     def run(self) -> None:
         """Run the command."""
-        self._show_artifact(self.args.id)
-
-    def _show_artifact(self, artifact_id: int) -> None:
         with self._api_call_or_fail():
-            artifact = self.debusine.artifact_get(artifact_id)
+            artifact = self.debusine.artifact_get(self.args.id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
 
 
@@ -190,11 +170,9 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
 
     def run(self) -> None:
         """Run the command."""
-        self._show_artifact_relations(self.args.id, self.args.reverse)
-
-    def _show_artifact_relations(self, artifact_id: int, reverse: bool) -> None:
+        artifact_id = self.args.id
         with self._api_call_or_fail():
-            if reverse:
+            if self.args.reverse:
                 models = self.debusine.relation_list(target_id=artifact_id)
             else:
                 models = self.debusine.relation_list(artifact_id=artifact_id)
@@ -233,18 +211,9 @@ class ImportDebian(DebusineCommand, group="artifact", name="import-debian"):
 
     def run(self) -> None:
         """Run the command."""
-        self._import_debian_artifact(
-            self.args.workspace,
-            self.args.upload,
-            self.args.expire_at,
-        )
-
-    def _import_debian_artifact(
-        self,
-        workspace: str,
-        upload: str,
-        expire_at: dt.datetime | None,
-    ) -> None:
+        workspace = self.args.workspace
+        upload = self.args.upload
+        expire_at = self.args.expire_at
         result: dict[str, Any] = {}
         uploaded = []
         try:
@@ -335,25 +304,15 @@ class Download(DebusineCommand, group="artifact"):
 
     def run(self) -> None:
         """Run the command."""
-        self._download_artifact(
-            self.args.id,
-            tarball=self.args.tarball,
-            target_directory=self.args.target_directory,
-        )
-
-    def _download_artifact(
-        self,
-        artifact_id: int,
-        *,
-        target_directory: Path,
-        tarball: bool,
-    ) -> None:
+        target_directory = self.args.target_directory
         if not os.access(target_directory, os.W_OK):
             self._fail(f"Error: Cannot write to {target_directory}")
 
         with self._api_call_or_fail():
             self.debusine.download_artifact(
-                artifact_id, destination=target_directory, tarball=tarball
+                self.args.id,
+                destination=target_directory,
+                tarball=self.args.tarball,
             )
 
 

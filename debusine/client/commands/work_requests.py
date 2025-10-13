@@ -77,11 +77,10 @@ class Show(DebusineCommand, group="work-request"):
 
     def run(self) -> None:
         """Run the command."""
-        self._show_work_request(self.args.work_request_id)
-
-    def _show_work_request(self, work_request_id: int) -> None:
         with self._api_call_or_fail():
-            work_request = self.debusine.work_request_get(work_request_id)
+            work_request = self.debusine.work_request_get(
+                self.args.work_request_id
+            )
 
         artifacts_information = []
         for artifact_id in work_request.artifacts:
@@ -305,11 +304,22 @@ class Sign(DebusineCommand, group="work-request"):
 
     def run(self) -> None:
         """Run the command."""
-        self._provide_signature(
-            self.args.work_request_id,
-            self.args.local_file,
-            self.args.extra_args,
-        )
+        # Find out what kind of work request we're dealing with.
+        with self._api_call_or_fail():
+            work_request = self.debusine.work_request_get(
+                self.args.work_request_id
+            )
+        match (work_request.task_type, work_request.task_name):
+            case "Wait", "externaldebsign":
+                self._provide_signature_debsign(
+                    work_request, self.args.local_file, self.args.extra_args
+                )
+            case _:
+                self._fail(
+                    f"Don't know how to provide signature for "
+                    f"{work_request.task_type}/{work_request.task_name} "
+                    f"work request"
+                )
 
     def _provide_signature_debsign(
         self,
@@ -404,28 +414,6 @@ class Sign(DebusineCommand, group="work-request"):
                     ),
                 )
 
-    def _provide_signature(
-        self,
-        work_request_id: int,
-        local_file: Path | None,
-        extra_args: list[str],
-    ) -> None:
-        """Provide a work request with an external signature."""
-        # Find out what kind of work request we're dealing with.
-        with self._api_call_or_fail():
-            work_request = self.debusine.work_request_get(work_request_id)
-        match (work_request.task_type, work_request.task_name):
-            case "Wait", "externaldebsign":
-                self._provide_signature_debsign(
-                    work_request, local_file, extra_args
-                )
-            case _:
-                self._fail(
-                    f"Don't know how to provide signature for "
-                    f"{work_request.task_type}/{work_request.task_name} "
-                    f"work request"
-                )
-
 
 class LegacySign(
     Sign, name="provide-signature", deprecated="see `work-request sign`"
@@ -472,19 +460,9 @@ class OnCompleted(DebusineCommand, group="work-request", name="on-completed"):
 
     def run(self) -> None:
         """Run the command."""
-        self._on_work_request_completed(
-            workspaces=self.args.workspace,
-            last_completed_at=self.args.last_completed_at,
-            command=[self.args.command] + self.args.extra_args,
-        )
-
-    def _on_work_request_completed(
-        self,
-        *,
-        workspaces: list[str],
-        last_completed_at: Path | None,
-        command: list[str],
-    ) -> None:
+        workspaces = self.args.workspace
+        last_completed_at = self.args.last_completed_at
+        command = [self.args.command] + self.args.extra_args
         if shutil.which(command[0]) is None:
             self._fail(
                 f'Error: "{command[0]}" does not exist or is not executable'

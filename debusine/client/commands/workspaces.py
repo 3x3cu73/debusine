@@ -61,9 +61,7 @@ class Inheritance(DebusineCommand, group="workspace"):
 
     def run(self) -> None:
         """Run the command."""
-        self._workspace_inheritance(self.args.workspace)
-
-    def _workspace_inheritance(self, workspace: str) -> None:
+        workspace = self.args.workspace
         with self._api_call_or_fail():
             try:
                 current = self.debusine.get_workspace_inheritance(workspace)

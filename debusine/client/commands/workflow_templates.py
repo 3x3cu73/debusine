@@ -55,32 +55,14 @@ class Create(DebusineCommand, group="workflow-template"):
         self.args.data.close()
         if self.args.data == sys.stdin:
             print("---")  # avoid confusion between input and output
-
-        self._create_workflow_template(
-            template_name=self.args.template_name,
-            task_name=self.args.task_name,
-            workspace=self.args.workspace,
-            task_data=data,
-            priority=self.args.priority,
-        )
-
-    def _create_workflow_template(
-        self,
-        *,
-        template_name: str,
-        task_name: str,
-        workspace: str | None,
-        task_data: str,
-        priority: int,
-    ) -> None:
-        parsed_task_data = self._parse_yaml_data(task_data)
+        parsed_task_data = self._parse_yaml_data(data)
 
         workflow_template = WorkflowTemplateRequest(
-            name=template_name,
-            task_name=task_name,
-            workspace=workspace,
+            name=self.args.template_name,
+            task_name=self.args.task_name,
+            workspace=self.args.workspace,
             task_data=parsed_task_data,
-            priority=priority,
+            priority=self.args.priority,
         )
 
         output: dict[str, Any]

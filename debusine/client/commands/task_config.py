@@ -52,18 +52,9 @@ class Pull(DebusineCommand, group="task-config"):
 
     def run(self) -> None:
         """Run the command."""
-        self._task_config_pull(
-            self.args.workdir,
-            workspace=self.args.workspace,
-            collection=self.args.collection,
-        )
-
-    def _task_config_pull(
-        self,
-        workdir: Path,
-        workspace: str | None,
-        collection: str,
-    ) -> None:
+        workdir = self.args.workdir
+        workspace = self.args.workspace
+        collection = self.args.collection
         if not LocalTaskConfigurationRepository.is_checkout(workdir):
             if workspace is None:
                 self._fail(
@@ -140,15 +131,9 @@ class Push(DebusineCommand, group="task-config"):
 
     def run(self) -> None:
         """Run the command."""
-        self._task_config_push(
-            self.args.workdir,
-            dry_run=self.args.dry_run,
-            force=self.args.force,
-        )
-
-    def _task_config_push(
-        self, workdir: Path, dry_run: bool, force: bool
-    ) -> None:
+        workdir = self.args.workdir
+        dry_run = self.args.dry_run
+        force = self.args.force
         if not LocalTaskConfigurationRepository.is_checkout(workdir):
             self._fail(f"{workdir} is not a repository")
         local_repo = LocalTaskConfigurationRepository.from_path(workdir)

@@ -45,31 +45,22 @@ class Create(DebusineCommand, group="asset"):
 
     def run(self) -> None:
         """Run the command."""
-        data = self.args.data.read()
+        data_yaml = self.args.data.read()
         self.args.data.close()
         if self.args.data == sys.stdin:
             print("---")  # avoid confusion between input and output
-
-        self._create_asset(
-            self.args.category,
-            self.args.workspace,
-            data,
-        )
-
-    def _create_asset(
-        self,
-        category: AssetCategory,
-        workspace: str,
-        data_yaml: str | None,
-    ) -> None:
         data = self._parse_yaml_data(data_yaml)
+
+        category = self.args.category
 
         asset_data = asset_data_model(category, data)
 
         try:
             with self._api_call_or_fail():
                 asset = self.debusine.asset_create(
-                    category=category, data=asset_data, workspace=workspace
+                    category=category,
+                    data=asset_data,
+                    workspace=self.args.workspace,
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
@@ -122,18 +113,9 @@ class List(DebusineCommand, group="asset"):
 
     def run(self) -> None:
         """Run the command."""
-        self._list_assets(
-            asset=self.args.id,
-            workspace=self.args.workspace,
-            work_request=self.args.work_request,
-        )
-
-    def _list_assets(
-        self,
-        asset: int | None,
-        workspace: str | None,
-        work_request: int | None,
-    ) -> None:
+        asset = self.args.id
+        workspace = self.args.workspace
+        work_request = self.args.work_request
         if asset is None and workspace is None and work_request is None:
             self._fail(
                 "At least one of --id, --workspace, and --work-request must "

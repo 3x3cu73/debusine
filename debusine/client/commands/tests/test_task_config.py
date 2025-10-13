@@ -129,67 +129,47 @@ class CliTaskConfigPullPushTests(BaseCliTests):
         self.assertEqual(actual, expected)
 
     def test_pull_default_to_current_dir(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Pull._task_config_pull"
-        ) as pull:
-            cli = self.create_cli(["task-config", "pull"])
-            cli.execute()
-        pull.assert_called_with(
-            Path.cwd(), workspace=None, collection="default"
-        )
+        command = self.create_command(["task-config", "pull"])
+        self.assertEqual(command.args.workdir, Path.cwd())
+        self.assertIsNone(command.args.workspace)
+        self.assertEqual(command.args.collection, "default")
 
     def test_pull_workdir(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Pull._task_config_pull"
-        ) as pull:
-            cli = self.create_cli(
-                ["task-config", "pull", "--workdir", self.workdir.as_posix()]
-            )
-            cli.execute()
-        pull.assert_called_with(
-            self.workdir, workspace=None, collection="default"
+        command = self.create_command(
+            ["task-config", "pull", "--workdir", self.workdir.as_posix()]
         )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertIsNone(command.args.workspace)
+        self.assertEqual(command.args.collection, "default")
 
     def test_pull_workspace(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Pull._task_config_pull"
-        ) as pull:
-            cli = self.create_cli(
-                [
-                    "task-config",
-                    "pull",
-                    "--workdir",
-                    self.workdir.as_posix(),
-                    "--workspace=workspace",
-                ]
-            )
-            cli.execute()
-        pull.assert_called_with(
-            self.workdir,
-            workspace="workspace",
-            collection="default",
+        command = self.create_command(
+            [
+                "task-config",
+                "pull",
+                "--workdir",
+                self.workdir.as_posix(),
+                "--workspace=workspace",
+            ]
         )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertEqual(command.args.workspace, "workspace")
+        self.assertEqual(command.args.collection, "default")
 
     def test_pull_collection_name(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Pull._task_config_pull"
-        ) as pull:
-            cli = self.create_cli(
-                [
-                    "task-config",
-                    "pull",
-                    "--workdir",
-                    self.workdir.as_posix(),
-                    "--workspace=workspace",
-                    "collection",
-                ]
-            )
-            cli.execute()
-        pull.assert_called_with(
-            self.workdir,
-            workspace="workspace",
-            collection="collection",
+        command = self.create_command(
+            [
+                "task-config",
+                "pull",
+                "--workdir",
+                self.workdir.as_posix(),
+                "--workspace=workspace",
+                "collection",
+            ]
         )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertEqual(command.args.workspace, "workspace")
+        self.assertEqual(command.args.collection, "collection")
 
     def test_pull_no_workspace(self) -> None:
         fetch = self.mock_fetch(repo=None)
@@ -327,58 +307,46 @@ class CliTaskConfigPullPushTests(BaseCliTests):
         )
 
     def test_push_default_to_current_dir(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Push._task_config_push"
-        ) as push:
-            cli = self.create_cli(["task-config", "push"])
-            cli.execute()
-        push.assert_called_with(Path.cwd(), dry_run=False, force=False)
+        command = self.create_command(["task-config", "push"])
+        self.assertEqual(command.args.workdir, Path.cwd())
+        self.assertFalse(command.args.dry_run)
+        self.assertFalse(command.args.force)
 
     def test_push_workdir(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Push._task_config_push"
-        ) as push:
-            cli = self.create_cli(
-                ["task-config", "push", "--workdir", self.workdir.as_posix()]
-            )
-            cli.execute()
-        push.assert_called_with(
-            self.workdir,
-            dry_run=False,
-            force=False,
+        command = self.create_command(
+            ["task-config", "push", "--workdir", self.workdir.as_posix()]
         )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertFalse(command.args.dry_run)
+        self.assertFalse(command.args.force)
 
     def test_push_dry_run(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Push._task_config_push"
-        ) as push:
-            cli = self.create_cli(
-                [
-                    "task-config",
-                    "push",
-                    "--workdir",
-                    self.workdir.as_posix(),
-                    "--dry-run",
-                ]
-            )
-            cli.execute()
-        push.assert_called_with(self.workdir, dry_run=True, force=False)
+        command = self.create_command(
+            [
+                "task-config",
+                "push",
+                "--workdir",
+                self.workdir.as_posix(),
+                "--dry-run",
+            ]
+        )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertTrue(command.args.dry_run)
+        self.assertFalse(command.args.force)
 
     def test_push_force(self) -> None:
-        with mock.patch(
-            "debusine.client.commands.task_config.Push._task_config_push"
-        ) as push:
-            cli = self.create_cli(
-                [
-                    "task-config",
-                    "push",
-                    "--workdir",
-                    self.workdir.as_posix(),
-                    "--force",
-                ]
-            )
-            cli.execute()
-        push.assert_called_with(self.workdir, dry_run=False, force=True)
+        command = self.create_command(
+            [
+                "task-config",
+                "push",
+                "--workdir",
+                self.workdir.as_posix(),
+                "--force",
+            ]
+        )
+        self.assertEqual(command.args.workdir, self.workdir)
+        self.assertFalse(command.args.dry_run)
+        self.assertTrue(command.args.force)
 
     def test_push_no_workdir(self) -> None:
         path = self.workdir / "does-not-exist"

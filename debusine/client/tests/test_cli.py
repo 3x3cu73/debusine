@@ -104,14 +104,11 @@ class CliTests(BaseCliTests):
             signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
         )
 
-        patcher = mock.patch(
-            "debusine.client.commands.work_requests.Show._show_work_request",
+        with mock.patch(
+            "debusine.client.commands.work_requests.Show.run",
             autospec=True,
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-        cli.execute()
+        ):
+            cli.execute()
 
         # cli.execute() changed the signal handlers for SIG{INT,TERM}
         self.assertEqual(signal.getsignal(signal.SIGINT), cli._exit)
