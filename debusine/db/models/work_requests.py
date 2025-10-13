@@ -1162,6 +1162,15 @@ class WorkRequest(models.Model):
     # See also #656
     workflow_last_activity_at = models.DateTimeField(blank=True, null=True)
     created_by = models.ForeignKey("User", on_delete=models.PROTECT)
+    # Usually null, but may be set for WAIT tasks that were explicitly
+    # completed by a user action.
+    completed_by = models.ForeignKey(
+        "User",
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="completed_work_requests",
+    )
     aborted_by = models.ForeignKey(
         "User",
         blank=True,
@@ -2262,9 +2271,17 @@ class WorkRequest(models.Model):
     def mark_completed(
         self,
         result: "WorkRequest.Results",
+        *,
+        user: "User | None" = None,
         output_data: OutputData | None = None,
     ) -> bool:
-        """Worker has finished executing the task."""
+        """
+        Mark the task as completed.
+
+        This is normally because a worker has finished executing it, though
+        some ``WAIT`` tasks may also be completed by the scheduler or by a
+        user action.
+        """
         if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
             logger.warning(
                 "Cannot mark WorkRequest %s as completed: current status is %s",
@@ -2276,6 +2293,7 @@ class WorkRequest(models.Model):
             raise AssertionError("result cannot be NONE")
 
         self.result = result
+        self.completed_by = user
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
         if output_data is not None:

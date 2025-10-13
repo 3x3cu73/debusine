@@ -142,7 +142,9 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
                     output_data = OutputData.parse_obj(data["output_data"])
                 else:
                     output_data = None
-                work_request.mark_completed(data["result"], output_data)
+                work_request.mark_completed(
+                    data["result"], output_data=output_data
+                )
                 content = None
                 status_code = status.HTTP_200_OK
             else:

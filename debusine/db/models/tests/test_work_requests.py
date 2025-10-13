@@ -3391,7 +3391,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
 
         self.work_request.mark_completed(
-            WorkRequest.Results.SUCCESS, output_data
+            WorkRequest.Results.SUCCESS, output_data=output_data
         )
 
         self.assertQuerySetEqual(
@@ -4738,7 +4738,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         output_data = OutputData(
             runtime_statistics=RuntimeStatistics(duration=10)
         )
-        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data=output_data)
 
         task_history = wr.workspace.get_singleton_collection(
             user=wr.created_by, category=CollectionCategory.TASK_HISTORY
@@ -4779,7 +4779,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         output_data = OutputData(
             runtime_statistics=RuntimeStatistics(duration=10)
         )
-        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data=output_data)
 
         self.assertFalse(
             CollectionItem.objects.active()
@@ -4808,7 +4808,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         output_data = OutputData(
             runtime_statistics=RuntimeStatistics(duration=10)
         )
-        wr.mark_completed(WorkRequest.Results.FAILURE, output_data)
+        wr.mark_completed(WorkRequest.Results.FAILURE, output_data=output_data)
 
         task_history = wr.workspace.get_singleton_collection(
             user=wr.created_by, category=CollectionCategory.TASK_HISTORY
@@ -4857,7 +4857,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         output_data = OutputData(
             runtime_statistics=RuntimeStatistics(duration=10)
         )
-        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data=output_data)
 
         task_history = wr.workspace.get_singleton_collection(
             user=wr.created_by, category=CollectionCategory.TASK_HISTORY
