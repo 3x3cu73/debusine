@@ -1,0 +1,34 @@
+Refactored command line interface to use a ``debusine object verb`` syntax.
+
+Previous commands are hidden from command line help but still work: see for
+example ``debusine show-artifact --help``.
+
+This is the full list of deprecation and changes:
+
+.. table:: Command line redesign
+   :widths: auto
+
+   =============================  =============================
+   Deprecated syntax              New syntax
+   =============================  =============================
+   ``create-artifact``            ``artifact create``
+   ``show-artifact``              ``artifact show``
+   ``show-artifact-relations``    ``artifact show-relations``
+   ``import-debian-artifact``     ``artifact import-debian``
+   ``download-artifact``          ``artifact download``
+   ``create-asset``               ``asset create``
+   ``list-assets``                ``asset list``
+   ``task-config-pull``           ``task-config pull``
+   ``task-config-push``           ``task-config push``
+   ``list-work-requests``         ``work-request list``
+   ``show-work-request``          ``work-request show``
+   ``create-work-request``        ``work-request create``
+   ``manage-work-request``        ``work-request manage``
+   ``retry-work-request``         ``work-request retry``
+   ``abort-work-request``         ``work-request abort``
+   ``provide-signature``          ``work-request sign``
+   ``on-work-request-completed``  ``on-completed``
+   ``create-workflow-template``   ``workflow-template create``
+   ``create-workflow``            ``workflow create``
+   ``workspace-inheritance``      ``workspace inheritance``
+   =============================  =============================
