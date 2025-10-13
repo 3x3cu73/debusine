@@ -57,7 +57,9 @@ class List(DebusineCommand, group="work-request"):
         self._print_yaml(result)
 
 
-class LegacyList(List, name="list-work-requests"):
+class LegacyList(
+    List, name="list-work-requests", deprecated="see `work-request list`"
+):
     """List up to limit most recent work requests."""
 
 
@@ -95,7 +97,9 @@ class Show(DebusineCommand, group="work-request"):
         self._print_yaml(result)
 
 
-class LegacyShow(Show, name="show-work-request"):
+class LegacyShow(
+    Show, name="show-work-request", deprecated="see `work-request show`"
+):
     """Print the status of a work request."""
 
 
@@ -181,7 +185,9 @@ class Create(DebusineCommand, group="work-request"):
         self._print_yaml(output)
 
 
-class LegacyCreate(Create, name="create-work-request"):
+class LegacyCreate(
+    Create, name="create-work-request", deprecated="see `work-request create`"
+):
     """
     Create a work request and schedule the execution.
 
@@ -218,7 +224,9 @@ class Manage(DebusineCommand, group="work-request"):
             )
 
 
-class LegacyManage(Manage, name="manage-work-request"):
+class LegacyManage(
+    Manage, name="manage-work-request", deprecated="see `work-request manage`"
+):
     """Manage a work request."""
 
 
@@ -238,7 +246,9 @@ class Retry(DebusineCommand, group="work-request"):
             self.debusine.work_request_retry(self.args.work_request_id)
 
 
-class LegacyRetry(Retry, name="retry-work-request"):
+class LegacyRetry(
+    Retry, name="retry-work-request", deprecated="see `work-request retry`"
+):
     """Retry a failed work request."""
 
 
@@ -258,7 +268,9 @@ class Abort(DebusineCommand, group="work-request"):
             self.debusine.work_request_abort(self.args.work_request_id)
 
 
-class LegacyAbort(Abort, name="abort-work-request"):
+class LegacyAbort(
+    Abort, name="abort-work-request", deprecated="see `work-request abort`"
+):
     """Abort a failed work request."""
 
 
@@ -415,7 +427,9 @@ class Sign(DebusineCommand, group="work-request"):
                 )
 
 
-class LegacySign(Sign, name="provide-signature"):
+class LegacySign(
+    Sign, name="provide-signature", deprecated="see `work-request sign`"
+):
     """Provide a work request with an external signature."""
 
 
@@ -505,7 +519,11 @@ class OnCompleted(DebusineCommand, group="work-request", name="on-completed"):
         )
 
 
-class LegacyOnCompleted(OnCompleted, name="on-work-request-completed"):
+class LegacyOnCompleted(
+    OnCompleted,
+    name="on-work-request-completed",
+    deprecated="see `work-request on-completed`",
+):
     """
     Execute a command when a work request is completed.
 

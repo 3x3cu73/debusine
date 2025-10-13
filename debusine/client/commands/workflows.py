@@ -81,5 +81,7 @@ class Create(DebusineCommand, group="workflow"):
         self._print_yaml(output)
 
 
-class LegacyCreate(Create, name="create-workflow"):
+class LegacyCreate(
+    Create, name="create-workflow", deprecated="see `workflow create`"
+):
     """Create a workflow from a template."""

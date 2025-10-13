@@ -89,7 +89,9 @@ class Create(DebusineCommand, group="asset"):
             )
 
 
-class LegacyCreate(Create, name="create-asset"):
+class LegacyCreate(
+    Create, name="create-asset", deprecated="see `asset create`"
+):
     """Create an asset."""
 
 
@@ -151,5 +153,5 @@ class List(DebusineCommand, group="asset"):
         self._print_yaml(model_to_json_serializable_list(assets))
 
 
-class LegacyList(List, name="list-assets"):
+class LegacyList(List, name="list-assets", deprecated="see `asset list`"):
     """List assets."""

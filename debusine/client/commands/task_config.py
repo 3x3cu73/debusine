@@ -97,7 +97,9 @@ class Pull(DebusineCommand, group="task-config"):
         )
 
 
-class LegacyPull(Pull, name="task-config-pull"):
+class LegacyPull(
+    Pull, name="task-config-pull", deprecated="see `task-config pull`"
+):
     """
     Check out a task configuration collection.
 
@@ -204,7 +206,9 @@ class Push(DebusineCommand, group="task-config"):
         )
 
 
-class LegacyPush(Push, name="task-config-push"):
+class LegacyPush(
+    Push, name="task-config-push", deprecated="see `task-config push`"
+):
     """
     Send local task configuration data to Debusine.
 

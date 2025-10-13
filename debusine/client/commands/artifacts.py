@@ -143,7 +143,9 @@ class Create(DebusineCommand, group="artifact"):
                 self.debusine.upload_files(artifact_created.id, files_to_upload)
 
 
-class LegacyCreate(Create, name="create-artifact"):
+class LegacyCreate(
+    Create, name="create-artifact", deprecated="see `artifact create`"
+):
     """Create an artifact."""
 
 
@@ -167,7 +169,7 @@ class Show(DebusineCommand, group="artifact"):
         self._print_yaml(model_to_json_serializable_dict(artifact))
 
 
-class LegacyShow(Show, name="show-artifact"):
+class LegacyShow(Show, name="show-artifact", deprecated="see `artifact show`"):
     """Show artifact information."""
 
 
@@ -201,7 +203,11 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
         self._print_yaml(relations)
 
 
-class LegacyShowRelations(ShowRelations, name="show-artifact-relations"):
+class LegacyShowRelations(
+    ShowRelations,
+    name="show-artifact-relations",
+    deprecated="see `artifact show-relations`",
+):
     """Show artifact relations."""
 
 
@@ -300,7 +306,11 @@ class ImportDebian(DebusineCommand, group="artifact", name="import-debian"):
             raise SystemExit(3)
 
 
-class LegacyImportDebian(ImportDebian, name="import-debian-artifact"):
+class LegacyImportDebian(
+    ImportDebian,
+    name="import-debian-artifact",
+    deprecated="see `artifact import-debian`",
+):
     """Import a Debian source/binary package."""
 
 
@@ -347,5 +357,9 @@ class Download(DebusineCommand, group="artifact"):
             )
 
 
-class LegacyDownload(Download, name="download-artifact"):
+class LegacyDownload(
+    Download,
+    name="download-artifact",
+    deprecated="see `artifact download`",
+):
     """Download an artifact in .tar.gz format."""

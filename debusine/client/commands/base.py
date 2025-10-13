@@ -57,18 +57,24 @@ class Command(abc.ABC):
     """
 
     name: ClassVar[str]
+    deprecated: ClassVar[str | None]
     commands_by_group: dict[str | None, list[type["Command"]]] = defaultdict(
         list
     )
 
     def __init_subclass__(
-        cls, name: str | None = None, group: str | None = None, **kwargs: Any
+        cls,
+        name: str | None = None,
+        group: str | None = None,
+        deprecated: str | None = None,
+        **kwargs: Any,
     ) -> None:
         """Register this class as a subcommand."""
         super().__init_subclass__(**kwargs)
         if inspect.isabstract(cls):
             return
         cls.name = name or cls.__name__.lower()
+        cls.deprecated = deprecated
         cls.commands_by_group[group].append(cls)
 
     def __init__(self, args: argparse.Namespace) -> None:
@@ -113,8 +119,13 @@ class Command(abc.ABC):
                 + ', '.join(repr(x) for x in cls.commands_by_group.keys())
             )
         for command_cls in cls.commands_by_group[group]:
+            description = _get_help(command_cls)
+            kwargs: dict[str, Any] = {"help": description}
+            if command_cls.deprecated:
+                del kwargs["help"]
+                description = f"Deprecated: {command_cls.deprecated}"
             subparser = subparsers.add_parser(
-                command_cls.name, help=_get_help(command_cls)
+                command_cls.name, description=description, **kwargs
             )
             subparser.set_defaults(command_cls=command_cls)
             command_cls.configure(subparser)

@@ -121,5 +121,9 @@ class Inheritance(DebusineCommand, group="workspace"):
         self._print_yaml(current.dict())
 
 
-class LegacyInheritance(Inheritance, name="workspace-inheritance"):
+class LegacyInheritance(
+    Inheritance,
+    name="workspace-inheritance",
+    deprecated="see `workspace inheritance`",
+):
     """Query and change the inheritance chain of a workspace."""
