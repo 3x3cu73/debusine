@@ -21,6 +21,7 @@ from unittest.mock import MagicMock
 from urllib.parse import urlsplit, urlunsplit
 
 from debusine.client.cli import Cli
+from debusine.client.commands.base import Command
 from debusine.test import TestCase
 
 
@@ -87,6 +88,19 @@ class BaseCliTests(TestCase):
             argv = ['--config', config] + argv
 
         return Cli(argv)
+
+    def create_command(
+        self, argv: list[str], create_config: bool = True
+    ) -> Command:
+        """
+        Return a Command object instantiated using argv.
+
+        :param argv: arguments passed to the Cli class.
+        :param create_config: True for creating a config file and adding
+          --config config_file_path into CLI's argv.
+        """
+        cli = self.create_cli(argv, create_config=create_config)
+        return cli.get_command()
 
     def create_config_file(self) -> str:
         """Write a config file and returns the path."""

@@ -25,7 +25,6 @@ import yaml
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client import exceptions
-from debusine.client.commands.artifacts import Show, ShowRelations
 from debusine.client.commands.base import DebusineCommand
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.debusine import Debusine
@@ -1178,8 +1177,8 @@ class CliShowArtifactTests(BaseCliTests):
         debusine.return_value.artifact_get.return_value = (
             create_artifact_response(id=artifact_id)
         )
-        args = self.build_parsed_namespace(id=artifact_id)
-        cmd = Show(args)
+        cmd = self.create_command(["artifact", "show", str(artifact_id)])
+        assert isinstance(cmd, DebusineCommand)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
@@ -1241,8 +1240,10 @@ class CliShowArtifactRelationsTests(BaseCliTests):
                 ),
             )
         )
-        args = self.build_parsed_namespace(id=artifact_id, reverse=False)
-        cmd = ShowRelations(args)
+        cmd = self.create_command(
+            ["artifact", "show-relations", str(artifact_id)]
+        )
+        assert isinstance(cmd, DebusineCommand)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
@@ -1293,8 +1294,10 @@ class CliShowArtifactRelationsTests(BaseCliTests):
                 ),
             )
         )
-        args = self.build_parsed_namespace(id=artifact_id, reverse=True)
-        cmd = ShowRelations(args)
+        cmd = self.create_command(
+            ["artifact", "show-relations", "--reverse", str(artifact_id)]
+        )
+        assert isinstance(cmd, DebusineCommand)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
