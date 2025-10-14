@@ -872,12 +872,10 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_pending()
             sbuild.mark_completed(WorkRequest.Results.SUCCESS)
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_pending()
             sbuild.mark_completed(WorkRequest.Results.SUCCESS)
 
         reference_piuparts_workflow = reference.children.get(

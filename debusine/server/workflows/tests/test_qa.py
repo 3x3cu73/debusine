@@ -1668,7 +1668,6 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "work_request_id": reference_autopkgtest_task.id,
             },
         )
-        reference_autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
 
         return self.orchestrate(
             extra_data={
