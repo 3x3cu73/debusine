@@ -27,7 +27,7 @@ This is the full list of deprecation and changes:
    ``retry-work-request``         ``work-request retry``
    ``abort-work-request``         ``work-request abort``
    ``provide-signature``          ``work-request sign``
-   ``on-work-request-completed``  ``on-completed``
+   ``on-work-request-completed``  ``work-request on-completed``
    ``create-workflow-template``   ``workflow-template create``
    ``create-workflow``            ``workflow create``
    ``workspace-inheritance``      ``workspace inheritance``
