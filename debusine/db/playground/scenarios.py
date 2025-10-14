@@ -591,16 +591,14 @@ class UIPlayground(DefaultContext):
             environment=self.env_s390x,
             workflow=workflow,
         )
-        wr_s390x.mark_pending()
-        wr_s390x.mark_running()
-        wr_s390x.mark_completed(WorkRequest.Results.FAILURE)
-        wr_s390x.save()
+        self.playground.advance_work_request(
+            wr_s390x, mark_running=True, result=WorkRequest.Results.FAILURE
+        )
 
         # Retrying succeeded
         new_wr_s390x = wr_s390x.retry()
-        new_wr_s390x.mark_pending()
-        new_wr_s390x.mark_running()
-        new_wr_s390x.mark_completed(WorkRequest.Results.SUCCESS)
-        new_wr_s390x.save()
+        self.playground.advance_work_request(
+            new_wr_s390x, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
 
         return workflow
