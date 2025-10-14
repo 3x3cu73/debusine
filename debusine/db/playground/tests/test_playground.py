@@ -52,6 +52,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.worker_pools.models import (
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPoolSpecification,
@@ -1406,3 +1407,24 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             playground.build_scenario(scenario, scenario_name="test")
             self.assertEqual(playground.scenarios, {"test": scenario})
             self.assertIsNone(context.scope)
+
+    def test_assign_worker_invalid_type(self) -> None:
+        playground = Playground()
+        package = playground.create_upload_artifacts().upload
+        for wr in (
+            playground.create_internal_task(task_name="workflow"),
+            playground.create_wait_task(
+                task_name="externaldebsign",
+                task_data=ExternalDebsignData(unsigned=package.pk),
+                workflow_data=WorkRequestWorkflowData(needs_input=True),
+            ),
+            playground.create_workflow(),
+        ):
+            with (
+                self.subTest(task_type=str(wr.task_type)),
+                self.assertRaisesRegex(
+                    NotImplementedError,
+                    f"Cannot assign a worker to a {wr.task_type} work request",
+                ),
+            ):
+                playground.assign_worker(wr)

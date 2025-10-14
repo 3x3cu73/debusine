@@ -3399,6 +3399,15 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert self.work_request.completed_at is not None
         self.assertLess(self.work_request.completed_at, timezone.now())
 
+    def test_mark_completed_no_result_none(self) -> None:
+        self.playground.advance_work_request(
+            self.work_request, mark_running=True
+        )
+        with self.assertRaisesRegex(
+            StatusChangeError, r"result cannot be NONE"
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.NONE)
+
     def test_mark_completed_updates_workflow_last_activity_at(self) -> None:
         """
         Test mark_completed() updates its workflow's activity.
