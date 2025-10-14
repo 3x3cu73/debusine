@@ -18,6 +18,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.views import exception_handler, set_rollback
@@ -98,6 +99,10 @@ def debusine_exception_handler(
                 detail=exc.debusine_detail,
                 validation_errors=exc.debusine_validation_errors,
                 status_code=exc.debusine_status_code,
+            )
+        case Http404():
+            return ProblemResponse(
+                title="Object not found", status_code=status.HTTP_404_NOT_FOUND
             )
         case _:
             rest_response = exception_handler(exc, context)

@@ -13,9 +13,11 @@ import heapq
 import logging
 import re
 from functools import cached_property, total_ordering
-from typing import Any
+from typing import Any, TYPE_CHECKING, TypeAlias
 
-from rest_framework import status
+from django.shortcuts import get_object_or_404
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,9 +30,11 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
+from debusine.db.models.collections import CollectionQuerySet
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
+    BaseSerializerBase,
     CollectionSerializer,
     TaskConfigurationCollectionContents,
     TaskConfigurationCollectionContentsSerializer,
@@ -40,6 +44,16 @@ from debusine.server.views.base import BaseAPIView
 from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    GenericViewSetBase: TypeAlias = viewsets.GenericViewSet
+else:
+    # GenericViewSet doesn't support generic types at run-time yet.
+    class _GenericViewSetBase:
+        def __class_getitem__(*args):
+            return viewsets.GenericViewSet
+
+    GenericViewSetBase = _GenericViewSetBase
 
 
 @total_ordering
@@ -296,49 +310,48 @@ class TaskConfigurationCollectionView(BaseAPIView):
         )
 
 
-class CollectionView(BaseAPIView):
-    """View to inspect and configure a collection."""
+class CollectionViewSet(
+    BaseAPIView,
+    mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
+    mixins.UpdateModelMixin,
+    GenericViewSetBase[Collection],
+):
+    """Provide access to collections."""
 
     permission_classes = [IsTokenUserAuthenticated]
     parser_classes = [JSONParser]
+    serializer_class = CollectionSerializer
 
-    def get_collection(
-        self, workspace: str, category: str, name: str
-    ) -> Collection:
-        """Set up self.workspace and self.collection."""
-        workspace = self.kwargs["workspace"]
-        self.set_current_workspace(workspace)
-        try:
-            collection = context.require_workspace().get_collection(
-                user=context.require_user(),
-                category=category,
-                name=name,
-            )
-        except Collection.DoesNotExist:
-            raise DebusineAPIException(
-                title="Collection not found",
-                detail=(
-                    f"{category!r} collection {name!r} does not exist"
-                    f" in workspace {workspace!r}"
-                ),
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-        self.enforce(collection.can_display)
-        return collection
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        """Return the initial request object."""
+        super().initial(request, *args, **kwargs)
+        self.set_current_workspace(kwargs["workspace"])
 
-    def get(
+    def get_queryset(self) -> CollectionQuerySet[Any]:
+        """Filter accessible collections."""
+        return Collection.objects.can_display(context.user).filter(
+            workspace=context.require_workspace()
+        )
+
+    @action(
+        detail=False,
+        url_path=r"(?P<category>[^/]+)/(?P<name>[^/]+)",
+        url_name="lookup",
+    )
+    def lookup(
         self,
         request: Request,  # noqa: U100
-        workspace: str,
-        ccat: str,
-        cname: str,
+        workspace: str,  # noqa: U100
+        category: str,
+        name: str,
     ) -> Response:
-        """Retrieve the contents of the collection."""
-        collection = self.get_collection(workspace, ccat, cname)
-        return Response(
-            CollectionSerializer(collection).data,
-            status=status.HTTP_200_OK,
+        """Look up a collection by name."""
+        collection = get_object_or_404(
+            self.get_queryset(), name=name, category=category
         )
+        serializer = self.get_serializer(collection)
+        return Response(serializer.data)
 
     def set_name(self, collection: Collection, name: str) -> bool:
         """
@@ -418,16 +431,20 @@ class CollectionView(BaseAPIView):
         collection.data = value
         return True
 
-    def post(
-        self, request: Request, workspace: str, ccat: str, cname: str
-    ) -> Response:
-        """Update the contents of the collection."""
-        collection = self.get_collection(workspace, ccat, cname)
+    def perform_update(self, serializer: BaseSerializerBase[Any]) -> None:
+        """Perform updates on the collection."""
+        assert isinstance(serializer, CollectionSerializer)
+        collection = serializer.instance
+        assert isinstance(collection, Collection)
         self.enforce(collection.can_configure)
-        serializer = CollectionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
 
         changed: bool = False
+        if "category" in serializer.validated_data:
+            if serializer.validated_data["category"] != collection.category:
+                raise DebusineAPIException(
+                    title="The category of a collection cannot be changed",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
         if "name" in serializer.validated_data:
             changed = (
                 self.set_name(collection, serializer.validated_data["name"])
@@ -457,8 +474,3 @@ class CollectionView(BaseAPIView):
 
         if changed:
             collection.save()
-
-        return Response(
-            CollectionSerializer(collection).data,
-            status=status.HTTP_200_OK,
-        )

@@ -9,10 +9,10 @@
 
 """Models used by debusine client."""
 
+import datetime as dt
 import json
 import re
 from collections.abc import Collection, Iterator, Sequence
-from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Generic, Literal, NewType, Self, TypeVar
@@ -59,9 +59,9 @@ class WorkRequestResponse(StrictBaseModel):
 
     id: int
     url: str
-    created_at: datetime
-    started_at: datetime | None = None
-    completed_at: datetime | None = None
+    created_at: dt.datetime
+    started_at: dt.datetime | None = None
+    completed_at: dt.datetime | None = None
     duration: int | None = None
     status: str
     result: str
@@ -95,7 +95,7 @@ class OnWorkRequestCompleted(StrictBaseModel):
     """
 
     work_request_id: int
-    completed_at: datetime
+    completed_at: dt.datetime
     result: str
 
 
@@ -186,7 +186,7 @@ class ArtifactCreateRequest(StrictBaseModel):
     files: FilesRequestType = FilesRequestType({})
     data: dict[str, Any] = {}
     work_request: int | None = None
-    expire_at: datetime | None = None
+    expire_at: dt.datetime | None = None
 
 
 class ArtifactResponse(StrictBaseModel):
@@ -196,11 +196,11 @@ class ArtifactResponse(StrictBaseModel):
     url: str
     workspace: str
     category: str
-    created_at: datetime
+    created_at: dt.datetime
     data: dict[str, Any]
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
-    expire_at: datetime | None = None
+    expire_at: dt.datetime | None = None
     files: FilesResponseType = FilesResponseType({})
 
 
@@ -537,6 +537,17 @@ class WorkspaceInheritanceChain(StrictBaseModel):
                 for value in values
             ]
         )
+
+
+class CollectionData(StrictBaseModel):
+    """Information about a collection."""
+
+    id: int
+    name: str
+    category: str
+    full_history_retention_period: int | None = None
+    metadata_only_retention_period: int | None = None
+    data: dict[str, Any]
 
 
 def model_to_json_serializable_dict(

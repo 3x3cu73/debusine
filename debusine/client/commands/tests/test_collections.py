@@ -1,0 +1,141 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for the debusine Cli Collection commands."""
+
+from functools import partial
+from unittest import mock
+
+import yaml
+
+from debusine.artifacts.models import CollectionCategory
+from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.tests.base import BaseCliTests
+from debusine.client.models import (
+    CollectionData,
+    model_to_json_serializable_dict,
+)
+
+
+class ShowTests(BaseCliTests):
+    """Tests for the :py:class:`collections.Show` class."""
+
+    def test_show(self) -> None:
+        data = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+
+        command = self.create_command(
+            ["collection", "show", "workspace", "category", "name"]
+        )
+        assert isinstance(command, DebusineCommand)
+        with mock.patch.object(
+            command.debusine, "get_collection", return_value=data
+        ) as get_collection:
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(data)
+        )
+        self.assertEqual(stderr, "")
+        get_collection.assert_called_once_with("workspace", "category", "name")
+
+
+class ManageTests(BaseCliTests):
+    """Tests for the :py:class:`collections.Manage` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sample = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+        self.edited = self.sample.copy()
+
+    def assertManages(self, *args: str) -> None:
+        """Call update_collection with the given arguments match self.edited."""
+        command = self.create_command(
+            ["collection", "manage", "workspace", "category", "name", *args]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine, "get_collection", return_value=self.sample
+            ),
+            mock.patch.object(
+                command.debusine, "update_collection", return_value=self.edited
+            ) as update_collection,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        update_collection.assert_called_once_with("workspace", self.edited)
+
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(self.edited)
+        )
+        self.assertEqual(stderr, "")
+
+    def test_set_full_history_retention_period(self) -> None:
+        self.edited.full_history_retention_period = 1
+        self.assertManages("--full-history-retention-period=1")
+
+    def test_unset_full_history_retention_period(self) -> None:
+        self.edited.full_history_retention_period = None
+        self.assertManages("--full-history-retention-period=-")
+
+    def test_set_metadata_only_retention_period(self) -> None:
+        self.edited.metadata_only_retention_period = 1
+        self.assertManages("--metadata-only-retention-period=1")
+
+    def test_unset_metadata_only_retention_period(self) -> None:
+        self.edited.metadata_only_retention_period = None
+        self.assertManages("--metadata-only-retention-period=-")
+
+    def test_set_data(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'test': 7}")
+        self.edited.data = {"test": 7}
+        self.assertManages(f"--data={infile}")
+
+    def test_set_data_stdin(self) -> None:
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.edited.data = {"test": 7}
+        self.assertManages("--data=-")
+
+    def test_invalid_period(self) -> None:
+        stderr, stdout = self.capture_output(
+            partial(
+                self.create_command,
+                [
+                    "collection",
+                    "manage",
+                    "workspace",
+                    "category",
+                    "name",
+                    "--full-history-retention-period=invalid",
+                ],
+            ),
+            assert_system_exit_code=2,
+        )
+        self.assertRegex(
+            stderr,
+            r"error: retention period must be a number or '-'",
+        )

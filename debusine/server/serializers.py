@@ -9,6 +9,7 @@
 
 """Mapping database models to REST Api support."""
 
+import datetime as dt
 from collections.abc import Callable
 from copy import copy
 from typing import Any, NamedTuple, Never, TYPE_CHECKING, TypeAlias, TypeVar
@@ -58,10 +59,18 @@ from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import EventReactions, OutputData, WorkerType
 
 if TYPE_CHECKING:
+    BaseSerializerBase: TypeAlias = serializers.BaseSerializer
     SerializerMixinBase: TypeAlias = serializers.Serializer[Any]
     SlugRelatedFieldBase = serializers.SlugRelatedField
     FieldBase = serializers.Field
 else:
+    # BaseSerializer doesn't support generic types at run-time yet.
+    class _BaseSerializerBase:
+        def __class_getitem__(*args):
+            return serializers.BaseSerializer
+
+    BaseSerializerBase = _BaseSerializerBase
+
     SerializerMixinBase = object
 
     # SlugRelatedField doesn't support generic types at run-time yet.
@@ -896,6 +905,18 @@ class WorkspaceChainSerializer(serializers.Serializer[Never]):
     )
 
 
+class DurationInDays(FieldBase[dt.timedelta, int, int, dt.timedelta]):
+    """Represent a duration field reduced to a number of days."""
+
+    def to_representation(self, value: dt.timedelta) -> int:
+        """Represent a timedelta as a number of days."""
+        return value.days
+
+    def to_internal_value(self, data: int) -> dt.timedelta:
+        """Parse a timedelta from a number of days."""
+        return dt.timedelta(days=int(data))
+
+
 class CollectionSerializer(
     DebusineSerializerMixin, serializers.ModelSerializer[Collection]
 ):
@@ -903,12 +924,20 @@ class CollectionSerializer(
 
     validation_error_title = "Cannot deserialize collection"
 
+    category = serializers.CharField(required=False)
     name = serializers.CharField(required=False)
+    full_history_retention_period = DurationInDays(
+        allow_null=True, required=False
+    )
+    metadata_only_retention_period = DurationInDays(
+        allow_null=True, required=False
+    )
 
     class Meta:
         model = Collection
         fields = [
             'id',
+            'category',
             'name',
             'full_history_retention_period',
             'metadata_only_retention_period',

@@ -86,6 +86,12 @@ class Cli:
         )
         Command.add_subparser(
             subparsers,
+            "collection",
+            argument_help="Collection management",
+            subparser_help="Collection management subcommands",
+        )
+        Command.add_subparser(
+            subparsers,
             "workflow-template",
             argument_help="Workflow template management",
             subparser_help="Workflow template management subcommands",

@@ -10,8 +10,9 @@
 """Tests for the collections views."""
 
 import datetime as dt
-from typing import Any, ClassVar, assert_never
+from typing import Any, ClassVar, Literal, assert_never
 
+from django.db.models import Max
 from django.urls import reverse
 from rest_framework import status
 
@@ -21,6 +22,8 @@ from debusine.artifacts.models import (
     DebusineTaskConfiguration,
     TaskTypes,
 )
+from debusine.client.exceptions import DebusineError
+from debusine.client.models import CollectionData
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebusineTaskConfigurationManager
@@ -28,10 +31,10 @@ from debusine.server.views.collections import (
     ComparableItem,
     TaskConfigurationCollectionView,
 )
+from debusine.server.views.tests.base import TestCase
 from debusine.test.django import (
     AllowAll,
     DenyAll,
-    TestCase,
     TestResponseType,
     override_permission,
 )
@@ -613,107 +616,149 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 )
 
 
-class CollectionViewTests(TestCase):
-    """Tests for CollectionView."""
+class CollectionViewSetTests(TestCase):
+    """Tests for :py:class:`CollectionViewSet`."""
 
     scenario = scenarios.DefaultContextAPI()
-    collection: ClassVar[Collection]
-    manager: ClassVar[DebusineTaskConfigurationManager]
+    sid: ClassVar[Collection]
+    trixie: ClassVar[Collection]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.collection = cls.playground.create_collection(
-            "test", CollectionCategory.TEST, data={"key": "value"}
+        cls.sid = cls.playground.create_collection(
+            "sid", CollectionCategory.SUITE, data={"test": 1}
+        )
+        cls.trixie = cls.playground.create_collection(
+            "trixie", CollectionCategory.SUITE, data={"test": 1}
+        )
+
+    def _reverse(
+        self,
+        action: Literal["list", "detail", "lookup"],
+        collection: int | Collection | None,
+        workspace: Workspace | str | None,
+        **kwargs: str,
+    ) -> str:
+        """Build the URL for a test request."""
+        match workspace:
+            case None:
+                workspace_name = self.scenario.workspace.name
+            case str():
+                workspace_name = workspace
+            case _:
+                workspace_name = workspace.name
+
+        kwargs["workspace"] = workspace_name
+
+        if action not in ("list", "lookup"):
+            match collection:
+                case None:
+                    kwargs["pk"] = str(self.sid.pk)
+                case int():
+                    kwargs["pk"] = str(collection)
+                case Collection():
+                    kwargs["pk"] = str(collection.pk)
+                case _ as unreachable:
+                    assert_never(unreachable)
+
+        return reverse(f"api:collection-{action}", kwargs=kwargs)
+
+    def _headers(self, user_token: bool) -> dict[str, str]:
+        """Build headers for a test request."""
+        match user_token:
+            case True:
+                return {"token": self.scenario.user_token.key}
+            case False:
+                return {}
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def lookup(
+        self,
+        action: Literal["lookup"] = "lookup",
+        category: str = CollectionCategory.SUITE,
+        name: str = "sid",
+        workspace: Workspace | str | None = None,
+        user_token: bool = True,
+    ) -> TestResponseType:
+        """GET request for the lookup endpoint."""
+        return self.client.get(
+            self._reverse(
+                action, None, workspace, category=category, name=name
+            ),
+            content_type="application/json",
+            headers=self._headers(user_token),
         )
 
     def get(
         self,
-        name: str = "test",
+        action: Literal["list", "detail"],
+        collection: int | Collection | None = None,
         workspace: Workspace | str | None = None,
-        category: CollectionCategory = CollectionCategory.TEST,
         user_token: bool = True,
     ) -> TestResponseType:
         """GET request for a named collection."""
-        match workspace:
-            case None:
-                workspace_name = self.scenario.workspace.name
-            case str():
-                workspace_name = workspace
-            case _:
-                workspace_name = workspace.name
-
-        match user_token:
-            case True:
-                headers = {"token": self.scenario.user_token.key}
-            case False:
-                headers = {}
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
-
         return self.client.get(
-            reverse(
-                "api:collection",
-                kwargs={
-                    "workspace": workspace_name,
-                    "ccat": category,
-                    "cname": name,
-                },
-            ),
+            self._reverse(action, collection, workspace),
             content_type="application/json",
-            headers=headers,
+            headers=self._headers(user_token),
         )
 
-    def post(
+    def put(
         self,
-        name: str = "test",
+        action: Literal["list", "detail"] = "detail",
+        collection: int | Collection | None = None,
         workspace: Workspace | str | None = None,
-        category: CollectionCategory = CollectionCategory.TEST,
         user_token: bool = True,
         data: dict[str, Any] | None = None,
     ) -> TestResponseType:
-        """POST request for a named collection."""
-        match workspace:
-            case None:
-                workspace_name = self.scenario.workspace.name
-            case str():
-                workspace_name = workspace
-            case _:
-                workspace_name = workspace.name
-
-        match user_token:
-            case True:
-                headers = {"token": self.scenario.user_token.key}
-            case False:
-                headers = {}
-                pass
-            case _ as unreachable:
-                assert_never(unreachable)
-
-        if data is None:
-            data = {}
-
-        return self.client.post(
-            reverse(
-                "api:collection",
-                kwargs={
-                    "workspace": workspace_name,
-                    "ccat": category,
-                    "cname": name,
-                },
-            ),
-            data=data,
+        """PUT request for a named collection."""
+        return self.client.put(
+            self._reverse(action, collection, workspace),
+            data=data or {},
             content_type="application/json",
-            headers=headers,
+            headers=self._headers(user_token),
         )
+
+    def patch(
+        self,
+        action: Literal["list", "detail"] = "detail",
+        collection: int | Collection | None = None,
+        workspace: Workspace | str | None = None,
+        user_token: bool = True,
+        data: dict[str, Any] | None = None,
+    ) -> TestResponseType:
+        """PATCH request for a named collection."""
+        return self.client.patch(
+            self._reverse(action, collection, workspace),
+            data=data or {},
+            content_type="application/json",
+            headers=self._headers(user_token),
+        )
+
+    def assertSidUnchanged(self) -> None:
+        """Ensure self.sid is unchanged."""
+        self.sid.refresh_from_db()
+        self.assertEqual(self.sid.name, "sid")
+        self.assertEqual(self.sid.category, CollectionCategory.SUITE)
+        self.assertIsNone(self.sid.full_history_retention_period)
+        self.assertIsNone(self.sid.metadata_only_retention_period)
+        self.assertEqual(self.sid.data, {"test": 1})
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
-        for method in "get", "post":
-            with self.subTest(method=method):
-                response = getattr(self, method)(user_token=False)
+        for action, method in (
+            ("lookup", "lookup"),
+            ("list", "get"),
+            ("detail", "get"),
+            ("detail", "put"),
+            ("detail", "patch"),
+        ):
+            with self.subTest(action=action, method=method):
+                response = getattr(self, method)(action, user_token=False)
                 self.assertResponseProblem(
                     response,
                     "Error",
@@ -725,9 +770,17 @@ class CollectionViewTests(TestCase):
 
     def test_workspace_not_found(self) -> None:
         """Workspace must exist."""
-        for method in "get", "post":
-            with self.subTest(method=method):
-                response = getattr(self, method)(workspace="does-not-exist")
+        for action, method in (
+            ("lookup", "lookup"),
+            ("list", "get"),
+            ("detail", "get"),
+            ("detail", "put"),
+            ("detail", "patch"),
+        ):
+            with self.subTest(action=action, method=method):
+                response = getattr(self, method)(
+                    action, workspace="does-not-exist"
+                )
                 self.assertResponseProblem(
                     response,
                     "Workspace not found",
@@ -740,9 +793,14 @@ class CollectionViewTests(TestCase):
     def test_workspace_not_accessible(self) -> None:
         """User must be able to display the workspace."""
         workspace = self.playground.create_workspace(name="private")
-        for method in "get", "post":
-            with self.subTest(method=method):
-                response = getattr(self, method)(workspace=workspace)
+        for action, method in (
+            ("list", "get"),
+            ("detail", "get"),
+            ("detail", "put"),
+            ("detail", "patch"),
+        ):
+            with self.subTest(action=action, method=method):
+                response = getattr(self, method)(action, workspace=workspace)
                 self.assertResponseProblem(
                     response,
                     "Workspace not found",
@@ -754,113 +812,135 @@ class CollectionViewTests(TestCase):
 
     def test_not_found(self) -> None:
         """The collection must exist."""
-        for method in "get", "post":
+        max_id = Collection.objects.aggregate(Max('id'))['id__max']
+        for method in ("get", "put", "patch"):
             with self.subTest(method=method):
-                response = getattr(self, method)(name="does-not-exist")
+                response = getattr(self, method)(
+                    "detail", collection=max_id + 1
+                )
                 self.assertResponseProblem(
                     response,
-                    "Collection not found",
-                    detail_pattern=(
-                        "'debusine:test' collection 'does-not-exist'"
-                        " does not exist in workspace 'System'"
-                    ),
+                    "Object not found",
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
 
-    def test_get_unauthorized(self) -> None:
+    def test_detail_unauthorized(self) -> None:
         """The user must be able to display the collection."""
-        with override_permission(Collection, "can_display", DenyAll):
-            response = self.get()
-            self.assertResponseProblem(
-                response,
-                ("playground cannot display collection test@debusine:test"),
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+        for method in ("get", "put", "patch"):
+            with (
+                self.subTest(method=method),
+                override_permission(Collection, "can_display", DenyAll),
+            ):
+                response = getattr(self, method)("detail")
+                self.assertResponseProblem(
+                    response,
+                    "Object not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
-    def test_post_unauthorized(self) -> None:
+    def test_update_unauthorized(self) -> None:
         """The user must be able to display the collection."""
-        with override_permission(
-            Workspace, "can_edit_task_configuration", DenyAll
-        ):
-            response = self.post()
-            self.assertResponseProblem(
-                response,
-                "playground cannot configure collection test@debusine:test",
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+        for method in ("put", "patch"):
+            with (
+                self.subTest(method=method),
+                override_permission(Collection, "can_configure", DenyAll),
+            ):
+                response = getattr(self, method)("detail")
+                self.assertResponseProblem(
+                    response,
+                    f"playground cannot configure collection {self.sid}",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
 
-    def test_get(self) -> None:
-        response = self.get()
+    def test_lookup(self) -> None:
+        response = self.lookup()
         data = self.assertAPIResponseOk(response)
         assert data == {
-            "id": self.collection.pk,
-            "name": "test",
+            "id": self.sid.pk,
+            "name": self.sid.name,
+            "category": self.sid.category,
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
-            "data": {"key": "value"},
+            "data": {"test": 1},
+        }
+
+    def test_lookup_not_found(self) -> None:
+        response = self.lookup(category=CollectionCategory.SUITE, name="buster")
+        self.assertResponseProblem(
+            response,
+            "Object not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_detail(self) -> None:
+        response = self.get("detail")
+        data = self.assertAPIResponseOk(response)
+        assert data == {
+            "id": self.sid.pk,
+            "name": self.sid.name,
+            "category": self.sid.category,
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"test": 1},
         }
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_noop(self) -> None:
-        response = self.post(data={})
+    def test_patch_noop(self) -> None:
+        response = self.patch(data={})
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
-            "name": "test",
+            "id": self.sid.pk,
+            "category": self.sid.category,
+            "name": self.sid.name,
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
-            "data": {"key": "value"},
+            "data": self.sid.data,
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "test")
-        self.assertIsNone(self.collection.full_history_retention_period)
-        self.assertIsNone(self.collection.metadata_only_retention_period)
-        self.assertEqual(self.collection.data, {"key": "value"})
+        self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
     def test_post_noop_all_set(self) -> None:
-        response = self.post(
+        response = self.patch(
             data={
-                "name": "test",
+                "name": "sid",
                 "full_history_retention_period": None,
                 "metadata_only_retention_period": None,
-                "data": {"key": "value"},
-            }
+                "data": {"test": 1},
+            },
         )
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
-            "name": "test",
+            "id": self.sid.pk,
+            "category": self.sid.category,
+            "name": self.sid.name,
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
-            "data": {"key": "value"},
+            "data": self.sid.data,
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "test")
-        self.assertIsNone(self.collection.full_history_retention_period)
-        self.assertIsNone(self.collection.metadata_only_retention_period)
-        self.assertEqual(self.collection.data, {"key": "value"})
+        self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_rename(self) -> None:
-        response = self.post(data={"name": "renamed"})
+    def test_patch_rename(self) -> None:
+        response = self.patch(data={"name": "renamed"})
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
+            "id": self.sid.pk,
+            "category": self.sid.category,
             "name": "renamed",
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
-            "data": {"key": "value"},
+            "data": self.sid.data,
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "renamed")
-        self.assertIsNone(self.collection.full_history_retention_period)
-        self.assertIsNone(self.collection.metadata_only_retention_period)
-        self.assertEqual(self.collection.data, {"key": "value"})
+        self.sid.refresh_from_db()
+        self.assertEqual(self.sid.name, "renamed")
+        self.assertEqual(self.sid.category, CollectionCategory.SUITE)
+        self.assertIsNone(self.sid.full_history_retention_period)
+        self.assertIsNone(self.sid.metadata_only_retention_period)
+        self.assertEqual(self.sid.data, {"test": 1})
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_change_retention_periods(self) -> None:
-        response = self.post(
+    def test_patch_change_retention_periods(self) -> None:
+        response = self.patch(
             data={
                 "full_history_retention_period": 123,
                 "metadata_only_retention_period": 456,
@@ -868,44 +948,48 @@ class CollectionViewTests(TestCase):
         )
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
-            "name": "test",
-            "full_history_retention_period": "00:02:03",
-            "metadata_only_retention_period": "00:07:36",
-            "data": {"key": "value"},
+            "id": self.sid.pk,
+            "category": self.sid.category,
+            "name": self.sid.name,
+            "full_history_retention_period": 123,
+            "metadata_only_retention_period": 456,
+            "data": self.sid.data,
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "test")
+        self.sid.refresh_from_db()
+        self.assertEqual(self.sid.name, "sid")
+        self.assertEqual(self.sid.category, CollectionCategory.SUITE)
         self.assertEqual(
-            self.collection.full_history_retention_period,
-            dt.timedelta(seconds=123),
+            self.sid.full_history_retention_period,
+            dt.timedelta(days=123),
         )
         self.assertEqual(
-            self.collection.metadata_only_retention_period,
-            dt.timedelta(seconds=456),
+            self.sid.metadata_only_retention_period,
+            dt.timedelta(days=456),
         )
-        self.assertEqual(self.collection.data, {"key": "value"})
+        self.assertEqual(self.sid.data, {"test": 1})
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_change_data(self) -> None:
-        response = self.post(data={"data": {"changed": True}})
+    def test_patch_change_data(self) -> None:
+        response = self.patch(data={"data": {"changed": True}})
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
-            "name": "test",
+            "id": self.sid.pk,
+            "category": self.sid.category,
+            "name": self.sid.name,
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": {"changed": True},
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "test")
-        self.assertIsNone(self.collection.full_history_retention_period)
-        self.assertIsNone(self.collection.metadata_only_retention_period)
-        self.assertEqual(self.collection.data, {"changed": True})
+        self.sid.refresh_from_db()
+        self.assertEqual(self.sid.name, "sid")
+        self.assertEqual(self.sid.category, CollectionCategory.SUITE)
+        self.assertIsNone(self.sid.full_history_retention_period)
+        self.assertIsNone(self.sid.metadata_only_retention_period)
+        self.assertEqual(self.sid.data, {"changed": True})
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_change_all(self) -> None:
-        response = self.post(
+    def test_patch_change_all(self) -> None:
+        response = self.patch(
             data={
                 "name": "renamed",
                 "full_history_retention_period": 123,
@@ -915,54 +999,72 @@ class CollectionViewTests(TestCase):
         )
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
-            "id": self.collection.pk,
+            "id": self.sid.pk,
             "name": "renamed",
-            "full_history_retention_period": "00:02:03",
-            "metadata_only_retention_period": "00:07:36",
+            "category": self.sid.category,
+            "full_history_retention_period": 123,
+            "metadata_only_retention_period": 456,
             "data": {"changed": True},
         }
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "renamed")
+        self.sid.refresh_from_db()
+        self.assertEqual(self.sid.name, "renamed")
         self.assertEqual(
-            self.collection.full_history_retention_period,
-            dt.timedelta(seconds=123),
+            self.sid.full_history_retention_period,
+            dt.timedelta(days=123),
         )
         self.assertEqual(
-            self.collection.metadata_only_retention_period,
-            dt.timedelta(seconds=456),
+            self.sid.metadata_only_retention_period,
+            dt.timedelta(days=456),
         )
-        self.assertEqual(self.collection.data, {"changed": True})
+        self.assertEqual(self.sid.data, {"changed": True})
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_rename_conflict(self) -> None:
-        self.playground.create_collection("renamed", CollectionCategory.TEST)
+    def test_patch_cannot_change_category(self) -> None:
+        response = self.patch(
+            data={
+                "name": "renamed",
+                "category": "debusine:test",
+                "full_history_retention_period": 123,
+                "metadata_only_retention_period": 456,
+                "data": {"changed": True},
+            }
+        )
+        self.assertResponseProblem(
+            response,
+            "The category of a collection cannot be changed",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertSidUnchanged()
 
-        response = self.post(data={"name": "renamed"})
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_patch_rename_conflict(self) -> None:
+        self.playground.create_collection("renamed", CollectionCategory.SUITE)
+
+        response = self.patch(data={"name": "renamed"})
         self.assertResponseProblem(
             response,
             "New name conflicts with an existing collection",
             detail_pattern=(
-                "A collection with category 'debusine:test'"
+                "A collection with category 'debian:suite'"
                 " called 'renamed' already exists"
             ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
-        self.collection.refresh_from_db()
-        self.assertEqual(self.collection.name, "test")
+        self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_rename_singleton_ok(self) -> None:
+    def test_patch_rename_singleton_ok(self) -> None:
         collection = self.scenario.workspace.get_singleton_collection(
             user=self.scenario.user, category=CollectionCategory.ARCHIVE
         )
-        response = self.post(
-            name=collection.name,
-            category=CollectionCategory(collection.category),
+        response = self.patch(
+            collection=collection,
             data={"name": collection.name},
         )
         new_data = self.assertAPIResponseOk(response)
         assert new_data == {
             "id": collection.pk,
+            "category": collection.category,
             "name": collection.name,
             "full_history_retention_period": (
                 collection.full_history_retention_period
@@ -974,10 +1076,12 @@ class CollectionViewTests(TestCase):
         }
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_rename_singleton_invalid_name(self) -> None:
-        response = self.post(
-            name="_",
-            category=CollectionCategory.ARCHIVE,
+    def test_patch_rename_singleton_invalid_name(self) -> None:
+        collection = self.scenario.workspace.get_singleton_collection(
+            user=self.scenario.user, category=CollectionCategory.ARCHIVE
+        )
+        response = self.patch(
+            collection=collection,
             data={"name": "renamed"},
         )
         self.assertResponseProblem(
@@ -987,4 +1091,48 @@ class CollectionViewTests(TestCase):
                 "'debian:archive' singleton collections must be named '_'"
             ),
             status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        collection.refresh_from_db()
+        self.assertEqual(collection.name, "_")
+
+    def test_debusine_get_collection(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.get_collection(
+            self.scenario.workspace.name, self.sid.category, self.sid.name
+        )
+        self.assertEqual(result.id, self.sid.id)
+        self.assertEqual(result.name, self.sid.name)
+        self.assertEqual(result.category, self.sid.category)
+        self.assertEqual(result.data, self.sid.data)
+
+    def test_debusine_get_collection_not_found(self) -> None:
+        debusine = self.get_debusine()
+        with self.assertRaisesRegex(DebusineError, r"Object not found"):
+            debusine.get_collection(
+                self.scenario.workspace.name,
+                self.sid.category,
+                "does-not-exist",
+            )
+
+    @override_permission(Collection, "can_configure", AllowAll)
+    def test_debusine_update_collection(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.update_collection(
+            self.scenario.workspace.name,
+            CollectionData(
+                id=self.sid.id,
+                name=self.sid.name,
+                category=self.sid.category,
+                full_history_retention_period=3,
+                data=self.sid.data,
+            ),
+        )
+        self.assertEqual(result.id, self.sid.id)
+        self.assertEqual(result.name, self.sid.name)
+        self.assertEqual(result.category, self.sid.category)
+        self.assertEqual(result.full_history_retention_period, 3)
+        self.assertEqual(result.data, self.sid.data)
+        self.sid.refresh_from_db()
+        self.assertEqual(
+            self.sid.full_history_retention_period, dt.timedelta(days=3)
         )
