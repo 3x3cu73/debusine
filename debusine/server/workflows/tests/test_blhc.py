@@ -130,7 +130,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
                     ),
                 )
                 sbuild.mark_pending()
-                assert sbuild.mark_running()
+                sbuild.mark_running()
                 for arch in architectures:
                     child = sbuild.create_child_worker(
                         task_name="sbuild",
@@ -608,7 +608,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
         )
 
         # Completing the work request stores the QA result.
-        self.assertTrue(child.mark_pending())
+        child.mark_pending()
         result, _ = self.playground.create_artifact(
             category=ArtifactCategory.BLHC,
             data=DebianBlhc(
@@ -616,7 +616,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
             ),
             work_request=child,
         )
-        self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+        child.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(
             lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/"
@@ -660,7 +660,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
             sid_qa_results, "hello", "1.0-1", "amd64"
         )
         [child] = wr.children.all()
-        self.assertTrue(child.mark_pending())
+        child.mark_pending()
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -743,11 +743,11 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
 
         reference_blhc_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="blhc"
@@ -793,13 +793,9 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
 
         self.assertIsNone(new_blhc_workflow.output_data)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.schedule_and_run_workflow_callback(new_blhc_workflow)
 
         expected_analysis: list[tuple[str, RegressionAnalysisStatus]] = [
@@ -831,12 +827,8 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
             ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
         ):
             if reference_result is not None:
-                self.assertTrue(
-                    reference_tasks[architecture].mark_completed(
-                        reference_result
-                    )
-                )
-            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+                reference_tasks[architecture].mark_completed(reference_result)
+            new_tasks[architecture].mark_completed(new_result)
 
         self.schedule_and_run_workflow_callback(new_blhc_workflow)
 

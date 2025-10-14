@@ -173,9 +173,7 @@ class UpdateSuiteWorkflowTests(TestCase):
             [(release_item.artifact_id, "Release")],
             ordered=False,
         )
-        self.assertTrue(
-            generate_suite_indexes.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        generate_suite_indexes.mark_completed(WorkRequest.Results.SUCCESS)
 
         sign_detached = workflow.children.get(
             workflow_data_json__step="sign-detached-sid"
@@ -190,9 +188,7 @@ class UpdateSuiteWorkflowTests(TestCase):
             category=ArtifactCategory.REPOSITORY_INDEX,
             work_request=sign_detached,
         )
-        self.assertTrue(
-            sign_detached.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        sign_detached.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.assertQuerySetEqual(
             suite.child_items.values_list("artifact", "data__path"),
@@ -208,7 +204,7 @@ class UpdateSuiteWorkflowTests(TestCase):
         inrelease, _ = self.playground.create_artifact(
             category=ArtifactCategory.REPOSITORY_INDEX, work_request=sign_clear
         )
-        self.assertTrue(sign_clear.mark_completed(WorkRequest.Results.SUCCESS))
+        sign_clear.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.assertQuerySetEqual(
             suite.child_items.values_list("artifact", "data__path"),

@@ -137,5 +137,5 @@ class WorkflowTestBase(TestCase, Generic[W]):
                 work_request=sbuild,
             )
             binaries[arch] = upload.binaries
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
         return binaries

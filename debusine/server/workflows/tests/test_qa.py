@@ -1509,7 +1509,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         sbuild_workflow = workflow.parent.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
         )
-        self.assertTrue(sbuild_workflow.mark_running())
+        sbuild_workflow.mark_running()
 
         sbuild_worker_amd64 = sbuild_workflow.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKER
@@ -1698,12 +1698,12 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self._prepare_test_callback_regression_analysis()
         assert workflow.parent is not None
 
-        self.assertTrue(
-            workflow.parent.children.get(
-                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-            )
-            .children.get(task_type=TaskTypes.WORKER, task_name="sbuild")
-            .mark_completed(WorkRequest.Results.SUCCESS)
+        workflow.parent.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.get(
+            task_type=TaskTypes.WORKER, task_name="sbuild"
+        ).mark_completed(
+            WorkRequest.Results.SUCCESS
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -1746,12 +1746,12 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self._prepare_test_callback_regression_analysis()
         assert workflow.parent is not None
 
-        self.assertTrue(
-            workflow.parent.children.get(
-                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-            )
-            .children.get(task_type=TaskTypes.WORKER, task_name="sbuild")
-            .mark_completed(WorkRequest.Results.SUCCESS)
+        workflow.parent.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.get(
+            task_type=TaskTypes.WORKER, task_name="sbuild"
+        ).mark_completed(
+            WorkRequest.Results.SUCCESS
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"

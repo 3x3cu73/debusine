@@ -925,11 +925,11 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         )
 
         # Completing the work request stores the QA result.
-        self.assertTrue(child.mark_pending())
+        child.mark_pending()
         result, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST, work_request=child
         )
-        self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+        child.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(
             lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/"
@@ -981,7 +981,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
             sid_qa_results, "hello", "1.0-1", "amd64"
         )
         [child] = wr.children.all()
-        self.assertTrue(child.mark_pending())
+        child.mark_pending()
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -1072,11 +1072,11 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
 
         reference_autopkgtest_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -1142,13 +1142,9 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
 
         self.assertIsNone(new_autopkgtest_workflow.output_data)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
 
         new_autopkgtest_workflow.refresh_from_db()
@@ -1183,12 +1179,8 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
             ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
         ):
             if reference_result is not None:
-                self.assertTrue(
-                    reference_tasks[architecture].mark_completed(
-                        reference_result
-                    )
-                )
-            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+                reference_tasks[architecture].mark_completed(reference_result)
+            new_tasks[architecture].mark_completed(new_result)
 
         self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
 

@@ -292,9 +292,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
             workspace=workspace,
             created_by_work_request=generate_key,
         )
-        self.assertTrue(
-            generate_key.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        generate_key.mark_completed(WorkRequest.Results.SUCCESS)
 
         generated_key = workflow.children.get(
             task_type=TaskTypes.INTERNAL, task_name="workflow"

@@ -608,21 +608,21 @@ class Playground(ArtifactPlayground):
         :param result: if not None call mark_completed(result)
         """
         if mark_pending:
-            assert work_request.mark_pending()
+            work_request.mark_pending()
         if mark_running:
             if work_request.status == WorkRequest.Statuses.BLOCKED:
-                assert work_request.mark_pending()
+                work_request.mark_pending()
             if (
                 work_request.task_type
                 in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)
                 and work_request.worker is None
             ):
                 self.assign_worker(work_request)
-            assert work_request.mark_running()
+            work_request.mark_running()
         if mark_aborted:
-            assert work_request.mark_aborted()
+            work_request.mark_aborted()
         if result is not None:
-            assert work_request.mark_completed(result)
+            work_request.mark_completed(result)
         if completed_at is not None:
             work_request.completed_at = completed_at
             work_request.save()
