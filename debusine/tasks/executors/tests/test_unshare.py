@@ -453,6 +453,22 @@ class UnshareInstanceTests(TestCase):
         self.assertEqual(completed.stdout, output)
         self.assertEqual(completed.returncode, 0)
 
+    def test_run_unshare_command_env_none(self) -> None:
+        """env=None is the same as not specifying env."""
+        self.run_unshare_command_patcher.stop()
+        # Yes, this runs "env env", but "sh -c env" would (annoyingly) set PWD
+        self.patch_unshare_command_args("env", [])
+
+        completed = UnshareInstance._run_unshare_command(
+            ["env"], text=True, env=None
+        )
+        output = (
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            "\n"
+        )
+        self.assertIn(completed.stdout, output)
+        self.assertEqual(completed.returncode, 0)
+
     def test_run_unshare_command_environment_override(self) -> None:
         """run_unshare_command() lets the caller specify an environment."""
         self.run_unshare_command_patcher.stop()
@@ -461,7 +477,11 @@ class UnshareInstanceTests(TestCase):
         completed = UnshareInstance._run_unshare_command(
             ["env"], text=True, env={"FOO": "BAR"}
         )
-        output = "FOO=BAR\n"
+        output = (
+            "FOO=BAR\n"
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            "\n"
+        )
         self.assertEqual(completed.stdout, output)
         self.assertEqual(completed.returncode, 0)
 
