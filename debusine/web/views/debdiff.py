@@ -59,7 +59,7 @@ class DebDiffBinaryResult(TypedDict):
     control_diffs_packages_no_changes: list[str]
 
 
-class DebDiffView(ArtifactPlugin):
+class DebDiffViewArtifactPlugin(ArtifactPlugin):
     """View for DebDiff Artifact."""
 
     artifact_category = ArtifactCategory.DEBDIFF

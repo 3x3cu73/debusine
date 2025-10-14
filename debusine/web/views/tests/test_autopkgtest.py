@@ -24,11 +24,11 @@ from debusine.tasks.models import (
     LookupSingle,
 )
 from debusine.test.django import TestCase
-from debusine.web.views.autopkgtest import AutopkgtestView
+from debusine.web.views.autopkgtest import AutopkgtestViewWorkRequestPlugin
 
 
-class AutopkgtestViewTests(TestCase):
-    """Tests for AutopkgtestView."""
+class AutopkgtestViewWorkRequestPluginTests(TestCase):
+    """Tests for AutopkgtestViewWorkRequestPlugin."""
 
     def create_work_request_for_artifacts(
         self,
@@ -147,7 +147,7 @@ class AutopkgtestViewTests(TestCase):
         ).dict()
         work_request.save()
         result_artifact = self.create_autopkgtest_artifact(work_request)
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
 
         self.assertEqual(
@@ -248,7 +248,7 @@ class AutopkgtestViewTests(TestCase):
             ],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
 
         self.assertEqual(
@@ -290,7 +290,7 @@ class AutopkgtestViewTests(TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertCountEqual(
             context_data.keys(), {"request_data", "result", "specialized_tab"}
@@ -310,7 +310,7 @@ class AutopkgtestViewTests(TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
@@ -349,7 +349,7 @@ class AutopkgtestViewTests(TestCase):
         ).dict()
         work_request.save()
         environment_artifact.delete()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
@@ -379,7 +379,7 @@ class AutopkgtestViewTests(TestCase):
             input_binary_artifacts_ids=[],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
@@ -410,7 +410,7 @@ class AutopkgtestViewTests(TestCase):
         source_artifact_id = source_artifact.id
         source_artifact.files.clear()
         source_artifact.delete()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
@@ -449,7 +449,7 @@ class AutopkgtestViewTests(TestCase):
             input_binary_artifacts_ids=[],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["source_name"])
         self.assertIsNone(context_data["request_data"]["source_version"])
@@ -490,7 +490,7 @@ class AutopkgtestViewTests(TestCase):
         binary_artifact_1_id = binary_artifact_1.id
         binary_artifact_1.files.clear()
         binary_artifact_1.delete()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["binary_artifacts"],
@@ -533,7 +533,7 @@ class AutopkgtestViewTests(TestCase):
         ).dict()
         work_request.save()
 
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
 
         self.assertEqual(
@@ -674,7 +674,9 @@ class AutopkgtestViewTests(TestCase):
         for fail_on, expected_scenarios in sub_tests:
             with self.subTest(fail_on=fail_on):
                 self.assertEqual(
-                    AutopkgtestView._get_fail_on_scenarios(fail_on),
+                    AutopkgtestViewWorkRequestPlugin._get_fail_on_scenarios(
+                        fail_on
+                    ),
                     expected_scenarios,
                 )
 
@@ -702,7 +704,7 @@ class AutopkgtestViewTests(TestCase):
         )
 
         # Try unconfigured
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["host_architecture"], "amd64"
@@ -712,7 +714,7 @@ class AutopkgtestViewTests(TestCase):
         work_request.configured_task_data = work_request.task_data.copy()
         work_request.configured_task_data["host_architecture"] = "arm64"
         work_request.save()
-        autopkgtest_view = AutopkgtestView(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["host_architecture"], "arm64"

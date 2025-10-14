@@ -28,11 +28,11 @@ from debusine.tasks.models import (
     LookupMultiple,
 )
 from debusine.test.django import TestCase
-from debusine.web.views.lintian import LintianView
+from debusine.web.views.lintian import LintianViewWorkRequestPlugin
 
 
-class LintianViewTests(TestCase):
-    """Tests for LintianView."""
+class LintianViewTestsWorkRequstPluginTests(TestCase):
+    """Tests for LintianViewWorkRequestPlugin."""
 
     fail_on_severity: ClassVar[LintianFailOnSeverity]
     package_name: ClassVar[str]
@@ -219,7 +219,7 @@ class LintianViewTests(TestCase):
         lintian_txt_path = (
             self.binary_artifact.get_absolute_url_download() + "lintian.txt"
         )
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         # Verify some keys in separate methods
@@ -273,7 +273,7 @@ class LintianViewTests(TestCase):
         }
         self.source_artifact.save()
 
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         self.assertEqual(
@@ -297,7 +297,7 @@ class LintianViewTests(TestCase):
             self.create_analysis().read_bytes(),
         )
 
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         expected = {
@@ -356,7 +356,7 @@ class LintianViewTests(TestCase):
         ).dict(exclude_unset=True)
         self.work_request.save()
 
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         expected = {
@@ -395,7 +395,7 @@ class LintianViewTests(TestCase):
         """If there is no dynamic data, context data omits artifact info."""
         task_data_input = self.work_request.task_data["input"]
 
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         self.assertEqual(
@@ -423,7 +423,7 @@ class LintianViewTests(TestCase):
         source_artifact = Artifact.objects.get(id=source_artifact_id)
         source_artifact.files.clear()
         source_artifact.delete()
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         self.assertEqual(
@@ -443,7 +443,7 @@ class LintianViewTests(TestCase):
         binary_artifact_0 = Artifact.objects.get(id=binary_artifact_0_id)
         binary_artifact_0.files.clear()
         binary_artifact_0.delete()
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         self.assertEqual(
@@ -478,7 +478,7 @@ class LintianViewTests(TestCase):
             complete=False,
         )
 
-        lintian_view = LintianView(self.work_request)
+        lintian_view = LintianViewWorkRequestPlugin(self.work_request)
         context_data = lintian_view.get_context_data()
 
         self.assertIsNone(context_data["lintian_txt_path"])
@@ -593,13 +593,17 @@ class LintianViewTests(TestCase):
 
     def test_find_lintian_txt_url_path_no_artifacts(self) -> None:
         """_find_lintian_txt_url_path() with no artifacts: return None."""
-        self.assertIsNone(LintianView._find_lintian_txt_url_path([]))
+        self.assertIsNone(
+            LintianViewWorkRequestPlugin._find_lintian_txt_url_path([])
+        )
 
     def test_find_lintian_txt_url_path_artifact_no_files(self) -> None:
         """_find_lintian_txt_url_path(), artifact no files: return None."""
         artifact, _ = self.playground.create_artifact()
 
-        self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
+        self.assertIsNone(
+            LintianViewWorkRequestPlugin._find_lintian_txt_url_path([artifact])
+        )
 
     def test_template_output_no_lintian_txt(self) -> None:
         """The view renders OK if no lintian.txt was output."""

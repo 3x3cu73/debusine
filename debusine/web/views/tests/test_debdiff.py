@@ -36,8 +36,8 @@ from debusine.web.views.debdiff import DebDiffViewWorkRequestPlugin
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class DebDiffViewTests(ViewTestMixin, TestCase):
-    """Tests for DebDiffView."""
+class DebDiffViewArtifactPluginTests(ViewTestMixin, TestCase):
+    """Tests for DebDiffViewArtifactPlugin."""
 
     workspace: ClassVar[Workspace]
     work_request: ClassVar[WorkRequest]
