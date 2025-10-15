@@ -346,7 +346,7 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
         with mock.patch("django.db.transaction.on_commit"):
             workflow = self.playground.create_workflow()
             work_request = workflow.create_child_worker("noop")
-            self.assertTrue(work_request.mark_aborted())
+            work_request.mark_aborted()
             self.assertTrue(work_request.workflows_need_update)
 
         result = update_workflows.apply()

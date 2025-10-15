@@ -1166,7 +1166,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
             )
 
             # Completing the work request stores the QA result.
-            self.assertTrue(lintian.mark_pending())
+            lintian.mark_pending()
             artifact_architectures = (
                 ["source", "all", architecture]
                 if architecture == "amd64"
@@ -1180,7 +1180,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
                         work_request=lintian,
                     )[0]
                 )
-            self.assertTrue(lintian.mark_completed(WorkRequest.Results.SUCCESS))
+            lintian.mark_completed(WorkRequest.Results.SUCCESS)
 
         for architecture, result in results.items():
             self.assertEqual(
@@ -1237,7 +1237,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
             trixie_qa_results, "hello", "1.0-1", "amd64", "2.116.3"
         )
         [child] = wr.children.all()
-        self.assertTrue(child.mark_pending())
+        child.mark_pending()
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -1371,11 +1371,11 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
 
         reference_lintian_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="lintian"
@@ -1459,13 +1459,9 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
 
         self.assertIsNone(new_lintian_workflow.output_data)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.schedule_and_run_workflow_callback(new_lintian_workflow)
 
         expected_analysis: list[
@@ -1508,12 +1504,8 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
             ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
         ):
             if reference_result is not None:
-                self.assertTrue(
-                    reference_tasks[architecture].mark_completed(
-                        reference_result
-                    )
-                )
-            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+                reference_tasks[architecture].mark_completed(reference_result)
+            new_tasks[architecture].mark_completed(new_result)
 
         self.schedule_and_run_workflow_callback(new_lintian_workflow)
 

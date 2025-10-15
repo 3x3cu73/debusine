@@ -143,6 +143,10 @@ class SkipWorkRequest(Exception):
     """Exception raised when a work request should be skipped."""
 
 
+class StatusChangeError(Exception):
+    """Exception raised when a work request status change failed."""
+
+
 class WorkRequestRetryReason(Enum):
     """The reason for retrying a work request."""
 
@@ -2214,31 +2218,27 @@ class WorkRequest(models.Model):
 
         return task
 
-    def mark_running(self) -> bool:
+    def mark_running(self) -> None:
         """Worker has begun executing the task."""
         if (
             self.task_type
             in {TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING}
             and self.worker is None
         ):
-            logger.warning(
-                "Cannot mark WorkRequest %s as running: it does not have "
-                "an assigned worker",
-                self.pk,
+            raise StatusChangeError(
+                f"Cannot mark WorkRequest {self.pk} as running:"
+                " it does not have an assigned worker"
             )
-            return False
 
         if self.status == self.Statuses.RUNNING:
             # It was already running - nothing to do
-            return True
+            return
 
         if self.status != self.Statuses.PENDING:
-            logger.warning(
-                "Cannot mark WorkRequest %s as running: current status is %s",
-                self.pk,
-                self.status,
+            raise StatusChangeError(
+                f"Cannot mark WorkRequest {self.pk} as running:"
+                f" current status is {self.status}"
             )
-            return False
 
         if self.worker is not None:
             work_requests_running_for_worker = WorkRequest.objects.running(
@@ -2252,20 +2252,18 @@ class WorkRequest(models.Model):
                 work_requests_running_for_worker.count()
                 >= self.worker.concurrency
             ):
-                logger.warning(
-                    "Cannot mark WorkRequest %s as running: the assigned "
-                    "worker %s is running too many other WorkRequests: %s",
-                    self.pk,
-                    self.worker,
-                    list(work_requests_running_for_worker.order_by("id")),
+                raise StatusChangeError(
+                    f"Cannot mark WorkRequest {self.pk} as running:"
+                    f" the assigned worker {self.worker} is running"
+                    " too many WorkRequests: "
+                    + str(list(work_requests_running_for_worker.order_by("id")))
                 )
-                return False
 
         if (
             self.configured_task_data is None
             and self.task_type != TaskTypes.INTERNAL
         ):
-            raise AssertionError(
+            raise StatusChangeError(
                 f"Unconfigured {self.task_type} task marked running"
             )
 
@@ -2276,7 +2274,6 @@ class WorkRequest(models.Model):
         self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as running", self.pk)
-        return True
 
     def mark_completed(
         self,
@@ -2284,7 +2281,7 @@ class WorkRequest(models.Model):
         *,
         user: "User | None" = None,
         output_data: OutputData | None = None,
-    ) -> bool:
+    ) -> None:
         """
         Mark the task as completed.
 
@@ -2293,14 +2290,12 @@ class WorkRequest(models.Model):
         user action.
         """
         if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
-            logger.warning(
-                "Cannot mark WorkRequest %s as completed: current status is %s",
-                self.pk,
-                self.status,
+            raise StatusChangeError(
+                f"Cannot mark WorkRequest {self.pk} as completed:"
+                f" current status is {self.status}"
             )
-            return False
         if result == self.Results.NONE:
-            raise AssertionError("result cannot be NONE")
+            raise StatusChangeError("result cannot be NONE")
 
         self.result = result
         self.completed_by = user
@@ -2342,7 +2337,6 @@ class WorkRequest(models.Model):
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
-        return True
 
     def process_event_reactions(
         self,
@@ -2703,15 +2697,13 @@ class WorkRequest(models.Model):
                     ),
                 )
 
-    def mark_pending(self) -> bool:
+    def mark_pending(self) -> None:
         """Worker is ready for execution."""
         if self.status != self.Statuses.BLOCKED:
-            logger.warning(
-                "Cannot mark WorkRequest %s as pending: current status is %s",
-                self.pk,
-                self.status,
+            raise StatusChangeError(
+                f"Cannot mark WorkRequest {self.pk} as pending:"
+                f" current status is {self.status}"
             )
-            return False
         self.status = self.Statuses.PENDING
 
         if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
@@ -2725,7 +2717,6 @@ class WorkRequest(models.Model):
 
         logger.debug("Marked WorkRequest %s as pending", self.pk)
         self.process_event_reactions("on_unblock")
-        return True
 
     def add_dependency(
         self,
@@ -2892,14 +2883,10 @@ class WorkRequest(models.Model):
             case WorkRequestManualUnblockAction.ACCEPT:
                 # Always succeeds, since we already checked that the current
                 # status is BLOCKED (via `work_request.can_be_unblocked()`).
-                if not self.mark_pending():
-                    raise AssertionError(
-                        "Work request could not be marked pending"
-                    )
+                self.mark_pending()
             case WorkRequestManualUnblockAction.REJECT:
                 # The current implementation always aborts the work request.
-                if not self.mark_aborted():
-                    raise AssertionError("Work request could not be aborted")
+                self.mark_aborted()
 
     @property
     def requires_signature(self) -> bool:
@@ -2917,7 +2904,7 @@ class WorkRequest(models.Model):
         *,
         user: "User | None" = None,
         output_data: OutputData | None = None,
-    ) -> bool:
+    ) -> None:
         """
         Worker has aborted the task after request from UI.
 
@@ -2942,7 +2929,6 @@ class WorkRequest(models.Model):
             self.pk,
             self.status,
         )
-        return True
 
     def apply_task_configuration(
         self, worker: Optional["Worker"] = None

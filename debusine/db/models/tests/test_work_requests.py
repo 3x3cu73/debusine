@@ -11,6 +11,7 @@
 
 import io
 import logging
+import re
 from datetime import datetime, timedelta
 from enum import ReprEnum
 from functools import partial
@@ -68,6 +69,7 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     MAX_AUTOMATIC_RETRIES,
     SkipWorkRequest,
+    StatusChangeError,
     WorkRequestRetryReason,
     WorkRequestRoleBase,
     WorkRequestRoles,
@@ -1928,19 +1930,17 @@ class WorkRequestTests(TestCase):
         wr_aborted = self.workflow.create_child_worker("noop")
 
         # Simulate the previous workflow lifecycle
-        self.assertTrue(self.workflow.mark_running())
+        self.workflow.mark_running()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.workflow.unblock_workflow_children()
         wr_completed.refresh_from_db()
-        self.assertTrue(
-            wr_completed.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        wr_completed.mark_completed(WorkRequest.Results.SUCCESS)
         wr_completed.completed_at = (
             orig_completed := timezone.now() - timedelta(days=7)
         )
         wr_completed.save()
         wr_aborted.refresh_from_db()
-        self.assertTrue(wr_aborted.mark_aborted())
+        wr_aborted.mark_aborted()
 
         # The workflow ended up as aborted
         self.workflow.refresh_from_db()
@@ -1986,11 +1986,11 @@ class WorkRequestTests(TestCase):
         wr_aborted = self.workflow.create_child_worker("noop")
 
         # Simulate the previous workflow lifecycle
-        self.assertTrue(self.workflow.mark_running())
+        self.workflow.mark_running()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.workflow.unblock_workflow_children()
         wr_aborted.refresh_from_db()
-        self.assertTrue(wr_aborted.mark_aborted())
+        wr_aborted.mark_aborted()
 
         # The workflow ended up as aborted
         self.workflow.refresh_from_db()
@@ -2017,14 +2017,14 @@ class WorkRequestTests(TestCase):
         wr_unretriable = self.workflow.create_child_worker("noop")
         wr_aborted2 = self.workflow.create_child_worker("noop")
 
-        self.assertTrue(self.workflow.mark_running())
+        self.workflow.mark_running()
         self.workflow.unblock_workflow_children()
         wr_aborted1.refresh_from_db()
         wr_unretriable.refresh_from_db()
         wr_aborted2.refresh_from_db()
-        self.assertTrue(wr_aborted1.mark_aborted())
-        self.assertTrue(wr_unretriable.mark_aborted())
-        self.assertTrue(wr_aborted2.mark_aborted())
+        wr_aborted1.mark_aborted()
+        wr_unretriable.mark_aborted()
+        wr_aborted2.mark_aborted()
 
         # The workflow ended up as aborted
         self.workflow.refresh_from_db()
@@ -2942,7 +2942,7 @@ class WorkRequestTests(TestCase):
                 assign_new_worker=True, parent=self.workflow, task_name="noop"
             )
 
-            self.assertTrue(wr.mark_running())
+            wr.mark_running()
 
         self.workflow.refresh_from_db()
 
@@ -2959,7 +2959,7 @@ class WorkRequestTests(TestCase):
                 task_name="noop",
             )
 
-            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.workflow.refresh_from_db()
 
@@ -2978,7 +2978,7 @@ class WorkRequestTests(TestCase):
                 task_name="noop",
             )
 
-            self.assertTrue(wr.mark_aborted())
+            wr.mark_aborted()
 
         self.workflow.refresh_from_db()
 
@@ -2998,7 +2998,7 @@ class WorkRequestTests(TestCase):
                 task_name="noop",
             )
 
-            self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.workflow.refresh_from_db()
 
@@ -3116,11 +3116,11 @@ class WorkRequestTests(TestCase):
     def test_compute_workflow_runtime_status_pending(self) -> None:
         """Test compute_workflow_runtime_status returns PENDING."""
         wr = self.workflow.create_child_worker("noop")
-        assert wr.mark_pending()
+        wr.mark_pending()
 
         wr = self.workflow.create_child_worker("noop")
         self.playground.advance_work_request(wr, mark_running=True)
-        assert wr.mark_aborted()
+        wr.mark_aborted()
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3276,13 +3276,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        with self.assertLogsContains(
+        with self.assertRaisesRegex(
+            StatusChangeError,
             f"Cannot mark WorkRequest {self.work_request.pk} as pending: "
             f"current status is aborted",
-            logger="debusine.db.models",
-            level=logging.WARNING,
         ):
-            self.assertFalse(self.work_request.mark_pending())
+            self.work_request.mark_pending()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3293,13 +3292,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        with self.assertLogsContains(
-            f"Cannot mark WorkRequest {self.work_request.pk} as running: "
-            f"current status is aborted",
-            logger="debusine.db.models",
-            level=logging.WARNING,
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            r"Cannot mark WorkRequest \d+ as running:"
+            " current status is aborted",
         ):
-            self.assertFalse(self.work_request.mark_running())
+            self.work_request.mark_running()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3311,7 +3309,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertIsNone(self.work_request.started_at)
 
         self.work_request.assign_worker(self.worker)
-        self.assertTrue(self.work_request.mark_running())
+        self.work_request.mark_running()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
@@ -3320,7 +3318,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         # Marking as running again (a running WorkRequest) is a no-op
         started_at = self.work_request.started_at
-        self.assertTrue(self.work_request.mark_running())
+        self.work_request.mark_running()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
@@ -3336,35 +3334,33 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             status=WorkRequest.Statuses.RUNNING, worker=self.worker
         )
 
-        with self.assertLogsContains(
-            f"Cannot mark WorkRequest {self.work_request.pk} as running: the "
-            f"assigned worker {self.work_request.worker} is running too many "
-            f"other WorkRequests: [{other_work_request!r}]",
-            logger="debusine.db.models",
-            level=logging.WARNING,
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            fr"Cannot mark WorkRequest {self.work_request.pk} as running: the"
+            fr" assigned worker {re.escape(str(self.work_request.worker))}"
+            r" is running too many WorkRequests:"
+            fr" \[{re.escape(repr(other_work_request))}\]",
         ):
-            self.assertFalse(self.work_request.mark_running())
+            self.work_request.mark_running()
 
     def test_mark_running_fails_no_assigned_worker(self) -> None:
         """WorkRequest.mark_running() return False: no worker assigned."""
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.worker = None
         self.work_request.save()
-
-        with self.assertLogsContains(
-            f"Cannot mark WorkRequest {self.work_request.pk} as running: "
-            f"it does not have an assigned worker",
-            logger="debusine.db.models",
-            level=logging.WARNING,
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            r"Cannot mark WorkRequest \d+ as running:"
+            " it does not have an assigned worker",
         ):
-            self.assertFalse(self.work_request.mark_running())
+            self.work_request.mark_running()
 
     def test_mark_running_fails_unconfigured_with_worker(self) -> None:
         self.work_request.worker = self.worker
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Worker task marked running"
+            StatusChangeError, r"Unconfigured Worker task marked running"
         ):
-            self.assertTrue(self.work_request.mark_running())
+            self.work_request.mark_running()
 
     def test_mark_completed_from_aborted(self) -> None:
         """Test WorkRequest.mark_completed() doesn't change (was aborted)."""
@@ -3374,15 +3370,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         self.work_request.refresh_from_db()
 
-        with self.assertLogsContains(
-            f"Cannot mark WorkRequest {self.work_request.pk} as completed: "
-            f"current status is aborted",
-            logger="debusine.db.models",
-            level=logging.WARNING,
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            r"Cannot mark WorkRequest \d+ as completed:"
+            r" current status is aborted",
         ):
-            self.assertFalse(
-                self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-            )
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3396,9 +3389,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertIsNone(self.work_request.completed_at)
         self.assertEqual(self.work_request.result, WorkRequest.Results.NONE)
 
-        self.assertTrue(
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.work_request.refresh_from_db()
         self.assertEqual(
@@ -3407,6 +3398,15 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
         assert self.work_request.completed_at is not None
         self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_mark_completed_no_result_none(self) -> None:
+        self.playground.advance_work_request(
+            self.work_request, mark_running=True
+        )
+        with self.assertRaisesRegex(
+            StatusChangeError, r"result cannot be NONE"
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.NONE)
 
     def test_mark_completed_updates_workflow_last_activity_at(self) -> None:
         """
@@ -3427,7 +3427,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             override_settings(CELERY_TASK_ALWAYS_EAGER=True),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):
-            self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+            child.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertIn(update_workflows.delay, callbacks)
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
@@ -3504,7 +3504,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             override_settings(CELERY_TASK_ALWAYS_EAGER=True),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):
-            self.assertTrue(child.mark_running())
+            child.mark_running()
         self.assertIn(update_workflows.delay, callbacks)
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
@@ -3520,7 +3520,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Test WorkRequest.mark_aborted() changes status to aborted."""
         self.assertIsNone(self.work_request.completed_at)
 
-        self.assertTrue(self.work_request.mark_aborted())
+        self.work_request.mark_aborted()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
@@ -3568,7 +3568,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.advance_work_request(
             wr, mark_pending=True, result=WorkRequest.Results.SUCCESS
         )
-        self.assertTrue(workflow.mark_aborted())
+        workflow.mark_aborted()
 
         self.assertFalse(workflow.maybe_finish_workflow())
 
@@ -3583,7 +3583,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow.mark_running()
         workflow.unblock_workflow_children()
         children[0].refresh_from_db()
-        self.assertTrue(children[0].mark_completed(WorkRequest.Results.SUCCESS))
+        children[0].mark_completed(WorkRequest.Results.SUCCESS)
 
         self.assertFalse(workflow.maybe_finish_workflow())
 
@@ -3834,7 +3834,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_invalid_pending(self) -> None:
         """Reject invalid pending state change."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
-        self.assertFalse(self.work_request.mark_pending())
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            r"Cannot mark WorkRequest \d+ as pending:"
+            " current status is running",
+        ):
+            self.work_request.mark_pending()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
 
     def test_add_dependency_within_workflow(self) -> None:
@@ -5933,7 +5938,7 @@ class TaskConfigurationTests(TestCase):
             status=WorkRequest.Statuses.BLOCKED
         )
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNone(wr.configured_task_data)
 
     def test_worker_mark_running_wants_configure(self) -> None:
@@ -5944,9 +5949,9 @@ class TaskConfigurationTests(TestCase):
         wr.worker = self.playground.create_worker()
         wr.save()
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Worker task marked running"
+            StatusChangeError, r"Unconfigured Worker task marked running"
         ):
-            self.assertTrue(wr.mark_running())
+            wr.mark_running()
 
     def test_worker_create_child(self) -> None:
         workflow = self.playground.create_workflow()
@@ -5981,7 +5986,7 @@ class TaskConfigurationTests(TestCase):
             status=WorkRequest.Statuses.BLOCKED
         )
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNotNone(wr.configured_task_data)
 
     def test_server_mark_running_wants_configure(
@@ -5996,7 +6001,7 @@ class TaskConfigurationTests(TestCase):
         wr.worker = self.playground.create_worker()
         wr.save()
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Server task marked running"
+            StatusChangeError, r"Unconfigured Server task marked running"
         ):
             wr.mark_running()
 
@@ -6035,7 +6040,7 @@ class TaskConfigurationTests(TestCase):
             task_name="workflow", status=WorkRequest.Statuses.BLOCKED
         )
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNone(wr.configured_task_data)
 
     def test_internal_mark_running_ok_unconfigured(
@@ -6044,7 +6049,7 @@ class TaskConfigurationTests(TestCase):
         wr = self.playground.create_internal_task(
             task_name="workflow", status=WorkRequest.Statuses.PENDING
         )
-        self.assertTrue(wr.mark_running())
+        wr.mark_running()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(wr.configured_task_data)
 
@@ -6064,7 +6069,7 @@ class TaskConfigurationTests(TestCase):
         workflow = self.playground.create_workflow()
         wr = workflow.create_child_workflow("noop")
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNotNone(wr.configured_task_data)
 
     def test_workflow_mark_running_wants_configure(self) -> None:
@@ -6073,9 +6078,9 @@ class TaskConfigurationTests(TestCase):
         workflow.configured_task_data = None
         workflow.save()
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Workflow task marked running"
+            StatusChangeError, r"Unconfigured Workflow task marked running"
         ):
-            self.assertTrue(workflow.mark_running())
+            workflow.mark_running()
 
     @override_permission(WorkflowTemplate, "can_run", AllowAll)
     def test_workflow_create_workflow(self) -> None:
@@ -6111,7 +6116,7 @@ class TaskConfigurationTests(TestCase):
             status=WorkRequest.Statuses.BLOCKED
         )
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNotNone(wr.configured_task_data)
 
     def test_signing_mark_running_wants_configure(
@@ -6126,7 +6131,7 @@ class TaskConfigurationTests(TestCase):
         wr.worker = self.playground.create_worker()
         wr.save()
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Signing task marked running"
+            StatusChangeError, r"Unconfigured Signing task marked running"
         ):
             wr.mark_running()
 
@@ -6178,7 +6183,7 @@ class TaskConfigurationTests(TestCase):
             status=WorkRequest.Statuses.BLOCKED,
         )
         self.assertIsNone(wr.configured_task_data)
-        self.assertTrue(wr.mark_pending())
+        wr.mark_pending()
         self.assertIsNotNone(wr.configured_task_data)
 
     def test_wait_mark_running_wants_configure(
@@ -6197,7 +6202,7 @@ class TaskConfigurationTests(TestCase):
         wr.worker = self.playground.create_worker()
         wr.save()
         with self.assertRaisesRegex(
-            AssertionError, r"Unconfigured Wait task marked running"
+            StatusChangeError, r"Unconfigured Wait task marked running"
         ):
             wr.mark_running()
 

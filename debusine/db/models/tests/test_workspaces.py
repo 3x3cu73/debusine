@@ -1943,13 +1943,11 @@ class WorkspaceDeleteTests(TestCase):
             )
             wr = workflow.create_child_worker("noop")
             self.playground.advance_work_request(wr, mark_running=True)
-            self.assertTrue(
-                wr.mark_completed(
-                    WorkRequest.Results.SUCCESS,
-                    output_data=OutputData(
-                        runtime_statistics=RuntimeStatistics(duration=1)
-                    ),
-                )
+            wr.mark_completed(
+                WorkRequest.Results.SUCCESS,
+                output_data=OutputData(
+                    runtime_statistics=RuntimeStatistics(duration=1)
+                ),
             )
         self.assertEqual(base_task_history.child_items.count(), 2)
         self.assertEqual(base_task_history.child_items.active().count(), 1)
@@ -1998,13 +1996,13 @@ class WorkspaceDeleteTests(TestCase):
             ),
         )
         wr.assign_worker(self.playground.create_worker())
-        self.assertTrue(wr.mark_running())
+        wr.mark_running()
         self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             workspace=experiment_workspace,
             work_request=wr,
         )
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(base_package_build_logs.child_items.count(), 1)
         self.assertEqual(
             base_package_build_logs.child_items.active().count(), 1

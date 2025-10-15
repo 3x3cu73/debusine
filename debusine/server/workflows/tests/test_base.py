@@ -449,9 +449,9 @@ class OrchestrateWorkflowTests(TestCase):
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
             self.assertLogsContains(
-                f"Cannot mark WorkRequest {wr.pk} as running:"
-                " current status is blocked",
-                logger="debusine.db.models.work_requests",
+                f"Error running work request Workflow/noop ({wr.id}):"
+                " Failed to mark work request as running",
+                logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
             self.assertRaises(WorkflowRunError) as raised,

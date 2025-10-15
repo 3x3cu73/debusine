@@ -911,9 +911,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         # Mark work_request_1 as done transitioning to RUNNING, then
         # mark_completed(). schedule() got called when work_request_1 had
         # changed and then it assigned work_request_2 to self.worker
-        self.assertTrue(
-            await database_sync_to_async(work_request_1.mark_running)()
-        )
+        await database_sync_to_async(work_request_1.mark_running)()
         await database_sync_to_async(work_request_1.mark_completed)(
             WorkRequest.Results.SUCCESS
         )
@@ -1178,10 +1176,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
         # Completing the Celery task (albeit artificially) allows the
         # scheduler to proceed.
-        self.assertTrue(
-            WorkRequest.objects.get(id=wrs[0].id).mark_completed(
-                WorkRequest.Results.SUCCESS
-            )
+        WorkRequest.objects.get(id=wrs[0].id).mark_completed(
+            WorkRequest.Results.SUCCESS
         )
         workflow_task_result = workflow_task_results.get()
         workflow_task_result.status = states.SUCCESS
@@ -1278,10 +1274,10 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         # they can only do part of their work and have to be called back
         # later.
         for root in roots:
-            self.assertTrue(root.mark_running())
+            root.mark_running()
         for root in roots[:2]:
             child = self.playground.create_workflow(parent=root)
-            self.assertTrue(child.mark_running())
+            child.mark_running()
             self.playground.create_workflow(parent=child)
 
         with transaction.atomic():

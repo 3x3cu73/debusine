@@ -568,7 +568,18 @@ class Playground(ArtifactPlayground):
           created.
         """
         if worker is None:
-            worker = self.create_worker()
+            match work_request.task_type:
+                case TaskTypes.WORKER:
+                    worker = self.create_worker()
+                case TaskTypes.SERVER:
+                    worker = self.create_worker(worker_type=WorkerType.CELERY)
+                case TaskTypes.SIGNING:
+                    worker = self.create_worker(worker_type=WorkerType.SIGNING)
+                case _:
+                    raise NotImplementedError(
+                        f"Cannot assign a worker to a {work_request.task_type}"
+                        " work request"
+                    )
 
         with contextlib.ExitStack() as stack:
             if not validate:
@@ -597,20 +608,21 @@ class Playground(ArtifactPlayground):
         :param result: if not None call mark_completed(result)
         """
         if mark_pending:
-            assert work_request.mark_pending()
+            work_request.mark_pending()
         if mark_running:
             if work_request.status == WorkRequest.Statuses.BLOCKED:
-                assert work_request.mark_pending()
+                work_request.mark_pending()
             if (
-                work_request.task_type == TaskTypes.WORKER
+                work_request.task_type
+                in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)
                 and work_request.worker is None
             ):
                 self.assign_worker(work_request)
-            assert work_request.mark_running()
+            work_request.mark_running()
         if mark_aborted:
-            assert work_request.mark_aborted()
+            work_request.mark_aborted()
         if result is not None:
-            assert work_request.mark_completed(result)
+            work_request.mark_completed(result)
         if completed_at is not None:
             work_request.completed_at = completed_at
             work_request.save()
@@ -812,8 +824,10 @@ class Playground(ArtifactPlayground):
                 )
             work_request = WorkRequest.objects.create_signing(**defaults)
 
-        if mark_running:
-            work_request.mark_running()
+        self.advance_work_request(
+            work_request,
+            mark_running=mark_running,
+        )
 
         return work_request
 
@@ -1799,7 +1813,8 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-        work_request.mark_pending()
+        if work_request.status == WorkRequest.Statuses.BLOCKED:
+            work_request.mark_pending()
         if worker is None:
             worker = self.create_worker()
 

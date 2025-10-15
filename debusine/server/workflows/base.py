@@ -37,7 +37,10 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.work_requests import InternalTaskError
+from debusine.db.models.work_requests import (
+    InternalTaskError,
+    StatusChangeError,
+)
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import (
@@ -203,9 +206,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             work_request.status == WorkRequest.Statuses.BLOCKED
             and work_request.can_be_automatically_unblocked()
         ):
-            result = work_request.mark_pending()
-            if not result:
-                raise AssertionError("Failed to mark request pending")
+            work_request.mark_pending()
 
         if work_request.status in {
             WorkRequest.Statuses.PENDING,
@@ -569,7 +570,9 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     finished.  For any other work request, raise an error.
     """
     try:
-        if not work_request.mark_running():
+        try:
+            work_request.mark_running()
+        except StatusChangeError:
             raise WorkflowRunError(
                 work_request,
                 "Failed to mark work request as running",
@@ -677,10 +680,13 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
             exc.work_request.id,
             exc.message,
         )
-        work_request.mark_completed(
-            WorkRequest.Results.ERROR,
-            output_data=OutputData(
-                errors=[OutputDataError(message=exc.message, code=exc.code)]
-            ),
-        )
+        try:
+            work_request.mark_completed(
+                WorkRequest.Results.ERROR,
+                output_data=OutputData(
+                    errors=[OutputDataError(message=exc.message, code=exc.code)]
+                ),
+            )
+        except StatusChangeError:
+            pass
         raise

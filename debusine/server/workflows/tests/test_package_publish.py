@@ -219,6 +219,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         copy_collection_items = package_publish.children.get(
             task_type=TaskTypes.SERVER, task_name="copycollectionitems"
         )
+        self.playground.assign_worker(copy_collection_items)
         trigger_update_suites = package_publish.children.get(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
