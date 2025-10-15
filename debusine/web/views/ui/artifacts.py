@@ -14,7 +14,7 @@ from functools import cached_property
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, FileInArtifact
 from debusine.db.models.artifacts import ARTIFACT_CATEGORY_ICON_NAMES
-from debusine.web.views.places import Place
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -22,15 +22,17 @@ class ArtifactUI(UI[Artifact]):
     """UI helpers for Artifact instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this artifact."""
-        return Place(
+        return ResourcePlace(
             title=f"Artifact {self.instance.get_label()}",
+            breadcrumb=self.instance.get_label(),
             url=self.instance.get_absolute_url(),
             icon=ARTIFACT_CATEGORY_ICON_NAMES.get(
                 ArtifactCategory(self.instance.category), "file"
             ),
-            icon_title=self.instance.category,
+            description="{self.instance.category} artifact"
+            " {self.instance.get_label()}",
         )
 
 
@@ -38,25 +40,37 @@ class FileInArtifactUI(UI[FileInArtifact]):
     """UI helpers for FileInArtifact instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this file."""
         title = str(self.instance.path)
         if not self.instance.complete:
             title += " (incomplete)"
-        return Place(title=title, url=self.instance.get_absolute_url())
+        return ResourcePlace(
+            title=title,
+            breadcrumb=str(self.instance.path),
+            url=self.instance.get_absolute_url(),
+        )
 
     @cached_property
-    def place_raw(self) -> Place:
+    def place_raw(self) -> ResourcePlace:
         """Return a place to show this file (raw view)."""
         title = str(self.instance.path)
         if not self.instance.complete:
             title += " (incomplete)"
-        return Place(title=title, url=self.instance.get_absolute_url_raw())
+        return ResourcePlace(
+            title=title,
+            breadcrumb=title,
+            url=self.instance.get_absolute_url_raw(),
+        )
 
     @cached_property
-    def place_download(self) -> Place:
+    def place_download(self) -> ResourcePlace:
         """Return a place to show this file (download view)."""
         title = str(self.instance.path)
         if not self.instance.complete:
             title += " (incomplete)"
-        return Place(title=title, url=self.instance.get_absolute_url_download())
+        return ResourcePlace(
+            title=title,
+            breadcrumb=str(self.instance.path),
+            url=self.instance.get_absolute_url_download(),
+        )

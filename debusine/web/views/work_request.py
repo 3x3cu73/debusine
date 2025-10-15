@@ -432,6 +432,12 @@ class WorkRequestListView(
     title = "List of work requests"
     paginate_by = 50
 
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        place = super().get_place()
+        place.parent = context.require_workspace().ui(self.request).place
+        return place
+
     @staticmethod
     def _filter_by_architecture(
         work_requests: WorkRequestQuerySet[WorkRequest], architecture: str

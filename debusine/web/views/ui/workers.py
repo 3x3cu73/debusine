@@ -12,7 +12,7 @@
 from functools import cached_property
 
 from debusine.db.models import Worker
-from debusine.web.views.places import Place
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -20,9 +20,10 @@ class WorkerUI(UI[Worker]):
     """UI helpers for Worker instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this worker."""
-        return Place(
+        return ResourcePlace(
             title=f"Worker {self.instance.name}",
             url=self.instance.get_absolute_url(),
+            breadcrumb=self.instance.name,
         )

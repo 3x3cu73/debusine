@@ -9,10 +9,12 @@
 
 """UI helpers for authentication models."""
 
+import copy
 from functools import cached_property
 
+from debusine.db.context import context
 from debusine.db.models import Group, User
-from debusine.web.views.places import Place
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -20,11 +22,14 @@ class UserUI(UI[User]):
     """UI helpers for User instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this user."""
-        return Place(
+        return ResourcePlace(
             title=self.instance.get_full_name() or self.instance.username,
+            breadcrumb=self.instance.username,
             url=self.instance.get_absolute_url(),
+            description=f"User {self.instance.get_full_name()}"
+            f" <{self.instance.username}>",
         )
 
 
@@ -32,9 +37,13 @@ class GroupUI(UI[Group]):
     """UI helpers for Group instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this group."""
-        return Place(
+        parent = copy.copy(context.require_user().ui(self.request).place)
+        parent.parent = context.require_scope().ui(self.request).place
+        return ResourcePlace(
             title=f"Group {self.instance}",
+            breadcrumb=self.instance.name,
             url=self.instance.get_absolute_url(),
+            parent=parent,
         )

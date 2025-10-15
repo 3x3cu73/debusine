@@ -12,7 +12,7 @@
 from functools import cached_property
 
 from debusine.db.models import Collection, CollectionItem
-from debusine.web.views.places import Place
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -20,20 +20,30 @@ class CollectionUI(UI[Collection]):
     """UI helpers for Collection instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this collection."""
-        return Place(
+        place = ResourcePlace(
             title=f"{self.instance.name}@{self.instance.category} collection",
+            breadcrumb=self.instance.name,
             url=self.instance.get_absolute_url(),
+            description=f"{self.instance.name}@{self.instance.category}"
+            " collection",
         )
+        place.parent = self.instance.workspace.ui(self.request).place
+        return place
 
     @cached_property
-    def place_search(self) -> Place:
+    def place_search(self) -> ResourcePlace:
         """Return a place to search this collection."""
-        return Place(
-            title=f"Search {self.instance.name}@{self.instance.category}"
-            " collection",
+        parent = self.place
+        assert parent.description is not None
+        return ResourcePlace(
+            title=f"Search {self.instance.name} collection",
             url=self.instance.get_absolute_url_search(),
+            description=parent.description + " search",
+            icon=parent.icon,
+            breadcrumb=parent.breadcrumb,
+            parent=parent,
         )
 
 
@@ -41,9 +51,10 @@ class CollectionItemUI(UI[CollectionItem]):
     """UI helpers for CollectionItem instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this collection item."""
-        return Place(
+        return ResourcePlace(
             title=self.instance.name,
+            breadcrumb=self.instance.name,
             url=self.instance.get_absolute_url(),
         )

@@ -38,7 +38,7 @@ from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
-from debusine.web.views.places import Place
+from debusine.web.views.places import IndexPlace, Place
 
 if TYPE_CHECKING:
     CreateViewBase = CreateView
@@ -145,7 +145,7 @@ class BaseUIView(ContextMixin, View):
 
     def get_place(self) -> Place:
         """Get a Place object for this page."""
-        return Place(title=self.title)
+        return IndexPlace(title=self.title, url=self.request.get_full_path())
 
     def get_base_template(self) -> str:
         """Return the name of the base template to use with this view."""

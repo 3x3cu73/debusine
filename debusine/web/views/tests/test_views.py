@@ -70,7 +70,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(h1, "Welcome to Debusine!")
 
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Welcome to Debusine!")
+        self.assertTextContentEqual(title, "Debusine - Main page")
 
         self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
@@ -222,12 +222,12 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             template.write_text(
                 "{% extends 'web/homepage.html' %}"
                 "{% block pagetitle %}"
-                "<h1>Welcome to a custom Debusine</h1>"
+                "<h1 class='jumbo'>Welcome to a custom Debusine</h1>"
                 "{% endblock %}"
             )
             response = self.client.get(reverse("homepage:homepage"))
             tree = self.assertResponseHTML(response)
-            h1 = self.assertHasElement(tree, "//h1")
+            h1 = self.assertHasElement(tree, "//h1[@class='jumbo']")
             self.assertTextContentEqual(h1, "Welcome to a custom Debusine")
 
     def test_only_root_workflows_shown(self) -> None:
