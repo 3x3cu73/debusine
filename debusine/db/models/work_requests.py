@@ -536,6 +536,11 @@ class WorkRequestQuerySet(
         """Keep only WorkRequests that can be unblocked."""
         return self.with_role(user, WorkRequestRoles.OWNER)
 
+    @permission_filter()
+    def can_confirm(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be confirmed."""
+        return self.with_role(user, WorkRequestRoles.CREATOR)
+
     def pending(
         self, exclude_assigned: bool = False, worker: Optional["Worker"] = None
     ) -> "WorkRequestQuerySet[Any]":
@@ -1485,6 +1490,11 @@ class WorkRequest(models.Model):
         """Check if the work request can be unblocked."""
         return self.has_role(user, WorkRequestRoles.OWNER)
 
+    @permission_check("{user} cannot confirm {resource}")
+    def can_confirm(self, user: PermissionUser) -> bool:
+        """Check if the work request can be confirmed."""
+        return self.has_role(user, WorkRequestRoles.CREATOR)
+
     def set_current(self) -> None:
         """Set the execution context to this scope/user/workspace."""
         context.set_scope(self.workspace.scope)
@@ -1996,7 +2006,7 @@ class WorkRequest(models.Model):
             return False
         return True
 
-    def abort(self) -> None:
+    def abort(self, *, output_data: OutputData | None = None) -> None:
         """
         Abort a work request.
 
@@ -2024,7 +2034,7 @@ class WorkRequest(models.Model):
             )
             .values_list("id", flat=True)
         ).select_for_update():
-            work_request.mark_aborted(user=user)
+            work_request.mark_aborted(user=user, output_data=output_data)
             # TODO: If the work request was assigned to a worker, we should
             # tell the worker so that it can abandon execution
             # (https://salsa.debian.org/freexian-team/debusine/-/issues/824).
@@ -2902,7 +2912,12 @@ class WorkRequest(models.Model):
             and self.status == self.Statuses.RUNNING
         )
 
-    def mark_aborted(self, *, user: "User | None" = None) -> bool:
+    def mark_aborted(
+        self,
+        *,
+        user: "User | None" = None,
+        output_data: OutputData | None = None,
+    ) -> bool:
         """
         Worker has aborted the task after request from UI.
 
@@ -2911,6 +2926,11 @@ class WorkRequest(models.Model):
         self.aborted_by = user
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
+        if output_data is not None:
+            if self.output_data is None:
+                self.output_data = output_data
+            else:
+                self.output_data = self.output_data.merge(output_data)
         self.save()
         self.unblock_reverse_dependencies()
         if self.parent is not None:

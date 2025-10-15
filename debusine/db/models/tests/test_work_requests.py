@@ -107,6 +107,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    Confirmation,
     EventReaction,
     EventReactions,
     NoopData,
@@ -2848,6 +2849,52 @@ class WorkRequestTests(TestCase):
             allowed=[self.workflow],
         )
 
+    def test_can_confirm(self) -> None:
+        """Test the can_confirm predicate."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
+        )
+
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
+        )
+
+        # Anonymous and unrelated users are not allowed.
+        self.assertPermission(
+            "can_confirm",
+            users=(AnonymousUser(), self.playground.create_user("unrelated")),
+            denied=self.workflow,
+        )
+        # Workers are not allowed.
+        self.assertPermission(
+            "can_confirm",
+            users=None,
+            token=self.playground.create_worker_token(),
+            denied=self.workflow,
+        )
+        # Work request creator has access.
+        self.assertPermission(
+            "can_confirm",
+            users=self.workflow.created_by,
+            allowed=[self.workflow],
+        )
+        # Scope owner has access.
+        self.assertPermission(
+            "can_confirm",
+            users=scope_owner,
+            allowed=[self.workflow],
+        )
+        # Workspace owner has access.
+        self.assertPermission(
+            "can_confirm",
+            users=workspace_owner,
+            allowed=[self.workflow],
+        )
+
     def test_flattened(self) -> None:
         """Test workflow_flattened."""
         child_1 = self.workflow.create_child_worker(task_name="noop")
@@ -3456,6 +3503,35 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         assert self.work_request.completed_at is not None
         self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_mark_aborted_sets_output_data(self) -> None:
+        """mark_aborted() can set output data if there is none."""
+        self.work_request.mark_aborted(
+            output_data=OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+    def test_mark_aborted_merges_output_data(self) -> None:
+        """mark_aborted() updates any existing output data."""
+        self.work_request.output_data = OutputData(
+            errors=[OutputDataError(message="message", code="code")],
+        )
+
+        self.work_request.mark_aborted(
+            output_data=OutputData(confirmation=Confirmation(confirmed=False)),
+        )
+
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(
+                errors=[OutputDataError(message="message", code="code")],
+                confirmation=Confirmation(confirmed=False),
+            ),
+        )
 
     def test_maybe_finish_workflow_not_workflow(self) -> None:
         """`maybe_finish_workflow` does nothing on non-workflows."""
