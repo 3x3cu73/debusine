@@ -75,6 +75,7 @@ from debusine.db.models.work_requests import (
     workflow_flattened,
 )
 from debusine.db.playground import scenarios
+from debusine.server.celery import update_workflows
 from debusine.server.collections import (
     CollectionManagerInterface,
     DebusineTaskConfigurationManager,
@@ -3417,11 +3418,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child_workflow(task_name="noop")
         child = sub_workflow.create_child_worker(task_name="noop")
+        child.worker = self.playground.create_worker()
+        child.configured_task_data = child.task_data
+        child.status = WorkRequest.Statuses.RUNNING
+        child.save()
 
-        child.mark_completed(WorkRequest.Results.SUCCESS)
+        with (
+            override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+        ):
+            self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+        self.assertIn(update_workflows.delay, callbacks)
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
 
+        self.assertIsNotNone(sub_workflow.workflow_last_activity_at)
+        self.assertIsNotNone(workflow.workflow_last_activity_at)
         self.assertEqual(workflow.workflow_last_activity_at, child.completed_at)
         self.assertEqual(
             sub_workflow.workflow_last_activity_at, child.completed_at
@@ -3483,11 +3495,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow = self.playground.create_workflow(template, task_data={})
         sub_workflow = workflow.create_child_workflow(task_name="noop")
         child = sub_workflow.create_child_worker(task_name="noop")
+        child.worker = self.playground.create_worker()
+        child.status = WorkRequest.Statuses.PENDING
+        child.configured_task_data = child.task_data
+        child.save()
 
-        child.mark_running()
+        with (
+            override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+        ):
+            self.assertTrue(child.mark_running())
+        self.assertIn(update_workflows.delay, callbacks)
         workflow.refresh_from_db()
         sub_workflow.refresh_from_db()
 
+        self.assertIsNotNone(sub_workflow.workflow_last_activity_at)
+        self.assertIsNotNone(workflow.workflow_last_activity_at)
         self.assertEqual(workflow.workflow_last_activity_at, child.started_at)
         self.assertEqual(
             sub_workflow.workflow_last_activity_at, child.started_at
