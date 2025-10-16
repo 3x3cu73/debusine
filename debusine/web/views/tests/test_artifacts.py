@@ -24,7 +24,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max, TextChoices
 from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils.http import http_date
 from django.utils.timesince import timesince
@@ -50,7 +50,11 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views import ui_shortcuts
-from debusine.web.views.artifacts import ArtifactDetailView, FileView
+from debusine.web.views.artifacts import (
+    ArtifactDetailView,
+    FileDetailView,
+    FileDetailViewRaw,
+)
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
 
@@ -313,11 +317,15 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             "get_context_data",
         )
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = ArtifactDetailView()
         view.object = self.artifact
-        self.assertEqual(view.get_title(), "Artifact debusine:test")
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, "Artifact debusine:test")
+        self.assertEqual(place.url, self.artifact.get_absolute_url())
+        self.assertEqual(place.icon, "file")
+        self.assertEqual(place.icon_title, self.artifact.category)
 
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
@@ -720,40 +728,6 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
 
-class FileViewTests(TestCase):
-    """Test :py:class:`FileView`."""
-
-    contents: ClassVar[dict[str, bytes]]
-    artifact: ClassVar[Artifact]
-    file: ClassVar[FileInArtifact]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up the common test fixture."""
-        super().setUpTestData()
-        cls.contents = {
-            "file.md": b"Line 1\nLine 2\n",
-        }
-        cls.artifact, _ = cls.playground.create_artifact(
-            paths=cls.contents,
-            create_files=True,
-        )
-        cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
-
-    def test_get_title(self) -> None:
-        """Test get_title method."""
-        view = FileView()
-        view.object = self.file
-        self.assertEqual(view.get_title(), self.file.path)
-
-    def test_get_title_incomplete(self) -> None:
-        """Test get_title method with an incomplete file."""
-        self.file.complete = False
-        view = FileView()
-        view.object = self.file
-        self.assertEqual(view.get_title(), self.file.path + " (incomplete)")
-
-
 class FileDetailViewTests(ViewTestMixin, PermissionTests):
     """Test FileDetailView."""
 
@@ -808,6 +782,27 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
             url,
             "get_context_data",
         )
+
+    def test_get_place(self) -> None:
+        view = FileDetailView()
+        view.object = self.file
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, self.file.path)
+        self.assertEqual(place.url, self.file.get_absolute_url())
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
+
+    def test_get_place_incomplete_file(self) -> None:
+        self.file.complete = False
+        view = FileDetailView()
+        view.object = self.file
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, self.file.path + " (incomplete)")
+        self.assertEqual(place.url, self.file.get_absolute_url())
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
@@ -941,6 +936,27 @@ class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
             url,
             "get",
         )
+
+    def test_get_place(self) -> None:
+        view = FileDetailViewRaw()
+        view.object = self.file
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, self.file.path)
+        self.assertEqual(place.url, self.file.get_absolute_url_raw())
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
+
+    def test_get_place_incomplete_file(self) -> None:
+        self.file.complete = False
+        view = FileDetailViewRaw()
+        view.object = self.file
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, self.file.path + " (incomplete)")
+        self.assertEqual(place.url, self.file.get_absolute_url_raw())
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""

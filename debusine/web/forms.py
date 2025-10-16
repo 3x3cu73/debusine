@@ -66,7 +66,7 @@ from debusine.db.models import (
 from debusine.tasks import BaseTask
 
 if TYPE_CHECKING:
-    from debusine.web.views.ui.workspace import WorkspaceUI
+    from debusine.web.views.ui.workspaces import WorkspaceUI
 
     BaseFormSetBase = BaseFormSet
     ModelFormBase = ModelForm

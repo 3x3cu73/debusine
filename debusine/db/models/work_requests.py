@@ -111,7 +111,10 @@ if TYPE_CHECKING:
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,
     )
-    from debusine.web.views.ui.work_request import WorkRequestUI
+    from debusine.web.views.ui.work_requests import (
+        WorkRequestUI,
+        WorkflowTemplateUI,
+    )
 else:
     TypedModelMeta = object
 
@@ -428,6 +431,12 @@ class WorkflowTemplate(models.Model):
             )
             .count()
         )
+
+    def ui(self, request: "HttpRequest") -> "WorkflowTemplateUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.work_requests import WorkflowTemplateUI
+
+        return WorkflowTemplateUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return the canonical display URL."""
@@ -1359,7 +1368,7 @@ class WorkRequest(models.Model):
 
     def ui(self, request: "HttpRequest") -> "WorkRequestUI":
         """Return a UI helper for this instance."""
-        from debusine.web.views.ui.work_request import WorkRequestUI
+        from debusine.web.views.ui.work_requests import WorkRequestUI
 
         return WorkRequestUI.get(request, self)
 

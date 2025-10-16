@@ -19,6 +19,7 @@ from debusine.db.models.work_requests import (
     WorkflowTemplateQuerySet,
 )
 from debusine.web.views.base import DetailViewBase, WorkspaceView
+from debusine.web.views.places import Place
 
 
 class WorkflowTemplateDetailView(
@@ -50,6 +51,6 @@ class WorkflowTemplateDetailView(
         self.enforce(workflow_template.can_display)
         return workflow_template
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Workflow template {self.get_object().name}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return self.object.ui(self.request).place

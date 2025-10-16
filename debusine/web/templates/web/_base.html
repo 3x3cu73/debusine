@@ -5,26 +5,14 @@
 {% block navbar_brand_name %}{% endblock %}
 {# Implement a navigation bar with scope / workspace / etc. #}
 {% block navbar_left %}
-    <li class="nav-item">
-        <a class="nav-link btn btn-light" href="{% url 'scopes:detail' %}">
-            {% if scope.icon %}
-                <img src="{% static scope.icon %}"
-                     alt=""
-                     height="25"
-                     class="d-inline-block align-text-top">
-            {% else %}
-                <span class="bi {% icon "scope" %}"></span>
-            {% endif %}
-            {{ scope.label }}
-        </a>
-    </li>
+    {% ui scope as scopeui %}
+    <li class="nav-item">{{ scopeui.place.as_nav }}</li>
     {% if workspace %}
+        {% ui workspace as workspaceui %}
         {% if other_workspaces %}
             <li class="nav-item dropdown" id="nav-workspaces">
                 <div class="btn-group">
-                    <a class="nav-link btn btn-light"
-                       href="{{ workspace.get_absolute_url }}">
-                        <span class="bi {% icon "workspace" %}"></span> {{ workspace.name }}</a>
+                    {{ workspaceui.place.as_nav }}
                     <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
                        href="#"
                        role="button"

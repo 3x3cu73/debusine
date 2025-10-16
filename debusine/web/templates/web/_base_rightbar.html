@@ -3,7 +3,7 @@
 {% block main-layout %}
     <div class="row">
         <div class="col-8">
-            {% block pagetitle %}<h1 class="mb-4">{{ title }}</h1>{% endblock %}
+            {% block pagetitle %}{{ place.as_page_title }}{% endblock %}
             {% block content %}{% endblock %}
         </div>
         <div class="col-4">

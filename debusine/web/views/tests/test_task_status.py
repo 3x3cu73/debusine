@@ -33,10 +33,14 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         super().setUp()
         self.factory = RequestFactory()
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = TaskStatusView()
-        self.assertEqual(view.get_title(), "Task queue")
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, "Task queue")
+        self.assertIsNone(place.url)
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_template_no_work_requests(self) -> None:
         """Test template display the "No work requests..." message."""
@@ -177,7 +181,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
                 "arch_status": arch_status,
                 "worker_status": worker_status,
                 "workspace": context.workspace,
-                "base_template": "web/_base.html",
+                "base_template": "web/_base_unscoped.html",
             }
         )
 

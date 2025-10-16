@@ -130,7 +130,7 @@ class ScopeTests(TestCase):
             self.assertFalse(scope.has_role(user, Scope.Roles.OWNER))
 
     def test_get_ui(self) -> None:
-        from debusine.web.views.ui.scope import ScopeUI
+        from debusine.web.views.ui.scopes import ScopeUI
 
         request = RequestFactory().get("/")
         ui = self.scenario.scope.ui(request)

@@ -7,11 +7,22 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""UI helpers for scopes."""
+"""UI helpers for workers."""
 
-from debusine.db.models import Scope
+from functools import cached_property
+
+from debusine.db.models import Worker
+from debusine.web.views.places import Place
 from debusine.web.views.ui.base import UI
 
 
-class ScopeUI(UI[Scope]):
-    """UI helpers for Scope instances."""
+class WorkerUI(UI[Worker]):
+    """UI helpers for Worker instances."""
+
+    @cached_property
+    def place(self) -> Place:
+        """Return a place to show this worker."""
+        return Place(
+            title=f"Worker {self.instance.name}",
+            url=self.instance.get_absolute_url(),
+        )

@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
     from debusine.db.models.auth import User
     from debusine.server.file_backend.interface import FileBackendInterface
-    from debusine.web.views.ui.scope import ScopeUI
+    from debusine.web.views.ui.scopes import ScopeUI
 else:
     TypedModelMeta = object
 
@@ -184,7 +184,7 @@ class Scope(models.Model):
 
     def ui(self, request: "HttpRequest") -> "ScopeUI":
         """Return a UI helper for this instance."""
-        from debusine.web.views.ui.scope import ScopeUI
+        from debusine.web.views.ui.scopes import ScopeUI
 
         return ScopeUI.get(request, self)
 

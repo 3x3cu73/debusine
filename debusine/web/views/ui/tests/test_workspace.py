@@ -14,7 +14,7 @@ from django.test import RequestFactory
 from debusine.db.models import Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
-from debusine.web.views.ui.workspace import WorkspaceUI
+from debusine.web.views.ui.workspaces import WorkspaceUI
 
 
 class WorkspaceUITests(TestCase):

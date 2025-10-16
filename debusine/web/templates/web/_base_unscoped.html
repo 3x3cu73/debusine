@@ -6,9 +6,7 @@
         {% block head %}
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Debusine -
-                {% block title %}{{ title }}{% endblock %}
-            </title>
+            {{ place.as_head_title }}
             <link rel="shortcut icon"
                   type="image/png"
                   href="{% static "web/icons/debusine.png" %}">
@@ -151,7 +149,7 @@
                 </noscript>
             {% endif %}
             {% block main-layout %}
-                {% block pagetitle %}<h1 class="mb-4">{{ title }}</h1>{% endblock %}
+                {% block pagetitle %}{{ place.as_page_title }}{% endblock %}
                 {% block content %}{% endblock %}
             {% endblock %}
         </div>

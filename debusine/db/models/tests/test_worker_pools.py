@@ -15,6 +15,7 @@ from unittest.mock import PropertyMock, patch
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.assets import (
@@ -62,6 +63,14 @@ class WorkerPoolTests(TestCase):
             worker_pool.__str__(),
             "Id: 42 Name: foo",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.worker_pools import WorkerPoolUI
+
+        request = RequestFactory().get("/")
+        worker_pool = WorkerPool(id=42, name="foo")
+        ui = worker_pool.ui(request)
+        self.assertIsInstance(ui, WorkerPoolUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""

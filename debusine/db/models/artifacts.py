@@ -35,9 +35,11 @@ from debusine.db.models.workspaces import Workspace
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.work_requests import WorkRequest
+    from debusine.web.views.ui.artifacts import ArtifactUI, FileInArtifactUI
 else:
     TypedModelMeta = object
 
@@ -352,6 +354,12 @@ class Artifact(models.Model):
             return False
         return expire_at <= at
 
+    def ui(self, request: "HttpRequest") -> "ArtifactUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.artifacts import ArtifactUI
+
+        return ArtifactUI.get(request, self)
+
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the artifact."""
         from debusine.server.scopes import urlconf_scope
@@ -409,6 +417,12 @@ class FileInArtifact(models.Model):
             f"Id: {self.id} Artifact: {self.artifact.id} "
             f"Path: {self.path} File: {self.file.id}"
         )
+
+    def ui(self, request: "HttpRequest") -> "FileInArtifactUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.artifacts import FileInArtifactUI
+
+        return FileInArtifactUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this file."""

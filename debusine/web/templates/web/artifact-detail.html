@@ -1,17 +1,10 @@
 {% extends base_template %}
-{% load artifacts %}
 {% load debusine %}
 {% load static %}
 {% load users %}
 {% block tail_js %}
     {{ block.super }}
     {% include "web/_tab_selector.html" %}
-{% endblock %}
-{% block pagetitle %}
-    <h1 class="mb-4" title="{{ artifact.category }}">
-        <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
-        {{ title }}
-    </h1>
 {% endblock %}
 {% block content %}
     <nav>

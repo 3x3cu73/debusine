@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.utils import IntegrityError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -165,6 +166,16 @@ class CollectionTests(TestCase):
         self.assertEqual(
             str(singleton), f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.collections import CollectionUI
+
+        collection = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
+        request = RequestFactory().get("/")
+        ui = collection.ui(request)
+        self.assertIsInstance(ui, CollectionUI)
 
     def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""
@@ -1408,6 +1419,21 @@ class CollectionItemTests(TestCase):
         self.assertEqual(
             collection_item.parent_category, self.collection.category
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.collections import CollectionItemUI
+
+        item = CollectionItem.objects.create(
+            name="Name of the item",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        request = RequestFactory().get("/")
+        ui = item.ui(request)
+        self.assertIsInstance(ui, CollectionItemUI)
 
     def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""

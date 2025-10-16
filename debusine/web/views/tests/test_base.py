@@ -31,6 +31,7 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views.base import BaseUIView
+from debusine.web.views.places import Place
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -128,7 +129,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view = BaseUIView()
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base.html")
-        self.assertEqual(ctx["title"], "")
+        self.assertEqual(ctx["place"], Place(title=""))
         self.assertNotIn("workspace_collections", ctx)
 
     def test_get_context_data_with_workspace(self) -> None:
@@ -142,7 +143,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view = BaseUIView()
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base.html")
-        self.assertEqual(ctx["title"], "")
+        self.assertEqual(ctx["place"], Place(title=""))
         self.assertQuerySetEqual(
             ctx["workspace_collections"],
             list(

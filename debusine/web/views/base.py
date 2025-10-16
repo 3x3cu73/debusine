@@ -38,6 +38,7 @@ from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
+from debusine.web.views.places import Place
 
 if TYPE_CHECKING:
     CreateViewBase = CreateView
@@ -142,9 +143,9 @@ class BaseUIView(ContextMixin, View):
         checks.
         """
 
-    def get_title(self) -> str:
-        """Get the title for the page."""
-        return self.title
+    def get_place(self) -> Place:
+        """Get a Place object for this page."""
+        return Place(title=self.title)
 
     def get_base_template(self) -> str:
         """Return the name of the base template to use with this view."""
@@ -161,7 +162,7 @@ class BaseUIView(ContextMixin, View):
         """
         ctx = super().get_context_data(**kwargs)
         ctx["base_template"] = self.get_base_template()
-        ctx["title"] = self.get_title()
+        ctx["place"] = self.get_place()
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
         if context.workspace:
             ctx["other_workspaces"] = list(

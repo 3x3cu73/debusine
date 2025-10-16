@@ -16,6 +16,7 @@ from django.views.generic import TemplateView
 from debusine.db.context import context
 from debusine.db.models import Workspace
 from debusine.web.views.base import BaseUIView
+from debusine.web.views.places import Place
 
 
 class ScopeDetailView(BaseUIView, TemplateView):
@@ -28,9 +29,9 @@ class ScopeDetailView(BaseUIView, TemplateView):
 
     template_name = "web/scope-detail.html"
 
-    def get_title(self) -> str:
-        """Get the page title."""
-        return context.require_scope().name
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return context.require_scope().ui(self.request).place
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Build template context data."""
