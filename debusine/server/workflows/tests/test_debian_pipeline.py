@@ -857,6 +857,35 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             ],
         )
 
+    def test_populate_make_signed_source_confirmation(self) -> None:
+        """If confirming, make_signed_source depends on the confirm task."""
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(
+            make_signed_source.dependencies.all(), [confirm]
+        )
+
     def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""
         workflow = self.orchestrate(
@@ -1399,6 +1428,30 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             * 2,
         )
 
+    def test_populate_package_upload_confirmation(self) -> None:
+        """If confirming, package_upload depends on the confirm task."""
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "enable_upload": True,
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [confirm])
+
     def test_populate_package_publish(self) -> None:
         """``populate`` creates a ``package_publish`` workflow."""
         sid = self.playground.create_collection(
@@ -1850,4 +1903,37 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 for copy in copy_collection_items.task_data["copies"]
             ],
             [True, True],
+        )
+
+    def test_populate_package_publish_confirmation(self) -> None:
+        """If confirming, package_publish depends on the confirm task."""
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), confirm},
         )

@@ -1,0 +1,1 @@
+:workflow:`debian_pipeline`: Implement ``enable_confirmation`` parameter.

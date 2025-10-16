@@ -85,6 +85,10 @@ This builds on the existing :workflow:`sbuild` workflow.
   * ``enable_blhc`` (boolean, defaults to True): whether to include ``blhc``
     tasks for the logs associated to the builds
 
+  * ``enable_confirmation`` (boolean, defaults to False): whether the
+    generated workflow includes a confirmation step asking the user to
+    double check what was built before the upload
+
   * ``enable_make_signed_source`` (boolean, defaults to False): whether to
     sign the contents of builds and make a signed source package
   * ``make_signed_source_purpose`` (string, required only if
@@ -93,10 +97,6 @@ This builds on the existing :workflow:`sbuild` workflow.
   * ``make_signed_source_key`` (string, required only if
     ``enable_make_signed_source`` is True): the fingerprint to sign
     with; must match ``purpose``
-
-  * ``enable_confirmation`` (boolean, defaults to False): whether the
-    generated workflow includes a confirmation step asking the user to
-    double check what was built before the upload
 
   * ``enable_upload`` (boolean, defaults to False): whether to upload to an
     upload queue
@@ -233,10 +233,9 @@ based on its own task data:
   * ``target_suite``: ``{publish_target}``
   * ``replace``: ``{publish_replace}``
 
-The first work request for each architecture in the
-:workflow:`make_signed_source` sub-workflow depends on the :task:`Confirm`
-task above, as do the first work requests in each of the
-:workflow:`package_upload` and :workflow:`package_publish` sub-workflows.
+The :workflow:`make_signed_source` sub-workflow depends on the
+:task:`Confirm` task above, as do the :workflow:`package_upload` and
+:workflow:`package_publish` sub-workflows.
 
 .. todo::
 
@@ -244,5 +243,4 @@ task above, as do the first work requests in each of the
 
     * ``enable_check_installability``, ``check_installability_suite`` (see
       :task:`CheckInstallability`)
-    * ``enable_confirmation`` (see :task:`Confirm`)
     * ``publish_target``, ``publish_replace``

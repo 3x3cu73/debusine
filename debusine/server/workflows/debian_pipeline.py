@@ -18,6 +18,7 @@ except ImportError:
 
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import (
@@ -195,6 +196,10 @@ class DebianPipelineWorkflow(
                 enable_blhc=self.data.enable_blhc,
             )
 
+        confirmation: WorkRequest | None = None
+        if self.data.enable_confirmation:
+            confirmation = self._populate_confirmation()
+
         if (
             self.data.enable_make_signed_source
             and self.data.signing_template_names is not None
@@ -224,6 +229,7 @@ class DebianPipelineWorkflow(
                 key=self.data.make_signed_source_key,
                 sbuild_backend=self.data.sbuild_backend,
                 signing_template_names=self.data.signing_template_names,
+                confirmation=confirmation,
             ):
                 to_upload.append(
                     (
@@ -257,6 +263,7 @@ class DebianPipelineWorkflow(
                     vendor=self.data.vendor,
                     codename=self.data.codename,
                     subject=upload_subject,
+                    confirmation=confirmation,
                 )
 
         if self.data.publish_target:
@@ -272,6 +279,7 @@ class DebianPipelineWorkflow(
                     target_suite=self.data.publish_target,
                     replace=self.data.publish_replace,
                     subject=upload_subject,
+                    confirmation=confirmation,
                 )
 
     def _populate_sbuild(
@@ -366,6 +374,15 @@ class DebianPipelineWorkflow(
         # doesn't need that in order to populate itself.
         self.orchestrate_child(wr)
 
+    def _populate_confirmation(self) -> WorkRequest:
+        """Create a work request acting as a confirmation step."""
+        return self.work_request_ensure_child_wait(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(
+                display_name="Confirm", step="confirm", needs_input=True
+            ),
+        )
+
     def _populate_make_signed_source(
         self,
         *,
@@ -377,6 +394,7 @@ class DebianPipelineWorkflow(
         key: str,
         sbuild_backend: BackendType,
         signing_template_names: dict[str, list[str]],
+        confirmation: WorkRequest | None = None,
     ) -> list[tuple[LookupSingle, LookupMultiple, str]]:
         """Create work request for make signed source workflow."""
         signing_artifacts: list[LookupSingle] = []
@@ -433,6 +451,14 @@ class DebianPipelineWorkflow(
                 display_name="make signed source", step="make_signed_source"
             ),
         )
+
+        # If confirmation is enabled, then the make_signed_source workflow
+        # will not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request for each
+        # architecture).
+        if confirmation is not None:
+            wr.add_dependency(confirmation)
+
         # The make_signed_source workflow's children will have dependencies
         # on the work requests creating binary_artifacts and
         # signing_artifacts, but the make_signed_source workflow itself
@@ -459,6 +485,7 @@ class DebianPipelineWorkflow(
         vendor: str,
         codename: str,
         subject: str,
+        confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package upload workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -490,6 +517,12 @@ class DebianPipelineWorkflow(
             ),
         )
 
+        # If confirmation is enabled, then the package_upload workflow will
+        # not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request).
+        if confirmation is not None:
+            wr.add_dependency(confirmation)
+
         # The package_upload workflow's children will have dependencies on
         # the work requests creating source_artifact and binary_artifacts,
         # but the package_upload workflow itself doesn't normally need that
@@ -510,6 +543,7 @@ class DebianPipelineWorkflow(
         target_suite: LookupSingle,
         replace: bool,
         subject: str,
+        confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package publish workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -525,6 +559,12 @@ class DebianPipelineWorkflow(
                 step=f"package_publish/{subject}",
             ),
         )
+
+        # If confirmation is enabled, then the package_publish workflow will
+        # not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request).
+        if confirmation is not None:
+            wr.add_dependency(confirmation)
 
         # The package_publish workflow needs to split up debian:upload
         # binary artifacts into individual debian:binary-package artifacts

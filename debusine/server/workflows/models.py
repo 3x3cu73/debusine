@@ -533,6 +533,8 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_blhc: bool = True
 
+    enable_confirmation: bool = False
+
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None
     make_signed_source_key: str | None = None
