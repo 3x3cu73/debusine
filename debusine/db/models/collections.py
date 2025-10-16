@@ -72,7 +72,7 @@ collection_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
 
 def is_valid_collection_name(value: str) -> bool:
     """Check if value is a valid scope name."""
-    return bool(collection_name_regex.match(value))
+    return value == "_" or bool(collection_name_regex.match(value))
 
 
 def validate_collection_name(value: str) -> None:

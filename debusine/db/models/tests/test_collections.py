@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.utils import IntegrityError
 from django.test import RequestFactory
@@ -271,6 +272,32 @@ class CollectionTests(TestCase):
                 category=CollectionCategory.ENVIRONMENTS,
                 workspace=self.scenario.workspace,
             )
+
+    def test_name_validation(self) -> None:
+        Collection(
+            name="foo",
+            category=CollectionCategory.TEST,
+            workspace=self.scenario.workspace,
+        ).full_clean()
+        Collection(
+            name="foo_",
+            category=CollectionCategory.TEST,
+            workspace=self.scenario.workspace,
+        ).full_clean()
+        with self.assertRaises(ValidationError) as exc:
+            Collection(
+                name="_foo",
+                category=CollectionCategory.TEST,
+                workspace=self.scenario.workspace,
+            ).full_clean()
+        self.assertEqual(
+            exc.exception.message_dict,
+            {'name': ["'_foo' is not a valid collection name"]},
+        )
+        Collection.objects.get_or_create_singleton(
+            category=CollectionCategory.ARCHIVE,
+            workspace=self.scenario.workspace,
+        )[0].full_clean()
 
     def test_category_not_empty(self) -> None:
         """Cannot create Collection with an empty category."""
