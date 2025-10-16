@@ -29,6 +29,6 @@ This is the full list of deprecation and changes:
    ``provide-signature``          ``work-request sign``
    ``on-work-request-completed``  ``work-request on-completed``
    ``create-workflow-template``   ``workflow-template create``
-   ``create-workflow``            ``workflow create``
+   ``create-workflow``            ``workflow start``
    ``workspace-inheritance``      ``workspace inheritance``
    =============================  =============================

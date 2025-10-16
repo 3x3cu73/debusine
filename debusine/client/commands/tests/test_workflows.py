@@ -23,8 +23,8 @@ from debusine.client.models import CreateWorkflowRequest
 from debusine.test.test_utils import create_work_request_response
 
 
-class CliCreateWorkflowTests(BaseCliTests):
-    """Tests for the CLI `create-workflow` command."""
+class StartTests(BaseCliTests):
+    """Tests for the CLI `workflow start` command."""
 
     def test_invalid_template_name(self) -> None:
         """CLI fails if the template name is bad."""
@@ -33,7 +33,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         mocked_sys_stdin_read = self.patch_sys_stdin_read()
         mocked_sys_stdin_read.return_value = "{}"
 
-        cli = self.create_cli(["workflow", "create", template_name])
+        cli = self.create_cli(["workflow", "start", template_name])
 
         with mock.patch.object(
             Debusine,
@@ -104,7 +104,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         """
         Test create-workflow using workspace/stdin/stdin-data.
 
-        :param cli_args: first parameter is template_name.  create-workflow
+        :param cli_args: first parameter is template_name.  'workflow start'
           is prepended to them.
         :param workspace: workspace to use, or None if not specified in the
           cli_args.
@@ -128,7 +128,7 @@ class CliCreateWorkflowTests(BaseCliTests):
             data_option = str(data_file)
 
         cli = self.create_cli(
-            ["workflow", "create"] + cli_args + (["--data", data_option])
+            ["workflow", "start"] + cli_args + (["--data", data_option])
         )
 
         expected_workflow_request = CreateWorkflowRequest(
@@ -173,7 +173,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         cli = self.create_cli(
             [
                 "workflow",
-                "create",
+                "start",
                 "sbuild-amd64-arm64",
                 "--data",
                 str(empty_file),
@@ -213,7 +213,7 @@ class CliCreateWorkflowTests(BaseCliTests):
             with self.subTest(task_data):
                 mocked_sys_stdin.return_value = task_data
 
-                cli = self.create_cli(["workflow", "create", "workflow-name"])
+                cli = self.create_cli(["workflow", "start", "workflow-name"])
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3
                 )
