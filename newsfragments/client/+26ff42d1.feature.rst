@@ -1,0 +1,1 @@
+Implemented ``debusine collection list``, with tabular output and clickable links when not run on a pipe.

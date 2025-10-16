@@ -11,9 +11,86 @@
 
 import argparse
 import sys
+from collections.abc import Iterable
+
+import rich
+import rich.json
+from rich.table import Table
 
 from debusine.client.commands.base import DebusineCommand
-from debusine.client.models import model_to_json_serializable_dict
+from debusine.client.models import (
+    CollectionData,
+    model_to_json_serializable_dict,
+)
+
+
+class List(DebusineCommand, group="collection"):
+    """List collections in a workspace."""
+
+    @staticmethod
+    def isatty() -> bool:
+        """Check if output goes to a tty."""
+        return sys.stdout.isatty()
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        parser.add_argument("workspace", type=str, help="workspace name")
+
+    def _list_yaml(self, collections: Iterable[CollectionData]) -> None:
+        """Print the list as YAML."""
+        self._print_yaml(
+            [model_to_json_serializable_dict(c) for c in collections]
+        )
+
+    def _list_table(self, collections: Iterable[CollectionData]) -> None:
+        """Print the list as a table."""
+        table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
+        table.add_column("ID")
+        table.add_column("Name")
+        table.add_column("Category")
+        table.add_column("Retention (history)")
+        table.add_column("Retention (metadata)")
+        table.add_column("Data")
+        for collection in collections:
+            url = self.debusine.webui_url(
+                f"/{self.args.workspace}/collection"
+                f"/{collection.category}/{collection.name}"
+            )
+
+            table.add_row(
+                f"[link={url}]{collection.id}[/]",
+                f"[link={url}]{collection.name}[/]",
+                collection.category,
+                (
+                    str(period)
+                    if (period := collection.full_history_retention_period)
+                    is not None
+                    else "unlimited"
+                ),
+                (
+                    str(period)
+                    if (period := collection.metadata_only_retention_period)
+                    is not None
+                    else "unlimited"
+                ),
+                (
+                    rich.json.JSON.from_data(collection.data)
+                    if collection.data
+                    else None
+                ),
+            )
+        rich.print(table)
+
+    def run(self) -> None:
+        """Run the command."""
+        if self.isatty():
+            do_list = self._list_table
+        else:
+            do_list = self._list_yaml
+        with self._api_call_or_fail():
+            collections = self.debusine.collection_iter(self.args.workspace)
+            do_list(collections)
 
 
 class Show(DebusineCommand, group="collection"):

@@ -1117,6 +1117,21 @@ class CollectionViewSetTests(TestCase):
         collection.refresh_from_db()
         self.assertEqual(collection.name, "_")
 
+    def test_debusine_list_collections(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.collection_iter(self.scenario.workspace.name)
+        self.assertCountEqual(
+            [(c.category, c.name) for c in result],
+            [
+                (CollectionCategory.PACKAGE_BUILD_LOGS, "_"),
+                (CollectionCategory.TASK_HISTORY, "_"),
+                (CollectionCategory.TASK_CONFIGURATION, "default"),
+                (CollectionCategory.ARCHIVE, "_"),
+                (CollectionCategory.SUITE, "sid"),
+                (CollectionCategory.SUITE, "trixie"),
+            ],
+        )
+
     def test_debusine_get_collection(self) -> None:
         debusine = self.get_debusine()
         result = debusine.get_collection(
