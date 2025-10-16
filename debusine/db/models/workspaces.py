@@ -251,6 +251,11 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_filter()
+    def can_create_collections(self, user: PermissionUser) -> Self:
+        """Keep only Workspaces where the user can create collections."""
+        return self.with_role(user, Workspace.Roles.OWNER)
+
+    @permission_filter()
     def can_create_work_requests(self, user: PermissionUser) -> Self:
         """Workspaces where the user can create work requests."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
@@ -610,6 +615,11 @@ class Workspace(models.Model):
     def can_create_artifacts(self, user: PermissionUser) -> bool:
         """Check if the user can create artifacts."""
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
+
+    @permission_check("{user} cannot create collections in {resource}")
+    def can_create_collections(self, user: PermissionUser) -> bool:
+        """Check if the user can create collections."""
+        return self.has_role(user, Workspace.Roles.OWNER)
 
     @permission_check(
         "{user} cannot create work requests in {resource}",
