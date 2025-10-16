@@ -37,7 +37,7 @@ class LintianAnalysisTag(BaseArtifactDataModel):
     occurrences: list[LintianAnalysisOccurrence]
 
 
-class LintianView(WorkRequestPlugin):
+class LintianViewWorkRequestPlugin(WorkRequestPlugin):
     """View for Lintian work request."""
 
     task_type = TaskTypes.WORKER

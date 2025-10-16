@@ -19,7 +19,7 @@ from debusine.tasks import Autopkgtest
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
-class AutopkgtestView(WorkRequestPlugin):
+class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
     """View for Autopkgtest work request."""
 
     task_type = TaskTypes.WORKER
