@@ -274,6 +274,17 @@ class WorkRequestUnblockSerializer(
         return data
 
 
+class WorkRequestConfirmSerializer(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
+    """Serializer for the data used to confirm a work request."""
+
+    validation_error_title = "Cannot deserialize work request confirmation"
+
+    confirm = serializers.BooleanField(required=False, default=True)
+    comment = serializers.CharField(required=False, max_length=65536)
+
+
 class WorkRequestExternalDebsignSerializer(
     WorkRequestSerializerWithConfiguredTaskData
 ):

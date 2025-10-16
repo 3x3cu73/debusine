@@ -1,5 +1,6 @@
 {% extends base_template %}
 {% load debusine %}
+{% load users %}
 {% block tail_js %}
     {{ block.super }}
     <script type="module">
@@ -143,6 +144,52 @@
                     </div>
                 </div>
             {% endif %}
+            {% if work_request.requires_confirmation and work_request|has_perm:"can_confirm" %}
+                <div id="confirm" class="card mb-2">
+                    <div class="card-header">Confirm</div>
+                    <div class="card-body">
+                        <form id="confirm-form"
+                              method="post"
+                              action="{{ work_request.get_absolute_url_confirm }}">
+                            {% csrf_token %}
+                            {{ confirm_form.as_p }}
+                            <button class="btn btn-success btn-sm"
+                                    type="submit"
+                                    name="action"
+                                    value="confirm">{{ confirm_label }}</button>
+                            <button class="btn btn-danger btn-sm"
+                                    type="submit"
+                                    name="action"
+                                    value="deny">{{ deny_label }}</button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+            {% with confirmation=work_request.output_data.confirmation confirmed_by=work_request.completed_by|default:work_request.aborted_by %}
+                {% if work_request.completed_at and confirmation %}
+                    <div id="confirmation">
+                        <h2>Confirmation</h2>
+                        {% if confirmation.confirmed %}
+                            <p>Confirmed at {{ work_request.completed_at|date:"Y-m-d H:i" }} by {{ confirmed_by|user_link }}.</p>
+                        {% else %}
+                            <p>
+                                Denied at {{ work_request.completed_at|date:"Y-m-d H:i" }} by {{ confirmed_by|user_link }}.
+                                {% if work_request.task_data.deny_action == "fail" %}
+                                    Failed the work request.
+                                {% elif work_request.task_data.deny_action == "abort" %}
+                                    Aborted the work request.
+                                {% elif work_request.task_data.deny_action == "abort-workflow" %}
+                                    Aborted the workflow.
+                                {% endif %}
+                            </p>
+                        {% endif %}
+                        {% if confirmation.comment %}
+                            <p>Comment left by {{ confirmed_by|user_link }}:</p>
+                            {{ confirmation.comment|linebreaks }}
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endwith %}
             {% if validation_error %}
                 <h2>Validation error</h2>
                 <div id="validation-error"

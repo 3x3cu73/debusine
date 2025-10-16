@@ -49,6 +49,7 @@ from debusine.db.models.work_requests import (
 )
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
+    WorkRequestConfirmSerializer,
     WorkRequestExternalDebsignRequestSerializer,
     WorkRequestExternalDebsignSerializer,
     WorkRequestSerializer,
@@ -56,6 +57,7 @@ from debusine.server.serializers import (
     WorkRequestUnblockSerializer,
     WorkRequestUpdateSerializer,
 )
+from debusine.server.tasks.wait import Confirm
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
     BaseAPIView,
@@ -578,3 +580,69 @@ class WorkRequestExternalDebsignView(
         work_request.mark_completed(WorkRequest.Results.SUCCESS, user=user)
 
         return Response(self.get_serializer(work_request).data)
+
+
+class WorkRequestConfirmView(RetrieveAPIViewBase[WorkRequest], BaseAPIView):
+    """View used to handle ``Confirm`` wait tasks."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+    serializer_class = WorkRequestConfirmSerializer
+    filter_backends = [CanDisplayFilterBackend]
+    lookup_url_kwarg = "work_request_id"
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkRequest.objects.in_current_scope()
+
+    def get_object(self) -> WorkRequest:
+        """Override to add constraints and return more API-friendly errors."""
+        try:
+            work_request = super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
+
+        if (
+            work_request.task_type != TaskTypes.WAIT
+            or work_request.task_name != "confirm"
+        ):
+            raise ValidationError(
+                detail=(
+                    f"Expected work request to be Wait/Confirm; got "
+                    f"{work_request.task_type}/{work_request.task_name}"
+                )
+            )
+        if work_request.status != WorkRequest.Statuses.RUNNING:
+            raise ValidationError(
+                detail=(
+                    f"Work request is not running. "
+                    f"Status: {work_request.status}"
+                )
+            )
+
+        return work_request
+
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Confirm or deny a work request."""
+        work_request = self.get_object()
+        self.set_current_workspace(work_request.workspace)
+        self.enforce(work_request.can_confirm)
+        task = work_request.get_task()
+        assert isinstance(task, Confirm)
+        user = context.require_user()
+        # Enforcing `can_confirm` ensures that the user can't be anonymous
+        # by this point.
+        assert user.is_authenticated
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        task.respond(
+            user=user,
+            confirm=serializer.validated_data["confirm"],
+            comment=serializer.validated_data.get("comment"),
+        )
+        work_request.refresh_from_db()
+
+        return Response(
+            WorkRequestSerializerWithConfiguredTaskData(work_request).data,
+            status=status.HTTP_200_OK,
+        )

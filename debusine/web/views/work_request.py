@@ -35,10 +35,15 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     WorkRequestQuerySet,
 )
+from debusine.server.tasks.wait import Confirm
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import OutputData
-from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
+from debusine.web.forms import (
+    WorkRequestConfirmForm,
+    WorkRequestForm,
+    WorkRequestUnblockForm,
+)
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
     CreateViewBase,
@@ -206,6 +211,12 @@ class WorkRequestDetailView(
             task = self.object.get_task()
         except (TaskConfigError, InternalTaskError):
             task = None
+
+        if self.object.requires_confirmation:
+            assert isinstance(task, Confirm)
+            context["confirm_form"] = WorkRequestConfirmForm()
+            context["confirm_label"] = task.data.confirm_label
+            context["deny_label"] = task.data.deny_label
 
         input_artifacts: ArtifactQuerySet[Any] = Artifact.objects.none()
         if task and (input_artifact_ids := task.get_input_artifacts_ids()):
@@ -661,3 +672,74 @@ class WorkRequestUnblockView(
         work_request = self.get_object()
         self.enforce(work_request.can_unblock)
         return self.unblock(work_request)
+
+
+class WorkRequestConfirmView(
+    WorkRequestObjectMixin,
+    SingleObjectMixinBase[WorkRequest],
+    FormMixinBase[WorkRequestConfirmForm],
+    View,
+):
+    """Form view for confirming a work request."""
+
+    model = WorkRequest
+    form_class = WorkRequestConfirmForm
+
+    @property
+    def should_confirm(self) -> bool:
+        """Get whether to confirm the work request from query arguments."""
+        action = self.request.POST["action"]
+        match action:
+            case "confirm":
+                return True
+            case "deny":
+                return False
+            case _:
+                raise HttpError400(f"Invalid action parameter: {action!r}")
+
+    def confirm_or_deny(self, work_request: WorkRequest) -> HttpResponse:
+        """Perform the confirmation or denial."""
+        # This view requires a permission, so the user can't be an
+        # AnonymousUser by this point.
+        assert isinstance(self.request.user, User)
+
+        if (
+            work_request.task_type != TaskTypes.WAIT
+            or work_request.task_name != "confirm"
+        ):
+            raise HttpError400(
+                f"Expected work request to be Wait/Confirm; got "
+                f"{work_request.task_type}/{work_request.task_name}"
+            )
+        task = work_request.get_task()
+        assert isinstance(task, Confirm)
+
+        form = self.get_form()
+        if not form.is_valid():
+            # TODO: This is ugly and we should probably try to render
+            # work_requests:detail with inline confirm form errors instead.
+            # However, since the form is so limited it's very difficult to
+            # actually hit this case in practice, so it doesn't seem worth
+            # the effort for now.
+            return render(
+                self.request,
+                "400.html",
+                context={"error": form.errors.as_json()},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        task.respond(
+            user=self.request.user,
+            confirm=self.should_confirm,
+            comment=form.cleaned_data["comment"],
+        )
+        return redirect(work_request.get_absolute_url())
+
+    @catch_http_errors
+    def post(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        work_request = self.get_object()
+        self.enforce(work_request.can_confirm)
+        return self.confirm_or_deny(work_request)
