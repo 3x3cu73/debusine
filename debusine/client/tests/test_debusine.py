@@ -288,6 +288,33 @@ class DebusineTests(TestCase):
             self.api_url + "/", self.token, logger=self.logger
         )
 
+    def test_webui_url(self) -> None:
+        for api_url, scope, path, expected in (
+            (
+                "https://debusine.debian.org/api",
+                "scope",
+                "/a/b",
+                "https://debusine.debian.org/scope/a/b",
+            ),
+            (
+                "https://debusine.debian.org/subdir/api",
+                "scope",
+                "/a/b",
+                "https://debusine.debian.org/subdir/scope/a/b",
+            ),
+            (
+                "https://debusine.debian.org/",
+                "scope",
+                "/a/b",
+                "https://debusine.debian.org/scope/a/b",
+            ),
+        ):
+            with self.subTest(api_url=api_url, scope=scope, path=path):
+                debusine = Debusine(
+                    api_url, self.token, logger=self.logger, scope=scope
+                )
+                self.assertEqual(debusine.webui_url(path), expected)
+
     @responses.activate
     def test_work_request_iter(self) -> None:
         """Debusine.work_request_iter yields work requests."""
@@ -1832,6 +1859,27 @@ class DebusineTests(TestCase):
         responses.add(responses.PATCH, url, json=result.dict())
         res = self.debusine.update_collection("System", result)
         self.assertEqual(res, result)
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_collection_iter(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/"
+        data = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=None,
+            metadata_only_retention_period=None,
+            data={"test": True},
+        )
+        listing_response = create_listing_response(data)
+        responses.add(
+            responses.GET,
+            url,
+            json=model_to_json_serializable_dict(listing_response),
+        )
+        res = list(self.debusine.collection_iter("System"))
+        self.assertEqual(res, [data])
         responses.assert_call_count(url, 1)
 
 

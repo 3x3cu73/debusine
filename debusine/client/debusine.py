@@ -28,7 +28,7 @@ import urllib
 from collections.abc import Coroutine, Iterable, Sequence
 from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse, urlunparse
 
 import aiohttp
 import magic
@@ -193,6 +193,17 @@ class Debusine:
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
             self.api_url, api_token, scope
         )
+
+    def webui_url(self, path: str) -> str:
+        """Generate a URL to the web UI given a path under the current scope."""
+        assert self.scope is not None
+        parsed = urlparse(self.base_api_url)
+        site_path = PurePath(parsed.path)
+
+        parsed = parsed._replace(
+            path=(site_path.parent / self.scope / path.lstrip("/")).as_posix()
+        )
+        return urlunparse(parsed)
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:
         """
@@ -916,6 +927,13 @@ class Debusine:
             f"/collection/{workspace}/{data.id}/",
             data=model_to_json_serializable_dict(data),
             expected_class=CollectionData,
+        )
+
+    def collection_iter(self, workspace: str) -> Iterable[CollectionData]:
+        """List collections on a workspace."""
+        return self._debusine_http_client.iter_paginated_get(
+            f"/collection/{workspace}/",
+            CollectionData,
         )
 
     def _log_tenacity_exception(

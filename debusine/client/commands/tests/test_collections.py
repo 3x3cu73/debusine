@@ -9,6 +9,7 @@
 
 """Tests for the debusine Cli Collection commands."""
 
+import sys
 from functools import partial
 from unittest import mock
 
@@ -16,11 +17,86 @@ import yaml
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.collections import List
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.models import (
     CollectionData,
     model_to_json_serializable_dict,
 )
+
+
+class ListTests(BaseCliTests):
+    """Tests for the :py:class:`collections.List` class."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.data = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+
+    def test_isatty(self) -> None:
+        with mock.patch.object(sys.stdout, "isatty", return_value=True):
+            self.assertTrue(List.isatty())
+        with mock.patch.object(sys.stdout, "isatty", return_value=False):
+            self.assertFalse(List.isatty())
+
+    def test_list_yaml(self) -> None:
+        command = self.create_command(["collection", "list", "workspace"])
+        assert isinstance(command, DebusineCommand)
+        with (
+            mock.patch.object(command, "isatty", return_value=False),
+            mock.patch.object(
+                command.debusine, "collection_iter", return_value=[self.data]
+            ) as collection_iter,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(
+            yaml.safe_load(stdout), [model_to_json_serializable_dict(self.data)]
+        )
+        self.assertEqual(stderr, "")
+        collection_iter.assert_called_once_with("workspace")
+
+    def test_list_table(self) -> None:
+        command = self.create_command(["collection", "list", "workspace"])
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(command, "isatty", return_value=True),
+            mock.patch(
+                "debusine.client.commands.collections.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.collections.rich.print"
+            ) as rich_print,
+            mock.patch.object(
+                command.debusine, "collection_iter", return_value=[self.data]
+            ) as collection_iter,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        collection_iter.assert_called_once_with("workspace")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 1)
+        url = (
+            "https://debusine.debian.org/debian/workspace/"
+            "collection/debian:suite/sid"
+        )
+        call = table.add_row.call_args_list[0]
+        self.assertEqual(call.args[0], f"[link={url}]42[/]")
+        self.assertEqual(call.args[1], f"[link={url}]sid[/]")
+        self.assertEqual(call.args[2], "debian:suite")
+        self.assertEqual(call.args[3], "7")
+        self.assertEqual(call.args[4], "14")
 
 
 class ShowTests(BaseCliTests):
