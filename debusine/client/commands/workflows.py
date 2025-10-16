@@ -18,7 +18,7 @@ from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 
 
-class Create(DebusineCommand, group="workflow"):
+class Start(DebusineCommand, group="workflow"):
     """Create a workflow from a template."""
 
     @classmethod
@@ -67,7 +67,7 @@ class Create(DebusineCommand, group="workflow"):
         self._print_yaml(output)
 
 
-class LegacyCreate(
-    Create, name="create-workflow", deprecated="see `workflow create`"
+class LegacyStart(
+    Start, name="create-workflow", deprecated="see `workflow start`"
 ):
     """Create a workflow from a template."""
