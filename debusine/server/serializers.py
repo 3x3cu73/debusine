@@ -910,7 +910,10 @@ class DurationInDays(FieldBase[dt.timedelta, int, int, dt.timedelta]):
 
     def to_representation(self, value: dt.timedelta) -> int:
         """Represent a timedelta as a number of days."""
-        return value.days
+        days = value.days
+        if value.seconds > 0 or value.microseconds > 0:
+            days += 1
+        return days
 
     def to_internal_value(self, data: int) -> dt.timedelta:
         """Parse a timedelta from a number of days."""

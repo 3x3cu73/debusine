@@ -1020,13 +1020,14 @@ class CollectionSerializerTests(TestCase):
     def test_duration(self) -> None:
         for value, expected in (
             (None, None),
-            (dt.timedelta(microseconds=1), 0),
-            (dt.timedelta(milliseconds=1), 0),
+            (dt.timedelta(microseconds=1), 1),
+            (dt.timedelta(milliseconds=1), 1),
             (dt.timedelta(days=0), 0),
             (dt.timedelta(days=1), 1),
-            (dt.timedelta(hours=1), 0),
-            (dt.timedelta(seconds=1), 0),
-            (dt.timedelta(days=3, seconds=1), 3),
+            (dt.timedelta(hours=1), 1),
+            (dt.timedelta(hours=25), 2),
+            (dt.timedelta(seconds=1), 1),
+            (dt.timedelta(days=3, seconds=1), 4),
             (dt.timedelta(days=365, hours=24), 366),
         ):
             with self.subTest(value=str(value)):
@@ -1056,16 +1057,16 @@ class CollectionSerializerTests(TestCase):
                 self.assertEqual(
                     serializer.validated_data["full_history_retention_period"],
                     (
-                        dt.timedelta(days=value.days)
-                        if value is not None
+                        dt.timedelta(days=expected)
+                        if expected is not None
                         else None
                     ),
                 )
                 self.assertEqual(
                     serializer.validated_data["metadata_only_retention_period"],
                     (
-                        dt.timedelta(days=value.days)
-                        if value is not None
+                        dt.timedelta(days=expected)
+                        if expected is not None
                         else None
                     ),
                 )
