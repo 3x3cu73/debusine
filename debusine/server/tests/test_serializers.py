@@ -9,7 +9,7 @@
 
 """Tests for serializers."""
 
-from datetime import datetime, timezone
+import datetime as dt
 from typing import Any, ClassVar
 
 from django.conf import settings
@@ -18,7 +18,7 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
-from debusine.artifacts.models import RuntimeStatistics
+from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
     LookupChildType,
@@ -27,6 +27,7 @@ from debusine.client.models import (
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
+    Collection,
     File,
     FileInArtifact,
     Token,
@@ -41,6 +42,7 @@ from debusine.server.serializers import (
     ArtifactSerializer,
     ArtifactSerializerResponse,
     AssetSerializer,
+    CollectionSerializer,
     FileSerializer,
     LookupMultipleSerializer,
     LookupSingleSerializer,
@@ -81,8 +83,12 @@ class WorkRequestSerializerTests(TestCase):
         )
 
         cls.work_request = cls.playground.create_worker_task(
-            started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
-            completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
+            started_at=dt.datetime(
+                2022, 2, 20, 15, 19, 1, 158424, dt.timezone.utc
+            ),
+            completed_at=dt.datetime(
+                2022, 2, 20, 16, 2, 3, 558425, dt.timezone.utc
+            ),
             worker=worker,
             task_name='sbuild',
             task_data=SbuildData(
@@ -994,3 +1000,73 @@ class WorkspaceChainSerializerTests(TestCase):
                 serializer = WorkspaceChainSerializer(data={"chain": data})
                 self.assertTrue(serializer.is_valid(raise_exception=True))
                 self.assertEqual(serializer.validated_data, {"chain": expected})
+
+
+class CollectionSerializerTests(TestCase):
+    """Tests for :py:class:`CollectionSerializer`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    sid: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize test."""
+        super().setUpTestData()
+        cls.sid = cls.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+
+    def test_duration(self) -> None:
+        for value, expected in (
+            (None, None),
+            (dt.timedelta(microseconds=1), 1),
+            (dt.timedelta(milliseconds=1), 1),
+            (dt.timedelta(days=0), 0),
+            (dt.timedelta(days=1), 1),
+            (dt.timedelta(hours=1), 1),
+            (dt.timedelta(hours=25), 2),
+            (dt.timedelta(seconds=1), 1),
+            (dt.timedelta(days=3, seconds=1), 4),
+            (dt.timedelta(days=365, hours=24), 366),
+        ):
+            with self.subTest(value=str(value)):
+                # Test serialization
+                self.sid.full_history_retention_period = value
+                self.sid.metadata_only_retention_period = value
+                serializer = CollectionSerializer(self.sid)
+                self.assertEqual(
+                    serializer.data["full_history_retention_period"], expected
+                )
+                self.assertEqual(
+                    serializer.data["metadata_only_retention_period"], expected
+                )
+
+                # Test deserialization
+                serializer = CollectionSerializer(
+                    data={
+                        "id": self.sid.id,
+                        "name": self.sid.name,
+                        "category": self.sid.category,
+                        "full_history_retention_period": expected,
+                        "metadata_only_retention_period": expected,
+                        "data": {},
+                    }
+                )
+                self.assertTrue(serializer.is_valid(raise_exception=True))
+                self.assertEqual(
+                    serializer.validated_data["full_history_retention_period"],
+                    (
+                        dt.timedelta(days=expected)
+                        if expected is not None
+                        else None
+                    ),
+                )
+                self.assertEqual(
+                    serializer.validated_data["metadata_only_retention_period"],
+                    (
+                        dt.timedelta(days=expected)
+                        if expected is not None
+                        else None
+                    ),
+                )

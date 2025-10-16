@@ -49,6 +49,7 @@ from debusine.client.models import (
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
+    CollectionData,
     CreateWorkflowRequest,
     FileRequest,
     FilesRequestType,
@@ -896,6 +897,25 @@ class Debusine:
             f"/workspace/{workspace}/inheritance/",
             data=model_to_json_serializable_dict(chain),
             expected_class=WorkspaceInheritanceChain,
+        )
+
+    def get_collection(
+        self, workspace: str, category: str, name: str
+    ) -> CollectionData:
+        """Fetch information about a collection."""
+        return self._debusine_http_client.get(
+            f"/collection/{workspace}/{category}/{name}/",
+            expected_class=CollectionData,
+        )
+
+    def update_collection(
+        self, workspace: str, data: CollectionData
+    ) -> CollectionData:
+        """Set information for a collection."""
+        return self._debusine_http_client.patch(
+            f"/collection/{workspace}/{data.id}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=CollectionData,
         )
 
     def _log_tenacity_exception(

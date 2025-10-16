@@ -20,6 +20,7 @@ from debusine.client.commands.base import Command
 # isort: off
 import debusine.client.commands.setup  # noqa: F401
 import debusine.client.commands.workspaces  # noqa: F401
+import debusine.client.commands.collections  # noqa: F401
 import debusine.client.commands.workflow_templates  # noqa: F401
 import debusine.client.commands.workflows  # noqa: F401
 import debusine.client.commands.work_requests  # noqa: F401

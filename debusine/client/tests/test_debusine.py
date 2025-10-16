@@ -54,6 +54,7 @@ from debusine.client.models import (
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
+    CollectionData,
     CreateWorkflowRequest,
     FileRequest,
     FileResponse,
@@ -1781,6 +1782,56 @@ class DebusineTests(TestCase):
             "System", chain=WorkspaceInheritanceChain(chain=[])
         )
         self.assertEqual(res.chain, [])
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_get_collection(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
+        result = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=None,
+            metadata_only_retention_period=None,
+            data={"test": True},
+        )
+        responses.add(responses.GET, url, json=result.dict())
+        res = self.debusine.get_collection("System", "debian:suite", "sid")
+        self.assertEqual(res, result)
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_get_collection_timedelta(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
+        result = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=3,
+            metadata_only_retention_period=4,
+            data={"test": True},
+        )
+        responses.add(responses.GET, url, json=result.dict())
+        res = self.debusine.get_collection(
+            "System", result.category, result.name
+        )
+        self.assertEqual(res, result)
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_update_collection(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/42/"
+        result = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+        responses.add(responses.PATCH, url, json=result.dict())
+        res = self.debusine.update_collection("System", result)
+        self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
 
 
