@@ -110,7 +110,7 @@ class Show(DebusineCommand, group="collection"):
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
-            collection = self.debusine.get_collection(
+            collection = self.debusine.collection_get(
                 self.args.workspace, self.args.category, self.args.name
             )
         self._print_yaml(model_to_json_serializable_dict(collection))
@@ -221,7 +221,7 @@ class Manage(CollectionInput, group="collection"):
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
-            collection = self.debusine.get_collection(
+            collection = self.debusine.collection_get(
                 self.args.workspace, self.args.category, self.args.name
             )
         self.update_collection(collection)
@@ -230,7 +230,7 @@ class Manage(CollectionInput, group="collection"):
             collection.name = name
 
         with self._api_call_or_fail():
-            collection = self.debusine.update_collection(
+            collection = self.debusine.collection_update(
                 self.args.workspace, collection
             )
 

@@ -118,15 +118,15 @@ class ShowTests(BaseCliTests):
         )
         assert isinstance(command, DebusineCommand)
         with mock.patch.object(
-            command.debusine, "get_collection", return_value=data
-        ) as get_collection:
+            command.debusine, "collection_get", return_value=data
+        ) as collection_get:
             stderr, stdout = self.capture_output(command.run)
 
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(data)
         )
         self.assertEqual(stderr, "")
-        get_collection.assert_called_once_with("workspace", "category", "name")
+        collection_get.assert_called_once_with("workspace", "category", "name")
 
 
 class CreateTests(BaseCliTests):
@@ -237,7 +237,7 @@ class ManageTests(BaseCliTests):
         self.edited = self.sample.copy()
 
     def assertManages(self, *args: str) -> None:
-        """Call update_collection with the given arguments match self.edited."""
+        """Call collection_update with the given arguments match self.edited."""
         command = self.create_command(
             ["collection", "manage", "workspace", "category", "name", *args]
         )
@@ -245,15 +245,15 @@ class ManageTests(BaseCliTests):
 
         with (
             mock.patch.object(
-                command.debusine, "get_collection", return_value=self.sample
+                command.debusine, "collection_get", return_value=self.sample
             ),
             mock.patch.object(
-                command.debusine, "update_collection", return_value=self.edited
-            ) as update_collection,
+                command.debusine, "collection_update", return_value=self.edited
+            ) as collection_update,
         ):
             stderr, stdout = self.capture_output(command.run)
 
-        update_collection.assert_called_once_with("workspace", self.edited)
+        collection_update.assert_called_once_with("workspace", self.edited)
 
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(self.edited)

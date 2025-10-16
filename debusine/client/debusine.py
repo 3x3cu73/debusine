@@ -911,7 +911,7 @@ class Debusine:
             expected_class=WorkspaceInheritanceChain,
         )
 
-    def get_collection(
+    def collection_get(
         self, workspace: str, category: str, name: str
     ) -> CollectionData:
         """Fetch information about a collection."""
@@ -931,7 +931,7 @@ class Debusine:
             expected_statuses=[requests.codes.created],
         )
 
-    def update_collection(
+    def collection_update(
         self, workspace: str, data: CollectionData
     ) -> CollectionData:
         """Set information for a collection."""

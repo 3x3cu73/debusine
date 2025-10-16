@@ -1235,9 +1235,9 @@ class CollectionViewSetTests(TestCase):
             ],
         )
 
-    def test_debusine_get_collection(self) -> None:
+    def test_debusine_collection_get(self) -> None:
         debusine = self.get_debusine()
-        result = debusine.get_collection(
+        result = debusine.collection_get(
             self.scenario.workspace.name, self.sid.category, self.sid.name
         )
         self.assertEqual(result.id, self.sid.id)
@@ -1245,10 +1245,10 @@ class CollectionViewSetTests(TestCase):
         self.assertEqual(result.category, self.sid.category)
         self.assertEqual(result.data, self.sid.data)
 
-    def test_debusine_get_collection_not_found(self) -> None:
+    def test_debusine_collection_get_not_found(self) -> None:
         debusine = self.get_debusine()
         with self.assertRaisesRegex(DebusineError, r"Object not found"):
-            debusine.get_collection(
+            debusine.collection_get(
                 self.scenario.workspace.name,
                 self.sid.category,
                 "does-not-exist",
@@ -1285,9 +1285,9 @@ class CollectionViewSetTests(TestCase):
         self.assertEqual(new.data, {"created": True})
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_debusine_update_collection(self) -> None:
+    def test_debusine_collection_update(self) -> None:
         debusine = self.get_debusine()
-        result = debusine.update_collection(
+        result = debusine.collection_update(
             self.scenario.workspace.name,
             CollectionData(
                 id=self.sid.id,
