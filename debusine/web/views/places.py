@@ -35,19 +35,34 @@ class Place:
     #: Icon title
     icon_title: str | None = None
 
-    def as_nav(self) -> str:
-        """Render as a <nav> link."""
-        if self.icon is not None:
-            icon = format_html(
-                """<span class="bi bi-{icon}"></span> """, icon=self.icon
+    def as_icon(self) -> str:
+        """
+        Render the icon.
+
+        :returns: the rendered HTML, or an empty string if this Place has no
+          icon
+        """
+        if self.icon is None:
+            return SafeString()
+        if self.icon_title is not None:
+            return format_html(
+                """<span class="bi bi-{icon}" """
+                """title="{icon_title}"></span> """,
+                icon=self.icon,
+                icon_title=self.icon_title,
             )
         else:
-            icon = SafeString()
+            return format_html(
+                """<span class="bi bi-{icon}"></span> """, icon=self.icon
+            )
+
+    def as_nav(self) -> str:
+        """Render as a <nav> link."""
         return format_html(
             """<a class="nav-link btn btn-light" href="{url}">"""
             "{icon}{title}</a>",
             url=self.url,
-            icon=icon,
+            icon=self.as_icon(),
             title=self.title,
         )
 
@@ -60,23 +75,8 @@ class Place:
 
     def as_page_title(self) -> str:
         """Render as a page title."""
-        if self.icon is not None:
-            if self.icon_title is not None:
-                icon = format_html(
-                    """<span class="bi bi-{icon}" """
-                    """title="{icon_title}"></span> """,
-                    icon=self.icon,
-                    icon_title=self.icon_title,
-                )
-            else:
-                icon = format_html(
-                    """<span class="bi bi-{icon}"></span> """, icon=self.icon
-                )
-        else:
-            icon = SafeString()
-
         return format_html(
             """<h1 class="mb-4">{icon}{title}</h1>""",
-            icon=icon,
+            icon=self.as_icon(),
             title=self.long_title or self.title,
         )

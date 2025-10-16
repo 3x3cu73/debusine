@@ -13,7 +13,6 @@ from functools import cached_property
 
 from django.urls import reverse
 from django.utils.html import format_html
-from django.utils.safestring import SafeString
 
 from debusine.db.models import Scope
 from debusine.web.icons import Icons
@@ -29,53 +28,47 @@ class CustomURLPlace(Place):
     bootstrap icons.
     """
 
-    def as_nav(self) -> str:
-        """Render as a <nav> link."""
+    icon: str
+
+    def as_icon(self) -> str:
+        """
+        Render the icon.
+
+        :returns: the rendered HTML, or an empty string if this Place has no
+          icon
+        """
         from django.contrib.staticfiles.storage import staticfiles_storage
 
-        if self.icon is not None:
-            url = staticfiles_storage.url(self.icon)
-            icon = format_html(
-                """<img src="{url}" alt="{title}" height="25" """
-                """class="d-inline-block align-text-top"> """,
+        url = staticfiles_storage.url(self.icon)
+        if self.icon_title is not None:
+            return format_html(
+                """<img src="{url}" alt="{title}" style="height: 1em;" """
+                """ class="d-inline-block align-middle"> """,
                 url=url,
-                title=self.title,
+                title=self.icon_title,
             )
         else:
-            icon = SafeString()
+            return format_html(
+                """<img src="{url}" style="height: 1em;" """
+                """ class="d-inline-block align-middle"> """,
+                url=url,
+            )
+
+    def as_nav(self) -> str:
+        """Render as a <nav> link."""
         return format_html(
             """<a class="nav-link btn btn-light" href="{url}">"""
             "{icon}{title}</a>",
             url=self.url,
-            icon=icon,
+            icon=self.as_icon(),
             title=self.title,
         )
 
     def as_page_title(self) -> str:
         """Render as a page title."""
-        from django.contrib.staticfiles.storage import staticfiles_storage
-
-        if self.icon is not None:
-            url = staticfiles_storage.url(self.icon)
-            if self.icon_title is not None:
-                icon = format_html(
-                    """<img src="{url}" alt="{title}" height="52" """
-                    """ class="d-inline-block align-text-top"> """,
-                    url=url,
-                    title=self.icon_title,
-                )
-            else:
-                icon = format_html(
-                    """<img src="{url}" height="52" """
-                    """ class="d-inline-block align-text-top"> """,
-                    url=url,
-                )
-        else:
-            icon = SafeString()
-
         return format_html(
             """<h1 class="mb-4">{icon}{title}</h1>""",
-            icon=icon,
+            icon=self.as_icon(),
             title=self.long_title or self.title,
         )
 
@@ -92,9 +85,9 @@ class ScopeUI(UI[Scope]):
             url = reverse(
                 "scopes:detail",
             )
-        # TODO: scope has an icon attribute which may be set to the appropriate
-        # logo. If set, we need a way to generate an <img> tag instead of a
-        # <span> one
+        # Scope has an icon attribute which may be set to the appropriate
+        # logo. If set, use a custom place implementation so we generate icons
+        # as <img> tags instead of <span> ones
         if self.instance.icon:
             return CustomURLPlace(
                 title=self.instance.name, url=url, icon=self.instance.icon
