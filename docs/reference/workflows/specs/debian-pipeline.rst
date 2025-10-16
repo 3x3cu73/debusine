@@ -243,4 +243,3 @@ The :workflow:`make_signed_source` sub-workflow depends on the
 
     * ``enable_check_installability``, ``check_installability_suite`` (see
       :task:`CheckInstallability`)
-    * ``publish_target``, ``publish_replace``
