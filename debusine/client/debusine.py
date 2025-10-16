@@ -50,6 +50,7 @@ from debusine.client.models import (
     AssetResponse,
     AssetsResponse,
     CollectionData,
+    CollectionDataNew,
     CreateWorkflowRequest,
     FileRequest,
     FilesRequestType,
@@ -917,6 +918,17 @@ class Debusine:
         return self._debusine_http_client.get(
             f"/collection/{workspace}/{category}/{name}/",
             expected_class=CollectionData,
+        )
+
+    def collection_create(
+        self, workspace: str, data: CollectionDataNew
+    ) -> CollectionData:
+        """Create a new collection."""
+        return self._debusine_http_client.post(
+            f"/collection/{workspace}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=CollectionData,
+            expected_statuses=[requests.codes.created],
         )
 
     def update_collection(

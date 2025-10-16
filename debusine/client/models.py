@@ -539,15 +539,20 @@ class WorkspaceInheritanceChain(StrictBaseModel):
         )
 
 
-class CollectionData(StrictBaseModel):
+class CollectionDataNew(StrictBaseModel):
     """Information about a collection."""
 
-    id: int
     name: str
     category: str
     full_history_retention_period: int | None = None
     metadata_only_retention_period: int | None = None
     data: dict[str, Any]
+
+
+class CollectionData(CollectionDataNew):
+    """Information about a collection."""
+
+    id: int
 
 
 def model_to_json_serializable_dict(

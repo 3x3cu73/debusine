@@ -15,6 +15,7 @@ import re
 from functools import cached_property, total_ordering
 from typing import Any, TYPE_CHECKING, TypeAlias
 
+from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -312,6 +313,7 @@ class TaskConfigurationCollectionView(BaseAPIView):
 
 class CollectionViewSet(
     BaseAPIView,
+    mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
     mixins.UpdateModelMixin,
@@ -432,6 +434,20 @@ class CollectionViewSet(
         # See https://salsa.debian.org/freexian-team/debusine/-/issues/923
         collection.data = value
         return True
+
+    def perform_create(self, serializer: BaseSerializerBase[Any]) -> None:
+        """Create a new collection."""
+        self.enforce(context.require_workspace().can_create_collections)
+        try:
+            serializer.save(workspace=context.require_workspace())
+        except IntegrityError as e:
+            detail = None
+            message = str(e)
+            if "db_collection_unique_name_category_workspace" in message:
+                detail = "A collection with the same name already exists"
+            raise DebusineAPIException(
+                title="Cannot create collection", detail=detail
+            )
 
     def perform_update(self, serializer: BaseSerializerBase[Any]) -> None:
         """Perform updates on the collection."""

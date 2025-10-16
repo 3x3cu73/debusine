@@ -11,7 +11,9 @@
 
 import datetime as dt
 from typing import Any, ClassVar, Literal, assert_never
+from unittest import mock
 
+from django.db import IntegrityError
 from django.db.models import Max
 from django.urls import reverse
 from rest_framework import status
@@ -23,7 +25,7 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import CollectionData
+from debusine.client.models import CollectionData, CollectionDataNew
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebusineTaskConfigurationManager
@@ -707,6 +709,21 @@ class CollectionViewSetTests(TestCase):
             headers=self._headers(user_token),
         )
 
+    def post(
+        self,
+        action: Literal["list"] = "list",
+        workspace: Workspace | str | None = None,
+        user_token: bool = True,
+        data: dict[str, Any] | None = None,
+    ) -> TestResponseType:
+        """POST request."""
+        return self.client.post(
+            self._reverse(action, None, workspace),
+            data=data or {},
+            content_type="application/json",
+            headers=self._headers(user_token),
+        )
+
     def put(
         self,
         action: Literal["list", "detail"] = "detail",
@@ -753,6 +770,7 @@ class CollectionViewSetTests(TestCase):
         for action, method in (
             ("lookup", "lookup"),
             ("list", "get"),
+            ("list", "post"),
             ("detail", "get"),
             ("detail", "put"),
             ("detail", "patch"),
@@ -773,6 +791,7 @@ class CollectionViewSetTests(TestCase):
         for action, method in (
             ("lookup", "lookup"),
             ("list", "get"),
+            ("list", "post"),
             ("detail", "get"),
             ("detail", "put"),
             ("detail", "patch"),
@@ -795,6 +814,7 @@ class CollectionViewSetTests(TestCase):
         workspace = self.playground.create_workspace(name="private")
         for action, method in (
             ("list", "get"),
+            ("list", "post"),
             ("detail", "get"),
             ("detail", "put"),
             ("detail", "patch"),
@@ -838,8 +858,19 @@ class CollectionViewSetTests(TestCase):
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
 
+    def test_create_unauthorized(self) -> None:
+        """The user must be able to create the collection."""
+        with override_permission(Workspace, "can_create_collections", DenyAll):
+            response = getattr(self, "post")("list")
+            self.assertResponseProblem(
+                response,
+                "playground cannot create collections"
+                f" in {self.scenario.workspace}",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
     def test_update_unauthorized(self) -> None:
-        """The user must be able to display the collection."""
+        """The user must be able to update the collection."""
         for method in ("put", "patch"):
             with (
                 self.subTest(method=method),
@@ -883,6 +914,78 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": {"test": 1},
         }
+
+    @override_permission(Workspace, "can_create_collections", AllowAll)
+    def test_post(self) -> None:
+        response = self.post(
+            data={
+                "category": CollectionCategory.SUITE,
+                "name": "new",
+                "full_history_retention_period": None,
+                "metadata_only_retention_period": None,
+                "data": {"created": True},
+            }
+        )
+        new_data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_201_CREATED
+        )
+        new = Collection.objects.get(
+            workspace=self.scenario.workspace,
+            category=CollectionCategory.SUITE,
+            name="new",
+        )
+        self.assertIsNone(new.full_history_retention_period)
+        self.assertIsNone(new.metadata_only_retention_period)
+        self.assertEqual(new.data, {"created": True})
+        assert new_data == {
+            "id": new.pk,
+            "category": CollectionCategory.SUITE,
+            "name": "new",
+            "full_history_retention_period": None,
+            "metadata_only_retention_period": None,
+            "data": {"created": True},
+        }
+
+    @override_permission(Workspace, "can_create_collections", AllowAll)
+    def test_post_name_conflict(self) -> None:
+        response = self.post(
+            data={
+                "category": CollectionCategory.SUITE,
+                "name": "sid",
+                "full_history_retention_period": None,
+                "metadata_only_retention_period": None,
+                "data": {},
+            }
+        )
+        self.assertResponseProblem(
+            response,
+            "Cannot create collection",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail_pattern="A collection with the same name already exists",
+        )
+        self.assertSidUnchanged()
+
+    @override_permission(Workspace, "can_create_collections", AllowAll)
+    def test_post_unexpected_error(self) -> None:
+        with mock.patch(
+            "debusine.server.serializers.CollectionSerializer.save",
+            side_effect=IntegrityError("unexpected message"),
+        ):
+            response = self.post(
+                data={
+                    "category": CollectionCategory.SUITE,
+                    "name": "sid",
+                    "full_history_retention_period": None,
+                    "metadata_only_retention_period": None,
+                    "data": {},
+                }
+            )
+        self.assertResponseProblem(
+            response,
+            "Cannot create collection",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
     def test_patch_noop(self) -> None:
@@ -1150,6 +1253,36 @@ class CollectionViewSetTests(TestCase):
                 self.sid.category,
                 "does-not-exist",
             )
+
+    @override_permission(Workspace, "can_create_collections", AllowAll)
+    def test_debusine_create_collection(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.collection_create(
+            self.scenario.workspace.name,
+            CollectionDataNew(
+                name="new",
+                category=CollectionCategory.SUITE,
+                full_history_retention_period=12,
+                data={"created": True},
+            ),
+        )
+        new = Collection.objects.get(
+            workspace=self.scenario.workspace,
+            category=CollectionCategory.SUITE,
+            name="new",
+        )
+        self.assertEqual(result.id, new.pk)
+        self.assertEqual(result.name, "new")
+        self.assertEqual(result.category, CollectionCategory.SUITE)
+        self.assertEqual(result.full_history_retention_period, 12)
+        self.assertIsNone(result.metadata_only_retention_period)
+        self.assertEqual(result.data, {"created": True})
+
+        self.assertEqual(
+            new.full_history_retention_period, dt.timedelta(days=12)
+        )
+        self.assertIsNone(new.metadata_only_retention_period)
+        self.assertEqual(new.data, {"created": True})
 
     @override_permission(Collection, "can_configure", AllowAll)
     def test_debusine_update_collection(self) -> None:

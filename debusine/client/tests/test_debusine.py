@@ -55,6 +55,7 @@ from debusine.client.models import (
     AssetResponse,
     AssetsResponse,
     CollectionData,
+    CollectionDataNew,
     CreateWorkflowRequest,
     FileRequest,
     FileResponse,
@@ -1842,6 +1843,27 @@ class DebusineTests(TestCase):
         res = self.debusine.get_collection(
             "System", result.category, result.name
         )
+        self.assertEqual(res, result)
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_collection_create(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/"
+        data = CollectionDataNew(
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+        result = CollectionData(id=41, **data.dict())
+        responses.add(
+            responses.POST,
+            url,
+            json=result.dict(),
+            status=requests.codes.created,
+        )
+        res = self.debusine.collection_create("System", data)
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
 
