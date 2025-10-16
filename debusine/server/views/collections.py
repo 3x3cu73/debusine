@@ -376,7 +376,9 @@ class CollectionViewSet(
             )
 
         if Collection.objects.filter(
-            category=collection.category, name=name
+            workspace=collection.workspace,
+            category=collection.category,
+            name=name,
         ).exists():
             raise DebusineAPIException(
                 title="New name conflicts with an existing collection",

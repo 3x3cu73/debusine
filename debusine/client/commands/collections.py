@@ -60,6 +60,7 @@ class Manage(DebusineCommand, group="collection"):
         parser.add_argument(
             "name", type=str, default="_", help="collection name"
         )
+        parser.add_argument("--rename", type=str, help="rename collection")
         parser.add_argument(
             "--full-history-retention-period",
             type=retention_period,
@@ -86,6 +87,9 @@ class Manage(DebusineCommand, group="collection"):
             collection = self.debusine.get_collection(
                 self.args.workspace, self.args.category, self.args.name
             )
+
+        if (name := self.args.rename) is not None:
+            collection.name = name
 
         if (period := self.args.full_history_retention_period) is not None:
             if period == "-":

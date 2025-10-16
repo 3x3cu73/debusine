@@ -92,6 +92,10 @@ class ManageTests(BaseCliTests):
         )
         self.assertEqual(stderr, "")
 
+    def test_rename(self) -> None:
+        self.edited.name = "renamed"
+        self.assertManages("--rename=renamed")
+
     def test_set_full_history_retention_period(self) -> None:
         self.edited.full_history_retention_period = 1
         self.assertManages("--full-history-retention-period=1")

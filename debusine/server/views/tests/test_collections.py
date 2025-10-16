@@ -1053,6 +1053,28 @@ class CollectionViewSetTests(TestCase):
         self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
+    def test_patch_rename_no_conflict_in_other_workspaces(self) -> None:
+        other = self.playground.create_workspace(name="other")
+        self.playground.create_collection(
+            "renamed", CollectionCategory.SUITE, workspace=other
+        )
+
+        response = self.patch(data={"name": "renamed"})
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.sid.pk,
+            "category": self.sid.category,
+            "name": "renamed",
+            "full_history_retention_period": (
+                self.sid.full_history_retention_period
+            ),
+            "metadata_only_retention_period": (
+                self.sid.metadata_only_retention_period
+            ),
+            "data": self.sid.data,
+        }
+
+    @override_permission(Collection, "can_configure", AllowAll)
     def test_patch_rename_singleton_ok(self) -> None:
         collection = self.scenario.workspace.get_singleton_collection(
             user=self.scenario.user, category=CollectionCategory.ARCHIVE
