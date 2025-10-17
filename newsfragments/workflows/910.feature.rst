@@ -1,0 +1,1 @@
+:workflow:`debian_pipeline`: Implement ``qa_failure_policy`` parameter.

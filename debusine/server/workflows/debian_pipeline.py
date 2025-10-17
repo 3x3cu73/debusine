@@ -9,6 +9,8 @@
 
 """debian_pipeline workflow."""
 
+from typing import assert_never
+
 from django.contrib.auth.models import AnonymousUser
 
 try:
@@ -21,6 +23,7 @@ from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
+from debusine.server.tasks.wait.models import ConfirmData
 from debusine.server.workflows import (
     Workflow,
     WorkflowValidationError,
@@ -31,6 +34,7 @@ from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
     PackagePublishWorkflowData,
     PackageUploadWorkflowData,
+    QAFailurePolicy,
     QAWorkflowData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
@@ -164,6 +168,12 @@ class DebianPipelineWorkflow(
             )
         ]
 
+        # Work request that post-QA steps in the pipeline should depend on
+        # for QA confirmation.  Depending on the task data, this may be
+        # automatic or manual.
+        qa_confirmation: WorkRequest | None = None
+
+        qa: WorkRequest | None = None
         if (
             self.data.enable_autopkgtest
             or self.data.enable_reverse_dependencies_autopkgtest
@@ -172,7 +182,7 @@ class DebianPipelineWorkflow(
             or self.data.enable_debdiff
             or self.data.enable_blhc
         ):
-            self._populate_qa(
+            qa = self._populate_qa(
                 source_artifact=self.data.source_artifact,
                 binary_artifacts=binary_artifacts,
                 package_build_logs=package_build_logs,
@@ -196,9 +206,24 @@ class DebianPipelineWorkflow(
                 enable_blhc=self.data.enable_blhc,
             )
 
-        confirmation: WorkRequest | None = None
-        if self.data.enable_confirmation:
-            confirmation = self._populate_confirmation()
+            match self.data.qa_failure_policy:
+                case QAFailurePolicy.IGNORE:
+                    pass
+                case QAFailurePolicy.FAIL:
+                    qa_confirmation = qa
+                case QAFailurePolicy.CONFIRM:
+                    qa_confirmation = self._populate_confirmation(
+                        auto_confirm_if_no_failure=True,
+                        confirm_label=(
+                            "Continue the workflow despite QA failures"
+                        ),
+                    )
+                    qa_confirmation.add_dependency(qa)
+                case _ as unreachable:
+                    assert_never(unreachable)
+
+        if qa_confirmation is None and self.data.enable_confirmation:
+            qa_confirmation = self._populate_confirmation()
 
         if (
             self.data.enable_make_signed_source
@@ -229,7 +254,7 @@ class DebianPipelineWorkflow(
                 key=self.data.make_signed_source_key,
                 sbuild_backend=self.data.sbuild_backend,
                 signing_template_names=self.data.signing_template_names,
-                confirmation=confirmation,
+                qa_confirmation=qa_confirmation,
             ):
                 to_upload.append(
                     (
@@ -263,7 +288,7 @@ class DebianPipelineWorkflow(
                     vendor=self.data.vendor,
                     codename=self.data.codename,
                     subject=upload_subject,
-                    confirmation=confirmation,
+                    qa_confirmation=qa_confirmation,
                 )
 
         if self.data.publish_target:
@@ -279,7 +304,7 @@ class DebianPipelineWorkflow(
                     target_suite=self.data.publish_target,
                     replace=self.data.publish_replace,
                     subject=upload_subject,
-                    confirmation=confirmation,
+                    qa_confirmation=qa_confirmation,
                 )
 
     def _populate_sbuild(
@@ -334,7 +359,7 @@ class DebianPipelineWorkflow(
         piuparts_environment: LookupSingle | None,
         enable_debdiff: bool,
         enable_blhc: bool,
-    ) -> None:
+    ) -> WorkRequest:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
             source_artifact=source_artifact,
@@ -373,11 +398,21 @@ class DebianPipelineWorkflow(
         # requests creating binary_artifacts, but the qa workflow itself
         # doesn't need that in order to populate itself.
         self.orchestrate_child(wr)
+        return wr
 
-    def _populate_confirmation(self) -> WorkRequest:
+    def _populate_confirmation(
+        self,
+        *,
+        auto_confirm_if_no_failure: bool = False,
+        confirm_label: str = "Continue the workflow",
+    ) -> WorkRequest:
         """Create a work request acting as a confirmation step."""
         return self.work_request_ensure_child_wait(
             task_name="confirm",
+            task_data=ConfirmData(
+                auto_confirm_if_no_failure=auto_confirm_if_no_failure,
+                confirm_label=confirm_label,
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Confirm", step="confirm", needs_input=True
             ),
@@ -394,7 +429,7 @@ class DebianPipelineWorkflow(
         key: str,
         sbuild_backend: BackendType,
         signing_template_names: dict[str, list[str]],
-        confirmation: WorkRequest | None = None,
+        qa_confirmation: WorkRequest | None = None,
     ) -> list[tuple[LookupSingle, LookupMultiple, str]]:
         """Create work request for make signed source workflow."""
         signing_artifacts: list[LookupSingle] = []
@@ -456,8 +491,8 @@ class DebianPipelineWorkflow(
         # will not be populated until confirmation (to avoid having to poke
         # around in its internals to find the first work request for each
         # architecture).
-        if confirmation is not None:
-            wr.add_dependency(confirmation)
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
 
         # The make_signed_source workflow's children will have dependencies
         # on the work requests creating binary_artifacts and
@@ -485,7 +520,7 @@ class DebianPipelineWorkflow(
         vendor: str,
         codename: str,
         subject: str,
-        confirmation: WorkRequest | None = None,
+        qa_confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package upload workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -520,8 +555,8 @@ class DebianPipelineWorkflow(
         # If confirmation is enabled, then the package_upload workflow will
         # not be populated until confirmation (to avoid having to poke
         # around in its internals to find the first work request).
-        if confirmation is not None:
-            wr.add_dependency(confirmation)
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
 
         # The package_upload workflow's children will have dependencies on
         # the work requests creating source_artifact and binary_artifacts,
@@ -543,7 +578,7 @@ class DebianPipelineWorkflow(
         target_suite: LookupSingle,
         replace: bool,
         subject: str,
-        confirmation: WorkRequest | None = None,
+        qa_confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package publish workflow."""
         wr = self.work_request_ensure_child_workflow(
@@ -563,8 +598,8 @@ class DebianPipelineWorkflow(
         # If confirmation is enabled, then the package_publish workflow will
         # not be populated until confirmation (to avoid having to poke
         # around in its internals to find the first work request).
-        if confirmation is not None:
-            wr.add_dependency(confirmation)
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
 
         # The package_publish workflow needs to split up debian:upload
         # binary artifacts into individual debian:binary-package artifacts
