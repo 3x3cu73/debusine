@@ -10,7 +10,7 @@
 """Tests for the collections views."""
 
 import datetime as dt
-from typing import Any, ClassVar, Literal, assert_never
+from typing import Any, ClassVar, assert_never
 from unittest import mock
 
 from django.db import IntegrityError
@@ -636,36 +636,53 @@ class CollectionViewSetTests(TestCase):
             "trixie", CollectionCategory.SUITE, data={"test": 1}
         )
 
-    def _reverse(
+    def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
+        match workspace:
+            case None:
+                return self.scenario.workspace.name
+            case str():
+                return workspace
+            case _:
+                return workspace.name
+
+    def _reverse_list(
         self,
-        action: Literal["list", "detail", "lookup"],
+        workspace: Workspace | str | None,
+        **kwargs: str,
+    ) -> str:
+        """Build the URL for a test request."""
+        kwargs["workspace"] = self._workspace_url_kwarg(workspace)
+        return reverse("api:collection-list", kwargs=kwargs)
+
+    def _reverse_lookup(
+        self,
+        workspace: Workspace | str | None,
+        **kwargs: str,
+    ) -> str:
+        """Build the URL for a test request."""
+        kwargs["workspace"] = self._workspace_url_kwarg(workspace)
+        return reverse("api:collection-lookup", kwargs=kwargs)
+
+    def _reverse_detail(
+        self,
         collection: int | Collection | None,
         workspace: Workspace | str | None,
         **kwargs: str,
     ) -> str:
         """Build the URL for a test request."""
-        match workspace:
+        kwargs["workspace"] = self._workspace_url_kwarg(workspace)
+
+        match collection:
             case None:
-                workspace_name = self.scenario.workspace.name
-            case str():
-                workspace_name = workspace
-            case _:
-                workspace_name = workspace.name
+                kwargs["pk"] = str(self.sid.pk)
+            case int():
+                kwargs["pk"] = str(collection)
+            case Collection():
+                kwargs["pk"] = str(collection.pk)
+            case _ as unreachable:
+                assert_never(unreachable)
 
-        kwargs["workspace"] = workspace_name
-
-        if action not in ("list", "lookup"):
-            match collection:
-                case None:
-                    kwargs["pk"] = str(self.sid.pk)
-                case int():
-                    kwargs["pk"] = str(collection)
-                case Collection():
-                    kwargs["pk"] = str(collection.pk)
-                case _ as unreachable:
-                    assert_never(unreachable)
-
-        return reverse(f"api:collection-{action}", kwargs=kwargs)
+        return reverse("api:collection-detail", kwargs=kwargs)
 
     def _headers(self, user_token: bool) -> dict[str, str]:
         """Build headers for a test request."""
@@ -680,7 +697,6 @@ class CollectionViewSetTests(TestCase):
 
     def lookup(
         self,
-        action: Literal["lookup"] = "lookup",
         category: str = CollectionCategory.SUITE,
         name: str = "sid",
         workspace: Workspace | str | None = None,
@@ -688,37 +704,45 @@ class CollectionViewSetTests(TestCase):
     ) -> TestResponseType:
         """GET request for the lookup endpoint."""
         return self.client.get(
-            self._reverse(
-                action, None, workspace, category=category, name=name
-            ),
+            self._reverse_lookup(workspace, category=category, name=name),
+            content_type="application/json",
+            headers=self._headers(user_token),
+        )
+
+    def list(
+        self,
+        workspace: Workspace | str | None = None,
+        user_token: bool = True,
+    ) -> TestResponseType:
+        """GET request for a named collection."""
+        return self.client.get(
+            self._reverse_list(workspace),
             content_type="application/json",
             headers=self._headers(user_token),
         )
 
     def get(
         self,
-        action: Literal["list", "detail"],
         collection: int | Collection | None = None,
         workspace: Workspace | str | None = None,
         user_token: bool = True,
     ) -> TestResponseType:
         """GET request for a named collection."""
         return self.client.get(
-            self._reverse(action, collection, workspace),
+            self._reverse_detail(collection, workspace),
             content_type="application/json",
             headers=self._headers(user_token),
         )
 
     def post(
         self,
-        action: Literal["list"] = "list",
         workspace: Workspace | str | None = None,
         user_token: bool = True,
         data: dict[str, Any] | None = None,
     ) -> TestResponseType:
         """POST request."""
         return self.client.post(
-            self._reverse(action, None, workspace),
+            self._reverse_list(workspace),
             data=data or {},
             content_type="application/json",
             headers=self._headers(user_token),
@@ -726,7 +750,6 @@ class CollectionViewSetTests(TestCase):
 
     def put(
         self,
-        action: Literal["list", "detail"] = "detail",
         collection: int | Collection | None = None,
         workspace: Workspace | str | None = None,
         user_token: bool = True,
@@ -734,7 +757,7 @@ class CollectionViewSetTests(TestCase):
     ) -> TestResponseType:
         """PUT request for a named collection."""
         return self.client.put(
-            self._reverse(action, collection, workspace),
+            self._reverse_detail(collection, workspace),
             data=data or {},
             content_type="application/json",
             headers=self._headers(user_token),
@@ -742,7 +765,6 @@ class CollectionViewSetTests(TestCase):
 
     def patch(
         self,
-        action: Literal["list", "detail"] = "detail",
         collection: int | Collection | None = None,
         workspace: Workspace | str | None = None,
         user_token: bool = True,
@@ -750,7 +772,7 @@ class CollectionViewSetTests(TestCase):
     ) -> TestResponseType:
         """PATCH request for a named collection."""
         return self.client.patch(
-            self._reverse(action, collection, workspace),
+            self._reverse_detail(collection, workspace),
             data=data or {},
             content_type="application/json",
             headers=self._headers(user_token),
@@ -767,16 +789,9 @@ class CollectionViewSetTests(TestCase):
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
-        for action, method in (
-            ("lookup", "lookup"),
-            ("list", "get"),
-            ("list", "post"),
-            ("detail", "get"),
-            ("detail", "put"),
-            ("detail", "patch"),
-        ):
-            with self.subTest(action=action, method=method):
-                response = getattr(self, method)(action, user_token=False)
+        for method in ("lookup", "list", "post", "put", "patch"):
+            with self.subTest(method=method):
+                response = getattr(self, method)(user_token=False)
                 self.assertResponseProblem(
                     response,
                     "Error",
@@ -788,18 +803,9 @@ class CollectionViewSetTests(TestCase):
 
     def test_workspace_not_found(self) -> None:
         """Workspace must exist."""
-        for action, method in (
-            ("lookup", "lookup"),
-            ("list", "get"),
-            ("list", "post"),
-            ("detail", "get"),
-            ("detail", "put"),
-            ("detail", "patch"),
-        ):
-            with self.subTest(action=action, method=method):
-                response = getattr(self, method)(
-                    action, workspace="does-not-exist"
-                )
+        for method in ("lookup", "list", "post", "put", "patch"):
+            with self.subTest(method=method):
+                response = getattr(self, method)(workspace="does-not-exist")
                 self.assertResponseProblem(
                     response,
                     "Workspace not found",
@@ -812,15 +818,9 @@ class CollectionViewSetTests(TestCase):
     def test_workspace_not_accessible(self) -> None:
         """User must be able to display the workspace."""
         workspace = self.playground.create_workspace(name="private")
-        for action, method in (
-            ("list", "get"),
-            ("list", "post"),
-            ("detail", "get"),
-            ("detail", "put"),
-            ("detail", "patch"),
-        ):
-            with self.subTest(action=action, method=method):
-                response = getattr(self, method)(action, workspace=workspace)
+        for method in ("lookup", "list", "post", "put", "patch"):
+            with self.subTest(method=method):
+                response = getattr(self, method)(workspace=workspace)
                 self.assertResponseProblem(
                     response,
                     "Workspace not found",
@@ -835,9 +835,7 @@ class CollectionViewSetTests(TestCase):
         max_id = Collection.objects.aggregate(Max('id'))['id__max']
         for method in ("get", "put", "patch"):
             with self.subTest(method=method):
-                response = getattr(self, method)(
-                    "detail", collection=max_id + 1
-                )
+                response = getattr(self, method)(collection=max_id + 1)
                 self.assertResponseProblem(
                     response,
                     "Object not found",
@@ -851,7 +849,7 @@ class CollectionViewSetTests(TestCase):
                 self.subTest(method=method),
                 override_permission(Collection, "can_display", DenyAll),
             ):
-                response = getattr(self, method)("detail")
+                response = getattr(self, method)()
                 self.assertResponseProblem(
                     response,
                     "Object not found",
@@ -861,7 +859,7 @@ class CollectionViewSetTests(TestCase):
     def test_create_unauthorized(self) -> None:
         """The user must be able to create the collection."""
         with override_permission(Workspace, "can_create_collections", DenyAll):
-            response = getattr(self, "post")("list")
+            response = getattr(self, "post")()
             self.assertResponseProblem(
                 response,
                 "playground cannot create collections"
@@ -876,7 +874,7 @@ class CollectionViewSetTests(TestCase):
                 self.subTest(method=method),
                 override_permission(Collection, "can_configure", DenyAll),
             ):
-                response = getattr(self, method)("detail")
+                response = getattr(self, method)()
                 self.assertResponseProblem(
                     response,
                     f"playground cannot configure collection {self.sid}",
@@ -904,7 +902,7 @@ class CollectionViewSetTests(TestCase):
         )
 
     def test_detail(self) -> None:
-        response = self.get("detail")
+        response = self.get()
         data = self.assertAPIResponseOk(response)
         assert data == {
             "id": self.sid.pk,

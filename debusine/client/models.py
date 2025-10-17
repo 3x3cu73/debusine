@@ -121,6 +121,21 @@ class WorkflowTemplateResponse(StrictBaseModel):
     priority: int
 
 
+class WorkflowTemplateDataNew(StrictBaseModel):
+    """Data for a WorkflowTemplate to be created."""
+
+    name: str
+    task_name: str
+    task_data: dict[str, Any]
+    priority: int = 0
+
+
+class WorkflowTemplateData(WorkflowTemplateDataNew):
+    """Data for a WorkflowTemplate."""
+
+    id: int
+
+
 class CreateWorkflowRequest(StrictBaseModel):
     """Client sends a workflow creation request to the server."""
 
@@ -540,7 +555,7 @@ class WorkspaceInheritanceChain(StrictBaseModel):
 
 
 class CollectionDataNew(StrictBaseModel):
-    """Information about a collection."""
+    """Data for a Collection to be created."""
 
     name: str
     category: str
@@ -550,7 +565,7 @@ class CollectionDataNew(StrictBaseModel):
 
 
 class CollectionData(CollectionDataNew):
-    """Information about a collection."""
+    """Data for a Collection."""
 
     id: int
 

@@ -12,20 +12,20 @@
 import logging
 from typing import Any
 
-from django.http import Http404
-from rest_framework import status
-from rest_framework.exceptions import NotFound
+from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
+    LegacyWorkflowTemplateSerializer,
     WorkRequestSerializer,
     WorkflowTemplateSerializer,
 )
@@ -33,48 +33,21 @@ from debusine.server.views.base import (
     BaseAPIView,
     CanDisplayFilterBackend,
     CreateAPIViewBase,
-    DestroyAPIViewBase,
-    RetrieveAPIViewBase,
-    UpdateAPIViewBase,
+    GenericViewSetBase,
 )
 from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
 
 
-class WorkflowTemplateView(
-    CreateAPIViewBase[WorkflowTemplate],
-    RetrieveAPIViewBase[WorkflowTemplate],
-    UpdateAPIViewBase[WorkflowTemplate],
-    DestroyAPIViewBase[WorkflowTemplate],
-    BaseAPIView,
-):
+class WorkflowTemplateView(CreateAPIViewBase[WorkflowTemplate], BaseAPIView):
     """Return, create and delete workflow templates."""
 
     permission_classes = [IsTokenUserAuthenticated]
-    serializer_class = WorkflowTemplateSerializer
+    serializer_class = LegacyWorkflowTemplateSerializer
     filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
     pagination_class = None
-
-    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
-        """Get the query set for this view."""
-        return WorkflowTemplate.objects.in_current_scope()
-
-    def get_object(self) -> WorkflowTemplate:
-        """Override to return more API-friendly errors."""
-        try:
-            return super().get_object()
-        except Http404 as exc:
-            raise NotFound(str(exc))
-
-    def get(self, request: Request, pk: int) -> Response:  # noqa: U100
-        """Retrieve a workflow template."""
-        instance = self.get_object()
-        self.set_current_workspace(instance.workspace)
-        self.enforce(instance.workspace.can_display)
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data)
 
     def _check_permissions(
         self, serializer: BaseSerializer[WorkflowTemplate]
@@ -104,21 +77,68 @@ class WorkflowTemplateView(
         self._check_permissions(serializer)
         super().perform_create(serializer)
 
+
+class WorkflowTemplateViewSet(
+    BaseAPIView,
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+    GenericViewSetBase[WorkflowTemplate],
+):
+    """Return, create and delete workflow templates."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+    serializer_class = WorkflowTemplateSerializer
+    filter_backends = [CanDisplayFilterBackend]
+    parser_classes = [JSONParser]
+    pagination_class = None
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        """Return the initial request object."""
+        super().initial(request, *args, **kwargs)
+        self.set_current_workspace(kwargs["workspace"])
+
+    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkflowTemplate.objects.can_display(context.user).filter(
+            workspace=context.require_workspace()
+        )
+
+    def _check_permissions(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
+        """Only users with appropriate permissions may set priorities."""
+        priority = serializer.validated_data.get("priority")
+        if priority is not None and priority > 0:
+            token = self.request.auth
+            # TODO: This should be replaced by self.enforce with some
+            # appropriate debusine permission.
+            if (
+                token is None
+                or token.user is None
+                or not token.user.has_perm("db.manage_workrequest_priorities")
+            ):
+                raise DRFPermissionDenied(
+                    "You are not permitted to set positive priorities"
+                )
+
+    def perform_create(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
+        """Create a workflow template."""
+        workspace = context.require_workspace()
+        self.enforce(workspace.can_configure)
+        self._check_permissions(serializer)
+        serializer.save(workspace=workspace)
+
     def perform_update(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
         """Update a workflow template."""
-        assert serializer.instance is not None
-        self.set_current_workspace(serializer.instance.workspace)
-        self.enforce(serializer.instance.workspace.can_configure)
+        self.enforce(context.require_workspace().can_configure)
         self._check_permissions(serializer)
         super().perform_update(serializer)
-
-    def perform_destroy(self, instance: WorkflowTemplate) -> None:
-        """Delete a workflow template."""
-        self.set_current_workspace(instance.workspace)
-        self.enforce(instance.workspace.can_configure)
-        super().perform_destroy(instance)
 
 
 class WorkflowView(BaseAPIView):
