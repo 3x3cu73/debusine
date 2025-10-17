@@ -16,7 +16,7 @@ from typing import Any
 
 from debusine.client.commands.base import WorkspaceCommand
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import WorkflowTemplateRequest
+from debusine.client.models import WorkflowTemplateDataNew
 
 
 class CreateBase(WorkspaceCommand, abc.ABC):
@@ -50,10 +50,9 @@ class CreateBase(WorkspaceCommand, abc.ABC):
             print("---")  # avoid confusion between input and output
         parsed_task_data = self._parse_yaml_data(data)
 
-        workflow_template = WorkflowTemplateRequest(
+        workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
-            workspace=self.workspace,
             task_data=parsed_task_data,
             priority=self.args.priority,
         )
@@ -61,21 +60,19 @@ class CreateBase(WorkspaceCommand, abc.ABC):
         output: dict[str, Any]
         try:
             with self._api_call_or_fail():
-                workflow_template_created = (
-                    self.debusine.legacy_workflow_template_create(
-                        workflow_template
-                    )
+                created = self.debusine.workflow_template_create(
+                    self.workspace, workflow_template
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
         else:
+            url = self.debusine.webui_url(
+                f"/{self.workspace}/workflow-template/{created.name}/"
+            )
             output = {
                 "result": "success",
-                "message": (
-                    f"Workflow template registered: "
-                    f"{workflow_template_created.url}"
-                ),
-                "workflow_template_id": workflow_template_created.id,
+                "message": f"Workflow template registered: {url}",
+                "workflow_template_id": created.id,
             }
         self._print_yaml(output)
 
