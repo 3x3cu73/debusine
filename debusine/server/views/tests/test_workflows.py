@@ -18,6 +18,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
+from debusine.client.models import WorkflowTemplateRequest
 from debusine.db.models import (
     WorkRequest,
     WorkflowTemplate,
@@ -27,7 +28,8 @@ from debusine.db.models import (
 from debusine.db.playground import scenarios
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import WorkRequestSerializer
-from debusine.test.django import TestCase, TestResponseType
+from debusine.server.views.tests.base import TestCase
+from debusine.test.django import AllowAll, TestResponseType, override_permission
 
 
 class WorkflowTemplateViewTests(TestCase):
@@ -730,6 +732,28 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         with self.assertRaises(WorkflowTemplate.DoesNotExist):
             template.refresh_from_db()
+
+    @override_permission(Workspace, "can_configure", AllowAll)
+    def test_debusine_workflow_template_create(self) -> None:
+        debusine = self.get_debusine()
+        request = WorkflowTemplateRequest(
+            name="test",
+            task_name="noop",
+            task_data={},
+            workspace=self.scenario.workspace.name,
+            priority=0,
+        )
+
+        result = debusine.workflow_template_create(request)
+        created = WorkflowTemplate.objects.get(
+            workspace=self.scenario.workspace, name="test"
+        )
+        self.assertEqual(result.id, created.id)
+        self.assertEqual(result.url, "/debusine/System/workflow-template/test/")
+        self.assertEqual(result.name, "test")
+        self.assertEqual(result.workspace, self.scenario.workspace.name)
+        self.assertEqual(result.task_data, {})
+        self.assertEqual(result.priority, 0)
 
 
 class WorkflowViewTests(TestCase):
