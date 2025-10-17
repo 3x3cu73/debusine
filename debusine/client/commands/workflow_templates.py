@@ -62,7 +62,9 @@ class CreateBase(WorkspaceCommand, abc.ABC):
         try:
             with self._api_call_or_fail():
                 workflow_template_created = (
-                    self.debusine.workflow_template_create(workflow_template)
+                    self.debusine.legacy_workflow_template_create(
+                        workflow_template
+                    )
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}

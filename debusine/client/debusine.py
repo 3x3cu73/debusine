@@ -72,6 +72,8 @@ from debusine.client.models import (
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
+    WorkflowTemplateData,
+    WorkflowTemplateDataNew,
     WorkflowTemplateRequest,
     WorkflowTemplateResponse,
     WorkspaceInheritanceChain,
@@ -325,7 +327,7 @@ class Debusine:
             data,
         )
 
-    def workflow_template_create(
+    def legacy_workflow_template_create(
         self, workflow_template: WorkflowTemplateRequest
     ) -> WorkflowTemplateResponse:
         """
@@ -346,6 +348,22 @@ class Debusine:
             "/workflow-template/",
             WorkflowTemplateResponse,
             data=data,
+            expected_statuses=[requests.codes.created],
+        )
+
+    def workflow_template_create(
+        self, workspace: str, workflow_template: WorkflowTemplateDataNew
+    ) -> WorkflowTemplateData:
+        """
+        Create a workflow template (via POST /workflow-template/{workspace}/).
+
+        :return: WorkflowTemplate returned by the server.
+        :raises: see _api_request method documentation.
+        """
+        return self._debusine_http_client.post(
+            f"/workflow-template/{workspace}/",
+            WorkflowTemplateData,
+            data=workflow_template.dict(),
             expected_statuses=[requests.codes.created],
         )
 

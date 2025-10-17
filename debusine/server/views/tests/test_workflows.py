@@ -311,7 +311,7 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(template.priority, 1)
 
     @override_permission(Workspace, "can_configure", AllowAll)
-    def test_debusine_workflow_template_create(self) -> None:
+    def test_debusine_legacy_workflow_template_create(self) -> None:
         debusine = self.get_debusine()
         request = WorkflowTemplateRequest(
             name="test",
@@ -321,7 +321,7 @@ class WorkflowTemplateViewTests(TestCase):
             priority=0,
         )
 
-        result = debusine.workflow_template_create(request)
+        result = debusine.legacy_workflow_template_create(request)
         created = WorkflowTemplate.objects.get(
             workspace=self.scenario.workspace, name="test"
         )
@@ -766,22 +766,20 @@ class WorkflowTemplateViewSetTests(TestCase):
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_debusine_workflow_template_create(self) -> None:
         debusine = self.get_debusine()
-        request = WorkflowTemplateRequest(
+        request = WorkflowTemplateDataNew(
             name="test",
             task_name="noop",
             task_data={},
-            workspace=self.scenario.workspace.name,
             priority=0,
         )
-
-        result = debusine.workflow_template_create(request)
+        result = debusine.workflow_template_create(
+            self.scenario.workspace.name, request
+        )
         created = WorkflowTemplate.objects.get(
             workspace=self.scenario.workspace, name="test"
         )
         self.assertEqual(result.id, created.id)
-        self.assertEqual(result.url, "/debusine/System/workflow-template/test/")
         self.assertEqual(result.name, "test")
-        self.assertEqual(result.workspace, self.scenario.workspace.name)
         self.assertEqual(result.task_data, {})
         self.assertEqual(result.priority, 0)
 

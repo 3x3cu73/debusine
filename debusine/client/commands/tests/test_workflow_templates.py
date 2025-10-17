@@ -39,7 +39,7 @@ class CreateTests(BaseCliTests):
 
         with mock.patch.object(
             Debusine,
-            "workflow_template_create",
+            "legacy_workflow_template_create",
             autospec=True,
             side_effect=DebusineError({"title": f"invalid {task_name}"}),
         ):
@@ -153,7 +153,7 @@ class CreateTests(BaseCliTests):
         )
         with mock.patch.object(
             Debusine,
-            "workflow_template_create",
+            "legacy_workflow_template_create",
             autospec=True,
             return_value=create_workflow_template_response(
                 base_url=self.get_base_url(self.default_server),
