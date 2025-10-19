@@ -131,7 +131,11 @@ def get_url_contents_sha256sum(
     size = 0
     with requests.Session() as session:
         if allow_file:
-            session.mount("file://", FileAdapter())
+            session.mount(
+                "file://",
+                # https://codeberg.org/dashea/requests-file/pulls/43
+                FileAdapter(),  # type: ignore[no-untyped-call,unused-ignore]
+            )
         with session.get(url, stream=True) as r:
             r.raise_for_status()
             for chunk in r.iter_content(chunk_size=min(1024 * 1024, max_size)):
