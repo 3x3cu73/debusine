@@ -1377,7 +1377,6 @@ class CliDownloadArtifact(BaseCliTests):
                 "--target-directory",
                 str(target_directory),
             ],
-            create_config=False,
         )
 
         stderr, stdout = self.capture_output(

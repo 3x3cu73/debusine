@@ -12,34 +12,31 @@
 import argparse
 from pathlib import Path
 
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
 from debusine.client.task_configuration import (
     InvalidRepository,
     LocalTaskConfigurationRepository,
 )
 
 
-class Pull(DebusineCommand, group="task-config"):
+class Pull(WorkspaceCommand, group="task-config"):
     """
     Check out a task configuration collection.
 
     Update a local checkout if it exists.
     """
 
+    local_repo: LocalTaskConfigurationRepository
+    collection: str
+
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument(
-            "--workspace",
-            type=str,
-            help="workspace name"
-            " (not needed to refresh an existing checkout)",
-        )
+        super().configure(parser)
         parser.add_argument(
             "collection",
             type=str,
             nargs="?",
-            default="default",
             help="collection name"
             " (not needed to refresh an existing checkout)",
         )
@@ -50,33 +47,51 @@ class Pull(DebusineCommand, group="task-config"):
             help="working directory to use. Default: current directory.",
         )
 
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Initialize a local repository."""
+        super().__init__(args)
+
+        if not LocalTaskConfigurationRepository.is_checkout(self.args.workdir):
+            self.args.workdir.mkdir(exist_ok=True)
+            self.local_repo = LocalTaskConfigurationRepository.from_path(
+                self.args.workdir
+            )
+            self.collection = self.args.collection or "default"
+        else:
+            self.local_repo = LocalTaskConfigurationRepository.from_path(
+                self.args.workdir
+            )
+            manifest = self.local_repo.manifest
+            assert manifest is not None
+            if self.workspace_arg_set:
+                if self.workspace != manifest.workspace:
+                    self._fail(
+                        f"--workspace={self.workspace} is provided,"
+                        " but the repository checked out refers to"
+                        f" workspace {manifest.workspace!r}"
+                    )
+            else:
+                self.workspace = manifest.workspace
+
+            if self.args.collection is not None:
+                if self.args.collection != manifest.collection.name:
+                    self._fail(
+                        f"--collection={self.args.collection} is provided,"
+                        " but the repository checked out refers to"
+                        f" collection {manifest.collection.name!r}"
+                    )
+            else:
+                self.collection = manifest.collection.name
+
     def run(self) -> None:
         """Run the command."""
-        workdir = self.args.workdir
-        workspace = self.args.workspace
-        collection = self.args.collection
-        if not LocalTaskConfigurationRepository.is_checkout(workdir):
-            if workspace is None:
-                self._fail(
-                    f"{workdir} is not a repository,"
-                    " and no workspace/collection names"
-                    " were provided for a new checkout"
-                )
-            workdir.mkdir(exist_ok=True)
-
-        local_repo = LocalTaskConfigurationRepository.from_path(workdir)
-
-        if workspace is None:
-            manifest = local_repo.manifest
-            assert manifest is not None
-            workspace = manifest.workspace
-            collection = manifest.collection.name
-
         server_repo = self.debusine.fetch_task_configuration_collection(
-            workspace=workspace, name=collection
+            workspace=self.workspace, name=self.collection
         )
         try:
-            stats = local_repo.pull(server_repo, logger=self.debusine._logger)
+            stats = self.local_repo.pull(
+                server_repo, logger=self.debusine._logger
+            )
         except InvalidRepository as e:
             self._fail(str(e))
         self.debusine._logger.info(

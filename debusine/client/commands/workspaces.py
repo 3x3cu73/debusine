@@ -12,19 +12,27 @@
 import argparse
 from typing import Any
 
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import WorkspaceCommand
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkspaceInheritanceChain
 from debusine.utils.input import YamlEditor
 
 
-class Inheritance(DebusineCommand, group="workspace"):
+class Inheritance(WorkspaceCommand, group="workspace"):
     """Query and change the inheritance chain of a workspace."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Handle workspace also as a (deprecated) positional argument."""
+        super().__init__(args)
+        # Override with the workspace given as positional argument, if present
+        if self.args.workspace_arg:
+            self.workspace = self.args.workspace_arg
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument("workspace", type=str, help="workspace name")
+        super().configure(parser)
+        parser.add_argument("workspace_arg", nargs="?", help="workspace name")
         parser.add_argument(
             "--append",
             type=str,
@@ -61,7 +69,7 @@ class Inheritance(DebusineCommand, group="workspace"):
 
     def run(self) -> None:
         """Run the command."""
-        workspace = self.args.workspace
+        workspace = self.workspace
         with self._api_call_or_fail():
             try:
                 current = self.debusine.get_workspace_inheritance(workspace)

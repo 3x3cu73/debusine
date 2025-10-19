@@ -13,27 +13,22 @@ import argparse
 import sys
 
 from debusine.assets import AssetCategory, asset_data_model
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import model_to_json_serializable_list
 
 
-class Create(DebusineCommand, group="asset"):
+class Create(WorkspaceCommand, group="asset"):
     """Create an asset."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "category",
             type=AssetCategory,
             help="Category of asset",
-        )
-        parser.add_argument(
-            "--workspace",
-            type=str,
-            required=True,
-            help="Workspace for this asset",
         )
         parser.add_argument(
             "--data",
@@ -60,7 +55,7 @@ class Create(DebusineCommand, group="asset"):
                 asset = self.debusine.asset_create(
                     category=category,
                     data=asset_data,
-                    workspace=self.args.workspace,
+                    workspace=self.workspace,
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
@@ -92,6 +87,7 @@ class List(DebusineCommand, group="asset"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "--id",
             metavar="ID",
@@ -100,6 +96,7 @@ class List(DebusineCommand, group="asset"):
         )
         parser.add_argument(
             "--workspace",
+            "-w",
             metavar="NAME",
             type=str,
             help="List all assets in workspace.",

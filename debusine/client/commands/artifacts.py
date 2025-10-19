@@ -25,25 +25,23 @@ from debusine.client.client_utils import (
     prepare_deb_for_upload,
     prepare_dsc_for_upload,
 )
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType, model_to_json_serializable_dict
 
 
-class Create(DebusineCommand, group="artifact"):
+class Create(WorkspaceCommand, group="artifact"):
     """Create an artifact."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "category",
             type=str,
             help="Category of artifact",
             choices=list(map(str, LocalArtifact.artifact_categories())),
-        )
-        parser.add_argument(
-            "--workspace", type=str, help="Workspace for this artifact"
         )
         parser.add_argument(
             "--upload", nargs="+", help="Files to upload", default=[]
@@ -77,7 +75,7 @@ class Create(DebusineCommand, group="artifact"):
         else:
             data_yaml = None
 
-        workspace = self.args.workspace
+        workspace = self.workspace
         expire_at = self.args.expire_at
         data = self._parse_yaml_data(data_yaml)
 
@@ -189,15 +187,13 @@ class LegacyShowRelations(
     """Show artifact relations."""
 
 
-class ImportDebian(DebusineCommand, group="artifact", name="import-debian"):
+class ImportDebian(WorkspaceCommand, group="artifact", name="import-debian"):
     """Import a Debian source/binary package."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument(
-            "--workspace", type=str, help="Workspace for this artifact"
-        )
+        super().configure(parser)
         parser.add_argument(
             "--expire-at",
             type=isoparse,
@@ -211,7 +207,7 @@ class ImportDebian(DebusineCommand, group="artifact", name="import-debian"):
 
     def run(self) -> None:
         """Run the command."""
-        workspace = self.args.workspace
+        workspace = self.workspace
         upload = self.args.upload
         expire_at = self.args.expire_at
         result: dict[str, Any] = {}

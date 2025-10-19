@@ -305,3 +305,33 @@ class DebusineCommand(Command, abc.ABC):
         self._setup_logging()
         self.debusine = self._build_debusine_object()
         self._setup_http_logging()
+
+
+class WorkspaceCommand(DebusineCommand, abc.ABC):
+    """Command that operates on a workspace."""
+
+    workspace: str
+    workspace_arg_set: bool
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "--workspace",
+            "-w",
+            type=str,
+            metavar="NAME",
+            help="Workspace name",
+        )
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Populate self.workspace."""
+        super().__init__(args)
+        if args.workspace is None:
+            configured_default = self.server_configuration.default_workspace
+            self.workspace = configured_default or "System"
+            self.workspace_arg_set = False
+        else:
+            self.workspace = args.workspace
+            self.workspace_arg_set = True

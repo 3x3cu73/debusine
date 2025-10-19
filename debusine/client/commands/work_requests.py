@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from debusine.artifacts import Upload
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
@@ -102,7 +102,7 @@ class LegacyShow(
     """Print the status of a work request."""
 
 
-class Create(DebusineCommand, group="work-request"):
+class Create(WorkspaceCommand, group="work-request"):
     """
     Create a work request and schedule the execution.
 
@@ -112,10 +112,10 @@ class Create(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             'task_name', type=str, help='Task name for the work request'
         )
-        parser.add_argument("--workspace", type=str, help="Workspace name")
         parser.add_argument(
             "--data",
             type=argparse.FileType("r"),
@@ -143,7 +143,7 @@ class Create(DebusineCommand, group="work-request"):
 
         self._create_work_request(
             self.args.task_name,
-            self.args.workspace,
+            self.workspace,
             data,
             event_reactions,
         )
@@ -434,6 +434,7 @@ class OnCompleted(DebusineCommand, group="work-request", name="on-completed"):
         """Configure the ArgumentParser for this subcommand."""
         parser.add_argument(
             "--workspace",
+            "-w",
             nargs="+",
             type=str,
             help="Workspace names to monitor. If not specified: receive "

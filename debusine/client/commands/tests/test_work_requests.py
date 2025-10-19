@@ -107,7 +107,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
 
         base_url = self.get_base_url(self.default_server)
         scope = self.servers[self.default_server]["scope"]
-        workspace = work_request_request.workspace or "Testing"
+        workspace = work_request_request.workspace or "System"
         work_request_id = mocked_post_work_request.return_value.id
         work_request_url = urljoin(
             base_url,
@@ -133,12 +133,12 @@ class CliCreateWorkRequestTests(BaseCliTests):
         ]
 
         # Verify WorkRequestRequest is as expected
-        self.assertEqual(actual_work_request_request, work_request_request)
+        assert actual_work_request_request == work_request_request
 
     def verify_create_work_request_scenario(
         self,
         cli_args: list[str],
-        workspace: str | None = None,
+        workspace: str = "developers",
         event_reactions: dict[str, Any] = {},
         use_stdin: bool = False,
     ) -> None:
@@ -162,6 +162,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         mocked_post_work_request.return_value = create_work_request_response(
             base_url=self.get_base_url(self.default_server),
             scope=self.servers[self.default_server]["scope"],
+            workspace=workspace,
             id=work_request_id,
         )
 
@@ -515,7 +516,10 @@ class CliProvideSignatureTests(BaseCliTests):
 
     @responses.activate
     def verify_provide_signature_scenario(
-        self, local_changes: bool = False, extra_args: list[str] | None = None
+        self,
+        local_changes: bool = False,
+        extra_args: list[str] | None = None,
+        workspace: str = "System",
     ) -> None:
         """Test a provide-signature scenario."""
         if extra_args is None:
@@ -529,13 +533,17 @@ class CliProvideSignatureTests(BaseCliTests):
         changes = directory / "foo_1.0_source.changes"
         self.write_changes_file(changes, [tar, dsc, buildinfo])
         bare_work_request_response = create_work_request_response(
-            id=1, task_type="Wait", task_name="externaldebsign"
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            workspace=workspace,
         )
         full_work_request_response = create_work_request_response(
             id=1,
             task_type="Wait",
             task_name="externaldebsign",
             dynamic_task_data={"unsigned_id": 2},
+            workspace=workspace,
         )
         unsigned_artifact_response = create_artifact_response(
             id=2,
@@ -547,9 +555,10 @@ class CliProvideSignatureTests(BaseCliTests):
                 )
                 for path in (tar, dsc, buildinfo, changes)
             },
+            workspace=workspace,
         )
         remote_signed_artifact = create_remote_artifact(
-            id=3, workspace="Testing"
+            id=3, workspace=workspace
         )
         args = ["work-request", "sign", "1"]
         if local_changes:
@@ -621,7 +630,7 @@ class CliProvideSignatureTests(BaseCliTests):
                 check=True,
             )
             mock_upload_artifact.assert_called_once_with(
-                debusine_instance, mock.ANY, workspace="Testing"
+                debusine_instance, mock.ANY, workspace=workspace
             )
             signed_local = mock_upload_artifact.call_args[0][1]
             self.assertEqual(signed_local.category, ArtifactCategory.UPLOAD)

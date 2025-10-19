@@ -98,7 +98,7 @@ class StartTests(BaseCliTests):
     def verify_create_workflow_scenario(
         self,
         cli_args: list[str],
-        workspace: str | None = None,
+        workspace: str = "developers",
         use_stdin: bool = False,
     ) -> None:
         """
@@ -142,6 +142,7 @@ class StartTests(BaseCliTests):
                 base_url=self.get_base_url(self.default_server),
                 scope=self.servers[self.default_server]["scope"],
                 id=workflow_id,
+                workspace=workspace,
             ),
         ) as mocked_workflow_create:
             self.assert_create_workflow(
