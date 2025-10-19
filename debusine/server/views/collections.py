@@ -332,8 +332,10 @@ class CollectionViewSet(
 
     def get_queryset(self) -> CollectionQuerySet[Any]:
         """Filter accessible collections."""
-        return Collection.objects.can_display(context.user).filter(
-            workspace=context.require_workspace()
+        return (
+            Collection.objects.can_display(context.user)
+            .filter(workspace=context.require_workspace())
+            .order_by("name")
         )
 
     @action(
