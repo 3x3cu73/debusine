@@ -21,6 +21,7 @@ from debusine.client.commands.collections import List
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.models import (
     CollectionData,
+    CollectionDataNew,
     model_to_json_serializable_dict,
 )
 
@@ -117,15 +118,106 @@ class ShowTests(BaseCliTests):
         )
         assert isinstance(command, DebusineCommand)
         with mock.patch.object(
-            command.debusine, "get_collection", return_value=data
-        ) as get_collection:
+            command.debusine, "collection_get", return_value=data
+        ) as collection_get:
             stderr, stdout = self.capture_output(command.run)
 
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(data)
         )
         self.assertEqual(stderr, "")
-        get_collection.assert_called_once_with("workspace", "category", "name")
+        collection_get.assert_called_once_with("workspace", "category", "name")
+
+
+class CreateTests(BaseCliTests):
+    """Tests for the :py:class:`collections.Create` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sent = CollectionDataNew(
+            name="sid",
+            category=CollectionCategory.SUITE,
+            data={},
+        )
+
+    def assertCreates(self, *args: str) -> None:
+        """Collection_create with the given arguments returns self.sample."""
+        command = self.create_command(
+            [
+                "collection",
+                "create",
+                "workspace",
+                CollectionCategory.SUITE,
+                "sid",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        created = CollectionData(id=42, **self.sent.dict())
+        with mock.patch.object(
+            command.debusine, "collection_create", return_value=created
+        ) as collection_create:
+            stderr, stdout = self.capture_output(command.run)
+
+        collection_create.assert_called_once_with("workspace", self.sent)
+
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(created)
+        )
+        self.assertEqual(stderr, "")
+
+    def test_defaults(self) -> None:
+        self.assertCreates()
+
+    def test_set_full_history_retention_period(self) -> None:
+        self.sent.full_history_retention_period = 1
+        self.assertCreates("--full-history-retention-period=1")
+
+    def test_unset_full_history_retention_period(self) -> None:
+        self.sent.full_history_retention_period = None
+        self.assertCreates("--full-history-retention-period=-")
+
+    def test_set_metadata_only_retention_period(self) -> None:
+        self.sent.metadata_only_retention_period = 1
+        self.assertCreates("--metadata-only-retention-period=1")
+
+    def test_unset_metadata_only_retention_period(self) -> None:
+        self.sent.metadata_only_retention_period = None
+        self.assertCreates("--metadata-only-retention-period=-")
+
+    def test_set_data(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'test': 7}")
+        self.sent.data = {"test": 7}
+        self.assertCreates(f"--data={infile}")
+
+    def test_set_data_stdin(self) -> None:
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.sent.data = {"test": 7}
+        self.assertCreates("--data=-")
+
+    def test_invalid_period(self) -> None:
+        stderr, stdout = self.capture_output(
+            partial(
+                self.create_command,
+                [
+                    "collection",
+                    "create",
+                    "workspace",
+                    "category",
+                    "name",
+                    "--full-history-retention-period=invalid",
+                ],
+            ),
+            assert_system_exit_code=2,
+        )
+        self.assertRegex(
+            stderr,
+            r"error: retention period must be a number or '-'",
+        )
 
 
 class ManageTests(BaseCliTests):
@@ -145,7 +237,7 @@ class ManageTests(BaseCliTests):
         self.edited = self.sample.copy()
 
     def assertManages(self, *args: str) -> None:
-        """Call update_collection with the given arguments match self.edited."""
+        """Call collection_update with the given arguments match self.edited."""
         command = self.create_command(
             ["collection", "manage", "workspace", "category", "name", *args]
         )
@@ -153,15 +245,15 @@ class ManageTests(BaseCliTests):
 
         with (
             mock.patch.object(
-                command.debusine, "get_collection", return_value=self.sample
+                command.debusine, "collection_get", return_value=self.sample
             ),
             mock.patch.object(
-                command.debusine, "update_collection", return_value=self.edited
-            ) as update_collection,
+                command.debusine, "collection_update", return_value=self.edited
+            ) as collection_update,
         ):
             stderr, stdout = self.capture_output(command.run)
 
-        update_collection.assert_called_once_with("workspace", self.edited)
+        collection_update.assert_called_once_with("workspace", self.edited)
 
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(self.edited)

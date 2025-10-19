@@ -1476,6 +1476,11 @@ class WorkspaceTests(TestCase):
                 self.scenario.workspace.can_create_artifacts(self.scenario.user)
             )
             self.assertFalse(
+                self.scenario.workspace.can_create_collections(
+                    self.scenario.user
+                )
+            )
+            self.assertFalse(
                 self.scenario.workspace.can_create_experiment_workspace(
                     self.scenario.user
                 )
@@ -1567,6 +1572,21 @@ class WorkspaceTests(TestCase):
             "can_create_artifacts",
             Workspace.Roles.CONTRIBUTOR,
             workers=Allow.ALWAYS,
+        )
+
+    def test_can_create_collections_anonymous(self) -> None:
+        """Test the can_create_collections predicate with an anonymous user."""
+        self.assertFalse(
+            self.scenario.workspace.can_create_collections(AnonymousUser())
+        )
+
+    def test_can_create_collections(self) -> None:
+        """Test the can_create_collections predicate."""
+        self.assertRolePredicate(
+            self.scenario.workspace,
+            "can_create_collections",
+            Workspace.Roles.OWNER,
+            workers=Allow.NEVER,
         )
 
     def test_can_create_work_requests_anonymous(self) -> None:

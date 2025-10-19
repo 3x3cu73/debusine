@@ -9,6 +9,7 @@
 
 """Debusine command line interface, collection management commands."""
 
+import abc
 import argparse
 import sys
 from collections.abc import Iterable
@@ -20,6 +21,7 @@ from rich.table import Table
 from debusine.client.commands.base import DebusineCommand
 from debusine.client.models import (
     CollectionData,
+    CollectionDataNew,
     model_to_json_serializable_dict,
 )
 
@@ -108,7 +110,7 @@ class Show(DebusineCommand, group="collection"):
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
-            collection = self.debusine.get_collection(
+            collection = self.debusine.collection_get(
                 self.args.workspace, self.args.category, self.args.name
             )
         self._print_yaml(model_to_json_serializable_dict(collection))
@@ -126,18 +128,12 @@ def retention_period(value: str) -> int | str:
         )
 
 
-class Manage(DebusineCommand, group="collection"):
-    """Configure an existing collection."""
+class CollectionInput(DebusineCommand, abc.ABC):
+    """Common code for commands that input data for collections."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument("workspace", type=str, help="workspace name")
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
-        parser.add_argument("--rename", type=str, help="rename collection")
         parser.add_argument(
             "--full-history-retention-period",
             type=retention_period,
@@ -158,16 +154,8 @@ class Manage(DebusineCommand, group="collection"):
             default=None,
         )
 
-    def run(self) -> None:
-        """Run the command."""
-        with self._api_call_or_fail():
-            collection = self.debusine.get_collection(
-                self.args.workspace, self.args.category, self.args.name
-            )
-
-        if (name := self.args.rename) is not None:
-            collection.name = name
-
+    def update_collection(self, collection: CollectionDataNew) -> None:
+        """Update a collection record with data from command line arguments."""
         if (period := self.args.full_history_retention_period) is not None:
             if period == "-":
                 collection.full_history_retention_period = None
@@ -187,8 +175,62 @@ class Manage(DebusineCommand, group="collection"):
                 print("---")  # avoid confusion between input and output
             collection.data = self._parse_yaml_data(data)
 
+
+class Create(CollectionInput, group="collection"):
+    """Create a new collection."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument("workspace", type=str, help="workspace name")
+        parser.add_argument("category", type=str, help="collection category")
+        parser.add_argument(
+            "name", type=str, default="_", help="collection name"
+        )
+
+    def run(self) -> None:
+        """Run the command."""
+        collection = CollectionDataNew(
+            category=self.args.category, name=self.args.name, data={}
+        )
+        self.update_collection(collection)
+
         with self._api_call_or_fail():
-            collection = self.debusine.update_collection(
+            collection = self.debusine.collection_create(
+                self.args.workspace, collection
+            )
+
+        self._print_yaml(model_to_json_serializable_dict(collection))
+
+
+class Manage(CollectionInput, group="collection"):
+    """Configure an existing collection."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument("workspace", type=str, help="workspace name")
+        parser.add_argument("category", type=str, help="collection category")
+        parser.add_argument(
+            "name", type=str, default="_", help="collection name"
+        )
+        parser.add_argument("--rename", type=str, help="rename collection")
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            collection = self.debusine.collection_get(
+                self.args.workspace, self.args.category, self.args.name
+            )
+        self.update_collection(collection)
+
+        if (name := self.args.rename) is not None:
+            collection.name = name
+
+        with self._api_call_or_fail():
+            collection = self.debusine.collection_update(
                 self.args.workspace, collection
             )
 

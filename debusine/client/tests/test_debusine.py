@@ -55,6 +55,7 @@ from debusine.client.models import (
     AssetResponse,
     AssetsResponse,
     CollectionData,
+    CollectionDataNew,
     CreateWorkflowRequest,
     FileRequest,
     FileResponse,
@@ -1812,7 +1813,7 @@ class DebusineTests(TestCase):
         responses.assert_call_count(url, 1)
 
     @responses.activate
-    def test_get_collection(self) -> None:
+    def test_collection_get(self) -> None:
         url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
         result = CollectionData(
             id=42,
@@ -1823,12 +1824,12 @@ class DebusineTests(TestCase):
             data={"test": True},
         )
         responses.add(responses.GET, url, json=result.dict())
-        res = self.debusine.get_collection("System", "debian:suite", "sid")
+        res = self.debusine.collection_get("System", "debian:suite", "sid")
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
 
     @responses.activate
-    def test_get_collection_timedelta(self) -> None:
+    def test_collection_get_timedelta(self) -> None:
         url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
         result = CollectionData(
             id=42,
@@ -1839,14 +1840,35 @@ class DebusineTests(TestCase):
             data={"test": True},
         )
         responses.add(responses.GET, url, json=result.dict())
-        res = self.debusine.get_collection(
+        res = self.debusine.collection_get(
             "System", result.category, result.name
         )
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
 
     @responses.activate
-    def test_update_collection(self) -> None:
+    def test_collection_create(self) -> None:
+        url = f"{self.debusine.api_url}/collection/System/"
+        data = CollectionDataNew(
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+        )
+        result = CollectionData(id=41, **data.dict())
+        responses.add(
+            responses.POST,
+            url,
+            json=result.dict(),
+            status=requests.codes.created,
+        )
+        res = self.debusine.collection_create("System", data)
+        self.assertEqual(res, result)
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_collection_update(self) -> None:
         url = f"{self.debusine.api_url}/collection/System/42/"
         result = CollectionData(
             id=42,
@@ -1857,7 +1879,7 @@ class DebusineTests(TestCase):
             data={"test": 2},
         )
         responses.add(responses.PATCH, url, json=result.dict())
-        res = self.debusine.update_collection("System", result)
+        res = self.debusine.collection_update("System", result)
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
 
