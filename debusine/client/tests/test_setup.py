@@ -981,6 +981,10 @@ class ServerConfigEditorTests(TestCase):
                     "([bold]u[/]rl)",
                 ),
                 ("token = [italic]acquired on save[/]", "([bold]t[/]oken)"),
+                (
+                    "default-workspace = [bold]developers[bold]",
+                    "([bold]w[/]orkspace)",
+                ),
             ],
         )
 
@@ -1074,6 +1078,26 @@ class ServerConfigEditorTests(TestCase):
         self.assertEqual(cfg.server.api_token, new_token)
         input_line.assert_called_with(
             "Enter (or clear) API token", initial=None
+        )
+
+    def test_edit_default_workspace(self) -> None:
+        """Edit the api url."""
+        old_default_workspace = "developers"
+        new_default_workspace = "Changed"
+        cfg = self._config()
+        self.assertEqual(cfg.server.default_workspace, old_default_workspace)
+        console = BufferConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        with mock.patch(
+            "debusine.client.dataentry.DataEntry.input_line",
+            return_value=new_default_workspace,
+        ) as input_line:
+            editor.onecmd("workspace")
+        self.assertEqual(cfg.server.default_workspace, new_default_workspace)
+        input_line.assert_called_with(
+            "Enter default workspace name",
+            initial=old_default_workspace,
+            required=True,
         )
 
     def test_set_default(self) -> None:

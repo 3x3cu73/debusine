@@ -207,6 +207,12 @@ class DebusineClientConfig:
         """Set the current server as default server."""
         self.default_server = self.server.name
 
+    def set_default_workspace(self, workspace: str) -> None:
+        """Set the default workspace of the current server."""
+        edited = self.server._replace(default_workspace=workspace)
+        self.current_server = edited
+        self.edited[edited.name] = edited
+
     def fetch_token(self, console: Console) -> bool:
         """Fetch a token and set it in the current configuration."""
         try:
@@ -304,6 +310,10 @@ class ServerConfigEditor(DataEntry):
             + "[/]",
             "([bold]t[/]oken)",
         )
+        table.add_row(
+            f"default-workspace = [bold]{server.default_workspace}[bold]",
+            "([bold]w[/]orkspace)",
+        )
 
         self.console.print(table)
 
@@ -343,6 +353,17 @@ class ServerConfigEditor(DataEntry):
                 "Enter (or clear) API token", initial=server.api_token
             )
             or None
+        )
+
+    def do_workspace(self, arg: str) -> None:  # noqa: U100
+        """Change the default workspace."""
+        server = self.config.server
+        self.config.set_default_workspace(
+            self.input_line(
+                "Enter default workspace name",
+                initial=server.default_workspace,
+                required=True,
+            )
         )
 
     def do_quit(self, arg: str) -> bool:  # noqa: U100
