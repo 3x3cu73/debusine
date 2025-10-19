@@ -147,6 +147,7 @@ class UpdateSuiteWorkflowTests(TestCase):
                 ("sign-clear-sid", "generate-suite-indexes-sid"),
                 ("sign-clear-sid", "sign-detached-sid"),
             ],
+            ordered=False,
         )
 
         # Completing each step allows the next to proceed.
