@@ -18,6 +18,7 @@ import rich
 import rich.json
 from rich.table import Table
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.commands.base import DebusineCommand
 from debusine.client.models import (
     CollectionData,
@@ -26,26 +27,44 @@ from debusine.client.models import (
 )
 
 
-class List(DebusineCommand, group="collection"):
-    """List collections in a workspace."""
+class CollectionCommand(DebusineCommand, abc.ABC):
+    """Common infrastructure collection commands."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Track if yaml is used in input, to visually split the output."""
+        super().__init__(args)
+        self.yaml_in_input: bool = False
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument("workspace", type=str, help="workspace name")
 
     @staticmethod
     def isatty() -> bool:
         """Check if output goes to a tty."""
         return sys.stdout.isatty()
 
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument("workspace", type=str, help="workspace name")
+    def markup_category(self, category: str | CollectionCategory) -> str:
+        """Markup a collection category for rich."""
+        if category != CollectionCategory.WORKFLOW_INTERNAL:
+            category_url = self.debusine.webui_url(
+                f"/{self.args.workspace}/collection/{category}/"
+            )
+            return f"[link={category_url}]{category}[/]"
+        else:
+            return category
 
     def _list_yaml(self, collections: Iterable[CollectionData]) -> None:
         """Print the list as YAML."""
+        if self.yaml_in_input:
+            print("---")  # avoid confusion between input and output
         self._print_yaml(
             [model_to_json_serializable_dict(c) for c in collections]
         )
 
-    def _list_table(self, collections: Iterable[CollectionData]) -> None:
+    def _list_rich(self, collections: Iterable[CollectionData]) -> None:
         """Print the list as a table."""
         table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
         table.add_column("ID")
@@ -59,11 +78,10 @@ class List(DebusineCommand, group="collection"):
                 f"/{self.args.workspace}/collection"
                 f"/{collection.category}/{collection.name}"
             )
-
             table.add_row(
                 f"[link={url}]{collection.id}[/]",
                 f"[link={url}]{collection.name}[/]",
-                collection.category,
+                self.markup_category(collection.category),
                 (
                     str(period)
                     if (period := collection.full_history_retention_period)
@@ -84,24 +102,68 @@ class List(DebusineCommand, group="collection"):
             )
         rich.print(table)
 
+    def list(self, collections: Iterable[CollectionData]) -> None:
+        """Output a list of collections."""
+        if self.isatty():
+            self._list_rich(collections)
+        else:
+            self._list_yaml(collections)
+
+    def _show_yaml(self, collection: CollectionData) -> None:
+        """Show a collection in machine parsable YAML."""
+        self._print_yaml(model_to_json_serializable_dict(collection))
+
+    def _show_rich(self, collection: CollectionData) -> None:
+        """Show a collection for humans."""
+        url = self.debusine.webui_url(
+            f"/{self.args.workspace}/collection"
+            f"/{collection.category}/{collection.name}/"
+        )
+        table = Table(box=rich.box.SIMPLE, show_header=False)
+        table.add_column("Name", justify="right")
+        table.add_row("ID:", f"#{collection.id}")
+        table.add_row("Name:", f"[link={url}]{collection.name}[/]")
+        table.add_row("Category:", self.markup_category(collection.category))
+        full = (
+            f"{period} days"
+            if (period := collection.full_history_retention_period) is not None
+            else "unlimited"
+        )
+        meta = (
+            f"{period} days"
+            if (period := collection.metadata_only_retention_period) is not None
+            else "unlimited"
+        )
+        table.add_row("Full history retention:", full)
+        table.add_row("Metadata only retention:", meta)
+        table.add_row("Data:", rich.json.JSON.from_data(collection.data))
+        rich.print(table)
+
+    def show(self, collection: CollectionData) -> None:
+        """Output a list of collections."""
+        if self.isatty():
+            self._show_rich(collection)
+        else:
+            self._show_yaml(collection)
+
+
+class List(CollectionCommand, DebusineCommand, group="collection"):
+    """List collections in a workspace."""
+
     def run(self) -> None:
         """Run the command."""
-        if self.isatty():
-            do_list = self._list_table
-        else:
-            do_list = self._list_yaml
         with self._api_call_or_fail():
             collections = self.debusine.collection_iter(self.args.workspace)
-            do_list(collections)
+            self.list(collections)
 
 
-class Show(DebusineCommand, group="collection"):
+class Show(CollectionCommand, DebusineCommand, group="collection"):
     """Show an existing collection."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        parser.add_argument("workspace", type=str, help="workspace name")
+        super().configure(parser)
         parser.add_argument("category", type=str, help="collection category")
         parser.add_argument(
             "name", type=str, default="_", help="collection name"
@@ -113,7 +175,7 @@ class Show(DebusineCommand, group="collection"):
             collection = self.debusine.collection_get(
                 self.args.workspace, self.args.category, self.args.name
             )
-        self._print_yaml(model_to_json_serializable_dict(collection))
+        self.show(collection)
 
 
 def retention_period(value: str) -> int | str:
@@ -128,12 +190,13 @@ def retention_period(value: str) -> int | str:
         )
 
 
-class CollectionInput(DebusineCommand, abc.ABC):
+class CollectionInput(CollectionCommand, abc.ABC):
     """Common code for commands that input data for collections."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "--full-history-retention-period",
             type=retention_period,
@@ -172,7 +235,7 @@ class CollectionInput(DebusineCommand, abc.ABC):
             data = self.args.data.read()
             self.args.data.close()
             if self.args.data == sys.stdin:
-                print("---")  # avoid confusion between input and output
+                self.yaml_in_input = True
             collection.data = self._parse_yaml_data(data)
 
 
@@ -183,7 +246,6 @@ class Create(CollectionInput, group="collection"):
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("workspace", type=str, help="workspace name")
         parser.add_argument("category", type=str, help="collection category")
         parser.add_argument(
             "name", type=str, default="_", help="collection name"
@@ -201,7 +263,7 @@ class Create(CollectionInput, group="collection"):
                 self.args.workspace, collection
             )
 
-        self._print_yaml(model_to_json_serializable_dict(collection))
+        self.show(collection)
 
 
 class Manage(CollectionInput, group="collection"):
@@ -211,7 +273,6 @@ class Manage(CollectionInput, group="collection"):
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("workspace", type=str, help="workspace name")
         parser.add_argument("category", type=str, help="collection category")
         parser.add_argument(
             "name", type=str, default="_", help="collection name"
@@ -234,4 +295,4 @@ class Manage(CollectionInput, group="collection"):
                 self.args.workspace, collection
             )
 
-        self._print_yaml(model_to_json_serializable_dict(collection))
+        self.show(collection)
