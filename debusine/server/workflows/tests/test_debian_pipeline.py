@@ -1936,4 +1936,5 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertQuerySetEqual(
             package_publish.dependencies.all(),
             {*sbuild.children.all(), confirm},
+            ordered=False,
         )
