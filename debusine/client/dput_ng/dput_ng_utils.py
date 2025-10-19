@@ -9,18 +9,17 @@
 
 """Utilities for debusine's dput-ng integration."""
 
-from collections.abc import MutableMapping
 from typing import Any
 
 from dput.core import logger
 
-from debusine.client.config import ConfigHandler
+from debusine.client.config import ConfigHandler, ServerInfo
 from debusine.client.debusine import Debusine
 
 
 def get_debusine_client_config(
     fqdn: str, scope_name: str | None = None
-) -> MutableMapping[str, str]:
+) -> ServerInfo:
     """
     Get debusine client configuration for a given FQDN.
 
@@ -37,8 +36,8 @@ def make_debusine_client(profile: dict[str, Any]) -> Debusine:
 
     config = get_debusine_client_config(fqdn, scope_name=scope)
     return Debusine(
-        base_api_url=config["api-url"],
-        api_token=config["token"],
+        base_api_url=config.api_url,
+        api_token=config.api_token,
         scope=scope,
         logger=logger,
     )
