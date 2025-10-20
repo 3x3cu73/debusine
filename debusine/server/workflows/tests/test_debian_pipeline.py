@@ -31,6 +31,7 @@ from debusine.server.workflows.base import (
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     QAFailOn,
+    QAFailurePolicy,
 )
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
@@ -857,6 +858,73 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             ],
         )
 
+    def test_populate_make_signed_source_qa_failure_policy_fail(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(make_signed_source.dependencies.all(), [qa])
+
+    def test_populate_make_signed_source_qa_failure_policy_confirm(
+        self,
+    ) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "enable_confirmation": True,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(
+            make_signed_source.dependencies.all(), [confirm]
+        )
+
     def test_populate_make_signed_source_confirmation(self) -> None:
         """If confirming, make_signed_source depends on the confirm task."""
         workflow = self.orchestrate(
@@ -875,9 +943,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             task_type=TaskTypes.WAIT, task_name="confirm"
         )
         self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
             confirm.workflow_data_json,
             {"display_name": "Confirm", "step": "confirm", "needs_input": True},
         )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
 
         make_signed_source = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
@@ -1428,6 +1504,62 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             * 2,
         )
 
+    def test_populate_package_upload_qa_failure_policy_fail(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "enable_upload": True,
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [qa])
+
+    def test_populate_package_upload_qa_failure_policy_confirm(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "enable_upload": True,
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [confirm])
+
     def test_populate_package_upload_confirmation(self) -> None:
         """If confirming, package_upload depends on the confirm task."""
         workflow = self.orchestrate(
@@ -1443,9 +1575,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             task_type=TaskTypes.WAIT, task_name="confirm"
         )
         self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
             confirm.workflow_data_json,
             {"display_name": "Confirm", "step": "confirm", "needs_input": True},
         )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
 
         package_upload = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="package_upload"
@@ -1905,6 +2045,82 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             [True, True],
         )
 
+    def test_populate_package_publish_qa_failure_policy_fail(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), qa},
+            ordered=False,
+        )
+
+    def test_populate_package_publish_qa_failure_policy_confirm(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), confirm},
+            ordered=False,
+        )
+
     def test_populate_package_publish_confirmation(self) -> None:
         """If confirming, package_publish depends on the confirm task."""
         self.playground.create_collection(
@@ -1923,9 +2139,17 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             task_type=TaskTypes.WAIT, task_name="confirm"
         )
         self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
             confirm.workflow_data_json,
             {"display_name": "Confirm", "step": "confirm", "needs_input": True},
         )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
 
         sbuild = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"

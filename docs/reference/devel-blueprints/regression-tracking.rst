@@ -183,9 +183,6 @@ The workflow is expanded with new parameters:
   ``enable_regression_tracking`` is True): the
   :collection:`debian:qa-results` collection that contains the reference
   results of QA tasks to use to detect regressions.
-* ``qa_failure_policy`` (string, default value ``ignore``). The policy to apply
-  when the ``qa`` workflow failed. Allowed values are ``ignore``,
-  ``fail``, ``confirm``.
 
 The parameter ``reverse_dependencies_autopkgtest_suite`` is renamed
 into ``qa_suite`` and becomes required if either
@@ -216,25 +213,6 @@ When ``enable_regression_tracking`` is set
     corresponding artifacts in the :collection:`debian:suite` collection
     listed by ``qa_suite``
   * ``fail_on`` set to ``never``
-
-Handling of ``qa_failure_policy``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The current behaviour is ``ignore``. The workflow is scheduled but nothing
-depends on it.
-
-With the ``fail`` policy, the remaining workflows (or at least the next
-workflow in the dependency chain) gain dependencies on the ``qa`` workflow
-so that they are not executed before completion of the ``qa`` workflow
-and are effectively aborted if anything fails.
-
-With the ``confirm`` policy, the ``qa`` workflow is scheduled with
-``workflow_data.allow_failure: true`` and a new :task:`Confirm WAIT task
-<Confirm>` is scheduled in between the ``qa`` workflow and the remaining
-parts of the workflow. That confirm task has the following task data:
-
-* ``auto_confirm_if_no_failure: true``
-* ``confirm_label: "Continue the workflow despite QA failures"``
 
 Changes to the ``qa`` workflow
 ------------------------------

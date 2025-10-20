@@ -493,6 +493,14 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
         return values
 
 
+class QAFailurePolicy(StrEnum):
+    """Policy to apply if the QA workflow fails."""
+
+    IGNORE = "ignore"
+    FAIL = "fail"
+    CONFIRM = "confirm"
+
+
 class DebianPipelineWorkflowData(BaseWorkflowData):
     """`debian_pipeline` workflow data."""
 
@@ -513,6 +521,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     sbuild_environment_variant: str | None = None
 
     qa_suite: LookupSingle | None = None
+    qa_failure_policy: QAFailurePolicy = QAFailurePolicy.IGNORE
 
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO

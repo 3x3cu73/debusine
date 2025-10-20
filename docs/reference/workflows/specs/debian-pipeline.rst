@@ -50,6 +50,9 @@ This builds on the existing :workflow:`sbuild` workflow.
     reverse-dependencies or debdiff original packages. Once we have a good way
     to look up the primary suite for a vendor and codename, this could default
     to doing so
+  * ``qa_failure_policy`` (string, defaults to ``ignore``): the policy to
+    apply if the ``qa`` workflow fails.  Allowed values are ``ignore``,
+    ``fail``, ``confirm``.
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
@@ -233,9 +236,24 @@ based on its own task data:
   * ``target_suite``: ``{publish_target}``
   * ``replace``: ``{publish_replace}``
 
-The :workflow:`make_signed_source` sub-workflow depends on the
-:task:`Confirm` task above, as do the :workflow:`package_upload` and
-:workflow:`package_publish` sub-workflows.
+The dependencies between these sub-workflows differ based on the value of
+``qa_failure_policy``:
+
+* ``ignore`` (default): The :workflow:`qa` sub-workflow is scheduled but
+  nothing depends on it.  If ``enable_confirmation`` is set, then the
+  :workflow:`make_signed_source`, :workflow:`package_upload`, and
+  :workflow:`package_publish` sub-workflows depend on the :task:`Confirm`
+  task.
+* ``fail``: The :workflow:`make_signed_source`, :workflow:`package_upload`,
+  and :workflow:`package_publish` sub-workflows depend on the :workflow:`qa`
+  sub-workflow, so they are not executed before it finishes and are aborted
+  if anything fails.
+* ``confirm``: The :workflow:`qa` sub-workflow is scheduled with
+  ``allow_failure: true`` in its workflow data, and a :task:`Confirm` task
+  is scheduled between it and the remaining parts of the workflow.  If the
+  :workflow:`qa` sub-workflow succeeds, then that task is confirmed
+  automatically; otherwise, it waits for the user to decide whether to
+  continue the workflow despite the QA failures.
 
 .. todo::
 
