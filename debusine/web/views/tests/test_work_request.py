@@ -850,6 +850,28 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             [tag.get("value") for tag in submit_buttons],
         )
 
+    def test_output_tab_not_displayed_workflows(self) -> None:
+        nav_output_tab_xpath = "//button[@id='nav-output-tab']"
+        nav_output_xpath = "//div[@id='nav-output']"
+
+        # For work request: it's displayed
+        work_request = self.playground.create_worker_task(task_name="noop")
+
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertHasElement(tree, nav_output_tab_xpath)
+        self.assertHasElement(tree, nav_output_xpath)
+
+        # For workflows: not displayed
+        workflow = self.playground.create_workflow()
+
+        response = self.client.get(workflow.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertFalse(tree.xpath(nav_output_tab_xpath))
+        self.assertFalse(tree.xpath(nav_output_xpath))
+
     def test_external_debsign_requires_signature(self) -> None:
         """A running `ExternalDebsign` work request shows a prompt."""
         user = self.playground.get_default_user()
