@@ -366,6 +366,43 @@ class DebianPipelineWorkflowDataTests(TestCase):
                 codename="sid",
             )
 
+    def test_regression_tracking_consistency(self) -> None:
+        """Test regression-tracking validation."""
+        DebianPipelineWorkflowData(
+            source_artifact=1, vendor="debian", codename="sid"
+        )
+        DebianPipelineWorkflowData(
+            source_artifact=1,
+            vendor="debian",
+            codename="sid",
+            qa_suite="sid@debian:suite",
+            regression_tracking_qa_results="sid@debian:qa-results",
+            enable_regression_tracking=True,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"qa_suite" is required if "enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                enable_regression_tracking=True,
+            )
+        with self.assertRaisesRegex(
+            ValueError,
+            '"regression_tracking_qa_results" is required if '
+            '"enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                qa_suite="sid@debian:suite",
+                enable_regression_tracking=True,
+            )
+
 
 class PackagePublishWorkflowDataTests(TestCase):
     """Tests for :py:class:`PackagePublishWorkflowData`."""

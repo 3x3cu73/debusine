@@ -519,6 +519,8 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     sbuild_environment_variant: str | None = None
 
     qa_suite: LookupSingle | None = None
+    regression_tracking_qa_results: LookupSingle | None = None
+    enable_regression_tracking: bool = False
     qa_failure_policy: QAFailurePolicy = QAFailurePolicy.IGNORE
 
     enable_autopkgtest: bool = True
@@ -590,6 +592,25 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
             raise ValueError(
                 '"qa_suite" is required if "enable_debdiff" is set'
             )
+        return values
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_regression_tracking_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of regression-tracking options."""
+        if values.get("enable_regression_tracking"):
+            if values.get("qa_suite") is None:
+                raise ValueError(
+                    '"qa_suite" is required if '
+                    '"enable_regression_tracking" is set'
+                )
+            if values.get("regression_tracking_qa_results") is None:
+                raise ValueError(
+                    '"regression_tracking_qa_results" is required if '
+                    '"enable_regression_tracking" is set'
+                )
         return values
 
 

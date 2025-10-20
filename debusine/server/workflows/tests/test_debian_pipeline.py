@@ -397,6 +397,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
@@ -404,8 +405,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": f"{self.source_artifact.id}@artifacts",
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -450,6 +455,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
@@ -457,8 +463,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -504,6 +514,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": True,
                 "enable_lintian": False,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
@@ -511,8 +522,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -558,6 +573,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": True,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
@@ -565,8 +581,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -620,6 +640,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": True,
                 "enable_blhc": False,
@@ -627,8 +648,12 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": str(trixie),
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -685,6 +710,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": True,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
@@ -693,10 +719,117 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,
                 "piuparts_environment": "debian/match:codename=trixie",
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
+        )
+
+    def test_populate_qa_enable_regression_tracking(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        self.playground.create_collection(
+            name="trixie", category=CollectionCategory.SUITE
+        )
+        self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": source_artifact.id,
+                "qa_suite": f"trixie@{CollectionCategory.SUITE}",
+                "regression_tracking_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "enable_regression_tracking": True,
+                "enable_autopkgtest": True,
+            }
+        )
+
+        normal_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=False,
+        )
+        self.assertDictContainsAll(
+            normal_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "enable_regression_tracking": True,
+                "fail_on": QAFailOn.REGRESSION,
+                "prefix": "",
+                "reference_prefix": "reference-qa-result|",
+                "reference_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "source_artifact": source_artifact.id,
+                "update_qa_results": False,
+            },
+        )
+        self.assertEqual(
+            normal_qa.workflow_data_json, {"display_name": "QA", "step": "qa"}
+        )
+
+        extra_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=True,
+        )
+        self.assertDictContainsAll(
+            extra_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "category": ArtifactCategory.BINARY_PACKAGE,
+                        "collection": f"trixie@{CollectionCategory.SUITE}",
+                        "data_matchers": [
+                            [
+                                "srcpkg_name",
+                                {
+                                    "kind": CollectionItemMatcherKind.EXACT,
+                                    "value": "hello",
+                                },
+                            ],
+                            [
+                                "srcpkg_version",
+                                {
+                                    "kind": CollectionItemMatcherKind.EXACT,
+                                    "value": "1.0-1",
+                                },
+                            ],
+                        ],
+                    }
+                ],
+                "enable_regression_tracking": False,
+                "fail_on": QAFailOn.NEVER,
+                "prefix": "reference-qa-result|",
+                "reference_prefix": "",
+                "reference_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "source_artifact": source_artifact.id,
+                "update_qa_results": True,
+            },
+        )
+        self.assertEqual(
+            extra_qa.workflow_data_json,
+            {"display_name": "QA (reference)", "step": "qa-reference"},
         )
 
     def test_populate_architectures_allow_deny(self) -> None:

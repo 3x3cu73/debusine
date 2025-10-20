@@ -448,6 +448,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         *,
         task_name: str,
         task_data: BaseTaskData | None = None,
+        task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
     ) -> WorkRequest:
@@ -456,6 +457,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
+        :param task_data_filter: if given, use these conditions to test
+          whether an existing work request has matching task data.
         :param workflow_data: the workflow data for the child work request.
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
@@ -464,6 +467,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         try:
             return self.work_request.children.get(
+                task_data_filter or Q(),
                 task_name=task_name,
                 workflow_data_json=workflow_data.dict(exclude_unset=True),
                 task_type=TaskTypes.WORKFLOW,

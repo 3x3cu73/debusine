@@ -172,48 +172,6 @@ is up to human reviewers to decide of that.
 Implementation plan
 ===================
 
-Changes to the ``debian_pipeline`` workflow
--------------------------------------------
-
-The workflow is expanded with new parameters:
-
-* ``enable_regression_tracking`` (boolean, defaults to False): configure the QA
-  workflow to detect and display regressions in QA results.
-* ``regression_tracking_qa_results`` (:ref:`lookup-single`, required if
-  ``enable_regression_tracking`` is True): the
-  :collection:`debian:qa-results` collection that contains the reference
-  results of QA tasks to use to detect regressions.
-
-The parameter ``reverse_dependencies_autopkgtest_suite`` is renamed
-into ``qa_suite`` and becomes required if either
-``enable_regression_tracking`` or
-``enable_reverse_dependencies_autopkgtest`` is True. It refers to
-a :collection:`debian:suite` collection which can be used to schedule
-reverse dependencies autopkgtest and/or generate the reference QA results
-that are needed to detect regressions.
-
-When ``enable_regression_tracking`` is set
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-* the normal ``qa`` workflow is run with:
-
-  * ``enable_regression_tracking`` set to True
-  * ``reference_qa_results`` set with the value of
-    ``regression_tracking_qa_results``
-  * ``reference_prefix`` set to ``reference-qa-result|``
-
-* an extra ``qa`` workflow is run with:
-
-  * ``enable_regression_tracking`` set to False
-  * ``reference_qa_results`` set with the value of
-    ``regression_tracking_qa_results``
-  * ``update_qa_results`` set to True
-  * ``prefix`` set to ``reference-qa-result|``
-  * ``source_artifact`` and ``binary_artifacts`` pointing to the
-    corresponding artifacts in the :collection:`debian:suite` collection
-    listed by ``qa_suite``
-  * ``fail_on`` set to ``never``
-
 Changes to the ``qa`` workflow
 ------------------------------
 
