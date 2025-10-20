@@ -34,14 +34,16 @@
                     role="tab"
                     aria-controls="nav-work_request"
                     aria-selected="false">Work request</button>
-            <button class="nav-link"
-                    id="nav-output-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#nav-output"
-                    type="button"
-                    role="tab"
-                    aria-controls="nav-work_request"
-                    aria-selected="false">Output</button>
+            {% if not work_request.is_workflow %}
+                <button class="nav-link"
+                        id="nav-output-tab"
+                        data-bs-toggle="tab"
+                        data-bs-target="#nav-output"
+                        type="button"
+                        role="tab"
+                        aria-controls="nav-work_request"
+                        aria-selected="false">Output</button>
+            {% endif %}
             <button class="nav-link"
                     id="nav-dependencies-tab"
                     data-bs-toggle="tab"
@@ -224,24 +226,26 @@
                 </ul>
             {% endif %}
         </div>
-        <div class="tab-pane"
-             id="nav-output"
-             role="tabpanel"
-             aria-labelledby="nav-output-tab"
-             tabindex="0">
-            <h2>Output artifacts</h2>
-            {% if not built_artifacts_table %}
-                <p id="no-output-artifacts">No artifacts produced.</p>
-            {% else %}
-                {% widget built_artifacts_table %}
-            {% endif %}
-            <h2>Output data</h2>
-            {% if work_request_output_data %}
-                {% include "web/_dict_to_ul.html" with dict=work_request_output_data only %}
-            {% else %}
-                <p id="output-no-output-data">No output data.</p>
-            {% endif %}
-        </div>
+        {% if not work_request.is_workflow %}
+            <div class="tab-pane"
+                 id="nav-output"
+                 role="tabpanel"
+                 aria-labelledby="nav-output-tab"
+                 tabindex="0">
+                <h2>Output artifacts</h2>
+                {% if not built_artifacts_table %}
+                    <p id="no-output-artifacts">No artifacts produced.</p>
+                {% else %}
+                    {% widget built_artifacts_table %}
+                {% endif %}
+                <h2>Output data</h2>
+                {% if work_request_output_data %}
+                    {% include "web/_dict_to_ul.html" with dict=work_request_output_data only %}
+                {% else %}
+                    <p id="output-no-output-data">No output data.</p>
+                {% endif %}
+            </div>
+        {% endif %}
         <div class="tab-pane"
              id="nav-dependencies"
              role="tabpanel"
