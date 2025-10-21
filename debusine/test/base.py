@@ -20,7 +20,7 @@ import tempfile
 import textwrap
 import unittest
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from configparser import ConfigParser
 from datetime import datetime, timezone
 from pathlib import Path
@@ -126,8 +126,8 @@ class TestCase(unittest.TestCase):
 
     def assertDictContainsAll(
         self,
-        dictionary: dict[Any, Any],
-        subset: dict[Any, Any],
+        dictionary: Mapping[Any, Any],
+        subset: Mapping[Any, Any],
         msg: Any = None,
     ) -> None:
         """
@@ -139,13 +139,13 @@ class TestCase(unittest.TestCase):
         and this implementation differs.
         """
         self.assertIsInstance(
-            dictionary, dict, 'First argument is not a dictionary'
+            dictionary, Mapping, 'First argument is not a mapping'
         )
         self.assertIsInstance(
-            subset, dict, 'Second argument is not a dictionary'
+            subset, Mapping, 'Second argument is not a mapping'
         )
 
-        if dictionary != dictionary | subset:
+        if dictionary != dict(dictionary) | dict(subset):
             msg = self._formatMessage(
                 msg,
                 '%s does not contain the subset %s'
