@@ -9,6 +9,7 @@
 
 """Tests for the debusine Cli Asset commands."""
 
+import base64
 import math
 from typing import Any
 from unittest import mock
@@ -48,10 +49,10 @@ class CliCreateAssetTests(BaseCliTests):
         data = SigningKeyData(
             purpose=KeyPurpose.OPENPGP_UPLOAD,
             fingerprint="ABC123",
-            public_key=(
-                "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
-                "-----END PGP PUBLIC KEY BLOCK-----\n"
-            ),
+            public_key=base64.b64encode(
+                b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
+                b"-----END PGP PUBLIC KEY BLOCK-----\n"
+            ).decode(),
             description="A Description",
         )
 
@@ -166,10 +167,10 @@ class CliListAssetTests(BaseCliTests):
             data=SigningKeyData(
                 purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint="ABC123",
-                public_key=(
-                    "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
-                    "-----END PGP PUBLIC KEY BLOCK-----\n"
-                ),
+                public_key=base64.b64encode(
+                    b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
+                    b"-----END PGP PUBLIC KEY BLOCK-----\n"
+                ).decode(),
                 description="A Description",
             ),
             work_request=12,

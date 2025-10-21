@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the management command: asset."""
+
+import base64
 import io
 
 import yaml
@@ -148,7 +150,7 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
         data = {
             "purpose": KeyPurpose.OPENPGP_UPLOAD,
             "fingerprint": "0123",
-            "public_key": "a public key",
+            "public_key": base64.b64encode(b"a public key").decode(),
             "description": "a description",
         }
 
@@ -223,7 +225,9 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
                         {
                             "purpose": KeyPurpose.OPENPGP_UPLOAD,
                             "fingerprint": "0123",
-                            "public_key": "a public key",
+                            "public_key": base64.b64encode(
+                                b"a public key"
+                            ).decode(),
                             "description": "a description",
                         }
                     )

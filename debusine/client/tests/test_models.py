@@ -9,6 +9,7 @@
 
 """Test for the main entry point of debusine."""
 
+import base64
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, NotRequired, TypedDict
@@ -345,7 +346,7 @@ class AssetResponseTest(TestCase):
             "data": {
                 "purpose": "openpgp",
                 "fingerprint": "ABC123",
-                "public_key": "PUBLIC KEY",
+                "public_key": base64.b64encode(b"PUBLIC KEY").decode(),
                 "description": "Description",
             },
             "work_request": 5,
@@ -379,7 +380,7 @@ class AssetsResponsesTest(TestCase):
                     data=SigningKeyData(
                         purpose=KeyPurpose.OPENPGP_UPLOAD,
                         fingerprint="ABC123",
-                        public_key="PUBLIC KEY",
+                        public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                         description="Description",
                     ),
                 ).dict()

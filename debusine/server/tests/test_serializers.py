@@ -9,6 +9,7 @@
 
 """Tests for serializers."""
 
+import base64
 import datetime as dt
 from typing import Any, ClassVar
 
@@ -715,7 +716,7 @@ class AssetSerializerTests(TestCase):
                 "data": SigningKeyData(
                     description="A Test Key",
                     fingerprint="ABC123",
-                    public_key="PUBLIC KEY",
+                    public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                     purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
                 "work_request": work_request.id,
@@ -737,7 +738,7 @@ class AssetSerializerTests(TestCase):
                 "data": SigningKeyData(
                     description="A Test Key",
                     fingerprint="ABC123",
-                    public_key="PUBLIC KEY",
+                    public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                     purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
             },
