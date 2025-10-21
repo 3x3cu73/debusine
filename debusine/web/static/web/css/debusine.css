@@ -21,6 +21,10 @@ footer a {
 footer a:visited {
 }
 
+.line-numbers {
+    background-color: #e0e0e0;
+    color: #000;
+}
 pre.file_contents_lineno a {
     text-decoration: none;
     color: inherit;
