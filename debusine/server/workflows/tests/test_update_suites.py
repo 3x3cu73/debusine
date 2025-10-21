@@ -19,7 +19,7 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.assets import KeyPurpose
-from debusine.assets.models import AssetCategory, SigningKeyData
+from debusine.assets.models import SigningKeyData
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -281,14 +281,11 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         generate_key = workflow.children.get(
             task_type=TaskTypes.SIGNING, task_name="generatekey"
         )
-        signing_key = self.playground.create_asset(
-            AssetCategory.SIGNING_KEY,
-            data=SigningKeyData(
-                purpose=KeyPurpose.OPENPGP_REPOSITORY,
-                fingerprint="ABC123",
-                public_key="Fake public key",
-                description=f"Generate signing key for {workspace}",
-            ),
+        signing_key = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint="ABC123",
+            public_key="Fake public key",
+            description=f"Generate signing key for {workspace}",
             workspace=workspace,
             created_by_work_request=generate_key,
         )

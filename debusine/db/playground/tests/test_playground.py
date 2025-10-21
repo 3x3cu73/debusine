@@ -9,6 +9,8 @@
 
 """Tests for the database playground."""
 
+import base64
+
 import django.test
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -545,9 +547,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP_UPLOAD)
         self.assertGreater(len(data_model.fingerprint), 8)
         self.assertTrue(
-            data_model.public_key.startswith(
-                "-----BEGIN PGP PUBLIC KEY BLOCK-----"
-            )
+            base64.b64decode(data_model.public_key)
+            .decode()
+            .startswith("-----BEGIN PGP PUBLIC KEY BLOCK-----")
         )
         self.assertEqual(data_model.description, "Test Key")
 
@@ -571,7 +573,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         assert isinstance(data_model, SigningKeyData)
         self.assertEqual(data_model.purpose, KeyPurpose.UEFI)
         self.assertEqual(data_model.fingerprint, "ABCDEF")
-        self.assertEqual(data_model.public_key, "PUBLIC KEY")
+        self.assertEqual(
+            base64.b64decode(data_model.public_key).decode(), "PUBLIC KEY"
+        )
         self.assertEqual(data_model.description, "Custom Asset")
 
     def test_create_cloud_provider_account_asset_defaults(self) -> None:

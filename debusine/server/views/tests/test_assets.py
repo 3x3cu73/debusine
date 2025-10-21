@@ -9,6 +9,7 @@
 
 """Tests for the asset views."""
 
+import base64
 from typing import Any
 
 from django.urls import reverse
@@ -119,7 +120,7 @@ class AssetViewTests(TestCase):
             "data": SigningKeyData(
                 purpose=purpose,
                 fingerprint=fingerprint,
-                public_key=public_key,
+                public_key=base64.b64encode(public_key.encode()).decode(),
                 description=description,
             ).dict(),
         }
@@ -146,7 +147,9 @@ class AssetViewTests(TestCase):
         data = asset.data_model
         assert isinstance(data, SigningKeyData)
         self.assertEqual(data.fingerprint, "ABC123")
-        self.assertEqual(data.public_key, "PUBLIC KEY")
+        self.assertEqual(
+            base64.b64decode(data.public_key).decode(), "PUBLIC KEY"
+        )
         self.assertEqual(asset.workspace, workspace)
         self.assertEqual(asset.created_by, user)
         self.assertIsNone(asset.created_by_work_request)

@@ -9,6 +9,7 @@
 
 """Unit tests for the Debusine class."""
 
+import base64
 import contextlib
 import datetime
 import hashlib
@@ -1380,7 +1381,7 @@ class DebusineTests(TestCase):
         asset_data = SigningKeyData(
             purpose=KeyPurpose.OPENPGP_UPLOAD,
             fingerprint="ABC123",
-            public_key="PUBLIC KEY",
+            public_key=base64.b64encode(b"PUBLIC KEY").decode(),
             description="Description",
         )
         asset_request = {
@@ -1438,7 +1439,7 @@ class DebusineTests(TestCase):
         asset_data = SigningKeyData(
             purpose=KeyPurpose.OPENPGP_UPLOAD,
             fingerprint="ABC123",
-            public_key="PUBLIC KEY",
+            public_key=base64.b64encode(b"PUBLIC KEY").decode(),
             description="Description",
         )
         assets_response = AssetsResponse.parse_obj(

@@ -9,6 +9,8 @@
 
 """Tests for the Asset artifacts."""
 
+import base64
+
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError
@@ -230,7 +232,7 @@ class AssetTests(TestCase):
             data=SigningKeyData(
                 purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint="ABC123",
-                public_key="PUBLIC KEY",
+                public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                 description="A Description",
             ).dict(),
             created_by=self.playground.get_default_user(),

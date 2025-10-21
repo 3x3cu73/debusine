@@ -9,6 +9,7 @@
 
 """Infrastructure to create test scenarios in the database."""
 
+import base64
 import contextlib
 import datetime as dt
 import tempfile
@@ -1565,7 +1566,7 @@ class Playground(ArtifactPlayground):
             data=SigningKeyData(
                 purpose=purpose,
                 fingerprint=fingerprint,
-                public_key=public_key,
+                public_key=base64.b64encode(public_key.encode()).decode(),
                 description=description,
             ),
             workspace=workspace,
