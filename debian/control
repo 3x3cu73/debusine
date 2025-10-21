@@ -55,6 +55,7 @@ Build-Depends:
  python3-nacl <!nocheck>,
  python3-packaging <!nocheck>,
  python3-paramiko <!nocheck>,
+ python3-pgpy <!nocheck>,
  python3-prometheus-client <!nocheck> <!nodoc>,
  python3-psutil <!nocheck> <!nodoc>,
  python3-psycopg2 <!nodoc>,

@@ -12,22 +12,29 @@
 import hashlib
 from abc import ABC
 from datetime import datetime, timedelta
+from operator import attrgetter
 from pathlib import PurePath
 from typing import ClassVar, overload
 
+from debian.copyright import parse_multiline
+from debian.deb822 import Deb822
 from django.conf import settings
+from django.test import override_settings
 from django.utils import timezone
 from django.utils.cache import has_vary_header
+from pgpy import PGPKey, PGPKeyring
+from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import KeyPurpose
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase, TestResponseType
 
 
-class ArchiveFileViewTests(TestCase, ABC):
-    """Helper methods for testing archive file views."""
+class ArchiveViewTests(TestCase, ABC):
+    """Helper methods for testing archive views."""
 
     playground_memory_file_store = False
     scenario = scenarios.DefaultContext()
@@ -54,8 +61,99 @@ class ArchiveFileViewTests(TestCase, ABC):
             )
             for name in ("bookworm", "trixie")
         }
-        for suite_name, suite in cls.suites.items():
-            cls.archive.manager.add_collection(suite, user=cls.scenario.user)
+
+    @overload
+    def format_snapshot(self, snapshot: None) -> None: ...
+
+    @overload
+    def format_snapshot(self, snapshot: datetime) -> str: ...
+
+    def format_snapshot(self, snapshot: datetime | None) -> str | None:
+        """Format a snapshot timestamp as a URL segment."""
+        return None if snapshot is None else snapshot.strftime("%Y%m%dT%H%M%SZ")
+
+    def archive_file_get(
+        self,
+        *,
+        workspace_name: str | None = None,
+        snapshot: datetime | None = None,
+        path: str,
+    ) -> TestResponseType:
+        """Get a file from an archive."""
+        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
+            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
+        else:
+            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        scope_name = self.scenario.scope.name
+        if workspace_name is None:
+            workspace_name = self.scenario.workspace.name
+        url = f"/{scope_name}/{workspace_name}"
+        if snapshot is not None:
+            url += "/" + self.format_snapshot(snapshot)
+        url += f"/{path}"
+        return self.client.get(url, HTTP_HOST=fqdn)
+
+    def assert_has_caching_headers(
+        self, response: TestResponseType, *, mutable: bool
+    ) -> None:
+        self.assertEqual(
+            response.headers["Cache-Control"],
+            "max-age=1800, proxy-revalidate" if mutable else "max-age=31536000",
+        )
+        # https://github.com/typeddjango/django-stubs/pull/2704
+        self.assertTrue(
+            has_vary_header(response, "Authorization")  # type: ignore[arg-type]
+        )
+
+    def test_workspace_not_found(self) -> None:
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    workspace_name="nonexistent",
+                    snapshot=snapshot,
+                    path=self.example_path,
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Workspace not found",
+                    detail_pattern=(
+                        "Workspace nonexistent not found in scope debusine"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response,
+                    mutable=self.expect_mutable_no_archive and snapshot is None,
+                )
+
+    def test_archive_not_found(self) -> None:
+        self.archive.child_items.all().delete()
+        self.archive.delete()
+
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path=self.example_path
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Archive not found",
+                    detail_pattern=(
+                        f"No {CollectionCategory.ARCHIVE} collection found in "
+                        f"{self.scenario.workspace}"
+                    ),
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response,
+                    mutable=self.expect_mutable_no_archive and snapshot is None,
+                )
+
+
+class ArchiveFileViewTests(ArchiveViewTests, ABC):
+    """Helper methods for testing archive file views."""
 
     def create_source_package(
         self, name: str, version: str, paths: list[str] | dict[str, bytes]
@@ -113,47 +211,6 @@ class ArchiveFileViewTests(TestCase, ABC):
         )
         return artifact
 
-    @overload
-    def format_snapshot(self, snapshot: None) -> None: ...
-
-    @overload
-    def format_snapshot(self, snapshot: datetime) -> str: ...
-
-    def format_snapshot(self, snapshot: datetime | None) -> str | None:
-        """Format a snapshot timestamp as a URL segment."""
-        return None if snapshot is None else snapshot.strftime("%Y%m%dT%H%M%SZ")
-
-    def archive_file_get(
-        self,
-        *,
-        workspace_name: str | None = None,
-        snapshot: datetime | None = None,
-        path: str,
-    ) -> TestResponseType:
-        """Get a file from an archive."""
-        scope_name = self.scenario.scope.name
-        if workspace_name is None:
-            workspace_name = self.scenario.workspace.name
-        url = f"/{scope_name}/{workspace_name}"
-        if snapshot is not None:
-            url += "/" + self.format_snapshot(snapshot)
-        url += f"/{path}"
-        return self.client.get(
-            url, HTTP_HOST=settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
-        )
-
-    def assert_has_caching_headers(
-        self, response: TestResponseType, *, mutable: bool
-    ) -> None:
-        self.assertEqual(
-            response.headers["Cache-Control"],
-            "max-age=1800, proxy-revalidate" if mutable else "max-age=31536000",
-        )
-        # https://github.com/typeddjango/django-stubs/pull/2704
-        self.assertTrue(
-            has_vary_header(response, "Authorization")  # type: ignore[arg-type]
-        )
-
     def assert_response_ok(
         self, response: TestResponseType, *, contents: bytes, mutable: bool
     ) -> None:
@@ -162,52 +219,6 @@ class ArchiveFileViewTests(TestCase, ABC):
             b"".join(getattr(response, "streaming_content")), contents
         )
         self.assert_has_caching_headers(response, mutable=mutable)
-
-    def test_workspace_not_found(self) -> None:
-        for snapshot in (None, timezone.now()):
-            with self.subTest(snapshot=self.format_snapshot(snapshot)):
-                response = self.archive_file_get(
-                    workspace_name="nonexistent",
-                    snapshot=snapshot,
-                    path=self.example_path,
-                )
-
-                self.assertResponseProblem(
-                    response,
-                    "Workspace not found",
-                    detail_pattern=(
-                        "Workspace nonexistent not found in scope debusine"
-                    ),
-                    status_code=status.HTTP_404_NOT_FOUND,
-                )
-                self.assert_has_caching_headers(
-                    response,
-                    mutable=self.expect_mutable_no_archive and snapshot is None,
-                )
-
-    def test_archive_not_found(self) -> None:
-        self.archive.child_items.all().delete()
-        self.archive.delete()
-
-        for snapshot in (None, timezone.now()):
-            with self.subTest(snapshot=self.format_snapshot(snapshot)):
-                response = self.archive_file_get(
-                    snapshot=snapshot, path=self.example_path
-                )
-
-                self.assertResponseProblem(
-                    response,
-                    "Archive not found",
-                    detail_pattern=(
-                        f"No {CollectionCategory.ARCHIVE} collection found in "
-                        f"{self.scenario.workspace}"
-                    ),
-                    status_code=status.HTTP_404_NOT_FOUND,
-                )
-                self.assert_has_caching_headers(
-                    response,
-                    mutable=self.expect_mutable_no_archive and snapshot is None,
-                )
 
     def test_file_not_found(self) -> None:
         for snapshot in (None, timezone.now()):
@@ -224,6 +235,422 @@ class ArchiveFileViewTests(TestCase, ABC):
                 self.assert_has_caching_headers(
                     response, mutable=self.expect_mutable and snapshot is None
                 )
+
+
+class ArchiveRootViewTests(ArchiveViewTests):
+    """Test retrieving the root of an archive."""
+
+    example_path = ""
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_current(self) -> None:
+        self.playground.create_collection(
+            "not-exported",
+            CollectionCategory.SUITE,
+            workspace=self.scenario.workspace,
+            data={"exported": False},
+        )
+
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite in zip(
+            archive_suites.ul.li,
+            sorted(self.suites.values(), key=attrgetter("name")),
+        ):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext())),
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                },
+            )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_current_signing_keys(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        sorted_suites = sorted(self.suites.values(), key=attrgetter("name"))
+        for suite, key in zip(sorted_suites, keys):
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+            suite.data["signing_keys"] = [key.fingerprint]
+            suite.save()
+
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite, key in zip(archive_suites.ul.li, sorted_suites, keys):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            suite_deb822 = Deb822("".join(li.pre.itertext()))
+            self.assertCountEqual(
+                suite_deb822.keys(), ["Types", "URIs", "Suites", "Signed-By"]
+            )
+            self.assertDictContainsAll(
+                suite_deb822,
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                },
+            )
+            self.assertEqual(
+                PGPKeyring(
+                    parse_multiline(suite_deb822["Signed-By"])
+                ).fingerprints(),
+                {key.fingerprint},
+            )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_snapshot(self) -> None:
+        now = timezone.now()
+        one_month_ago = (now - timedelta(days=30)).replace(microsecond=0)
+
+        response = self.archive_file_get(snapshot=one_month_ago, path="")
+
+        # We always list all exported suites in the workspace, regardless of
+        # when they were added to the archive, so we don't bother testing
+        # different snapshot times here.
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite in zip(
+            archive_suites.ul.li,
+            sorted(self.suites.values(), key=attrgetter("name")),
+        ):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext())),
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                    "Snapshot": self.format_snapshot(one_month_ago),
+                },
+            )
+        self.assert_has_caching_headers(response, mutable=False)
+
+    def test_archive_empty(self) -> None:
+        self.archive.child_items.all().delete()
+        for suite in self.suites.values():
+            suite.delete()
+
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(snapshot=snapshot, path="")
+
+                tree = self.assertResponseHTML(response)
+                archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+                self.assertTextContentEqual(
+                    archive_suites, "This archive is empty."
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+    @override_settings(
+        ALLOWED_HOSTS=["*"],
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
+    )
+    def test_multiple_archive_fqdn(self) -> None:
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        workspace = self.scenario.workspace
+        for li in archive_suites.ul.li:
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext()))["URIs"],
+                f"http://deb.example.com/"
+                f"{workspace.scope.name}/{workspace.name}",
+            )
+
+
+class SuiteRootViewTests(ArchiveViewTests):
+    """Test retrieving the root of a suite."""
+
+    example_path = "dists/bookworm"
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_current(self) -> None:
+        suite = self.suites["bookworm"]
+        suite.data["components"] = ["main", "contrib", "non-free"]
+        suite.data["architectures"] = ["amd64"]
+        suite.data["release_fields"] = {"Description": "Something special"}
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/")
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0],
+            "bookworm: Something special",
+        )
+        suite_architectures = tree.xpath("//div[@id='suite-architectures']")[0]
+        self.assertEqual(
+            [li.text for li in suite_architectures.ul.li], ["amd64"]
+        )
+        suite_release_fields = tree.xpath("//div[@id='suite-release-fields']")[
+            0
+        ]
+        self.assertEqual(
+            [
+                (element.tag, element.text.strip())
+                for element in suite_release_fields.dl.iterchildren()
+            ],
+            [("dt", "Description"), ("dd", "Something special")],
+        )
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        self.assertEqual(
+            Deb822("".join(suite_apt.pre.itertext())),
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+                "Components": "main contrib non-free",
+            },
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_current_signing_keys(self) -> None:
+        suite = self.suites["bookworm"]
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+        suite.data["signing_keys"] = [key.fingerprint for key in keys]
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/")
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0], "bookworm:"
+        )
+        self.assertFalse(tree.xpath("//div[@id='suite-architectures']"))
+        self.assertFalse(tree.xpath("//div[@id='suite-release-fields']"))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        suite_deb822 = Deb822("".join(suite_apt.pre.itertext()))
+        self.assertCountEqual(
+            suite_deb822.keys(), ["Types", "URIs", "Suites", "Signed-By"]
+        )
+        self.assertDictContainsAll(
+            suite_deb822,
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+            },
+        )
+        self.assertEqual(
+            PGPKeyring(
+                parse_multiline(suite_deb822["Signed-By"])
+            ).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_snapshot(self) -> None:
+        now = timezone.now()
+        one_month_ago = (now - timedelta(days=30)).replace(microsecond=0)
+        self.archive.child_items.filter(
+            category=CollectionCategory.SUITE, name="bookworm"
+        ).update(created_at=one_month_ago)
+
+        # We always show an exported suite, regardless of when it was added
+        # to the archive, so we don't bother testing different snapshot
+        # times here.
+        response = self.archive_file_get(
+            snapshot=one_month_ago, path="dists/bookworm/"
+        )
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0], "bookworm:"
+        )
+        self.assertFalse(tree.xpath("//div[@id='suite-architectures']"))
+        self.assertFalse(tree.xpath("//div[@id='suite-release-fields']"))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        workspace = self.scenario.workspace
+        self.assertEqual(
+            Deb822("".join(suite_apt.pre.itertext())),
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+                "Snapshot": self.format_snapshot(one_month_ago),
+            },
+        )
+        self.assert_has_caching_headers(response, mutable=False)
+
+    def test_suite_not_found(self) -> None:
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="dists/nonexistent/"
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Suite not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+    def test_suite_not_exported(self) -> None:
+        self.playground.create_collection(
+            "not-exported",
+            CollectionCategory.SUITE,
+            workspace=self.scenario.workspace,
+            data={"exported": False},
+        )
+
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="dists/not-exported/"
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Suite not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+
+class SigningKeysViewTests(ArchiveViewTests):
+    """Test retrieving signing keys for an archive or a suite."""
+
+    example_path = "signing-keys.asc"
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_archive(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        for suite, key in zip(self.suites.values(), keys):
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+            suite.data["signing_keys"] = [key.fingerprint]
+            suite.save()
+
+        response = self.archive_file_get(path="signing-keys.asc")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Type"],
+            "application/pgp-keys; charset=utf-8",
+        )
+        self.assertEqual(
+            PGPKeyring(response.content).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_suite(self) -> None:
+        suite = self.suites["bookworm"]
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+        suite.data["signing_keys"] = [key.fingerprint for key in keys]
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/signing-keys.asc")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Type"],
+            "application/pgp-keys; charset=utf-8",
+        )
+        self.assertEqual(
+            PGPKeyring(response.content).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
 
 
 class DistsByHashFileViewTests(ArchiveFileViewTests):
@@ -894,5 +1321,6 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
                     )
 
 
-# Avoid running tests from common base class.
+# Avoid running tests from common base classes.
+del ArchiveViewTests
 del ArchiveFileViewTests
