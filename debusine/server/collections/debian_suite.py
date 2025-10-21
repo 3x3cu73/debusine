@@ -16,13 +16,16 @@ from typing import Any
 
 from debian.debian_support import Version
 from django.db import IntegrityError
+from django.db.models import QuerySet
 from django.db.models.fields.json import KT
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import AssetCategory, KeyPurpose
 from debusine.db.models import (
     Artifact,
+    Asset,
     Collection,
     CollectionItem,
     CollectionItemMatchConstraint,
@@ -74,21 +77,30 @@ class DebianSuiteManager(CollectionManagerInterface):
         }
     )
 
-    def get_signing_keys(self) -> list[str] | None:
+    def get_signing_keys(self) -> QuerySet[Asset]:
         """Return signing keys for this suite."""
         if self.collection.data.get("signing_keys") is not None:
-            signing_keys = self.collection.data["signing_keys"]
+            fingerprints = self.collection.data["signing_keys"]
         else:
             try:
                 archive = self.collection.parent_collections.get(
                     category=CollectionCategory.ARCHIVE
                 )
             except Collection.DoesNotExist:
-                return None
+                return Asset.objects.none()
             else:
-                signing_keys = archive.data.get("signing_keys")
-        assert signing_keys is None or isinstance(signing_keys, list)
-        return signing_keys
+                fingerprints = archive.data.get("signing_keys", [])
+        # TODO: This might not be quite right for snapshots; we always just
+        # return the current signing keys.  However, at the moment we only
+        # track the creation time of assets, but we don't track when asset
+        # usage records are created or removed and we don't retain removed
+        # assets; so it's hard to do much better.
+        return Asset.objects.filter(
+            category=AssetCategory.SIGNING_KEY,
+            data__purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            data__fingerprint__in=fingerprints,
+            usage__workspace=self.collection.workspace,
+        )
 
     def make_constraints(
         self, item: CollectionItem, source_package_name: str, component: str
