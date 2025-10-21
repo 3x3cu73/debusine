@@ -9,18 +9,21 @@
 
 """debian_pipeline workflow."""
 
+from functools import partial
 from typing import assert_never
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic  # type: ignore
 
+from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.models import WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.tasks.wait.models import ConfirmData
@@ -34,6 +37,7 @@ from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
     PackagePublishWorkflowData,
     PackageUploadWorkflowData,
+    QAFailOn,
     QAFailurePolicy,
     QAWorkflowData,
     SbuildWorkflowData,
@@ -110,6 +114,12 @@ class DebianPipelineWorkflow(
         """Create work requests."""
         assert self.dynamic_data is not None
         assert self.dynamic_data.subject is not None
+        assert self.dynamic_data.input_source_artifact_id is not None
+
+        source_data = Artifact.objects.get(
+            id=self.dynamic_data.input_source_artifact_id
+        ).create_data()
+        assert isinstance(source_data, DebianSourcePackage)
 
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
@@ -182,9 +192,9 @@ class DebianPipelineWorkflow(
             or self.data.enable_debdiff
             or self.data.enable_blhc
         ):
-            qa = self._populate_qa(
+            populate_qa = partial(
+                self._populate_qa,
                 source_artifact=self.data.source_artifact,
-                binary_artifacts=binary_artifacts,
                 package_build_logs=package_build_logs,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
@@ -205,6 +215,38 @@ class DebianPipelineWorkflow(
                 enable_debdiff=self.data.enable_debdiff,
                 enable_blhc=self.data.enable_blhc,
             )
+
+            if self.data.enable_regression_tracking:
+                qa = populate_qa(
+                    binary_artifacts=binary_artifacts,
+                    enable_regression_tracking=True,
+                    reference_qa_results=(
+                        self.data.regression_tracking_qa_results
+                    ),
+                    reference_prefix="reference-qa-result|",
+                    fail_on=QAFailOn.REGRESSION,
+                )
+                populate_qa(
+                    prefix="reference-qa-result|",
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        {
+                            "collection": self.data.qa_suite,
+                            "category": ArtifactCategory.BINARY_PACKAGE,
+                            "data__srcpkg_name": source_data.name,
+                            "data__srcpkg_version": source_data.version,
+                        }
+                    ),
+                    enable_regression_tracking=False,
+                    reference_qa_results=(
+                        self.data.regression_tracking_qa_results
+                    ),
+                    update_qa_results=True,
+                    fail_on=QAFailOn.NEVER,
+                    display_name="QA (reference)",
+                    step="qa-reference",
+                )
+            else:
+                qa = populate_qa(binary_artifacts=binary_artifacts)
 
             match self.data.qa_failure_policy:
                 case QAFailurePolicy.IGNORE:
@@ -340,6 +382,8 @@ class DebianPipelineWorkflow(
     def _populate_qa(
         self,
         *,
+        prefix: str = "",
+        reference_prefix: str = "",
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         package_build_logs: LookupMultiple,
@@ -348,6 +392,9 @@ class DebianPipelineWorkflow(
         architectures: list[str],
         arch_all_host_architecture: str,
         qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None = None,
+        enable_regression_tracking: bool = False,
+        update_qa_results: bool = False,
         enable_autopkgtest: bool,
         autopkgtest_backend: BackendType,
         enable_reverse_dependencies_autopkgtest: bool,
@@ -359,9 +406,14 @@ class DebianPipelineWorkflow(
         piuparts_environment: LookupSingle | None,
         enable_debdiff: bool,
         enable_blhc: bool,
+        fail_on: QAFailOn = QAFailOn.FAILURE,
+        display_name: str = "QA",
+        step: str = "qa",
     ) -> WorkRequest:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
+            prefix=prefix,
+            reference_prefix=reference_prefix,
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
             package_build_logs=package_build_logs,
@@ -371,6 +423,9 @@ class DebianPipelineWorkflow(
             arch_all_host_architecture=arch_all_host_architecture,
             extra_repositories=self.data.extra_repositories,
             qa_suite=qa_suite,
+            reference_qa_results=reference_qa_results,
+            enable_regression_tracking=enable_regression_tracking,
+            update_qa_results=update_qa_results,
             enable_autopkgtest=enable_autopkgtest,
             autopkgtest_backend=autopkgtest_backend,
             enable_reverse_dependencies_autopkgtest=(
@@ -383,15 +438,16 @@ class DebianPipelineWorkflow(
             piuparts_backend=piuparts_backend,
             enable_debdiff=enable_debdiff,
             enable_blhc=enable_blhc,
+            fail_on=fail_on,
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment
         wr = self.work_request_ensure_child_workflow(
             task_name="qa",
             task_data=data,
+            task_data_filter=Q(task_data__update_qa_results=update_qa_results),
             workflow_data=WorkRequestWorkflowData(
-                display_name="QA",
-                step="qa",
+                display_name=display_name, step=step
             ),
         )
         # The qa workflow's children will have dependencies on the work

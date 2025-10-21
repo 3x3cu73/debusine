@@ -45,11 +45,18 @@ This builds on the existing :workflow:`sbuild` workflow.
     environment to build on, e.g. ``buildd``
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
-    ``enable_reverse_dependencies_autopkgtest`` or ``enable_debdiff`` is True):
-    the :collection:`debian:suite` collection to search for
-    reverse-dependencies or debdiff original packages. Once we have a good way
-    to look up the primary suite for a vendor and codename, this could default
+    ``enable_reverse_dependencies_autopkgtest`` or ``enable_debdiff`` is
+    True): the :collection:`debian:suite` collection to search for
+    reverse-dependencies or debdiff original packages, or to use to generate
+    reference QA results to detect regressions. Once we have a good way to
+    look up the primary suite for a vendor and codename, this could default
     to doing so
+  * ``enable_regression_tracking`` (boolean, defaults to False): configure
+    the QA workflow to detect and display regressions in QA results
+  * ``regression_tracking_qa_results`` (:ref:`lookup-single`, required if
+    ``enable_regression_tracking`` is True): the
+    :collection:`debian:qa-results` collection that contains the reference
+    results of QA tasks to use to detect regressions
   * ``qa_failure_policy`` (string, defaults to ``ignore``): the policy to
     apply if the ``qa`` workflow fails.  Allowed values are ``ignore``,
     ``fail``, ``confirm``.
@@ -254,6 +261,28 @@ The dependencies between these sub-workflows differ based on the value of
   :workflow:`qa` sub-workflow succeeds, then that task is confirmed
   automatically; otherwise, it waits for the user to decide whether to
   continue the workflow despite the QA failures.
+
+When ``enable_regression_tracking`` is set
+------------------------------------------
+
+* the normal :workflow:`qa` workflow is run with:
+
+  * ``enable_regression_tracking`` set to True
+  * ``reference_qa_results`` set with the value of
+    ``regression_tracking_qa_results``
+  * ``reference_prefix`` set to ``reference-qa-result|``
+
+* an extra :workflow:`qa` workflow is run with:
+
+  * ``enable_regression_tracking`` set to False
+  * ``reference_qa_results`` set with the value of
+    ``regression_tracking_qa_results``
+  * ``update_qa_results`` set to True
+  * ``prefix`` set to ``reference-qa-result|``
+  * ``source_artifact`` and ``binary_artifacts`` pointing to the
+    corresponding artifacts in the :collection:`debian:suite` collection
+    listed by ``qa_suite``
+  * ``fail_on`` set to ``never``
 
 .. todo::
 

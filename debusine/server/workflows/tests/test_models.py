@@ -309,7 +309,7 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
 
     def test_default_fail_on(self) -> None:
         """Test default for ``fail_on``."""
-        self.assertEqual(self.make_data().fail_on, QAFailOn.NEVER)
+        self.assertEqual(self.make_data().fail_on, QAFailOn.FAILURE)
         self.assertEqual(
             self.make_data(
                 reference_prefix="reference-qa-result|",
@@ -364,6 +364,43 @@ class DebianPipelineWorkflowDataTests(TestCase):
                 enable_debdiff=True,
                 vendor="debian",
                 codename="sid",
+            )
+
+    def test_regression_tracking_consistency(self) -> None:
+        """Test regression-tracking validation."""
+        DebianPipelineWorkflowData(
+            source_artifact=1, vendor="debian", codename="sid"
+        )
+        DebianPipelineWorkflowData(
+            source_artifact=1,
+            vendor="debian",
+            codename="sid",
+            qa_suite="sid@debian:suite",
+            regression_tracking_qa_results="sid@debian:qa-results",
+            enable_regression_tracking=True,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"qa_suite" is required if "enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                enable_regression_tracking=True,
+            )
+        with self.assertRaisesRegex(
+            ValueError,
+            '"regression_tracking_qa_results" is required if '
+            '"enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                qa_suite="sid@debian:suite",
+                enable_regression_tracking=True,
             )
 
 
