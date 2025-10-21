@@ -117,7 +117,7 @@ repos:
           - python-magic
           - PyYAML
           - requests
-          - requests-file
+          - requests-file>=3.0.1
           - requests-oauthlib
           - requests-toolbelt
           - responses!=0.25.5
