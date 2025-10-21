@@ -19,7 +19,7 @@ import rich.json
 from rich.table import Table
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import WorkspaceCommand
 from debusine.client.models import (
     CollectionData,
     CollectionDataNew,
@@ -27,19 +27,13 @@ from debusine.client.models import (
 )
 
 
-class CollectionCommand(DebusineCommand, abc.ABC):
+class CollectionCommand(WorkspaceCommand, abc.ABC):
     """Common infrastructure collection commands."""
 
     def __init__(self, args: argparse.Namespace) -> None:
         """Track if yaml is used in input, to visually split the output."""
         super().__init__(args)
         self.yaml_in_input: bool = False
-
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        super().configure(parser)
-        parser.add_argument("workspace", type=str, help="workspace name")
 
     @staticmethod
     def isatty() -> bool:
@@ -50,7 +44,7 @@ class CollectionCommand(DebusineCommand, abc.ABC):
         """Markup a collection category for rich."""
         if category != CollectionCategory.WORKFLOW_INTERNAL:
             category_url = self.debusine.webui_url(
-                f"/{self.args.workspace}/collection/{category}/"
+                f"/{self.workspace}/collection/{category}/"
             )
             return f"[link={category_url}]{category}[/]"
         else:
@@ -75,7 +69,7 @@ class CollectionCommand(DebusineCommand, abc.ABC):
         table.add_column("Data")
         for collection in collections:
             url = self.debusine.webui_url(
-                f"/{self.args.workspace}/collection"
+                f"/{self.workspace}/collection"
                 f"/{collection.category}/{collection.name}"
             )
             table.add_row(
@@ -116,7 +110,7 @@ class CollectionCommand(DebusineCommand, abc.ABC):
     def _show_rich(self, collection: CollectionData) -> None:
         """Show a collection for humans."""
         url = self.debusine.webui_url(
-            f"/{self.args.workspace}/collection"
+            f"/{self.workspace}/collection"
             f"/{collection.category}/{collection.name}/"
         )
         table = Table(box=rich.box.SIMPLE, show_header=False)
@@ -147,17 +141,17 @@ class CollectionCommand(DebusineCommand, abc.ABC):
             self._show_yaml(collection)
 
 
-class List(CollectionCommand, DebusineCommand, group="collection"):
+class List(CollectionCommand, group="collection"):
     """List collections in a workspace."""
 
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
-            collections = self.debusine.collection_iter(self.args.workspace)
+            collections = self.debusine.collection_iter(self.workspace)
             self.list(collections)
 
 
-class Show(CollectionCommand, DebusineCommand, group="collection"):
+class Show(CollectionCommand, group="collection"):
     """Show an existing collection."""
 
     @classmethod
@@ -173,7 +167,7 @@ class Show(CollectionCommand, DebusineCommand, group="collection"):
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
-                self.args.workspace, self.args.category, self.args.name
+                self.workspace, self.args.category, self.args.name
             )
         self.show(collection)
 
@@ -260,7 +254,7 @@ class Create(CollectionInput, group="collection"):
 
         with self._api_call_or_fail():
             collection = self.debusine.collection_create(
-                self.args.workspace, collection
+                self.workspace, collection
             )
 
         self.show(collection)
@@ -283,7 +277,7 @@ class Manage(CollectionInput, group="collection"):
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
-                self.args.workspace, self.args.category, self.args.name
+                self.workspace, self.args.category, self.args.name
             )
         self.update_collection(collection)
 
@@ -292,7 +286,7 @@ class Manage(CollectionInput, group="collection"):
 
         with self._api_call_or_fail():
             collection = self.debusine.collection_update(
-                self.args.workspace, collection
+                self.workspace, collection
             )
 
         self.show(collection)

@@ -13,21 +13,21 @@ import argparse
 import sys
 from typing import Any
 
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import WorkspaceCommand
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 
 
-class Start(DebusineCommand, group="workflow"):
+class Start(WorkspaceCommand, group="workflow"):
     """Create a workflow from a template."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "template_name", type=str, help="Workflow template name"
         )
-        parser.add_argument("--workspace", type=str, help="Workspace name")
         parser.add_argument(
             "--data",
             type=argparse.FileType("r"),
@@ -48,7 +48,7 @@ class Start(DebusineCommand, group="workflow"):
 
         workflow = CreateWorkflowRequest(
             template_name=self.args.template_name,
-            workspace=self.args.workspace,
+            workspace=self.workspace,
             task_data=parsed_task_data,
         )
 

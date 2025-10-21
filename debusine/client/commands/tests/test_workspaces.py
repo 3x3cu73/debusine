@@ -15,6 +15,7 @@ from unittest import mock
 
 import yaml
 
+from debusine.client.commands.base import WorkspaceCommand
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
@@ -219,3 +220,15 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             self.assertIsNone(
                 self.cli(["--edit"], current=self.chain(el1, el2, el3))
             )
+
+    def test_missing_legacy_workspace_uses_standard_one(self) -> None:
+        command = self.create_command(
+            ["workspace", "inheritance", "--workspace=name"]
+        )
+        assert isinstance(command, WorkspaceCommand)
+        self.assertEqual(command.workspace, "name")
+
+    def test_missing_legacy_workspace_uses_standard_one_default(self) -> None:
+        command = self.create_command(["workspace", "inheritance"])
+        assert isinstance(command, WorkspaceCommand)
+        self.assertEqual(command.workspace, "developers")

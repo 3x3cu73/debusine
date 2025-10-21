@@ -19,7 +19,11 @@ from functools import partial
 from typing import Any, NoReturn
 
 from debusine.client import exceptions
-from debusine.client.commands.base import Command, DebusineCommand
+from debusine.client.commands.base import (
+    Command,
+    DebusineCommand,
+    WorkspaceCommand,
+)
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.exceptions import NotFoundError
 
@@ -313,3 +317,59 @@ class DebusineCommandTests(BaseCliTests):
         with cmd._api_call_or_fail():
             data = "some data from the server"
         self.assertEqual(data, 'some data from the server')
+
+
+class MockWorkspaceCommand(WorkspaceCommand):
+    """Concrete implementation of WorkspaceCommand used for tests."""
+
+    def run(self) -> None:
+        raise NotImplementedError("MockWorkspaceCommand.run")
+
+
+class WorkspaceCommandTests(BaseCliTests):
+    """Test the :py:class:`WorkspaceCommand` class."""
+
+    def build_workspace_command(self, **kwargs: Any) -> WorkspaceCommand:
+        """
+        Build a WorkspaceCommand for tests.
+
+        :param kwargs: key-value pairs to set in the mock argparse namespace
+          passed to the WorkspaceCommand
+        """
+        args = self.build_parsed_namespace(**kwargs)
+        return MockWorkspaceCommand(args)
+
+    def test_workspace_default(self) -> None:
+        config = self.create_temporary_file()
+        config.write_text(
+            "[server:unknown]\napi-url=123\nscope=debusine\ntoken=123"
+        )
+        cmd = self.build_workspace_command(
+            workspace=None, config_file=config.as_posix(), server="unknown"
+        )
+        self.assertEqual(cmd.workspace, "System")
+
+    def test_workspace_default_known_server(self) -> None:
+        config = self.create_temporary_file()
+        config.write_text(
+            "[server:localhost]\napi-url=123\nscope=debusine\ntoken=123"
+        )
+        cmd = self.build_workspace_command(
+            workspace=None, config_file=config.as_posix(), server="localhost"
+        )
+        self.assertEqual(cmd.workspace, "Playground")
+
+    def test_workspace_default_configure(self) -> None:
+        config = self.create_temporary_file()
+        config.write_text(
+            "[server:configured]\ndefault-workspace=test\napi-url=123\n"
+            "scope=debusine\ntoken=123"
+        )
+        cmd = self.build_workspace_command(
+            workspace=None, config_file=config.as_posix(), server="configured"
+        )
+        self.assertEqual(cmd.workspace, "test")
+
+    def test_workspace_default_specified(self) -> None:
+        cmd = self.build_workspace_command(workspace="explicit")
+        self.assertEqual(cmd.workspace, "explicit")

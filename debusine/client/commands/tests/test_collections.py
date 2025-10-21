@@ -255,7 +255,9 @@ class ListTests(BaseCliTests):
         )
 
     def test_list(self) -> None:
-        command = self.create_command(["collection", "list", "workspace"])
+        command = self.create_command(
+            ["collection", "list", "--workspace=workspace"]
+        )
         assert isinstance(command, DebusineCommand)
         with (
             mock.patch.object(
@@ -285,7 +287,7 @@ class ShowTests(BaseCliTests):
         )
 
         command = self.create_command(
-            ["collection", "show", "workspace", "category", "name"]
+            ["collection", "show", "--workspace=workspace", "category", "name"]
         )
         assert isinstance(command, DebusineCommand)
         with (
@@ -320,7 +322,7 @@ class CreateTests(BaseCliTests):
             [
                 "collection",
                 "create",
-                "workspace",
+                "--workspace=workspace",
                 CollectionCategory.SUITE,
                 "sid",
                 *args,
@@ -380,7 +382,7 @@ class CreateTests(BaseCliTests):
                 [
                     "collection",
                     "create",
-                    "workspace",
+                    "--workspace=workspace",
                     "category",
                     "name",
                     "--full-history-retention-period=invalid",
@@ -413,7 +415,14 @@ class ManageTests(BaseCliTests):
     def assertManages(self, *args: str) -> None:
         """Call collection_update with the given arguments match self.edited."""
         command = self.create_command(
-            ["collection", "manage", "workspace", "category", "name", *args]
+            [
+                "collection",
+                "manage",
+                "--workspace=workspace",
+                "category",
+                "name",
+                *args,
+            ]
         )
         assert isinstance(command, DebusineCommand)
 
@@ -472,7 +481,7 @@ class ManageTests(BaseCliTests):
                 [
                     "collection",
                     "manage",
-                    "workspace",
+                    "--workspace=workspace",
                     "category",
                     "name",
                     "--full-history-retention-period=invalid",

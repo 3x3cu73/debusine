@@ -9,6 +9,7 @@
 
 """Tests for the debusine Cli task configuration commands."""
 import os
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
@@ -17,6 +18,7 @@ from unittest.mock import Mock
 import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration, TaskTypes
+from debusine.client.commands.task_config import Pull
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.models import (
     TaskConfigurationCollection,
@@ -79,16 +81,9 @@ class CliTaskConfigPullPushTests(BaseCliTests):
             self.manifest(workspace=workspace, pk=pk, name=name)
         )
 
-    def mock_fetch(
-        self, repo: RemoteTaskConfigurationRepository | None
-    ) -> Mock:
+    def mock_fetch(self, repo: RemoteTaskConfigurationRepository) -> Mock:
         """Mock push_task_configuration_collection with a plausible return."""
-        if repo is None:
-            fetch = Mock(
-                side_effect=AssertionError("fetch is not supposed to be called")
-            )
-        else:
-            fetch = Mock(return_value=repo)
+        fetch = Mock(return_value=repo)
         self.debusine.fetch_task_configuration_collection = fetch
         return fetch
 
@@ -129,18 +124,25 @@ class CliTaskConfigPullPushTests(BaseCliTests):
         self.assertEqual(actual, expected)
 
     def test_pull_default_to_current_dir(self) -> None:
-        command = self.create_command(["task-config", "pull"])
-        self.assertEqual(command.args.workdir, Path.cwd())
-        self.assertIsNone(command.args.workspace)
-        self.assertEqual(command.args.collection, "default")
+        orig_cwd = os.getcwd()
+        try:
+            os.chdir(self.workdir)
+            command = self.create_command(["task-config", "pull"])
+            assert isinstance(command, Pull)
+            self.assertEqual(command.args.workdir, Path.cwd())
+            self.assertEqual(command.workspace, "developers")
+            self.assertEqual(command.collection, "default")
+        finally:
+            os.chdir(orig_cwd)
 
     def test_pull_workdir(self) -> None:
         command = self.create_command(
             ["task-config", "pull", "--workdir", self.workdir.as_posix()]
         )
+        assert isinstance(command, Pull)
         self.assertEqual(command.args.workdir, self.workdir)
-        self.assertIsNone(command.args.workspace)
-        self.assertEqual(command.args.collection, "default")
+        self.assertEqual(command.workspace, "developers")
+        self.assertEqual(command.collection, "default")
 
     def test_pull_workspace(self) -> None:
         command = self.create_command(
@@ -152,9 +154,10 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                 "--workspace=workspace",
             ]
         )
+        assert isinstance(command, Pull)
         self.assertEqual(command.args.workdir, self.workdir)
-        self.assertEqual(command.args.workspace, "workspace")
-        self.assertEqual(command.args.collection, "default")
+        self.assertEqual(command.workspace, "workspace")
+        self.assertEqual(command.collection, "default")
 
     def test_pull_collection_name(self) -> None:
         command = self.create_command(
@@ -167,26 +170,84 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                 "collection",
             ]
         )
+        assert isinstance(command, Pull)
         self.assertEqual(command.args.workdir, self.workdir)
-        self.assertEqual(command.args.workspace, "workspace")
-        self.assertEqual(command.args.collection, "collection")
+        self.assertEqual(command.workspace, "workspace")
+        self.assertEqual(command.collection, "collection")
 
-    def test_pull_no_workspace(self) -> None:
-        fetch = self.mock_fetch(repo=None)
-        cli = self.create_cli(
-            ["task-config", "pull", "--workdir", self.workdir.as_posix()]
+    def test_pull_workspace_must_match_checkout(self) -> None:
+        self.write_file(
+            Path("MANIFEST"),
+            self.manifest(workspace="workspace", name="name").dict(),
         )
         stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=3
+            partial(
+                self.create_command,
+                [
+                    "task-config",
+                    "pull",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "--workspace=other_workspace",
+                    "name",
+                ],
+            ),
+            assert_system_exit_code=3,
         )
-        fetch.assert_not_called()
-        self.assertEqual(stdout, "")
         self.assertEqual(
             stderr,
-            f"{self.workdir} is not a repository,"
-            " and no workspace/collection names"
-            " were provided for a new checkout\n",
+            "--workspace=other_workspace is provided,"
+            " but the repository checked out refers to"
+            " workspace 'workspace'\n",
         )
+        self.assertEqual(stdout, "")
+
+    def test_pull_collection_must_match_checkout_ok(self) -> None:
+        self.write_file(
+            Path("MANIFEST"),
+            self.manifest(workspace="workspace", name="name").dict(),
+        )
+        stderr, stdout = self.capture_output(
+            partial(
+                self.create_command,
+                [
+                    "task-config",
+                    "pull",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "--workspace=workspace",
+                    "name",
+                ],
+            ),
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+
+    def test_pull_collection_must_match_checkout_fail(self) -> None:
+        self.write_file(
+            Path("MANIFEST"),
+            self.manifest(workspace="workspace", name="name").dict(),
+        )
+        stderr, stdout = self.capture_output(
+            partial(
+                self.create_command,
+                [
+                    "task-config",
+                    "pull",
+                    "--workdir",
+                    self.workdir.as_posix(),
+                    "--workspace=workspace",
+                    "other_name",
+                ],
+            ),
+            assert_system_exit_code=3,
+        )
+        self.assertEqual(
+            stderr,
+            "--collection=other_name is provided,"
+            " but the repository checked out refers to collection 'name'\n",
+        )
+        self.assertEqual(stdout, "")
 
     def test_pull_new_repo(self) -> None:
         server_repo = self.make_remote_repo()
@@ -283,7 +344,6 @@ class CliTaskConfigPullPushTests(BaseCliTests):
             [
                 "task-config",
                 "pull",
-                "System",
                 "--workdir",
                 self.workdir.as_posix(),
             ]

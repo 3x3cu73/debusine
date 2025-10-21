@@ -59,7 +59,9 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         cli: Cli,
         mocked_workflow_template_create: MagicMock,
         workflow_template_request: WorkflowTemplateRequest,
+        *,
         data_from_stdin: bool = False,
+        workspace: str,
     ) -> None:
         """
         Call cli.execute() and assert the workflow template is created.
@@ -72,7 +74,6 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
 
         base_url = self.get_base_url(self.default_server)
         scope = self.servers[self.default_server]["scope"]
-        workspace = workflow_template_request.workspace or "Testing"
         workflow_template_id = mocked_workflow_template_create.return_value.id
         workflow_template_name = (
             mocked_workflow_template_create.return_value.name
@@ -104,7 +105,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
     def verify_create_workflow_template_scenario(
         self,
         cli_args: list[str],
-        workspace: str | None = None,
+        workspace: str = "developers",
         priority: int = 0,
         use_stdin: bool = False,
     ) -> None:
@@ -158,6 +159,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
                 base_url=self.get_base_url(self.default_server),
                 scope=self.servers[self.default_server]["scope"],
                 id=workflow_template_id,
+                workspace=workspace,
             ),
         ) as mocked_workflow_template_create:
             self.assert_create_workflow_template(
@@ -165,6 +167,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
                 mocked_workflow_template_create,
                 expected_workflow_template_request,
                 data_from_stdin=use_stdin,
+                workspace=workspace,
             )
 
     def test_specific_workspace(self) -> None:

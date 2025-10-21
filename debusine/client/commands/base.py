@@ -168,15 +168,14 @@ class DebusineCommand(Command, abc.ABC):
 
     def _build_debusine_object(self) -> Debusine:
         """Return the debusine object matching the command line parameters."""
-        configuration = ConfigHandler(
-            server_name=self.args.server, config_file_path=self.args.config_file
+        return Debusine(
+            base_api_url=self.server_configuration.api_url,
+            scope=self.args.scope or self.server_configuration.scope,
+            api_token=self.server_configuration.api_token,
+            logger=logging.getLogger("debusine"),
         )
 
-        try:
-            server_configuration = configuration.server_configuration()
-        except ValueError as exc:
-            self._fail(exc)
-
+    def _setup_logging(self) -> None:
         logging_level = logging.WARNING if self.args.silent else logging.INFO
 
         logger = logging.getLogger("debusine")
@@ -188,13 +187,6 @@ class DebusineCommand(Command, abc.ABC):
         handler.setFormatter(formatter)
 
         logger.addHandler(handler)
-
-        return Debusine(
-            base_api_url=server_configuration['api-url'],
-            scope=self.args.scope or server_configuration['scope'],
-            api_token=server_configuration['token'],
-            logger=logger,
-        )
 
     def _setup_http_logging(self) -> None:
         if self.args.debug:
@@ -300,5 +292,46 @@ class DebusineCommand(Command, abc.ABC):
     def __init__(self, args: argparse.Namespace) -> None:
         """Make the parsed arguments available as ``self.args``."""
         self.args = args
+
+        configuration = ConfigHandler(
+            server_name=self.args.server, config_file_path=self.args.config_file
+        )
+
+        try:
+            self.server_configuration = configuration.server_configuration()
+        except ValueError as exc:
+            self._fail(exc)
+
+        self._setup_logging()
         self.debusine = self._build_debusine_object()
         self._setup_http_logging()
+
+
+class WorkspaceCommand(DebusineCommand, abc.ABC):
+    """Command that operates on a workspace."""
+
+    workspace: str
+    workspace_arg_set: bool
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "--workspace",
+            "-w",
+            type=str,
+            metavar="NAME",
+            help="Workspace name",
+        )
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Populate self.workspace."""
+        super().__init__(args)
+        if args.workspace is None:
+            configured_default = self.server_configuration.default_workspace
+            self.workspace = configured_default or "System"
+            self.workspace_arg_set = False
+        else:
+            self.workspace = args.workspace
+            self.workspace_arg_set = True
