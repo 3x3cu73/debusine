@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.models import Group, WorkflowTemplate, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.tasks import (
@@ -105,6 +106,12 @@ class CreateExperimentWorkspaceTests(TestCase):
         )
         self.assertGreaterEqual(new_workspace.created_at, test_start)
         self.assertEqual(new_workspace.expiration_delay, timedelta(days=60))
+
+        self.assertQuerySetEqual(
+            new_workspace.collections.values_list("category", flat=True),
+            SINGLETON_COLLECTION_CATEGORIES,
+            ordered=False,
+        )
 
         group = Group.objects.get(
             scope=self.scenario.scope, name=new_workspace.name
