@@ -260,11 +260,11 @@ class WorkflowInternalManagerTests(TestCase):
         self.assertEqual(manager_debian_suite, manager_debian_suite2)
 
         collection = Collection.objects.create(
-            name="TestDebianSuiteLintian",
-            category=CollectionCategory.SUITE_LINTIAN,
+            name="TestDebianQAResults",
+            category=CollectionCategory.QA_RESULTS,
             workspace=self.workspace,
         )
-        manager_debian_suite_lintian = (
-            CollectionManagerInterface.get_manager_for(collection)
+        manager_debian_qa_results = CollectionManagerInterface.get_manager_for(
+            collection
         )
-        self.assertNotEqual(manager_debian_suite, manager_debian_suite_lintian)
+        self.assertNotEqual(manager_debian_suite, manager_debian_qa_results)

@@ -298,16 +298,6 @@ otherwise.
    that we are the last work request in the workflow so we should
    be able to just mark it as completed too!
 
-Various removals
-----------------
-
-The :collection:`debian:suite-lintian` collection is removed since the
-:collection:`debian:qa-results` collection is effectively a superset of that
-collection.
-
-Therefore the :task:`UpdateDerivedCollection` and
-:task:`UpdateSuiteLintianCollection` server tasks are removed too.
-
 Implementation of QA results regression analysis
 ================================================
 

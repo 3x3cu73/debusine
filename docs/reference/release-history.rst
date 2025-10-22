@@ -2307,7 +2307,7 @@ Server
 
 * Add infrastructure for collections.
 * Implement :collection:`debian:environments` collection.
-* Implement :collection:`debian:suite-lintian` collection.
+* Implement ``debian:suite-lintian`` collection.
 * Add ``debusine-admin create_collection`` command.
 * Store tokens only in a hashed form.
 * Implement :collection:`debian:suite` collection.
@@ -2326,8 +2326,7 @@ Server
 * Implement collection item lookup syntax and semantics.
 * Implement ``aptmirror`` server task.
 * Implement ``updatesuitelintiancollection`` task to update a
-  :collection:`debian:suite-lintian` collection from
-  :collection:`debian:suite`.
+  ``debian:suite-lintian`` collection from :collection:`debian:suite`.
 * Implement :collection:`debusine:workflow-internal` collection.
 * Add ``debusine-admin create_work_request`` command.
 * Implement ``sbuild`` and ``update_environments`` workflows.

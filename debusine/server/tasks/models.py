@@ -66,19 +66,6 @@ class APTMirrorData(BaseTaskData):
         return values
 
 
-class UpdateDerivedCollectionData(BaseTaskData):
-    """In-memory task data for the UpdateDerivedCollection task."""
-
-    base_collection: LookupSingle
-    derived_collection: LookupSingle
-    child_task_data: dict[str, Any] | None = None
-    force: bool = False
-
-
-class UpdateSuiteLintianCollectionData(UpdateDerivedCollectionData):
-    """In-memory task data for the UpdateSuiteLintianCollection task."""
-
-
 class PackageUploadInput(BaseTaskData):
     """Input for the PackageUpload task."""
 
