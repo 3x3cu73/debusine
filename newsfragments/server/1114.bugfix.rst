@@ -1,0 +1,1 @@
+:task:`CreateExperimentWorkspace` now creates the usual :ref:`singleton collections <collection-singleton>` in the new workspace.
