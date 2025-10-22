@@ -28,8 +28,17 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
+from django.db.models import (
+    CheckConstraint,
+    F,
+    JSONField,
+    Q,
+    QuerySet,
+    UniqueConstraint,
+    Value,
+)
 from django.db.models.fields.json import KT
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
@@ -113,6 +122,18 @@ class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
         """Keep only Collections that can be configured."""
         # Delegate to workspace can_configure check
         return self.filter(workspace__in=Workspace.objects.can_configure(user))
+
+    def exported_suites(self) -> "CollectionQuerySet[Any]":
+        """Filter to exported ``debian:suite`` collections."""
+        return (
+            self.filter(category=CollectionCategory.SUITE)
+            .annotate(
+                exported=Coalesce(
+                    "data__exported", Value("true"), output_field=JSONField()
+                )
+            )
+            .exclude(exported=False)
+        )
 
 
 class CollectionManager(models.Manager["Collection"]):

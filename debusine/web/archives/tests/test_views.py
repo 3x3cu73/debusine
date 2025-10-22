@@ -350,6 +350,36 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
                         response, contents=expected_contents, mutable=False
                     )
 
+    def test_suite_not_exported(self) -> None:
+        contents = b"Sources file\n"
+        sha256 = hashlib.sha256(contents).hexdigest()
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Sources.xz", contents=contents),
+            user=self.scenario.user,
+            variables={"path": "main/source/Sources.xz"},
+            replace=True,
+        )
+
+        response = self.archive_file_get(
+            path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}"
+        )
+
+        self.assert_response_ok(response, contents=contents, mutable=False)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(
+            path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}"
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=False)
+
 
 class DistsFileViewTests(ArchiveFileViewTests):
     """Test retrieving non-``by-hash`` files from ``dists/``."""
@@ -447,6 +477,31 @@ class DistsFileViewTests(ArchiveFileViewTests):
                     self.assert_response_ok(
                         response, contents=expected_contents, mutable=False
                     )
+
+    def test_suite_not_exported(self) -> None:
+        contents = b"Release file\n"
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Release", contents=contents),
+            user=self.scenario.user,
+            variables={"path": "Release"},
+            replace=True,
+        )
+
+        response = self.archive_file_get(path="dists/bookworm/Release")
+
+        self.assert_response_ok(response, contents=contents, mutable=True)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(path="dists/bookworm/Release")
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=True)
 
 
 class PoolFileViewTests(ArchiveFileViewTests):
@@ -664,6 +719,32 @@ class PoolFileViewTests(ArchiveFileViewTests):
                         "No FileInArtifact matches the given query.",
                         status_code=status.HTTP_404_NOT_FOUND,
                     )
+
+    def test_suite_not_exported(self) -> None:
+        contents = b"dsc file\n"
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_source_package(
+                "hello", "1.0", {"hello_1.0.dsc": contents}
+            ),
+            user=self.scenario.user,
+            variables={"component": "main", "section": "devel"},
+        )
+
+        response = self.archive_file_get(path="pool/main/h/hello/hello_1.0.dsc")
+
+        self.assert_response_ok(response, contents=contents, mutable=False)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(path="pool/main/h/hello/hello_1.0.dsc")
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=False)
 
     def test_wrong_component(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
