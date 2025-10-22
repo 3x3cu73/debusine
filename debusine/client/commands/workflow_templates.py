@@ -9,6 +9,7 @@
 
 """Debusine command line interface, workflow template management commands."""
 
+import abc
 import argparse
 import sys
 from typing import Any
@@ -18,21 +19,13 @@ from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateRequest
 
 
-class Create(WorkspaceCommand, group="workflow-template"):
-    """Create a workflow template."""
+class CreateBase(WorkspaceCommand, abc.ABC):
+    """Base for both workflow template creation commands."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument(
-            "template_name", type=str, help="Name of the new workflow template"
-        )
-        parser.add_argument(
-            "task_name",
-            type=str,
-            help="Name of the workflow task that the template will use",
-        )
         parser.add_argument(
             "--data",
             type=argparse.FileType("r"),
@@ -85,9 +78,39 @@ class Create(WorkspaceCommand, group="workflow-template"):
         self._print_yaml(output)
 
 
+class Create(CreateBase, group="workflow-template"):
+    """Create a workflow template."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "task_name",
+            type=str,
+            help="Name of the workflow task that the template will use",
+        )
+        parser.add_argument(
+            "template_name", type=str, help="Name of the new workflow template"
+        )
+
+
 class LegacyCreate(
-    Create,
+    CreateBase,
     name="create-workflow-template",
     deprecated="see `workflow-template create`",
 ):
     """Create a workflow template."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "template_name", type=str, help="Name of the new workflow template"
+        )
+        parser.add_argument(
+            "task_name",
+            type=str,
+            help="Name of the workflow task that the template will use",
+        )
