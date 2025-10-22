@@ -370,9 +370,10 @@ class IntegrationWorkflowDebianPipelineTests(
             "enable_debdiff": True,
         }
         workflow_template_result = Client.execute_command(
-            "create-workflow-template",
-            template_name,
+            "workflow-template",
+            "create",
             "debian_pipeline",
+            template_name,
             stdin=yaml.safe_dump(template_data),
         )
         assert workflow_template_result.returncode == 0
@@ -422,9 +423,10 @@ class IntegrationWorkflowDebianPipelineTests(
             "publish_target": f"{suite_name}@{CollectionCategory.SUITE}",
         }
         workflow_template_result = Client.execute_command(
-            "create-workflow-template",
-            template_name,
+            "workflow-template",
+            "create",
             "debian_pipeline",
+            template_name,
             stdin=yaml.safe_dump(template_data),
         )
         assert workflow_template_result.returncode == 0

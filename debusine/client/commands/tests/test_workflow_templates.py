@@ -23,8 +23,8 @@ from debusine.client.models import WorkflowTemplateRequest
 from debusine.test.test_utils import create_workflow_template_response
 
 
-class CliCreateWorkflowTemplateTests(BaseCliTests):
-    """Tests for the CLI `create-workflow-template` command."""
+class CreateTests(BaseCliTests):
+    """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
