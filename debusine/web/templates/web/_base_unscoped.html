@@ -176,6 +176,26 @@
             document.querySelectorAll('[data-bs-toggle="popover"]').forEach((popoverTriggerEl) => {
                 new bootstrap.Popover(popoverTriggerEl);
             });
+
+            // By default, Bootstrap handles Alt+Left/Right and use it to
+            // change tabs (see https://github.com/twbs/bootstrap/issues/38565).
+            // Capture Alt+Left/Right and let the browser do its default
+            // (commonly backwards/forwards in history)
+            const tablist = document.getElementById("nav-tab");
+
+            if (tablist) {
+                tablist.addEventListener(
+                    "keydown",
+                    (e) => {
+                        if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                            // Stop the event before Bootstrap sees it,
+                            // but allow the browser to handle its default (back/forward)
+                            e.stopPropagation();
+                        }
+                    },
+                    true // before Bootstrap's listener
+                )
+            }
             </script>
         {% endblock %}
     </body>
