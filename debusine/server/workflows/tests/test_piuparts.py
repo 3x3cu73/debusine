@@ -219,7 +219,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 
@@ -1175,7 +1175,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
                     )
 
             root = self.playground.create_workflow(task_name="examplepipeline")
-            orchestrate_workflow(root)
+            self.assertTrue(orchestrate_workflow(root))
 
             piuparts = WorkRequest.objects.get(
                 task_type=TaskTypes.WORKFLOW,

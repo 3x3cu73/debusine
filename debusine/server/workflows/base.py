@@ -212,6 +212,10 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             WorkRequest.Statuses.PENDING,
             WorkRequest.Statuses.RUNNING,
         }:
+            # This may result in orchestrator errors, but if so the errors
+            # will be logged.  Workflows should not immediately propagate
+            # the error; they will eventually be marked as COMPLETED/ERROR
+            # once all their children have completed or aborted.
             orchestrate_workflow(work_request)
 
     @staticmethod
@@ -564,14 +568,16 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         raise NotImplementedError()
 
 
-def orchestrate_workflow(work_request: WorkRequest) -> None:
+def orchestrate_workflow(work_request: WorkRequest) -> bool:
     """
     Orchestrate a workflow in whatever way is appropriate.
 
     For a workflow callback, run ``callback`` and mark the work request as
     completed.  For a workflow, run ``populate`` and unblock workflow
     children, but leave the workflow running until all its children have
-    finished.  For any other work request, raise an error.
+    finished.  For any other work request, log an error.
+
+    Return False if any errors were logged, otherwise True.
     """
     try:
         try:
@@ -676,6 +682,8 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     f"{work_request.task_type}/{work_request.task_name}"
                 )
 
+        return True
+
     except WorkflowRunError as exc:
         logger.warning(
             "Error running work request %s/%s (%s): %s",
@@ -693,4 +701,4 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
             )
         except StatusChangeError:
             pass
-        raise
+        return False

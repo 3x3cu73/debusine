@@ -73,7 +73,7 @@ class UpdateSuiteWorkflowTests(TestCase):
         )
 
         workflow.mark_running()
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT CURRENT_TIMESTAMP")

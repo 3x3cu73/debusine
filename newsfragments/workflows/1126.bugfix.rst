@@ -1,0 +1,1 @@
+Don't propagate workflow orchestrator errors to their parent workflow; just log them (in the system log and in the work request's output data) and carry on.

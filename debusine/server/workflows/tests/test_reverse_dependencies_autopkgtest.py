@@ -670,7 +670,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         root.priority_base = priority_base
         root.save()
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root.children.get(
             task_type=TaskTypes.WORKFLOW,

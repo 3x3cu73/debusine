@@ -185,7 +185,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         root = self.playground.create_workflow(task_name="examplepipeline")
         self.assertEqual(root.workspace, template.workspace)
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 

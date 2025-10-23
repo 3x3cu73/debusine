@@ -116,7 +116,7 @@ class UpdateEnvironmentsWorkflowTests(
         )
         wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         children = list(wr.children.order_by("id"))
         self.assertEqual(len(children), 3)
@@ -271,7 +271,7 @@ class UpdateEnvironmentsWorkflowTests(
             }
         )
         wr = self.playground.create_workflow(template, task_data={})
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
         collection = self.playground.create_collection(

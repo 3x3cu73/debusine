@@ -303,7 +303,7 @@ class SbuildWorkflowTests(
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         expected_children = [
             (
@@ -447,7 +447,7 @@ class SbuildWorkflowTests(
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         expected_children = [
             (
@@ -519,7 +519,7 @@ class SbuildWorkflowTests(
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
@@ -654,7 +654,7 @@ class SbuildWorkflowTests(
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
@@ -731,7 +731,7 @@ class SbuildWorkflowTests(
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)

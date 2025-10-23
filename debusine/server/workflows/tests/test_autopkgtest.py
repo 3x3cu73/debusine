@@ -231,7 +231,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 

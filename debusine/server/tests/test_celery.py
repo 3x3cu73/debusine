@@ -17,7 +17,6 @@ from django.db import connections, transaction
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
-    ServerTaskRunError,
     WorkRequestNotPending,
     run_server_task,
     update_workflows,
@@ -101,7 +100,7 @@ class RunServerTaskTests(TestCase):
         self.assertIsInstance(result.result, WorkRequestNotPending)
 
     def test_bad_task_name(self) -> None:
-        """The Celery task fails if the work request has a bad task name."""
+        """The Celery task logs but does not fail if given a bad task name."""
         work_request = self.create_assigned_work_request()
         work_request.task_name = "nonexistent"
         work_request.save()
@@ -116,10 +115,8 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, ServerTaskRunError)
-        self.assertEqual(result.result.message, expected_message)
-        self.assertEqual(result.result.code, "setup-failed")
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -137,7 +134,7 @@ class RunServerTaskTests(TestCase):
         )
 
     def test_bad_task_data(self) -> None:
-        """The Celery task fails if the work request has bad task data."""
+        """The Celery task logs but does not fail if given bad task data."""
         work_request = self.create_assigned_work_request()
         work_request.task_data = {"nonexistent": True}
         work_request.configured_task_data = {"nonexistent": True}
@@ -155,10 +152,8 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, ServerTaskRunError)
-        self.assertTrue(result.result.message.startswith(expected_message))
-        self.assertEqual(result.result.code, "configure-failed")
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -178,7 +173,7 @@ class RunServerTaskTests(TestCase):
         )
 
     def test_external_task(self) -> None:
-        """The Celery task fails if asked to run an external task."""
+        """The Celery task logs but does not fail on an external task."""
         work_request = self.playground.create_worker_task(
             task_name="noop", task_data={"result": True}, worker=self.worker
         )
@@ -193,10 +188,8 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, ServerTaskRunError)
-        self.assertEqual(result.result.message, expected_message)
-        self.assertEqual(result.result.code, "wrong-task-type")
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -214,7 +207,7 @@ class RunServerTaskTests(TestCase):
         )
 
     def test_task_raises_exception(self) -> None:
-        """The Celery task fails if the task raises an exception."""
+        """The Celery task logs but does not fail if the task raises."""
         work_request = self.create_assigned_work_request(
             task_data=ServerNoopData(exception=True),
         )
@@ -229,13 +222,8 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, ServerTaskRunError)
-        self.assertEqual(
-            result.result.message,
-            "Execution failed: Client requested an exception",
-        )
-        self.assertEqual(result.result.code, "execute-failed")
+        self.assertFalse(result.failed())
+        self.assertFalse(result.result)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
