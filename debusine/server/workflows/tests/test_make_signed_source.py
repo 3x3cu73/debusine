@@ -149,7 +149,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 self.orchestrate_child(make_signed_source)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 

@@ -17,10 +17,7 @@ from django.db import transaction
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.base import (
-    WorkflowRunError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.tasks.models import OutputData, OutputDataError
 
 logger = logging.getLogger(__name__)
@@ -87,11 +84,4 @@ def run_workflow_task(work_request_id: int) -> bool:
     context.reset()
     work_request.set_current()
 
-    try:
-        orchestrate_workflow(work_request)
-    except WorkflowRunError:
-        # The details have been recorded in the work request's output data,
-        # so we don't need to fail the Celery task.
-        return False
-    else:
-        return True
+    return orchestrate_workflow(work_request)

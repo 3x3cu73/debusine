@@ -181,7 +181,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 self.orchestrate_child(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root.children.get(task_name="qa")
 

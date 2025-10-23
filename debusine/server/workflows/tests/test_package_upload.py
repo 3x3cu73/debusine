@@ -185,7 +185,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             template,
             task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
         )
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         return wr
 
@@ -390,7 +390,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             },
             parent=parent,
         )
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         self.assertEqual(
             wr.children.filter(task_name="mergeuploads").count(), 1
@@ -461,7 +461,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             name=f"build-{architectures[0]}",
             replace=True,
         )
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         self.assertEqual(
             wr.children.filter(task_name="mergeuploads").count(), 1

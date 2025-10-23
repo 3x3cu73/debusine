@@ -24,10 +24,7 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import (
-    WorkflowRunError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     QAFailOn,
@@ -40,6 +37,8 @@ from debusine.tasks.models import (
     CollectionItemMatcherKind,
     DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
+    OutputData,
+    OutputDataError,
 )
 
 
@@ -75,7 +74,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         return self.get_workflow(wr)
 
-    def orchestrate(self, extra_data: dict[str, Any]) -> WorkRequest:
+    def orchestrate(
+        self, extra_data: dict[str, Any], expect_success: bool = True
+    ) -> WorkRequest:
         """Create and orchestrate a DebianPipelineWorkflow."""
         data = {
             "source_artifact": self.source_artifact.id,
@@ -93,7 +94,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             task_data=DebianPipelineWorkflowData(**data),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        orchestrate_workflow(wr)
+        self.assertEqual(orchestrate_workflow(wr), expect_success)
 
         return wr
 
@@ -863,39 +864,55 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
     def test_populate_make_signed_source_missing_signed_source_purpose(
         self,
     ) -> None:
-        """Populate raise WorkflowRunError: missing required field."""
+        """Orchestrator error: missing required field."""
         msg = (
             'Orchestrator failed: "make_signed_source_purpose" must be '
             'set when signing the source'
         )
-        with self.assertRaisesRegex(WorkflowRunError, msg):
-            self.orchestrate(
-                extra_data={
-                    "source_artifact": self.source_artifact.id,
-                    "architectures": ["amd64"],
-                    "enable_make_signed_source": True,
-                    "signing_template_names": {"amd64": ["hello"]},
-                }
-            )
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": ["amd64"],
+                "enable_make_signed_source": True,
+                "signing_template_names": {"amd64": ["hello"]},
+            },
+            expect_success=False,
+        )
+        self.assertEqual(
+            workflow.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(message=msg, code="orchestrator-failed")
+                ]
+            ),
+        )
 
     def test_populate_make_signed_source_missing_make_signed_source_key(
         self,
     ) -> None:
-        """Populate raise WorkflowRunError: missing required field."""
+        """Orchestrator error: missing required field."""
         msg = (
             'Orchestrator failed: "make_signed_source_key" must be set '
             'when signing the source'
         )
-        with self.assertRaisesRegex(WorkflowRunError, msg):
-            self.orchestrate(
-                extra_data={
-                    "source_artifact": self.source_artifact.id,
-                    "architectures": ["amd64"],
-                    "enable_make_signed_source": True,
-                    "make_signed_source_purpose": KeyPurpose.UEFI,
-                    "signing_template_names": {"amd64": ["hello"]},
-                }
-            )
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": ["amd64"],
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+            },
+            expect_success=False,
+        )
+        self.assertEqual(
+            workflow.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(message=msg, code="orchestrator-failed")
+                ]
+            ),
+        )
 
     def test_populate_make_signed_source(self) -> None:
         """Populate create a make_signed_source workflow."""

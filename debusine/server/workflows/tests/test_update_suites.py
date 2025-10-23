@@ -216,7 +216,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         )
 
         workflow.set_current()
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         self.assertQuerySetEqual(
             workflow.children.values_list(
@@ -296,7 +296,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         )
         self.assertEqual(generated_key.status, WorkRequest.Statuses.PENDING)
 
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         generated_key.refresh_from_db()
         self.assertEqual(generated_key.status, WorkRequest.Statuses.COMPLETED)
@@ -341,7 +341,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
             logger="debusine.server.workflows.update_suites",
             level=logging.INFO,
         ):
-            orchestrate_workflow(workflow)
+            self.assertTrue(orchestrate_workflow(workflow))
 
         self.assertFalse(workflow.children.exists())
 
@@ -368,7 +368,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         )
 
         workflow.mark_running()
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         expected_children = [
             (
@@ -423,7 +423,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
 
         self.create_binary_package_item(suites[1])
 
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         expected_children.append(
             (
@@ -474,7 +474,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         )
 
         workflow.mark_running()
-        orchestrate_workflow(workflow)
+        self.assertTrue(orchestrate_workflow(workflow))
 
         self.assertQuerySetEqual(
             workflow.children.values_list(

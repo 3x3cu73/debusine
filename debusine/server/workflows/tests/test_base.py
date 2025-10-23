@@ -16,17 +16,17 @@ from unittest import mock
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait.models import ExternalDebsignData
-from debusine.server.workflows.base import (
-    Workflow,
-    WorkflowRunError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import SampleWorkflow
-from debusine.tasks.models import BaseDynamicTaskData
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    OutputData,
+    OutputDataError,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
@@ -48,7 +48,7 @@ class OrchestrateWorkflowTests(TestCase):
             create=True,
             return_value=True,
         ) as mock_noop_callback_test:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_noop_callback_test.assert_called_once_with()
         wr.refresh_from_db()
@@ -68,7 +68,7 @@ class OrchestrateWorkflowTests(TestCase):
             create=True,
             return_value=False,
         ) as mock_noop_callback_test:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_noop_callback_test.assert_called_once_with()
         wr.refresh_from_db()
@@ -82,6 +82,9 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        expected_message = (
+            "Orchestrator failed: Unhandled workflow callback step: test"
+        )
 
         with (
             mock.patch(
@@ -89,20 +92,29 @@ class OrchestrateWorkflowTests(TestCase):
                 create=True,
                 return_value=True,
             ) as mock_noop_callback_other,
-            self.assertRaises(WorkflowRunError) as raised,
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_callback_other.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(
-            raised.exception.message,
-            "Orchestrator failed: Unhandled workflow callback step: test",
-        )
-        self.assertEqual(raised.exception.code, "orchestrator-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="orchestrator-failed"
+                    )
+                ]
+            ),
+        )
 
     @preserve_task_registry()
     def test_workflow_callback_computes_dynamic_data(self) -> None:
@@ -132,7 +144,7 @@ class OrchestrateWorkflowTests(TestCase):
         )
 
         with mock.patch.object(ExampleWorkflow, "callback") as mock_callback:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_callback.assert_called_once_with(wr)
         parent.refresh_from_db()
@@ -171,7 +183,7 @@ class OrchestrateWorkflowTests(TestCase):
             ) as mock_compute_dynamic_data,
             mock.patch.object(ExampleWorkflow, "callback") as mock_callback,
         ):
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_compute_dynamic_data.assert_not_called()
         mock_callback.assert_called_once_with(wr)
@@ -186,23 +198,27 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_internal_task(task_name="workflow")
         expected_message = "Workflow callback is not contained in a workflow"
 
-        with (
-            self.assertLogsContains(
-                f"Error running work request Internal/workflow ({wr.id}): "
-                f"{expected_message}",
-                logger="debusine.server.workflows.base",
-                level=logging.WARNING,
-            ),
-            self.assertRaises(WorkflowRunError) as raised,
+        with self.assertLogsContains(
+            f"Error running work request Internal/workflow ({wr.id}): "
+            f"{expected_message}",
+            logger="debusine.server.workflows.base",
+            level=logging.WARNING,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="configure-failed"
+                    )
+                ]
+            ),
+        )
 
     def test_workflow_callback_bad_task_data(self) -> None:
         """A workflow callback with bad task data is skipped."""
@@ -224,17 +240,20 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_callback.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertTrue(raised.exception.message.startswith(expected_message))
-        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        assert isinstance(wr.output_data, OutputData)
+        assert wr.output_data.errors is not None
+        self.assertEqual(len(wr.output_data.errors), 1)
+        self.assertTrue(
+            wr.output_data.errors[0].message.startswith(expected_message)
+        )
+        self.assertEqual(wr.output_data.errors[0].code, "configure-failed")
 
     def test_workflow_callback_with_failing_compute_dynamic_data(self) -> None:
         """A workflow callback where computing dynamic data fails is skipped."""
@@ -262,17 +281,23 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_callback.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "dynamic-data-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="dynamic-data-failed"
+                    )
+                ]
+            ),
+        )
 
     def test_workflow_callback_fails(self) -> None:
         """A workflow callback that fails is logged."""
@@ -293,17 +318,23 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_callback.assert_called_once_with(wr)
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "orchestrator-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="orchestrator-failed"
+                    )
+                ]
+            ),
+        )
 
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
@@ -317,7 +348,7 @@ class OrchestrateWorkflowTests(TestCase):
             "debusine.server.workflows.noop.NoopWorkflow.populate",
             side_effect=populate,
         ) as mock_noop_populate:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_called_once_with()
         wr.refresh_from_db()
@@ -332,7 +363,7 @@ class OrchestrateWorkflowTests(TestCase):
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.populate"
         ) as mock_noop_populate:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_called_once_with()
         wr.refresh_from_db()
@@ -362,7 +393,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_workflow(task_name="example")
         wr.mark_running()
 
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         wr.refresh_from_db()
         self.assertEqual(wr.dynamic_task_data, {"dynamic": "foo"})
@@ -393,17 +424,20 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertTrue(raised.exception.message.startswith(expected_message))
-        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        assert isinstance(wr.output_data, OutputData)
+        assert wr.output_data.errors is not None
+        self.assertEqual(len(wr.output_data.errors), 1)
+        self.assertTrue(
+            wr.output_data.errors[0].message.startswith(expected_message)
+        )
+        self.assertEqual(wr.output_data.errors[0].code, "configure-failed")
 
     def test_workflows_with_failing_compute_dynamic_data(self) -> None:
         """A workflow where computing dynamic data fails is skipped."""
@@ -426,47 +460,51 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "dynamic-data-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="dynamic-data-failed"
+                    )
+                ]
+            ),
+        )
 
     def test_workflow_wrong_status(self) -> None:
         """A workflow in the wrong status is skipped."""
         wr = self.playground.create_workflow(
             task_name="noop", mark_pending=False
         )
+        expected_message = "Failed to mark work request as running"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
             self.assertLogsContains(
-                f"Error running work request Workflow/noop ({wr.id}):"
-                " Failed to mark work request as running",
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"{expected_message}",
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_not_called()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(
-            raised.exception.message, "Failed to mark work request as running"
-        )
-        self.assertEqual(raised.exception.code, "status-change-failed")
         wr.refresh_from_db()
         # The work request remains blocked.
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        # No errors are logged in output_data, because the work request may
+        # make progress in the future.
+        self.assertIsNone(wr.output_data)
 
     def test_workflow_fails(self) -> None:
         """A workflow that fails is logged."""
@@ -485,17 +523,23 @@ class OrchestrateWorkflowTests(TestCase):
                 logger="debusine.server.workflows.base",
                 level=logging.WARNING,
             ),
-            self.assertRaises(WorkflowRunError) as raised,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_called_once_with()
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "orchestrator-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="orchestrator-failed"
+                    )
+                ]
+            ),
+        )
 
     def test_workflow_unblocks_children(self) -> None:
         """Workflow children are unblocked if possible."""
@@ -510,7 +554,7 @@ class OrchestrateWorkflowTests(TestCase):
             "debusine.server.workflows.noop.NoopWorkflow.populate",
             side_effect=populate,
         ) as mock_noop_populate:
-            orchestrate_workflow(wr)
+            self.assertTrue(orchestrate_workflow(wr))
 
         mock_noop_populate.assert_called_once_with()
         wr.refresh_from_db()
@@ -526,23 +570,27 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_worker_task(assign_new_worker=True)
         expected_message = "Does not have a workflow orchestrator"
 
-        with (
-            self.assertLogsContains(
-                f"Error running work request {wr.task_type}/{wr.task_name} "
-                f"({wr.id}): {expected_message}",
-                logger="debusine.server.workflows.base",
-                level=logging.WARNING,
-            ),
-            self.assertRaises(WorkflowRunError) as raised,
+        with self.assertLogsContains(
+            f"Error running work request {wr.task_type}/{wr.task_name} "
+            f"({wr.id}): {expected_message}",
+            logger="debusine.server.workflows.base",
+            level=logging.WARNING,
         ):
-            orchestrate_workflow(wr)
+            self.assertFalse(orchestrate_workflow(wr))
 
-        self.assertEqual(raised.exception.work_request, wr)
-        self.assertEqual(raised.exception.message, expected_message)
-        self.assertEqual(raised.exception.code, "configure-failed")
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="configure-failed"
+                    )
+                ]
+            ),
+        )
 
 
 class TaskConfigurationTests(TestCase):
