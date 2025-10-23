@@ -9,6 +9,7 @@
 
 """Tests for the workflow views."""
 
+import copy
 from typing import Any, ClassVar, assert_never
 
 from django.conf import settings
@@ -490,6 +491,14 @@ class WorkflowTemplateViewSetTests(TestCase):
             headers=self._headers(user_token),
         )
 
+    def assertSampleUnchanged(self) -> None:
+        """Ensure self.sample is unchanged."""
+        self.sample.refresh_from_db()
+        self.assertEqual(self.sample.name, "sample")
+        self.assertEqual(self.sample.task_name, "noop")
+        self.assertEqual(self.sample.priority, 0)
+        self.assertEqual(self.sample.task_data, {})
+
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
         for method in ("get", "list", "post", "put", "patch"):
@@ -601,8 +610,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 )
                 self.assertResponseProblem(
                     response,
-                    "playground cannot configure workspace"
-                    f" {self.scenario.workspace}",
+                    "playground cannot configure sample",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -630,7 +638,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             )
             self.assertResponseProblem(
                 response,
-                ("playground cannot configure workspace" " debusine/System"),
+                "playground cannot configure sample",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
@@ -820,8 +828,42 @@ class WorkflowTemplateViewSetTests(TestCase):
         )
         self.assertEqual(template.priority, 1)
 
-    @override_permission(Workspace, "can_configure", AllowAll)
-    def test_patch_success(self) -> None:
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_noop(self) -> None:
+        response = self.patch(data={})
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == self.sample_client.dict()
+        self.assertSampleUnchanged()
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_post_noop_all_set(self) -> None:
+        response = self.patch(
+            data={
+                "name": "sample",
+                "task_name": "noop",
+                "priority": 0,
+                "task_data": {},
+            },
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == self.sample_client.dict()
+        self.assertSampleUnchanged()
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_rename(self) -> None:
+        response = self.patch(data={"name": "renamed"})
+        new_data = self.assertAPIResponseOk(response)
+        changed = self.sample_client.dict()
+        changed["name"] = "renamed"
+        assert new_data == changed
+        self.sample.refresh_from_db()
+        self.assertEqual(self.sample.name, "renamed")
+        self.assertEqual(self.sample.task_name, "noop")
+        self.assertEqual(self.sample.priority, 0)
+        self.assertEqual(self.sample.task_data, {})
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_task_data(self) -> None:
         task_data = {"changed": True}
         response = self.patch(
             workflow_template=self.sample, data={"task_data": task_data}
@@ -830,7 +872,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.sample.refresh_from_db()
         self.assertEqual(self.sample.task_data, task_data)
 
-    @override_permission(Workspace, "can_configure", AllowAll)
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
     def test_patch_positive_priority_without_permissions(self) -> None:
         response = self.patch(
             workflow_template=self.sample, data={"priority": 1}
@@ -842,7 +884,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    @override_permission(Workspace, "can_configure", AllowAll)
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
     def test_patch_positive_priority_with_permissions(self) -> None:
         self.playground.add_user_permission(
             self.scenario.user, WorkRequest, "manage_workrequest_priorities"
@@ -853,6 +895,70 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertAPIResponseOk(response)
         self.sample.refresh_from_db()
         self.assertEqual(self.sample.priority, 1)
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_change_all(self) -> None:
+        response = self.patch(
+            data={
+                "name": "renamed",
+                "priority": -3,
+                "task_name": "noop",
+                "task_data": {"changed": True},
+            }
+        )
+        new_data = self.assertAPIResponseOk(response)
+        assert new_data == {
+            "id": self.sample.pk,
+            "name": "renamed",
+            "task_name": "noop",
+            "priority": -3,
+            "task_data": {"changed": True},
+        }
+        self.sample.refresh_from_db()
+        self.assertEqual(self.sample.name, "renamed")
+        self.assertEqual(self.sample.task_name, "noop")
+        self.assertEqual(self.sample.priority, -3)
+        self.assertEqual(self.sample.task_data, {"changed": True})
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_cannot_change_task_name(self) -> None:
+        response = self.patch(
+            workflow_template=self.sample, data={"task_name": "sbuild"}
+        )
+        self.assertResponseProblem(
+            response,
+            "The task name of a workflow template cannot be changed",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertSampleUnchanged()
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_rename_conflict(self) -> None:
+        self.playground.create_workflow_template("renamed", task_name="noop")
+
+        response = self.patch(data={"name": "renamed"})
+        self.assertResponseProblem(
+            response,
+            "New name conflicts with an existing workflow template",
+            detail_pattern=(
+                "A workflow template called 'renamed' already exists"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertSampleUnchanged()
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_patch_rename_no_conflict_in_other_workspaces(self) -> None:
+        other = self.playground.create_workspace(name="other")
+        self.playground.create_workflow_template(
+            "renamed", task_name="noop", workspace=other
+        )
+
+        response = self.patch(data={"name": "renamed"})
+        new_data = self.assertAPIResponseOk(response)
+        changed = self.sample_client.dict()
+        changed["name"] = "renamed"
+        assert new_data == changed
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_debusine_workflow_template_create(self) -> None:
@@ -892,6 +998,23 @@ class WorkflowTemplateViewSetTests(TestCase):
         debusine = self.get_debusine()
         result = debusine.workflow_template_iter(self.scenario.workspace.name)
         self.assertEqual([c.name for c in result], ["sample"])
+
+    @override_permission(WorkflowTemplate, "can_configure", AllowAll)
+    def test_debusine_workflow_template_update(self) -> None:
+        debusine = self.get_debusine()
+        changed = copy.copy(self.sample_client)
+        changed.name = "renamed"
+        changed.priority = -2
+        changed.task_data = {"changed": True}
+        result = debusine.workflow_template_update(
+            self.scenario.workspace.name, changed
+        )
+        self.assertEqual(result, changed)
+        self.sample.refresh_from_db()
+        self.assertEqual(self.sample.name, "renamed")
+        self.assertEqual(self.sample.task_name, "noop")
+        self.assertEqual(self.sample.priority, -2)
+        self.assertEqual(self.sample.task_data, {"changed": True})
 
 
 class WorkflowViewTests(TestCase):

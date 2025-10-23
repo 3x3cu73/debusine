@@ -383,6 +383,16 @@ class Debusine:
             expected_class=WorkflowTemplateData,
         )
 
+    def workflow_template_update(
+        self, workspace: str, data: WorkflowTemplateData
+    ) -> WorkflowTemplateData:
+        """Set information for a workflow template."""
+        return self._debusine_http_client.patch(
+            f"/workflow-template/{quote(workspace)}/{data.id}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=WorkflowTemplateData,
+        )
+
     def workflow_create(
         self, create_workflow: CreateWorkflowRequest
     ) -> WorkRequestResponse:

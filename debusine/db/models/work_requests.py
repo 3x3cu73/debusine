@@ -377,6 +377,10 @@ class WorkflowTemplate(models.Model):
         help_text="Base priority for work requests created from this template",
     )
 
+    def __str__(self) -> str:
+        """Return a string representation."""
+        return self.name
+
     def clean(self) -> None:
         """
         Ensure that task_name and task data are valid.

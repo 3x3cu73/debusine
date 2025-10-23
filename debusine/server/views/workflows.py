@@ -143,6 +143,53 @@ class WorkflowTemplateViewSet(
                     "You are not permitted to set positive priorities"
                 )
 
+    def set_name(self, instance: WorkflowTemplate, name: str) -> bool:
+        """
+        Rename the workflow template.
+
+        :return: True if the name has been changed
+        """
+        if name == instance.name:
+            return False
+
+        if WorkflowTemplate.objects.filter(
+            workspace=instance.workspace,
+            name=name,
+        ).exists():
+            raise DebusineAPIException(
+                title="New name conflicts with an existing workflow template",
+                detail=f"A workflow template called {name!r} already exists",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        instance.name = name
+        return True
+
+    def set_priority(self, instance: WorkflowTemplate, value: int) -> bool:
+        """
+        Set the priority.
+
+        :return: True if the value has been changed
+        """
+        if value == instance.priority:
+            return False
+        instance.priority = value
+        return True
+
+    def set_data(
+        self, instance: WorkflowTemplate, value: dict[str, Any]
+    ) -> bool:
+        """
+        Set the task data.
+
+        :return: True if the value has been changed
+        """
+        if value == instance.task_data:
+            return False
+        # TODO: The key-value data should be validated, once we can (See #818)
+        instance.task_data = value
+        return True
+
     def perform_create(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
@@ -156,9 +203,41 @@ class WorkflowTemplateViewSet(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
         """Update a workflow template."""
-        self.enforce(context.require_workspace().can_configure)
+        assert isinstance(serializer, WorkflowTemplateSerializer)
+        instance = serializer.instance
+        assert isinstance(instance, WorkflowTemplate)
+        self.enforce(instance.can_configure)
         self._check_permissions(serializer)
-        super().perform_update(serializer)
+
+        changed: bool = False
+        if "name" in serializer.validated_data:
+            changed = (
+                self.set_name(instance, serializer.validated_data["name"])
+                or changed
+            )
+        if "task_name" in serializer.validated_data:
+            if serializer.validated_data["task_name"] != instance.task_name:
+                raise DebusineAPIException(
+                    title="The task name of a workflow template"
+                    " cannot be changed",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+        if "priority" in serializer.validated_data:
+            changed = (
+                self.set_priority(
+                    instance,
+                    serializer.validated_data["priority"],
+                )
+                or changed
+            )
+        if "task_data" in serializer.validated_data:
+            changed = (
+                self.set_data(instance, serializer.validated_data["task_data"])
+                or changed
+            )
+
+        if changed:
+            instance.save()
 
 
 class WorkflowView(BaseAPIView):

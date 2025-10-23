@@ -74,8 +74,8 @@ class WorkflowTemplateCommand(
         rich.print(table)
 
 
-class CreateBase(WorkflowTemplateCommand, abc.ABC):
-    """Base for both workflow template creation commands."""
+class InputBase(WorkflowTemplateCommand, abc.ABC):
+    """Add arguments to input parts of a WorkflowTemplate."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
@@ -84,32 +84,53 @@ class CreateBase(WorkflowTemplateCommand, abc.ABC):
         parser.add_argument(
             "--data",
             type=argparse.FileType("r"),
-            default="-",
-            help=(
-                "File path (or - for stdin) to read the data or the workflow "
-                "template. YAML format. Defaults to stdin."
-            ),
+            help="File path (or - for stdin) to read the data "
+            "for the workflow template. YAML format. Defaults to stdin.",
+            default=None,
         )
         parser.add_argument(
             "--priority",
             type=int,
-            default=0,
+            default=None,
             help="Base priority for work requests created from this template",
         )
 
+    #: Priority set by the user
+    new_priority: int | None
+    #: Data set by the user
+    new_data: dict[str, Any] | None
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Populate new_priority and new_data."""
+        super().__init__(args)
+
+        self.new_priority = self.args.priority
+
+        if self.args.data is not None:
+            data = self.args.data.read()
+            self.args.data.close()
+            if self.args.data == sys.stdin:
+                self.yaml_in_input = True
+            self.new_data = self._parse_yaml_data(data)
+        else:
+            self.new_data = None
+
+
+class CreateBase(InputBase, abc.ABC):
+    """Base for both workflow template creation commands."""
+
     def run(self) -> None:
         """Run the command."""
-        data = self.args.data.read()
-        self.args.data.close()
-        if self.args.data == sys.stdin:
-            print("---")  # avoid confusion between input and output
-        parsed_task_data = self._parse_yaml_data(data)
+        # Create defaults to reading from stdin when --data is not provided
+        if self.new_data is None:
+            self.yaml_in_input = True
+            self.new_data = self._parse_yaml_data(sys.stdin.read())
 
         workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
-            task_data=parsed_task_data,
-            priority=self.args.priority,
+            task_data=self.new_data or {},
+            priority=self.new_priority or 0,
         )
 
         output: dict[str, Any]
@@ -129,6 +150,8 @@ class CreateBase(WorkflowTemplateCommand, abc.ABC):
                 "message": f"Workflow template registered: {url}",
                 "workflow_template_id": created.id,
             }
+        if self.yaml_in_input:
+            print("---")  # avoid confusion between input and output
         self._print_yaml(output)
 
 
@@ -197,4 +220,38 @@ class Show(WorkflowTemplateCommand, group="workflow-template"):
             instance = self.debusine.workflow_template_get(
                 self.workspace, self.args.name
             )
+        self.show(instance)
+
+
+class Manage(InputBase, group="workflow-template"):
+    """Configure an existing collection."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "name", type=str, default="_", help="workflow template name or id"
+        )
+        parser.add_argument("--rename", type=str, help="rename collection")
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            instance = self.debusine.workflow_template_get(
+                self.workspace, self.args.name
+            )
+
+        if self.new_priority is not None:
+            instance.priority = self.new_priority
+        if self.new_data is not None:
+            instance.task_data = self.new_data
+        if (name := self.args.rename) is not None:
+            instance.name = name
+
+        with self._api_call_or_fail():
+            instance = self.debusine.workflow_template_update(
+                self.workspace, instance
+            )
+
         self.show(instance)

@@ -368,3 +368,72 @@ class ShowTests(BaseCliTests):
         self.assertEqual(stderr, "")
         get.assert_called_once_with("workspace", "sample")
         show.assert_called_once_with(self.data)
+
+
+class ManageTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_templates.Manage` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sample = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            task_data={"test": 2},
+            priority=42,
+        )
+        self.edited = self.sample.copy()
+
+    def assertManages(self, *args: str) -> None:
+        """Call workflow_template_update and match self.edited."""
+        command = self.create_command(
+            [
+                "workflow-template",
+                "manage",
+                "--workspace=workspace",
+                "sample",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_get",
+                return_value=self.sample,
+            ),
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_update",
+                return_value=self.edited,
+            ) as update,
+            mock.patch.object(command, "show") as show,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        update.assert_called_once_with("workspace", self.edited)
+        show.assert_called_once_with(self.edited)
+
+    def test_rename(self) -> None:
+        self.edited.name = "renamed"
+        self.assertManages("--rename=renamed")
+
+    def test_set_priority(self) -> None:
+        self.edited.priority = 1
+        self.assertManages("--priority=1")
+
+    def test_set_data(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'test': 7}")
+        self.edited.task_data = {"test": 7}
+        self.assertManages(f"--data={infile}")
+
+    def test_set_data_stdin(self) -> None:
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.edited.task_data = {"test": 7}
+        self.assertManages("--data=-")

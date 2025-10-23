@@ -5119,6 +5119,12 @@ class WorkflowTemplateTests(TestCase):
             {"task_data": messages},
         )
 
+    def test_str(self) -> None:
+        wt = self.playground.create_workflow_template(
+            "sample", task_name="noop"
+        )
+        self.assertEqual(str(wt), "sample")
+
     def test_update_suites_with_well_known_name(self) -> None:
         """``update_suites`` can be created with the expected name."""
         self.playground.create_workflow_template(
