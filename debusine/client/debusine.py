@@ -373,6 +373,16 @@ class Debusine:
             f"/workflow-template/{quote(workspace)}/", WorkflowTemplateData
         )
 
+    def workflow_template_get(
+        self, workspace: str, workflow_template: int | str
+    ) -> WorkflowTemplateData:
+        """Fetch information about a workflow template."""
+        name = quote(str(workflow_template))
+        return self._debusine_http_client.get(
+            f"/workflow-template/{quote(workspace)}/{quote(name)}/",
+            expected_class=WorkflowTemplateData,
+        )
+
     def workflow_create(
         self, create_workflow: CreateWorkflowRequest
     ) -> WorkRequestResponse:

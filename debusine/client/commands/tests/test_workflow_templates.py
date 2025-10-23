@@ -314,3 +314,57 @@ class ListTests(BaseCliTests):
         self.assertEqual(stderr, "")
         collection_iter.assert_called_once_with("workspace")
         list_.assert_called_once_with([self.data])
+
+
+class ShowTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_template.Show` class."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.data = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            task_data={"test": 2},
+            priority=42,
+        )
+
+    def test_show_id(self) -> None:
+        command = self.create_command(
+            ["workflow-template", "show", "--workspace=workspace", "42"]
+        )
+        assert isinstance(command, DebusineCommand)
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_get",
+                return_value=self.data,
+            ) as get,
+            mock.patch.object(command, "show") as show,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        get.assert_called_once_with("workspace", "42")
+        show.assert_called_once_with(self.data)
+
+    def test_show_name(self) -> None:
+        command = self.create_command(
+            ["workflow-template", "show", "--workspace=workspace", "sample"]
+        )
+        assert isinstance(command, DebusineCommand)
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_get",
+                return_value=self.data,
+            ) as get,
+            mock.patch.object(command, "show") as show,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        get.assert_called_once_with("workspace", "sample")
+        show.assert_called_once_with(self.data)

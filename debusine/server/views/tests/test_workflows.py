@@ -21,6 +21,7 @@ from rest_framework.test import APIClient
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.client.models import (
     StrictBaseModel,
+    WorkflowTemplateData,
     WorkflowTemplateDataNew,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
@@ -338,6 +339,7 @@ class WorkflowTemplateViewSetTests(TestCase):
 
     scenario = scenarios.DefaultContextAPI()
     sample: ClassVar[WorkflowTemplate]
+    sample_client: ClassVar[WorkflowTemplateData]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -345,6 +347,13 @@ class WorkflowTemplateViewSetTests(TestCase):
         super().setUpTestData()
         cls.sample = cls.playground.create_workflow_template(
             "sample", task_name="noop"
+        )
+        cls.sample_client = WorkflowTemplateData(
+            id=cls.sample.id,
+            name=cls.sample.name,
+            task_name=cls.sample.task_name,
+            priority=cls.sample.priority,
+            task_data=cls.sample.task_data,
         )
 
     def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
@@ -380,7 +389,7 @@ class WorkflowTemplateViewSetTests(TestCase):
 
     def _reverse_detail(
         self,
-        workflow_template: int | WorkflowTemplate | None,
+        workflow_template: int | str | WorkflowTemplate | None,
         workspace: Workspace | str | None,
         **kwargs: str,
     ) -> str:
@@ -392,6 +401,8 @@ class WorkflowTemplateViewSetTests(TestCase):
                 kwargs["pk"] = str(self.sample.pk)
             case int():
                 kwargs["pk"] = str(workflow_template)
+            case str():
+                kwargs["pk"] = workflow_template
             case WorkflowTemplate():
                 kwargs["pk"] = str(workflow_template.pk)
             case _ as unreachable:
@@ -412,7 +423,7 @@ class WorkflowTemplateViewSetTests(TestCase):
 
     def get(
         self,
-        workflow_template: int | WorkflowTemplate | None = None,
+        workflow_template: int | str | WorkflowTemplate | None = None,
         workspace: Workspace | str | None = None,
         user_token: bool = True,
     ) -> TestResponseType:
@@ -637,6 +648,20 @@ class WorkflowTemplateViewSetTests(TestCase):
             },
         )
 
+    def test_get_name_success(self) -> None:
+        response = self.get(workflow_template="sample")
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(
+            data,
+            {
+                "id": self.sample.id,
+                "name": self.sample.name,
+                "task_name": self.sample.task_name,
+                "task_data": self.sample.task_data,
+                "priority": self.sample.priority,
+            },
+        )
+
     def test_get_honours_workspace(self) -> None:
         workspace = self.playground.create_workspace(
             name="workspace", public=True
@@ -848,6 +873,20 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(result.name, "test")
         self.assertEqual(result.task_data, {})
         self.assertEqual(result.priority, 0)
+
+    def test_debusine_workflow_template_get_pk(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.workflow_template_get(
+            self.scenario.workspace.name, self.sample.pk
+        )
+        self.assertEqual(result, self.sample_client)
+
+    def test_debusine_workflow_template_get_name(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.workflow_template_get(
+            self.scenario.workspace.name, self.sample.name
+        )
+        self.assertEqual(result, self.sample_client)
 
     def test_debusine_workflow_template_iter(self) -> None:
         debusine = self.get_debusine()

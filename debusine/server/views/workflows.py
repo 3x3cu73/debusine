@@ -14,6 +14,7 @@ from typing import Any
 
 from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
+from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -111,6 +112,18 @@ class WorkflowTemplateViewSet(
             .filter(workspace=context.require_workspace())
             .order_by("name")
         )
+
+    def get_object(self) -> WorkflowTemplate:
+        """Return the object the view is displaying."""
+        queryset = self.filter_queryset(self.get_queryset())
+        pk = self.kwargs["pk"]
+        if pk.isdigit():
+            obj = get_object_or_404(queryset, pk=int(pk))
+        else:
+            obj = get_object_or_404(queryset, name=pk)
+        # May raise a permission denied
+        self.check_object_permissions(self.request, obj)
+        return obj
 
     def _check_permissions(
         self, serializer: BaseSerializer[WorkflowTemplate]

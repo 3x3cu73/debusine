@@ -178,3 +178,23 @@ class List(WorkflowTemplateCommand, group="workflow-template"):
         with self._api_call_or_fail():
             instances = self.debusine.workflow_template_iter(self.workspace)
             self.list(instances)
+
+
+class Show(WorkflowTemplateCommand, group="workflow-template"):
+    """Show an existing workflow template."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "name", type=str, default="_", help="workflow template name or id"
+        )
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            instance = self.debusine.workflow_template_get(
+                self.workspace, self.args.name
+            )
+        self.show(instance)
