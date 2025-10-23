@@ -88,7 +88,16 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
 # can't fix that here.
 @shared_task  # type: ignore[misc]
 def run_server_task(work_request_id: int) -> bool:
-    """Run a :py:class:`BaseTask` via Celery."""
+    """
+    Run a :py:class:`BaseServerTask` via Celery.
+
+    :param work_request_id: The ID of the work request to run.
+    :raises WorkRequest.DoesNotExist: if ``work_request_id`` does not exist.
+    :raises WorkRequestNotPending: if the given work request's status is not
+      "pending".
+    :return: True if the server task succeeded; False if it failed or raised
+      an exception.
+    """
     try:
         work_request = WorkRequest.objects.get(pk=work_request_id)
     except WorkRequest.DoesNotExist:
@@ -124,7 +133,7 @@ def run_server_task(work_request_id: int) -> bool:
                 errors=[OutputDataError(message=exc.message, code=exc.code)]
             ),
         )
-        raise
+        return False
 
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
