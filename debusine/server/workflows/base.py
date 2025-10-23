@@ -692,6 +692,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
             exc.work_request.task_name,
             exc.work_request.id,
             exc.message,
+            exc_info=True,
         )
         try:
             work_request.mark_completed(
