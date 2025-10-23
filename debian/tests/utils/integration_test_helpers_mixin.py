@@ -325,9 +325,10 @@ class IntegrationTestHelpersMixin(TestCase):
         }
 
         workflow_template_result = Client.execute_command(
-            "create-workflow-template",
-            f"mmdebstrap-environment-{'-'.join(suites)}",
+            "workflow-template",
+            "create",
             "update_environments",
+            f"mmdebstrap-environment-{'-'.join(suites)}",
             stdin=yaml.safe_dump(template_data),
         )
         assert workflow_template_result.returncode == 0

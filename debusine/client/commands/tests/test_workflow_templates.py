@@ -23,8 +23,8 @@ from debusine.client.models import WorkflowTemplateRequest
 from debusine.test.test_utils import create_workflow_template_response
 
 
-class CliCreateWorkflowTemplateTests(BaseCliTests):
-    """Tests for the CLI `create-workflow-template` command."""
+class CreateTests(BaseCliTests):
+    """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
@@ -34,7 +34,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         mocked_sys_stdin_read.return_value = "{}"
 
         cli = self.create_cli(
-            ["workflow-template", "create", "test", task_name]
+            ["workflow-template", "create", task_name, "test"]
         )
 
         with mock.patch.object(
@@ -120,8 +120,8 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
           cli_args.
         :param use_stdin: to pass the generated data: use_stdin or a file.
         """
-        template_name = cli_args[0]
-        task_name = cli_args[1]
+        task_name = cli_args[0]
+        template_name = cli_args[1]
 
         workflow_template_id = 11
         data = {"target_distribution": "bookworm"}
@@ -173,19 +173,19 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
     def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
         workspace_name = "Testing"
-        args = ["sbuild-test", "sbuild", "--workspace", workspace_name]
+        args = ["sbuild", "sbuild-test", "--workspace", workspace_name]
         self.verify_create_workflow_template_scenario(
             args, workspace=workspace_name
         )
 
     def test_success_data_from_file(self) -> None:
         """CLI creates a workflow template with data from a file."""
-        args = ["sbuild-test", "sbuild"]
+        args = ["sbuild", "sbuild-test"]
         self.verify_create_workflow_template_scenario(args)
 
     def test_success_data_from_stdin(self) -> None:
         """CLI creates a workflow template with data from stdin."""
-        args = ["sbuild-test", "sbuild"]
+        args = ["sbuild", "sbuild-test"]
         self.verify_create_workflow_template_scenario(args, use_stdin=True)
 
     def test_data_is_empty(self) -> None:
@@ -195,8 +195,8 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
             [
                 "workflow-template",
                 "create",
-                "sbuild-test",
                 "sbuild",
+                "sbuild-test",
                 "--data",
                 str(empty_file),
             ]
@@ -239,8 +239,8 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
                     [
                         "workflow-template",
                         "create",
-                        "template-name",
                         "task-name",
+                        "template-name",
                     ]
                 )
                 stderr, stdout = self.capture_output(
