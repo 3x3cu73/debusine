@@ -155,50 +155,6 @@ class ArchiveViewTests(TestCase, ABC):
 class ArchiveFileViewTests(ArchiveViewTests, ABC):
     """Helper methods for testing archive file views."""
 
-    def create_source_package(
-        self, name: str, version: str, paths: list[str] | dict[str, bytes]
-    ) -> Artifact:
-        """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": name,
-                "version": version,
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
-            paths=paths,
-            create_files=True,
-        )
-        return artifact
-
-    def create_binary_package(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        name: str,
-        version: str,
-        architecture: str,
-        paths: list[str] | dict[str, bytes],
-    ) -> Artifact:
-        """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {
-                    "Package": name,
-                    "Version": version,
-                    "Architecture": architecture,
-                },
-                "deb_control_files": [],
-            },
-            paths=paths,
-            create_files=True,
-        )
-        return artifact
-
     def create_repository_index(
         self, path: str, contents: bytes | None = None
     ) -> Artifact:
@@ -979,10 +935,13 @@ class PoolFileViewTests(ArchiveFileViewTests):
             ),
         ):
             self.suites[suite_name].manager.add_artifact(
-                self.create_source_package(
+                self.playground.create_minimal_source_package_artifact(
                     name,
                     version,
-                    {path: f"Contents of {path}".encode() for path in paths},
+                    paths={
+                        path: f"Contents of {path}".encode() for path in paths
+                    },
+                    create_files=True,
                 ),
                 user=self.scenario.user,
                 variables={"component": component, "section": "devel"},
@@ -1040,13 +999,14 @@ class PoolFileViewTests(ArchiveFileViewTests):
         ):
             deb_path = f"{name}_{version.split(':')[-1]}_{architecture}.deb"
             self.suites[suite_name].manager.add_artifact(
-                self.create_binary_package(
+                self.playground.create_minimal_binary_package_artifact(
                     srcpkg_name,
                     srcpkg_version,
                     name,
                     version,
                     architecture,
-                    {deb_path: f"Contents of {deb_path}".encode()},
+                    paths={deb_path: f"Contents of {deb_path}".encode()},
+                    create_files=True,
                 ),
                 user=self.scenario.user,
                 variables={
@@ -1084,16 +1044,17 @@ class PoolFileViewTests(ArchiveFileViewTests):
         for version in ("1.1-1", "1.1-2", "1.1-3"):
             items.append(
                 self.suites["bookworm"].manager.add_artifact(
-                    self.create_source_package(
+                    self.playground.create_minimal_source_package_artifact(
                         "hello",
                         version,
-                        {
+                        paths={
                             path: f"Contents of {path}".encode()
                             for path in (
                                 f"hello_{version}.dsc",
                                 f"hello_{version.split('-')[0]}.orig.tar.xz",
                             )
                         },
+                        create_files=True,
                     ),
                     user=self.scenario.user,
                     variables={"component": "main", "section": "devel"},
@@ -1150,8 +1111,11 @@ class PoolFileViewTests(ArchiveFileViewTests):
     def test_suite_not_exported(self) -> None:
         contents = b"dsc file\n"
         self.suites["bookworm"].manager.add_artifact(
-            self.create_source_package(
-                "hello", "1.0", {"hello_1.0.dsc": contents}
+            self.playground.create_minimal_source_package_artifact(
+                "hello",
+                "1.0",
+                paths={"hello_1.0.dsc": contents},
+                create_files=True,
             ),
             user=self.scenario.user,
             variables={"component": "main", "section": "devel"},
@@ -1175,13 +1139,21 @@ class PoolFileViewTests(ArchiveFileViewTests):
 
     def test_wrong_component(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
+            self.playground.create_minimal_source_package_artifact(
+                "hello", "1.0", paths=["hello_1.0.dsc"], create_files=True
+            ),
             user=self.scenario.user,
             variables={"component": "main", "section": "devel"},
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_binary_package(
-                "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
+            self.playground.create_minimal_binary_package_artifact(
+                "hello",
+                "1.0",
+                "hello",
+                "1.0",
+                "amd64",
+                paths=["hello_1.0_amd64.deb"],
+                create_files=True,
             ),
             user=self.scenario.user,
             variables={
@@ -1204,13 +1176,21 @@ class PoolFileViewTests(ArchiveFileViewTests):
 
     def test_wrong_source_prefix(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
+            self.playground.create_minimal_source_package_artifact(
+                "hello", "1.0", paths=["hello_1.0.dsc"], create_files=True
+            ),
             user=self.scenario.user,
             variables={"component": "main", "section": "devel"},
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_binary_package(
-                "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
+            self.playground.create_minimal_binary_package_artifact(
+                "hello",
+                "1.0",
+                "hello",
+                "1.0",
+                "amd64",
+                paths=["hello_1.0_amd64.deb"],
+                create_files=True,
             ),
             user=self.scenario.user,
             variables={
