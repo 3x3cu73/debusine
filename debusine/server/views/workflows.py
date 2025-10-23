@@ -41,7 +41,12 @@ logger = logging.getLogger(__name__)
 
 
 class WorkflowTemplateView(CreateAPIViewBase[WorkflowTemplate], BaseAPIView):
-    """Return, create and delete workflow templates."""
+    """
+    Return, create and delete workflow templates.
+
+    This is a legacy view for compatibility with debusine clients up to and
+    including the trixie version
+    """
 
     permission_classes = [IsTokenUserAuthenticated]
     serializer_class = LegacyWorkflowTemplateSerializer
@@ -82,6 +87,7 @@ class WorkflowTemplateViewSet(
     BaseAPIView,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
     mixins.UpdateModelMixin,
     mixins.DestroyModelMixin,
     GenericViewSetBase[WorkflowTemplate],
@@ -92,7 +98,6 @@ class WorkflowTemplateViewSet(
     serializer_class = WorkflowTemplateSerializer
     filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
-    pagination_class = None
 
     def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
         """Return the initial request object."""
@@ -101,8 +106,10 @@ class WorkflowTemplateViewSet(
 
     def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkflowTemplate.objects.can_display(context.user).filter(
-            workspace=context.require_workspace()
+        return (
+            WorkflowTemplate.objects.can_display(context.user)
+            .filter(workspace=context.require_workspace())
+            .order_by("name")
         )
 
     def _check_permissions(

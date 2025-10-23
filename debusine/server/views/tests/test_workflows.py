@@ -534,6 +534,16 @@ class WorkflowTemplateViewSetTests(TestCase):
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
 
+    def test_list_unauthorized(self) -> None:
+        """The user must be able to display the collection."""
+        with override_permission(WorkflowTemplate, "can_display", DenyAll):
+            response = self.list()
+            data = self.assertAPIResponseOk(response)
+            self.assertEqual(
+                data,
+                {"count": 0, "next": None, "previous": None, "results": []},
+            )
+
     def test_detail_unauthorized(self) -> None:
         """The user must be able to display the collection."""
         for method in ("get", "put", "patch"):
@@ -647,6 +657,62 @@ class WorkflowTemplateViewSetTests(TestCase):
             response,
             title="Object not found",
             status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_list_success(self) -> None:
+        response = self.list()
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(
+            data,
+            {
+                "count": 1,
+                "next": None,
+                "previous": None,
+                "results": [
+                    {
+                        "id": self.sample.pk,
+                        "name": "sample",
+                        "priority": 0,
+                        "task_data": {},
+                        "task_name": "noop",
+                    }
+                ],
+            },
+        )
+
+    def test_list_different_workspace(self) -> None:
+        workspace = self.playground.create_workspace(name="other", public=True)
+        other2 = self.playground.create_workflow_template(
+            task_name="noop", name="other2", workspace=workspace
+        )
+        other1 = self.playground.create_workflow_template(
+            task_name="noop", name="other1", workspace=workspace
+        )
+        response = self.list(workspace=workspace)
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(
+            data,
+            {
+                "count": 2,
+                "next": None,
+                "previous": None,
+                "results": [
+                    {
+                        "id": other1.pk,
+                        "name": other1.name,
+                        "priority": 0,
+                        "task_data": {},
+                        "task_name": "noop",
+                    },
+                    {
+                        "id": other2.pk,
+                        "name": other2.name,
+                        "priority": 0,
+                        "task_data": {},
+                        "task_name": "noop",
+                    },
+                ],
+            },
         )
 
     @override_permission(Workspace, "can_configure", AllowAll)
@@ -782,6 +848,11 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(result.name, "test")
         self.assertEqual(result.task_data, {})
         self.assertEqual(result.priority, 0)
+
+    def test_debusine_workflow_template_iter(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.workflow_template_iter(self.scenario.workspace.name)
+        self.assertEqual([c.name for c in result], ["sample"])
 
 
 class WorkflowViewTests(TestCase):

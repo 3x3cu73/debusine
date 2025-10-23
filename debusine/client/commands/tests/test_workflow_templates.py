@@ -9,15 +9,108 @@
 
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
+from functools import partial
+from typing import Any
 from unittest import mock
 
 import yaml
 
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import Command, DebusineCommand
 from debusine.client.commands.tests.base import BaseCliTests
+from debusine.client.commands.workflow_templates import WorkflowTemplateCommand
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
+
+
+class WorkflowTemplateCommandTests(BaseCliTests):
+    """Tests for the :py:class:`CollectionCommand` class."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.data = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            task_data={"test": 2},
+            priority=42,
+        )
+
+    @Command.preserve_registry()
+    def _command(self, **kwargs: Any) -> WorkflowTemplateCommand:
+
+        class ConcreteWorkflowTemplateCommand(WorkflowTemplateCommand):
+            """Version of WorkflowTemplateCommand that can be instantiated."""
+
+            def run(self) -> None:
+                raise NotImplementedError()
+
+        return ConcreteWorkflowTemplateCommand(
+            self.build_parsed_namespace(workspace="workspace")
+        )
+
+    def test_list_rich(self) -> None:
+        command = self._command(workspace="workspace")
+        with (
+            mock.patch(
+                "debusine.client.commands.workflow_templates.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.workflow_templates.rich.print"
+            ) as rich_print,
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._list_rich, [self.data])
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 1)
+        url = (
+            "https://debusine.debian.org/debian/workspace/"
+            "workflow-template/sample/"
+        )
+        call = table.add_row.call_args_list[0]
+        self.assertEqual(call.args[0], "42")
+        self.assertEqual(call.args[1], f"[link={url}]sample[/]")
+        self.assertEqual(call.args[2], "noop")
+        self.assertEqual(call.args[3], "42")
+
+    def test_show_rich(self) -> None:
+        command = self._command(workspace="workspace")
+        with (
+            mock.patch(
+                "debusine.client.commands.workflow_templates.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.workflow_templates.rich.print"
+            ) as rich_print,
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._show_rich, self.data)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 5)
+        url = (
+            "https://debusine.debian.org/debian/workspace/"
+            "workflow-template/sample/"
+        )
+        rows = [
+            call_args_list.args
+            for call_args_list in table.add_row.call_args_list
+        ]
+        self.assertEqual(rows[0], ("ID:", "#42"))
+        self.assertEqual(rows[1], ("Name:", f"[link={url}]sample[/]"))
+        self.assertEqual(rows[2], ("Task name:", "noop"))
+        self.assertEqual(rows[3], ("Priority:", "42"))
 
 
 class CreateTests(BaseCliTests):
@@ -43,7 +136,7 @@ class CreateTests(BaseCliTests):
 
         url = (
             f"https://debusine.debian.org/debian/{workspace}/"
-            f"workflow-template/{result.name}"
+            f"workflow-template/{result.name}/"
         )
         create.assert_called_with(workspace, data)
         self.assertEqual(stderr, "")
@@ -187,3 +280,37 @@ class CreateTests(BaseCliTests):
 
                 self.assertRegex(stderr, "^Error parsing YAML:")
                 self.assertRegex(stderr, "Fix the YAML data\n$")
+
+
+class ListTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_templates.List` class."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.data = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            task_data={"test": 2},
+            priority=42,
+        )
+
+    def test_list(self) -> None:
+        command = self.create_command(
+            ["workflow-template", "list", "--workspace=workspace"]
+        )
+        assert isinstance(command, DebusineCommand)
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_iter",
+                return_value=[self.data],
+            ) as collection_iter,
+            mock.patch.object(command, "list") as list_,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        collection_iter.assert_called_once_with("workspace")
+        list_.assert_called_once_with([self.data])

@@ -201,11 +201,9 @@ class Debusine:
         """Generate a URL to the web UI given a path under the current scope."""
         assert self.scope is not None
         parsed = urlparse(self.base_api_url)
-        site_path = PurePath(parsed.path)
+        scope_path = (PurePath(parsed.path).parent / self.scope).as_posix()
 
-        parsed = parsed._replace(
-            path=(site_path.parent / self.scope / path.lstrip("/")).as_posix()
-        )
+        parsed = parsed._replace(path=f"{scope_path}/{path.lstrip('/')}")
         return urlunparse(parsed)
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:
@@ -365,6 +363,14 @@ class Debusine:
             WorkflowTemplateData,
             data=workflow_template.dict(),
             expected_statuses=[requests.codes.created],
+        )
+
+    def workflow_template_iter(
+        self, workspace: str
+    ) -> Iterable[WorkflowTemplateData]:
+        """List workflow templates on a workspace."""
+        return self._debusine_http_client.iter_paginated_get(
+            f"/workflow-template/{quote(workspace)}/", WorkflowTemplateData
         )
 
     def workflow_create(

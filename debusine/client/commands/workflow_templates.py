@@ -12,14 +12,69 @@
 import abc
 import argparse
 import sys
+from collections.abc import Iterable
 from typing import Any
+from urllib.parse import quote
 
-from debusine.client.commands.base import WorkspaceCommand
+import rich
+import rich.json
+from rich.table import Table
+
+from debusine.client.commands.base import ModelCommand, WorkspaceCommand
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import WorkflowTemplateDataNew
+from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 
 
-class CreateBase(WorkspaceCommand, abc.ABC):
+class WorkflowTemplateCommand(
+    ModelCommand[WorkflowTemplateData], WorkspaceCommand, abc.ABC
+):
+    """Common infrastructure for workflow template commands."""
+
+    def _url(self, instance: WorkflowTemplateData) -> str:
+        return self.debusine.webui_url(
+            f"/{quote(self.workspace)}/workflow-template/"
+            f"{quote(instance.name)}/"
+        )
+
+    def _list_rich(self, instances: Iterable[WorkflowTemplateData]) -> None:
+        """Print the list as a table."""
+        table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
+        table.add_column("ID")
+        table.add_column("Name")
+        table.add_column("Task name")
+        table.add_column("Priority")
+        table.add_column("Task data")
+        for instance in instances:
+            url = self._url(instance)
+            table.add_row(
+                f"{instance.id}",
+                f"[link={url}]{instance.name}[/]",
+                instance.task_name,
+                str(instance.priority),
+                (
+                    rich.json.JSON.from_data(instance.task_data)
+                    if instance.task_data
+                    else None
+                ),
+            )
+        rich.print(table)
+
+    def _show_rich(self, instance: WorkflowTemplateData) -> None:
+        """Show a collection for humans."""
+        url = self._url(instance)
+        table = Table(box=rich.box.SIMPLE, show_header=False)
+        table.add_column("Name", justify="right")
+        table.add_row("ID:", f"#{instance.id}")
+        table.add_row("Name:", f"[link={url}]{instance.name}[/]")
+        table.add_row("Task name:", instance.task_name)
+        table.add_row("Priority:", str(instance.priority))
+        table.add_row(
+            "Task data:", rich.json.JSON.from_data(instance.task_data)
+        )
+        rich.print(table)
+
+
+class CreateBase(WorkflowTemplateCommand, abc.ABC):
     """Base for both workflow template creation commands."""
 
     @classmethod
@@ -113,3 +168,13 @@ class LegacyCreate(
             type=str,
             help="Name of the workflow task that the template will use",
         )
+
+
+class List(WorkflowTemplateCommand, group="workflow-template"):
+    """List workflow templates."""
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            instances = self.debusine.workflow_template_iter(self.workspace)
+            self.list(instances)
