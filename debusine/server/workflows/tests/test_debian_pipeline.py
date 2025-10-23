@@ -2312,3 +2312,13 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             {*sbuild.children.all(), confirm},
             ordered=False,
         )
+
+    def test_populate_with_debian_upload(self) -> None:
+        """An upload as input will populate."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": upload_artifacts.upload.id,
+            }
+        )

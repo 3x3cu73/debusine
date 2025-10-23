@@ -20,10 +20,10 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.tasks.wait.models import ConfirmData
@@ -114,12 +114,8 @@ class DebianPipelineWorkflow(
         """Create work requests."""
         assert self.dynamic_data is not None
         assert self.dynamic_data.subject is not None
-        assert self.dynamic_data.input_source_artifact_id is not None
 
-        source_data = Artifact.objects.get(
-            id=self.dynamic_data.input_source_artifact_id
-        ).create_data()
-        assert isinstance(source_data, DebianSourcePackage)
+        source_data = workflow_utils.source_package_data(self)
 
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
