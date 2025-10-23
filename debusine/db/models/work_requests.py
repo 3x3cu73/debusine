@@ -321,6 +321,17 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
             )
         ).distinct()
 
+    @permission_filter()
+    def can_configure(
+        self, user: PermissionUser
+    ) -> "WorkflowTemplateQuerySet[A]":
+        """Keep only WorkflowTemplates that can be configured."""
+        return self.filter(
+            workspace__in=Workspace.objects.with_role(
+                user, Workspace.Roles.OWNER
+            )
+        ).distinct()
+
 
 class WorkflowTemplateManager(models.Manager["WorkflowTemplate"]):
     """Manager for WorkflowTemplate model."""
@@ -405,6 +416,11 @@ class WorkflowTemplate(models.Model):
     def can_run(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be run."""
         return self.workspace.has_role(user, Workspace.Roles.CONTRIBUTOR)
+
+    @permission_check("{user} cannot configure {resource}")
+    def can_configure(self, user: PermissionUser) -> bool:
+        """Check if the workflow template can be configured."""
+        return self.workspace.has_role(user, Workspace.Roles.OWNER)
 
     def completed_workflows(self) -> int:
         """Count completed workflows for this template in context.workspace."""
