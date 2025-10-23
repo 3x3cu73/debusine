@@ -19,14 +19,17 @@ from debusine.client.models import CreateWorkflowRequest
 
 
 class Start(WorkspaceCommand, group="workflow"):
-    """Create a workflow from a template."""
+    """Start a workflow."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
         parser.add_argument(
-            "template_name", type=str, help="Workflow template name"
+            "template_name",
+            type=str,
+            help="Name of the workflow template"
+            " used to instantiate the workflow",
         )
         parser.add_argument(
             "--data",
