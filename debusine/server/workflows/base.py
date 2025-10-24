@@ -647,30 +647,31 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
                 )
 
             case (TaskTypes.WORKFLOW, _):
-                try:
-                    orchestrator.ensure_dynamic_data(
-                        TaskDatabase(orchestrator.work_request)
-                    )
-                except Exception as exc:
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Failed to compute dynamic data: {exc}",
-                        "dynamic-data-failed",
-                    ) from exc
+                with work_request.running_workflow_orchestrator():
+                    try:
+                        orchestrator.ensure_dynamic_data(
+                            TaskDatabase(orchestrator.work_request)
+                        )
+                    except Exception as exc:
+                        raise WorkflowRunError(
+                            work_request,
+                            f"Failed to compute dynamic data: {exc}",
+                            "dynamic-data-failed",
+                        ) from exc
 
-                try:
-                    orchestrator.populate()
-                except Exception as exc:
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Orchestrator failed: {exc}",
-                        "orchestrator-failed",
-                    ) from exc
+                    try:
+                        orchestrator.populate()
+                    except Exception as exc:
+                        raise WorkflowRunError(
+                            work_request,
+                            f"Orchestrator failed: {exc}",
+                            "orchestrator-failed",
+                        ) from exc
 
-                if work_request.children.exists():
-                    orchestrator.work_request.unblock_workflow_children()
-                else:
-                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                    if work_request.children.exists():
+                        orchestrator.work_request.unblock_workflow_children()
+
+                work_request.maybe_finish_workflow()
 
                 # The workflow is left running until all its children have
                 # finished.

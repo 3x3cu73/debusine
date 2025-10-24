@@ -371,6 +371,38 @@ class OrchestrateWorkflowTests(TestCase):
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
     @preserve_task_registry()
+    def test_workflow_empty_sub_workflow(self) -> None:
+        """A workflow with an empty sub-workflow isn't prematurely completed."""
+
+        class ExampleWorkflow(
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            TASK_NAME = "example"
+
+            def populate(self) -> None:
+                noop1 = self.work_request.create_child_workflow("noop")
+                self.orchestrate_child(noop1)
+
+                # Normally we'd orchestrate this sub-workflow as well, but
+                # we skip that for the purposes of this test.
+                self.work_request.create_child_workflow("noop")
+
+        wr = self.playground.create_workflow(task_name="example")
+        wr.mark_running()
+
+        self.assertTrue(orchestrate_workflow(wr))
+
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
+        self.assertQuerySetEqual(
+            wr.children.order_by("id").values_list("status", "result"),
+            [
+                (WorkRequest.Statuses.COMPLETED, WorkRequest.Results.SUCCESS),
+                (WorkRequest.Statuses.PENDING, WorkRequest.Results.NONE),
+            ],
+        )
+
+    @preserve_task_registry()
     def test_workflow_computes_dynamic_data(self) -> None:
         """Dynamic task data is computed for workflows."""
 

@@ -3582,6 +3582,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             ),
         )
 
+    def test_maybe_finish_workflow_orchestrator_running(self) -> None:
+        """Skip ``maybe_finish_workflow`` while running the orchestrator."""
+        template = self.playground.create_workflow_template("test", "noop")
+        workflow = self.playground.create_workflow(template, task_data={})
+        wr = workflow.create_child_worker("noop")
+        workflow.mark_running()
+        with mock.patch(
+            "debusine.db.models.work_requests.WorkRequest.maybe_finish_workflow"
+        ):
+            self.playground.advance_work_request(
+                wr, mark_pending=True, result=WorkRequest.Results.SUCCESS
+            )
+
+        with workflow.running_workflow_orchestrator():
+            self.assertFalse(workflow.maybe_finish_workflow())
+
     def test_maybe_finish_workflow_not_workflow(self) -> None:
         """`maybe_finish_workflow` does nothing on non-workflows."""
         self.assertFalse(self.work_request.maybe_finish_workflow())

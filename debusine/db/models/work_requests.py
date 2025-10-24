@@ -1591,7 +1591,7 @@ class WorkRequest(models.Model):
         self.save()
 
     @contextmanager
-    def scheduling_disabled(self) -> Generator[None, None, None]:
+    def scheduling_disabled(self) -> Generator[None]:
         """Temporarily disable scheduling on changes to this work request."""
         try:
             # See debusine.server.scheduler._work_request_changed.
@@ -1599,6 +1599,20 @@ class WorkRequest(models.Model):
             yield
         finally:
             del self._disable_signals
+
+    @contextmanager
+    def running_workflow_orchestrator(self) -> Generator[None]:
+        """
+        Temporarily indicate that we are running this workflow's orchestrator.
+
+        :py:meth:`maybe_finish_workflow` does nothing while this is the
+        case, since the workflow may not yet have been completely populated.
+        """
+        try:
+            self._running_workflow_orchestrator = True
+            yield
+        finally:
+            del self._running_workflow_orchestrator
 
     def _child_task_data(
         self, task_data: BaseTaskData | None = None
@@ -2775,6 +2789,11 @@ class WorkRequest(models.Model):
 
     def maybe_finish_workflow(self) -> bool:
         """Update workflow status if its children are no longer in progress."""
+        # Do nothing if this workflow's orchestrator is running, since in
+        # that case the workflow may not have been completely populated.
+        if hasattr(self, "_running_workflow_orchestrator"):
+            return False
+
         # Only relevant for running workflows where all work requests have been
         # either completed or aborted
         if (
