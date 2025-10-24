@@ -568,6 +568,14 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         raise NotImplementedError()
 
 
+def describe_exc(exception: Exception) -> str:
+    """User-facing description of exception."""
+    message = str(exception)
+    if not message:
+        return repr(exception)
+    return message
+
+
 def orchestrate_workflow(work_request: WorkRequest) -> bool:
     """
     Orchestrate a workflow in whatever way is appropriate.
@@ -634,9 +642,10 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
                 try:
                     succeeded = orchestrator.callback(work_request)
                 except Exception as exc:
+                    message = describe_exc(exc)
                     raise WorkflowRunError(
                         work_request,
-                        f"Orchestrator failed: {exc}",
+                        f"Orchestrator failed: {message}",
                         "orchestrator-failed",
                     ) from exc
 
@@ -653,18 +662,20 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
                             TaskDatabase(orchestrator.work_request)
                         )
                     except Exception as exc:
+                        message = describe_exc(exc)
                         raise WorkflowRunError(
                             work_request,
-                            f"Failed to compute dynamic data: {exc}",
+                            f"Failed to compute dynamic data: {message}",
                             "dynamic-data-failed",
                         ) from exc
 
                     try:
                         orchestrator.populate()
                     except Exception as exc:
+                        message = describe_exc(exc)
                         raise WorkflowRunError(
                             work_request,
-                            f"Orchestrator failed: {exc}",
+                            f"Orchestrator failed: {message}",
                             "orchestrator-failed",
                         ) from exc
 
