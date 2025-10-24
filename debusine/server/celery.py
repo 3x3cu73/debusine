@@ -147,14 +147,14 @@ def update_workflows() -> None:
     The ``workflow_last_activity_at`` and ``workflow_runtime_status`` fields
     of workflows are used in the web UI and need to be kept up to date.
     """
-    need_update = WorkRequest.objects.filter(
-        workflows_need_update=True
-    ).select_for_update()
-    workflow_ancestor_ids = workflow_ancestors(need_update).values_list(
-        "id", flat=True
-    )
+    # We'll be updating the rows in need_update, but we don't lock them via
+    # select_for_update here.  workflow_ancestors returns a (non-strict)
+    # superset of these rows, so the select_for_update on its results is
+    # sufficient; and taking only a single lock reduces the risk of
+    # deadlocks.
+    need_update = WorkRequest.objects.filter(workflows_need_update=True)
     for workflow in WorkRequest.objects.filter(
-        id__in=workflow_ancestor_ids
+        id__in=workflow_ancestors(need_update).values_list("id", flat=True)
     ).select_for_update():
         assert workflow.task_type == TaskTypes.WORKFLOW
         workflow.workflow_last_activity_at = compute_workflow_last_activity(
