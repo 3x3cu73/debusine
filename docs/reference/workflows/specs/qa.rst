@@ -191,3 +191,87 @@ based on its own task data:
 
     Not implemented: ``enable_check_installability`` and
     ``check_installability_suite``.
+
+Behavior with ``update_qa_results`` set to True
+-----------------------------------------------
+
+When ``update_qa_results`` is set to True, the goal of the workflow
+is modified: its only purpose is to provide reference results to
+be stored in a :collection:`debian:qa-results` collection. Task failures are
+never fatal for the parent workflow or for dependent tasks.
+
+During orchestration, the workflow compares the data available in the
+:collection:`debian:qa-results` collection together with information about
+the submitted ``source_artifact`` and ``binary_artifacts``.
+
+When a missing or outdated QA result is detected, it schedules the
+appropriate QA task, and it creates a corresponding promise in the internal
+collection (the name of the promise is the prefix followed by the expected
+name of the collection entry).  The QA task has the following event
+reactions:
+
+* ``on_assignment``: an action to :ref:`skip the work request
+  <action-skip-if-lookup-result-changed>` if the latest relevant item in the
+  :collection:`debian:qa-results` collection has changed since the work
+  request has created; this avoids wasting resources if multiple parallel
+  workflows trigger an update of the same QA results
+* ``on_success``: an action to add the result to the
+  :collection:`debian:qa-results` collection
+* ``on_failure``: same as ``on_success``
+
+Note that when ``enable_reverse_dependencies_autopkgtest`` is set to True,
+it must also update the autopkgtest results of the reverse dependencies
+and thus compute the same list of packages as the
+``reverse_dependencies_autopkgtest`` workflow (using the same
+``qa_suite`` collection).
+
+Behavior with ``enable_regression_tracking`` set to True
+--------------------------------------------------------
+
+When ``enable_regression_tracking`` is set to True, the orchestrator
+of the ``qa`` workflow schedules :ref:`workflow callbacks
+<workflow-callback>` that will perform the regression analysis. In order
+to wait for the availability of the QA result(s), those callbacks have
+dependencies against:
+
+* the promises associated to the QA result(s) that are required from the
+  additional ``qa`` workflow building reference results
+* the promises associated to the QA result(s) that are required from the
+  sub-workflows
+
+The ``workflow_data`` field for those workflow callbacks have:
+
+* ``visible`` set to False so that they do not show up in the workflow
+  hierarchy (new feature to implement)
+* ``step`` set to ``regression-analysis``
+
+As part of the callback, the analysis is performed and the result
+of the analysis is stored in the ``output_data`` field of the workflow.
+
+.. note::
+
+   We use simple workflow callbacks instead of full-fledged worker
+   tasks or server tasks because we assume that regression analysis
+   can be completed just by comparing the artifact metadata and/or
+   the collection item. Workflow callbacks are already dealt through
+   celery tasks so they are relatively cheap. Note however that the
+   large number of callbacks requires use of careful locking to
+   serialize the operations between concurrent runs trying to update
+   the same workflow.
+
+Handling of ``fail_on``
+-----------------------
+
+With ``fail_on: never`` or ``fail_on: regression``, all the sub-workflows
+are run with ``workflow_data.allow_failure: true``.
+
+With ``fail_on: regression``, a final orchestrator callback is scheduled:
+
+* it depends on all the ``regression-analysis`` callbacks
+* ``workflow_data.visible`` is set to True
+* ``workflow_data.step`` is ``final-regression-analysis``
+* ``workflow_data.display_name`` is ``Regression analysis``
+
+The callback reviews the data in ``output_data.regression_analysis``
+and sets its own result to FAILURE in case of regression, or SUCCESS
+otherwise.
