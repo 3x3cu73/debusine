@@ -336,6 +336,39 @@ class OrchestrateWorkflowTests(TestCase):
             ),
         )
 
+    def test_workflow_callback_fails_without_context(self) -> None:
+        """A callback failure by bare exception logs the exception name."""
+        parent = self.playground.create_workflow(task_name="noop")
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+        expected_message = "Orchestrator failed: AssertionError()"
+
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.callback",
+                side_effect=AssertionError(),
+            ),
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
+        ):
+            self.assertFalse(orchestrate_workflow(wr))
+
+        self.assertEqual(
+            wr.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=expected_message, code="orchestrator-failed"
+                    )
+                ]
+            ),
+        )
+
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
         wr = self.playground.create_workflow(task_name="noop")
