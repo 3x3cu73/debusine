@@ -13,11 +13,11 @@ import heapq
 import logging
 import re
 from functools import cached_property, total_ordering
-from typing import Any, TYPE_CHECKING, TypeAlias
+from typing import Any
 
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
@@ -41,20 +41,10 @@ from debusine.server.serializers import (
     TaskConfigurationCollectionContentsSerializer,
     TaskConfigurationCollectionUpdateResultsSerializer,
 )
-from debusine.server.views.base import BaseAPIView
+from debusine.server.views.base import BaseAPIView, GenericViewSetBase
 from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
-
-if TYPE_CHECKING:
-    GenericViewSetBase: TypeAlias = viewsets.GenericViewSet
-else:
-    # GenericViewSet doesn't support generic types at run-time yet.
-    class _GenericViewSetBase:
-        def __class_getitem__(*args):
-            return viewsets.GenericViewSet
-
-    GenericViewSetBase = _GenericViewSetBase
 
 
 @total_ordering

@@ -41,7 +41,11 @@ from debusine.server.views.workers import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
 )
-from debusine.server.views.workflows import WorkflowTemplateView, WorkflowView
+from debusine.server.views.workflows import (
+    WorkflowTemplateView,
+    WorkflowTemplateViewSet,
+    WorkflowView,
+)
 from debusine.server.views.workspaces import WorkspaceInheritanceView
 
 app_name = 'server'
@@ -147,16 +151,6 @@ urlpatterns_1_0: list[URLPattern | URLResolver] = [
         ArtifactRelationsView.as_view(),
         name="artifact-relation-detail",
     ),
-    path(
-        "workflow-template/",
-        WorkflowTemplateView.as_view(),
-        name="workflow-templates",
-    ),
-    path(
-        "workflow-template/<int:pk>/",
-        WorkflowTemplateView.as_view(),
-        name="workflow-template-detail",
-    ),
     path("workflow/", WorkflowView.as_view(), name="workflows"),
     path(
         "service-status/",
@@ -178,6 +172,12 @@ urlpatterns_1_0: list[URLPattern | URLResolver] = [
         OpenMetricsView.as_view(),
         name="open-metrics",
     ),
+    # Deprecated: use the workflow-template viewset instead
+    path(
+        "workflow-template/",
+        WorkflowTemplateView.as_view(),
+        name="workflow-templates",
+    ),
 ]
 
 router = routers.DefaultRouter()
@@ -186,6 +186,11 @@ router.register(
     "collection/(?P<workspace>[^/]+)",
     CollectionViewSet,
     basename="collection",
+)
+router.register(
+    "workflow-template/(?P<workspace>[^/]+)",
+    WorkflowTemplateViewSet,
+    basename="workflow-template",
 )
 urlpatterns_1_0 += router.urls
 

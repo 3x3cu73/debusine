@@ -10,21 +10,51 @@
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
 from unittest import mock
-from unittest.mock import MagicMock
-from urllib.parse import quote, urljoin
 
 import yaml
 
-from debusine.client.cli import Cli
+from debusine.client.commands.base import DebusineCommand
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import WorkflowTemplateRequest
-from debusine.test.test_utils import create_workflow_template_response
+from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 
 
 class CreateTests(BaseCliTests):
     """Tests for the CLI :py:class:`workflow_template.Create` class."""
+
+    def assert_create_success(
+        self, *args: str, workspace: str, data: WorkflowTemplateDataNew
+    ) -> None:
+        """
+        Call workflow-template create with the given arguments.
+
+        :param args: arguments to append to
+          ``debusine workflow-template create``
+        :param data: data expected to be sent to the server
+        """
+        command = self.create_command(["workflow-template", "create", *args])
+        assert isinstance(command, DebusineCommand)
+        result = WorkflowTemplateData(id=42, **data.dict())
+        with mock.patch.object(
+            command.debusine, "workflow_template_create", return_value=result
+        ) as create:
+            stderr, stdout = self.capture_output(command.run)
+
+        url = (
+            f"https://debusine.debian.org/debian/{workspace}/"
+            f"workflow-template/{result.name}"
+        )
+        create.assert_called_with(workspace, data)
+        self.assertEqual(stderr, "")
+        self.assertEqual(
+            yaml.safe_load(stdout),
+            {
+                "workflow_template_id": result.id,
+                "result": "success",
+                "message": f"Workflow template registered: {url}",
+            },
+        )
 
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
@@ -54,139 +84,47 @@ class CreateTests(BaseCliTests):
         )
         self.assertEqual(stdout, f"---\n{expected}")
 
-    def assert_create_workflow_template(
-        self,
-        cli: Cli,
-        mocked_workflow_template_create: MagicMock,
-        workflow_template_request: WorkflowTemplateRequest,
-        *,
-        data_from_stdin: bool = False,
-        workspace: str,
-    ) -> None:
-        """
-        Call cli.execute() and assert the workflow template is created.
-
-        Assert expected stderr/stdout and network call.
-
-        :param data_from_stdin: if True, input data came from stdin.
-        """
-        stderr, stdout = self.capture_output(cli.execute)
-
-        base_url = self.get_base_url(self.default_server)
-        scope = self.servers[self.default_server]["scope"]
-        workflow_template_id = mocked_workflow_template_create.return_value.id
-        workflow_template_name = (
-            mocked_workflow_template_create.return_value.name
-        )
-        workflow_template_url = urljoin(
-            base_url,
-            f"{quote(scope)}/{quote(workspace)}/"
-            f"workflow-template/{quote(workflow_template_name)}/",
-        )
-
-        expected = yaml.safe_dump(
-            {
-                "result": "success",
-                "message": (
-                    f"Workflow template registered: {workflow_template_url}"
-                ),
-                "workflow_template_id": workflow_template_id,
-            },
-            sort_keys=False,
-        )
-        if data_from_stdin:
-            expected = f"---\n{expected}"
-        self.assertEqual(stdout, expected)
-        self.assertEqual(stderr, "")
-        mocked_workflow_template_create.assert_called_once_with(
-            mock.ANY, workflow_template_request
-        )
-
-    def verify_create_workflow_template_scenario(
-        self,
-        cli_args: list[str],
-        workspace: str = "developers",
-        priority: int = 0,
-        use_stdin: bool = False,
-    ) -> None:
-        """
-        Test create-workflow-template using workspace/stdin/stdin-data.
-
-        :param cli_args: first and second parameters are template_name and
-          task_name.  create-workflow-template is prepended to them.
-        :param workspace: workspace to use, or None if not specified in the
-          cli_args.
-        :param priority: priority to use, or 0 if not specified in the
-          cli_args.
-        :param use_stdin: to pass the generated data: use_stdin or a file.
-        """
-        task_name = cli_args[0]
-        template_name = cli_args[1]
-
-        workflow_template_id = 11
-        data = {"target_distribution": "bookworm"}
-
-        serialized_data = yaml.safe_dump(data)
-
-        if use_stdin:
-            mocked_sys_stdin_read = self.patch_sys_stdin_read()
-            mocked_sys_stdin_read.return_value = serialized_data
-            data_option = "-"
-        else:
-            data_file = self.create_temporary_file(
-                contents=serialized_data.encode("utf-8")
-            )
-            data_option = str(data_file)
-
-        cli = self.create_cli(
-            ["workflow-template", "create"]
-            + cli_args
-            + (["--data", data_option])
-        )
-
-        expected_workflow_template_request = WorkflowTemplateRequest(
-            name=template_name,
-            task_name=task_name,
-            workspace=workspace,
-            task_data=data,
-            priority=priority,
-        )
-        with mock.patch.object(
-            Debusine,
-            "workflow_template_create",
-            autospec=True,
-            return_value=create_workflow_template_response(
-                base_url=self.get_base_url(self.default_server),
-                scope=self.servers[self.default_server]["scope"],
-                id=workflow_template_id,
-                workspace=workspace,
-            ),
-        ) as mocked_workflow_template_create:
-            self.assert_create_workflow_template(
-                cli,
-                mocked_workflow_template_create,
-                expected_workflow_template_request,
-                data_from_stdin=use_stdin,
-                workspace=workspace,
-            )
-
     def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
-        workspace_name = "Testing"
-        args = ["sbuild", "sbuild-test", "--workspace", workspace_name]
-        self.verify_create_workflow_template_scenario(
-            args, workspace=workspace_name
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+        mocked_sys_stdin_read.return_value = "{}"
+        self.assert_create_success(
+            "sbuild",
+            "sbuild-test",
+            "--workspace",
+            "Testing",
+            workspace="Testing",
+            data=WorkflowTemplateDataNew(
+                name="sbuild-test", task_name="sbuild", task_data={}
+            ),
         )
 
     def test_success_data_from_file(self) -> None:
         """CLI creates a workflow template with data from a file."""
-        args = ["sbuild", "sbuild-test"]
-        self.verify_create_workflow_template_scenario(args)
+        tempfile = self.create_temporary_file()
+        tempfile.write_text("{}")
+        self.assert_create_success(
+            "sbuild",
+            "sbuild-test",
+            f"--data={tempfile}",
+            workspace="developers",
+            data=WorkflowTemplateDataNew(
+                name="sbuild-test", task_name="sbuild", task_data={}
+            ),
+        )
 
     def test_success_data_from_stdin(self) -> None:
         """CLI creates a workflow template with data from stdin."""
-        args = ["sbuild", "sbuild-test"]
-        self.verify_create_workflow_template_scenario(args, use_stdin=True)
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+        mocked_sys_stdin_read.return_value = "{}"
+        self.assert_create_success(
+            "sbuild",
+            "sbuild-test",
+            workspace="developers",
+            data=WorkflowTemplateDataNew(
+                name="sbuild-test", task_name="sbuild", task_data={}
+            ),
+        )
 
     def test_data_is_empty(self) -> None:
         """CLI rejects a workflow template with empty data."""

@@ -17,6 +17,7 @@ from typing import (
     Protocol,
     Self,
     TYPE_CHECKING,
+    TypeAlias,
     TypeVar,
     runtime_checkable,
 )
@@ -24,7 +25,7 @@ from typing import (
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, QuerySet
 from django.http import Http404
-from rest_framework import status
+from rest_framework import status, viewsets
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.generics import (
     CreateAPIView,
@@ -54,12 +55,13 @@ if TYPE_CHECKING:
     from rest_framework.permissions import _PermissionClass
 
     _PermissionClass  # fake usage for vulture
-    CreateAPIViewBase = CreateAPIView
-    DestroyAPIViewBase = DestroyAPIView
-    GenericAPIViewBase = GenericAPIView
-    ListAPIViewBase = ListAPIView
-    RetrieveAPIViewBase = RetrieveAPIView
-    UpdateAPIViewBase = UpdateAPIView
+    CreateAPIViewBase: TypeAlias = CreateAPIView
+    DestroyAPIViewBase: TypeAlias = DestroyAPIView
+    GenericAPIViewBase: TypeAlias = GenericAPIView
+    ListAPIViewBase: TypeAlias = ListAPIView
+    RetrieveAPIViewBase: TypeAlias = RetrieveAPIView
+    UpdateAPIViewBase: TypeAlias = UpdateAPIView
+    GenericViewSetBase: TypeAlias = viewsets.GenericViewSet
 else:
     # REST framework's generic views don't support generic types at run-time
     # yet.
@@ -74,6 +76,10 @@ else:
     class _GenericAPIViewBase:
         def __class_getitem__(*args):
             return GenericAPIView
+
+    class _GenericViewSetBase:
+        def __class_getitem__(*args):
+            return viewsets.GenericViewSet
 
     class _ListAPIViewBase:
         def __class_getitem__(*args):
@@ -90,6 +96,7 @@ else:
     CreateAPIViewBase = _CreateAPIViewBase
     DestroyAPIViewBase = _DestroyAPIViewBase
     GenericAPIViewBase = _GenericAPIViewBase
+    GenericViewSetBase = _GenericViewSetBase
     ListAPIViewBase = _ListAPIViewBase
     RetrieveAPIViewBase = _RetrieveAPIViewBase
     UpdateAPIViewBase = _UpdateAPIViewBase

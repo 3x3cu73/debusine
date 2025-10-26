@@ -577,11 +577,11 @@ class DebusineTests(TestCase):
         )
         self.assert_token_key_included_in_all_requests('token')
 
-    def verify_workflow_template_create_success(
+    def verify_legacy_workflow_template_create_success(
         self, workspace: str | None = None
     ) -> None:
         """
-        Verify Debusine.workflow_template_create().
+        Verify Debusine.legacy_workflow_template_create().
 
         :param workspace: if it's None: assert that the client's request
           does not contain "workspace" (it's assigned by the server). The
@@ -620,14 +620,16 @@ class DebusineTests(TestCase):
             fields_to_post.add("workspace")
 
         # workflow_template_to_post can contain "workspace=None". The method
-        # Debusine.workflow_template_create will remove this key if it's
+        # Debusine.legacy_workflow_template_create will remove this key if it's
         # None.
         workflow_template_to_post = WorkflowTemplateRequest(
             **workflow_template_fields
         )
 
         actual_workflow_template_response = (
-            self.debusine.workflow_template_create(workflow_template_to_post)
+            self.debusine.legacy_workflow_template_create(
+                workflow_template_to_post
+            )
         )
         self.assertEqual(
             actual_workflow_template_response,
@@ -644,14 +646,14 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_workflow_template_create_success(self) -> None:
+    def test_legacy_workflow_template_create_success(self) -> None:
         """Post a new workflow template."""
-        self.verify_workflow_template_create_success(workspace="Testing")
+        self.verify_legacy_workflow_template_create_success(workspace="Testing")
 
     @responses.activate
-    def test_workflow_template_create_no_workspace_success(self) -> None:
+    def test_legacy_workflow_template_create_no_workspace_success(self) -> None:
         """Post a new workflow template."""
-        self.verify_workflow_template_create_success(workspace=None)
+        self.verify_legacy_workflow_template_create_success(workspace=None)
 
     def verify_workflow_create_success(
         self, workspace: str | None = None

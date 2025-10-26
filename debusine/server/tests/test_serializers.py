@@ -45,6 +45,7 @@ from debusine.server.serializers import (
     AssetSerializer,
     CollectionSerializer,
     FileSerializer,
+    LegacyWorkflowTemplateSerializer,
     LookupMultipleSerializer,
     LookupSingleSerializer,
     WorkRequestCompletedSerializer,
@@ -814,8 +815,8 @@ class LookupMultipleSerializerTests(TestCase):
                 )
 
 
-class WorkflowTemplateSerializerTests(TestCase):
-    """Tests for WorkflowTemplateSerializer."""
+class LegacyWorkflowTemplateSerializerTests(TestCase):
+    """Tests for LegacyWorkflowTemplateSerializer."""
 
     def test_valid_data(self) -> None:
         """Test valid data."""
@@ -826,7 +827,7 @@ class WorkflowTemplateSerializerTests(TestCase):
             "task_name": "noop",
         }
 
-        serializer = WorkflowTemplateSerializer(data=data)
+        serializer = LegacyWorkflowTemplateSerializer(data=data)
 
         self.assertTrue(serializer.is_valid())
         self.assertEqual(
@@ -843,7 +844,7 @@ class WorkflowTemplateSerializerTests(TestCase):
             "task_name": "nonexistent",
         }
 
-        serializer = WorkflowTemplateSerializer(data=data)
+        serializer = LegacyWorkflowTemplateSerializer(data=data)
 
         self.assertFalse(serializer.is_valid())
 
@@ -867,7 +868,7 @@ class WorkflowTemplateSerializerTests(TestCase):
         for workspace in (workspace1, workspace2):
             with context.local():
                 context.set_scope(workspace.scope)
-                serializer = WorkflowTemplateSerializer(data=data)
+                serializer = LegacyWorkflowTemplateSerializer(data=data)
                 self.assertTrue(serializer.is_valid())
                 self.assertEqual(
                     serializer.validated_data["workspace"], workspace
@@ -875,8 +876,33 @@ class WorkflowTemplateSerializerTests(TestCase):
 
         with context.local():
             context.set_scope(scope3)
-            serializer = WorkflowTemplateSerializer(data=data)
+            serializer = LegacyWorkflowTemplateSerializer(data=data)
             self.assertFalse(serializer.is_valid())
+
+
+class WorkflowTemplateSerializerTests(TestCase):
+    """Tests for WorkflowTemplateSerializer."""
+
+    def test_valid_data(self) -> None:
+        """Test valid data."""
+        data = {
+            "name": "wt",
+            "task_name": "noop",
+        }
+
+        serializer = WorkflowTemplateSerializer(data=data)
+
+        self.assertTrue(serializer.is_valid())
+        self.assertEqual(serializer.validated_data, data)
+
+    def test_invalid_task_name(self) -> None:
+        """The serializer rejects an invalid task name."""
+        data = {
+            "name": "wt",
+            "task_name": "nonexistent",
+        }
+        serializer = WorkflowTemplateSerializer(data=data)
+        self.assertFalse(serializer.is_valid())
 
 
 class WorkspaceChainItemFieldTests(TestCase):
