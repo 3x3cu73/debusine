@@ -3682,6 +3682,30 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert workflow.completed_at is not None
         self.assertLess(workflow.completed_at, timezone.now())
 
+    def test_maybe_finish_workflow_allow_dependency_failures(self) -> None:
+        """Some children failed, but the parent allows that."""
+        workflow = self.playground.create_workflow(task_data={})
+        workflow.workflow_data = WorkRequestWorkflowData(
+            allow_dependency_failures=True
+        )
+        workflow.save()
+        children = [workflow.create_child_worker("noop") for _ in range(3)]
+        workflow.mark_running()
+        workflow.unblock_workflow_children()
+
+        children[0].refresh_from_db()
+        children[0].mark_completed(WorkRequest.Results.FAILURE)
+        children[1].refresh_from_db()
+        children[1].mark_completed(WorkRequest.Results.SUCCESS)
+        children[2].refresh_from_db()
+        children[2].mark_completed(WorkRequest.Results.SKIPPED)
+
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(workflow.result, WorkRequest.Results.SUCCESS)
+        assert workflow.completed_at is not None
+        self.assertLess(workflow.completed_at, timezone.now())
+
     def test_maybe_finish_workflow_some_failed(self) -> None:
         """Some children failed: COMPLETED/FAILURE."""
         template = self.playground.create_workflow_template("test", "noop")
@@ -3993,6 +4017,31 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.workflow_data = WorkRequestWorkflowData(
             allow_failure=True, display_name="test", step="test"
         )
+        self.work_request.mark_aborted()
+        rdep.refresh_from_db()
+        # WorkRequest.can_be_automatically_unblocked says that work requests
+        # with unblock_strategy DEPS can only be unblocked if all their
+        # dependencies have completed.
+        self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_dependencies_failure_allow_dependency_failures(self) -> None:
+        """Rdeps with allow_dependency_failures ignore failures."""
+        rdep = self.create_rdep()
+        rdep.workflow_data = WorkRequestWorkflowData(
+            allow_dependency_failures=True
+        )
+        rdep.save()
+        self.work_request.mark_completed(WorkRequest.Results.FAILURE)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_dependencies_aborted_allow_dependency_failures(self) -> None:
+        """Rdeps with allow_dependency_failures ignore aborts."""
+        rdep = self.create_rdep()
+        rdep.workflow_data = WorkRequestWorkflowData(
+            allow_dependency_failures=True
+        )
+        rdep.save()
         self.work_request.mark_aborted()
         rdep.refresh_from_db()
         # WorkRequest.can_be_automatically_unblocked says that work requests

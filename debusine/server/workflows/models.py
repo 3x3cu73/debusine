@@ -84,9 +84,15 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
         validate_assignment = True
         extra = pydantic.Extra.forbid
 
-    #: If the work request fails, if True the workflow can continue, if false
-    #: it is interrupted
+    #: Whether the parent workflow and reverse-dependencies should continue
+    #: if this work request fails.  If False, they are aborted instead.
     allow_failure: bool = pydantic.Field(default=False, allow_mutation=False)
+
+    #: Whether this work request should continue if any of its child work
+    #: requests or dependencies fails.  If False, it is aborted instead.
+    allow_dependency_failures: bool = pydantic.Field(
+        default=False, allow_mutation=False
+    )
 
     #: name of the step in the visual representation of the workflow
     display_name: str | None = pydantic.Field(

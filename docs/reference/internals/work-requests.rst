@@ -69,10 +69,17 @@ Work Requests have the following important properties:
 * workflow_data: JSON dict controlling some workflow specific
   behaviour; it is expected to support the following keys:
 
-  * ``allow_failure`` (optional, defaults to False): boolean
-    indicating what to do with the parent workflow if the work request
-    fails. If true, the workflow can continue, otherwise the workflow
-    is interrupted.
+  * ``allow_failure`` (optional, defaults to False): boolean indicating what
+    to do with the parent workflow and reverse-dependencies if the work
+    request fails. If true, they can continue, otherwise they are aborted.
+
+  * ``allow_dependency_failures`` (optional, defaults to False): boolean
+    indicating whether this work request should be aborted if any of its
+    child work requests or dependencies fail.
+    (This is related to ``allow_failure``: ``allow_failure`` is checked on
+    the failed work request, while ``allow_dependency_failures`` is checked
+    on work requests that are waiting for the failed work request.  Work
+    requests are only aborted if both of these are false.)
 
   * ``display_name``: name of the step in the visual representation of
     the workflow
