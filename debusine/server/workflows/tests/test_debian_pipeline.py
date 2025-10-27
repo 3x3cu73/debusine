@@ -824,6 +824,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 ),
                 "enable_regression_tracking": True,
                 "enable_autopkgtest": True,
+                "enable_debdiff": True,
             }
         )
 
@@ -845,6 +846,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
+                "enable_debdiff": True,
                 "enable_regression_tracking": True,
                 "fail_on": QAFailOn.REGRESSION,
                 "prefix": "",
@@ -890,6 +892,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         ],
                     }
                 ],
+                "enable_debdiff": False,
                 "enable_regression_tracking": False,
                 "fail_on": QAFailOn.NEVER,
                 "prefix": "reference-qa-result|",
