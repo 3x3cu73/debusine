@@ -55,7 +55,7 @@ class CollectionCommandTests(BaseCliTests):
         )
         self.assertEqual(
             command.markup_category("debusine:workflow-internal"),
-            "debusine%3Aworkflow-internal",
+            "debusine:workflow-internal",
         )
 
     def test_list_rich(self) -> None:
