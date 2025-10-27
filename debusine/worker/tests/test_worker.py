@@ -1990,7 +1990,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         script.chmod(0o755)
         with self.assertLogsContains(
-            f"Hooks failed to execute in {str(hook_dir)!r}",
+            f"Hooks failed to execute in {str(hook_dir)!r} .\n"
+            "stdout:\n"
+            "\n"
+            "stderr:\n"
+            f"run-parts: {str(hook_dir)}/hook exited with return code 1",
             level=logging.WARNING,
         ):
             await self.worker._run_after_work_request_hook()
