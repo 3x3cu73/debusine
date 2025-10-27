@@ -49,7 +49,8 @@ Work Requests have the following important properties:
   ``blocked`` to ``pending`` status. Supported values are:
 
   * ``deps``: the work request can be unblocked once all the dependent
-    work requests have completed
+    work requests have finished (usually completed, but they may also be
+    aborted if the dependency allows failure)
   * ``manual``: the work request must be manually unblocked
 
 * parent: workflow hierarchy tree (optional, NULL when scheduled

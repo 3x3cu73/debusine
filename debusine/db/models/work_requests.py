@@ -518,13 +518,18 @@ class WorkRequestQuerySet(
         """Filter to work requests that can be automatically unblocked."""
         return self.can_be_unblocked().filter(
             # DEPS work requests can be unblocked if and only if all their
-            # dependencies have completed.  We don't know how to deal with
+            # dependencies have finished.  We don't know how to deal with
             # other unblock strategies automatically.
             Q(unblock_strategy=WorkRequest.UnblockStrategy.DEPS)
             & ~Exists(
                 WorkRequest.objects.filter(
                     Q(reverse_dependencies=OuterRef("id"))
-                    & ~Q(status=WorkRequest.Statuses.COMPLETED)
+                    & ~Q(
+                        status__in={
+                            WorkRequest.Statuses.COMPLETED,
+                            WorkRequest.Statuses.ABORTED,
+                        }
+                    )
                 )
             )
         )
@@ -2782,7 +2787,11 @@ class WorkRequest(models.Model):
         if (
             self.status == WorkRequest.Statuses.PENDING
             and self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS
-            and dependency.status != WorkRequest.Statuses.COMPLETED
+            and dependency.status
+            not in {
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.ABORTED,
+            }
         ):
             self.status = WorkRequest.Statuses.BLOCKED
         self.save()
@@ -2805,8 +2814,12 @@ class WorkRequest(models.Model):
 
         # If there are aborted child requests, abort the workflow
         if (
-            self.children.filter(superseded__isnull=True)
-            .exclude(status=WorkRequest.Statuses.COMPLETED)
+            not self.workflow_data.allow_dependency_failures
+            and self.children.filter(superseded__isnull=True)
+            .exclude(
+                Q(status=WorkRequest.Statuses.COMPLETED)
+                | Q(workflow_data_json__contains={"allow_failure": True})
+            )
             .exists()
         ):
             self.mark_aborted()
