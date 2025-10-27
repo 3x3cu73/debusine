@@ -1523,8 +1523,8 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             (
-                f"{self.debusine.api_url}/asset/debusine:signing-key/"
-                f"openpgp:ABC123/sign_with/"
+                f"{self.debusine.api_url}/asset/debusine%3Asigning-key/"
+                f"openpgp%3AABC123/sign_with/"
             ),
             json=permission_check_response.dict(),
         )
@@ -1817,7 +1817,7 @@ class DebusineTests(TestCase):
 
     @responses.activate
     def test_collection_get(self) -> None:
-        url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
+        url = f"{self.debusine.api_url}/collection/System/debian%3Asuite/sid/"
         result = CollectionData(
             id=42,
             name="sid",
@@ -1833,7 +1833,7 @@ class DebusineTests(TestCase):
 
     @responses.activate
     def test_collection_get_timedelta(self) -> None:
-        url = f"{self.debusine.api_url}/collection/System/debian:suite/sid/"
+        url = f"{self.debusine.api_url}/collection/System/debian%3Asuite/sid/"
         result = CollectionData(
             id=42,
             name="sid",

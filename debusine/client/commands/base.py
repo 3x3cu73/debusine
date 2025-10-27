@@ -11,16 +11,18 @@
 
 import abc
 import argparse
+import contextlib
+import copy
 import http
 import inspect
 import logging
 import math
 import sys
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, ClassVar, NoReturn, Optional
+from typing import Any, ClassVar, Generic, NoReturn, Optional, TypeVar
 
 import yaml
 
@@ -28,7 +30,13 @@ from debusine.client import exceptions
 from debusine.client.client_utils import copy_file
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
-from debusine.client.models import FileResponse
+from debusine.client.models import (
+    FileResponse,
+    StrictBaseModel,
+    model_to_json_serializable_dict,
+)
+
+Model = TypeVar("Model", bound=StrictBaseModel)
 
 
 def _get_help(obj: Any) -> str | None:
@@ -160,6 +168,28 @@ class Command(abc.ABC):
             print(summary, file=sys.stderr)
         raise SystemExit(3)
 
+    @staticmethod
+    def isatty() -> bool:
+        """Check if output goes to a tty."""
+        return sys.stdout.isatty()
+
+    @staticmethod
+    def _print_yaml(data: Any) -> None:
+        """Print data to stdout as yaml."""
+        output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
+        print(output, end="")
+
+    @staticmethod
+    @contextlib.contextmanager
+    def preserve_registry() -> Generator[None, None, None]:
+        """Make Command registry changes ephemeral."""
+        orig = Command.commands_by_group
+        Command.commands_by_group = copy.deepcopy(orig)
+        try:
+            yield
+        finally:
+            Command.commands_by_group = orig
+
 
 class DebusineCommand(Command, abc.ABC):
     """Command that uses a debusine object."""
@@ -216,12 +246,6 @@ class DebusineCommand(Command, abc.ABC):
                 requests_log.debug(" ".join(args))
 
             setattr(http.client, "print", print_to_log)
-
-    @staticmethod
-    def _print_yaml(data: Any) -> None:
-        """Print data to stdout as yaml."""
-        output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
-        print(output, end="")
 
     @contextmanager
     def _api_call_or_fail(self) -> Generator[None, None, None]:
@@ -335,3 +359,46 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
         else:
             self.workspace = args.workspace
             self.workspace_arg_set = True
+
+
+class ModelCommand(Command, abc.ABC, Generic[Model]):
+    """Base for commands that list and show client models."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Track if yaml is used in input, to visually split the output."""
+        super().__init__(args)
+        self.yaml_in_input: bool = False
+
+    def _list_yaml(self, instances: Iterable[Model]) -> None:
+        """Print the list as YAML."""
+        if self.yaml_in_input:
+            print("---")  # avoid confusion between input and output
+        self._print_yaml(
+            [model_to_json_serializable_dict(i) for i in instances]
+        )
+
+    @abc.abstractmethod
+    def _list_rich(self, instances: Iterable[Model]) -> None:
+        """Print the list as a table."""
+
+    def list(self, instances: Iterable[Model]) -> None:
+        """Output a list of instances."""
+        if self.isatty():
+            self._list_rich(instances)
+        else:
+            self._list_yaml(instances)
+
+    def _show_yaml(self, instance: Model) -> None:
+        """Show an instance in machine parsable YAML."""
+        self._print_yaml(model_to_json_serializable_dict(instance))
+
+    @abc.abstractmethod
+    def _show_rich(self, instance: Model) -> None:
+        """Show an instance for humans."""
+
+    def show(self, instance: Model) -> None:
+        """Output a list of collections."""
+        if self.isatty():
+            self._show_rich(instance)
+        else:
+            self._show_yaml(instance)

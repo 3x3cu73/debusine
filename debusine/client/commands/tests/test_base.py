@@ -10,33 +10,29 @@
 """Tests for the debusine Cli command common functions."""
 
 import argparse
-import contextlib
-import copy
 import http
 import logging
-from collections.abc import Generator
+import sys
+from collections.abc import Iterable
 from functools import partial
 from typing import Any, NoReturn
+from unittest import mock
+
+import yaml
 
 from debusine.client import exceptions
 from debusine.client.commands.base import (
     Command,
     DebusineCommand,
+    ModelCommand,
     WorkspaceCommand,
 )
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.exceptions import NotFoundError
-
-
-@contextlib.contextmanager
-def preserve_command_registry() -> Generator[None, None, None]:
-    """Make Command registry changes ephemeral."""
-    orig = Command.commands_by_group
-    Command.commands_by_group = copy.deepcopy(orig)
-    try:
-        yield
-    finally:
-        Command.commands_by_group = orig
+from debusine.client.models import (
+    StrictBaseModel,
+    model_to_json_serializable_dict,
+)
 
 
 class CommandTests(BaseCliTests):
@@ -56,7 +52,7 @@ class CommandTests(BaseCliTests):
         )
         return parser, subparsers
 
-    @preserve_command_registry()
+    @Command.preserve_registry()
     def test_default_name(self) -> None:
         class Cmd(Command):
             def run(self) -> None:
@@ -64,7 +60,7 @@ class CommandTests(BaseCliTests):
 
         self.assertEqual(Cmd.name, "cmd")
 
-    @preserve_command_registry()
+    @Command.preserve_registry()
     def test_explicit_name(self) -> None:
         class Cmd(Command, name="test"):
             def run(self) -> None:
@@ -72,7 +68,7 @@ class CommandTests(BaseCliTests):
 
         self.assertEqual(Cmd.name, "test")
 
-    @preserve_command_registry()
+    @Command.preserve_registry()
     def test_abstract_not_registered(self) -> None:
         class Concrete(Command):
             def run(self) -> None:
@@ -96,7 +92,7 @@ class CommandTests(BaseCliTests):
                 subparser_help="test",
             )
 
-    @preserve_command_registry()
+    @Command.preserve_registry()
     def test_add_subparsers_missing_docstring(self) -> None:
         class Cmd(Command, group="test"):
             def run(self) -> None:
@@ -111,22 +107,33 @@ class CommandTests(BaseCliTests):
                 subparser_help="test",
             )
 
-    @preserve_command_registry()
+    @Command.preserve_registry()
     def test_create_not_found(self) -> None:
         args = self.build_parsed_namespace()
         self.assertIsNone(Command.create(args))
 
+    def test_isatty(self) -> None:
+        with mock.patch.object(sys.stdout, "isatty", return_value=True):
+            self.assertTrue(Command.isatty())
+        with mock.patch.object(sys.stdout, "isatty", return_value=False):
+            self.assertFalse(Command.isatty())
 
-class MockCommand(DebusineCommand):
-    """Concrete implementation of DebusineCommand used for tests."""
+    @Command.preserve_registry()
+    def test_print_yaml(self) -> None:
+        class Cmd(Command, group="test"):
+            def run(self) -> None:
+                pass  # pragma: no cover
 
-    def run(self) -> None:
-        raise NotImplementedError("MockCommand.run")
+        cmd = Cmd(self.build_parsed_namespace())
+        data = {"message": "x" * 100}
+        stderr, stdout = self.capture_output(cmd._print_yaml, args=[data])
+        self.assertEqual(stdout.count("\n"), 1)
 
 
 class DebusineCommandTests(BaseCliTests):
     """Test the :py:class:`DebusineCommand` class."""
 
+    @Command.preserve_registry()
     def build_debusine_command(self, **kwargs: Any) -> DebusineCommand:
         """
         Build a DebusineCommand for tests.
@@ -134,6 +141,13 @@ class DebusineCommandTests(BaseCliTests):
         :param kwargs: key-value pairs to set in the mock argparse namespace
           passed to the DebusineCommand
         """
+
+        class MockCommand(DebusineCommand):
+            """Concrete implementation of DebusineCommand used for tests."""
+
+            def run(self) -> None:
+                raise NotImplementedError("MockCommand.run")
+
         args = self.build_parsed_namespace(**kwargs)
         return MockCommand(args)
 
@@ -150,13 +164,6 @@ class DebusineCommandTests(BaseCliTests):
         # annotation.
         http.client.print(msg)  # type: ignore[attr-defined]
         mocked_sys_stderr.assert_called_with("DEBUG:requests:" + msg + "\n")
-
-    def test_print_yaml(self) -> None:
-        """Cli._print_yaml prints yaml to stdout."""
-        cmd = self.build_debusine_command(debug=True)
-        data = {"message": "x" * 100}
-        stderr, stdout = self.capture_output(cmd._print_yaml, args=[data])
-        self.assertEqual(stdout.count("\n"), 1)
 
     def assert_client_object_use_specific_server(
         self, server_config: dict[str, str], **kwargs: Any
@@ -194,11 +201,12 @@ class DebusineCommandTests(BaseCliTests):
 
     def test_no_server_found_by_fqdn_and_scope(self) -> None:
         """Cli fails if no matching server is found by FQDN/scope."""
-        args = self.build_parsed_namespace(
-            server="nonexistent.example.org/scope"
-        )
         stderr, stdout = self.capture_output(
-            partial(MockCommand, args), assert_system_exit_code=3
+            partial(
+                self.build_debusine_command,
+                server="nonexistent.example.org/scope",
+            ),
+            assert_system_exit_code=3,
         )
         self.assertEqual(
             stderr,
@@ -209,9 +217,9 @@ class DebusineCommandTests(BaseCliTests):
 
     def test_no_server_found_by_name(self) -> None:
         """Cli fails if no matching server is found by name."""
-        args = self.build_parsed_namespace(server="nonexistent")
         stderr, stdout = self.capture_output(
-            partial(MockCommand, args), assert_system_exit_code=3
+            partial(self.build_debusine_command, server="nonexistent"),
+            assert_system_exit_code=3,
         )
         self.assertEqual(
             stderr,
@@ -319,16 +327,10 @@ class DebusineCommandTests(BaseCliTests):
         self.assertEqual(data, 'some data from the server')
 
 
-class MockWorkspaceCommand(WorkspaceCommand):
-    """Concrete implementation of WorkspaceCommand used for tests."""
-
-    def run(self) -> None:
-        raise NotImplementedError("MockWorkspaceCommand.run")
-
-
 class WorkspaceCommandTests(BaseCliTests):
     """Test the :py:class:`WorkspaceCommand` class."""
 
+    @Command.preserve_registry()
     def build_workspace_command(self, **kwargs: Any) -> WorkspaceCommand:
         """
         Build a WorkspaceCommand for tests.
@@ -336,6 +338,13 @@ class WorkspaceCommandTests(BaseCliTests):
         :param kwargs: key-value pairs to set in the mock argparse namespace
           passed to the WorkspaceCommand
         """
+
+        class MockWorkspaceCommand(WorkspaceCommand):
+            """Concrete implementation of WorkspaceCommand used for tests."""
+
+            def run(self) -> None:
+                raise NotImplementedError("MockWorkspaceCommand.run")
+
         args = self.build_parsed_namespace(**kwargs)
         return MockWorkspaceCommand(args)
 
@@ -373,3 +382,139 @@ class WorkspaceCommandTests(BaseCliTests):
     def test_workspace_default_specified(self) -> None:
         cmd = self.build_workspace_command(workspace="explicit")
         self.assertEqual(cmd.workspace, "explicit")
+
+
+class ModelCommandTests(BaseCliTests):
+    """Test the :py:class:`ModelCommand` class."""
+
+    @Command.preserve_registry()
+    def build_command(self, **kwargs: Any) -> ModelCommand[StrictBaseModel]:
+        """
+        Build a ModelCommand for tests.
+
+        :param kwargs: key-value pairs to set in the mock argparse namespace
+          passed to the ModelCommand
+        """
+
+        class MockModelCommand(ModelCommand[StrictBaseModel]):
+            """Concrete implementation of WorkspaceCommand used for tests."""
+
+            def run(self) -> None:
+                raise NotImplementedError("MockWorkspaceCommand.run")
+
+            def _list_rich(
+                self, instances: Iterable[StrictBaseModel]  # noqa: U100
+            ) -> None:
+                print("LIST")
+
+            def _show_rich(
+                self, instance: StrictBaseModel  # noqa: U100
+            ) -> None:
+                print("SHOW")
+
+        args = self.build_parsed_namespace(**kwargs)
+        return MockModelCommand(args)
+
+    def test_list_yaml(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._list_yaml, [sample])
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout), [model_to_json_serializable_dict(sample)]
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout.splitlines()[0], "- {}")
+
+    def test_list_yaml_yaml_in_input(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        command.yaml_in_input = True
+        stderr, stdout = self.capture_output(
+            partial(command._list_yaml, [sample])
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout), [model_to_json_serializable_dict(sample)]
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout.splitlines()[0], "---")
+
+    def test_list_rich(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._list_rich, [sample])
+        )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "LIST\n")
+
+    def test_list_select_yaml(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "_list_rich") as list_rich,
+            mock.patch.object(command, "_list_yaml") as list_yaml,
+            mock.patch.object(command, "isatty", return_value=False),
+        ):
+            command.list([sample])
+        list_yaml.assert_called_once()
+        list_rich.assert_not_called()
+
+    def test_list_select_rich(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "_list_rich") as list_rich,
+            mock.patch.object(command, "_list_yaml") as list_yaml,
+            mock.patch.object(command, "isatty", return_value=True),
+        ):
+            command.list([sample])
+        list_yaml.assert_not_called()
+        list_rich.assert_called_once()
+
+    def test_show_yaml(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._show_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
+        )
+        self.assertEqual(stderr, "")
+
+    def test_show_rich(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._show_rich, sample)
+        )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "SHOW\n")
+
+    def test_show_select_yaml(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "_show_rich") as show_rich,
+            mock.patch.object(command, "_show_yaml") as show_yaml,
+            mock.patch.object(command, "isatty", return_value=False),
+        ):
+            command.show(sample)
+        show_yaml.assert_called_once()
+        show_rich.assert_not_called()
+
+    def test_show_select_rich(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "_show_rich") as show_rich,
+            mock.patch.object(command, "_show_yaml") as show_yaml,
+            mock.patch.object(command, "isatty", return_value=True),
+        ):
+            command.show(sample)
+        show_yaml.assert_not_called()
+        show_rich.assert_called_once()

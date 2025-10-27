@@ -1218,7 +1218,7 @@ class CollectionViewSetTests(TestCase):
         collection.refresh_from_db()
         self.assertEqual(collection.name, "_")
 
-    def test_debusine_list_collections(self) -> None:
+    def test_debusine_collection_iter(self) -> None:
         debusine = self.get_debusine()
         result = debusine.collection_iter(self.scenario.workspace.name)
         self.assertCountEqual(

@@ -13,49 +13,36 @@ import abc
 import argparse
 import sys
 from collections.abc import Iterable
+from urllib.parse import quote
 
 import rich
 import rich.json
 from rich.table import Table
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import WorkspaceCommand
-from debusine.client.models import (
-    CollectionData,
-    CollectionDataNew,
-    model_to_json_serializable_dict,
-)
+from debusine.client.commands.base import ModelCommand, WorkspaceCommand
+from debusine.client.models import CollectionData, CollectionDataNew
 
 
-class CollectionCommand(WorkspaceCommand, abc.ABC):
-    """Common infrastructure collection commands."""
-
-    def __init__(self, args: argparse.Namespace) -> None:
-        """Track if yaml is used in input, to visually split the output."""
-        super().__init__(args)
-        self.yaml_in_input: bool = False
-
-    @staticmethod
-    def isatty() -> bool:
-        """Check if output goes to a tty."""
-        return sys.stdout.isatty()
+class CollectionCommand(
+    ModelCommand[CollectionData], WorkspaceCommand, abc.ABC
+):
+    """Common infrastructure for collection commands."""
 
     def markup_category(self, category: str | CollectionCategory) -> str:
         """Markup a collection category for rich."""
         if category != CollectionCategory.WORKFLOW_INTERNAL:
             category_url = self.debusine.webui_url(
-                f"/{self.workspace}/collection/{category}/"
+                f"/{quote(self.workspace)}/collection/{quote(category)}/"
             )
             return f"[link={category_url}]{category}[/]"
         else:
             return category
 
-    def _list_yaml(self, collections: Iterable[CollectionData]) -> None:
-        """Print the list as YAML."""
-        if self.yaml_in_input:
-            print("---")  # avoid confusion between input and output
-        self._print_yaml(
-            [model_to_json_serializable_dict(c) for c in collections]
+    def _url(self, instance: CollectionData) -> str:
+        return self.debusine.webui_url(
+            f"/{quote(self.workspace)}/collection"
+            f"/{quote(instance.category)}/{quote(instance.name)}/"
         )
 
     def _list_rich(self, collections: Iterable[CollectionData]) -> None:
@@ -68,12 +55,9 @@ class CollectionCommand(WorkspaceCommand, abc.ABC):
         table.add_column("Retention (metadata)")
         table.add_column("Data")
         for collection in collections:
-            url = self.debusine.webui_url(
-                f"/{self.workspace}/collection"
-                f"/{collection.category}/{collection.name}"
-            )
+            url = self._url(collection)
             table.add_row(
-                f"[link={url}]{collection.id}[/]",
+                f"{collection.id}",
                 f"[link={url}]{collection.name}[/]",
                 self.markup_category(collection.category),
                 (
@@ -96,23 +80,9 @@ class CollectionCommand(WorkspaceCommand, abc.ABC):
             )
         rich.print(table)
 
-    def list(self, collections: Iterable[CollectionData]) -> None:
-        """Output a list of collections."""
-        if self.isatty():
-            self._list_rich(collections)
-        else:
-            self._list_yaml(collections)
-
-    def _show_yaml(self, collection: CollectionData) -> None:
-        """Show a collection in machine parsable YAML."""
-        self._print_yaml(model_to_json_serializable_dict(collection))
-
     def _show_rich(self, collection: CollectionData) -> None:
         """Show a collection for humans."""
-        url = self.debusine.webui_url(
-            f"/{self.workspace}/collection"
-            f"/{collection.category}/{collection.name}/"
-        )
+        url = self._url(collection)
         table = Table(box=rich.box.SIMPLE, show_header=False)
         table.add_column("Name", justify="right")
         table.add_row("ID:", f"#{collection.id}")
@@ -132,13 +102,6 @@ class CollectionCommand(WorkspaceCommand, abc.ABC):
         table.add_row("Metadata only retention:", meta)
         table.add_row("Data:", rich.json.JSON.from_data(collection.data))
         rich.print(table)
-
-    def show(self, collection: CollectionData) -> None:
-        """Output a list of collections."""
-        if self.isatty():
-            self._show_rich(collection)
-        else:
-            self._show_yaml(collection)
 
 
 class List(CollectionCommand, group="collection"):

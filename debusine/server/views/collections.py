@@ -349,7 +349,7 @@ class CollectionViewSet(
 
     def set_name(self, collection: Collection, name: str) -> bool:
         """
-        Set the collection name.
+        Rename the collection.
 
         :return: True if the name has been changed
         """

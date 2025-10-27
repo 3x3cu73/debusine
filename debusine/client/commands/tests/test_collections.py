@@ -9,28 +9,14 @@
 
 """Tests for the debusine Cli Collection commands."""
 
-import sys
 from functools import partial
 from unittest import mock
 
-import yaml
-
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import Command, DebusineCommand
 from debusine.client.commands.collections import CollectionCommand
 from debusine.client.commands.tests.base import BaseCliTests
-from debusine.client.models import (
-    CollectionData,
-    CollectionDataNew,
-    model_to_json_serializable_dict,
-)
-
-
-class ConcreteCollectionCommand(CollectionCommand):
-    """Version of PorcelainMixin that can be instantiated."""
-
-    def run(self) -> None:
-        pass  # pragma: no cover
+from debusine.client.models import CollectionData, CollectionDataNew
 
 
 class CollectionCommandTests(BaseCliTests):
@@ -47,52 +33,33 @@ class CollectionCommandTests(BaseCliTests):
             data={"test": 2},
         )
 
-    def test_markup_category(self) -> None:
-        command = ConcreteCollectionCommand(
+    @Command.preserve_registry()
+    def _command(self) -> CollectionCommand:
+
+        class ConcreteCollectionCommand(CollectionCommand):
+            """Version of CollectionCommand that can be instantiated."""
+
+            def run(self) -> None:
+                raise NotImplementedError()
+
+        return ConcreteCollectionCommand(
             self.build_parsed_namespace(workspace="workspace")
         )
+
+    def test_markup_category(self) -> None:
+        command = self._command()
         self.assertEqual(
             command.markup_category("debian:suite"),
             "[link=https://debusine.debian.org/debian/workspace/collection/"
-            "debian:suite]debian:suite[/]",
+            "debian%3Asuite/]debian:suite[/]",
         )
         self.assertEqual(
             command.markup_category("debusine:workflow-internal"),
             "debusine:workflow-internal",
         )
 
-    def test_list_yaml(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        stderr, stdout = self.capture_output(
-            partial(command._list_yaml, [self.data])
-        )
-        self.assertEqual(
-            yaml.safe_load(stdout), [model_to_json_serializable_dict(self.data)]
-        )
-        self.assertEqual(stderr, "")
-        self.assertEqual(stdout.splitlines()[0], "- name: sid")
-
-    def test_list_yaml_yaml_in_input(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        command.yaml_in_input = True
-        stderr, stdout = self.capture_output(
-            partial(command._list_yaml, [self.data])
-        )
-        self.assertEqual(
-            yaml.safe_load(stdout), [model_to_json_serializable_dict(self.data)]
-        )
-        self.assertEqual(stderr, "")
-        self.assertEqual(stdout.splitlines()[0], "---")
-
     def test_list_rich(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-
+        command = self._command()
         with (
             mock.patch(
                 "debusine.client.commands.collections.Table",
@@ -113,68 +80,21 @@ class CollectionCommandTests(BaseCliTests):
         self.assertEqual(table.add_row.call_count, 1)
         url = (
             "https://debusine.debian.org/debian/workspace/"
-            "collection/debian:suite/sid"
+            "collection/debian%3Asuite/sid/"
         )
         category_url = (
             "https://debusine.debian.org/debian/workspace/"
-            "collection/debian:suite"
+            "collection/debian%3Asuite/"
         )
         call = table.add_row.call_args_list[0]
-        self.assertEqual(call.args[0], f"[link={url}]42[/]")
+        self.assertEqual(call.args[0], "42")
         self.assertEqual(call.args[1], f"[link={url}]sid[/]")
         self.assertEqual(call.args[2], f"[link={category_url}]debian:suite[/]")
         self.assertEqual(call.args[3], "7")
         self.assertEqual(call.args[4], "14")
 
-    def test_isatty(self) -> None:
-        with mock.patch.object(sys.stdout, "isatty", return_value=True):
-            self.assertTrue(CollectionCommand.isatty())
-        with mock.patch.object(sys.stdout, "isatty", return_value=False):
-            self.assertFalse(CollectionCommand.isatty())
-
-    def test_list_select_yaml(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        with (
-            mock.patch.object(command, "_list_rich") as list_rich,
-            mock.patch.object(command, "_list_yaml") as list_yaml,
-            mock.patch.object(command, "isatty", return_value=False),
-        ):
-            command.list([self.data])
-        list_yaml.assert_called_once()
-        list_rich.assert_not_called()
-
-    def test_list_select_rich(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        with (
-            mock.patch.object(command, "_list_rich") as list_rich,
-            mock.patch.object(command, "_list_yaml") as list_yaml,
-            mock.patch.object(command, "isatty", return_value=True),
-        ):
-            command.list([self.data])
-        list_yaml.assert_not_called()
-        list_rich.assert_called_once()
-
-    def test_show_yaml(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        stderr, stdout = self.capture_output(
-            partial(command._show_yaml, self.data)
-        )
-        self.assertEqual(
-            yaml.safe_load(stdout), model_to_json_serializable_dict(self.data)
-        )
-        self.assertEqual(stderr, "")
-
     def test_show_rich(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-
+        command = self._command()
         with (
             mock.patch(
                 "debusine.client.commands.collections.Table",
@@ -195,11 +115,11 @@ class CollectionCommandTests(BaseCliTests):
         self.assertEqual(table.add_row.call_count, 6)
         url = (
             "https://debusine.debian.org/debian/workspace/"
-            "collection/debian:suite/sid"
+            "collection/debian%3Asuite/sid/"
         )
         category_url = (
             "https://debusine.debian.org/debian/workspace/"
-            "collection/debian:suite"
+            "collection/debian%3Asuite/"
         )
         rows = [
             call_args_list.args
@@ -212,32 +132,6 @@ class CollectionCommandTests(BaseCliTests):
         )
         self.assertEqual(rows[3], ("Full history retention:", "7 days"))
         self.assertEqual(rows[4], ("Metadata only retention:", "14 days"))
-
-    def test_show_select_yaml(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        with (
-            mock.patch.object(command, "_show_rich") as show_rich,
-            mock.patch.object(command, "_show_yaml") as show_yaml,
-            mock.patch.object(command, "isatty", return_value=False),
-        ):
-            command.show(self.data)
-        show_yaml.assert_called_once()
-        show_rich.assert_not_called()
-
-    def test_show_select_rich(self) -> None:
-        command = ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
-        with (
-            mock.patch.object(command, "_show_rich") as show_rich,
-            mock.patch.object(command, "_show_yaml") as show_yaml,
-            mock.patch.object(command, "isatty", return_value=True),
-        ):
-            command.show(self.data)
-        show_yaml.assert_not_called()
-        show_rich.assert_called_once()
 
 
 class ListTests(BaseCliTests):

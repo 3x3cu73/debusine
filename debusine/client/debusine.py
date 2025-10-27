@@ -24,11 +24,10 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib
 from collections.abc import Coroutine, Iterable, Sequence
 from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
-from urllib.parse import urlencode, urlparse, urlunparse
+from urllib.parse import quote, urlencode, urlparse, urlunparse
 
 import aiohttp
 import magic
@@ -201,11 +200,9 @@ class Debusine:
         """Generate a URL to the web UI given a path under the current scope."""
         assert self.scope is not None
         parsed = urlparse(self.base_api_url)
-        site_path = PurePath(parsed.path)
+        scope_path = (PurePath(parsed.path).parent / self.scope).as_posix()
 
-        parsed = parsed._replace(
-            path=(site_path.parent / self.scope / path.lstrip("/")).as_posix()
-        )
+        parsed = parsed._replace(path=f"{scope_path}/{path.lstrip('/')}")
         return urlunparse(parsed)
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:
@@ -361,10 +358,38 @@ class Debusine:
         :raises: see _api_request method documentation.
         """
         return self._debusine_http_client.post(
-            f"/workflow-template/{workspace}/",
+            f"/workflow-template/{quote(workspace)}/",
             WorkflowTemplateData,
             data=workflow_template.dict(),
             expected_statuses=[requests.codes.created],
+        )
+
+    def workflow_template_iter(
+        self, workspace: str
+    ) -> Iterable[WorkflowTemplateData]:
+        """List workflow templates on a workspace."""
+        return self._debusine_http_client.iter_paginated_get(
+            f"/workflow-template/{quote(workspace)}/", WorkflowTemplateData
+        )
+
+    def workflow_template_get(
+        self, workspace: str, workflow_template: int | str
+    ) -> WorkflowTemplateData:
+        """Fetch information about a workflow template."""
+        name = quote(str(workflow_template))
+        return self._debusine_http_client.get(
+            f"/workflow-template/{quote(workspace)}/{quote(name)}/",
+            expected_class=WorkflowTemplateData,
+        )
+
+    def workflow_template_update(
+        self, workspace: str, data: WorkflowTemplateData
+    ) -> WorkflowTemplateData:
+        """Set information for a workflow template."""
+        return self._debusine_http_client.patch(
+            f"/workflow-template/{quote(workspace)}/{data.id}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=WorkflowTemplateData,
         )
 
     def workflow_create(
@@ -427,7 +452,7 @@ class Debusine:
         self, artifact_id: int, path_in_artifact: str
     ) -> str:
         """Return URL to upload a file in the artifact."""
-        quoted_path = urllib.parse.quote(path_in_artifact)
+        quoted_path = quote(path_in_artifact)
 
         return f"{self.api_url}/artifact/{artifact_id}/files/{quoted_path}/"
 
@@ -768,7 +793,8 @@ class Debusine:
     ) -> AssetPermissionCheckResponse:
         """Check work_request's permission to use an asset on an artifact."""
         return self._debusine_http_client.post(
-            f"/asset/{asset_category}/{asset_slug}/{permission_name}/",
+            f"/asset/{quote(asset_category)}/{quote(asset_slug)}/"
+            f"{quote(permission_name)}/",
             AssetPermissionCheckResponse,
             data={
                 "artifact_id": artifact_id,
@@ -877,7 +903,7 @@ class Debusine:
         )
 
         response = self._debusine_http_client.get(
-            f"/task-configuration/{workspace}/{name}/",
+            f"/task-configuration/{quote(workspace)}/{quote(name)}/",
             TaskConfigurationCollectionContents,
         )
         manifest = Manifest(workspace=workspace, collection=response.collection)
@@ -904,8 +930,8 @@ class Debusine:
         }
 
         return self._debusine_http_client.post(
-            f"/task-configuration/{repo.manifest.workspace}"
-            f"/{repo.manifest.collection.name}/",
+            f"/task-configuration/{quote(repo.manifest.workspace)}"
+            f"/{quote(repo.manifest.collection.name)}/",
             data=data,
             expected_class=TaskConfigurationCollectionUpdateResults,
         )
@@ -915,7 +941,7 @@ class Debusine:
     ) -> WorkspaceInheritanceChain:
         """Get a workspace inheritance chain."""
         return self._debusine_http_client.get(
-            f"/workspace/{workspace}/inheritance/",
+            f"/workspace/{quote(workspace)}/inheritance/",
             expected_class=WorkspaceInheritanceChain,
         )
 
@@ -924,7 +950,7 @@ class Debusine:
     ) -> WorkspaceInheritanceChain:
         """Set a workspace inheritance chain."""
         return self._debusine_http_client.post(
-            f"/workspace/{workspace}/inheritance/",
+            f"/workspace/{quote(workspace)}/inheritance/",
             data=model_to_json_serializable_dict(chain),
             expected_class=WorkspaceInheritanceChain,
         )
@@ -934,7 +960,7 @@ class Debusine:
     ) -> CollectionData:
         """Fetch information about a collection."""
         return self._debusine_http_client.get(
-            f"/collection/{workspace}/{category}/{name}/",
+            f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/",
             expected_class=CollectionData,
         )
 
@@ -943,7 +969,7 @@ class Debusine:
     ) -> CollectionData:
         """Create a new collection."""
         return self._debusine_http_client.post(
-            f"/collection/{workspace}/",
+            f"/collection/{quote(workspace)}/",
             data=model_to_json_serializable_dict(data),
             expected_class=CollectionData,
             expected_statuses=[requests.codes.created],
@@ -954,7 +980,7 @@ class Debusine:
     ) -> CollectionData:
         """Set information for a collection."""
         return self._debusine_http_client.patch(
-            f"/collection/{workspace}/{data.id}/",
+            f"/collection/{quote(workspace)}/{data.id}/",
             data=model_to_json_serializable_dict(data),
             expected_class=CollectionData,
         )
@@ -962,7 +988,7 @@ class Debusine:
     def collection_iter(self, workspace: str) -> Iterable[CollectionData]:
         """List collections on a workspace."""
         return self._debusine_http_client.iter_paginated_get(
-            f"/collection/{workspace}/",
+            f"/collection/{quote(workspace)}/",
             CollectionData,
         )
 

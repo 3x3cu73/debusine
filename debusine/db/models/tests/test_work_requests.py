@@ -5119,6 +5119,12 @@ class WorkflowTemplateTests(TestCase):
             {"task_data": messages},
         )
 
+    def test_str(self) -> None:
+        wt = self.playground.create_workflow_template(
+            "sample", task_name="noop"
+        )
+        self.assertEqual(str(wt), "sample")
+
     def test_update_suites_with_well_known_name(self) -> None:
         """``update_suites`` can be created with the expected name."""
         self.playground.create_workflow_template(
@@ -5210,6 +5216,7 @@ class WorkflowTemplateTests(TestCase):
             return_value=False,
         ):
             self.assertFalse(template.can_run(self.scenario.user))
+            self.assertFalse(template.can_configure(self.scenario.user))
 
     def test_can_display_public_workspace(self) -> None:
         """Test the can_retry predicate delegating to containing workspace."""
@@ -5360,6 +5367,102 @@ class WorkflowTemplateTests(TestCase):
         # A worker token cannot in any case
         self.assertPermission(
             "can_run",
+            users=[None],
+            denied=[template],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_configure_public_workspace(self) -> None:
+        """Test can_configure on public workspaces."""
+        self.scenario.workspace.public = True
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermission(
+            "can_configure",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[template],
+        )
+
+    def test_can_configure_current_owner(self) -> None:
+        """Test can_configure on owned workspaces."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user, user1],
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(template.can_configure(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(template.can_configure(user1))
+
+    def test_can_configure_current_contributor(self) -> None:
+        """Test can_configure on a workspace where the user is a contributor."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user, user1],
+        )
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertFalse(template.can_configure(self.scenario.user))
+
+        with self.assertNumQueries(1):
+            self.assertFalse(template.can_configure(user1))
+
+    def test_can_configure_by_roles(self) -> None:
+        """Test can_configure behaviour with roles."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        template = self.playground.create_workflow_template("test", "noop")
+
+        self.assertPermissionWhenRole(
+            template.can_configure,
+            self.scenario.user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_configure_with_token(self) -> None:
+        """Test can_configure with a worker token."""
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
+        )
+        template = self.playground.create_workflow_template("test", "noop")
+
+        # Anonymous cannot
+        self.assertPermission(
+            "can_configure",
+            users=AnonymousUser(),
+            denied=[template],
+        )
+
+        # User can
+        self.assertPermission(
+            "can_configure",
+            users=self.scenario.user,
+            allowed=[template],
+        )
+
+        # A worker token cannot in any case
+        self.assertPermission(
+            "can_configure",
             users=[None],
             denied=[template],
             token=self.playground.create_worker_token(),
