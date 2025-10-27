@@ -20,7 +20,7 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
@@ -213,36 +213,64 @@ class DebianPipelineWorkflow(
             )
 
             if self.data.enable_regression_tracking:
+                reference_source_lookup = (
+                    f"{self.data.qa_suite}/source:{source_data.name}"
+                )
+                try:
+                    reference_source = lookup_single(
+                        reference_source_lookup,
+                        self.workspace,
+                        user=self.work_request.created_by,
+                        workflow_root=self.work_request.get_workflow_root(),
+                        expect_type=LookupChildType.ARTIFACT,
+                    ).artifact
+                except KeyError:
+                    # This source package does not exist in qa_suite.  Skip
+                    # regression tracking.
+                    pass
+                else:
+                    reference_source_data = reference_source.create_data()
+                    assert isinstance(
+                        reference_source_data, DebianSourcePackage
+                    )
+                    qa = populate_qa(
+                        source_artifact=self.data.source_artifact,
+                        binary_artifacts=binary_artifacts,
+                        enable_regression_tracking=True,
+                        reference_qa_results=(
+                            self.data.regression_tracking_qa_results
+                        ),
+                        reference_prefix="reference-qa-result|",
+                        fail_on=QAFailOn.REGRESSION,
+                    )
+                    populate_qa(
+                        prefix="reference-qa-result|",
+                        source_artifact=reference_source.id,
+                        binary_artifacts=LookupMultiple.parse_obj(
+                            {
+                                "collection": self.data.qa_suite,
+                                "category": ArtifactCategory.BINARY_PACKAGE,
+                                "data__srcpkg_name": reference_source_data.name,
+                                "data__srcpkg_version": (
+                                    reference_source_data.version
+                                ),
+                            }
+                        ),
+                        enable_regression_tracking=False,
+                        reference_qa_results=(
+                            self.data.regression_tracking_qa_results
+                        ),
+                        update_qa_results=True,
+                        fail_on=QAFailOn.NEVER,
+                        display_name="QA (reference)",
+                        step="qa-reference",
+                    )
+
+            if qa is None:
                 qa = populate_qa(
+                    source_artifact=self.data.source_artifact,
                     binary_artifacts=binary_artifacts,
-                    enable_regression_tracking=True,
-                    reference_qa_results=(
-                        self.data.regression_tracking_qa_results
-                    ),
-                    reference_prefix="reference-qa-result|",
-                    fail_on=QAFailOn.REGRESSION,
                 )
-                populate_qa(
-                    prefix="reference-qa-result|",
-                    binary_artifacts=LookupMultiple.parse_obj(
-                        {
-                            "collection": self.data.qa_suite,
-                            "category": ArtifactCategory.BINARY_PACKAGE,
-                            "data__srcpkg_name": source_data.name,
-                            "data__srcpkg_version": source_data.version,
-                        }
-                    ),
-                    enable_regression_tracking=False,
-                    reference_qa_results=(
-                        self.data.regression_tracking_qa_results
-                    ),
-                    update_qa_results=True,
-                    fail_on=QAFailOn.NEVER,
-                    display_name="QA (reference)",
-                    step="qa-reference",
-                )
-            else:
-                qa = populate_qa(binary_artifacts=binary_artifacts)
 
             match self.data.qa_failure_policy:
                 case QAFailurePolicy.IGNORE:

@@ -730,7 +730,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             },
         )
 
-    def test_populate_qa_enable_regression_tracking(self) -> None:
+    def test_populate_qa_enable_regression_tracking_no_reference_source(
+        self,
+    ) -> None:
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -772,6 +774,77 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
+                "enable_regression_tracking": False,
+                "fail_on": QAFailOn.FAILURE,
+                "prefix": "",
+                "reference_prefix": "",
+                "reference_qa_results": None,
+                "source_artifact": source_artifact.id,
+                "update_qa_results": False,
+            },
+        )
+        self.assertEqual(
+            normal_qa.workflow_data_json, {"display_name": "QA", "step": "qa"}
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WORKFLOW,
+                task_name="qa",
+                task_data__update_qa_results=True,
+            ).exists()
+        )
+
+    def test_populate_qa_enable_regression_tracking(self) -> None:
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+        trixie = self.playground.create_collection(
+            name="trixie", category=CollectionCategory.SUITE
+        )
+        trixie.manager.add_artifact(
+            reference_source_artifact,
+            user=self.playground.get_default_user(),
+            variables={"component": "main", "section": "devel"},
+        )
+        self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": new_source_artifact.id,
+                "qa_suite": f"trixie@{CollectionCategory.SUITE}",
+                "regression_tracking_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "enable_regression_tracking": True,
+                "enable_autopkgtest": True,
+            }
+        )
+
+        normal_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=False,
+        )
+        self.assertDictContainsAll(
+            normal_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
                 "enable_regression_tracking": True,
                 "fail_on": QAFailOn.REGRESSION,
                 "prefix": "",
@@ -779,7 +852,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "reference_qa_results": (
                     f"trixie@{CollectionCategory.QA_RESULTS}"
                 ),
-                "source_artifact": source_artifact.id,
+                "source_artifact": new_source_artifact.id,
                 "update_qa_results": False,
             },
         )
@@ -824,7 +897,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 "reference_qa_results": (
                     f"trixie@{CollectionCategory.QA_RESULTS}"
                 ),
-                "source_artifact": source_artifact.id,
+                "source_artifact": reference_source_artifact.id,
                 "update_qa_results": True,
             },
         )
