@@ -208,7 +208,6 @@ class DebianPipelineWorkflow(
                 enable_piuparts=self.data.enable_piuparts,
                 piuparts_backend=self.data.piuparts_backend,
                 piuparts_environment=self.data.piuparts_environment,
-                enable_debdiff=self.data.enable_debdiff,
                 enable_blhc=self.data.enable_blhc,
             )
 
@@ -242,6 +241,7 @@ class DebianPipelineWorkflow(
                         ),
                         reference_prefix="reference-qa-result|",
                         fail_on=QAFailOn.REGRESSION,
+                        enable_debdiff=self.data.enable_debdiff,
                     )
                     populate_qa(
                         prefix="reference-qa-result|",
@@ -261,6 +261,9 @@ class DebianPipelineWorkflow(
                             self.data.regression_tracking_qa_results
                         ),
                         update_qa_results=True,
+                        # The debdiff workflow doesn't contribute any QA
+                        # results, so don't waste time running it here.
+                        enable_debdiff=False,
                         fail_on=QAFailOn.NEVER,
                         display_name="QA (reference)",
                         step="qa-reference",
@@ -270,6 +273,7 @@ class DebianPipelineWorkflow(
                 qa = populate_qa(
                     source_artifact=self.data.source_artifact,
                     binary_artifacts=binary_artifacts,
+                    enable_debdiff=self.data.enable_debdiff,
                 )
 
             match self.data.qa_failure_policy:

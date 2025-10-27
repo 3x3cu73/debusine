@@ -283,6 +283,8 @@ When ``enable_regression_tracking`` is set
     corresponding artifacts in the :collection:`debian:suite` collection
     listed by ``qa_suite``
   * ``fail_on`` set to ``never``
+  * ``enable_debdiff`` set to False (since :workflow:`debdiff` doesn't
+    contribute any QA results)
 
 .. todo::
 
