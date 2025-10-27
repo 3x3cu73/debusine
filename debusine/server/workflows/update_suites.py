@@ -144,7 +144,8 @@ class UpdateSuitesWorkflow(
             suites = suites.filter(name__in=self.data.only_suites)
 
         return suites.filter(
-            workspace=self.workspace, category=CollectionCategory.SUITE
+            workspace=self.workspace,
+            id__in=Collection.objects.exported_suites(),
         ).order_by("name")
 
     def _populate_generate_key(self) -> WorkRequest:

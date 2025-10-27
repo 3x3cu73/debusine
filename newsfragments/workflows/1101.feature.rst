@@ -1,0 +1,1 @@
+Generate indexes for :collection:`debian:suite` collections even if they are not in a :collection:`debian:archive`, unless they have ``exported`` set to False.

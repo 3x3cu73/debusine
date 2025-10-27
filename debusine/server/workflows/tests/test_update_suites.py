@@ -207,9 +207,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
             for name in ("one", "two")
         ]
         for suite in suites:
-            archive.manager.add_collection(
-                suite, user=self.playground.get_default_user()
-            )
             self.create_binary_package_item(suite)
         workflow = self.playground.create_workflow(
             task_name="update_suites", workspace=workspace
@@ -345,23 +342,46 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
 
         self.assertFalse(workflow.children.exists())
 
+    def test_populate_not_exported(self) -> None:
+        """``populate`` skips suites that are marked as not to be exported."""
+        workspace = self.scenario.workspace
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        self.playground.create_singleton_collection(CollectionCategory.ARCHIVE)
+        suites = [
+            self.playground.create_collection(
+                name, CollectionCategory.SUITE, data=data
+            )
+            for name, data in (("one", {}), ("two", {"exported": False}))
+        ]
+        for suite in suites:
+            self.create_binary_package_item(suite)
+        workflow = self.playground.create_workflow(
+            task_name="update_suites", workspace=workspace
+        )
+
+        workflow.set_current()
+        orchestrate_workflow(workflow)
+
+        self.assertQuerySetEqual(
+            workflow.children.filter(
+                task_type=TaskTypes.WORKFLOW, task_name="update_suite"
+            ).values_list("task_data__suite_collection", flat=True),
+            [suites[0].id],
+        )
+
     def test_populate_already_exists(self) -> None:
         """``populate`` skips work requests that already exist."""
         workspace = self.scenario.workspace
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        archive = self.playground.create_singleton_collection(
-            CollectionCategory.ARCHIVE
-        )
+        self.playground.create_singleton_collection(CollectionCategory.ARCHIVE)
         suites = [
             self.playground.create_collection(name, CollectionCategory.SUITE)
             for name in ("one", "two")
         ]
-        for suite in suites:
-            archive.manager.add_collection(
-                suite, user=self.playground.get_default_user()
-            )
         self.create_binary_package_item(suites[0])
         workflow = self.playground.create_workflow(
             task_name="update_suites", workspace=workspace
@@ -465,9 +485,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
             for name in ("one", "two")
         ]
         for suite in suites:
-            archive.manager.add_collection(
-                suite, user=self.playground.get_default_user()
-            )
             self.create_binary_package_item(suite)
         workflow = self.playground.create_workflow(
             task_name="update_suites", workspace=workspace

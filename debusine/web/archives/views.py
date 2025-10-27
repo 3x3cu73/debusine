@@ -129,19 +129,16 @@ class SuiteFileView(ArchiveFileView, ABC):
     @abstractmethod
     def get_collection_items(self) -> QuerySet[CollectionItem]:
         """Filter to items in any suite in the selected archive."""
-        suite_qs = self.get_snapshot().filter(
-            child_type=CollectionItem.Types.COLLECTION,
-            collection__isnull=False,
-            parent_category=CollectionCategory.ARCHIVE,
-            category=CollectionCategory.SUITE,
-        )
+        # Collections don't have created/removed times, but that isn't a big
+        # problem for snapshot support since the items they contain do.
+        suite_qs = Collection.objects.in_current_workspace().exported_suites()
         if (suite := self.kwargs.get("suite")) is not None:
             suite_qs = suite_qs.filter(name=suite)
         return (
             super()
             .get_collection_items()
             .filter(
-                parent_collection__in=suite_qs.values("collection"),
+                parent_collection__in=suite_qs,
                 # Technically redundant with the filters in suite_qs, but
                 # helps PostgreSQL to use the correct index.
                 parent_category=CollectionCategory.SUITE,
