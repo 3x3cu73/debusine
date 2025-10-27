@@ -3546,7 +3546,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Test WorkRequest.mark_aborted() changes status to aborted."""
         self.assertIsNone(self.work_request.completed_at)
 
-        self.work_request.mark_aborted()
+        with self.assertLogsContains(
+            f"Marked WorkRequest {self.work_request.pk} as aborted"
+            f" (from status pending)",
+            logger="debusine.db.models.work_requests",
+            level=logging.DEBUG,
+        ):
+            self.work_request.mark_aborted()
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)

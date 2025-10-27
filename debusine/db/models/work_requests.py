@@ -2961,6 +2961,7 @@ class WorkRequest(models.Model):
         """
         self.aborted_by = user
         self.completed_at = timezone.now()
+        previous_status = self.status
         self.status = self.Statuses.ABORTED
         if output_data is not None:
             if self.output_data is None:
@@ -2976,7 +2977,7 @@ class WorkRequest(models.Model):
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
-            self.status,
+            previous_status,
         )
 
     def apply_task_configuration(
