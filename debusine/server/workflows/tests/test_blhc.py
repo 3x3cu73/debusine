@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, ClassVar, NewType
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -47,6 +48,9 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -55,7 +59,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
     OutputData,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
@@ -65,7 +68,9 @@ from debusine.test.test_utils import preserve_task_registry
 Architecture = NewType("Architecture", str)
 
 
-class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
+class BlhcWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[BlhcWorkflow]
+):
     """Unit tests for :py:class:`BlhcWorkflow`."""
 
     package_build_log_artifacts: ClassVar[dict[Architecture, Artifact]]
@@ -688,6 +693,7 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
             racing_qa_result,
         )
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     @preserve_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
@@ -796,66 +802,87 @@ class BlhcWorkflowTests(WorkflowTestBase[BlhcWorkflow]):
         reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
         new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+
         self.schedule_and_run_workflow_callback(new_blhc_workflow)
 
-        expected_analysis: list[tuple[str, RegressionAnalysisStatus]] = [
-            ("amd64", RegressionAnalysisStatus.STABLE),
+        expected_analysis: list[tuple[str, RegressionAnalysisStatus, None]] = [
+            ("amd64", RegressionAnalysisStatus.STABLE, None)
         ]
-
         new_blhc_workflow.refresh_from_db()
-        assert new_blhc_workflow.output_data is not None
-        self.assertEqual(
-            new_blhc_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                )
-                for architecture, status in expected_analysis
-            },
+        self.assert_regression_analysis(
+            new_blhc_workflow, reference_results, new_results, expected_analysis
         )
 
-        for architecture, reference_result, new_result in (
-            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
-            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
-            ("ppc64el", None, WorkRequest.Results.SUCCESS),
-            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "arm64": WorkRequest.Statuses.BLOCKED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_blhc_workflow, expected_callback_statuses
+        )
+
+        for architecture, reference_result, new_result, status in (
+            (
+                "arm64",
+                WorkRequest.Results.SUCCESS,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+            ),
+            (
+                "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.STABLE,
+            ),
+            (
+                "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.NO_RESULT,
+            ),
+            (
+                "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.IMPROVEMENT,
+            ),
         ):
             if reference_result is not None:
                 reference_tasks[architecture].mark_completed(reference_result)
             new_tasks[architecture].mark_completed(new_result)
+            expected_analysis.append((architecture, status, None))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
 
-        self.schedule_and_run_workflow_callback(new_blhc_workflow)
-
-        expected_analysis += [
-            ("arm64", RegressionAnalysisStatus.REGRESSION),
-            ("i386", RegressionAnalysisStatus.STABLE),
-            ("ppc64el", RegressionAnalysisStatus.NO_RESULT),
-            ("s390x", RegressionAnalysisStatus.IMPROVEMENT),
-        ]
-
-        new_blhc_workflow.refresh_from_db()
-        assert new_blhc_workflow.output_data is not None
-        self.assertEqual(
-            new_blhc_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                )
-                for architecture, status in expected_analysis
-            },
+        self.assert_callback_statuses(
+            new_blhc_workflow, expected_callback_statuses
         )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("arm64", "i386", "ppc64el", "s390x"):
+            self.schedule_and_run_workflow_callback(new_blhc_workflow)
+
+            new_blhc_workflow.refresh_from_db()
+            assert new_blhc_workflow.output_data is not None
+            self.assert_regression_analysis(
+                new_blhc_workflow,
+                reference_results,
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_blhc_workflow, expected_callback_statuses
+            )
 
     @preserve_task_registry()
     def test_compute_dynamic_data(self) -> None:

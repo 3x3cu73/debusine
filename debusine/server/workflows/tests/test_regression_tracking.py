@@ -9,20 +9,20 @@
 
 """Common tests for workflows that handle regression tracking."""
 
-from typing import TypeAlias
+from collections.abc import Sequence
+from typing import Any, TypeAlias
 
-from debusine.db.models import WorkRequest
-from debusine.server.workflows.regression_tracking import (
-    RegressionTrackingWorkflow,
-)
-from debusine.tasks.models import RegressionAnalysisStatus
-from debusine.test.django import TestCase
+from debusine.artifacts.models import TaskTypes
+from debusine.db.models import Artifact, WorkRequest
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.tasks.models import RegressionAnalysis, RegressionAnalysisStatus
 
 
-class RegressionTrackingWorkflowTests(TestCase):
+class RegressionTrackingWorkflowTestMixin:
     """Common tests for workflows that handle regression tracking."""
 
     def test_compare_qa_results(self) -> None:
+        assert isinstance(self, WorkflowTestBase)
         S: TypeAlias = WorkRequest.Statuses
         R: TypeAlias = WorkRequest.Results
         RAS: TypeAlias = RegressionAnalysisStatus
@@ -72,8 +72,54 @@ class RegressionTrackingWorkflowTests(TestCase):
                         new.result = new_result
                     new.save()
                 self.assertEqual(
-                    RegressionTrackingWorkflow.compare_qa_results(
-                        reference, new
-                    ),
+                    self.workflow_type.compare_qa_results(reference, new),
                     expected,
                 )
+
+    def assert_regression_analysis(
+        self,
+        workflow: WorkRequest,
+        reference_results: dict[str, Artifact],
+        new_results: dict[str, Artifact],
+        expected_analysis: Sequence[
+            tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
+        ],
+    ) -> None:
+        assert isinstance(self, WorkflowTestBase)
+        assert workflow.output_data is not None
+        self.assertEqual(
+            workflow.output_data.regression_analysis,
+            {
+                architecture: RegressionAnalysis(
+                    original_url=(
+                        reference_results[architecture].get_absolute_url()
+                        if architecture in reference_results
+                        else None
+                    ),
+                    new_url=new_results[architecture].get_absolute_url(),
+                    status=status,
+                    details=details,
+                )
+                for architecture, status, details in expected_analysis
+            },
+        )
+
+    def assert_callback_statuses(
+        self,
+        workflow: WorkRequest,
+        expected_callback_statuses: dict[str, WorkRequest.Statuses],
+    ) -> None:
+        assert isinstance(self, WorkflowTestBase)
+        self.assertQuerySetEqual(
+            (
+                workflow.children.filter(
+                    task_type=TaskTypes.INTERNAL, task_name="workflow"
+                )
+                .order_by("workflow_data_json__display_name")
+                .values_list("workflow_data_json__display_name", "status")
+            ),
+            [
+                (f"Regression analysis for {architecture}", status)
+                for architecture, status in expected_callback_statuses.items()
+            ],
+        )

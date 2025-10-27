@@ -13,6 +13,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -49,6 +50,9 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -58,7 +62,6 @@ from debusine.tasks.models import (
     ExtraRepository,
     LookupMultiple,
     OutputData,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
@@ -66,7 +69,9 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
+class AutopkgtestWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[AutopkgtestWorkflow]
+):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -1009,6 +1014,7 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
             racing_qa_result,
         )
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     @preserve_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
@@ -1145,98 +1151,107 @@ class AutopkgtestWorkflowTests(WorkflowTestBase[AutopkgtestWorkflow]):
         reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
         new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+
         self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
 
+        expected_analysis: list[
+            tuple[str, RegressionAnalysisStatus, dict[str, str]]
+        ] = [
+            (
+                "amd64",
+                RegressionAnalysisStatus.STABLE,
+                {"upstream": "stable", "old": "stable"},
+            )
+        ]
         new_autopkgtest_workflow.refresh_from_db()
-        assert new_autopkgtest_workflow.output_data is not None
-        self.assertEqual(
-            new_autopkgtest_workflow.output_data.regression_analysis,
-            {
-                "amd64": RegressionAnalysis(
-                    original_url=(
-                        f"/debusine/System/artifact"
-                        f"/{reference_results['amd64'].id}/"
-                    ),
-                    new_url=(
-                        f"/debusine/System/artifact"
-                        f"/{new_results['amd64'].id}/"
-                    ),
-                    status=RegressionAnalysisStatus.STABLE,
-                    details={"upstream": "stable", "old": "stable"},
-                )
-            },
+        self.assert_regression_analysis(
+            new_autopkgtest_workflow,
+            reference_results,
+            new_results,
+            expected_analysis,
         )
 
-        for architecture, reference_result, new_result in (
-            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
-            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
-            ("ppc64el", None, WorkRequest.Results.SUCCESS),
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "arm64": WorkRequest.Statuses.BLOCKED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "riscv64": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_autopkgtest_workflow, expected_callback_statuses
+        )
+
+        for architecture, reference_result, new_result, status, details in (
+            (
+                "arm64",
+                WorkRequest.Results.SUCCESS,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+                {"upstream": "regression"},
+            ),
+            (
+                "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.IMPROVEMENT,
+                {"upstream": "improvement"},
+            ),
+            (
+                "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.NO_RESULT,
+                {"new": "stable"},
+            ),
             (
                 "riscv64",
                 WorkRequest.Results.FAILURE,
                 WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.IMPROVEMENT,
+                {"upstream": "stable", "performance": "improvement"},
             ),
-            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
+            (
+                "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+                {"upstream": "improvement", "new": "regression"},
+            ),
         ):
             if reference_result is not None:
                 reference_tasks[architecture].mark_completed(reference_result)
             new_tasks[architecture].mark_completed(new_result)
+            expected_analysis.append((architecture, status, details))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
 
-        self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
-
-        new_autopkgtest_workflow.refresh_from_db()
-        assert new_autopkgtest_workflow.output_data is not None
-        self.assertEqual(
-            new_autopkgtest_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        f"/debusine/System/artifact"
-                        f"/{reference_results[architecture].id}/"
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=(
-                        f"/debusine/System/artifact"
-                        f"/{new_results[architecture].id}/"
-                    ),
-                    status=status,
-                    details=details,
-                )
-                for architecture, status, details in (
-                    (
-                        "amd64",
-                        RegressionAnalysisStatus.STABLE,
-                        {"upstream": "stable", "old": "stable"},
-                    ),
-                    (
-                        "arm64",
-                        RegressionAnalysisStatus.REGRESSION,
-                        {"upstream": "regression"},
-                    ),
-                    (
-                        "i386",
-                        RegressionAnalysisStatus.IMPROVEMENT,
-                        {"upstream": "improvement"},
-                    ),
-                    (
-                        "ppc64el",
-                        RegressionAnalysisStatus.NO_RESULT,
-                        {"new": "stable"},
-                    ),
-                    (
-                        "riscv64",
-                        RegressionAnalysisStatus.IMPROVEMENT,
-                        {"upstream": "stable", "performance": "improvement"},
-                    ),
-                    (
-                        "s390x",
-                        RegressionAnalysisStatus.REGRESSION,
-                        {"upstream": "improvement", "new": "regression"},
-                    ),
-                )
-            },
+        self.assert_callback_statuses(
+            new_autopkgtest_workflow, expected_callback_statuses
         )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("arm64", "i386", "ppc64el", "riscv64", "s390x"):
+            self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
+
+            new_autopkgtest_workflow.refresh_from_db()
+            self.assert_regression_analysis(
+                new_autopkgtest_workflow,
+                reference_results,
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_autopkgtest_workflow, expected_callback_statuses
+            )
 
     def test_compute_dynamic_data(self) -> None:
         source_artifact = self.playground.create_source_artifact(
