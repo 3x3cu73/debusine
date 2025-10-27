@@ -796,9 +796,25 @@ class Worker:
         if not hook_dir.exists() or not any(hook_dir.iterdir()):
             logging.debug("No hooks in %r, skipping execution", str(hook_dir))
             return
-        p = await asyncio.create_subprocess_exec("run-parts", str(hook_dir))
-        if await p.wait() != 0:
-            logging.warning("Hooks failed to execute in %r", str(hook_dir))
+
+        p = await asyncio.create_subprocess_exec(
+            "run-parts",
+            str(hook_dir),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await p.communicate()
+        if p.returncode != 0:
+            logging.warning(
+                "Hooks failed to execute in %r .\n"
+                "stdout:\n"
+                "%s\n"
+                "stderr:\n"
+                "%s",
+                str(hook_dir),
+                stdout.decode("utf-8", errors="replace"),
+                stderr.decode("utf-8", errors="replace"),
+            )
 
     @staticmethod
     def log_forced_exit(signum: signal.Signals) -> None:
