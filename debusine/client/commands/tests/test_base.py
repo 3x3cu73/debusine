@@ -23,9 +23,9 @@ import yaml
 from debusine.client import exceptions
 from debusine.client.commands.base import (
     Command,
-    DebusineCommand,
-    ModelCommand,
-    WorkspaceCommand,
+    DebusineCommandMixin,
+    ModelCommandMixin,
+    WorkspaceCommandMixin,
 )
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.exceptions import NotFoundError
@@ -134,7 +134,7 @@ class DebusineCommandTests(BaseCliTests):
     """Test the :py:class:`DebusineCommand` class."""
 
     @Command.preserve_registry()
-    def build_debusine_command(self, **kwargs: Any) -> DebusineCommand:
+    def build_debusine_command(self, **kwargs: Any) -> DebusineCommandMixin:
         """
         Build a DebusineCommand for tests.
 
@@ -142,7 +142,7 @@ class DebusineCommandTests(BaseCliTests):
           passed to the DebusineCommand
         """
 
-        class MockCommand(DebusineCommand):
+        class MockCommand(DebusineCommandMixin, Command):
             """Concrete implementation of DebusineCommand used for tests."""
 
             def run(self) -> None:
@@ -331,7 +331,7 @@ class WorkspaceCommandTests(BaseCliTests):
     """Test the :py:class:`WorkspaceCommand` class."""
 
     @Command.preserve_registry()
-    def build_workspace_command(self, **kwargs: Any) -> WorkspaceCommand:
+    def build_workspace_command(self, **kwargs: Any) -> WorkspaceCommandMixin:
         """
         Build a WorkspaceCommand for tests.
 
@@ -339,7 +339,7 @@ class WorkspaceCommandTests(BaseCliTests):
           passed to the WorkspaceCommand
         """
 
-        class MockWorkspaceCommand(WorkspaceCommand):
+        class MockWorkspaceCommand(WorkspaceCommandMixin, Command):
             """Concrete implementation of WorkspaceCommand used for tests."""
 
             def run(self) -> None:
@@ -388,7 +388,9 @@ class ModelCommandTests(BaseCliTests):
     """Test the :py:class:`ModelCommand` class."""
 
     @Command.preserve_registry()
-    def build_command(self, **kwargs: Any) -> ModelCommand[StrictBaseModel]:
+    def build_command(
+        self, **kwargs: Any
+    ) -> ModelCommandMixin[StrictBaseModel]:
         """
         Build a ModelCommand for tests.
 
@@ -396,7 +398,7 @@ class ModelCommandTests(BaseCliTests):
           passed to the ModelCommand
         """
 
-        class MockModelCommand(ModelCommand[StrictBaseModel]):
+        class MockModelCommand(ModelCommandMixin[StrictBaseModel], Command):
             """Concrete implementation of WorkspaceCommand used for tests."""
 
             def run(self) -> None:

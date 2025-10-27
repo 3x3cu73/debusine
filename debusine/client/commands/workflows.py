@@ -13,12 +13,12 @@ import argparse
 import sys
 from typing import Any
 
-from debusine.client.commands.base import WorkspaceCommand
+from debusine.client.commands.base import Command, WorkspaceCommandMixin
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 
 
-class Start(WorkspaceCommand, group="workflow"):
+class Start(WorkspaceCommandMixin, Command, group="workflow"):
     """Start a workflow."""
 
     @classmethod

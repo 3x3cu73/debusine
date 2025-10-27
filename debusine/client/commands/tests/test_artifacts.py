@@ -25,7 +25,7 @@ import yaml
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client import exceptions
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommandMixin
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
@@ -1178,7 +1178,7 @@ class CliShowArtifactTests(BaseCliTests):
             create_artifact_response(id=artifact_id)
         )
         cmd = self.create_command(["artifact", "show", str(artifact_id)])
-        assert isinstance(cmd, DebusineCommand)
+        assert isinstance(cmd, DebusineCommandMixin)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
@@ -1194,7 +1194,7 @@ class CliShowArtifactTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
         _, expected_output = self.capture_output(
-            DebusineCommand._print_yaml,
+            DebusineCommandMixin._print_yaml,
             [
                 model_to_json_serializable_dict(
                     debusine.return_value.artifact_get.return_value
@@ -1243,7 +1243,7 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         cmd = self.create_command(
             ["artifact", "show-relations", str(artifact_id)]
         )
-        assert isinstance(cmd, DebusineCommand)
+        assert isinstance(cmd, DebusineCommandMixin)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
@@ -1259,7 +1259,7 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
         _, expected_output = self.capture_output(
-            DebusineCommand._print_yaml,
+            DebusineCommandMixin._print_yaml,
             [
                 [
                     {
@@ -1297,7 +1297,7 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         cmd = self.create_command(
             ["artifact", "show-relations", "--reverse", str(artifact_id)]
         )
-        assert isinstance(cmd, DebusineCommand)
+        assert isinstance(cmd, DebusineCommandMixin)
 
         with mock.patch(
             "debusine.client.commands.base.DebusineCommand._api_call_or_fail",
@@ -1313,7 +1313,7 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
         _, expected_output = self.capture_output(
-            DebusineCommand._print_yaml,
+            DebusineCommandMixin._print_yaml,
             [
                 [
                     {

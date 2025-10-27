@@ -25,12 +25,16 @@ from debusine.client.client_utils import (
     prepare_deb_for_upload,
     prepare_dsc_for_upload,
 )
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    DebusineCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType, model_to_json_serializable_dict
 
 
-class Create(WorkspaceCommand, group="artifact"):
+class Create(WorkspaceCommandMixin, Command, group="artifact"):
     """Create an artifact."""
 
     @classmethod
@@ -130,7 +134,7 @@ class LegacyCreate(
     """Create an artifact."""
 
 
-class Show(DebusineCommand, group="artifact"):
+class Show(DebusineCommandMixin, Command, group="artifact"):
     """Show artifact information."""
 
     @classmethod
@@ -151,7 +155,9 @@ class LegacyShow(Show, name="show-artifact", deprecated="see `artifact show`"):
     """Show artifact information."""
 
 
-class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
+class ShowRelations(
+    DebusineCommandMixin, Command, group="artifact", name="show-relations"
+):
     """Show artifact relations."""
 
     @classmethod
@@ -187,7 +193,9 @@ class LegacyShowRelations(
     """Show artifact relations."""
 
 
-class ImportDebian(WorkspaceCommand, group="artifact", name="import-debian"):
+class ImportDebian(
+    WorkspaceCommandMixin, Command, group="artifact", name="import-debian"
+):
     """Import a Debian source/binary package."""
 
     @classmethod
@@ -279,7 +287,7 @@ class LegacyImportDebian(
     """Import a Debian source/binary package."""
 
 
-class Download(DebusineCommand, group="artifact"):
+class Download(DebusineCommandMixin, Command, group="artifact"):
     """Download an artifact in .tar.gz format."""
 
     @classmethod

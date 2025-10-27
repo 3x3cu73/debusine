@@ -20,12 +20,16 @@ import rich.json
 from rich.table import Table
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import ModelCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    ModelCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.models import CollectionData, CollectionDataNew
 
 
 class CollectionCommand(
-    ModelCommand[CollectionData], WorkspaceCommand, abc.ABC
+    ModelCommandMixin[CollectionData], WorkspaceCommandMixin, Command, abc.ABC
 ):
     """Common infrastructure for collection commands."""
 

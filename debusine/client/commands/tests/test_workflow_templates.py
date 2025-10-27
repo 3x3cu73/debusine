@@ -15,7 +15,7 @@ from unittest import mock
 
 import yaml
 
-from debusine.client.commands.base import Command, DebusineCommand
+from debusine.client.commands.base import Command, DebusineCommandMixin
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.commands.workflow_templates import WorkflowTemplateCommand
 from debusine.client.debusine import Debusine
@@ -127,7 +127,7 @@ class CreateTests(BaseCliTests):
         :param data: data expected to be sent to the server
         """
         command = self.create_command(["workflow-template", "create", *args])
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         result = WorkflowTemplateData(id=42, **data.dict())
         with mock.patch.object(
             command.debusine, "workflow_template_create", return_value=result
@@ -299,7 +299,7 @@ class ListTests(BaseCliTests):
         command = self.create_command(
             ["workflow-template", "list", "--workspace=workspace"]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         with (
             mock.patch.object(
                 command.debusine,
@@ -333,7 +333,7 @@ class ShowTests(BaseCliTests):
         command = self.create_command(
             ["workflow-template", "show", "--workspace=workspace", "42"]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         with (
             mock.patch.object(
                 command.debusine,
@@ -353,7 +353,7 @@ class ShowTests(BaseCliTests):
         command = self.create_command(
             ["workflow-template", "show", "--workspace=workspace", "sample"]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         with (
             mock.patch.object(
                 command.debusine,
@@ -396,7 +396,7 @@ class ManageTests(BaseCliTests):
                 *args,
             ]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
 
         with (
             mock.patch.object(

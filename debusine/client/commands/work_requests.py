@@ -20,7 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from debusine.artifacts import Upload
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    DebusineCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
@@ -31,7 +35,7 @@ from debusine.client.models import (
 )
 
 
-class List(DebusineCommand, group="work-request"):
+class List(DebusineCommandMixin, Command, group="work-request"):
     """List up to limit most recent work requests."""
 
     @classmethod
@@ -63,7 +67,7 @@ class LegacyList(
     """List up to limit most recent work requests."""
 
 
-class Show(DebusineCommand, group="work-request"):
+class Show(DebusineCommandMixin, Command, group="work-request"):
     """Print the status of a work request."""
 
     @classmethod
@@ -102,7 +106,7 @@ class LegacyShow(
     """Print the status of a work request."""
 
 
-class Create(WorkspaceCommand, group="work-request"):
+class Create(WorkspaceCommandMixin, Command, group="work-request"):
     """
     Create a work request and schedule the execution.
 
@@ -194,7 +198,7 @@ class LegacyCreate(
     """
 
 
-class Manage(DebusineCommand, group="work-request"):
+class Manage(DebusineCommandMixin, Command, group="work-request"):
     """Manage a work request."""
 
     @classmethod
@@ -229,7 +233,7 @@ class LegacyManage(
     """Manage a work request."""
 
 
-class Retry(DebusineCommand, group="work-request"):
+class Retry(DebusineCommandMixin, Command, group="work-request"):
     """Retry a failed work request."""
 
     @classmethod
@@ -251,7 +255,7 @@ class LegacyRetry(
     """Retry a failed work request."""
 
 
-class Abort(DebusineCommand, group="work-request"):
+class Abort(DebusineCommandMixin, Command, group="work-request"):
     """Abort a failed work request."""
 
     @classmethod
@@ -273,7 +277,7 @@ class LegacyAbort(
     """Abort a failed work request."""
 
 
-class Sign(DebusineCommand, group="work-request"):
+class Sign(DebusineCommandMixin, Command, group="work-request"):
     """Provide a work request with an external signature."""
 
     @classmethod
@@ -421,7 +425,9 @@ class LegacySign(
     """Provide a work request with an external signature."""
 
 
-class OnCompleted(DebusineCommand, group="work-request", name="on-completed"):
+class OnCompleted(
+    DebusineCommandMixin, Command, group="work-request", name="on-completed"
+):
     """
     Execute a command when a work request is completed.
 

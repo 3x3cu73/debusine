@@ -22,13 +22,13 @@ from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, ClassVar, Generic, NoReturn, Optional, TypeVar
+from typing import Any, ClassVar, Generic, NoReturn, Optional, Protocol, TypeVar
 
 import yaml
 
 from debusine.client import exceptions
 from debusine.client.client_utils import copy_file
-from debusine.client.config import ConfigHandler
+from debusine.client.config import ConfigHandler, ServerInfo
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     FileResponse,
@@ -51,7 +51,39 @@ def _get_help(obj: Any) -> str | None:
     ).rstrip(".")
 
 
-class Command(abc.ABC):
+class CommandProtocol(Protocol):
+    """Interface for the Command base class."""
+
+    args: argparse.Namespace
+
+    def init(self) -> None:
+        """Initialize the class, called by Command.init."""
+        # I seem to be unable to type a protocol's __init__. As a fallback, I
+        # have command's __init__ call an init method
+        raise NotImplementedError("Base class did not implement init()")
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        # Nothing is added by default
+
+    def run(self) -> None:
+        """Run the command."""
+
+    @staticmethod
+    def _fail(error: object, *, summary: str | None = None) -> NoReturn:
+        """Report a failure to the user."""
+
+    @staticmethod
+    def isatty() -> bool:
+        """Check if output goes to a tty."""
+
+    @staticmethod
+    def _print_yaml(data: Any) -> None:
+        """Print data to stdout as yaml."""
+
+
+class Command(CommandProtocol, abc.ABC):
     """
     Base class for defining argparse subparsers as classes.
 
@@ -88,6 +120,10 @@ class Command(abc.ABC):
     def __init__(self, args: argparse.Namespace) -> None:
         """Make the parsed arguments available as ``self.args``."""
         self.args = args
+        self.init()
+
+    def init(self) -> None:
+        """Initialize the class, called by Command.init."""
 
     @classmethod
     def add_subparser(
@@ -191,7 +227,13 @@ class Command(abc.ABC):
             Command.commands_by_group = orig
 
 
-class DebusineCommand(Command, abc.ABC):
+class DebusineCommandProtocol(CommandProtocol, Protocol):
+    """Interface for DebusineCommandMixin."""
+
+    server_configuration: ServerInfo
+
+
+class DebusineCommandMixin(DebusineCommandProtocol, abc.ABC):
     """Command that uses a debusine object."""
 
     debusine: Debusine
@@ -313,10 +355,9 @@ class DebusineCommand(Command, abc.ABC):
                     f"= {expected_value})"
                 )
 
-    def __init__(self, args: argparse.Namespace) -> None:
-        """Make the parsed arguments available as ``self.args``."""
-        self.args = args
-
+    def init(self) -> None:
+        """Initialize the command."""
+        super().init()
         configuration = ConfigHandler(
             server_name=self.args.server, config_file_path=self.args.config_file
         )
@@ -331,7 +372,7 @@ class DebusineCommand(Command, abc.ABC):
         self._setup_http_logging()
 
 
-class WorkspaceCommand(DebusineCommand, abc.ABC):
+class WorkspaceCommandMixin(DebusineCommandMixin, abc.ABC):
     """Command that operates on a workspace."""
 
     workspace: str
@@ -349,24 +390,24 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
             help="Workspace name",
         )
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def init(self) -> None:
         """Populate self.workspace."""
-        super().__init__(args)
-        if args.workspace is None:
+        super().init()
+        if self.args.workspace is None:
             configured_default = self.server_configuration.default_workspace
             self.workspace = configured_default or "System"
             self.workspace_arg_set = False
         else:
-            self.workspace = args.workspace
+            self.workspace = self.args.workspace
             self.workspace_arg_set = True
 
 
-class ModelCommand(Command, abc.ABC, Generic[Model]):
+class ModelCommandMixin(CommandProtocol, abc.ABC, Generic[Model]):
     """Base for commands that list and show client models."""
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def init(self) -> None:
         """Track if yaml is used in input, to visually split the output."""
-        super().__init__(args)
+        super().init()
         self.yaml_in_input: bool = False
 
     def _list_yaml(self, instances: Iterable[Model]) -> None:

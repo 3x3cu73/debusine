@@ -13,7 +13,7 @@ from functools import partial
 from unittest import mock
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import Command, DebusineCommand
+from debusine.client.commands.base import Command, DebusineCommandMixin
 from debusine.client.commands.collections import CollectionCommand
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.models import CollectionData, CollectionDataNew
@@ -152,7 +152,7 @@ class ListTests(BaseCliTests):
         command = self.create_command(
             ["collection", "list", "--workspace=workspace"]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         with (
             mock.patch.object(
                 command.debusine, "collection_iter", return_value=[self.data]
@@ -183,7 +183,7 @@ class ShowTests(BaseCliTests):
         command = self.create_command(
             ["collection", "show", "--workspace=workspace", "category", "name"]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
         with (
             mock.patch.object(
                 command.debusine, "collection_get", return_value=data
@@ -222,7 +222,7 @@ class CreateTests(BaseCliTests):
                 *args,
             ]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
 
         created = CollectionData(id=42, **self.sent.dict())
         with (
@@ -318,7 +318,7 @@ class ManageTests(BaseCliTests):
                 *args,
             ]
         )
-        assert isinstance(command, DebusineCommand)
+        assert isinstance(command, DebusineCommandMixin)
 
         with (
             mock.patch.object(

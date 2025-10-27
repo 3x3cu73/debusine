@@ -13,12 +13,16 @@ import argparse
 import sys
 
 from debusine.assets import AssetCategory, asset_data_model
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    DebusineCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import model_to_json_serializable_list
 
 
-class Create(WorkspaceCommand, group="asset"):
+class Create(WorkspaceCommandMixin, Command, group="asset"):
     """Create an asset."""
 
     @classmethod
@@ -81,7 +85,7 @@ class LegacyCreate(
     """Create an asset."""
 
 
-class List(DebusineCommand, group="asset"):
+class List(DebusineCommandMixin, Command, group="asset"):
     """List assets."""
 
     @classmethod

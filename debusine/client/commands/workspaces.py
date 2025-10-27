@@ -12,13 +12,13 @@
 import argparse
 from typing import Any
 
-from debusine.client.commands.base import WorkspaceCommand
+from debusine.client.commands.base import Command, WorkspaceCommandMixin
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkspaceInheritanceChain
 from debusine.utils.input import YamlEditor
 
 
-class Inheritance(WorkspaceCommand, group="workspace"):
+class Inheritance(WorkspaceCommandMixin, Command, group="workspace"):
     """Query and change the inheritance chain of a workspace."""
 
     def __init__(self, args: argparse.Namespace) -> None:

@@ -20,13 +20,20 @@ import rich
 import rich.json
 from rich.table import Table
 
-from debusine.client.commands.base import ModelCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    ModelCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 
 
 class WorkflowTemplateCommand(
-    ModelCommand[WorkflowTemplateData], WorkspaceCommand, abc.ABC
+    ModelCommandMixin[WorkflowTemplateData],
+    WorkspaceCommandMixin,
+    Command,
+    abc.ABC,
 ):
     """Common infrastructure for workflow template commands."""
 

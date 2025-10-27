@@ -15,7 +15,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
 
-from debusine.client.commands.base import DebusineCommand
+from debusine.client.commands.base import DebusineCommandMixin
 from debusine.client.debusine import Debusine
 from debusine.client.tests import base
 
@@ -53,7 +53,7 @@ class BaseCliTests(base.BaseCliTests):
         object to mock.
         """
         patcher = mock.patch.object(
-            DebusineCommand, "_build_debusine_object", autospec=True
+            DebusineCommandMixin, "_build_debusine_object", autospec=True
         )
         mocked = patcher.start()
         mock_debusine = mock.create_autospec(spec=Debusine)

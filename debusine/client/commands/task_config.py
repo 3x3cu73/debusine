@@ -12,14 +12,18 @@
 import argparse
 from pathlib import Path
 
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    Command,
+    DebusineCommandMixin,
+    WorkspaceCommandMixin,
+)
 from debusine.client.task_configuration import (
     InvalidRepository,
     LocalTaskConfigurationRepository,
 )
 
 
-class Pull(WorkspaceCommand, group="task-config"):
+class Pull(WorkspaceCommandMixin, Command, group="task-config"):
     """
     Check out a task configuration collection.
 
@@ -113,7 +117,7 @@ class LegacyPull(
     """
 
 
-class Push(DebusineCommand, group="task-config"):
+class Push(DebusineCommandMixin, Command, group="task-config"):
     """
     Send local task configuration data to Debusine.
 
