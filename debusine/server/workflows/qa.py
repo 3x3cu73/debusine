@@ -531,7 +531,7 @@ class QAWorkflow(
                     RegressionAnalysisStatus.ERROR,
                     RegressionAnalysisStatus.REGRESSION,
                 }
-                for analysis in analysis_by_architecture.values()
+                for analysis in (analysis_by_architecture or {}).values()
             ):
                 return False
         return True

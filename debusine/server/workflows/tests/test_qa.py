@@ -1672,6 +1672,10 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self._prepare_test_callback_regression_analysis()
         assert workflow.parent is not None
 
+        # Add an extra sub-workflow with no regression-analysis callbacks,
+        # to make sure that doesn't cause a problem.
+        workflow.create_child_workflow(task_name="noop")
+
         workflow.parent.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.get(
