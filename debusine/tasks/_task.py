@@ -1577,6 +1577,8 @@ class ExtraRepositoryMixin(
 
     # Deb822 style sources:
     extra_repository_sources: list[Path]
+    # One-line sources:
+    extra_repository_lists: list[Path]
     # GPG keys (for apt < 2.3.10):
     extra_repository_keys: list[Path]
 
@@ -1584,6 +1586,7 @@ class ExtraRepositoryMixin(
         """Initialize class variables."""
         super().__init__(*args, **kwargs)
         self.extra_repository_sources = []
+        self.extra_repository_lists = []
         self.extra_repository_keys = []
 
     def supports_deb822_sources(self, codename: str) -> bool:
@@ -1608,32 +1611,39 @@ class ExtraRepositoryMixin(
         self, codename: str, destination: Path
     ) -> None:
         """
-        Write extra_repositories config to files in destination.
+        Write ``extra_repositories`` config to files in destination.
 
-        extra_repository_keys will be populated with keys to install into
-        /etc/apt/keyrings, if needed.
+        ``extra_repository_keys`` will be populated with keys to install
+        into /etc/apt/keyrings, if needed.
 
-        extra_repository_sources will be populated with deb822 sources files,
-        if supported.
+        If deb822 sources files are supported, ``extra_repository_sources``
+        will be populated with them; otherwise, ``extra_repository_lists``
+        will be populated with one-line sources.
         """
         inline_signed_by = self.supports_inline_signed_by(codename)
         for i, extra_repo in enumerate(self.data.extra_repositories or []):
+            signed_by = None
             if not inline_signed_by:
                 if extra_repo.signing_key:
                     path = destination / f"extra_apt_key_{i}.asc"
                     path.write_text(extra_repo.signing_key + "\n")
                     self.extra_repository_keys.append(path)
+                    signed_by = f"/etc/apt/keyrings/{path.name}"
 
             # apt < 1.1 has no support for deb822 sources
             if self.supports_deb822_sources(codename):
                 path = destination / f"extra_repository_{i}.sources"
-                signed_by = None
-                if not inline_signed_by:
-                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
                 path.write_text(
                     extra_repo.as_deb822_source(signed_by_filename=signed_by)
                 )
                 self.extra_repository_sources.append(path)
+            else:
+                path = destination / f"extra_repository_{i}.list"
+                path.write_text(
+                    extra_repo.as_oneline_source(signed_by_filename=signed_by)
+                    + "\n"
+                )
+                self.extra_repository_lists.append(path)
 
     def iter_oneline_sources(self) -> Generator[str]:
         """

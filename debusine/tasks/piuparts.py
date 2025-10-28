@@ -23,6 +23,7 @@ import tarfile
 from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from debian.debian_support import Version
@@ -428,35 +429,33 @@ class Piuparts(
                 "self._base_tar_data not set, call _prepare_base_tgz first."
             )
         codename = self._base_tar_data.codename
-        supports_deb822_sources = self.supports_deb822_sources(codename)
-        inline_signed_by = self.supports_inline_signed_by(codename)
         post_unpack_script = script_directory / "post_chroot_unpack_debusine"
-        with post_unpack_script.open("w") as f:
+        with (
+            TemporaryDirectory(
+                prefix="debusine-piuparts-"
+            ) as extra_repositories_dir,
+            post_unpack_script.open("w") as f,
+        ):
+            extra_repositories_path = Path(extra_repositories_dir)
+            self.write_extra_repository_config(
+                codename=codename, destination=extra_repositories_path
+            )
+
             f.write("#!/bin/sh\nset -eux\n")
-            if not inline_signed_by:
+            if self.extra_repository_keys:
                 f.write("mkdir -p /etc/apt/keyrings\n")
-            for i, repo in enumerate(self.data.extra_repositories):
-                signed_by = None
-                if not inline_signed_by and repo.signing_key:
-                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
-                    signing_key = shlex.quote(repo.signing_key + "\n")
-                    f.write(f"printf %s {signing_key} > {signed_by}\n")
-
-                if supports_deb822_sources:
-                    source = repo.as_deb822_source(signed_by_filename=signed_by)
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.sources"
-                    )
-                else:
-                    source = (
-                        repo.as_oneline_source(signed_by_filename=signed_by)
-                        + "\n"
-                    )
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.list"
-                    )
-                f.write(f"printf %s {shlex.quote(source)} > {source_file}\n")
-
+            for key in self.extra_repository_keys:
+                f.write(
+                    f"printf %s {shlex.quote(key.read_text())}"
+                    f" > /etc/apt/keyrings/{key.name}\n"
+                )
+            for source in (
+                self.extra_repository_sources + self.extra_repository_lists
+            ):
+                f.write(
+                    f"printf %s {shlex.quote(source.read_text())}"
+                    f" > /etc/apt/sources.list.d/{source.name}\n"
+                )
             f.write("echo DONE\n")
         post_unpack_script.chmod(0o755)
 
