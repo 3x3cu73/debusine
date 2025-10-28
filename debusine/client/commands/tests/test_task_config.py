@@ -573,7 +573,16 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                     self.workdir.as_posix(),
                 ]
             )
-            cli.execute()
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(
+            stderr,
+            (
+                "Pushing data to server...\n"
+                "1 added, 2 updated, 3 removed, 4 unchanged\n"
+            ),
+        )
+        self.assertEqual(stdout, "")
 
         repo = push_method.call_args.kwargs["repo"]
         self.assertEqual(
@@ -706,7 +715,16 @@ class CliTaskConfigPullPushTests(BaseCliTests):
                     self.workdir.as_posix(),
                 ]
             )
-            cli.execute()
+            stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(
+            stderr,
+            (
+                "Pushing data to server...\n"
+                "1 added, 2 updated, 3 removed, 4 unchanged\n"
+            ),
+        )
+        self.assertEqual(stdout, "")
 
         repo = push_method.call_args.kwargs["repo"]
         self.assertEqual(
