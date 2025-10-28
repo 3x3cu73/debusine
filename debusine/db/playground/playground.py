@@ -1236,12 +1236,37 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
 
+    def create_minimal_source_package_artifact(
+        self,
+        name: str = "hello",
+        version: str = "1.0-1",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
+    ) -> Artifact:
+        """Create a minimal `debian:source-package` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": name,
+                "version": version,
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            paths=paths,
+            create_files=create_files,
+        )
+        return artifact
+
     def create_minimal_binary_packages_artifact(
         self,
         srcpkg_name: str = "hello",
         srcpkg_version: str = "1.0-1",
         version: str = "1.0-1",
         architecture: str = "all",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
     ) -> Artifact:
         """Create a minimal `debian:binary-packages` artifact."""
         artifact, _ = self.create_artifact(
@@ -1253,6 +1278,8 @@ class Playground(ArtifactPlayground):
                 "architecture": architecture,
                 "packages": [],
             },
+            paths=paths,
+            create_files=create_files,
         )
         return artifact
 
@@ -1263,6 +1290,9 @@ class Playground(ArtifactPlayground):
         package: str = "hello",
         version: str = "1.0-1",
         architecture: str = "all",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
@@ -1277,6 +1307,8 @@ class Playground(ArtifactPlayground):
                 },
                 "deb_control_files": [],
             },
+            paths=paths,
+            create_files=create_files,
         )
         return artifact
 

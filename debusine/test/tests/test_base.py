@@ -67,19 +67,23 @@ class TestCaseTests(TestCase):
     def test_assert_dict_contains_subset_arg1_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 1."""
         expected_message = (
-            "'a' is not an instance of <class 'dict'> : "
-            "First argument is not a dictionary"
+            "'a' is not an instance of <class 'collections.abc.Mapping'> : "
+            "First argument is not a mapping"
         )
-        with self.assertRaisesRegex(self.failureException, expected_message):
+        with self.assertRaisesRegex(
+            self.failureException, re.escape(expected_message)
+        ):
             self.assertDictContainsAll('a', {})  # type: ignore[arg-type]
 
     def test_assert_dict_contains_subset_arg2_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 2."""
         expected_message = (
-            "'b' is not an instance of <class 'dict'> : "
-            "Second argument is not a dictionary"
+            "'b' is not an instance of <class 'collections.abc.Mapping'> : "
+            "Second argument is not a mapping"
         )
-        with self.assertRaisesRegex(self.failureException, expected_message):
+        with self.assertRaisesRegex(
+            self.failureException, re.escape(expected_message)
+        ):
             self.assertDictContainsAll({}, 'b')  # type: ignore[arg-type]
 
     def test_assert_raises_system_exit_no_system_exit(self) -> None:

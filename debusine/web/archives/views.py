@@ -9,31 +9,133 @@
 
 """Views for package archives."""
 
+import base64
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Generator, Iterable
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
+from django.conf import settings
 from django.db.models import QuerySet
 from django.db.models.fields.json import KT
 from django.http import Http404, HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from pgpy import PGPKey
 from rest_framework import status
+from rest_framework.renderers import TemplateHTMLRenderer
 from rest_framework.request import Request
+from rest_framework.response import Response
 
+from debian import deb822
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import SigningKeyData
 from debusine.db.context import context
-from debusine.db.models import Collection, CollectionItem, FileInArtifact
-from debusine.server.collections.debian_suite import make_source_prefix
+from debusine.db.models import Asset, Collection, CollectionItem, FileInArtifact
+from debusine.server.collections.debian_suite import (
+    DebianSuiteManager,
+    make_source_prefix,
+)
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.views.base import BaseAPIView
+from debusine.web.archives.archive_utils import ExportablePGPKeyring
+from debusine.web.archives.converters import SnapshotConverter
+from debusine.web.archives.renderers import SigningKeysRenderer
 from debusine.web.views.files import FileDownloadMixin, FileUI
 
 
-class ArchiveFileView(BaseAPIView, FileDownloadMixin, ABC):
-    """A file in an archive."""
+def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[str]:
+    """Yield ASCII-armored public keys from each of some signing-key assets."""
+    for signing_key in signing_keys:
+        signing_key_data = signing_key.data_model
+        assert isinstance(signing_key_data, SigningKeyData)
+        yield base64.b64decode(signing_key_data.public_key).decode()
 
-    model = FileInArtifact
+
+@dataclass(frozen=True, kw_only=True)
+class RenderableSuite:
+    """Information about a suite that can be rendered via a template."""
+
+    request_scheme: str
+    snapshot: datetime | None = None
+    collection: Collection
+
+    @property
+    def archive_fqdn(self) -> str:
+        """The primary FQDN from which we serve archives."""
+        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
+            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
+        else:
+            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+
+    @property
+    def collection_manager(self) -> DebianSuiteManager:
+        """The collection manager for the suite."""
+        return DebianSuiteManager(self.collection)
+
+    @property
+    def name(self) -> str:
+        """The name of the suite."""
+        return self.collection.name
+
+    @property
+    def components(self) -> list[str] | None:
+        """The components that exist in this suite."""
+        components = self.collection.data.get("components")
+        assert isinstance(components, (list, type(None)))
+        return components
+
+    @property
+    def architectures(self) -> list[str] | None:
+        """The architectures that exist in this suite."""
+        architectures = self.collection.data.get("architectures")
+        assert isinstance(architectures, (list, type(None)))
+        return architectures
+
+    @property
+    def release_fields(self) -> dict[str, str]:
+        """Static fields to set in this suite's ``Release`` file."""
+        release_fields = self.collection.data.get("release_fields", {})
+        assert isinstance(release_fields, dict)
+        return release_fields
+
+    @property
+    def description(self) -> str | None:
+        """The description of the suite, if any."""
+        return self.release_fields.get("Description")
+
+    def as_deb822_source(self) -> str:
+        """Render a deb822-style APT source."""
+        workspace = self.collection.workspace
+        source = deb822.Deb822()
+        source["Types"] = "deb"
+        source["URIs"] = (
+            f"{self.request_scheme}://{self.archive_fqdn}"
+            f"/{workspace.scope.name}/{workspace.name}"
+        )
+        source["Suites"] = self.collection.name
+        if self.components is not None:
+            source["Components"] = " ".join(self.components)
+        if signing_keys := self.collection_manager.get_signing_keys():
+            keyring = ExportablePGPKeyring(
+                *(
+                    PGPKey.from_blob(public_key)[0]
+                    for public_key in get_public_keys(signing_keys)
+                )
+            )
+            source["Signed-By"] = "\n" + "\n".join(
+                " " + (line or ".") for line in str(keyring).splitlines()
+            )
+        if self.snapshot is not None:
+            source["Snapshot"] = SnapshotConverter().to_url(self.snapshot)
+        return source.dump()
+
+
+class ArchiveView(BaseAPIView, ABC):
+    """A view of something in an archive."""
+
     archive: Collection
 
     @property
@@ -58,6 +160,120 @@ class ArchiveFileView(BaseAPIView, FileDownloadMixin, ABC):
             return qs.active_at(snapshot)
         else:
             return qs.active()
+
+    def get_suites(self) -> QuerySet[Collection]:
+        """Return a queryset of relevant suites."""
+        # Collections don't have created/removed times, but that isn't a big
+        # problem for snapshot support since the items they contain do.
+        qs = Collection.objects.in_current_workspace().exported_suites()
+        if (suite := self.kwargs.get("suite")) is not None:
+            qs = qs.filter(name=suite)
+        return qs
+
+    def set_archive(self) -> None:
+        """Set the archive based on the request arguments."""
+        self.set_current_workspace(self.kwargs["workspace"])
+        workspace = context.require_workspace()
+        try:
+            self.archive = Collection.objects.get(
+                workspace=workspace, category=CollectionCategory.ARCHIVE
+            )
+        except Collection.DoesNotExist:
+            raise DebusineAPIException(
+                title="Archive not found",
+                detail=(
+                    f"No {CollectionCategory.ARCHIVE} collection found in "
+                    f"{workspace}"
+                ),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        self.enforce(self.archive.can_display)
+
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Dispatch the request, setting appropriate response headers."""
+        response = super().dispatch(request, *args, **kwargs)
+        patch_cache_control(response, **self.cache_control)
+        patch_vary_headers(response, ("Authorization",))
+        return response
+
+
+class ArchiveRootView(ArchiveView):
+    """The root of an archive."""
+
+    renderer_classes = [TemplateHTMLRenderer]
+    template_name = "web/archive-root.html"
+
+    def get(
+        self, request: Request, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> Response:
+        """Describe an archive."""
+        self.set_archive()
+        suites: list[RenderableSuite] = []
+        for suite in self.get_suites().order_by("name"):
+            suites.append(
+                RenderableSuite(
+                    request_scheme=self.request.scheme or "http",
+                    snapshot=self.kwargs.get("snapshot"),
+                    collection=suite,
+                )
+            )
+        return Response(
+            {"base_template": "web/_base_unscoped.html", "suites": suites}
+        )
+
+
+class SuiteRootView(ArchiveView):
+    """The root of a suite."""
+
+    renderer_classes = [TemplateHTMLRenderer]
+    template_name = "web/suite-root.html"
+
+    def get(
+        self, request: Request, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> Response:
+        """Describe a suite."""
+        self.set_archive()
+        try:
+            suite = self.get_suites().get()
+        except Collection.DoesNotExist:
+            raise DebusineAPIException(
+                title="Suite not found", status_code=status.HTTP_404_NOT_FOUND
+            )
+        assert suite is not None
+        return Response(
+            {
+                "base_template": "web/_base_unscoped.html",
+                "suite": RenderableSuite(
+                    request_scheme=self.request.scheme or "http",
+                    snapshot=self.kwargs.get("snapshot"),
+                    collection=suite,
+                ),
+            }
+        )
+
+
+class SigningKeysView(ArchiveView):
+    """Signing keys for an archive or a suite."""
+
+    renderer_classes = [SigningKeysRenderer]
+
+    def get(
+        self, request: Request, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> Response:
+        """Show signing keys for an archive or a suite."""
+        self.set_archive()
+        signing_keys: set[Asset] = set()
+        for suite in self.get_suites():
+            signing_keys.update(
+                DebianSuiteManager(suite).get_signing_keys() or []
+            )
+        return Response({"signing_keys": list(get_public_keys(signing_keys))})
+
+
+class ArchiveFileView(ArchiveView, FileDownloadMixin, ABC):
+    """A file in an archive."""
 
     @abstractmethod
     def get_collection_items(self) -> QuerySet[CollectionItem]:
@@ -87,23 +303,7 @@ class ArchiveFileView(BaseAPIView, FileDownloadMixin, ABC):
         self, request: Request, *args: Any, **kwargs: Any  # noqa: U100
     ) -> HttpResponseBase:
         """Download a file."""
-        self.set_current_workspace(self.kwargs["workspace"])
-        workspace = context.require_workspace()
-        try:
-            self.archive = Collection.objects.get(
-                workspace=workspace, category=CollectionCategory.ARCHIVE
-            )
-        except Collection.DoesNotExist:
-            raise DebusineAPIException(
-                title="Archive not found",
-                detail=(
-                    f"No {CollectionCategory.ARCHIVE} collection found in "
-                    f"{workspace}"
-                ),
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-        self.enforce(self.archive.can_display)
-
+        self.set_archive()
         try:
             file_in_artifact = get_object_or_404(self.get_queryset())
         except Http404 as exc:
@@ -113,15 +313,6 @@ class ArchiveFileView(BaseAPIView, FileDownloadMixin, ABC):
         ui_info = FileUI.from_file_in_artifact(file_in_artifact)
         return self.stream_file(file_in_artifact, ui_info)
 
-    def dispatch(
-        self, request: HttpRequest, *args: Any, **kwargs: Any
-    ) -> HttpResponseBase:
-        """Dispatch the request, setting appropriate response headers."""
-        response = super().dispatch(request, *args, **kwargs)
-        patch_cache_control(response, **self.cache_control)
-        patch_vary_headers(response, ("Authorization",))
-        return response
-
 
 class SuiteFileView(ArchiveFileView, ABC):
     """A file looked up via a suite."""
@@ -129,18 +320,14 @@ class SuiteFileView(ArchiveFileView, ABC):
     @abstractmethod
     def get_collection_items(self) -> QuerySet[CollectionItem]:
         """Filter to items in any suite in the selected archive."""
-        # Collections don't have created/removed times, but that isn't a big
-        # problem for snapshot support since the items they contain do.
-        suite_qs = Collection.objects.in_current_workspace().exported_suites()
-        if (suite := self.kwargs.get("suite")) is not None:
-            suite_qs = suite_qs.filter(name=suite)
         return (
             super()
             .get_collection_items()
             .filter(
-                parent_collection__in=suite_qs,
-                # Technically redundant with the filters in suite_qs, but
-                # helps PostgreSQL to use the correct index.
+                parent_collection__in=self.get_suites(),
+                # Technically redundant with the filters in
+                # self.get_suites(), but helps PostgreSQL to use the correct
+                # index.
                 parent_category=CollectionCategory.SUITE,
             )
         )

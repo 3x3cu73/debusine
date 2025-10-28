@@ -14,13 +14,28 @@ from django.urls import include, path
 # Make sure the snapshot converter is registered.
 import debusine.web.archives.converters  # noqa: F401
 from debusine.web.archives.views import (
+    ArchiveRootView,
     DistsByHashFileView,
     DistsFileView,
     PoolFileView,
+    SigningKeysView,
+    SuiteRootView,
     TopLevelFileView,
 )
 
 archive_urlpatterns = [
+    path("", ArchiveRootView.as_view(), name="archive-root"),
+    path(
+        "signing-keys.asc",
+        SigningKeysView.as_view(),
+        name="archive-signing-keys",
+    ),
+    path("dists/<str:suite>/", SuiteRootView.as_view(), name="suite-root"),
+    path(
+        "dists/<str:suite>/signing-keys.asc",
+        SigningKeysView.as_view(),
+        name="suite-signing-keys",
+    ),
     path(
         # Debusine currently only stores SHA256 checksums.
         "dists/<str:suite>/<path:directory>/by-hash/SHA256/<str:checksum>",

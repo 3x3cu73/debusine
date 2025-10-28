@@ -17,6 +17,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import KeyPurpose
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -154,13 +155,23 @@ class DebianSuiteManagerTests(TestCase):
 
     def test_get_signing_keys_from_suite(self) -> None:
         """Signing keys may be configured directly on the suite."""
-        self.assertIsNone(self.manager.get_signing_keys())
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
 
         suite_fingerprint = "0" * 40
+        signing_key_asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=suite_fingerprint,
+            workspace=self.workspace,
+        )
+        self.playground.create_asset_usage(
+            resource=signing_key_asset, workspace=self.workspace
+        )
         self.collection.data["signing_keys"] = [suite_fingerprint]
         self.collection.save()
 
-        self.assertEqual(self.manager.get_signing_keys(), [suite_fingerprint])
+        self.assertQuerySetEqual(
+            self.manager.get_signing_keys(), [signing_key_asset]
+        )
 
     def test_get_signing_keys_from_parent_archive(self) -> None:
         """Signing keys may be configured on the parent archive."""
@@ -169,18 +180,41 @@ class DebianSuiteManagerTests(TestCase):
         )
         archive.manager.add_collection(self.collection, user=self.user)
 
-        self.assertIsNone(self.manager.get_signing_keys())
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
 
         archive_fingerprint = "1" * 40
+        signing_key_asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=archive_fingerprint,
+            workspace=self.workspace,
+        )
+        self.playground.create_asset_usage(
+            resource=signing_key_asset, workspace=self.workspace
+        )
         archive.data["signing_keys"] = [archive_fingerprint]
         archive.save()
 
-        self.assertEqual(self.manager.get_signing_keys(), [archive_fingerprint])
+        self.assertQuerySetEqual(
+            self.manager.get_signing_keys(), [signing_key_asset]
+        )
 
     def test_get_signing_keys_no_parent_archive(self) -> None:
-        """`get_signing_keys` returns None if there is no parent archive."""
+        """``get_signing_keys`` returns None if there is no parent archive."""
         self.assertQuerySetEqual(self.collection.parent_collections.all(), [])
-        self.assertIsNone(self.manager.get_signing_keys())
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+    def test_get_signing_keys_no_asset_usage(self) -> None:
+        """``get_signing_keys`` only returns keys used in this workspace."""
+        suite_fingerprint = "0" * 40
+        self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=suite_fingerprint,
+            workspace=self.workspace,
+        )
+        self.collection.data["signing_keys"] = [suite_fingerprint]
+        self.collection.save()
+
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
 
     def test_add_artifact_source_package(self) -> None:
         """`add_artifact` can add a source package to the suite."""
