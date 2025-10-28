@@ -210,5 +210,8 @@ class TestCreateWorkflow(TestCase):
             create_workflow(changes, profile, FakeInterface())
 
         self.assertIsInstance(raised.exception, HookException)
-        self.assertEqual(str(raised.exception), str(error))
+        self.assertEqual(
+            str(raised.exception),
+            f"Failed to create workflow upload-to-unstable: {error}",
+        )
         self.assertEqual(raised.exception.__cause__, error)
