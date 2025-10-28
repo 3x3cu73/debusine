@@ -271,6 +271,7 @@ class LintianWorkflow(
             regression_analysis = self.work_request_ensure_child_internal(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
+                    allow_dependency_failures=True,
                     step="regression-analysis",
                     display_name=f"Regression analysis for {architecture}",
                     visible=False,

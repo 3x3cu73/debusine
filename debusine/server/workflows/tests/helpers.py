@@ -13,6 +13,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Generic, TypeVar, cast
 
+from django.db import connection
 from django.test import override_settings
 
 from debusine.artifacts.models import TaskTypes
@@ -58,14 +59,18 @@ class WorkflowTestBase(TestCase, Generic[W]):
         """
         Run the scheduler and any resulting Celery callbacks.
 
-        Yields the list of Celery callbacks so that the caller can assert
-        things about them before they are run.
+        Yields the list of scheduled work requests so that the caller can
+        assert things about them before they are run.
         """
+        start_count = len(connection.run_on_commit)
         with self.captureOnCommitCallbacks() as on_commit:
             yield schedule()
         with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
             for callback in on_commit:
                 callback()
+            del connection.run_on_commit[
+                start_count : start_count + len(on_commit)
+            ]
 
     def schedule_and_run_workflow_callback(self, parent: WorkRequest) -> None:
         """

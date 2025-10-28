@@ -12,6 +12,7 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -43,6 +44,9 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
@@ -53,7 +57,6 @@ from debusine.tasks.models import (
     LintianOutput,
     LookupMultiple,
     OutputData,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
@@ -61,7 +64,9 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
+class LintianWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[LintianWorkflow]
+):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -1316,6 +1321,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
             ),
         )
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     @preserve_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
@@ -1462,6 +1468,7 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
         reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
         new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+
         self.schedule_and_run_workflow_callback(new_lintian_workflow)
 
         expected_analysis: list[
@@ -1478,70 +1485,76 @@ class LintianWorkflowTests(WorkflowTestBase[LintianWorkflow]):
                 {"added_tags": [], "removed_tags": []},
             ),
         ]
-
         new_lintian_workflow.refresh_from_db()
-        assert new_lintian_workflow.output_data is not None
-        self.assertEqual(
-            new_lintian_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                    details=details,
-                )
-                for architecture, status, details in expected_analysis
-            },
+        self.assert_regression_analysis(
+            new_lintian_workflow,
+            reference_results,
+            new_results,
+            expected_analysis,
         )
 
-        for architecture, reference_result, new_result in (
-            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
-            ("ppc64el", None, WorkRequest.Results.SUCCESS),
-            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
-        ):
-            if reference_result is not None:
-                reference_tasks[architecture].mark_completed(reference_result)
-            new_tasks[architecture].mark_completed(new_result)
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_lintian_workflow, expected_callback_statuses
+        )
 
-        self.schedule_and_run_workflow_callback(new_lintian_workflow)
-
-        expected_analysis += [
+        for architecture, reference_result, new_result, status, details in (
             (
                 "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
                 RegressionAnalysisStatus.REGRESSION,
                 {"added_tags": ["error-2"], "removed_tags": ["warning-2"]},
             ),
             (
                 "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
                 RegressionAnalysisStatus.NO_RESULT,
                 {"added_tags": ["warning-1"], "removed_tags": []},
             ),
             (
                 "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
                 RegressionAnalysisStatus.IMPROVEMENT,
                 {"added_tags": [], "removed_tags": ["error-1"]},
             ),
-        ]
+        ):
+            if reference_result is not None:
+                reference_tasks[architecture].mark_completed(reference_result)
+            new_tasks[architecture].mark_completed(new_result)
+            expected_analysis.append((architecture, status, details))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
 
-        new_lintian_workflow.refresh_from_db()
-        assert new_lintian_workflow.output_data is not None
-        self.assertEqual(
-            new_lintian_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                    details=details,
-                )
-                for architecture, status, details in expected_analysis
-            },
+        self.assert_callback_statuses(
+            new_lintian_workflow, expected_callback_statuses
         )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("i386", "ppc64el", "s390x"):
+            self.schedule_and_run_workflow_callback(new_lintian_workflow)
+
+            new_lintian_workflow.refresh_from_db()
+            self.assert_regression_analysis(
+                new_lintian_workflow,
+                reference_results,
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_lintian_workflow, expected_callback_statuses
+            )

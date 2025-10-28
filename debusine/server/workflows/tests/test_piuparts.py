@@ -12,6 +12,7 @@
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -45,6 +46,9 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -52,7 +56,6 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
     OutputData,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
@@ -60,7 +63,9 @@ from debusine.tasks.models import (
 from debusine.test.test_utils import preserve_task_registry
 
 
-class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
+class PiupartsWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[PiupartsWorkflow]
+):
     """Unit tests for :py:class:`PiupartsWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -813,6 +818,7 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
             racing_qa_result,
         )
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     @preserve_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
@@ -931,66 +937,89 @@ class PiupartsWorkflowTests(WorkflowTestBase[PiupartsWorkflow]):
         reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(schedule(), [])
         new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+
         self.schedule_and_run_workflow_callback(new_piuparts_workflow)
 
-        expected_analysis: list[tuple[str, RegressionAnalysisStatus]] = [
-            ("amd64", RegressionAnalysisStatus.STABLE),
+        expected_analysis: list[tuple[str, RegressionAnalysisStatus, None]] = [
+            ("amd64", RegressionAnalysisStatus.STABLE, None),
         ]
-
         new_piuparts_workflow.refresh_from_db()
-        assert new_piuparts_workflow.output_data is not None
-        self.assertEqual(
-            new_piuparts_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                )
-                for architecture, status in expected_analysis
-            },
+        self.assert_regression_analysis(
+            new_piuparts_workflow,
+            reference_results,
+            new_results,
+            expected_analysis,
         )
 
-        for architecture, reference_result, new_result in (
-            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
-            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
-            ("ppc64el", None, WorkRequest.Results.SUCCESS),
-            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "arm64": WorkRequest.Statuses.BLOCKED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_piuparts_workflow, expected_callback_statuses
+        )
+
+        for architecture, reference_result, new_result, status in (
+            (
+                "arm64",
+                WorkRequest.Results.SUCCESS,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+            ),
+            (
+                "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.STABLE,
+            ),
+            (
+                "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.NO_RESULT,
+            ),
+            (
+                "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.IMPROVEMENT,
+            ),
         ):
             if reference_result is not None:
                 reference_tasks[architecture].mark_completed(reference_result)
             new_tasks[architecture].mark_completed(new_result)
+            expected_analysis.append((architecture, status, None))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
 
-        self.schedule_and_run_workflow_callback(new_piuparts_workflow)
-
-        expected_analysis += [
-            ("arm64", RegressionAnalysisStatus.REGRESSION),
-            ("i386", RegressionAnalysisStatus.STABLE),
-            ("ppc64el", RegressionAnalysisStatus.NO_RESULT),
-            ("s390x", RegressionAnalysisStatus.IMPROVEMENT),
-        ]
-
-        new_piuparts_workflow.refresh_from_db()
-        assert new_piuparts_workflow.output_data is not None
-        self.assertEqual(
-            new_piuparts_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=new_results[architecture].get_absolute_url(),
-                    status=status,
-                )
-                for architecture, status in expected_analysis
-            },
+        self.assert_callback_statuses(
+            new_piuparts_workflow, expected_callback_statuses
         )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("arm64", "i386", "ppc64el", "s390x"):
+            self.schedule_and_run_workflow_callback(new_piuparts_workflow)
+
+            new_piuparts_workflow.refresh_from_db()
+            self.assert_regression_analysis(
+                new_piuparts_workflow,
+                reference_results,
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_piuparts_workflow, expected_callback_statuses
+            )
 
     def test_compute_dynamic_data_binary_package(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
