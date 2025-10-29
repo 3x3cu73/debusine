@@ -232,17 +232,6 @@ class DebianPipelineWorkflow(
                     assert isinstance(
                         reference_source_data, DebianSourcePackage
                     )
-                    qa = populate_qa(
-                        source_artifact=self.data.source_artifact,
-                        binary_artifacts=binary_artifacts,
-                        enable_regression_tracking=True,
-                        reference_qa_results=(
-                            self.data.regression_tracking_qa_results
-                        ),
-                        reference_prefix="reference-qa-result|",
-                        fail_on=QAFailOn.REGRESSION,
-                        enable_debdiff=self.data.enable_debdiff,
-                    )
                     populate_qa(
                         prefix="reference-qa-result|",
                         source_artifact=reference_source.id,
@@ -267,6 +256,17 @@ class DebianPipelineWorkflow(
                         fail_on=QAFailOn.NEVER,
                         display_name="QA (reference)",
                         step="qa-reference",
+                    )
+                    qa = populate_qa(
+                        source_artifact=self.data.source_artifact,
+                        binary_artifacts=binary_artifacts,
+                        enable_regression_tracking=True,
+                        reference_qa_results=(
+                            self.data.regression_tracking_qa_results
+                        ),
+                        reference_prefix="reference-qa-result|",
+                        fail_on=QAFailOn.REGRESSION,
+                        enable_debdiff=self.data.enable_debdiff,
                     )
 
             if qa is None:
