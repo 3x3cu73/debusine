@@ -30,9 +30,7 @@ class StartTests(BaseCliTests):
         """CLI fails if the template name is bad."""
         template_name = "template-name"
 
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{}"
-
+        self.enterContext(self.patch_sys_stdin_read("{}"))
         cli = self.create_cli(["workflow", "start", template_name])
 
         with mock.patch.object(
@@ -118,8 +116,7 @@ class StartTests(BaseCliTests):
         serialized_data = yaml.safe_dump(data)
 
         if use_stdin:
-            mocked_sys_stdin_read = self.patch_sys_stdin_read()
-            mocked_sys_stdin_read.return_value = serialized_data
+            self.enterContext(self.patch_sys_stdin_read(serialized_data))
             data_option = "-"
         else:
             data_file = self.create_temporary_file(
@@ -207,13 +204,9 @@ class StartTests(BaseCliTests):
             },
         ]
 
-        mocked_sys_stdin = self.patch_sys_stdin_read()
-
         for workflow in workflows:
             task_data = workflow["task_data"]
-            with self.subTest(task_data):
-                mocked_sys_stdin.return_value = task_data
-
+            with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(["workflow", "start", "workflow-name"])
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3

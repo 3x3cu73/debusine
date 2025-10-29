@@ -64,11 +64,17 @@ class Command(abc.ABC):
       ``ArgumentParser.add_subparsers`` instance
     """
 
+    #: Command name
     name: ClassVar[str]
+    #: String to show on help if the command is deprecated
     deprecated: ClassVar[str | None]
+    #: Registry of commands by command group. A key of None means "no group"
     commands_by_group: dict[str | None, list[type["Command"]]] = defaultdict(
         list
     )
+
+    #: Set to True if YAML data was provided on stdin
+    yaml_in_input: bool
 
     def __init_subclass__(
         cls,
@@ -88,6 +94,7 @@ class Command(abc.ABC):
     def __init__(self, args: argparse.Namespace) -> None:
         """Make the parsed arguments available as ``self.args``."""
         self.args = args
+        self.yaml_in_input = False
 
     @classmethod
     def add_subparser(
@@ -179,6 +186,33 @@ class Command(abc.ABC):
         output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
         print(output, end="")
 
+    def print_yaml_output(self, data: Any) -> None:
+        """Print the command output as a data structure in YAML."""
+        if self.yaml_in_input:
+            print("---")  # avoid confusion between input and output
+        self._print_yaml(data)
+
+    @classmethod
+    def _parse_yaml_data(cls, data_yaml: str) -> dict[str, Any]:
+        if data_yaml.strip() == "":
+            cls._fail("Error: data must be a dictionary. It is empty")
+        try:
+            data = yaml.safe_load(data_yaml)
+        except yaml.YAMLError as err:
+            cls._fail(
+                f"Error parsing YAML: {err}",
+                summary="Fix the YAML data",
+            )
+
+        if (data_type := type(data)) != dict:
+            cls._fail(
+                f"Error: data must be a dictionary. "
+                f"It is: {data_type.__name__}"
+            )
+
+        assert isinstance(data, dict)
+        return data
+
     @staticmethod
     @contextlib.contextmanager
     def preserve_registry() -> Generator[None, None, None]:
@@ -269,30 +303,6 @@ class DebusineCommand(Command, abc.ABC):
         except exceptions.ClientConnectionError as client_error:
             self._fail(f'Error connecting to debusine: {client_error}')
 
-    @classmethod
-    def _parse_yaml_data(cls, data_yaml: str | None) -> dict[str, Any]:
-        if data_yaml is not None:
-            if data_yaml.strip() == "":
-                cls._fail("Error: data must be a dictionary. It is empty")
-            try:
-                data = yaml.safe_load(data_yaml)
-            except yaml.YAMLError as err:
-                cls._fail(
-                    f"Error parsing YAML: {err}",
-                    summary="Fix the YAML data",
-                )
-
-            if (data_type := type(data)) != dict:
-                cls._fail(
-                    f"Error: data must be a dictionary. "
-                    f"It is: {data_type.__name__}"
-                )
-        else:
-            data = {}
-
-        assert isinstance(data, dict)
-        return data
-
     def _fetch_local_file(
         self, src: Path, dest: Path, artifact_file: FileResponse
     ) -> None:
@@ -315,8 +325,7 @@ class DebusineCommand(Command, abc.ABC):
 
     def __init__(self, args: argparse.Namespace) -> None:
         """Make the parsed arguments available as ``self.args``."""
-        self.args = args
-
+        super().__init__(args)
         configuration = ConfigHandler(
             server_name=self.args.server, config_file_path=self.args.config_file
         )
@@ -364,11 +373,6 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
 class ModelCommand(Command, abc.ABC, Generic[Model]):
     """Base for commands that list and show client models."""
 
-    def __init__(self, args: argparse.Namespace) -> None:
-        """Track if yaml is used in input, to visually split the output."""
-        super().__init__(args)
-        self.yaml_in_input: bool = False
-
     def _list_yaml(self, instances: Iterable[Model]) -> None:
         """Print the list as YAML."""
         if self.yaml_in_input:
@@ -390,6 +394,8 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
 
     def _show_yaml(self, instance: Model) -> None:
         """Show an instance in machine parsable YAML."""
+        if self.yaml_in_input:
+            print("---")  # avoid confusion between input and output
         self._print_yaml(model_to_json_serializable_dict(instance))
 
     @abc.abstractmethod
@@ -402,3 +408,83 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
             self._show_rich(instance)
         else:
             self._show_yaml(instance)
+
+
+class InputDataCommand(Command, abc.ABC):
+    """Common code to read input for ``--data``."""
+
+    def read_input_data(self, file: str) -> dict[str, Any]:
+        """
+        Read input data given a file name.
+
+        If file is ``"-"``, read from stdin.
+        """
+        data: str
+        match file:
+            case "-":
+                data = sys.stdin.read()
+                sys.stdin.close()
+                self.yaml_in_input = True
+                # Empty stdin defaults to {}
+                if not data or data.isspace():
+                    return {}
+            case _:
+                try:
+                    with open(file) as fd:
+                        data = fd.read()
+                except OSError as e:
+                    print(f"can't open {file!r}: {e}", file=sys.stderr)
+                    raise SystemExit(2)
+
+        return self._parse_yaml_data(data)
+
+
+class OptionalInputDataCommand(InputDataCommand, abc.ABC):
+    """Command reading YAML in input with ``--data``, if provided."""
+
+    #: Parsed YAML data
+    input_data: dict[str, Any] | None
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Read YAML data from input."""
+        super().__init__(args)
+        if self.args.data is None:
+            self.input_data = None
+        else:
+            self.input_data = self.read_input_data(self.args.data)
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "--data",
+            type=str,
+            default=None,
+            help="File path (or - for stdin) to read the data "
+            "for the asset. YAML format. Default: data is an empty dict.",
+        )
+
+
+class RequiredInputDataCommand(InputDataCommand, abc.ABC):
+    """Command reading YAML in input with ``--data``."""
+
+    #: Parsed YAML data
+    input_data: dict[str, Any]
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        """Read YAML data from input."""
+        super().__init__(args)
+        self.input_data = self.read_input_data(self.args.data)
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "--data",
+            type=str,
+            default="-",
+            help="File path (or - for stdin) to read the data "
+            "for the asset. YAML format. Default: read from stdin.",
+        )

@@ -483,6 +483,20 @@ class ModelCommandTests(BaseCliTests):
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
         )
+        self.assertNotEqual(stdout.splitlines()[0], "---")
+        self.assertEqual(stderr, "")
+
+    def test_show_yaml_yaml_in_input(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        command.yaml_in_input = True
+        stderr, stdout = self.capture_output(
+            partial(command._show_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
+        )
+        self.assertEqual(stdout.splitlines()[0], "---")
         self.assertEqual(stderr, "")
 
     def test_show_rich(self) -> None:

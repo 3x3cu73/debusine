@@ -201,8 +201,7 @@ class CliCreateArtifactTests(BaseCliTests):
             )
 
         if stdin is not None:
-            mocked_sys_stdin_read = self.patch_sys_stdin_read()
-            mocked_sys_stdin_read.return_value = yaml.safe_dump(stdin)
+            self.enterContext(self.patch_sys_stdin_read(yaml.safe_dump(stdin)))
 
         cli = self.create_cli(["artifact", "create", *create_cli_options])
 

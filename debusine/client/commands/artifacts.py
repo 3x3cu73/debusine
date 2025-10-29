@@ -11,7 +11,6 @@
 
 import argparse
 import os
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +24,16 @@ from debusine.client.client_utils import (
     prepare_deb_for_upload,
     prepare_dsc_for_upload,
 )
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    DebusineCommand,
+    OptionalInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType, model_to_json_serializable_dict
 
 
-class Create(WorkspaceCommand, group="artifact"):
+class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
     """Create an artifact."""
 
     @classmethod
@@ -58,29 +61,14 @@ class Create(WorkspaceCommand, group="artifact"):
             help="If not passed: artifact does not expire. "
             "If passed: set expire date of artifact.",
         )
-        parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            help="File path (or - for stdin) to read the data "
-            "for the artifact. YAML format",
-        )
 
     def run(self) -> None:
         """Run the command."""
-        if self.args.data is not None:
-            data_yaml = self.args.data.read()
-            self.args.data.close()
-            if self.args.data == sys.stdin:
-                print("---")  # avoid confusion between input and output
-        else:
-            data_yaml = None
-
         workspace = self.workspace
         expire_at = self.args.expire_at
-        data = self._parse_yaml_data(data_yaml)
 
         artifact_cls = LocalArtifact.class_from_category(self.args.category)
-        local_artifact = artifact_cls(data=data)
+        local_artifact = artifact_cls(data=self.input_data or {})
 
         if self.args.upload_base_directory is not None:
             upload_base_dir = Path(self.args.upload_base_directory).absolute()
@@ -102,8 +90,7 @@ class Create(WorkspaceCommand, group="artifact"):
                     local_artifact, workspace=workspace, expire_at=expire_at
                 )
         except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-            self._print_yaml(output)
+            self.print_yaml_output({"result": "failure", "error": err.asdict()})
         else:
             output = {
                 "result": "success",
@@ -119,7 +106,7 @@ class Create(WorkspaceCommand, group="artifact"):
                     artifact_path
                 ]
 
-            self._print_yaml(output)
+            self.print_yaml_output(output)
             with self._api_call_or_fail():
                 self.debusine.upload_files(artifact_created.id, files_to_upload)
 
@@ -144,7 +131,7 @@ class Show(DebusineCommand, group="artifact"):
         """Run the command."""
         with self._api_call_or_fail():
             artifact = self.debusine.artifact_get(self.args.id)
-        self._print_yaml(model_to_json_serializable_dict(artifact))
+        self.print_yaml_output(model_to_json_serializable_dict(artifact))
 
 
 class LegacyShow(Show, name="show-artifact", deprecated="see `artifact show`"):
@@ -176,7 +163,7 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
                 models = self.debusine.relation_list(artifact_id=artifact_id)
 
         relations = [model_to_json_serializable_dict(model) for model in models]
-        self._print_yaml(relations)
+        self.print_yaml_output(relations)
 
 
 class LegacyShowRelations(
@@ -266,7 +253,7 @@ class ImportDebian(WorkspaceCommand, group="artifact", name="import-debian"):
             result["result"] = "failure"
             result["error"] = err.asdict()
 
-        self._print_yaml(result)
+        self.print_yaml_output(result)
         if result["result"] != "success":
             raise SystemExit(3)
 

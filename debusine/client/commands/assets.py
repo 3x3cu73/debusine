@@ -10,15 +10,18 @@
 """Debusine command line interface, asset management commands."""
 
 import argparse
-import sys
 
 from debusine.assets import AssetCategory, asset_data_model
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    DebusineCommand,
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import model_to_json_serializable_list
 
 
-class Create(WorkspaceCommand, group="asset"):
+class Create(RequiredInputDataCommand, WorkspaceCommand, group="asset"):
     """Create an asset."""
 
     @classmethod
@@ -30,25 +33,12 @@ class Create(WorkspaceCommand, group="asset"):
             type=AssetCategory,
             help="Category of asset",
         )
-        parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            required=True,
-            help="File path (or - for stdin) to read the data "
-            "for the asset. YAML format",
-        )
 
     def run(self) -> None:
         """Run the command."""
-        data_yaml = self.args.data.read()
-        self.args.data.close()
-        if self.args.data == sys.stdin:
-            print("---")  # avoid confusion between input and output
-        data = self._parse_yaml_data(data_yaml)
-
         category = self.args.category
 
-        asset_data = asset_data_model(category, data)
+        asset_data = asset_data_model(category, self.input_data)
 
         try:
             with self._api_call_or_fail():
@@ -59,12 +49,12 @@ class Create(WorkspaceCommand, group="asset"):
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
-            self._print_yaml(output)
+            self.print_yaml_output(output)
             raise SystemExit(3)
         else:
             # TODO: Ideally this would show a URL instead like everything
             # else, but assets don't have a web view at the moment.
-            self._print_yaml(
+            self.print_yaml_output(
                 {
                     "result": "success",
                     "message": (
@@ -127,9 +117,9 @@ class List(DebusineCommand, group="asset"):
                 )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
-            self._print_yaml(output)
+            self.print_yaml_output(output)
             raise SystemExit(3)
-        self._print_yaml(model_to_json_serializable_list(assets))
+        self.print_yaml_output(model_to_json_serializable_list(assets))
 
 
 class LegacyList(List, name="list-assets", deprecated="see `asset list`"):
