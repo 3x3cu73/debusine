@@ -799,6 +799,14 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
+        reference_binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                package="hello",
+                version="1.0-1",
+            )
+        )
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
@@ -810,13 +818,22 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
+        trixie.manager.add_artifact(
+            reference_binary_artifact,
+            user=self.playground.get_default_user(),
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
+        )
         self.playground.create_collection(
             "trixie", CollectionCategory.QA_RESULTS
         )
 
         workflow = self.orchestrate(
             extra_data={
-                "architectures": ["amd64"],
+                "architectures": ["all", "amd64"],
                 "source_artifact": new_source_artifact.id,
                 "qa_suite": f"trixie@{CollectionCategory.SUITE}",
                 "regression_tracking_qa_results": (
@@ -907,6 +924,32 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             extra_qa.workflow_data_json,
             {"display_name": "QA (reference)", "step": "qa-reference"},
+        )
+
+        normal_autopkgtest = normal_qa.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        normal_autopkgtest_regression_analysis = (
+            normal_autopkgtest.children.get(
+                task_type=TaskTypes.INTERNAL,
+                task_name="workflow",
+                workflow_data_json__step="regression-analysis",
+            )
+        )
+        extra_autopkgtest = extra_qa.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        self.assertQuerySetEqual(
+            normal_autopkgtest_regression_analysis.dependencies.all(),
+            [
+                normal_autopkgtest.children.get(
+                    task_type=TaskTypes.WORKER, task_name="autopkgtest"
+                ),
+                extra_autopkgtest.children.get(
+                    task_type=TaskTypes.WORKER, task_name="autopkgtest"
+                ),
+            ],
+            ordered=False,
         )
 
     def test_populate_architectures_allow_deny(self) -> None:
