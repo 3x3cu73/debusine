@@ -50,8 +50,8 @@ running:
 
 .. code-block:: console
 
-    $ debusine create-workflow-template \
-        update-debian-environments update_environments <<END
+    $ debusine workflow-template create \
+        update_environments update-debian-environments <<END
     vendor: "debian"
     targets:
     - codenames: ["trixie"]
@@ -75,7 +75,7 @@ running:
           components: ["main"]
     END
 
-    $ debusine create-workflow update-debian-environments <<END
+    $ debusine workflow start update-debian-environments <<END
     {}
     END
 
@@ -100,8 +100,8 @@ On your client, create a suitable workflow template:
 
 .. code-block:: console
 
-    $ debusine create-workflow-template \
-        debian-qa-unshare debian_pipeline <<END
+    $ debusine workflow-template create \
+        debian_pipeline debian-qa-unshare <<END
     autopkgtest_backend: unshare
     lintian_backend: unshare
     piuparts_backend: unshare

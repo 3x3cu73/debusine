@@ -1,19 +1,19 @@
 .. _available-workflows:
 
-===================
-Available workflows
-===================
+==================================
+Available workflow implementations
+==================================
 
 Most workflows are mainly useful as sub-workflows of a more complex
 workflow. The workflow that you are most likely to use directly is the
 :workflow:`debian_pipeline` workflow.
 
-You will launch a :ref:`workflow template <workflow-template>`, which
-provides some default settings, rather than directly launching the bare
-workflow.
-These are configured by Debusine instance admins, and are listed on the
-Workspace's details page. (e.g. for `debusine.debian.net
-<https://debusine.debian.net/debian/developers/>`_).
+As a user, you cannot directly execute a workflow implementation; instead,
+you start them through a :ref:`workflow template
+<explanation-workflow-template>`, which provides some default settings and
+restricts those that you can set. These are configured by Debusine
+instance admins, and are listed on the Workspace's details page. (e.g. for
+`debusine.debian.net <https://debusine.debian.net/debian/developers/>`_).
 
 .. toctree::
    :glob:
