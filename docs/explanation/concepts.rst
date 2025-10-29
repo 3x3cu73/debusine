@@ -53,14 +53,18 @@ relationships <artifact-relationships>`.
 Assets
 ======
 
-Assets are holders of data, like Artifacts. They don't store any files,
-but like assets, they have:
+Assets are typed holders of key-value data with strong permissions to
+encode how the data may be used. Similarly to Artifacts, the category
+is used to distinguish Assets sharing the same structure and purpose. See
+the :ref:`ontology <assets>` of possible assets.
 
-* a category
-* key-value data (stored as a JSON-encoded dictionary)
-
-Assets are used to manage signing keys.  They have strong permissions
-associated with them, that may link them to workspaces.
+Assets are used to store credentials (with permissions dictating who can
+see/edit/use those credentials). They are also used to represent external
+objects with permissions for the various operations that are possible
+on those objects. One example of these objects is a signing key (managed
+by a signing worker, possibly stored in a hardware security module), and
+the associated permissions encode who is able to generate signatures with
+that key.
 
 .. _explanation-collections:
 
