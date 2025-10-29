@@ -7,13 +7,13 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Test utilities for package archives."""
+"""Test utilities for assets."""
 
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
+from debusine.assets.asset_utils import ExportablePGPKeyring
 from debusine.test.base import TestCase
-from debusine.web.archives.archive_utils import ExportablePGPKeyring
 
 
 class ExportablePGPKeyringTests(TestCase):

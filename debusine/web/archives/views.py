@@ -9,10 +9,8 @@
 
 """Views for package archives."""
 
-import base64
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Generator, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -23,7 +21,6 @@ from django.db.models.fields.json import KT
 from django.http import Http404, HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.utils.cache import patch_cache_control, patch_vary_headers
-from pgpy import PGPKey
 from rest_framework import status
 from rest_framework.renderers import TemplateHTMLRenderer
 from rest_framework.request import Request
@@ -31,27 +28,18 @@ from rest_framework.response import Response
 
 from debian import deb822
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.assets.models import SigningKeyData
 from debusine.db.context import context
 from debusine.db.models import Asset, Collection, CollectionItem, FileInArtifact
+from debusine.db.models.assets import get_public_keys
 from debusine.server.collections.debian_suite import (
     DebianSuiteManager,
     make_source_prefix,
 )
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.views.base import BaseAPIView
-from debusine.web.archives.archive_utils import ExportablePGPKeyring
 from debusine.web.archives.converters import SnapshotConverter
 from debusine.web.archives.renderers import SigningKeysRenderer
 from debusine.web.views.files import FileDownloadMixin, FileUI
-
-
-def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[str]:
-    """Yield ASCII-armored public keys from each of some signing-key assets."""
-    for signing_key in signing_keys:
-        signing_key_data = signing_key.data_model
-        assert isinstance(signing_key_data, SigningKeyData)
-        yield base64.b64decode(signing_key_data.public_key).decode()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -118,15 +106,9 @@ class RenderableSuite:
         source["Suites"] = self.collection.name
         if self.components is not None:
             source["Components"] = " ".join(self.components)
-        if signing_keys := self.collection_manager.get_signing_keys():
-            keyring = ExportablePGPKeyring(
-                *(
-                    PGPKey.from_blob(public_key)[0]
-                    for public_key in get_public_keys(signing_keys)
-                )
-            )
+        if signing_keys := self.collection_manager.export_signing_keys():
             source["Signed-By"] = "\n" + "\n".join(
-                " " + (line or ".") for line in str(keyring).splitlines()
+                " " + (line or ".") for line in signing_keys.splitlines()
             )
         if self.snapshot is not None:
             source["Snapshot"] = SnapshotConverter().to_url(self.snapshot)

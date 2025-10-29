@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Utilities for package archives."""
+"""Utilities for assets."""
 
 from pgpy import PGPKeyring
 from pgpy.types import Armorable
