@@ -82,45 +82,16 @@ class AssembleSignedSourceTests(
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
 
-    def test_can_run_on(self) -> None:
-        """can_run_on returns True if unshare is available."""
-        self.assertTrue(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": True,
-                    "assemblesignedsource:version": self.task.TASK_VERSION,
-                }
-            )
-        )
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
 
-    def test_can_run_on_mismatched_task_version(self) -> None:
-        """can_run_on returns False for mismatched task versions."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": True,
-                    "assemblesignedsource:version": self.task.TASK_VERSION + 1,
-                }
-            )
-        )
-
-    def test_can_run_on_unshare_not_available(self) -> None:
-        """can_run_on returns False if unshare is not available."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": False,
-                    "assemblesignedsource:version": self.task.TASK_VERSION,
-                }
-            )
-        )
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
+        self.task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
                 (
@@ -162,8 +133,46 @@ class AssembleSignedSourceTests(
             },
         )
 
+    def test_can_run_on(self) -> None:
+        """can_run_on returns True if unshare is available."""
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": True,
+                    "assemblesignedsource:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self) -> None:
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": True,
+                    "assemblesignedsource:version": self.task.TASK_VERSION + 1,
+                }
+            )
+        )
+
+    def test_can_run_on_unshare_not_available(self) -> None:
+        """can_run_on returns False if unshare is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": False,
+                    "assemblesignedsource:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             AssembleSignedSourceDynamicData(
                 environment_id=1,
                 template_id=11,
@@ -175,37 +184,10 @@ class AssembleSignedSourceTests(
         )
 
     def test_compute_dynamic_data_subject_raise_task_config_error(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # template
-                (11, None): ArtifactInfo(
-                    id=11,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            multiple_lookups={
-                # signed
-                (LookupMultiple.parse_obj([12]), None): [
-                    ArtifactInfo(
-                        id=12,
-                        category=ArtifactCategory.SIGNING_OUTPUT,
-                        data=DebusineSigningOutput(
-                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
-                        ),
-                    )
-                ]
-            },
+        self.task_db.single_lookups[(11, None)] = ArtifactInfo(
+            id=11,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -214,7 +196,7 @@ class AssembleSignedSourceTests(
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

@@ -13,7 +13,7 @@ import datetime
 import shlex
 import textwrap
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock, call, create_autospec, patch
 
 try:
@@ -81,17 +81,59 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         # the Worker.
         self.task.workspace_name = "testing"
         self.task.work_request_id = 170
-        self.task.dynamic_data = AutopkgtestDynamicData(
-            environment_id=1,
-            input_source_artifact_id=5,
-            input_binary_artifacts_ids=[10, 11],
-        )
 
     def tearDown(self) -> None:
         """Delete debug log files directory if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+
+        self.task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=autopkgtest",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (LookupMultiple.parse_obj([10, 11]), None): [
+                    ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=11,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("hello"),
+                    ),
+                ],
+            },
+        )
 
     def mock_executor(self) -> None:
         """Set up a fake unshare executor."""
@@ -562,47 +604,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=autopkgtest",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=10,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        id=11,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("hello"),
-                    ),
-                ],
-            },
-        )
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             AutopkgtestDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -621,69 +624,45 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
             {"collection": "bookworm@debian:suite"}
         )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=autopkgtest",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=10,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=self.create_binary_package_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        id=11,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        id=12,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("hello"),
-                    ),
-                ],
-                # input.context_artifacts
-                (self.task.data.input.context_artifacts, None): [
-                    ArtifactInfo(
-                        id=2,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=self.create_binary_package_data("context"),
-                    ),
-                    ArtifactInfo(
-                        id=3,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("context"),
-                    ),
-                    ArtifactInfo(
-                        id=4,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("context"),
-                    ),
-                ],
-            },
-        )
+        self.task_db.multiple_lookups[(binary_artifacts_lookup, None)] = [
+            ArtifactInfo(
+                id=10,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("hello"),
+            ),
+            ArtifactInfo(
+                id=11,
+                category=ArtifactCategory.BINARY_PACKAGES,
+                data=self.create_binary_packages_data("hello"),
+            ),
+            ArtifactInfo(
+                id=12,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("hello"),
+            ),
+        ]
+        self.task_db.multiple_lookups[
+            (self.task.data.input.context_artifacts, None)
+        ] = [
+            ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("context"),
+            ),
+            ArtifactInfo(
+                id=3,
+                category=ArtifactCategory.BINARY_PACKAGES,
+                data=self.create_binary_packages_data("context"),
+            ),
+            ArtifactInfo(
+                id=4,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("context"),
+            ),
+        ]
 
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             AutopkgtestDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -702,63 +681,33 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         source_artifact's category is unexpected.
         """
-        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
         self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
             {"collection": "bookworm@debian:suite"}
         )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=autopkgtest",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.BINARY_PACKAGE,
-                    data=DebianBinaryPackage(
-                        srcpkg_name="hello",
-                        srcpkg_version="1.0",
-                        deb_fields={},
-                        deb_control_files=[],
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=10,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        id=11,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("hello"),
-                    ),
-                ],
-                # input.context_artifacts
-                (self.task.data.input.context_artifacts, None): [
-                    ArtifactInfo(
-                        id=2,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("context"),
-                    ),
-                    ArtifactInfo(
-                        id=3,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("context"),
-                    ),
-                ],
-            },
+        self.task_db.single_lookups[(5, None)] = ArtifactInfo(
+            id=5,
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="hello",
+                srcpkg_version="1.0",
+                deb_fields={},
+                deb_control_files=[],
+            ),
         )
+        self.task_db.multiple_lookups[
+            (self.task.data.input.context_artifacts, None)
+        ] = [
+            ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.BINARY_PACKAGES,
+                data=self.create_binary_packages_data("context"),
+            ),
+            ArtifactInfo(
+                id=3,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("context"),
+            ),
+        ]
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -766,7 +715,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             "category: 'debian:binary-package'. Valid categories: "
             r"\['debian:source-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -852,6 +801,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 ],
             }
         )
+        self.set_dynamic_data()
         self.mock_executor()
         assert self.task.executor
         self.task.executor.system_image.data["codename"] = "jessie"
@@ -864,6 +814,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_cmdline_extra_repositories_trixie(self) -> None:
         """Ensure the --copy= parameter is passed to autopkgtest."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
         self.task._prepare_executor()
@@ -911,6 +862,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_cmdline_includes_executor(self) -> None:
         """Command line include "-- backend"."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
 
@@ -1006,6 +958,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_select_default_backend(self) -> None:
         """We select Autopkgtest.DEFAULT_BACKEND if backend is auto."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
 
@@ -1022,6 +975,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_select_specified_backend(self) -> None:
         """We select the specified backend if backend is not auto."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
 
@@ -1049,6 +1003,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_fetch_input_no_context_artifacts(self) -> None:
         """Download "source_artifact" and "binary_artifacts"."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
         workspace = "Testing"
@@ -1117,6 +1072,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_fetch_input_context_artifacts(self) -> None:
         """Download the "context_artifacts"."""
+        self.set_dynamic_data()
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
 

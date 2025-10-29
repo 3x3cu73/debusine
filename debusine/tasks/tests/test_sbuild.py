@@ -63,7 +63,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         "input": {
             "source_artifact": 5,
         },
-        "environment": "debian/match:codename=bullseye",
+        "environment": "debian/match:codename=bookworm",
         "host_architecture": "amd64",
         "build_components": [
             "any",
@@ -94,34 +94,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         super().configure_task(task_data, override, remove)
 
-        self.task.dynamic_data = SbuildDynamicData(
-            input_source_artifact_id=int(self.task.data.input.source_artifact),
-            binnmu_maintainer="Debusine <noreply@debusine.example.com>",
-        )
-        self.task.logger.disabled = True
-        self.addCleanup(setattr, self.task.logger, "disabled", False)
-
-    def _cleanup_debug_log_files_directory(self) -> None:
-        """Delete self.task._debug_log_files_directory."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-
-    def mock_cmdline(self, cmdline: list[str]) -> None:
-        """Patch self.task to return cmdline."""
-        patcher = mock.patch.object(self.task, "_cmdline")
-        self.cmdline_mock = patcher.start()
-        self.cmdline_mock.return_value = cmdline
-        self.addCleanup(patcher.stop)
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        self.configure_task(
-            override={
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            },
-        )
-        task_db = FakeTaskDatabase(
+        self.task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
                 (
@@ -147,8 +120,27 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             },
         )
 
+        self.task.logger.disabled = True
+        self.addCleanup(setattr, self.task.logger, "disabled", False)
+
+    def _cleanup_debug_log_files_directory(self) -> None:
+        """Delete self.task._debug_log_files_directory."""
+        if self.task._debug_log_files_directory is not None:
+            self.task._debug_log_files_directory.cleanup()
+
+    def mock_cmdline(self, cmdline: list[str]) -> None:
+        """Patch self.task to return cmdline."""
+        patcher = mock.patch.object(self.task, "_cmdline")
+        self.cmdline_mock = patcher.start()
+        self.cmdline_mock.return_value = cmdline
+        self.addCleanup(patcher.stop)
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
+        self.configure_task(override={"backend": BackendType.UNSHARE})
+
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             SbuildDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -183,64 +175,19 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={
                 "build_profiles": ["nodoc", "nocheck"],
                 "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            },
-        )
-
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=sbuild",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
-                ),
-            },
-            settings={
-                "DEBUSINE_FQDN": "debusine.example.com",
             },
         )
 
         self.assertIsNone(
-            self.task.compute_dynamic_data(task_db).runtime_context
+            self.task.compute_dynamic_data(self.task_db).runtime_context
         )
 
     def test_compute_dynamic_data_raise_task_config_error(self) -> None:
         """Raise TaskConfigError: invalid input_source_artifact."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=sbuild",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.BINARY_PACKAGES,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            settings={
-                "DEBUSINE_FQDN": "debusine.example.com",
-            },
+        self.task_db.single_lookups[(5, None)] = ArtifactInfo(
+            id=5,
+            category=ArtifactCategory.BINARY_PACKAGES,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -249,7 +196,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             r"'debian:binary-packages'. Valid categories: "
             r"\['debian:source-package'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_configure_with_unknown_data(self) -> None:
         """Configure fails if a non-recognised key is in task_data."""
@@ -562,6 +509,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_fixed_parameters(self) -> None:
         """Test fixed command line parameters."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor()
 
         cmdline = self.task._cmdline()
@@ -573,6 +521,18 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
         self.configure_task(override={"host_architecture": "mipsel"})
+        self.task_db.single_lookups[
+            (
+                "debian/match:codename=bookworm:architecture=mipsel:"
+                "format=tarball:backend=unshare:variant=sbuild",
+                CollectionCategory.ENVIRONMENTS,
+            )
+        ] = ArtifactInfo(
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.set_dynamic_data()
         self.patch_executor()
         cmdline = self.task._cmdline()
 
@@ -581,6 +541,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_dist_parameter(self) -> None:
         """Ensure --dist parameter is computed from data."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
 
         cmdline = self.task._cmdline()
@@ -604,6 +565,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 ],
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         env = self.task._cmd_env()
         self.assertIsNone(env)
@@ -630,6 +592,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 ],
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="bullseye")
         env = self.task._cmd_env()
         self.assertIsNone(env)
@@ -669,6 +632,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 ],
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="bookworm")
         env = self.task._cmd_env()
         self.assertIsNone(env)
@@ -697,6 +661,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 "build_components": ["any"],
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
@@ -716,6 +681,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 "build_components": ["any"],
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
@@ -729,6 +695,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_no_build_profiles(self) -> None:
         """Check that missing build_profiles key is handled."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         for argument in cmdline:
@@ -737,6 +704,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_empty_build_profiles(self) -> None:
         """Check that empty build_profiles don't appear on the command line."""
         self.configure_task(override={"build_profiles": []})
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         for argument in cmdline:
@@ -745,6 +713,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_build_profiles(self) -> None:
         """Check that build_profiles make it onto the command line."""
         self.configure_task(override={"build_profiles": ["nodoc", "nocheck"]})
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         self.assertIn("--profiles=nodoc,nocheck", cmdline)
@@ -752,6 +721,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmd_env_no_build_profiles(self) -> None:
         """Check that environment isn't modified, without build_profiles."""
         self.configure_task(override={"build_profiles": ["cross"]})
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         env = self.task._cmd_env()
         self.assertIsNone(env)
@@ -761,6 +731,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.configure_task(
             override={"build_profiles": ["nodoc", "nocheck", "cross"]}
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         env = self.task._cmd_env()
         self.assertIsInstance(env, dict)
@@ -787,6 +758,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 self.configure_task(
                     override={"build_components": list(combination)}
                 )
+                self.set_dynamic_data()
                 self.patch_executor()
                 cmdline = self.task._cmdline()
                 for key, value in option_mapping.items():
@@ -800,6 +772,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_default_build_dep_resolver(self) -> None:
         """The default build_dep_resolver doesn't generate arguments."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         for argument in cmdline:
@@ -808,6 +781,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_aspcud_build_dep_resolver(self) -> None:
         """The aspcud build_dep_resolver generates arguments."""
         self.configure_task(override={"build_dep_resolver": "aspcud"})
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         self.assertIn("--build-dep-resolver=aspcud", cmdline)
@@ -815,6 +789,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_null_aspcud_criteria(self) -> None:
         """The default aspcud_criteria doesn't generate arguments."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         for argument in cmdline:
@@ -829,6 +804,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 ),
             }
         )
+        self.set_dynamic_data()
         self.patch_executor(codename="jessie")
         cmdline = self.task._cmdline()
         self.assertIn(
@@ -839,6 +815,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
         self.configure_task()
+        self.set_dynamic_data()
         self.patch_executor()
         self.task._extra_packages = [Path("/tmp/extra.deb")]
         cmdline = self.task._cmdline()
@@ -846,17 +823,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_contains_executor_unshare_build_args(self) -> None:
         """Ensure cmdline builds correct arguments for unshare executor."""
-        self.configure_task(
-            override={
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            },
-        )
-        self.task.dynamic_data = SbuildDynamicData(
-            environment_id=42,
-            input_source_artifact_id=1,
-            input_extra_binary_artifacts_ids=[],
-        )
+        self.configure_task(override={"backend": BackendType.UNSHARE})
+        self.set_dynamic_data()
 
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
@@ -881,8 +849,19 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Ensure cmdline supports autopkgtest-virt-server executors."""
         data = self.configuration("amd64", ["any"])
         data["backend"] = BackendType.INCUS_LXC
-        data["environment"] = 1
         self.configure_task(data)
+        self.task_db.single_lookups[
+            (
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=incus-lxc:variant=sbuild",
+                CollectionCategory.ENVIRONMENTS,
+            )
+        ] = ArtifactInfo(
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.set_dynamic_data()
 
         executor_mocked = self.patch_executor()
 
@@ -2268,7 +2247,7 @@ broken-packages: 4
             "input": {
                 "source_artifact": 5,
             },
-            "environment": "debian/match:codename=bullseye",
+            "environment": "debian/match:codename=bookworm",
             "host_architecture": host_architecture,
             "build_components": build_components,
         }

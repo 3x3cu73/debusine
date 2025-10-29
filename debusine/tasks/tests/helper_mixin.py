@@ -107,11 +107,11 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
-        self.single_lookups = single_lookups or {}
-        self.multiple_lookups = multiple_lookups or {}
-        self.relations = relations or {}
-        self.single_collection_lookups = single_collection_lookups or {}
-        self.settings = settings or {}
+        self.single_lookups = dict(single_lookups or {})
+        self.multiple_lookups = dict(multiple_lookups or {})
+        self.relations = dict(relations or {})
+        self.single_collection_lookups = dict(single_collection_lookups or {})
+        self.settings = dict(settings or {})
 
     @overload
     def lookup_single_artifact(
@@ -208,6 +208,7 @@ class TaskHelperMixin(Generic[TaskClass]):
 
     task_class: type[TaskClass]
     task: TaskClass
+    task_db: FakeTaskDatabase
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""
@@ -245,6 +246,16 @@ class TaskHelperMixin(Generic[TaskClass]):
                 task_data.pop(key, None)
 
         self.task = self.task_class(task_data)
+
+    def set_dynamic_data(self) -> None:
+        """
+        Compute and store the task's dynamic data.
+
+        ``task_db`` must be set up in advance with enough information to
+        allow computing dynamic data.
+        """
+        assert self.task_db is not None
+        self.task.dynamic_data = self.task.compute_dynamic_data(self.task_db)
 
     def write_os_release(
         self, filename: Path, codename: str = "bookworm", version: int = 12

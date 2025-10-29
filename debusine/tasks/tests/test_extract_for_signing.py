@@ -84,45 +84,16 @@ class ExtractForSigningTests(
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
 
-    def test_can_run_on(self) -> None:
-        """can_run_on returns True if unshare is available."""
-        self.assertTrue(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": True,
-                    "extractforsigning:version": self.task.TASK_VERSION,
-                }
-            )
-        )
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
 
-    def test_can_run_on_mismatched_task_version(self) -> None:
-        """can_run_on returns False for mismatched task versions."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": True,
-                    "extractforsigning:version": self.task.TASK_VERSION + 1,
-                }
-            )
-        )
-
-    def test_can_run_on_unshare_not_available(self) -> None:
-        """can_run_on returns False if unshare is not available."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "executor:unshare:available": False,
-                    "extractforsigning:version": self.task.TASK_VERSION,
-                }
-            )
-        )
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
+        self.task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
                 (
@@ -181,8 +152,46 @@ class ExtractForSigningTests(
             },
         )
 
+    def test_can_run_on(self) -> None:
+        """can_run_on returns True if unshare is available."""
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": True,
+                    "extractforsigning:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self) -> None:
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": True,
+                    "extractforsigning:version": self.task.TASK_VERSION + 1,
+                }
+            )
+        )
+
+    def test_can_run_on_unshare_not_available(self) -> None:
+        """can_run_on returns False if unshare is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "executor:unshare:available": False,
+                    "extractforsigning:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             ExtractForSigningDynamicData(
                 environment_id=1,
                 input_template_artifact_id=2,
@@ -194,90 +203,65 @@ class ExtractForSigningTests(
 
     def test_compute_dynamic_data_from_upload(self) -> None:
         """compute_dynamic_data follows relations from upload artifacts."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+        self.task_db.multiple_lookups = {
+            # input.binary_artifacts
+            (LookupMultiple.parse_obj([3, 4]), None): [
+                ArtifactInfo(
+                    id=3,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "all",
+                            "Files": [{"name": "unsigned-doc_1.0_all.deb"}],
+                        },
+                    ),
                 ),
-                # input.template_artifact
-                (2, None): ArtifactInfo(
-                    id=2,
+                ArtifactInfo(
+                    id=4,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Files": [
+                                {"name": "unsigned-1_1.0_amd64.deb"},
+                                {"name": "unsigned-2_1.0_amd64.deb"},
+                            ],
+                        },
+                    ),
+                ),
+            ]
+        }
+        self.task_db.relations = {
+            (
+                (3, 4),
+                ArtifactCategory.BINARY_PACKAGE,
+                RelationType.EXTENDS,
+            ): [
+                ArtifactInfo(
+                    id=artifact_id,
                     category=ArtifactCategory.BINARY_PACKAGE,
                     data=DebianBinaryPackage(
-                        srcpkg_name="template",
+                        srcpkg_name="unsigned",
                         srcpkg_version="1.0",
-                        deb_fields={"Package": "hello", "Version": "1.0-1"},
+                        deb_fields={
+                            "Package": binary_package_name,
+                            "Version": "1.0-1",
+                        },
                         deb_control_files=[],
                     ),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [
-                    ArtifactInfo(
-                        id=3,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "all",
-                                "Files": [{"name": "unsigned-doc_1.0_all.deb"}],
-                            },
-                        ),
-                    ),
-                    ArtifactInfo(
-                        id=4,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Files": [
-                                    {"name": "unsigned-1_1.0_amd64.deb"},
-                                    {"name": "unsigned-2_1.0_amd64.deb"},
-                                ],
-                            },
-                        ),
-                    ),
-                ]
-            },
-            relations={
-                (
-                    (3, 4),
-                    ArtifactCategory.BINARY_PACKAGE,
-                    RelationType.EXTENDS,
-                ): [
-                    ArtifactInfo(
-                        id=artifact_id,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": binary_package_name,
-                                "Version": "1.0-1",
-                            },
-                            deb_control_files=[],
-                        ),
-                    )
-                    for artifact_id, binary_package_name in (
-                        (5, "unsigned-doc"),
-                        (6, "unsigned-1"),
-                        (7, "unsigned-2"),
-                    )
-                ]
-            },
-        )
+                )
+                for artifact_id, binary_package_name in (
+                    (5, "unsigned-doc"),
+                    (6, "unsigned-1"),
+                    (7, "unsigned-2"),
+                )
+            ]
+        }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             ExtractForSigningDynamicData(
                 environment_id=1,
                 input_template_artifact_id=2,
@@ -290,50 +274,10 @@ class ExtractForSigningTests(
     def test_compute_dynamic_data_raise_task_config_error_template(
         self,
     ) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.template_artifact
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [
-                    ArtifactInfo(
-                        id=3,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={"Package": "unsigned-1"},
-                            deb_control_files=[],
-                        ),
-                    ),
-                    ArtifactInfo(
-                        id=4,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={"Package": "unsigned-2"},
-                            deb_control_files=[],
-                        ),
-                    ),
-                ]
-            },
+        self.task_db.single_lookups[(2, None)] = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -342,65 +286,40 @@ class ExtractForSigningTests(
             r"'debian:source-package'. "
             r"Valid categories: \['debian:binary-package'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_compute_dynamic_data_raise_task_config_error_binary(
         self,
     ) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+        self.task_db.multiple_lookups = {
+            # input.binary_artifacts
+            (LookupMultiple.parse_obj([3, 4]), None): [
+                ArtifactInfo(
+                    id=3,
+                    category=ArtifactCategory.BINARY_PACKAGES,
+                    data=DebianBinaryPackages(
+                        srcpkg_name="unsigned",
+                        srcpkg_version="1.0",
+                        version="1.0",
+                        architecture="amd64",
+                        packages=["unsigned-1"],
+                    ),
                 ),
-                # input.template_artifact
-                (2, None): ArtifactInfo(
-                    id=2,
+                ArtifactInfo(
+                    id=4,
                     category=ArtifactCategory.BINARY_PACKAGE,
                     data=DebianBinaryPackage(
-                        srcpkg_name="template",
+                        srcpkg_name="unsigned",
                         srcpkg_version="1.0",
-                        deb_fields={"Package": "hello", "Version": "1.0-1"},
+                        deb_fields={
+                            "Package": "unsigned-2",
+                            "Version": "1.0-1",
+                        },
                         deb_control_files=[],
                     ),
                 ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [
-                    ArtifactInfo(
-                        id=3,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=DebianBinaryPackages(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            version="1.0",
-                            architecture="amd64",
-                            packages=["unsigned-1"],
-                        ),
-                    ),
-                    ArtifactInfo(
-                        id=4,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "unsigned-2",
-                                "Version": "1.0-1",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                ]
-            },
-        )
+            ]
+        }
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -408,7 +327,7 @@ class ExtractForSigningTests(
             r"'debian:binary-packages'. "
             r"Valid categories: \['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
