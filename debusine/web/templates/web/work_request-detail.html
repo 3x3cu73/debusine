@@ -34,7 +34,7 @@
                     role="tab"
                     aria-controls="nav-work_request"
                     aria-selected="false">Work request</button>
-            {% if not work_request.is_workflow %}
+            {% if not work_request.is_workflow or work_request_output_data %}
                 <button class="nav-link"
                         id="nav-output-tab"
                         data-bs-toggle="tab"
@@ -226,7 +226,7 @@
                 </ul>
             {% endif %}
         </div>
-        {% if not work_request.is_workflow %}
+        {% if not work_request.is_workflow or work_request_output_data %}
             <div class="tab-pane"
                  id="nav-output"
                  role="tabpanel"

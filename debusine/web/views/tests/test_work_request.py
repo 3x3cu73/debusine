@@ -69,6 +69,8 @@ from debusine.tasks.models import (
     NoopData,
     OutputData,
     OutputDataError,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SystemBootstrapRepository,
 )
 from debusine.test.django import AllowAll, TestCase, override_permission
@@ -850,7 +852,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             [tag.get("value") for tag in submit_buttons],
         )
 
-    def test_output_tab_not_displayed_workflows(self) -> None:
+    def test_output_tab_not_displayed_workflows_without_output_data(
+        self,
+    ) -> None:
         nav_output_tab_xpath = "//button[@id='nav-output-tab']"
         nav_output_xpath = "//div[@id='nav-output']"
 
@@ -863,7 +867,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertHasElement(tree, nav_output_tab_xpath)
         self.assertHasElement(tree, nav_output_xpath)
 
-        # For workflows: not displayed
+        # For workflows without output data: not displayed
         workflow = self.playground.create_workflow()
 
         response = self.client.get(workflow.get_absolute_url())
@@ -871,6 +875,24 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertFalse(tree.xpath(nav_output_tab_xpath))
         self.assertFalse(tree.xpath(nav_output_xpath))
+
+        # For workflows with output data: it's displayed
+        workflow.mark_completed(
+            WorkRequest.Results.SUCCESS,
+            output_data=OutputData(
+                regression_analysis={
+                    "upstream": RegressionAnalysis(
+                        status=RegressionAnalysisStatus.STABLE
+                    )
+                }
+            ),
+        )
+
+        response = self.client.get(workflow.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertHasElement(tree, nav_output_tab_xpath)
+        self.assertHasElement(tree, nav_output_xpath)
 
     def test_external_debsign_requires_signature(self) -> None:
         """A running `ExternalDebsign` work request shows a prompt."""
