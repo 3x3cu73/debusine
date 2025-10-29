@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, ClassVar, Generic, NoReturn, Optional, TypeVar
 
+import rich.console
 import yaml
 
 from debusine.client import exceptions
@@ -422,12 +423,21 @@ class InputDataCommand(Command, abc.ABC):
         data: str
         match file:
             case "-":
+                if self.isatty() and sys.stdin.isatty():
+                    console = rich.console.Console()
+                    console.print(
+                        "[bold]Waiting for YAML input...[/]"
+                        " [grey50]([bold]CTRL+D[/bold] to terminate the input."
+                        " Empty input defaults to [green]'{}'[/green])[/]",
+                        highlight=False,
+                    )
                 data = sys.stdin.read()
                 sys.stdin.close()
                 self.yaml_in_input = True
                 # Empty stdin defaults to {}
                 if not data or data.isspace():
                     return {}
+                pass  # Extra statement to attempt to fix coverage reporting
             case _:
                 try:
                     with open(file) as fd:

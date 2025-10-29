@@ -148,11 +148,11 @@ class BaseCliTests(TestCase):
         return stderr.getvalue(), stdout.getvalue()
 
     @contextlib.contextmanager
-    def patch_sys_stdin_read(self, data: str) -> Generator[None]:
+    def patch_sys_stdin_read(self, data: str) -> Generator[mock.MagicMock]:
         """Patch sys.stdin.read to return what a user might write / input."""
         with mock.patch('sys.stdin') as mock_stdin:
             mock_stdin.read.return_value = data
-            yield
+            yield mock_stdin
 
     def patch_sys_stderr_write(self) -> MagicMock:
         """Patch sys.stderr.write to check what was written."""
