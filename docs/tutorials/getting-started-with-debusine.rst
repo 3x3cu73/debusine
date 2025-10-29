@@ -38,10 +38,13 @@ configure APT with one of the :ref:`supported package repositories
 
    $ sudo apt install debusine-client
 
+Note that this documentation assumes that you have version 0.12.3 or
+newer. If you use an older version, you might have to tweak some command
+lines to use older syntaxes.
+
 Now it's time to create yourself a token that the client will use to connect to
-the server.  With ``debusine-client`` version 0.10.0 or newer, you can run
-``debusine setup`` and follow the prompts.  With older versions, see
-:ref:`create-api-token`.
+the server.  Run ``debusine setup`` and follow the prompts (alternatively, manual
+instructions are available in :ref:`create-api-token`).
 
 More information about the Debusine command line interface is available
 in :ref:`debusine-cli`.
