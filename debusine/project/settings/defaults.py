@@ -494,6 +494,14 @@ _COMPUTE_DEFAULT_SETTINGS = (
             '127.0.0.1',
         ],
     ),
+    (
+        'DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN',
+        lambda t: (
+            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'][0]
+            if isinstance(t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'], list)
+            else t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']
+        ),
+    ),
     ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
     ('DEFAULT_FROM_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
