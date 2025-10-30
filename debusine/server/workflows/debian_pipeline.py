@@ -232,6 +232,8 @@ class DebianPipelineWorkflow(
                     assert isinstance(
                         reference_source_data, DebianSourcePackage
                     )
+                    reference_name = reference_source_data.name
+                    reference_version = reference_source_data.version
                     populate_qa(
                         prefix="reference-qa-result|",
                         source_artifact=reference_source.id,
@@ -239,10 +241,8 @@ class DebianPipelineWorkflow(
                             {
                                 "collection": self.data.qa_suite,
                                 "category": ArtifactCategory.BINARY_PACKAGE,
-                                "data__srcpkg_name": reference_source_data.name,
-                                "data__srcpkg_version": (
-                                    reference_source_data.version
-                                ),
+                                "data__srcpkg_name": reference_name,
+                                "data__srcpkg_version": reference_version,
                             }
                         ),
                         enable_regression_tracking=False,
@@ -254,8 +254,14 @@ class DebianPipelineWorkflow(
                         # results, so don't waste time running it here.
                         enable_debdiff=False,
                         fail_on=QAFailOn.NEVER,
-                        display_name="QA (reference)",
-                        step="qa-reference",
+                        workflow_data=WorkRequestWorkflowData(
+                            display_name=(
+                                f"QA (reference tests for "
+                                f"{reference_name}_{reference_version})"
+                            ),
+                            step="qa-reference",
+                            expanded=False,
+                        ),
                     )
                     qa = populate_qa(
                         source_artifact=self.data.source_artifact,
@@ -435,8 +441,7 @@ class DebianPipelineWorkflow(
         enable_debdiff: bool,
         enable_blhc: bool,
         fail_on: QAFailOn = QAFailOn.FAILURE,
-        display_name: str = "QA",
-        step: str = "qa",
+        workflow_data: WorkRequestWorkflowData | None = None,
     ) -> WorkRequest:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
@@ -470,13 +475,15 @@ class DebianPipelineWorkflow(
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment
+        if workflow_data is None:
+            workflow_data = WorkRequestWorkflowData(
+                display_name="QA", step="qa"
+            )
         wr = self.work_request_ensure_child_workflow(
             task_name="qa",
             task_data=data,
             task_data_filter=Q(task_data__update_qa_results=update_qa_results),
-            workflow_data=WorkRequestWorkflowData(
-                display_name=display_name, step=step
-            ),
+            workflow_data=workflow_data,
         )
         # The qa workflow's children will have dependencies on the work
         # requests creating binary_artifacts, but the qa workflow itself
