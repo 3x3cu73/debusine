@@ -38,10 +38,13 @@ configure APT with one of the :ref:`supported package repositories
 
    $ sudo apt install debusine-client
 
+Note that this documentation assumes that you have version 0.12.3 or
+newer. If you use an older version, you might have to tweak some command
+lines to use older syntaxes.
+
 Now it's time to create yourself a token that the client will use to connect to
-the server.  With ``debusine-client`` version 0.10.0 or newer, you can run
-``debusine setup`` and follow the prompts.  With older versions, see
-:ref:`create-api-token`.
+the server.  Run ``debusine setup`` and follow the prompts (alternatively, manual
+instructions are available in :ref:`create-api-token`).
 
 More information about the Debusine command line interface is available
 in :ref:`debusine-cli`.
@@ -96,10 +99,10 @@ Or, if you're using debusine.debian.net:
 Artifacts can be provided as input to many different Debusine workflows and
 tasks, using their artifact ID: take note of it.
 
-Create a workflow to build and test your package
-------------------------------------------------
+Start a workflow to build and test your package
+-----------------------------------------------
 
-Creating a :ref:`workflow <explanation-workflows>` asks the Debusine server to
+Starting a :ref:`workflow <explanation-workflows>` asks the Debusine server to
 do some work for you, possibly involving many smaller tasks.  Debusine can run
 many different :ref:`workflows <workflow-reference>` with many different
 underlying :ref:`tasks <task-reference>`.
@@ -111,14 +114,14 @@ currently available by looking at the workspace in the web interface (e.g.
 https://debusine.debian.net/debian/developers/).
 
 Once you know what workflow template you want to use, you can start a
-workflow.  The ``debusine create-workflow`` command takes key-value
+workflow.  The ``debusine workflow start`` command takes key-value
 parameters for each workflow as YAML data on standard input.  Try this on
 your client, taking care to refer to the ID of the artifact that we created
 in the previous step (``536`` for the source package in this example):
 
 .. code-block:: console
 
-    $ debusine create-workflow debian-qa-unshare <<END
+    $ debusine workflow start debian-qa-unshare <<END
     source_artifact: 536
     codename: trixie
     END
@@ -127,7 +130,7 @@ Or, if you're using debusine.debian.net:
 
 .. code-block:: console
 
-    $ debusine create-workflow --workspace developers upload-to-unstable <<END
+    $ debusine workflow start --workspace developers upload-to-unstable <<END
     source_artifact: 536
     END
 
@@ -139,10 +142,11 @@ This outputs some YAML structured information:
     message: Workflow created on http://debusine.internal/api with id 315.
     workflow_id: 315
 
-At this point, the task has not been executed yet, but it has been accepted
-and will be processed as soon as workers become available. You can follow
-the status of the workflow through the web interface (click on *Workflows*
-in the top menu to find it).
+At this point, the server will run the workflow's implementation that will
+create appropriate child work requests. Those will be executed as soon as
+workers become available. You can follow the status of the workflow
+through the web interface (click on *Workflows* in the top menu to find
+it).
 
 If the ``enable_upload`` parameter is true (as in the ``upload-to-unstable``
 workflow on debusine.debian.net), then you will need to provide a signature
@@ -152,7 +156,7 @@ provide-signature`` command it shows you.  After that, Debusine will upload
 the package to Debian for you.
 
 You can explore the available :workflow:`debian_pipeline` parameters and try
-passing them to ``debusine create-workflow`` to run your workflow in
+passing them to ``debusine workflow start`` to run your workflow in
 different ways.
 
 Examine work requests and artifacts
