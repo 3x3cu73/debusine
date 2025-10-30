@@ -231,8 +231,7 @@ def schedule_internal() -> list[WorkRequest]:
         first_task_arg=Cast("task_args_array__0", IntegerField()),
     )
     qs = (
-        WorkRequest.objects.with_workflow_root_id()
-        .pending()
+        WorkRequest.objects.pending()
         .filter(
             Q(
                 task_type=TaskTypes.INTERNAL,
