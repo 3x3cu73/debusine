@@ -110,6 +110,12 @@ class DebianSuiteManager(CollectionManagerInterface):
         signing_keys = self.get_signing_keys()
         if not signing_keys:
             return None
+        # PGPy's upstream maintenance status is currently unclear; see e.g.
+        # https://github.com/SecurityInnovation/PGPy/issues/462.  Since it's
+        # pure-Python the risk is relatively low, but it's still possible
+        # that it might be confused into producing misleading keyrings.
+        # Think more carefully before allowing untrusted users to upload
+        # their own signing keys.
         return str(
             ExportablePGPKeyring(
                 *(
