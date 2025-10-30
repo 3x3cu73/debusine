@@ -36,6 +36,30 @@ class StrictBaseModel(pydantic.BaseModel):
         validate_assignment = True
 
 
+class Link(StrictBaseModel):
+    """
+    Structured version of a resource link.
+
+    This is modeled as a subset of
+    https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/link
+    """  # noqa: E501
+
+    #: Resource URL
+    href: str
+    rel: str | None = None
+    title: str | None = None
+    type: str | None = None
+
+
+class ServerObject(StrictBaseModel):
+    """Model representing an object on the server."""
+
+    # See https://en.wikipedia.org/wiki/HATEOAS
+
+    #: URLs to related resources
+    links: dict[str, str | Link] = {}
+
+
 class PaginatedResponse(StrictBaseModel):
     """Paginated response from the API."""
 
@@ -54,7 +78,7 @@ class WorkRequestRequest(StrictBaseModel):
     event_reactions: dict[str, Any]
 
 
-class WorkRequestResponse(StrictBaseModel):
+class WorkRequestResponse(ServerObject):
     """Server return a WorkRequest to the client."""
 
     id: int
@@ -87,7 +111,7 @@ class WorkRequestExternalDebsignRequest(StrictBaseModel):
     signed_artifact: int
 
 
-class OnWorkRequestCompleted(StrictBaseModel):
+class OnWorkRequestCompleted(ServerObject):
     """
     Server return an OnWorkRequestCompleted to the client.
 
@@ -109,7 +133,7 @@ class WorkflowTemplateRequest(StrictBaseModel):
     priority: int
 
 
-class WorkflowTemplateResponse(StrictBaseModel):
+class WorkflowTemplateResponse(ServerObject):
     """Server returns a WorkflowTemplate to the server."""
 
     id: int
@@ -130,10 +154,14 @@ class WorkflowTemplateDataNew(StrictBaseModel):
     priority: int = 0
 
 
-class WorkflowTemplateData(WorkflowTemplateDataNew):
+class WorkflowTemplateData(ServerObject):
     """Data for a WorkflowTemplate."""
 
     id: int
+    name: str
+    task_name: str
+    task_data: dict[str, Any]
+    priority: int = 0
 
 
 class CreateWorkflowRequest(StrictBaseModel):
@@ -179,7 +207,7 @@ class FileRequest(StrictBaseModel):
         )
 
 
-class FileResponse(StrictBaseModel):
+class FileResponse(ServerObject):
     """Declare a FileResponse: server sends it to the client."""
 
     size: int = pydantic.Field(ge=0)
@@ -204,7 +232,7 @@ class ArtifactCreateRequest(StrictBaseModel):
     expire_at: dt.datetime | None = None
 
 
-class ArtifactResponse(StrictBaseModel):
+class ArtifactResponse(ServerObject):
     """Declare an ArtifactResponse: server sends it to the client."""
 
     id: int
@@ -219,7 +247,7 @@ class ArtifactResponse(StrictBaseModel):
     files: FilesResponseType = FilesResponseType({})
 
 
-class RemoteArtifact(StrictBaseModel):
+class RemoteArtifact(ServerObject):
     """Declare RemoteArtifact."""
 
     id: int
@@ -236,7 +264,7 @@ class AssetCreateRequest(StrictBaseModel):
     workspace: str
 
 
-class AssetResponse(StrictBaseModel):
+class AssetResponse(ServerObject):
     """Response from an Asset creation / listing API."""
 
     id: int
@@ -267,7 +295,7 @@ class AssetsResponse(StrictBaseModel):
         return iter(self.__root__)
 
 
-class AssetPermissionCheckResponse(StrictBaseModel):
+class AssetPermissionCheckResponse(ServerObject):
     """A response from the asset permission check endpoint."""
 
     has_permission: bool
@@ -292,10 +320,13 @@ class RelationCreateRequest(StrictBaseModel):
     type: RelationType
 
 
-class RelationResponse(RelationCreateRequest):
+class RelationResponse(ServerObject):
     """Declare a RelationResponse."""
 
     id: int
+    artifact: int
+    target: int
+    type: RelationType
 
 
 class RelationsResponse(StrictBaseModel):
@@ -345,7 +376,7 @@ class LookupMultipleRequest(StrictBaseModel):
     default_category: str | None = None
 
 
-class LookupSingleResponse(StrictBaseModel):
+class LookupSingleResponse(ServerObject):
     """A response from the server with a single lookup result."""
 
     result_type: LookupResultType
@@ -461,7 +492,7 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         return token
 
 
-class TaskConfigurationCollection(StrictBaseModel):
+class TaskConfigurationCollection(ServerObject):
     """Response fragment identifying a TaskConfiguration collection."""
 
     id: int
@@ -469,14 +500,14 @@ class TaskConfigurationCollection(StrictBaseModel):
     data: dict[str, Any]
 
 
-class TaskConfigurationCollectionContents(StrictBaseModel):
+class TaskConfigurationCollectionContents(ServerObject):
     """Bundle together a TaskConfiguration collection and its items."""
 
     collection: TaskConfigurationCollection
     items: list[DebusineTaskConfiguration]
 
 
-class TaskConfigurationCollectionUpdateResults(StrictBaseModel):
+class TaskConfigurationCollectionUpdateResults(ServerObject):
     """Results of a task configuration collection update."""
 
     added: int
@@ -522,7 +553,7 @@ class WorkspaceInheritanceChainElement(StrictBaseModel):
             return cls(workspace=value)
 
 
-class WorkspaceInheritanceChain(StrictBaseModel):
+class WorkspaceInheritanceChain(ServerObject):
     """Ordered list of workspaces inherited by a workspace."""
 
     chain: list[WorkspaceInheritanceChainElement] = []
@@ -564,10 +595,15 @@ class CollectionDataNew(StrictBaseModel):
     data: dict[str, Any]
 
 
-class CollectionData(CollectionDataNew):
+class CollectionData(ServerObject):
     """Data for a Collection."""
 
     id: int
+    name: str
+    category: str
+    full_history_retention_period: int | None = None
+    metadata_only_retention_period: int | None = None
+    data: dict[str, Any]
 
 
 def model_to_json_serializable_dict(

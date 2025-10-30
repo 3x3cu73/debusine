@@ -832,7 +832,7 @@ class WorkflowTemplateViewSetTests(TestCase):
     def test_patch_noop(self) -> None:
         response = self.patch(data={})
         new_data = self.assertAPIResponseOk(response)
-        assert new_data == self.sample_client.dict()
+        assert WorkflowTemplateData(**new_data) == self.sample_client
         self.assertSampleUnchanged()
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
@@ -846,7 +846,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             },
         )
         new_data = self.assertAPIResponseOk(response)
-        assert new_data == self.sample_client.dict()
+        assert WorkflowTemplateData(**new_data) == self.sample_client.dict()
         self.assertSampleUnchanged()
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
@@ -855,7 +855,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         new_data = self.assertAPIResponseOk(response)
         changed = self.sample_client.dict()
         changed["name"] = "renamed"
-        assert new_data == changed
+        assert WorkflowTemplateData(**new_data) == changed
         self.sample.refresh_from_db()
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
@@ -958,7 +958,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         new_data = self.assertAPIResponseOk(response)
         changed = self.sample_client.dict()
         changed["name"] = "renamed"
-        assert new_data == changed
+        assert WorkflowTemplateData(**new_data) == changed
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_debusine_workflow_template_create(self) -> None:
