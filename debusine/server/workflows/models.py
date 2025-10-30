@@ -113,6 +113,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
         default=None, allow_mutation=False
     )
 
+    #: Data stored for manual unblock requests.
     manual_unblock: WorkRequestManualUnblockData | None = None
 
     #: Whether this task requires user input.  Only relevant for WAIT tasks.
