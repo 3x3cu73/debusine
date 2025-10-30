@@ -1027,7 +1027,12 @@ class AutopkgtestWorkflowTests(
             "riscv64",
             "s390x",
         ]
-        source_artifact = self.playground.create_source_artifact()
+        reference_source_artifact = self.playground.create_source_artifact(
+            version="1.0-1"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            version="1.0-2"
+        )
 
         root = self.playground.create_workflow()
         root.mark_running()
@@ -1038,7 +1043,7 @@ class AutopkgtestWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
                 architectures=architectures,
-                source_artifact=source_artifact.id,
+                source_artifact=reference_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"
@@ -1060,7 +1065,7 @@ class AutopkgtestWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 enable_regression_tracking=True,
                 architectures=architectures,
-                source_artifact=source_artifact.id,
+                source_artifact=new_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"

@@ -1327,6 +1327,9 @@ class LintianWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
         architectures = ["amd64", "i386", "ppc64el", "s390x"]
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="0.9-1"
+        )
 
         root = self.playground.create_workflow()
         root.mark_running()
@@ -1337,7 +1340,7 @@ class LintianWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
                 architectures=architectures,
-                source_artifact=self.source_artifact.id,
+                source_artifact=reference_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"

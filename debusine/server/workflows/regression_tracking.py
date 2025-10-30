@@ -135,7 +135,6 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
                 artifact__isnull=False,
                 data__task_name=task_name,
                 data__package=source_data.name,
-                data__version=source_data.version,
                 data__has_key="architecture",
             )
             .annotate(
