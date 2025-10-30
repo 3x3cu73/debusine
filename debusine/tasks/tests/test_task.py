@@ -2514,6 +2514,11 @@ class ExtraRepositoryMixinTests(TestCase):
 
         self.assertEqual(self.task.extra_repository_keys, [])
         self.assertEqual(self.task.extra_repository_sources, [])
+        self.assertEqual(len(self.task.extra_repository_lists), 1)
+        self.assertEqual(
+            self.task.extra_repository_lists[0].read_text(),
+            "deb http://example.net bookworm main\n",
+        )
 
     def test_write_extra_repository_config_two_keys(self) -> None:
         """Test repositories with two keys."""
@@ -2541,6 +2546,17 @@ class ExtraRepositoryMixinTests(TestCase):
             self.assertEqual(key_file.read_text(), expected_key)
 
         self.assertEqual(self.task.extra_repository_sources, [])
+        self.assertEqual(len(self.task.extra_repository_lists), 2)
+        self.assertEqual(
+            self.task.extra_repository_lists[0].read_text(),
+            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc]"
+            " http://example.net/ a a\n",
+        )
+        self.assertEqual(
+            self.task.extra_repository_lists[1].read_text(),
+            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_1.asc]"
+            " http://example.net/ b/\n",
+        )
 
     def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
         """Test repositories in deb822 format with keys in apt < 2.3.10."""
@@ -2591,6 +2607,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
+        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
         """Test repositories in deb822 format with keys inline."""
@@ -2630,6 +2647,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
+        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_iter_oneline_sources(self) -> None:
         """Test iter_oneline_sources with a variety of sources."""
