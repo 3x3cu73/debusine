@@ -11,6 +11,7 @@
 
 import itertools
 from pathlib import Path
+from typing import Any
 from unittest.mock import call, patch
 
 from debian.debian_support import Version
@@ -46,15 +47,52 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         "environment": "debian/match:codename=bookworm",
     }
 
+    build_log = DebianPackageBuildLog(
+        source="hello",
+        version="1.0",
+        architecture="amd64",
+        filename="hello_1.0_amd64.buildlog",
+    )
+
     def setUp(self) -> None:
         super().setUp()
-        self.task = Blhc(self.SAMPLE_TASK_DATA)
+        self.configure_task()
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+
+        self.task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.artifact
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                    data=self.build_log,
+                ),
+            }
+        )
 
     def test_configure_fails_with_missing_required_data(
         self,
@@ -102,39 +140,12 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        build_log = DebianPackageBuildLog(
-            source="hello",
-            version="1.0",
-            architecture="amd64",
-            filename="hello_1.0_amd64.buildlog",
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    data=build_log,
-                ),
-            }
-        )
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             BlhcDynamicData(
                 environment_id=1,
                 input_artifact_id=421,
-                input_artifact_data=build_log,
+                input_artifact_data=self.build_log,
                 subject="hello",
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context=None,
@@ -143,15 +154,10 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_compute_dynamic_data_raise_task_config_error(self) -> None:
         """Artifact input.artifact has unexpected category."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                )
-            }
+        self.task_db.single_lookups[(421, None)] = ArtifactInfo(
+            id=421,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -160,7 +166,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             r"'debian:source-package'. "
             r"Valid categories: \['debian:package-build-log'\]$",
         ):
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -265,12 +271,6 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         exec_dir = self.create_temporary_directory()
-        build_log = DebianPackageBuildLog(
-            source="hello",
-            version="1.0",
-            architecture="amd64",
-            filename="hello_1.0_amd64.buildlog",
-        )
 
         # Create file that will be attached when uploading the artifacts
         blhc_output = exec_dir / self.task.CAPTURE_OUTPUT_FILENAME
@@ -279,7 +279,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         # Used to verify the relations
         self.task._source_artifacts_ids = [1]
         self.task.dynamic_data = BlhcDynamicData(
-            input_artifact_id=2, input_artifact_data=build_log, environment_id=1
+            input_artifact_id=2,
+            input_artifact_data=self.build_log,
+            environment_id=1,
         )
 
         # Debusine.upload_artifact is mocked to verify the call only
@@ -307,7 +309,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
         blhc_artifact = BlhcArtifact.create(
-            blhc_output=blhc_output, build_log=build_log
+            blhc_output=blhc_output, build_log=self.build_log
         )
 
         upload_artifact_calls.append(
