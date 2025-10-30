@@ -452,9 +452,9 @@ class AssetUsageRole(models.Model):
     role = models.CharField(max_length=32, choices=AssetUsageRoles.choices)
 
 
-def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[str]:
-    """Yield ASCII-armored public keys from each of some signing-key assets."""
+def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[bytes]:
+    """Yield public keys from each of some signing-key assets."""
     for signing_key in signing_keys:
         signing_key_data = signing_key.data_model
         assert isinstance(signing_key_data, SigningKeyData)
-        yield base64.b64decode(signing_key_data.public_key).decode()
+        yield base64.b64decode(signing_key_data.public_key)
