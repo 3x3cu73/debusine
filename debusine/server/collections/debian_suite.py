@@ -19,9 +19,11 @@ from django.db import IntegrityError
 from django.db.models import QuerySet
 from django.db.models.fields.json import KT
 from django.utils import timezone
+from pgpy import PGPKey
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.asset_utils import ExportablePGPKeyring
 from debusine.assets.models import AssetCategory, KeyPurpose
 from debusine.db.models import (
     Artifact,
@@ -32,6 +34,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
 )
+from debusine.db.models.assets import get_public_keys
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -100,6 +103,26 @@ class DebianSuiteManager(CollectionManagerInterface):
             data__purpose=KeyPurpose.OPENPGP_REPOSITORY,
             data__fingerprint__in=fingerprints,
             usage__workspace=self.collection.workspace,
+        )
+
+    def export_signing_keys(self) -> str | None:
+        """Export signing keys for this suite as an ASCII-armored keyring."""
+        signing_keys = self.get_signing_keys()
+        if not signing_keys:
+            return None
+        # PGPy's upstream maintenance status is currently unclear; see e.g.
+        # https://github.com/SecurityInnovation/PGPy/issues/462.  Since it's
+        # pure-Python the risk is relatively low, but it's still possible
+        # that it might be confused into producing misleading keyrings.
+        # Think more carefully before allowing untrusted users to upload
+        # their own signing keys.
+        return str(
+            ExportablePGPKeyring(
+                *(
+                    PGPKey.from_blob(public_key)[0]
+                    for public_key in get_public_keys(signing_keys)
+                )
+            )
         )
 
     def make_constraints(

@@ -157,6 +157,8 @@ unit-tests-pip:
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,client,signing,tests] coverage
+    # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
+    - $DROP_PRIVS venv/bin/pip install standard-imghdr
     # We have to symlink some modules in from the system rather than
     # installing them from PyPI.
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/apt_pkg.*.so venv/lib/python*/site-packages/

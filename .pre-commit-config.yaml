@@ -139,6 +139,8 @@ repos:
           - types-python-dateutil
           - types-PyYAML
           - types-requests
+          # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
+          - standard-imghdr
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1
     hooks:

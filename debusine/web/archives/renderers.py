@@ -15,7 +15,7 @@ from typing import Any
 from pgpy import PGPKey
 from rest_framework.renderers import BaseRenderer
 
-from debusine.web.archives.archive_utils import ExportablePGPKeyring
+from debusine.assets.asset_utils import ExportablePGPKeyring
 
 
 class SigningKeysRenderer(BaseRenderer):

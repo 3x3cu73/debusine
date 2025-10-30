@@ -15,6 +15,8 @@ from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from pgpy import PGPKey, PGPKeyring
+from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.assets.models import KeyPurpose
@@ -215,6 +217,32 @@ class DebianSuiteManagerTests(TestCase):
         self.collection.save()
 
         self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+    def test_export_signing_keys_none(self) -> None:
+        self.assertIsNone(self.manager.export_signing_keys())
+
+    def test_export_signing_keys(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=self.workspace,
+                ),
+                workspace=self.workspace,
+            )
+        self.collection.data["signing_keys"] = [key.fingerprint for key in keys]
+        self.collection.save()
+
+        self.assertEqual(
+            PGPKeyring(self.manager.export_signing_keys()).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
 
     def test_add_artifact_source_package(self) -> None:
         """`add_artifact` can add a source package to the suite."""

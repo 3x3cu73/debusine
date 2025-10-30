@@ -147,9 +147,7 @@ class AssetViewTests(TestCase):
         data = asset.data_model
         assert isinstance(data, SigningKeyData)
         self.assertEqual(data.fingerprint, "ABC123")
-        self.assertEqual(
-            base64.b64decode(data.public_key).decode(), "PUBLIC KEY"
-        )
+        self.assertEqual(base64.b64decode(data.public_key), b"PUBLIC KEY")
         self.assertEqual(asset.workspace, workspace)
         self.assertEqual(asset.created_by, user)
         self.assertIsNone(asset.created_by_work_request)

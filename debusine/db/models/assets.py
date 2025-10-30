@@ -9,7 +9,9 @@
 
 """Data models for assets."""
 
+import base64
 import enum
+from collections.abc import Generator, Iterable
 from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -448,3 +450,11 @@ class AssetUsageRole(models.Model):
     )
 
     role = models.CharField(max_length=32, choices=AssetUsageRoles.choices)
+
+
+def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[bytes]:
+    """Yield public keys from each of some signing-key assets."""
+    for signing_key in signing_keys:
+        signing_key_data = signing_key.data_model
+        assert isinstance(signing_key_data, SigningKeyData)
+        yield base64.b64decode(signing_key_data.public_key)

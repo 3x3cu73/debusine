@@ -34,6 +34,7 @@ dependencies = [
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
   "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
   "email_validator",                # deb: python3-email-validator
+  "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
@@ -74,7 +75,6 @@ server = [
   "jsonpath-rw >= 1.4.0",           # deb: python3-jsonpath-rw (>= 1.4.0)
   "jwcrypto >= 1.1.0",              # deb: python3-jwcrypto (>= 1.1.0)
   "packaging",                      # deb: python3-packaging
-  "pgpy",                           # deb: python3-pgpy
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
