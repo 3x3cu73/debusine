@@ -24,6 +24,7 @@ from debusine.client import exceptions
 from debusine.client.commands.base import (
     Command,
     DebusineCommand,
+    InputDataCommand,
     ModelCommand,
     WorkspaceCommand,
 )
@@ -397,7 +398,7 @@ class ModelCommandTests(BaseCliTests):
         """
 
         class MockModelCommand(ModelCommand[StrictBaseModel]):
-            """Concrete implementation of WorkspaceCommand used for tests."""
+            """Concrete implementation of ModelCommand used for tests."""
 
             def run(self) -> None:
                 raise NotImplementedError("MockWorkspaceCommand.run")
@@ -483,6 +484,20 @@ class ModelCommandTests(BaseCliTests):
         self.assertEqual(
             yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
         )
+        self.assertNotEqual(stdout.splitlines()[0], "---")
+        self.assertEqual(stderr, "")
+
+    def test_show_yaml_yaml_in_input(self) -> None:
+        sample = StrictBaseModel()
+        command = self.build_command()
+        command.yaml_in_input = True
+        stderr, stdout = self.capture_output(
+            partial(command._show_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
+        )
+        self.assertEqual(stdout.splitlines()[0], "---")
         self.assertEqual(stderr, "")
 
     def test_show_rich(self) -> None:
@@ -518,3 +533,105 @@ class ModelCommandTests(BaseCliTests):
             command.show(sample)
         show_yaml.assert_not_called()
         show_rich.assert_called_once()
+
+
+class InputDataCommandTests(BaseCliTests):
+    """Test the :py:class:`InputDataCommand` class."""
+
+    @Command.preserve_registry()
+    def build_command(self, **kwargs: Any) -> InputDataCommand:
+        """
+        Build a ModelCommand for tests.
+
+        :param kwargs: key-value pairs to set in the mock argparse namespace
+          passed to the ModelCommand
+        """
+
+        class MockCommand(InputDataCommand):
+            """Concrete implementation of InputDataCommand used for tests."""
+
+            def run(self) -> None:
+                raise NotImplementedError("MockWorkspaceCommand.run")
+
+        args = self.build_parsed_namespace(**kwargs)
+        return MockCommand(args)
+
+    def test_read_file(self) -> None:
+        path = self.create_temporary_file()
+        path.write_text("test: 1")
+        command = self.build_command()
+        self.assertEqual(command.read_input_data(path.as_posix()), {"test": 1})
+
+    def test_read_file_empty(self) -> None:
+        path = self.create_temporary_file()
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command.read_input_data, path.as_posix()),
+            assert_system_exit_code=3,
+        )
+        self.assertEqual(
+            stderr, "Error: data must be a dictionary. It is empty\n"
+        )
+
+    def test_read_stdin_pipe(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=False),
+            self.patch_sys_stdin_read("test: 1") as mock_stdin,
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            mock_stdin.isatty.return_value = False
+            self.assertEqual(command.read_input_data("-"), {"test": 1})
+        console_print.assert_not_called()
+
+    def test_read_stdin_pipe_stdout_tty(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=True),
+            self.patch_sys_stdin_read("test: 1") as mock_stdin,
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            mock_stdin.isatty.return_value = False
+            self.assertEqual(command.read_input_data("-"), {"test": 1})
+        console_print.assert_not_called()
+
+    def test_read_stdin_pipe_empty(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=False),
+            self.patch_sys_stdin_read("") as mock_stdin,
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            mock_stdin.isatty.return_value = False
+            self.assertEqual(command.read_input_data("-"), {})
+        console_print.assert_not_called()
+
+    def test_read_stdin_tty(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=True),
+            self.patch_sys_stdin_read("test: 1"),
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            self.assertEqual(command.read_input_data("-"), {"test": 1})
+        console_print.assert_called()
+
+    def test_read_stdin_tty_stdout_pipe(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=False),
+            self.patch_sys_stdin_read("test: 1"),
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            self.assertEqual(command.read_input_data("-"), {"test": 1})
+        console_print.assert_not_called()
+
+    def test_read_stdin_tty_empty(self) -> None:
+        command = self.build_command()
+        with (
+            mock.patch.object(command, "isatty", return_value=True),
+            self.patch_sys_stdin_read(""),
+            mock.patch("rich.console.Console.print") as console_print,
+        ):
+            self.assertEqual(command.read_input_data("-"), {})
+        console_print.assert_called()

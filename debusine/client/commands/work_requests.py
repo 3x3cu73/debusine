@@ -13,14 +13,17 @@ import argparse
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from itertools import islice
 from pathlib import Path
 from typing import Any
 
 from debusine.artifacts import Upload
-from debusine.client.commands.base import DebusineCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    DebusineCommand,
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
@@ -54,7 +57,7 @@ class List(DebusineCommand, group="work-request"):
         result = {
             "results": [work_request.dict() for work_request in work_requests]
         }
-        self._print_yaml(result)
+        self.print_yaml_output(result)
 
 
 class LegacyList(
@@ -93,7 +96,7 @@ class Show(DebusineCommand, group="work-request"):
         result = work_request.dict()
         result["artifacts"] = artifacts_information
 
-        self._print_yaml(result)
+        self.print_yaml_output(result)
 
 
 class LegacyShow(
@@ -102,7 +105,7 @@ class LegacyShow(
     """Print the status of a work request."""
 
 
-class Create(WorkspaceCommand, group="work-request"):
+class Create(RequiredInputDataCommand, WorkspaceCommand, group="work-request"):
     """
     Create a work request and schedule the execution.
 
@@ -117,13 +120,6 @@ class Create(WorkspaceCommand, group="work-request"):
             'task_name', type=str, help='Task name for the work request'
         )
         parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            help="File path (or - for stdin) to read the data "
-            "for the work request. YAML format. Defaults to stdin.",
-            default="-",
-        )
-        parser.add_argument(
             "--event-reactions",
             type=argparse.FileType("r"),
             help="File path in YAML format requesting notifications.",
@@ -131,31 +127,15 @@ class Create(WorkspaceCommand, group="work-request"):
 
     def run(self) -> None:
         """Run the command."""
-        data = self.args.data.read()
-        self.args.data.close()
-        if self.args.data == sys.stdin:
-            print("---")  # avoid confusion between input and output
-
         event_reactions = '{}'
         if self.args.event_reactions:
             event_reactions = self.args.event_reactions.read()
             self.args.event_reactions.close()
 
-        self._create_work_request(
-            self.args.task_name,
-            self.workspace,
-            data,
-            event_reactions,
-        )
+        task_name = self.args.task_name
+        workspace = self.workspace
+        parsed_task_data = self.input_data
 
-    def _create_work_request(
-        self,
-        task_name: str,
-        workspace: str,
-        task_data: str,
-        event_reactions: str,
-    ) -> None:
-        parsed_task_data = self._parse_yaml_data(task_data)
         parsed_event_reactions = self._parse_yaml_data(event_reactions)
 
         work_request = WorkRequestRequest(
@@ -181,7 +161,7 @@ class Create(WorkspaceCommand, group="work-request"):
                 ),
                 'work_request_id': work_request_created.id,
             }
-        self._print_yaml(output)
+        self.print_yaml_output(output)
 
 
 class LegacyCreate(

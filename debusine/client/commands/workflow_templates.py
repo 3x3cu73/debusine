@@ -11,7 +11,6 @@
 
 import abc
 import argparse
-import sys
 from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
@@ -20,7 +19,12 @@ import rich
 import rich.json
 from rich.table import Table
 
-from debusine.client.commands.base import ModelCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    ModelCommand,
+    OptionalInputDataCommand,
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 
@@ -82,13 +86,6 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
         parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            help="File path (or - for stdin) to read the data "
-            "for the workflow template. YAML format. Defaults to stdin.",
-            default=None,
-        )
-        parser.add_argument(
             "--priority",
             type=int,
             default=None,
@@ -97,39 +94,22 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
 
     #: Priority set by the user
     new_priority: int | None
-    #: Data set by the user
-    new_data: dict[str, Any] | None
 
     def __init__(self, args: argparse.Namespace) -> None:
-        """Populate new_priority and new_data."""
+        """Populate new_priority."""
         super().__init__(args)
-
         self.new_priority = self.args.priority
 
-        if self.args.data is not None:
-            data = self.args.data.read()
-            self.args.data.close()
-            if self.args.data == sys.stdin:
-                self.yaml_in_input = True
-            self.new_data = self._parse_yaml_data(data)
-        else:
-            self.new_data = None
 
-
-class CreateBase(InputBase, abc.ABC):
+class CreateBase(RequiredInputDataCommand, InputBase, abc.ABC):
     """Base for both workflow template creation commands."""
 
     def run(self) -> None:
         """Run the command."""
-        # Create defaults to reading from stdin when --data is not provided
-        if self.new_data is None:
-            self.yaml_in_input = True
-            self.new_data = self._parse_yaml_data(sys.stdin.read())
-
         workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
-            task_data=self.new_data or {},
+            task_data=self.input_data,
             priority=self.new_priority or 0,
         )
 
@@ -150,9 +130,7 @@ class CreateBase(InputBase, abc.ABC):
                 "message": f"Workflow template registered: {url}",
                 "workflow_template_id": created.id,
             }
-        if self.yaml_in_input:
-            print("---")  # avoid confusion between input and output
-        self._print_yaml(output)
+        self.print_yaml_output(output)
 
 
 class Create(CreateBase, group="workflow-template"):
@@ -223,7 +201,7 @@ class Show(WorkflowTemplateCommand, group="workflow-template"):
         self.show(instance)
 
 
-class Manage(InputBase, group="workflow-template"):
+class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
     """Configure an existing collection."""
 
     @classmethod
@@ -244,8 +222,8 @@ class Manage(InputBase, group="workflow-template"):
 
         if self.new_priority is not None:
             instance.priority = self.new_priority
-        if self.new_data is not None:
-            instance.task_data = self.new_data
+        if self.input_data is not None:
+            instance.task_data = self.input_data
         if (name := self.args.rename) is not None:
             instance.name = name
 

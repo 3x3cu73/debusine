@@ -10,15 +10,17 @@
 """Debusine command line interface, workflow management commands."""
 
 import argparse
-import sys
 from typing import Any
 
-from debusine.client.commands.base import WorkspaceCommand
+from debusine.client.commands.base import (
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 
 
-class Start(WorkspaceCommand, group="workflow"):
+class Start(RequiredInputDataCommand, WorkspaceCommand, group="workflow"):
     """Start a workflow."""
 
     @classmethod
@@ -31,28 +33,13 @@ class Start(WorkspaceCommand, group="workflow"):
             help="Name of the workflow template"
             " used to instantiate the workflow",
         )
-        parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            default="-",
-            help=(
-                "File path (or - for stdin) to read the data for the workflow. "
-                "YAML format. Defaults to stdin."
-            ),
-        )
 
     def run(self) -> None:
         """Run the command."""
-        data = self.args.data.read()
-        self.args.data.close()
-        if self.args.data == sys.stdin:
-            print("---")  # avoid confusion between input and output
-        parsed_task_data = self._parse_yaml_data(data)
-
         workflow = CreateWorkflowRequest(
             template_name=self.args.template_name,
             workspace=self.workspace,
-            task_data=parsed_task_data,
+            task_data=self.input_data,
         )
 
         output: dict[str, Any]
@@ -67,7 +54,7 @@ class Start(WorkspaceCommand, group="workflow"):
                 "message": f"Workflow created: {workflow_created.url}",
                 "workflow_id": workflow_created.id,
             }
-        self._print_yaml(output)
+        self.print_yaml_output(output)
 
 
 class LegacyStart(

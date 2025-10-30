@@ -11,7 +11,6 @@
 
 import abc
 import argparse
-import sys
 from collections.abc import Iterable
 from urllib.parse import quote
 
@@ -20,7 +19,12 @@ import rich.json
 from rich.table import Table
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.client.commands.base import ModelCommand, WorkspaceCommand
+from debusine.client.commands.base import (
+    ModelCommand,
+    OptionalInputDataCommand,
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
 from debusine.client.models import CollectionData, CollectionDataNew
 
 
@@ -166,13 +170,6 @@ class CollectionInput(CollectionCommand, abc.ABC):
             help="set metadata only retention period (in days)."
             " Use a dash ('-') to unset",
         )
-        parser.add_argument(
-            "--data",
-            type=argparse.FileType("r"),
-            help="File path (or - for stdin) to read the data "
-            "for the collection. YAML format. Defaults to stdin.",
-            default=None,
-        )
 
     def update_collection(self, collection: CollectionDataNew) -> None:
         """Update a collection record with data from command line arguments."""
@@ -188,15 +185,8 @@ class CollectionInput(CollectionCommand, abc.ABC):
             else:
                 collection.metadata_only_retention_period = int(period)
 
-        if self.args.data is not None:
-            data = self.args.data.read()
-            self.args.data.close()
-            if self.args.data == sys.stdin:
-                self.yaml_in_input = True
-            collection.data = self._parse_yaml_data(data)
 
-
-class Create(CollectionInput, group="collection"):
+class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
     """Create a new collection."""
 
     @classmethod
@@ -207,6 +197,11 @@ class Create(CollectionInput, group="collection"):
         parser.add_argument(
             "name", type=str, default="_", help="collection name"
         )
+
+    def update_collection(self, collection: CollectionDataNew) -> None:
+        """Update a collection record with data from command line arguments."""
+        super().update_collection(collection)
+        collection.data = self.input_data
 
     def run(self) -> None:
         """Run the command."""
@@ -223,7 +218,7 @@ class Create(CollectionInput, group="collection"):
         self.show(collection)
 
 
-class Manage(CollectionInput, group="collection"):
+class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
     """Configure an existing collection."""
 
     @classmethod
@@ -235,6 +230,12 @@ class Manage(CollectionInput, group="collection"):
             "name", type=str, default="_", help="collection name"
         )
         parser.add_argument("--rename", type=str, help="rename collection")
+
+    def update_collection(self, collection: CollectionDataNew) -> None:
+        """Update a collection record with data from command line arguments."""
+        super().update_collection(collection)
+        if self.input_data is not None:
+            collection.data = self.input_data
 
     def run(self) -> None:
         """Run the command."""

@@ -239,21 +239,26 @@ class CreateTests(BaseCliTests):
         show.assert_called_once_with(created)
 
     def test_defaults(self) -> None:
+        self.enterContext(self.patch_sys_stdin_read(""))
         self.assertCreates()
 
     def test_set_full_history_retention_period(self) -> None:
+        self.enterContext(self.patch_sys_stdin_read(""))
         self.sent.full_history_retention_period = 1
         self.assertCreates("--full-history-retention-period=1")
 
     def test_unset_full_history_retention_period(self) -> None:
+        self.enterContext(self.patch_sys_stdin_read(""))
         self.sent.full_history_retention_period = None
         self.assertCreates("--full-history-retention-period=-")
 
     def test_set_metadata_only_retention_period(self) -> None:
+        self.enterContext(self.patch_sys_stdin_read(""))
         self.sent.metadata_only_retention_period = 1
         self.assertCreates("--metadata-only-retention-period=1")
 
     def test_unset_metadata_only_retention_period(self) -> None:
+        self.enterContext(self.patch_sys_stdin_read(""))
         self.sent.metadata_only_retention_period = None
         self.assertCreates("--metadata-only-retention-period=-")
 
@@ -264,8 +269,7 @@ class CreateTests(BaseCliTests):
         self.assertCreates(f"--data={infile}")
 
     def test_set_data_stdin(self) -> None:
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
         self.sent.data = {"test": 7}
         self.assertCreates("--data=-")
 
@@ -363,8 +367,7 @@ class ManageTests(BaseCliTests):
         self.assertManages(f"--data={infile}")
 
     def test_set_data_stdin(self) -> None:
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
         self.edited.data = {"test": 7}
         self.assertManages("--data=-")
 

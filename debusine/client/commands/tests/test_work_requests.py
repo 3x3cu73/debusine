@@ -70,10 +70,10 @@ class CliCreateWorkRequestTests(BaseCliTests):
             {"title": f"invalid {task_name}"}
         )
 
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-
-        mocked_sys_stdin_read.return_value = (
-            'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
+        self.enterContext(
+            self.patch_sys_stdin_read(
+                'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
+            )
         )
 
         cli = self.create_cli(["work-request", "create", task_name])
@@ -169,8 +169,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         serialized_data = yaml.safe_dump(data)
 
         if use_stdin:
-            mocked_sys_stdin_read = self.patch_sys_stdin_read()
-            mocked_sys_stdin_read.return_value = serialized_data
+            self.enterContext(self.patch_sys_stdin_read(serialized_data))
             data_option = "-"
         else:
             data_file = self.create_temporary_file(
@@ -254,13 +253,9 @@ class CliCreateWorkRequestTests(BaseCliTests):
             },
         ]
 
-        mocked_sys_stdin = self.patch_sys_stdin_read()
-
         for work_request in work_requests:
             task_data = work_request["task_data"]
-            with self.subTest(task_data):
-                mocked_sys_stdin.return_value = task_data
-
+            with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(["work-request", "create", "task-name"])
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3

@@ -77,15 +77,14 @@ class CliCreateAssetTests(BaseCliTests):
 
         create_cli_options = [category, "--workspace", workspace]
 
-        yaml_data = yaml.safe_dump(data.dict()).encode("UTF-8")
+        yaml_data = yaml.safe_dump(data.dict())
         if use_stdin:
-            mocked_sys_stdin_read = self.patch_sys_stdin_read()
-            mocked_sys_stdin_read.return_value = yaml_data
+            self.enterContext(self.patch_sys_stdin_read(yaml_data))
             create_cli_options.extend(["--data", "-"])
         else:
             data_file_temp = self.create_temporary_file(
                 prefix="create-asset",
-                contents=yaml_data,
+                contents=yaml_data.encode("UTF-8"),
             )
             create_cli_options.extend(["--data", str(data_file_temp)])
 

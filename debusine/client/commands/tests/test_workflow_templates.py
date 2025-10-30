@@ -153,9 +153,7 @@ class CreateTests(BaseCliTests):
         """CLI fails if the task name is bad."""
         task_name = "task-name"
 
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{}"
-
+        self.enterContext(self.patch_sys_stdin_read("{}"))
         cli = self.create_cli(
             ["workflow-template", "create", task_name, "test"]
         )
@@ -179,8 +177,7 @@ class CreateTests(BaseCliTests):
 
     def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{}"
+        self.enterContext(self.patch_sys_stdin_read("{}"))
         self.assert_create_success(
             "sbuild",
             "sbuild-test",
@@ -208,8 +205,7 @@ class CreateTests(BaseCliTests):
 
     def test_success_data_from_stdin(self) -> None:
         """CLI creates a workflow template with data from stdin."""
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{}"
+        self.enterContext(self.patch_sys_stdin_read("{}"))
         self.assert_create_success(
             "sbuild",
             "sbuild-test",
@@ -259,13 +255,9 @@ class CreateTests(BaseCliTests):
             },
         ]
 
-        mocked_sys_stdin = self.patch_sys_stdin_read()
-
         for workflow_template in workflow_templates:
             task_data = workflow_template["task_data"]
-            with self.subTest(task_data):
-                mocked_sys_stdin.return_value = task_data
-
+            with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(
                     [
                         "workflow-template",
@@ -433,7 +425,6 @@ class ManageTests(BaseCliTests):
         self.assertManages(f"--data={infile}")
 
     def test_set_data_stdin(self) -> None:
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-        mocked_sys_stdin_read.return_value = "{'test': 7}"
+        self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
         self.edited.task_data = {"test": 7}
         self.assertManages("--data=-")

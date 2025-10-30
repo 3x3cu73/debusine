@@ -14,7 +14,7 @@ import io
 import logging
 import os
 import signal
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
@@ -147,13 +147,12 @@ class BaseCliTests(TestCase):
 
         return stderr.getvalue(), stdout.getvalue()
 
-    def patch_sys_stdin_read(self) -> MagicMock:
+    @contextlib.contextmanager
+    def patch_sys_stdin_read(self, data: str) -> Generator[mock.MagicMock]:
         """Patch sys.stdin.read to return what a user might write / input."""
-        patcher_sys_stdin = mock.patch('sys.stdin.read', autospec=True)
-        mocked_sys_stdin = patcher_sys_stdin.start()
-        self.addCleanup(patcher_sys_stdin.stop)
-
-        return mocked_sys_stdin
+        with mock.patch('sys.stdin') as mock_stdin:
+            mock_stdin.read.return_value = data
+            yield mock_stdin
 
     def patch_sys_stderr_write(self) -> MagicMock:
         """Patch sys.stderr.write to check what was written."""
