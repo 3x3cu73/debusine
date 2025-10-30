@@ -640,6 +640,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
         )
+        child.workflow_data = WorkRequestWorkflowData(expanded=False)
+        child.save()
         WorkRequest.objects.create_workflow_callback(
             parent=root, step="invisible", visible=False
         )
@@ -687,7 +689,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                             <summary>{root_link} ({pending})</summary>
                             <ul>
                                 <li>
-                                    <details open>
+                                    <details>
                                         <summary>
                                             {child_link} ({pending})
                                         </summary>

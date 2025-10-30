@@ -110,6 +110,10 @@ Work Requests have the following important properties:
   * ``visible`` (optional, defaults to True): whether this task should be
     shown in the visual representation of the workflow.
 
+  * ``expanded`` (optional, defaults to True): whether this task's
+    descendants should be expanded by default in the visual representation
+    of the workflow.
+
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
 * internal_collection: (only for workflow work requests): reference to a

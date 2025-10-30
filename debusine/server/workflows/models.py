@@ -126,6 +126,10 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: workflow.
     visible: bool = pydantic.Field(default=True, allow_mutation=False)
 
+    #: Whether this task's descendants should be expanded by default in the
+    #: visual representation of the workflow.
+    expanded: bool = pydantic.Field(default=True, allow_mutation=False)
+
 
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
