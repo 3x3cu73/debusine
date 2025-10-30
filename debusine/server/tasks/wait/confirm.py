@@ -72,8 +72,7 @@ class Confirm(
                     # work requests that are part of a workflow, and it
                     # should be close enough to what the user intended.
                     (
-                        self.work_request.get_workflow_root()
-                        or self.work_request
+                        self.work_request.workflow_root or self.work_request
                     ).abort(output_data=output_data)
                 case _ as unreachable:
                     assert_never(unreachable)

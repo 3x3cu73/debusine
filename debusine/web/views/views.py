@@ -64,7 +64,9 @@ class HomepageView(BaseUIView, TemplateView):
 
         if self.request.user.is_authenticated:
             workflows = (
-                WorkRequest.objects.select_related("workspace__scope")
+                WorkRequest.objects.select_related(
+                    "workspace__scope", "workflow_root"
+                )
                 .can_display(context.user)
                 .filter(created_by=self.request.user)
                 .workflows()

@@ -59,7 +59,7 @@ class PackagePublishWorkflow(
             lookup=self.data.target_suite,
             workspace=self.work_request.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -90,7 +90,7 @@ class PackagePublishWorkflow(
             self.data.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         source_artifact = workflow_utils.locate_debian_source_package(
@@ -344,7 +344,7 @@ class PackagePublishWorkflow(
                     self.data.binary_artifacts,
                     self.workspace,
                     user=self.work_request.created_by,
-                    workflow_root=self.work_request.get_workflow_root(),
+                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 )
             ],
@@ -415,7 +415,7 @@ class PackagePublishWorkflow(
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             workspace=self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,

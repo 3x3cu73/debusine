@@ -69,7 +69,7 @@ class DebianPipelineWorkflow(
                     self.data.qa_suite,
                     self.workspace,
                     user=self.work_request.created_by,
-                    workflow_root=self.work_request.get_workflow_root(),
+                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 )
             except LookupError as e:
@@ -89,7 +89,7 @@ class DebianPipelineWorkflow(
             self.data.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact.id
 
@@ -220,7 +220,7 @@ class DebianPipelineWorkflow(
                         reference_source_lookup,
                         self.workspace,
                         user=self.work_request.created_by,
-                        workflow_root=self.work_request.get_workflow_root(),
+                        workflow_root=self.work_request.workflow_root,
                         expect_type=LookupChildType.ARTIFACT,
                     ).artifact
                 except KeyError:
@@ -529,7 +529,7 @@ class DebianPipelineWorkflow(
                     signing_artifact,
                     self.workspace,
                     user=self.work_request.created_by or AnonymousUser(),
-                    workflow_root=self.work_request.get_workflow_root(),
+                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
                 )
 

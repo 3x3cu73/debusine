@@ -76,7 +76,7 @@ class PackageUploadWorkflow(
                 self.data.source_artifact,
                 self.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
         )
@@ -103,7 +103,6 @@ class PackageUploadWorkflow(
 
     def populate(self) -> None:
         """Create package upload work requests."""
-        workflow_root = self.work_request.get_workflow_root()
         artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
 
         if (source_artifact := self.data.source_artifact) is not None:
@@ -128,12 +127,17 @@ class PackageUploadWorkflow(
             self.data.binary_artifacts,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=workflow_root,
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
         artifacts_pending_upload += sorted(
-            (reconstruct_lookup(result, workflow_root=workflow_root), True)
+            (
+                reconstruct_lookup(
+                    result, workflow_root=self.work_request.workflow_root
+                ),
+                True,
+            )
             for result in results
         )
 
@@ -153,7 +157,7 @@ class PackageUploadWorkflow(
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             workspace=self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
@@ -171,7 +175,7 @@ class PackageUploadWorkflow(
         if self.data.source_artifact is not None:
             source_artifact = lookup_single(
                 self.data.source_artifact,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 workspace=self.workspace,
                 user=self.work_request.created_by,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,

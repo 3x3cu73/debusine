@@ -2448,7 +2448,7 @@ class WorkRequest(models.Model):
         # Import here to prevent circular imports.
         from debusine.server.collections.lookup import lookup_single
 
-        workflow_root = self.get_workflow_root()
+        workflow_root = self.workflow_root
         should_skip = False
         for skip in actions:
             assert isinstance(skip, ActionSkipIfLookupResultChanged)
@@ -2457,7 +2457,7 @@ class WorkRequest(models.Model):
                     skip.lookup,
                     self.workspace,
                     user=self.created_by,
-                    workflow_root=workflow_root,
+                    workflow_root=self.workflow_root,
                 )
             except KeyError:
                 result = None
@@ -2532,7 +2532,7 @@ class WorkRequest(models.Model):
                     update.collection,
                     self.workspace,
                     user=self.created_by,
-                    workflow_root=self.get_workflow_root(),
+                    workflow_root=self.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
@@ -2611,7 +2611,7 @@ class WorkRequest(models.Model):
                     update.collection,
                     self.workspace,
                     user=self.created_by,
-                    workflow_root=self.get_workflow_root(),
+                    workflow_root=self.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
@@ -2780,9 +2780,8 @@ class WorkRequest(models.Model):
         if not skip_same_workflow_check and self.is_part_of_workflow:
             # Work requests in a workflow may only depend on other work
             # requests in the same workflow.
-            my_root = self.get_workflow_root()
-            assert my_root is not None
-            if dependency.get_workflow_root() != my_root:
+            assert self.workflow_root is not None
+            if dependency.workflow_root != self.workflow_root:
                 raise ValueError(
                     "Work requests in a workflow may not depend on other work "
                     "requests outside that workflow"
@@ -3034,7 +3033,7 @@ class WorkRequest(models.Model):
                     workspace=self.workspace,
                     user=self.created_by,
                     default_category=CollectionCategory.TASK_CONFIGURATION,
-                    workflow_root=self.get_workflow_root(),
+                    workflow_root=self.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 )
             except KeyError:
@@ -3143,21 +3142,6 @@ class WorkRequest(models.Model):
     def is_workflow_root(self) -> bool:
         """Return whether this work request is a root workflow."""
         return self.is_workflow and self.parent is None
-
-    def get_workflow_root(self) -> Optional["WorkRequest"]:
-        """
-        Return the root of this work request's workflow, if any.
-
-        For bulk situations, prefer using
-        ``WorkRequest.objects.with_workflow_root_id()`` and then using the
-        ``workflow_root_id`` attribute of the annotated query set.
-        """
-        if not self.is_workflow and not self.is_part_of_workflow:
-            return None
-        parent = self
-        while parent.parent is not None:
-            parent = parent.parent
-        return parent
 
     @property
     def workflow_display_name(self) -> str:

@@ -217,7 +217,7 @@ class CopyCollectionItems(
                 lookup=lookup,
                 workspace=self.work_request.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 expect_type=LookupChildType.COLLECTION,
             ).collection
             for lookup in target_collection_lookups
@@ -228,7 +228,7 @@ class CopyCollectionItems(
                 copies.source_items,
                 self.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 expect_type=LookupChildType.ANY,
             )
             for source_item in source_items:

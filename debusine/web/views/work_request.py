@@ -89,7 +89,9 @@ class WorkRequestDetailView(
 ):
     """Show a work request."""
 
-    model = WorkRequest
+    queryset = WorkRequest.objects.select_related(
+        "workspace__scope", "workflow_root"
+    )
     context_object_name = "work_request"
     template_name = "web/work_request-detail.html"
 
@@ -125,7 +127,7 @@ class WorkRequestDetailView(
             items.append(sidebar.create_work_request_superseded(self.object))
         if self.object.supersedes:
             items.append(sidebar.create_work_request_supersedes(self.object))
-        items.append(sidebar.create_workflow(self.object.get_workflow_root()))
+        items.append(sidebar.create_workflow(self.object.workflow_root))
         items.append(sidebar.create_work_request_status(self.object))
         items.append(sidebar.create_workspace(self.object.workspace))
         items.append(

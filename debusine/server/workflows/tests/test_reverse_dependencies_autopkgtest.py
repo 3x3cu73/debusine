@@ -351,7 +351,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 workflow.workspace,
                 user=workflow.work_request.created_by,
                 default_category=CollectionCategory.SUITE,
-                workflow_root=workflow.work_request.get_workflow_root(),
+                workflow_root=workflow.work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact
             source_data = source.create_data()
@@ -368,7 +368,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     workflow.workspace,
                     user=workflow.work_request.created_by,
                     default_category=CollectionCategory.SUITE,
-                    workflow_root=workflow.work_request.get_workflow_root(),
+                    workflow_root=workflow.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact
                 binary_data = binary.create_data()

@@ -80,7 +80,7 @@ def source_package(workflow: "Workflow[Any, Any]") -> Artifact:
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT,
     ).artifact
     return locate_debian_source_package(configuration_key, artifact)
@@ -173,12 +173,11 @@ def filter_artifact_lookup_by_arch(
     architectures: Iterable[str],
 ) -> LookupMultiple:
     """Filter an artifact lookup by architecture."""
-    workflow_root = workflow.work_request.get_workflow_root()
     results = lookup_multiple(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow_root,
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
     relevant: list[str] = []
@@ -186,7 +185,9 @@ def filter_artifact_lookup_by_arch(
         arch_in_lookup = lookup_result_architecture(result)
         if arch_in_lookup in architectures:
             relevant.append(
-                reconstruct_lookup(result, workflow_root=workflow_root)
+                reconstruct_lookup(
+                    result, workflow_root=workflow.work_request.workflow_root
+                )
             )
 
     return LookupMultiple.parse_obj(sorted(relevant))
@@ -205,7 +206,7 @@ def get_architectures(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
 
@@ -288,7 +289,7 @@ def locate_debian_source_package_lookup(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT,
     ).artifact
     if artifact.category == ArtifactCategory.UPLOAD:

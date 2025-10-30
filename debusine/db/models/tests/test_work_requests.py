@@ -2354,17 +2354,17 @@ class WorkRequestTests(TestCase):
         """A standalone work request has no workflow root."""
         wr = self.playground.create_worker_task()
 
-        self.assertIsNone(wr.get_workflow_root())
+        self.assertIsNone(wr.workflow_root)
 
     def test_get_workflow_root_root(self) -> None:
         """A top-level work request in a workflow is its own root."""
-        self.assertEqual(self.workflow.get_workflow_root(), self.workflow)
+        self.assertEqual(self.workflow.workflow_root, self.workflow)
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
         wr = self.playground.create_worker_task(parent=self.workflow)
 
-        self.assertEqual(wr.get_workflow_root(), self.workflow)
+        self.assertEqual(wr.workflow_root, self.workflow)
 
     def test_get_workflow_root_grandchild(self) -> None:
         """A grandchild work request in a workflow has a root."""
@@ -2380,7 +2380,7 @@ class WorkRequestTests(TestCase):
         )
         wr = self.playground.create_worker_task(parent=child)
 
-        self.assertEqual(wr.get_workflow_root(), root)
+        self.assertEqual(wr.workflow_root, root)
 
     def test_is_workflow_root(self) -> None:
         """Tests for is_workflow_root()."""
