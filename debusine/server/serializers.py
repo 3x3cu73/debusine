@@ -771,6 +771,7 @@ class LegacyWorkflowTemplateSerializer(
 
 
 class WorkflowTemplateSerializer(
+    LinksSerializerMixin[WorkflowTemplate],
     DebusineSerializerMixin[WorkflowTemplate],
     serializers.ModelSerializer[WorkflowTemplate],
 ):
@@ -789,6 +790,21 @@ class WorkflowTemplateSerializer(
             "task_data",
             "priority",
         ]
+
+    def get_links(self, instance: WorkflowTemplate) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:workflow-template-detail",
+                kwargs={
+                    "workspace": instance.workspace.name,
+                    "pk": instance.pk,
+                },
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        return res
 
     def validate_task_name(self, value: str) -> str:
         """
