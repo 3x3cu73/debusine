@@ -50,6 +50,10 @@ class Link(StrictBaseModel):
     title: str | None = None
     type: str | None = None
 
+    def can_be_str(self) -> bool:
+        """Check if the only field set is href."""
+        return self.rel is None and self.title is None and self.type is None
+
 
 class ServerObject(StrictBaseModel):
     """Model representing an object on the server."""

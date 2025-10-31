@@ -140,7 +140,6 @@ class TaskConfigurationCollectionView(BaseAPIView):
         contents = TaskConfigurationCollectionContents(
             collection=collection, items=items
         )
-
         return Response(
             TaskConfigurationCollectionContentsSerializer(contents).data,
             status=status.HTTP_200_OK,
