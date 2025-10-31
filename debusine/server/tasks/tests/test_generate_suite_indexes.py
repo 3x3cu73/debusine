@@ -16,7 +16,6 @@ from pathlib import PurePath
 from textwrap import dedent
 from typing import Any
 
-from django.db import connection, connections
 from django_pglocks import advisory_lock
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -846,23 +845,21 @@ class GenerateSuiteIndexesTests(TestCase):
 
         # Pretend that a lock for another collection is held, to make sure
         # that such a lock doesn't interfere.
-        non_conflicting_alias = "non-conflicting-lock"
-        non_conflicting_connection = connection.copy(non_conflicting_alias)
-        connections[non_conflicting_alias] = non_conflicting_connection
-        try:
-            with advisory_lock(
+        with (
+            self.separate_connection(
+                non_conflicting_alias := "non-conflicting-lock"
+            ),
+            advisory_lock(
                 (
                     LockType.GENERATE_SUITE_INDEXES,
                     (scenario.suite.id + 1) & (2**31 - 1),
                 ),
                 wait=False,
                 using=non_conflicting_alias,
-            ) as acquired:
-                assert acquired
-                self.assertTrue(task.execute())
-        finally:
-            del connections[non_conflicting_alias]
-            non_conflicting_connection.close()
+            ) as acquired,
+        ):
+            assert acquired
+            self.assertTrue(task.execute())
 
         self.assertQuerySetEqual(
             scenario.suite.child_items.filter(
@@ -895,30 +892,24 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
         task = self.create_task(suite_collection=suite_collection)
 
-        conflicting_alias = "conflicting-lock"
-        conflicting_connection = connection.copy(conflicting_alias)
-        connections[conflicting_alias] = conflicting_connection
-        try:
-            with (
-                advisory_lock(
-                    (
-                        LockType.GENERATE_SUITE_INDEXES,
-                        bookworm.id & (2**31 - 1),
-                    ),
-                    wait=False,
-                    using=conflicting_alias,
-                ) as acquired,
-                self.assertRaisesRegex(
-                    LockError,
-                    f"Another GenerateSuiteIndexes task for "
-                    f"{suite_collection} is already running",
+        with (
+            self.separate_connection(conflicting_alias := "conflicting-lock"),
+            advisory_lock(
+                (
+                    LockType.GENERATE_SUITE_INDEXES,
+                    bookworm.id & (2**31 - 1),
                 ),
-            ):
-                assert acquired
-                task.execute()
-        finally:
-            del connections[conflicting_alias]
-            conflicting_connection.close()
+                wait=False,
+                using=conflicting_alias,
+            ) as acquired,
+            self.assertRaisesRegex(
+                LockError,
+                f"Another GenerateSuiteIndexes task for "
+                f"{suite_collection} is already running",
+            ),
+        ):
+            assert acquired
+            task.execute()
 
     def test_get_label(self) -> None:
         """Test get_label."""

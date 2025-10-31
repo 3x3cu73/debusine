@@ -14,7 +14,7 @@ import datetime as dt
 from typing import Any, ClassVar
 
 from django.conf import settings
-from django.db import connection, connections, transaction
+from django.db import transaction
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail, ValidationError
@@ -626,11 +626,7 @@ class ArtifactSerializerResponseTransactionTests(TransactionTestCase):
                 skip_add_files_in_store=True,
             )
 
-            racing_alias = "racing"
-            racing_connection = connection.copy(racing_alias)
-            connections[racing_alias] = racing_connection
-
-            try:
+            with self.separate_connection(racing_alias := "racing"):
                 with (
                     transaction.atomic(using=racing_alias),
                     context.disable_permission_checks(),
@@ -659,9 +655,6 @@ class ArtifactSerializerResponseTransactionTests(TransactionTestCase):
                 self.assertEqual(
                     serializer.data["files_to_upload"], ["common-file"]
                 )
-            finally:
-                del connections[racing_alias]
-                racing_connection.close()
 
 
 class AssetSerializerTests(TestCase):

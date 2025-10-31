@@ -25,7 +25,6 @@ from typing import Any, IO
 from unittest.mock import MagicMock, patch
 
 from debian.deb822 import Deb822, Packages, Release, Sources
-from django.db import connection, connections
 from django_pglocks import advisory_lock
 
 from debusine.artifacts.models import (
@@ -2288,23 +2287,19 @@ class APTMirrorTests(TestCase):
 
         # Pretend that a lock for another collection is held, to make sure
         # that such a lock doesn't interfere.
-        non_conflicting_alias = "non-conflicting-lock"
-        non_conflicting_connection = connection.copy(non_conflicting_alias)
-        connections[non_conflicting_alias] = non_conflicting_connection
-        try:
-            with (
-                advisory_lock(
-                    (LockType.APT_MIRROR, (collection.id + 1) & (2**31 - 1)),
-                    wait=False,
-                    using=non_conflicting_alias,
-                ) as acquired,
-                patch("subprocess.run", side_effect=fake_run),
-            ):
-                assert acquired
-                self.assertTrue(task.execute())
-        finally:
-            del connections[non_conflicting_alias]
-            non_conflicting_connection.close()
+        with (
+            self.separate_connection(
+                non_conflicting_alias := "non-conflicting-lock"
+            ),
+            advisory_lock(
+                (LockType.APT_MIRROR, (collection.id + 1) & (2**31 - 1)),
+                wait=False,
+                using=non_conflicting_alias,
+            ) as acquired,
+            patch("subprocess.run", side_effect=fake_run),
+        ):
+            assert acquired
+            self.assertTrue(task.execute())
 
         self.assertQuerySetEqual(
             collection.child_items.values_list("name", flat=True),
@@ -2325,26 +2320,20 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
-        conflicting_alias = "conflicting-lock"
-        conflicting_connection = connection.copy(conflicting_alias)
-        connections[conflicting_alias] = conflicting_connection
-        try:
-            with (
-                advisory_lock(
-                    (LockType.APT_MIRROR, collection.id & (2**31 - 1)),
-                    wait=False,
-                    using=conflicting_alias,
-                ) as acquired,
-                self.assertRaisesRegex(
-                    LockError,
-                    "Another APTMirror task for bookworm is already running",
-                ),
-            ):
-                assert acquired
-                task.execute()
-        finally:
-            del connections[conflicting_alias]
-            conflicting_connection.close()
+        with (
+            self.separate_connection(conflicting_alias := "conflicting-lock"),
+            advisory_lock(
+                (LockType.APT_MIRROR, collection.id & (2**31 - 1)),
+                wait=False,
+                using=conflicting_alias,
+            ) as acquired,
+            self.assertRaisesRegex(
+                LockError,
+                "Another APTMirror task for bookworm is already running",
+            ),
+        ):
+            assert acquired
+            task.execute()
 
     def test_label(self) -> None:
         """Test get_label."""
