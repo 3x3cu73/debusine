@@ -73,6 +73,16 @@ from debusine.test.test_utils import date_time_to_isoformat_rest_framework
 class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
 
+    @classmethod
+    def get_links(cls, work_request: WorkRequest) -> dict[str, str]:
+        return {
+            "self": reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.pk},
+            ),
+            "webui_self": work_request.get_absolute_url(),
+        }
+
     def check_response_for_work_request(
         self,
         response: TestResponseType,
@@ -137,6 +147,7 @@ class WorkRequestTestCase(TestCase):
                     if work_request.aborted_by is None
                     else work_request.aborted_by.id
                 ),
+                "links": self.get_links(work_request),
             },
         )
 
@@ -234,6 +245,7 @@ class WorkRequestTestCase(TestCase):
                         if work_request.aborted_by is None
                         else work_request.aborted_by.id
                     ),
+                    "links": self.get_links(work_request),
                 }
             )
 

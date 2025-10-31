@@ -173,6 +173,7 @@ class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
 
 
 class WorkRequestSerializer(
+    LinksSerializerMixin[WorkRequest],
     DebusineSerializerMixin[WorkRequest],
     serializers.ModelSerializer[WorkRequest],
 ):
@@ -200,6 +201,18 @@ class WorkRequestSerializer(
         """
         self._only_fields = kwargs.pop('only_fields', None)
         super().__init__(*args, **kwargs)
+
+    def get_links(self, instance: WorkRequest) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": instance.pk},
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        return res
 
     def artifacts_for_work_request(
         self, work_request: WorkRequest
@@ -473,7 +486,9 @@ class ArtifactSerializer(
     )
 
 
-class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
+class ArtifactSerializerResponse(
+    LinksSerializerMixin[Artifact], serializers.ModelSerializer[Artifact]
+):
     """Serializer for returning the information of an Artifact."""
 
     url = serializers.URLField(source="get_absolute_url", read_only=True)
@@ -510,6 +525,23 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
             "files_to_upload",
             "files",
         ]
+
+    def get_links(self, instance: Artifact) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:artifact",
+                kwargs={"artifact_id": instance.pk},
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        res["download_tar_gz"] = Link(
+            href=instance.get_absolute_url_download() + "?archive=tar.gz",
+            type="application/tar+gzip",
+            rel="download",
+        )
+        return res
 
     def _files_to_upload(self, artifact: Artifact) -> list[str]:
         """Return file paths from artifact that have not been uploaded yet."""

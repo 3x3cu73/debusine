@@ -121,6 +121,7 @@ class WorkRequestSerializerTests(TestCase):
                 'dynamic_task_data',
                 'event_reactions',
                 'id',
+                'links',
                 'priority_adjustment',
                 'priority_base',
                 'result',
@@ -505,6 +506,22 @@ class ArtifactSerializerResponseTests(TestCase):
             cls.files_to_add, create_files=True, skip_add_files_in_store=True
         )
 
+    @classmethod
+    def get_links(cls, artifact: Artifact) -> dict[str, str | dict[str, str]]:
+        return {
+            "self": reverse(
+                "api:artifact",
+                kwargs={"artifact_id": artifact.pk},
+            ),
+            "webui_self": artifact.get_absolute_url(),
+            "download_tar_gz": {
+                "href": artifact.get_absolute_url_download()
+                + "?archive=tar.gz",
+                "type": "application/tar+gzip",
+                "rel": "download",
+            },
+        }
+
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_from_artifact(self) -> None:
         """from_artifact() return the expected ArtifactSerializerResponse."""
@@ -554,22 +571,20 @@ class ArtifactSerializerResponseTests(TestCase):
                 "content_type": content_type,
             }
 
-        self.assertEqual(
-            serializer.data,
-            {
-                "id": self.artifact.id,
-                "url": self.artifact.get_absolute_url(),
-                "scope": self.artifact.workspace.scope.name,
-                "workspace": self.artifact.workspace.name,
-                "category": str(self.artifact.category),
-                "data": self.artifact.data,
-                "created_at": created_at,
-                "expire_at": self.artifact.expire_at,
-                "download_tar_gz_url": download_url,
-                "files_to_upload": self.files_to_add,
-                "files": files,
-            },
-        )
+        assert serializer.data == {
+            "id": self.artifact.id,
+            "url": self.artifact.get_absolute_url(),
+            "scope": self.artifact.workspace.scope.name,
+            "workspace": self.artifact.workspace.name,
+            "category": str(self.artifact.category),
+            "data": self.artifact.data,
+            "created_at": created_at,
+            "expire_at": self.artifact.expire_at,
+            "download_tar_gz_url": download_url,
+            "files_to_upload": self.files_to_add,
+            "files": files,
+            "links": self.get_links(self.artifact),
+        }
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_build_absolute_download_url(self) -> None:
