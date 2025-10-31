@@ -1,5 +1,5 @@
 {% load debusine %}
-<details open>
+<details {% if work_request.workflow_data.expanded %}open{% endif %}>
     <summary>{% include "web/_work_request-workflow.html" %}</summary>
     <ul>
         {# TODO: This should be batched. #}

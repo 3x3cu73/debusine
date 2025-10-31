@@ -98,6 +98,22 @@ Work Requests have the following important properties:
     workflow template, the name of that template, cached here for
     convenience.
 
+  * ``manual_unblock`` (optional): data stored for work requests with
+    ``unblock_strategy`` set to ``manual``.
+
+  * ``needs_input`` (optional): for :ref:`task-type-wait`, whether this task
+    requires user input.
+
+  * ``retry_count`` (optional, defaults to 0): the number of times this task
+    has been retried automatically.
+
+  * ``visible`` (optional, defaults to True): whether this task should be
+    shown in the visual representation of the workflow.
+
+  * ``expanded`` (optional, defaults to True): whether this task's
+    descendants should be expanded by default in the visual representation
+    of the workflow.
+
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
 * internal_collection: (only for workflow work requests): reference to a

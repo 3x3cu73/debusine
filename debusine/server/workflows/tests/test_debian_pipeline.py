@@ -923,7 +923,11 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         self.assertEqual(
             extra_qa.workflow_data_json,
-            {"display_name": "QA (reference)", "step": "qa-reference"},
+            {
+                "display_name": "QA (reference tests for hello_1.0-1)",
+                "step": "qa-reference",
+                "expanded": False,
+            },
         )
 
         normal_autopkgtest = normal_qa.children.get(
