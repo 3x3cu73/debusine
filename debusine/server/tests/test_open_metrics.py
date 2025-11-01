@@ -9,9 +9,9 @@
 
 """Tests for OpenMetrics statistics in Debusine."""
 
+import datetime as dt
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import timedelta
 from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
@@ -245,7 +245,7 @@ class DebusineCollectorTests(TestCase):
                 user = self.playground.create_user(username)
                 for days in ages:
                     wr = self.playground.create_workflow(created_by=user)
-                    wr.created_at = timezone.now() - timedelta(days=days)
+                    wr.created_at = timezone.now() - dt.timedelta(days=days)
                     wr.save()
 
             gauge = self.collector().count_user_activity()
@@ -282,7 +282,7 @@ class DebusineCollectorTests(TestCase):
                     )
                 for days in ages:
                     wr = self.playground.create_workflow(created_by=user)
-                    wr.created_at = timezone.now() - timedelta(days=days)
+                    wr.created_at = timezone.now() - dt.timedelta(days=days)
                     wr.save()
 
             gauge = self.collector().count_user_identities_activity()
@@ -483,14 +483,18 @@ class DebusineCollectorTests(TestCase):
             )
 
             worker = self.playground.create_worker(worker_pool=worker_pool)
-            worker.instance_created_at = timezone.now() - timedelta(seconds=120)
+            worker.instance_created_at = timezone.now() - dt.timedelta(
+                seconds=120
+            )
             worker.save()
             worker2 = self.playground.create_worker(worker_pool=worker_pool)
-            worker2.instance_created_at = timezone.now() - timedelta(seconds=60)
+            worker2.instance_created_at = timezone.now() - dt.timedelta(
+                seconds=60
+            )
             worker2.save()
             # Not part of the pool:
             worker3 = self.playground.create_worker()
-            worker3.instance_created_at = timezone.now() - timedelta(
+            worker3.instance_created_at = timezone.now() - dt.timedelta(
                 seconds=9999
             )
             worker3.save()
@@ -527,7 +531,9 @@ class DebusineCollectorTests(TestCase):
         self.playground.create_workspace(name="private", public=False)
         scope2 = self.playground.get_or_create_scope("scope2")
         self.playground.create_workspace(
-            name="expiring", expiration_delay=timedelta(days=14), scope=scope2
+            name="expiring",
+            expiration_delay=dt.timedelta(days=14),
+            scope=scope2,
         )
 
         gauge = self.collector().count_workspaces()

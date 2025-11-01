@@ -10,8 +10,8 @@
 """Test for the main entry point of debusine."""
 
 import base64
+import datetime as dt
 import secrets
-from datetime import datetime, timedelta, timezone
 from typing import Any, NotRequired, TypedDict
 
 try:
@@ -138,7 +138,7 @@ class ArtifactCreateRequestTests(TestCase):
             }
         )
         self.data: dict[str, Any] = {}
-        self.expire_at = datetime.now() + timedelta(days=1)
+        self.expire_at = dt.datetime.now() + dt.timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
             category=self.category,
@@ -190,7 +190,7 @@ class ArtifactResponseTests(TestCase):
             id=self.artifact_id,
             category="Testing",
             workspace="some workspace",
-            created_at=datetime.now(timezone.utc),
+            created_at=dt.datetime.now(dt.timezone.utc),
             download_tar_gz_url="https://example.com/some/path/",
             files_to_upload=self.files_to_upload,
         )
@@ -317,7 +317,7 @@ class ModelToTest(pydantic.BaseModel):
     """Simple model to be used in a test."""
 
     id: int
-    created_at: datetime
+    created_at: dt.datetime
 
 
 class ModelToDictTests(TestCase):
@@ -326,7 +326,7 @@ class ModelToDictTests(TestCase):
     def test_model_to_json_serializable_dict(self) -> None:
         """model_to_json_serializable_dict return datetime as str."""
         obj_id = 4
-        created_at = datetime.now(tz=timezone.utc)
+        created_at = dt.datetime.now(tz=dt.timezone.utc)
 
         model = ModelToTest(id=obj_id, created_at=created_at)
         expected = {"id": obj_id, "created_at": created_at.isoformat()}

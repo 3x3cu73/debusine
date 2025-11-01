@@ -8,8 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the forms."""
+import datetime as dt
 import textwrap
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -524,7 +524,7 @@ class ArtifactFormTests(TestCase):
         self.assertEqual(
             artifact.fileinartifact_set.count(), len(files_to_upload)
         )
-        self.assertEqual(artifact.expiration_delay, timedelta(days=1))
+        self.assertEqual(artifact.expiration_delay, dt.timedelta(days=1))
 
         for file_in_artifact, file_uploaded in zip(
             artifact.fileinartifact_set.order_by("id"), files_to_upload
@@ -867,7 +867,7 @@ class DaysFieldTest(TestCase):
         for orig, prepared in [
             ("0", "0"),
             (1, 1),
-            (timedelta(days=4), 4),
+            (dt.timedelta(days=4), 4),
             (None, None),
         ]:
             with self.subTest(orig=repr(orig)):
@@ -877,8 +877,8 @@ class DaysFieldTest(TestCase):
         """Test DaysField.to_python."""
         field = DaysField()
         for orig, py in [
-            ("0", timedelta(days=0)),
-            (1, timedelta(days=1)),
+            ("0", dt.timedelta(days=0)),
+            (1, dt.timedelta(days=1)),
             ("", None),
             (None, None),
         ]:
@@ -911,7 +911,7 @@ class WorkspaceFormTests(TestCase):
         self.assertTrue(form["public"].initial)
         self.assertIsNone(form["expiration_delay"].initial)
         self.assertEqual(
-            form["default_expiration_delay"].initial, timedelta(days=0)
+            form["default_expiration_delay"].initial, dt.timedelta(days=0)
         )
 
     def test_values_from_data(self) -> None:
@@ -930,8 +930,8 @@ class WorkspaceFormTests(TestCase):
 
         ws.refresh_from_db()
         self.assertFalse(ws.public)
-        self.assertEqual(ws.expiration_delay, timedelta(days=7))
-        self.assertEqual(ws.default_expiration_delay, timedelta(days=14))
+        self.assertEqual(ws.expiration_delay, dt.timedelta(days=7))
+        self.assertEqual(ws.default_expiration_delay, dt.timedelta(days=14))
 
 
 class WorkspaceInheritanceFormTests(TestCase):

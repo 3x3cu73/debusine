@@ -9,7 +9,7 @@
 
 """Data models for db artifacts."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 from functools import partial
 from pathlib import Path
 from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
@@ -110,7 +110,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
             )
         )
 
-    def not_expired(self, at: datetime) -> "ArtifactQuerySet[Any]":
+    def not_expired(self, at: dt.datetime) -> "ArtifactQuerySet[Any]":
         """
         Return queryset with artifacts that have not expired.
 
@@ -124,7 +124,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
                 "workspace__default_expiration_delay",
             )
         ).filter(
-            Q(effective_expiration_delay=timedelta(0))
+            Q(effective_expiration_delay=dt.timedelta(0))
             | Q(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__gt=(
@@ -133,7 +133,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
             )
         )
 
-    def expired(self, at: datetime) -> "ArtifactQuerySet[Any]":
+    def expired(self, at: dt.datetime) -> "ArtifactQuerySet[Any]":
         """
         Return queryset with artifacts that have expired.
 
@@ -147,7 +147,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
                     "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=timedelta(0))
+            .exclude(effective_expiration_delay=dt.timedelta(0))
             .filter(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__lte=(
@@ -325,7 +325,7 @@ class Artifact(models.Model):
             return label
         return str(self.category)
 
-    def effective_expiration_delay(self) -> timedelta:
+    def effective_expiration_delay(self) -> dt.timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
@@ -334,14 +334,14 @@ class Artifact(models.Model):
         return expiration_delay
 
     @property
-    def expire_at(self) -> datetime | None:
+    def expire_at(self) -> dt.datetime | None:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
-        if delay == timedelta(0):
+        if delay == dt.timedelta(0):
             return None
         return self.created_at + delay
 
-    def expired(self, at: datetime) -> bool:
+    def expired(self, at: dt.datetime) -> bool:
         """
         Return True if this artifact has expired at a given datetime.
 

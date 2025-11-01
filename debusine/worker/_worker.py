@@ -47,7 +47,7 @@ import logging
 import secrets
 import signal
 import socket
-import time
+import time as tm
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
@@ -586,7 +586,7 @@ class Worker:
         self._task_statistics_poller = asyncio.create_task(
             self._poll_statistics()
         )
-        self._task_start_time = time.monotonic()
+        self._task_start_time = tm.monotonic()
         self._task_start_cpu_time = cpu_time()
 
     async def _execute_work_request_and_submit_result(
@@ -743,7 +743,7 @@ class Worker:
             self._task_statistics_poller.cancel()
 
             self._task_statistics.duration = int(
-                time.monotonic() - self._task_start_time
+                tm.monotonic() - self._task_start_time
             )
             self._task_statistics.cpu_time = int(
                 cpu_time() - self._task_start_cpu_time

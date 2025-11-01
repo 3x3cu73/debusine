@@ -9,8 +9,8 @@
 
 """Data models for db collections."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from functools import cached_property
 from typing import (
     Any,
@@ -299,7 +299,7 @@ class CollectionItemQuerySet(QuerySet["CollectionItem"]):
         """Filter to only active collection items."""
         return super().filter(removed_at__isnull=True)
 
-    def active_at(self, at: datetime) -> "CollectionItemQuerySet":
+    def active_at(self, at: dt.datetime) -> "CollectionItemQuerySet":
         """Filter to collection items that were active at a given time."""
         return self.filter(
             Q(created_at__lte=at),
@@ -334,7 +334,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: BaseArtifactDataModel | dict[str, Any],
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"],
         replaced_by: Optional["CollectionItem"] = None,
@@ -374,7 +374,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: dict[str, Any],
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"] = None,
         replaced_by: Optional["CollectionItem"] = None,
@@ -407,7 +407,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         parent_collection: Collection,
         name: str,
         data: dict[str, Any],
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         created_by_user: "User",
         created_by_workflow: Optional["WorkRequest"] = None,
         replaced_by: Optional["CollectionItem"] = None,
@@ -433,7 +433,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             **kwargs,
         )
 
-    def drop_full_history(self, at: datetime) -> None:
+    def drop_full_history(self, at: dt.datetime) -> None:
         """
         Drop artifacts from collections after full_history_retention_period.
 
@@ -446,7 +446,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             )
         ).update(artifact=None)
 
-    def drop_metadata(self, at: datetime) -> None:
+    def drop_metadata(self, at: dt.datetime) -> None:
         """
         Delete old collection items.
 

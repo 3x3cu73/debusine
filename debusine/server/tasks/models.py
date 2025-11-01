@@ -9,8 +9,8 @@
 
 """Models used by debusine server-side tasks."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from typing import Any
 
 try:
@@ -142,7 +142,7 @@ class GenerateSuiteIndexesData(BaseTaskData):
     """In-memory task data for GenerateSuiteIndexes."""
 
     suite_collection: LookupSingle
-    generate_at: datetime
+    generate_at: dt.datetime
 
 
 class GenerateSuiteIndexesDynamicData(BaseDynamicTaskData):

@@ -9,7 +9,7 @@
 
 """Unit tests for the task to create experiment workspaces."""
 
-from datetime import timedelta
+import datetime as dt
 from typing import Any, ClassVar
 
 from django.utils import timezone
@@ -100,12 +100,14 @@ class CreateExperimentWorkspaceTests(TestCase):
             scope=self.scenario.scope, name="System-test"
         )
         self.assertTrue(new_workspace.public)
-        self.assertEqual(new_workspace.default_expiration_delay, timedelta(0))
+        self.assertEqual(
+            new_workspace.default_expiration_delay, dt.timedelta(0)
+        )
         self.assertQuerySetEqual(
             new_workspace.inherits.all(), [self.scenario.workspace]
         )
         self.assertGreaterEqual(new_workspace.created_at, test_start)
-        self.assertEqual(new_workspace.expiration_delay, timedelta(days=60))
+        self.assertEqual(new_workspace.expiration_delay, dt.timedelta(days=60))
 
         self.assertQuerySetEqual(
             new_workspace.collections.values_list("category", flat=True),
@@ -144,12 +146,14 @@ class CreateExperimentWorkspaceTests(TestCase):
             scope=self.scenario.scope, name="System-test"
         )
         self.assertFalse(new_workspace.public)
-        self.assertEqual(new_workspace.default_expiration_delay, timedelta(0))
+        self.assertEqual(
+            new_workspace.default_expiration_delay, dt.timedelta(0)
+        )
         self.assertQuerySetEqual(
             new_workspace.inherits.all(), [self.scenario.workspace]
         )
         self.assertGreaterEqual(new_workspace.created_at, test_start)
-        self.assertEqual(new_workspace.expiration_delay, timedelta(days=7))
+        self.assertEqual(new_workspace.expiration_delay, dt.timedelta(days=7))
 
         role = new_workspace.roles.get(group=self.scenario.workspace_owners)
         self.assertEqual(role.role, Workspace.Roles.OWNER)

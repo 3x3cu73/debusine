@@ -9,9 +9,9 @@
 
 """The collection manager for debian:suite collections."""
 
+import datetime as dt
 import re
 from collections.abc import Generator
-from datetime import datetime
 from typing import Any
 
 from debian.debian_support import Version
@@ -174,7 +174,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""

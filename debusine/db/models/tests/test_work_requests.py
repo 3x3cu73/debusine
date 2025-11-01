@@ -9,10 +9,10 @@
 
 """Unit tests for the work request models."""
 
+import datetime as dt
 import io
 import logging
 import re
-from datetime import datetime, timedelta
 from enum import ReprEnum
 from functools import partial
 from typing import Any, ClassVar, Literal
@@ -774,44 +774,44 @@ class WorkRequestManagerTests(TestCase):
         """Test expired() method."""
         wr = self.playground.create_worker_task(task_name="noop")
 
-        wr.created_at = timezone.now() - timedelta(days=2)
-        wr.expiration_delay = timedelta(days=1)
+        wr.created_at = timezone.now() - dt.timedelta(days=2)
+        wr.expiration_delay = dt.timedelta(days=1)
         wr.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), [wr]
         )
 
-        wr.expiration_delay = timedelta(0)
+        wr.expiration_delay = dt.timedelta(0)
         wr.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
         wr.created_at = timezone.now()
-        wr.expiration_delay = timedelta(days=1)
+        wr.expiration_delay = dt.timedelta(days=1)
         wr.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
         workspace = self.playground.create_workspace(
-            name="test", default_expiration_delay=timedelta(days=2)
+            name="test", default_expiration_delay=dt.timedelta(days=2)
         )
         wr.workspace = workspace
-        wr.created_at = timezone.now() - timedelta(days=3)
+        wr.created_at = timezone.now() - dt.timedelta(days=3)
         wr.expiration_delay = None
         wr.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), [wr]
         )
 
-        workspace.default_expiration_delay = timedelta(days=5)
+        workspace.default_expiration_delay = dt.timedelta(days=5)
         workspace.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
-        workspace.default_expiration_delay = timedelta(days=0)
+        workspace.default_expiration_delay = dt.timedelta(days=0)
         workspace.save()
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
@@ -1473,8 +1473,8 @@ class WorkRequestTests(TestCase):
     def test_supersedes_expired(self) -> None:
         """Test expiring a superseded work request."""
         wr = self.playground.create_worker_task(task_name="noop")
-        wr.created_at = timezone.now() - timedelta(days=365)
-        wr.expiration_delay = timedelta(days=7)
+        wr.created_at = timezone.now() - dt.timedelta(days=365)
+        wr.expiration_delay = dt.timedelta(days=7)
         wr.save()
         wr1 = self.playground.create_worker_task(task_name="noop")
         wr1.supersedes = wr
@@ -1944,7 +1944,7 @@ class WorkRequestTests(TestCase):
         wr_completed.refresh_from_db()
         wr_completed.mark_completed(WorkRequest.Results.SUCCESS)
         wr_completed.completed_at = (
-            orig_completed := timezone.now() - timedelta(days=7)
+            orig_completed := timezone.now() - dt.timedelta(days=7)
         )
         wr_completed.save()
         wr_aborted.refresh_from_db()
@@ -2445,25 +2445,25 @@ class WorkRequestTests(TestCase):
         """Test WorkRequest.effective_expiration_delay() method."""
         wr = self.playground.create_worker_task(task_name="noop")
 
-        wr.expiration_delay = timedelta(days=1)
-        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
+        wr.expiration_delay = dt.timedelta(days=1)
+        self.assertEqual(wr.effective_expiration_delay(), dt.timedelta(days=1))
 
-        wr.expiration_delay = timedelta(days=0)
-        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
+        wr.expiration_delay = dt.timedelta(days=0)
+        self.assertEqual(wr.effective_expiration_delay(), dt.timedelta(days=0))
 
         wr.workspace = self.playground.create_workspace(
-            name="test", default_expiration_delay=timedelta(days=2)
+            name="test", default_expiration_delay=dt.timedelta(days=2)
         )
 
-        wr.expiration_delay = timedelta(days=1)
-        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
-        self.assertEqual(wr.expire_at, wr.created_at + timedelta(days=1))
+        wr.expiration_delay = dt.timedelta(days=1)
+        self.assertEqual(wr.effective_expiration_delay(), dt.timedelta(days=1))
+        self.assertEqual(wr.expire_at, wr.created_at + dt.timedelta(days=1))
 
-        wr.expiration_delay = timedelta(days=0)
-        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
+        wr.expiration_delay = dt.timedelta(days=0)
+        self.assertEqual(wr.effective_expiration_delay(), dt.timedelta(days=0))
 
         wr.expiration_delay = None
-        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=2))
+        self.assertEqual(wr.effective_expiration_delay(), dt.timedelta(days=2))
 
     def test_get_task(self) -> None:
         """Test get_task with various task types."""
@@ -3813,7 +3813,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.mark_running()
 
         self.assertEqual(self.work_request.worker, worker)
-        self.assertIsInstance(self.work_request.started_at, datetime)
+        self.assertIsInstance(self.work_request.started_at, dt.datetime)
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
 
         self.assertTrue(self.work_request.de_assign_worker())
@@ -3857,8 +3857,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_duration(self) -> None:
         """duration() returns the correct duration."""
-        self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
-        self.work_request.completed_at = datetime(2022, 3, 9, 12, 53)
+        self.work_request.started_at = dt.datetime(2022, 3, 7, 10, 51)
+        self.work_request.completed_at = dt.datetime(2022, 3, 9, 12, 53)
         duration = self.work_request.completed_at - self.work_request.started_at
 
         self.assertEqual(
@@ -3868,7 +3868,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_duration_is_none_completed_at_is_none(self) -> None:
         """duration() returns None because completed_at is None."""
-        self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
+        self.work_request.started_at = dt.datetime(2022, 3, 7, 10, 51)
         self.work_request.completed_at = None
 
         self.assertIsNone(self.work_request.duration)
@@ -3876,7 +3876,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_duration_is_none_started_at_is_none(self) -> None:
         """duration() returns None because started_at is None."""
         self.work_request.started_at = None
-        self.work_request.completed_at = datetime(2022, 3, 7, 10, 51)
+        self.work_request.completed_at = dt.datetime(2022, 3, 7, 10, 51)
 
         self.assertIsNone(self.work_request.duration)
 
@@ -4591,7 +4591,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_update_collection_with_artifacts_created_at(self) -> None:
         sid = self.playground.create_collection("sid", CollectionCategory.SUITE)
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         wr = self.playground.create_worker_task(
             event_reactions=EventReactions(
                 on_success=[
@@ -4773,7 +4773,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         collection = self.playground.create_singleton_collection(
             CollectionCategory.PACKAGE_BUILD_LOGS
         )
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         wr = self.playground.create_worker_task()
         wr.event_reactions = EventReactions(
             on_success=[
@@ -4865,12 +4865,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.advance_work_request(wr, mark_pending=True)
 
         for retry_count, delay in (
-            (1, timedelta(minutes=5)),
-            (2, timedelta(minutes=30)),
-            (3, timedelta(hours=1)),
-            (4, timedelta(hours=2)),
-            (5, timedelta(days=2)),
-            (6, timedelta(weeks=1)),
+            (1, dt.timedelta(minutes=5)),
+            (2, dt.timedelta(minutes=30)),
+            (3, dt.timedelta(hours=1)),
+            (4, dt.timedelta(hours=2)),
+            (5, dt.timedelta(days=2)),
+            (6, dt.timedelta(weeks=1)),
         ):
             now = timezone.now()
 

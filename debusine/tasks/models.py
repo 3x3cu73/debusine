@@ -9,9 +9,9 @@
 
 """Models used by debusine tasks."""
 
+import datetime as dt
 import re
 from collections.abc import Iterator
-from datetime import datetime
 from enum import StrEnum
 from itertools import groupby
 from pathlib import Path
@@ -467,7 +467,7 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     name_template: str | None = None
     variables: dict[str, Any] | None = None
     artifact_filters: dict[str, Any]
-    created_at: datetime | None = None
+    created_at: dt.datetime | None = None
 
 
 class ActionUpdateCollectionWithData(BaseTaskDataModel):
@@ -480,7 +480,7 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     category: BareDataCategory
     name_template: str | None = None
     data: dict[str, Any] | None = None
-    created_at: datetime | None = None
+    created_at: dt.datetime | None = None
 
 
 class ActionRetryWithDelays(BaseTaskDataModel):
@@ -1183,7 +1183,7 @@ class SbuildBinNMU(BaseTaskDataModel):
     # --append-to-version
     suffix: str
     # --binNMU-timestamp, default to now
-    timestamp: datetime | None = None
+    timestamp: dt.datetime | None = None
     # --maintainer, defaults to uploader
     maintainer: pydantic.NameEmail | None = None
 
@@ -1252,11 +1252,11 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
 
     filename: str
     backend: BackendType | None = None
-    timestamp: datetime
+    timestamp: dt.datetime
 
     @pydantic.validator("timestamp")
     @classmethod
-    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:
+    def timestamp_is_aware(cls, timestamp: dt.datetime) -> dt.datetime:
         """Ensure that the timestamp is TZ-aware."""
         tzinfo = timestamp.tzinfo
         if tzinfo is None or tzinfo.utcoffset(timestamp) is None:

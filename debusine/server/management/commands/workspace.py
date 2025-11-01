@@ -14,8 +14,8 @@ Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
 """
 
+import datetime as dt
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError
@@ -233,12 +233,12 @@ class Command(DebusineBaseCommand):
                         scope=scope,
                         # defaults:
                         public=False,
-                        default_expiration_delay=timedelta(30),
+                        default_expiration_delay=dt.timedelta(30),
                     )
                 if options["public"] is not None:
                     workspace.public = options["public"]
                 if options["default_expiration_delay"] is not None:
-                    workspace.default_expiration_delay = timedelta(
+                    workspace.default_expiration_delay = dt.timedelta(
                         days=options["default_expiration_delay"]
                     )
                 workspace.full_clean()

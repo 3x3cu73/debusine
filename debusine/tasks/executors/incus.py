@@ -15,7 +15,7 @@ import string
 import subprocess
 import tarfile
 import textwrap
-import time
+import time as tm
 from abc import abstractmethod
 from copy import copy
 from io import BytesIO
@@ -610,9 +610,9 @@ class IncusInstance(InstanceInterface):
     ) -> None:
         """Wait for an instance to become ready."""
         assert self._instance is not None
-        start_time = time.monotonic()
+        start_time = tm.monotonic()
         end_time = start_time + timeout
-        while time.monotonic() < end_time:
+        while tm.monotonic() < end_time:
             p = subprocess.run(
                 [
                     "incus",
@@ -647,7 +647,7 @@ class IncusInstance(InstanceInterface):
                     p.stdout,
                     p.stderr,
                 )
-            time.sleep(sleep_time)
+            tm.sleep(sleep_time)
         raise InstanceNotRunning(
             f"Incus Instance {self._instance} hasn't booted "
             "or is missing incus-agent"

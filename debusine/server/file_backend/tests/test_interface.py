@@ -9,9 +9,9 @@
 
 """Tests for the file backend interface."""
 
+import datetime as dt
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -90,7 +90,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
 
     def list_entries(
         self,
-        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+        mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
     ) -> Generator[FakeFileBackendEntry, None, None]:
         """Yield entries in this backend."""
         raise NotImplementedError()

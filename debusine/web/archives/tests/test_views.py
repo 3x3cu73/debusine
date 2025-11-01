@@ -9,9 +9,9 @@
 
 """Test views for package archives."""
 
+import datetime as dt
 import hashlib
 from abc import ABC
-from datetime import datetime, timedelta
 from operator import attrgetter
 from pathlib import PurePath
 from typing import ClassVar, overload
@@ -66,9 +66,9 @@ class ArchiveViewTests(TestCase, ABC):
     def format_snapshot(self, snapshot: None) -> None: ...
 
     @overload
-    def format_snapshot(self, snapshot: datetime) -> str: ...
+    def format_snapshot(self, snapshot: dt.datetime) -> str: ...
 
-    def format_snapshot(self, snapshot: datetime | None) -> str | None:
+    def format_snapshot(self, snapshot: dt.datetime | None) -> str | None:
         """Format a snapshot timestamp as a URL segment."""
         return None if snapshot is None else snapshot.strftime("%Y%m%dT%H%M%SZ")
 
@@ -76,7 +76,7 @@ class ArchiveViewTests(TestCase, ABC):
         self,
         *,
         workspace_name: str | None = None,
-        snapshot: datetime | None = None,
+        snapshot: dt.datetime | None = None,
         path: str,
     ) -> TestResponseType:
         """Get a file from an archive."""
@@ -287,7 +287,7 @@ class ArchiveRootViewTests(ArchiveViewTests):
 
     def test_snapshot(self) -> None:
         now = timezone.now()
-        one_month_ago = (now - timedelta(days=30)).replace(microsecond=0)
+        one_month_ago = (now - dt.timedelta(days=30)).replace(microsecond=0)
 
         response = self.archive_file_get(snapshot=one_month_ago, path="")
 
@@ -462,7 +462,7 @@ class SuiteRootViewTests(ArchiveViewTests):
 
     def test_snapshot(self) -> None:
         now = timezone.now()
-        one_month_ago = (now - timedelta(days=30)).replace(microsecond=0)
+        one_month_ago = (now - dt.timedelta(days=30)).replace(microsecond=0)
         self.archive.child_items.filter(
             category=CollectionCategory.SUITE, name="bookworm"
         ).update(created_at=one_month_ago)
@@ -654,7 +654,7 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         self.assert_response_ok(response, contents=new_contents, mutable=False)
 
     def test_snapshot(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -689,25 +689,25 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, sha256, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), old_sha256, None),
-            (old_item.created_at - timedelta(seconds=1), new_sha256, None),
+            (old_item.created_at - dt.timedelta(seconds=1), old_sha256, None),
+            (old_item.created_at - dt.timedelta(seconds=1), new_sha256, None),
             (old_item.created_at, old_sha256, old_contents),
             (old_item.created_at, new_sha256, None),
             (
-                new_item.created_at - timedelta(seconds=1),
+                new_item.created_at - dt.timedelta(seconds=1),
                 old_sha256,
                 old_contents,
             ),
-            (new_item.created_at - timedelta(seconds=1), new_sha256, None),
+            (new_item.created_at - dt.timedelta(seconds=1), new_sha256, None),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 old_sha256,
                 old_contents,
             ),
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 new_sha256,
                 new_contents,
             ),
@@ -803,7 +803,7 @@ class DistsFileViewTests(ArchiveFileViewTests):
         )
 
     def test_snapshot(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -836,12 +836,12 @@ class DistsFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at - dt.timedelta(seconds=1), None),
             (old_item.created_at, old_contents),
-            (new_item.created_at - timedelta(seconds=1), old_contents),
+            (new_item.created_at - dt.timedelta(seconds=1), old_contents),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
-            (new_item.created_at + timedelta(seconds=1), new_contents),
+            (new_item.created_at + dt.timedelta(seconds=1), new_contents),
         ):
             with self.subTest(snapshot=self.format_snapshot(snapshot)):
                 response = self.archive_file_get(
@@ -1029,10 +1029,10 @@ class PoolFileViewTests(ArchiveFileViewTests):
             )
 
     def test_snapshot_source(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
-        one_day_ago = (timezone.now() - timedelta(days=1)).replace(
+        one_day_ago = (timezone.now() - dt.timedelta(days=1)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -1063,10 +1063,10 @@ class PoolFileViewTests(ArchiveFileViewTests):
         items[0].save()
         items[1].created_at = one_day_ago
         items[1].save()
-        start = items[0].created_at - timedelta(seconds=1)
+        start = items[0].created_at - dt.timedelta(seconds=1)
         # Snapshot URLs don't include a microsecond component, so add a
         # second to avoid rounding problems.
-        end = items[2].created_at + timedelta(seconds=1)
+        end = items[2].created_at + dt.timedelta(seconds=1)
 
         for snapshot, name, expected in (
             (start, "hello_1.1-1.dsc", False),
@@ -1251,7 +1251,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
             user=self.scenario.user,
             variables={"path": "doc/social-contract.txt"},
         )
-        old_item.created_at = (timezone.now() - timedelta(days=30)).replace(
+        old_item.created_at = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         old_item.save()
@@ -1269,16 +1269,16 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at - dt.timedelta(seconds=1), None),
             (old_item.created_at, old_social_contract_contents),
             (
-                new_item.created_at - timedelta(seconds=1),
+                new_item.created_at - dt.timedelta(seconds=1),
                 old_social_contract_contents,
             ),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 new_social_contract_contents,
             ),
         ):

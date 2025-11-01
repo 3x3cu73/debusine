@@ -10,13 +10,13 @@
 """Implementation of in-memory file backend."""
 
 import contextlib
+import datetime as dt
 import io
 import logging
 import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import Self
 
@@ -115,7 +115,7 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
 
     def list_entries(
         self,
-        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+        mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
     ) -> Generator[MemoryFileBackendEntry, None, None]:
         """
         Yield entries in this backend.

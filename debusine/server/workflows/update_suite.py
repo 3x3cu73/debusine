@@ -9,7 +9,7 @@
 
 """Workflow to update metadata for a single suite."""
 
-from datetime import datetime
+import datetime as dt
 from functools import cached_property
 
 from django.db import connection
@@ -43,11 +43,11 @@ class UpdateSuiteWorkflow(
 
     TASK_NAME = "update_suite"
 
-    def _get_current_transaction_timestamp(self) -> datetime:
+    def _get_current_transaction_timestamp(self) -> dt.datetime:
         with connection.cursor() as cursor:
             cursor.execute("SELECT CURRENT_TIMESTAMP")
             [now] = cursor.fetchone()
-        assert isinstance(now, datetime)
+        assert isinstance(now, dt.datetime)
         return now
 
     @cached_property

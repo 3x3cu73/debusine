@@ -9,7 +9,7 @@
 
 """Models used by debusine wait tasks."""
 
-from datetime import datetime
+import datetime as dt
 from enum import StrEnum
 
 from debusine.tasks.models import (
@@ -22,7 +22,7 @@ from debusine.tasks.models import (
 class DelayData(BaseTaskData):
     """In-memory task data for the Delay task."""
 
-    delay_until: datetime
+    delay_until: dt.datetime
 
 
 class ExternalDebsignData(BaseTaskData):

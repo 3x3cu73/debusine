@@ -9,8 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -62,7 +62,7 @@ class WorkRequestManualUnblockLog(pydantic.BaseModel):
     """A log entry for a review of a manual unblock request."""
 
     user_id: int
-    timestamp: datetime
+    timestamp: dt.datetime
     notes: str | None = None
     action: WorkRequestManualUnblockAction | None = None
 

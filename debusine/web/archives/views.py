@@ -9,10 +9,10 @@
 
 """Views for package archives."""
 
+import datetime as dt
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from django.conf import settings
@@ -47,7 +47,7 @@ class RenderableSuite:
     """Information about a suite that can be rendered via a template."""
 
     request_scheme: str
-    snapshot: datetime | None = None
+    snapshot: dt.datetime | None = None
     collection: Collection
 
     @property

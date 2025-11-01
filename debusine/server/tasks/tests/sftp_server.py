@@ -21,7 +21,7 @@ elsewhere.
 import io
 import os
 import socket
-import time
+import time as tm
 from multiprocessing import Process
 from typing import NoReturn, Self
 
@@ -180,7 +180,7 @@ class FakeSFTPServerProcess(Process):
             if channel is not None:
                 try:
                     while transport.is_active():
-                        time.sleep(0.1)
+                        tm.sleep(0.1)
                 finally:
                     channel.close()
 

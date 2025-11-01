@@ -10,7 +10,7 @@
 """Test authentication for package archives."""
 
 import base64
-from datetime import timedelta
+import datetime as dt
 from typing import Any
 
 from django.conf import settings
@@ -146,7 +146,7 @@ class ArchiveAuthenticationTests(TestCase):
 
     def test_expired_user_token(self) -> None:
         token = self.playground.create_user_token(
-            expire_at=timezone.now() - timedelta(seconds=1)
+            expire_at=timezone.now() - dt.timedelta(seconds=1)
         )
         with self.assertRaisesRegex(AuthenticationFailed, r"Invalid token\."):
             self.authenticate(

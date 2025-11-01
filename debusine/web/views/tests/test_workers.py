@@ -9,7 +9,7 @@
 
 """Tests related to workers views."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
 from django.urls import reverse
@@ -310,11 +310,11 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
     def test_dates(self) -> None:
         """Test a GET with all dates present."""
         worker = self.playground.create_worker()
-        worker.instance_created_at = datetime.datetime(
-            2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+        worker.instance_created_at = dt.datetime(
+            2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC
         )
-        worker.dynamic_metadata_updated_at = datetime.datetime(
-            2024, 2, 2, 0, 0, 0, tzinfo=datetime.UTC
+        worker.dynamic_metadata_updated_at = dt.datetime(
+            2024, 2, 2, 0, 0, 0, tzinfo=dt.UTC
         )
         worker.mark_connected()
         worker.save()

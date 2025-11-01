@@ -9,8 +9,8 @@
 
 """Unit tests for the worker pool models."""
 
+import datetime as dt
 import logging
-from datetime import timedelta
 from unittest.mock import PropertyMock, patch
 
 from django.core.exceptions import ValidationError
@@ -273,7 +273,7 @@ class WorkerPoolTests(TestCase):
         """Terminating a worker records running time statistics."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        worker.instance_created_at = timezone.now() - timedelta(minutes=1)
+        worker.instance_created_at = timezone.now() - dt.timedelta(minutes=1)
         worker.save()
 
         worker_pool.terminate_worker(worker)

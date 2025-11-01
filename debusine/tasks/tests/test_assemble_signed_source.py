@@ -9,13 +9,13 @@
 
 """Unit tests for assembling signed source packages."""
 
+import datetime as dt
 import json
 import logging
 import re
 import shutil
 import subprocess
 import tarfile
-from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from textwrap import dedent
 from typing import Any, AnyStr
@@ -819,7 +819,9 @@ class AssembleSignedSourceTests(
         local_execute_directory = self.create_temporary_directory()
         local_source_path = local_execute_directory / "source"
         self._create_source_template(local_source_path)
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         (local_source_path / "debian/changelog").write_text(
             dedent(
                 f"""\
@@ -848,7 +850,9 @@ class AssembleSignedSourceTests(
         remote_source_path = self.task._remote_execute_directory / "source"
         local_source_path = local_execute_directory / "source"
         self._create_source_template(local_source_path)
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         (local_source_path / "debian/changelog").write_text(
             dedent(
                 f"""\
@@ -1039,7 +1043,9 @@ class AssembleSignedSourceTests(
         template_deb_path = directory / "hello-signed_1.0+1_amd64.deb"
         code_signing_path = PurePath("usr/share/code-signing/hello-signed")
         source_template_path = code_signing_path / "source-template"
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         ArtifactPlayground.write_deb_file(
             template_deb_path,
             source_name="hello-signed",

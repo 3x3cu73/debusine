@@ -15,7 +15,7 @@ Debusine: Interacts with debusine server.
 Debusine fetches information, submit work requests and other operations.
 """
 import asyncio
-import datetime
+import datetime as dt
 import functools
 import io
 import json
@@ -100,7 +100,7 @@ def serialize_local_artifact(
     *,
     workspace: str | None,
     work_request: int | None = None,
-    expire_at: datetime.datetime | None = None,
+    expire_at: dt.datetime | None = None,
 ) -> dict[str, Any]:
     """Return dictionary to be used by the API to create an artifact."""
     files: FilesRequestType = FilesRequestType({})
@@ -433,7 +433,7 @@ class Debusine:
         *,
         workspace: str | None,
         work_request: int | None = None,
-        expire_at: datetime.datetime | None = None,
+        expire_at: dt.datetime | None = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
         return self._debusine_http_client.post(
@@ -497,7 +497,7 @@ class Debusine:
         *,
         workspace: str | None,
         work_request: int | None = None,
-        expire_at: datetime.datetime | None = None,
+        expire_at: dt.datetime | None = None,
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
@@ -1083,7 +1083,7 @@ class Debusine:
     @staticmethod
     def write_last_completed_at(
         completed_at_file: Path | None,
-        completed_at: datetime.datetime | None,
+        completed_at: dt.datetime | None,
     ) -> None:
         """Write to completed_at_file the completed_at datetime."""
         if completed_at_file is None:

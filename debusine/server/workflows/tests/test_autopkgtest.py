@@ -9,8 +9,8 @@
 
 """Unit tests for the autopkgtest workflow."""
 
+import datetime as dt
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
 from django.test import override_settings
@@ -148,7 +148,7 @@ class AutopkgtestWorkflowTests(
         version: str,
         architecture: str,
         *,
-        timestamp: datetime | None = None,
+        timestamp: dt.datetime | None = None,
     ) -> CollectionItem:
         """Add an autopkgtest result to a ``debian:qa-results`` collection."""
         work_request = self.playground.create_worker_task(
@@ -477,7 +477,7 @@ class AutopkgtestWorkflowTests(
             "hello",
             "1.0-1",
             "amd64",
-            timestamp=now - timedelta(days=31),
+            timestamp=now - dt.timedelta(days=31),
         )
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
@@ -836,7 +836,7 @@ class AutopkgtestWorkflowTests(
             "hello",
             "1.0-1",
             "amd64",
-            timestamp=timezone.now() - timedelta(days=31),
+            timestamp=timezone.now() - dt.timedelta(days=31),
         )
 
         source_artifact = self.playground.create_source_artifact(

@@ -9,10 +9,10 @@
 
 """Tests for the work request views."""
 import copy
+import datetime as dt
 import json
 import textwrap
 from collections.abc import Iterable
-from datetime import timedelta
 from itertools import zip_longest
 from typing import Any, ClassVar, Literal
 from unittest import mock
@@ -101,7 +101,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         started_at = timezone.now()
         duration = 73
-        completed_at = started_at + timedelta(seconds=duration)
+        completed_at = started_at + dt.timedelta(seconds=duration)
 
         environment_item = cls.playground.create_debian_environment(
             workspace=cls.scenario.workspace
@@ -488,7 +488,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[1].url, self.work_request.get_absolute_url())
 
     def test_get_work_request_expire_at(self) -> None:
-        self.work_request.expiration_delay = timedelta(days=2)
+        self.work_request.expiration_delay = dt.timedelta(days=2)
         self.work_request.save()
         response = self.client.get(self.work_request.get_absolute_url())
 
@@ -505,7 +505,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """Check that elapsed execution time displays."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.result = WorkRequest.Results.NONE
-        self.work_request.started_at = timezone.now() - timedelta(minutes=10)
+        self.work_request.started_at = timezone.now() - dt.timedelta(minutes=10)
         self.work_request.completed_at = None
         self.work_request.save()
 

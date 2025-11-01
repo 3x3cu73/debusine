@@ -9,8 +9,7 @@
 
 """Unit tests for the collection models."""
 
-from datetime import datetime, timedelta
-from datetime import timezone as tz
+import datetime as dt
 from typing import ClassVar
 from urllib.parse import quote
 
@@ -566,7 +565,7 @@ class CollectionItemManagerTests(TestCase):
             )
 
     def test_create_from_bare_data_created_at(self) -> None:
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_bare_data(
             BareDataCategory.TEST,
@@ -590,7 +589,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_item = CollectionItem.objects.create_from_bare_data(
             BareDataCategory.TEST,
@@ -638,7 +637,7 @@ class CollectionItemManagerTests(TestCase):
 
     def test_create_from_artifact_created_at(self) -> None:
         artifact, _ = self.playground.create_artifact()
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_artifact(
             artifact,
@@ -663,7 +662,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_artifact, _ = self.playground.create_artifact()
         old_item = CollectionItem.objects.create_from_artifact(
@@ -720,7 +719,7 @@ class CollectionItemManagerTests(TestCase):
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_collection(
             collection,
@@ -747,7 +746,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_collection = self.playground.create_collection(
             "test-old", CollectionCategory.TEST
@@ -775,7 +774,7 @@ class CollectionItemManagerTests(TestCase):
         data = {"a": "b"}
         artifact, _ = self.playground.create_artifact(data=data)
 
-        self.collection.full_history_retention_period = timedelta(days=2)
+        self.collection.full_history_retention_period = dt.timedelta(days=2)
         self.collection.save()
 
         collection_item_removed = CollectionItem.objects.create(
@@ -786,7 +785,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -797,7 +796,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -834,7 +833,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -845,7 +844,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -874,8 +873,8 @@ class CollectionItemManagerTests(TestCase):
         data = {"a": "b"}
         artifact, _ = self.playground.create_artifact(data=data)
 
-        self.collection.full_history_retention_period = timedelta(days=1)
-        self.collection.metadata_only_retention_period = timedelta(days=1)
+        self.collection.full_history_retention_period = dt.timedelta(days=1)
+        self.collection.metadata_only_retention_period = dt.timedelta(days=1)
         self.collection.save()
 
         collection_item_removed = CollectionItem.objects.create(
@@ -886,7 +885,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -897,7 +896,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -934,7 +933,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -945,7 +944,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -975,13 +974,13 @@ class CollectionItemManagerTests(TestCase):
         item = self.playground.create_debian_environment(
             collection=self.collection, codename="bookworm"
         )
-        item.created_at = datetime(2024, 12, 1, tzinfo=tz.utc)
+        item.created_at = dt.datetime(2024, 12, 1, tzinfo=dt.timezone.utc)
         item.save()
         items.append(item)
         for timestamp in (
-            datetime(2025, 1, 1, tzinfo=tz.utc),
-            datetime(2025, 2, 1, tzinfo=tz.utc),
-            datetime(2025, 3, 1, tzinfo=tz.utc),
+            dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 2, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 3, 1, tzinfo=dt.timezone.utc),
         ):
             CollectionItem.objects.active().filter(
                 parent_collection=self.collection, data__codename="trixie"
@@ -999,20 +998,38 @@ class CollectionItemManagerTests(TestCase):
             parent_collection=self.collection, data__codename="trixie"
         ).update(
             removed_by_user=self.playground.get_default_user(),
-            removed_at=datetime(2025, 4, 1, tzinfo=tz.utc),
+            removed_at=dt.datetime(2025, 4, 1, tzinfo=dt.timezone.utc),
         )
 
         for timestamp, expected_items in (
-            (datetime(2024, 11, 30, tzinfo=tz.utc), []),
-            (datetime(2024, 12, 1, tzinfo=tz.utc), [items[0]]),
-            (datetime(2024, 12, 15, tzinfo=tz.utc), [items[0]]),
-            (datetime(2025, 1, 1, tzinfo=tz.utc), [items[0], items[1]]),
-            (datetime(2025, 1, 15, tzinfo=tz.utc), [items[0], items[1]]),
-            (datetime(2025, 2, 1, tzinfo=tz.utc), [items[0], items[2]]),
-            (datetime(2025, 2, 15, tzinfo=tz.utc), [items[0], items[2]]),
-            (datetime(2025, 3, 1, tzinfo=tz.utc), [items[0], items[3]]),
-            (datetime(2025, 3, 15, tzinfo=tz.utc), [items[0], items[3]]),
-            (datetime(2025, 4, 1, tzinfo=tz.utc), [items[0]]),
+            (dt.datetime(2024, 11, 30, tzinfo=dt.timezone.utc), []),
+            (dt.datetime(2024, 12, 1, tzinfo=dt.timezone.utc), [items[0]]),
+            (dt.datetime(2024, 12, 15, tzinfo=dt.timezone.utc), [items[0]]),
+            (
+                dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[1]],
+            ),
+            (
+                dt.datetime(2025, 1, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[1]],
+            ),
+            (
+                dt.datetime(2025, 2, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[2]],
+            ),
+            (
+                dt.datetime(2025, 2, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[2]],
+            ),
+            (
+                dt.datetime(2025, 3, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[3]],
+            ),
+            (
+                dt.datetime(2025, 3, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[3]],
+            ),
+            (dt.datetime(2025, 4, 1, tzinfo=dt.timezone.utc), [items[0]]),
         ):
             self.assertQuerySetEqual(
                 CollectionItem.objects.active_at(timestamp).filter(

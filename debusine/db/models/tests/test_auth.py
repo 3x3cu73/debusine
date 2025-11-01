@@ -10,9 +10,9 @@
 """Unit tests for auth-related models."""
 
 import contextlib
+import datetime as dt
 import re
 from collections.abc import Generator
-from datetime import timedelta
 from typing import ClassVar
 from unittest import mock
 
@@ -93,7 +93,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         """get_token_or_none allows tokens with `expire_at` in the future."""
         token_hash = Token._generate_hash('some_key')
         token = Token.objects.create(
-            hash=token_hash, expire_at=timezone.now() + timedelta(days=1)
+            hash=token_hash, expire_at=timezone.now() + dt.timedelta(days=1)
         )
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
@@ -102,7 +102,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         """get_token_or_none skips tokens with `expire_at` in the past."""
         token_hash = Token._generate_hash('some_key')
         Token.objects.create(
-            hash=token_hash, expire_at=timezone.now() - timedelta(seconds=1)
+            hash=token_hash, expire_at=timezone.now() - dt.timedelta(seconds=1)
         )
 
         self.assertIsNone(Token.objects.get_token_or_none('some_key'))
@@ -231,7 +231,7 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_include_expired(self) -> None:
         """get_tokens only includes expired tokens if requested."""
-        self.token_john.expire_at = timezone.now() - timedelta(seconds=1)
+        self.token_john.expire_at = timezone.now() - dt.timedelta(seconds=1)
         self.token_john.save()
         self.assertQuerySetEqual(Token.objects.get_tokens(username="John"), [])
         self.assertQuerySetEqual(
@@ -246,10 +246,10 @@ class TokenManagerTests(TestCase):
             Token.objects.create(expire_at=expire_at)
             for expire_at in (
                 None,
-                now - timedelta(minutes=1),
-                now - timedelta(seconds=1),
+                now - dt.timedelta(minutes=1),
+                now - dt.timedelta(seconds=1),
                 now,
-                now + timedelta(seconds=1),
+                now + dt.timedelta(seconds=1),
             )
         ]
 
@@ -257,7 +257,7 @@ class TokenManagerTests(TestCase):
             Token.objects.expired(at=now), tokens[1:3], ordered=False
         )
         self.assertQuerySetEqual(
-            Token.objects.expired(at=now + timedelta(seconds=1)),
+            Token.objects.expired(at=now + dt.timedelta(seconds=1)),
             tokens[1:4],
             ordered=False,
         )

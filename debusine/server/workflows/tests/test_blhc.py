@@ -9,8 +9,8 @@
 
 """Unit tests for the blhc workflow."""
 
+import datetime as dt
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any, ClassVar, NewType
 
 from django.test import override_settings
@@ -219,7 +219,7 @@ class BlhcWorkflowTests(
         version: str,
         architecture: str,
         *,
-        timestamp: datetime | None = None,
+        timestamp: dt.datetime | None = None,
     ) -> CollectionItem:
         """Add a blhc result to a ``debian:qa-results`` collection."""
         work_request = self.playground.create_worker_task(

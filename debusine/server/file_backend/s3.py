@@ -9,12 +9,12 @@
 
 """Implementation of Amazon S3 file backend."""
 
+import datetime as dt
 import filecmp
 import os
 import tempfile
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 from typing import Self, TYPE_CHECKING
@@ -191,7 +191,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
         return S3FileBackendEntry._create_from_file(self, fileobj)
 
     def list_entries(
-        self, mtime_filter: Callable[[datetime], bool] | None = None
+        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
     ) -> Generator[S3FileBackendEntry, None, None]:
         """
         Yield entries in this backend.

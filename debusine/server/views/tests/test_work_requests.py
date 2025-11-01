@@ -9,9 +9,9 @@
 
 """Tests for the work request views."""
 
+import datetime as dt
 import re
 from base64 import b64encode
-from datetime import datetime
 from logging import getLogger
 from typing import Any, ClassVar
 from unittest import mock
@@ -79,7 +79,7 @@ class WorkRequestTestCase(TestCase):
     ) -> None:
         """Ensure the json data corresponds to the supplied work request."""
 
-        def _timestamp(ts: datetime | None) -> str | None:
+        def _timestamp(ts: dt.datetime | None) -> str | None:
             if ts is None:
                 return None
             return date_time_to_isoformat_rest_framework(ts)
@@ -147,7 +147,7 @@ class WorkRequestTestCase(TestCase):
     ) -> None:
         """Ensure the json data corresponds to this list of work requests."""
 
-        def _timestamp(ts: datetime | None) -> str | None:
+        def _timestamp(ts: dt.datetime | None) -> str | None:
             if ts is None:
                 return None
             return date_time_to_isoformat_rest_framework(ts)

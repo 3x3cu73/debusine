@@ -9,7 +9,7 @@
 
 """Unit tests for the models."""
 
-from datetime import timedelta
+import datetime as dt
 from pathlib import Path
 
 import django.db.utils
@@ -82,16 +82,16 @@ class ArtifactManagerTests(TestCase):
         """not_expired() return only the not expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
         artifact_3 = Artifact.objects.create(
-            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=dt.timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -105,17 +105,17 @@ class ArtifactManagerTests(TestCase):
         """expired() return only the expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
 
         Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
         Artifact.objects.create(
-            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=dt.timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -239,28 +239,28 @@ class ArtifactTests(TestCase):
         """Test Artifact.expired() method."""
         artifact = Artifact()
 
-        artifact.created_at = timezone.now() - timedelta(days=2)
-        artifact.expiration_delay = timedelta(days=1)
+        artifact.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact.expiration_delay = dt.timedelta(days=1)
         self.assertTrue(artifact.expired(timezone.now()))
 
-        artifact.expiration_delay = timedelta(0)
+        artifact.expiration_delay = dt.timedelta(0)
         self.assertFalse(artifact.expired(timezone.now()))
 
         artifact.created_at = timezone.now()
-        artifact.expiration_delay = timedelta(days=1)
+        artifact.expiration_delay = dt.timedelta(days=1)
         self.assertFalse(artifact.expired(timezone.now()))
 
     @context.disable_permission_checks()
     def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
         self.assertEqual(
-            self.scenario.workspace.default_expiration_delay, timedelta(0)
+            self.scenario.workspace.default_expiration_delay, dt.timedelta(0)
         )
         artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertIsNone(artifact.expiration_delay)
 
         expiring_ws = self.playground.create_workspace(name="test")
-        expiring_ws.default_expiration_delay = timedelta(days=7)
+        expiring_ws.default_expiration_delay = dt.timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
         delta = expiring_ws.default_expiration_delay

@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the DebianEnvironmentsManager."""
-import datetime
+import datetime as dt
 
 from django.utils import timezone
 
@@ -245,7 +245,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime.datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
     def test_lookup_not_enough_colons_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: unexpected number of colons."""

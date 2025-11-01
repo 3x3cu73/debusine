@@ -9,9 +9,8 @@
 
 """Tests for the enroll views."""
 
-import datetime
+import datetime as dt
 import secrets
-from datetime import timezone as tz
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -151,7 +150,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         ce = ClientEnroll.objects.create(
             nonce=self.payload.nonce, payload=self.payload.dict()
         )
-        ce.created_at = datetime.datetime(2025, 1, 1, tzinfo=tz.utc)
+        ce.created_at = dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc)
         ce.save()
 
         self.client.force_login(self.scenario.user)

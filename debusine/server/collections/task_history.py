@@ -9,8 +9,8 @@
 
 """Manager for debusine:task-history collections."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from typing import Any, TypedDict
 from urllib.parse import quote, unquote
 
@@ -49,7 +49,7 @@ class TaskHistoryManager(CollectionManagerInterface):
         data: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """

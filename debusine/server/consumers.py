@@ -10,9 +10,9 @@
 """Consumers for the server application."""
 
 import asyncio
+import datetime as dt
 import json
 import logging
-from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qsl
 
@@ -344,7 +344,7 @@ class OnWorkRequestCompletedConsumer(
         self._channel_added_to_group = False
 
     async def _get_pending_work_requests(
-        self, completed_at_since: datetime
+        self, completed_at_since: dt.datetime
     ) -> list[WorkRequest]:
         """
         Return WorkRequests that completed_at on or after completed_at_since.
@@ -417,7 +417,7 @@ class OnWorkRequestCompletedConsumer(
                 "type": "websocket.send",
                 "text": "work_request_completed",
                 "work_request_id": work_request_id,
-                "completed_at": datetime.fromisoformat(completed_at),
+                "completed_at": dt.datetime.fromisoformat(completed_at),
                 "result": result,
             }
         )

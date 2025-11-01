@@ -9,10 +9,10 @@
 
 """Data models for db workspaces."""
 
+import datetime as dt
 import enum
 import re
 from collections.abc import Generator, Sequence
-from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -450,7 +450,7 @@ class Workspace(models.Model):
     )
     public = models.BooleanField(default=False)
     default_expiration_delay = models.DurationField(
-        default=timedelta(0),
+        default=dt.timedelta(0),
         help_text="minimal time that a new artifact is kept in the"
         " workspace before being expired",
     )
@@ -719,7 +719,7 @@ class Workspace(models.Model):
         return WorkspaceRoles.from_iterable(roles)
 
     @property
-    def expire_at(self) -> datetime | None:
+    def expire_at(self) -> dt.datetime | None:
         """Return computed expiration date."""
         if self.expiration_delay is None:
             return None
@@ -738,7 +738,7 @@ class Workspace(models.Model):
             setattr(self, "expiration_time", expiration_time)
 
         return cast(
-            datetime, self.expiration_time  # type: ignore[attr-defined]
+            dt.datetime, self.expiration_time  # type: ignore[attr-defined]
         )
 
     def file_needs_upload(self, fileobj: File) -> bool:

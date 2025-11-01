@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the auth views."""
-from datetime import timedelta
+import datetime as dt
 from textwrap import dedent
 from typing import Any, ClassVar
 from urllib.parse import urlencode
@@ -421,7 +421,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         )
 
         # Make token1 to be created_at after token2 created_at
-        token1.created_at = token2.created_at + timedelta(minutes=1)
+        token1.created_at = token2.created_at + dt.timedelta(minutes=1)
         token1.save()
 
         response = self.client.get(

@@ -9,8 +9,8 @@
 
 """The collection manager for debian:environments collections."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from typing import Any
 
 from django.db import IntegrityError
@@ -45,7 +45,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """

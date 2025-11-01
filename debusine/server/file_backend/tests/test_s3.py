@@ -9,7 +9,7 @@
 
 """Tests for S3FileBackend."""
 
-from datetime import timedelta
+import datetime as dt
 from io import BytesIO
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
@@ -446,7 +446,7 @@ class S3FileBackendTests(TestCase):
                 "Contents": [
                     {
                         "Key": f"{file.sha256.hex()}-{file.size}",
-                        "LastModified": now - timedelta(days=10 - i),
+                        "LastModified": now - dt.timedelta(days=10 - i),
                     }
                     for i, file in enumerate(files)
                 ]
@@ -457,7 +457,8 @@ class S3FileBackendTests(TestCase):
         with stubber:
             self.assertCountEqual(
                 backend.list_entries(
-                    mtime_filter=lambda mtime: mtime < now - timedelta(days=6)
+                    mtime_filter=lambda mtime: mtime
+                    < now - dt.timedelta(days=6)
                 ),
                 expected_entries[:4],
             )

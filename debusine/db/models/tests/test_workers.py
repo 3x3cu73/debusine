@@ -9,7 +9,7 @@
 
 """Unit tests for the worker models."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
 from django.test import RequestFactory
@@ -266,10 +266,10 @@ class WorkerManagerTests(TestCase):
                 worker_pool=worker_pool,
                 activation_token__isnull=False,
                 activation_token__expire_at__gte=(
-                    before + datetime.timedelta(minutes=15)
+                    before + dt.timedelta(minutes=15)
                 ),
                 activation_token__expire_at__lte=(
-                    after + datetime.timedelta(minutes=15)
+                    after + dt.timedelta(minutes=15)
                 ),
                 activation_token__enabled=True,
                 token__isnull=True,
@@ -335,7 +335,7 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
 
         idle_time = (
@@ -349,8 +349,8 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
 
         idle_time = (
@@ -364,8 +364,8 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
         work_request = self.playground.create_worker_task(worker=worker)
         work_request.mark_running()
@@ -382,13 +382,13 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
         work_request = self.playground.create_worker_task(worker=worker)
         work_request.mark_running()
         work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        work_request.completed_at = timezone.now() - datetime.timedelta(hours=6)
+        work_request.completed_at = timezone.now() - dt.timedelta(hours=6)
         work_request.save()
 
         idle_time = (
