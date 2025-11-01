@@ -80,10 +80,7 @@ class ArchiveViewTests(TestCase, ABC):
         path: str,
     ) -> TestResponseType:
         """Get a file from an archive."""
-        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
-            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
-        else:
-            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
         scope_name = self.scenario.scope.name
         if workspace_name is None:
             workspace_name = self.scenario.workspace.name
@@ -344,8 +341,9 @@ class ArchiveRootViewTests(ArchiveViewTests):
     @override_settings(
         ALLOWED_HOSTS=["*"],
         DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
+        DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.com",
     )
-    def test_multiple_archive_fqdn(self) -> None:
+    def test_override_archive_fqdn(self) -> None:
         response = self.archive_file_get(path="")
 
         tree = self.assertResponseHTML(response)

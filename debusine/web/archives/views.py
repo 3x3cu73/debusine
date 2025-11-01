@@ -51,14 +51,6 @@ class RenderableSuite:
     collection: Collection
 
     @property
-    def archive_fqdn(self) -> str:
-        """The primary FQDN from which we serve archives."""
-        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
-            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
-        else:
-            return settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
-
-    @property
     def collection_manager(self) -> DebianSuiteManager:
         """The collection manager for the suite."""
         return DebianSuiteManager(self.collection)
@@ -96,11 +88,12 @@ class RenderableSuite:
 
     def as_deb822_source(self) -> str:
         """Render a deb822-style APT source."""
+        archive_fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
         workspace = self.collection.workspace
         source = deb822.Deb822()
         source["Types"] = "deb"
         source["URIs"] = (
-            f"{self.request_scheme}://{self.archive_fqdn}"
+            f"{self.request_scheme}://{archive_fqdn}"
             f"/{workspace.scope.name}/{workspace.name}"
         )
         source["Suites"] = self.collection.name
