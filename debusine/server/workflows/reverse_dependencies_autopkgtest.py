@@ -183,7 +183,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self.data.binary_artifacts,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         ):
             if result.artifact is not None:
@@ -220,7 +220,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self.data.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         source_artifact = workflow_utils.locate_debian_source_package(

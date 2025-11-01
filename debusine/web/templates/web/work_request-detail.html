@@ -277,7 +277,7 @@
              role="tabpanel"
              aria-labelledby="nav-internals-tab"
              tabindex="0">
-            {% with workflow_root=work_request.get_workflow_root %}
+            {% with workflow_root=work_request.workflow_root %}
                 {% if workflow_root %}
                     {% with collection=workflow_root.internal_collection %}
                         <p id="internal-collection">

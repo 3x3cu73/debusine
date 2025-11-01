@@ -47,7 +47,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
             self.data.qa_suite,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -75,7 +75,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
             self.data.reference_qa_results,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -107,7 +107,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
                 lookup,
                 self.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
             ).collection_item
         except KeyError:
             item = None

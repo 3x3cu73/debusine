@@ -1041,7 +1041,11 @@ class DeleteExpiredWorkRequestsTests(TestCase):
     def test_multiple_expired(self) -> None:
         """Multiple expired work requests."""
         wr1 = self.playground.create_worker_task(expired=True)
-        wr2 = self.playground.create_worker_task(expired=True)
+        wr2 = self.playground.create_workflow()
+        wr2.created_at = timezone.now() - timedelta(days=365)
+        wr2.expiration_delay = timedelta(days=1)
+        wr2.save()
+        c2 = wr2.internal_collection
         wr3 = self.playground.create_worker_task(parent=wr2, expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
@@ -1052,10 +1056,10 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         self.assertEqual(
             self.delete_expired.to_delete.work_requests, {wr1, wr2, wr3}
         )
-        self.assertEqual(self.delete_expired.to_delete.collections, set())
+        self.assertEqual(self.delete_expired.to_delete.collections, {c2})
         perform_deletions.assert_called()
         verbose.assert_called_once_with(
-            "Deleting 3 expired work requests and 0 expired collections\n"
+            "Deleting 3 expired work requests and 1 expired collections\n"
         )
         self.assert_dry_run_does_not_delete()
 

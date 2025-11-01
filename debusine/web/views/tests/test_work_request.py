@@ -17,6 +17,7 @@ from itertools import zip_longest
 from typing import Any, ClassVar, Literal
 from unittest import mock
 
+import django
 import lxml
 import yaml
 from django.conf import settings
@@ -88,6 +89,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`WorkRequestDetailView`."""
 
     scenario = scenarios.DefaultContext()
+    environment: ClassVar[Artifact]
     source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
 
@@ -105,7 +107,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             workspace=cls.scenario.workspace
         )
         assert environment_item.artifact is not None
-        environment = environment_item.artifact
+        cls.environment = environment_item.artifact
 
         cls.source = cls.playground.create_source_artifact(
             workspace=cls.scenario.workspace
@@ -113,7 +115,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="amd64",
-            environment=environment,
+            environment=cls.environment,
             workspace=cls.scenario.workspace,
         )
         cls.playground.advance_work_request(
@@ -660,7 +662,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # There's still room for improvement, but the important thing is
         # that this doesn't make a query for each child work request.
-        with self.assertNumQueries(24):
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(28 if django.VERSION >= (5, 2) else 26):
             response = self.client.get(root.get_absolute_url())
         self.assertResponseHTML(response)
 
@@ -748,7 +752,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # There's still room for improvement, but the important thing is
         # that this doesn't make a query for each child work request.
-        with self.assertNumQueries(29):
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(33 if django.VERSION >= (5, 2) else 31):
             response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 
@@ -1115,15 +1121,19 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         workflow = self.playground.create_workflow(parent=root_workflow)
 
-        self.work_request.internal_collection = (
-            self.playground.create_collection(
-                name="Collection", category=CollectionCategory.TEST
-            )
+        work_request = self.playground.create_sbuild_work_request(
+            source=self.source,
+            architecture="amd64",
+            environment=self.environment,
+            workflow=workflow,
+            workspace=self.scenario.workspace,
         )
-        self.work_request.parent = workflow
-        self.work_request.save()
+        work_request.internal_collection = self.playground.create_collection(
+            name="Collection", category=CollectionCategory.TEST
+        )
+        work_request.save()
 
-        response = self.client.get(self.work_request.get_absolute_url())
+        response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
         collection_p = self.assertHasElement(

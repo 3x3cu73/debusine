@@ -279,7 +279,7 @@
                 {% endwith %}
                 <p>&nbsp;</p>
             {% endif %}
-            {% with workflow=artifact.created_by_work_request.get_workflow_root %}
+            {% with workflow=artifact.created_by_work_request.workflow_root %}
                 {% if workflow %}
                     <h2>Root workflow</h2>
                     <div class="col-9">

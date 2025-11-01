@@ -70,7 +70,7 @@ class LookupSingleView(BaseAPIView):
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),
-                workflow_root=work_request.get_workflow_root(),
+                workflow_root=work_request.workflow_root,
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:
@@ -141,7 +141,7 @@ class LookupMultipleView(BaseAPIView):
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),
-                workflow_root=work_request.get_workflow_root(),
+                workflow_root=work_request.workflow_root,
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:

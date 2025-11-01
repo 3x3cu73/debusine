@@ -678,3 +678,88 @@ class MigrationTests(TestCase):
                         newold.configured_task_data, old_configured
                     )
                 self.assertEqual(newold.dynamic_task_data, expected_dynamic)
+
+    def test_work_request_set_workflow_root(self) -> None:
+        migrate_from = [("db", "0022_workrequest_workflow_root")]
+        migrate_to = [("db", "0023_workrequest_workflow_root_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        common_kwargs = {
+            "created_by_id": self.get_test_user_for_apps(old_apps).id,
+            "task_name": "noop",
+            "workspace": workspace,
+            "task_data": {},
+        }
+
+        pre: dict[str, WorkRequest] = {}
+        expected_root_pks: dict[str, int | None] = {}
+
+        for path, is_workflow, expected_root_path in (
+            ("1", True, "1"),
+            ("1-1", True, "1"),
+            ("1-1-1", False, "1"),
+            ("1-1-2", True, "1"),
+            ("1-1-2-1", False, "1"),
+            ("1-1-3", False, "1"),
+            ("1-2", True, "1"),
+            ("1-2-1", True, "1"),
+            ("1-2-1-1", False, "1"),
+            ("2", True, "2"),
+            ("2-1", True, "2"),
+            ("2-1-1", True, "2"),
+            ("2-1-1-1", False, "2"),
+            ("2-2", True, "2"),
+            ("3", True, "3"),
+            ("3-1", False, "3"),
+            ("4", True, "4"),
+            ("5", False, None),
+        ):
+            parent = pre.get("-".join(path.split("-")[:-1]))
+            if parent is not None:
+                self.assertEqual(parent.task_type, TaskTypes.WORKFLOW)
+            pre[path] = OldWorkRequest.objects.create(
+                task_type=(
+                    TaskTypes.WORKFLOW if is_workflow else TaskTypes.WORKER
+                ),
+                parent=pre.get("-".join(path.split("-")[:-1])),
+                **common_kwargs,
+            )
+            expected_root_pks[path] = (
+                None
+                if expected_root_path is None
+                else pre[expected_root_path].pk
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        for path, expected_root_pk in expected_root_pks.items():
+            with self.subTest(path=path, state="after"):
+                self.assertEqual(
+                    NewWorkRequest.objects.get(
+                        pk=pre[path].pk
+                    ).workflow_root_id,
+                    expected_root_pk,
+                )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        for path in pre:
+            with self.subTest(path=path, state="before"):
+                self.assertIsNone(
+                    OldWorkRequest.objects.get(pk=pre[path].pk).workflow_root_id
+                )

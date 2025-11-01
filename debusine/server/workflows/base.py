@@ -266,7 +266,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 f"internal@collections/name:{name}",
                 work_request.workspace,
                 user=work_request.created_by or AnonymousUser(),
-                workflow_root=work_request.get_workflow_root(),
+                workflow_root=work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
         except KeyError:
@@ -321,7 +321,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
             "user": work_request.created_by or AnonymousUser(),
-            "workflow_root": work_request.get_workflow_root(),
+            "workflow_root": work_request.workflow_root,
             "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
         }
 
@@ -554,7 +554,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             f"_@{category}",
             workspace=workspace or self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 

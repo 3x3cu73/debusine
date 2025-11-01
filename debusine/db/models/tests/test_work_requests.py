@@ -378,6 +378,7 @@ class WorkRequestManagerTests(TestCase):
         wr = self.playground.create_workflow(template)
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
+        self.assertEqual(wr.workflow_root, wr)
         self.assertEqual(wr.workflow_template, template)
         self.assertEqual(
             wr.workflow_data_json, {"workflow_template_name": "test"}
@@ -435,6 +436,7 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertEqual(sub.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(sub.parent, root)
+        self.assertEqual(sub.workflow_root, root)
         self.assertEqual(sub.workflow_template, sub_template)
         self.assertEqual(
             sub.workflow_data_json, {"workflow_template_name": "subtest"}
@@ -513,6 +515,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, parent.workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
@@ -544,6 +547,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
@@ -572,6 +576,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, parent.workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
@@ -606,6 +611,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
@@ -1036,31 +1042,6 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.terminated(),
             [wr_completed, wr_aborted],
             ordered=False,
-        )
-
-    def test_with_workflow_root_id(self) -> None:
-        standalone = self.playground.create_worker_task()
-        expected_pairs: list[tuple[int, int | None]] = [(standalone.id, None)]
-
-        roots = [self.playground.create_workflow() for _ in range(2)]
-        expected_pairs += [(root.id, root.id) for root in roots]
-
-        for root in roots:
-            for _c in range(2):
-                child = root.create_child_workflow("noop")
-                expected_pairs.append((child.id, root.id))
-
-                for _g in range(2):
-                    grandchild = child.create_child_worker("noop")
-                    expected_pairs.append((grandchild.id, root.id))
-
-        self.assertQuerySetEqual(
-            # mypy doesn't understand that `with_workflow_root_id()` returns
-            # a query set annotated with `workflow_root_id`.
-            WorkRequest.objects.with_workflow_root_id().values_list(
-                "id", "workflow_root_id"
-            ),  # type: ignore[misc]
-            expected_pairs,
         )
 
 
@@ -1711,6 +1692,7 @@ class WorkRequestTests(TestCase):
         self.assertIsNone(wr_new.output_data_json)
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
         self.assertEqual(wr_new.parent, self.workflow)
+        self.assertEqual(wr_new.workflow_root, self.workflow)
         self.assertEqual(wr_new.workflow_template, wr_failed.workflow_template)
         self.assertEqual(
             wr_new.workflow_data_json,
@@ -2372,17 +2354,17 @@ class WorkRequestTests(TestCase):
         """A standalone work request has no workflow root."""
         wr = self.playground.create_worker_task()
 
-        self.assertIsNone(wr.get_workflow_root())
+        self.assertIsNone(wr.workflow_root)
 
     def test_get_workflow_root_root(self) -> None:
         """A top-level work request in a workflow is its own root."""
-        self.assertEqual(self.workflow.get_workflow_root(), self.workflow)
+        self.assertEqual(self.workflow.workflow_root, self.workflow)
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
         wr = self.playground.create_worker_task(parent=self.workflow)
 
-        self.assertEqual(wr.get_workflow_root(), self.workflow)
+        self.assertEqual(wr.workflow_root, self.workflow)
 
     def test_get_workflow_root_grandchild(self) -> None:
         """A grandchild work request in a workflow has a root."""
@@ -2398,7 +2380,7 @@ class WorkRequestTests(TestCase):
         )
         wr = self.playground.create_worker_task(parent=child)
 
-        self.assertEqual(wr.get_workflow_root(), root)
+        self.assertEqual(wr.workflow_root, root)
 
     def test_is_workflow_root(self) -> None:
         """Tests for is_workflow_root()."""
@@ -2408,9 +2390,7 @@ class WorkRequestTests(TestCase):
         root_workflow = self.playground.create_workflow()
         self.assertTrue(root_workflow.is_workflow_root)
 
-        sub_workflow = self.playground.create_workflow()
-        sub_workflow.parent = root_workflow
-        sub_workflow.save()
+        sub_workflow = self.playground.create_workflow(parent=root_workflow)
 
         # A workflow in a workflow is not a root workflow
         self.assertFalse(sub_workflow.is_workflow_root)
@@ -4087,10 +4067,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child_worker("noop")
-        self.work_request.parent = workflow
-        self.work_request.save()
-        rdep.add_dependency(self.work_request)
-        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        dep = workflow.create_child_worker("noop")
+        rdep.add_dependency(dep)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
 
@@ -4099,11 +4080,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         template = self.playground.create_workflow_template("test", "noop")
         workflow = self.playground.create_workflow(template, task_data={})
         rdep = workflow.create_child_worker("noop")
-        self.work_request.parent = workflow
-        self.work_request.save()
-        rdep.add_dependency(self.work_request)
+        dep = workflow.create_child_worker("noop")
+        rdep.add_dependency(dep)
         workflow.mark_running()
-        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
@@ -5610,11 +5592,12 @@ class DeleteUnusedTests(TestCase):
     def test_multiple(self) -> None:
         """Multiple work requests to delete."""
         wr1 = self.playground.create_worker_task()
-        wr2 = self.playground.create_worker_task()
+        wr2 = self.playground.create_workflow()
+        c2 = wr2.internal_collection
         wr3 = self.playground.create_worker_task(parent=wr2)
         to_delete = DeleteUnused(WorkRequest.objects.all())
         self.assertEqual(to_delete.work_requests, {wr1, wr2, wr3})
-        self.assertEqual(to_delete.collections, set())
+        self.assertEqual(to_delete.collections, {c2})
         to_delete.perform_deletions()
         self.assertQuerySetEqual(WorkRequest.objects.all(), [])
 
@@ -5688,7 +5671,7 @@ class DeleteUnusedTests(TestCase):
 
     def test_valid_parent(self) -> None:
         """Keep work requests with non-unused parent."""
-        wr1 = self.playground.create_worker_task()
+        wr1 = self.playground.create_workflow()
         wr2 = self.playground.create_worker_task(parent=wr1)
         wr3 = self.playground.create_worker_task()
         to_delete = DeleteUnused(
@@ -5703,7 +5686,7 @@ class DeleteUnusedTests(TestCase):
 
     def test_valid_child(self) -> None:
         """Keep work requests with non-unused child."""
-        wr1 = self.playground.create_worker_task()
+        wr1 = self.playground.create_workflow()
         wr2 = self.playground.create_worker_task(parent=wr1)
         to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
         self.assertEqual(to_delete.work_requests, set())
@@ -5716,7 +5699,7 @@ class DeleteUnusedTests(TestCase):
     def test_unused_child_with_build_log(self) -> None:
         """Keep unused work requests unused child which has a build log."""
         user = self.playground.get_default_user()
-        wr1 = self.playground.create_worker_task()
+        wr1 = self.playground.create_workflow()
         wr2 = self.playground.create_worker_task(parent=wr1)
         build_log = self.playground.create_build_log_artifact()
         build_logs = wr2.workspace.get_singleton_collection(
