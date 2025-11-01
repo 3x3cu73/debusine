@@ -53,6 +53,7 @@ repos:
         additional_dependencies:
           - flake8-absolute-import
           - flake8-builtins
+          - flake8-datetime-import==0.1.0
           - flake8-docstrings
           - flake8-logging-format
           - flake8-rst-docstrings
