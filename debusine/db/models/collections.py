@@ -199,6 +199,7 @@ class Collection(models.Model):
     data = models.JSONField(default=dict, blank=True)
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["name", "category", "workspace"],
@@ -625,6 +626,7 @@ class CollectionItem(models.Model):
         )
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             JsonDataUniqueConstraint(
                 fields=[

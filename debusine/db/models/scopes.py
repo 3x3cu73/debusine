@@ -178,6 +178,9 @@ class Scope(models.Model):
         FileStore, related_name="scopes", through="db.FileStoreInScope"
     )
 
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+
     def __str__(self) -> str:
         """Return basic information of Scope."""
         return self.name

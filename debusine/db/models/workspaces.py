@@ -479,6 +479,7 @@ class Workspace(models.Model):
     )
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["scope", "name"],

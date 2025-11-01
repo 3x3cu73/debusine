@@ -350,6 +350,7 @@ class WorkflowTemplate(models.Model):
     objects = WorkflowTemplateManager.from_queryset(WorkflowTemplateQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["name", "workspace"],
@@ -1329,6 +1330,7 @@ class WorkRequest(models.Model):
     )
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             # All work requests with parents have a workflow root.
             CheckConstraint(

@@ -75,6 +75,9 @@ class WorkerPool(models.Model):
 
     objects = WorkerPoolManager()
 
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+
     def __str__(self) -> str:
         """Return the id and name of the WorkerPool."""
         return f"Id: {self.id} Name: {self.name}"

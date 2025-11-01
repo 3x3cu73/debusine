@@ -242,6 +242,7 @@ class Artifact(models.Model):
     objects = ArtifactManager.from_queryset(ArtifactQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         indexes = [
             # Used by debusine.server.open_metrics.DebusineCollector.  This
             # is imperfect (on debusine.debian.net at the time of writing it
@@ -603,6 +604,7 @@ class ArtifactRelation(models.Model):
         return f"{self.artifact.id} {self.type} {self.target.id}"
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["artifact", "target", "type"],
