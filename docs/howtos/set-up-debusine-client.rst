@@ -46,7 +46,8 @@ you can create it manually as follows:
   #. Rename ``[server:localhost]`` to ``[server:server_name]`` and set
      ``default-server = server_name``. The Debusine client supports multiple
      servers, one of which is a default server. It is possible to specify to which server
-     the Debusine client connects using the argument ``--server NAME``.
+     the Debusine client connects using the argument ``--server NAME`` or the
+     ``DEBUSINE_SERVER_NAME`` environment variable.
 
   #. Set the ``api-url``, ``scope`` and ``token``.
 

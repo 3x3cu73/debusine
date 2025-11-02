@@ -1,0 +1,5 @@
+Allow using ``DEBUSINE_SERVER_NAME`` instead of ``--server``.
+
+For convenience in scripts, ``debusine`` now supports the
+``DEBUSINE_SERVER_NAME`` environment variable as an alternative to specifying
+``--server``. When both are used, ``--server`` has priority.

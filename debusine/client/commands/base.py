@@ -17,6 +17,7 @@ import http
 import inspect
 import logging
 import math
+import os
 import sys
 from collections import defaultdict
 from collections.abc import Generator, Iterable
@@ -327,8 +328,12 @@ class DebusineCommand(Command, abc.ABC):
     def __init__(self, args: argparse.Namespace) -> None:
         """Make the parsed arguments available as ``self.args``."""
         super().__init__(args)
+        server_name: str | None = os.environ.get("DEBUSINE_SERVER_NAME")
+        if self.args.server is not None:
+            server_name = self.args.server
+
         configuration = ConfigHandler(
-            server_name=self.args.server, config_file_path=self.args.config_file
+            server_name=server_name, config_file_path=self.args.config_file
         )
 
         try:
