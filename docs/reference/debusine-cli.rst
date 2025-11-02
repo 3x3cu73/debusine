@@ -67,6 +67,10 @@ one to use.  You can do this using ``--server FQDN/SCOPE`` (for example,
 ``--server debusine.debian.net/debian``), or using ``--server NAME`` (where
 the available names are shown by ``debusine setup``).
 
+For convenience in scripts, you can use the ``DEBUSINE_SERVER_NAME``
+environment variable instead of specifying ``--server``. When both are used,
+``--server`` has priority.
+
 Each sub-command is self-documented, use ``debusine sub-command
 --help``:
 

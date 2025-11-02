@@ -187,6 +187,18 @@ class DebusineCommandTests(BaseCliTests):
             self.servers["kali"], server="kali"
         )
 
+    def test_use_explicit_server_via_env(self) -> None:
+        """Ensure debusine object uses the Kali server when requested."""
+        with mock.patch.dict("os.environ", {"DEBUSINE_SERVER_NAME": "kali"}):
+            self.assert_client_object_use_specific_server(self.servers["kali"])
+
+    def test_use_explicit_server_via_env_and_arg(self) -> None:
+        """Ensure debusine object uses the Kali server when requested."""
+        with mock.patch.dict("os.environ", {"DEBUSINE_SERVER_NAME": "debian"}):
+            self.assert_client_object_use_specific_server(
+                self.servers["kali"], server="kali"
+            )
+
     def test_use_scope(self) -> None:
         """Ensure debusine object uses the default or specific scope."""
         cmd = self.build_debusine_command(server="kali")
