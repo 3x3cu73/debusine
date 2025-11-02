@@ -10,7 +10,7 @@
 """Tests for consumers."""
 
 import asyncio
-from datetime import timedelta
+import datetime as dt
 from typing import Any, cast
 from unittest import mock
 from unittest.mock import PropertyMock
@@ -662,7 +662,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             self.playground.create_worker_task
         )(assign_new_worker=True, mark_running=True, result=result)
 
-        work_request_notified.completed_at = now - timedelta(minutes=1)
+        work_request_notified.completed_at = now - dt.timedelta(minutes=1)
         await work_request_notified.asave()
 
         work_request_to_notify = await database_sync_to_async(

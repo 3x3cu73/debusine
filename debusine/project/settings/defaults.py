@@ -87,10 +87,10 @@ py:data:`STATIC_ROOT`
 More settings:
 
 """
+import datetime as dt
 import os
 import os.path
 import socket
-from datetime import timedelta
 from os.path import dirname
 from typing import Any, TYPE_CHECKING
 
@@ -415,11 +415,11 @@ CELERY_BEAT_SCHEDULE = {
     # changed.
     "fallback-scheduler": {
         "task": "debusine.server.scheduler.schedule_task",
-        "schedule": timedelta(minutes=5),
+        "schedule": dt.timedelta(minutes=5),
     },
     "provisioner": {
         "task": "debusine.server.provisioning.provision",
-        "schedule": timedelta(minutes=1),
+        "schedule": dt.timedelta(minutes=1),
     },
 }
 CELERY_BROKER_URL = "redis://localhost:6379"

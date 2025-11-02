@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the scope views."""
-from datetime import timedelta
+import datetime as dt
 from typing import ClassVar
 
 import lxml
@@ -134,7 +134,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
 
     def test_list_workspace_expiration(self) -> None:
         """Render public workspace's non-NULL default expiration delay."""
-        self.scenario.workspace.default_expiration_delay = timedelta(400)
+        self.scenario.workspace.default_expiration_delay = dt.timedelta(400)
         self.scenario.workspace.save()
         response = self.client.get(reverse("scopes:detail"))
         tree = self.assertResponseHTML(response)

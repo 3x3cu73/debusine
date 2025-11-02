@@ -9,7 +9,7 @@
 
 """Test custom path converters for package archives."""
 
-from datetime import datetime, timezone
+import datetime as dt
 
 from django.http import HttpResponse
 from django.test import override_settings
@@ -41,7 +41,7 @@ class SnapshotConverterTests(TestCase):
             {
                 "scope": "test-scope",
                 "workspace": "test-workspace",
-                "snapshot": datetime(2025, 5, 1, tzinfo=timezone.utc),
+                "snapshot": dt.datetime(2025, 5, 1, tzinfo=dt.timezone.utc),
             },
         )
         self.assertEqual(reverse("archive", kwargs=match.kwargs), url)

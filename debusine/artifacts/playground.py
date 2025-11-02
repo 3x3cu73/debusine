@@ -9,6 +9,7 @@
 
 """Infrastructure to create mock artifact data."""
 
+import datetime as dt
 import email.utils
 import hashlib
 import re
@@ -16,7 +17,6 @@ import subprocess
 import tempfile
 import textwrap
 from collections.abc import Set
-from datetime import UTC, datetime
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -342,8 +342,8 @@ class ArtifactPlayground:
                     )
                 )
             case deb822.Changes:
-                timestamp = datetime(
-                    2024, 12, 1, 0, 0, 0, tzinfo=UTC
+                timestamp = dt.datetime(
+                    2024, 12, 1, 0, 0, 0, tzinfo=dt.UTC
                 ).timestamp()
                 changes_contents += textwrap.dedent(
                     f"""\

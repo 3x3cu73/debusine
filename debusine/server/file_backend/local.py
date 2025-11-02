@@ -9,13 +9,13 @@
 
 """Implementation of local file backend."""
 
+import datetime as dt
 import filecmp
 import logging
 import os
 import shutil
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from typing import Self
 
@@ -174,7 +174,7 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         return LocalFileBackendEntry._create_from_file(self, fileobj)
 
     def list_entries(
-        self, mtime_filter: Callable[[datetime], bool] | None = None
+        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
     ) -> Generator[LocalFileBackendEntry, None, None]:
         """
         Yield entries in this backend.
@@ -189,13 +189,13 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
             for filename in sorted(filenames):
                 relpath = reldirpath / filename
                 if mtime_filter is not None and not mtime_filter(
-                    datetime.fromtimestamp(
+                    dt.datetime.fromtimestamp(
                         (self._base_directory / relpath).stat().st_mtime,
                         # In general POSIX timestamps are inherently
                         # timezone-naive, but we can reasonably assume that
                         # a debusine store is on a sufficiently Unix-like
                         # file system to be UTC.
-                        tz=timezone.utc,
+                        tz=dt.timezone.utc,
                     )
                 ):
                     continue

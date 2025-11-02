@@ -10,6 +10,7 @@
 """Debusine extensions to Python's standard unittest.TestCase."""
 
 import contextlib
+import datetime as dt
 import hashlib
 import inspect
 import io
@@ -22,7 +23,6 @@ import unittest
 from collections import defaultdict
 from collections.abc import Generator, Mapping
 from configparser import ConfigParser
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, ClassVar, TYPE_CHECKING, cast
 from unittest import mock
@@ -684,7 +684,7 @@ class TestCase(unittest.TestCase):
     def assertDatetimeContentEqual(
         self,
         node: lxml.objectify.ObjectifiedElement,
-        dt: datetime,
+        d: dt.datetime,
         anywhere: bool = False,
     ) -> None:
         """
@@ -702,10 +702,10 @@ class TestCase(unittest.TestCase):
                 f"text content {text!r} does not contain"
                 " a YYYY-MM-DD HH:MM datetime"
             )
-        actual = datetime.strptime(m.group(), "%Y-%m-%d %H:%M").replace(
-            tzinfo=timezone.utc
+        actual = dt.datetime.strptime(m.group(), "%Y-%m-%d %H:%M").replace(
+            tzinfo=dt.timezone.utc
         )
-        expected = dt.replace(second=0, microsecond=0)
+        expected = d.replace(second=0, microsecond=0)
         self.assertEqual(actual, expected)
 
     def assertYAMLContentEqual(

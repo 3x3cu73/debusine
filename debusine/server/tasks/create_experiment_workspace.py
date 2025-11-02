@@ -13,7 +13,7 @@ Task to create a workspace for experiments.
 See docs/reference/devel-blueprints/experiment-workspaces.rst
 """
 
-from datetime import timedelta
+import datetime as dt
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
@@ -93,7 +93,7 @@ class CreateExperimentWorkspace(
                 expiration_delay=(
                     None
                     if self.data.expiration_delay is None
-                    else timedelta(days=self.data.expiration_delay)
+                    else dt.timedelta(days=self.data.expiration_delay)
                 ),
                 public=self.data.public,
             )

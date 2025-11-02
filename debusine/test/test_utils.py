@@ -11,10 +11,10 @@
 
 import contextlib
 import copy
+import datetime as dt
 import sys
 import traceback
 from collections.abc import Callable, Generator, Iterator
-from datetime import datetime, timedelta, timezone
 from itertools import count
 from typing import Any
 from urllib.parse import quote, urljoin
@@ -56,17 +56,17 @@ def data_generator(size: int) -> Iterator[bytes]:
         yield bytes(chunk)
 
 
-def yesterday() -> datetime:
+def yesterday() -> dt.datetime:
     """Return datetime of yesterday."""
-    return datetime.now(timezone.utc) - timedelta(days=1)
+    return dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
 
 
-def tomorrow() -> datetime:
+def tomorrow() -> dt.datetime:
     """Return datetime of tomorrow."""
-    return datetime.now(timezone.utc) + timedelta(days=1)
+    return dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
 
 
-def date_time_to_isoformat_rest_framework(value: datetime) -> str:
+def date_time_to_isoformat_rest_framework(value: dt.datetime) -> str:
     """
     Django REST serialize datetime in a specific way.
 
@@ -106,7 +106,7 @@ def create_artifact_response(
         "category": "Testing",
         "data": {},
         "files_to_upload": [],
-        "created_at": datetime.now(timezone.utc),
+        "created_at": dt.datetime.now(dt.timezone.utc),
         "workspace": "Testing",
         "download_tar_gz_url": "https://example.com/some-path",
         "files": FilesResponseType(kwargs.pop("files", {})),
@@ -151,7 +151,7 @@ def create_work_request_response(
     """Return a WorkRequestResponse. Use defaults for certain fields."""
     defaults: dict[str, Any] = {
         "id": 11,
-        "created_at": datetime.now(timezone.utc),
+        "created_at": dt.datetime.now(dt.timezone.utc),
         "status": "pending",
         "result": "",
         "task_type": "Worker",

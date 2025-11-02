@@ -9,8 +9,8 @@
 
 """Tests for the workspace views."""
 
+import datetime as dt
 import json
-from datetime import timedelta
 from typing import Any, ClassVar, NamedTuple
 from unittest import mock
 
@@ -102,7 +102,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
 
     def test_expiration(self) -> None:
         """Expiration is shown on expiring workspaces."""
-        self.workspace_public.expiration_delay = timedelta(days=7)
+        self.workspace_public.expiration_delay = dt.timedelta(days=7)
         self.workspace_public.save()
 
         self.client.force_login(self.scenario.user)
@@ -117,7 +117,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(tr.th, "Expires")
         self.assertTextContentEqual(
             tr.td,
-            (self.workspace_public.created_at + timedelta(days=7)).strftime(
+            (self.workspace_public.created_at + dt.timedelta(days=7)).strftime(
                 "%Y-%m-%d"
             ),
         )
@@ -374,8 +374,8 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
         ws.refresh_from_db()
 
         self.assertFalse(ws.public)
-        self.assertEqual(ws.expiration_delay, timedelta(days=7))
-        self.assertEqual(ws.default_expiration_delay, timedelta(days=14))
+        self.assertEqual(ws.expiration_delay, dt.timedelta(days=7))
+        self.assertEqual(ws.default_expiration_delay, dt.timedelta(days=14))
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_initial_form(self) -> None:
@@ -396,7 +396,9 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
         form = response.context_data["form"]
         self.assertTrue(form["public"].initial)
         self.assertIsNone(form["expiration_delay"].initial)
-        self.assertEqual(form["default_expiration_delay"].initial, timedelta(0))
+        self.assertEqual(
+            form["default_expiration_delay"].initial, dt.timedelta(0)
+        )
 
 
 class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):

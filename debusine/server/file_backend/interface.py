@@ -10,10 +10,10 @@
 """Define interface of the file backend."""
 
 import contextlib
+import datetime as dt
 import logging
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Generator, Hashable
-from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Generic, Protocol, TypeVar
@@ -265,7 +265,7 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
     # this to look somewhat different for remote backends.
     @abstractmethod
     def list_entries(
-        self, mtime_filter: Callable[[datetime], bool] | None = None
+        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
     ) -> Generator[FileBackendEntryInterface[Any, Any], None, None]:
         """
         Yield entries in this backend.

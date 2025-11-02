@@ -10,11 +10,11 @@
 """Tests for the debusine Cli WorkRequest commands."""
 
 import contextlib
+import datetime as dt
 import json
 import re
 import stat
 from collections.abc import Generator
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -429,7 +429,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
     def test_show_work_request_success(self) -> None:
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
         patcher = mock.patch.object(Debusine, 'work_request_get', autospec=True)
-        created_at = datetime.now()
+        created_at = dt.datetime.now()
         mocked_task_status = patcher.start()
         work_request_id = 10
         artifact_ids = [1, 2]

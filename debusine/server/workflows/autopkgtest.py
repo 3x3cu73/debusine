@@ -9,8 +9,7 @@
 
 """Autopkgtest workflow."""
 
-from datetime import datetime, timedelta
-from datetime import timezone as tz
+import datetime as dt
 from functools import cached_property
 from typing import Any, TypeAlias
 
@@ -116,10 +115,10 @@ class AutopkgtestWorkflow(
             and latest_result.data["version"] == source_data.version
             and (
                 self.qa_suite_changed is None
-                or datetime.fromtimestamp(
-                    latest_result.data["timestamp"], tz=tz.utc
+                or dt.datetime.fromtimestamp(
+                    latest_result.data["timestamp"], tz=dt.timezone.utc
                 )
-                >= self.qa_suite_changed - timedelta(days=30)
+                >= self.qa_suite_changed - dt.timedelta(days=30)
             )
         )
 

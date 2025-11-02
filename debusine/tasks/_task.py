@@ -21,6 +21,7 @@ name of the class must be unique among all child classes.
 A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
+import datetime as dt
 import inspect
 import logging
 import os
@@ -33,7 +34,6 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import (
     Any,
@@ -54,7 +54,6 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
     from debusine.db.models import WorkRequest
-
 
 from debian.debian_support import Version
 
@@ -859,7 +858,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     "Work request %s: %s", self.work_request_id, message
                 )
                 print(
-                    f"{datetime.now(timezone.utc).isoformat()} {message}",
+                    f"{dt.datetime.now(dt.timezone.utc).isoformat()} {message}",
                     file=stages_log,
                 )
 

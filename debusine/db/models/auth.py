@@ -10,11 +10,11 @@
 """Data models for db users and authentication."""
 
 import abc
+import datetime as dt
 import enum
 import hashlib
 import re
 import secrets
-from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import (
     Annotated,
@@ -84,7 +84,7 @@ class TokenManager(models.Manager["Token"]):
         # should be enough for most providers to be able to launch an
         # instance.
         return self.create(
-            expire_at=timezone.now() + timedelta(minutes=15), enabled=True
+            expire_at=timezone.now() + dt.timedelta(minutes=15), enabled=True
         )
 
     def get_tokens(
@@ -127,7 +127,7 @@ class TokenManager(models.Manager["Token"]):
         except Token.DoesNotExist:
             return None
 
-    def expired(self, at: datetime) -> QuerySet["Token"]:
+    def expired(self, at: dt.datetime) -> QuerySet["Token"]:
         """
         Return queryset with tokens that have expired.
 

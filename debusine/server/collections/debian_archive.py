@@ -9,8 +9,8 @@
 
 """The collection manager for debian:archive collections."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from typing import Any
 
 from debian.debian_support import Version
@@ -49,7 +49,7 @@ class DebianArchiveManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
@@ -100,7 +100,7 @@ class DebianArchiveManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the collection into the managed collection."""

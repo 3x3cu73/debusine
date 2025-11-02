@@ -9,10 +9,9 @@
 
 """Tests for the worker views."""
 
+import datetime as dt
 import logging
 import secrets
-from datetime import datetime
-from datetime import timezone as tz
 from typing import Any, ClassVar
 
 from django.db.models import Max
@@ -206,7 +205,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         )
 
     def create_work_request(
-        self, status: WorkRequest.Statuses, created_at: datetime
+        self, status: WorkRequest.Statuses, created_at: dt.datetime
     ) -> WorkRequest:
         """Return a new work_request as specified by the parameters."""
         environment_item = self.playground.create_debian_environment()
@@ -243,13 +242,13 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Create WorkRequest pending
         work_request_pending = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
         )
 
         # Create WorkRequest running
         work_request_running = self.create_work_request(
             WorkRequest.Statuses.RUNNING,
-            datetime(2022, 1, 5, 11, 14, 22, 242178, tz.utc),
+            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.timezone.utc),
         )
 
         # Request
@@ -276,11 +275,11 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """If a running work request cannot be retried, it is logged."""
         work_request_pending = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
         )
         work_request_running = self.create_work_request(
             WorkRequest.Statuses.RUNNING,
-            datetime(2022, 1, 5, 11, 14, 22, 242178, tz.utc),
+            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.timezone.utc),
         )
         work_request_running.task_data = {"invalid": True}
         work_request_running.configured_task_data = {"invalid": True}
@@ -311,7 +310,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """Get a WorkRequest change the status to running."""
         work_request = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
         )
 
         # Request
@@ -332,7 +331,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """Get a WorkRequest shows configured task data."""
         work_request = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
         )
         work_request.task_data = {"test": 1}
         work_request.configured_task_data = {"test": 2}
@@ -354,12 +353,12 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
         )
 
         work_request_pending_02 = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 22, 204242, tz.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 22, 204242, dt.timezone.utc),
         )
         # Request
         response = self.client.get(
@@ -376,8 +375,8 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
 
         # Change created_at to force a change in the order that debusine
         # sends the WorkRequests to the client
-        work_request_pending_01.created_at = datetime(
-            2022, 1, 5, 10, 13, 24, 204242, tz.utc
+        work_request_pending_01.created_at = dt.datetime(
+            2022, 1, 5, 10, 13, 24, 204242, dt.timezone.utc
         )
 
         work_request_pending_01.save()

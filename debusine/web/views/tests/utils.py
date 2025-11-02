@@ -9,9 +9,9 @@
 
 """Utility code for testing views."""
 
+import datetime as dt
 import re
 from collections.abc import Callable
-from datetime import datetime
 from typing import Any, TypeVar
 from unittest import mock
 
@@ -395,6 +395,6 @@ def html_check_icon(value: bool) -> str:
         return '<i style="color:red;" class="bi bi-x"></i>'
 
 
-def date_format(dt: datetime) -> str:
+def date_format(d: dt.datetime) -> str:
     """Return dt datetime formatted with the Django template format."""
-    return django_date_format(dt, "DATETIME_FORMAT")
+    return django_date_format(d, "DATETIME_FORMAT")

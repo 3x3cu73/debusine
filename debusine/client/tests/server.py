@@ -8,8 +8,8 @@
 #  contained in the LICENSE file.
 
 """Test server for the tests."""
+import datetime as dt
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Any
 
 from aiohttp import web
@@ -31,7 +31,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
     WORK_REQUEST_ID = 10
     WORK_REQUEST_RESULT = "success"
-    COMPLETED_AT = datetime.now(timezone.utc)
+    COMPLETED_AT = dt.datetime.now(dt.timezone.utc)
     ON_COMPLETED_WORK_REQUESTS = 1
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

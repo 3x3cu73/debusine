@@ -9,8 +9,8 @@
 
 """Common code for workflows that handle regression tracking."""
 
+import datetime as dt
 from abc import ABCMeta
-from datetime import datetime
 from functools import cached_property
 from typing import TypeAlias, TypeVar
 
@@ -52,7 +52,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
         ).collection
 
     @cached_property
-    def qa_suite_changed(self) -> datetime | None:
+    def qa_suite_changed(self) -> dt.datetime | None:
         """The latest time the ``qa_suite`` collection was changed."""
         # This method is only called when update_qa_results is True, in
         # which case this is checked by a model validator.
@@ -63,7 +63,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
         ).aggregate(changed=Greatest(Max("created_at"), Max("removed_at")))[
             "changed"
         ]
-        assert isinstance(changed, (datetime, type(None)))
+        assert isinstance(changed, (dt.datetime, type(None)))
         return changed
 
     @cached_property

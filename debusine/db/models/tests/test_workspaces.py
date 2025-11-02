@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
-import datetime
+import datetime as dt
 from typing import ClassVar
 from unittest import mock
 
@@ -1642,7 +1642,7 @@ class WorkspaceTests(TestCase):
 
     def test_with_expiration_time_created_at(self) -> None:
         """Test with_expiration_time with only created_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
         self.assertEqual(
@@ -1651,19 +1651,17 @@ class WorkspaceTests(TestCase):
 
     def test_with_expiration_time_work_request_completed(self) -> None:
         """Test with_expiration_time with only created_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         wr = self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS, workspace=self.a
         )
-        wr.completed_at = self.a.created_at + datetime.timedelta(days=42)
+        wr.completed_at = self.a.created_at + dt.timedelta(days=42)
         wr.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
         self.assertEqual(
             ws.expiration_time,
-            self.a.created_at
-            + self.a.expiration_delay
-            + datetime.timedelta(days=42),
+            self.a.created_at + self.a.expiration_delay + dt.timedelta(days=42),
         )
 
     def test_expire_at_no_expiry(self) -> None:
@@ -1672,7 +1670,7 @@ class WorkspaceTests(TestCase):
 
     def test_expire_at(self) -> None:
         """Test with_expiration_time, computed by expire_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         self.assertFalse(hasattr(self.a, "expiration_time"))
         expiration_time = self.a.created_at + self.a.expiration_delay
@@ -1684,7 +1682,7 @@ class WorkspaceTests(TestCase):
 
     def test_expire_at_precomputed(self) -> None:
         """Test with_expiration_time precomputed by with_expiration_time."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         expiration_time = self.a.created_at + self.a.expiration_delay
         a = Workspace.objects.with_expiration_time().get(pk=self.a.pk)

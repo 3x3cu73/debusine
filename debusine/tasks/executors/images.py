@@ -9,8 +9,8 @@
 
 """Image handling for executor backends."""
 
+import datetime as dt
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 
@@ -29,6 +29,8 @@ CACHE_SIZE = 10
 USAGE_LOG = "usage.json"
 
 log = logging.getLogger(__name__)
+# Alias datetime.now to make it easier to mock
+now = dt.datetime.now
 
 
 class ImageCache:
@@ -163,7 +165,7 @@ class ImageCache:
             ImageCacheUsageLogEntry(
                 filename=artifact.data["filename"],
                 backend=self.backend,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=now(dt.timezone.utc),
             )
         )
 
@@ -206,7 +208,7 @@ class ImageCache:
 
         Return a list of (artifact_id, [backends]) tuples.
         """
-        last_used: dict[int, datetime] = {}
+        last_used: dict[int, dt.datetime] = {}
         backends: dict[int, set[BackendType]] = {}
         unknown: list[int] = []
 

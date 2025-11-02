@@ -9,7 +9,7 @@
 
 """Unit tests for TaskHistoryManager."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 
 from django.db.models import IntegerField, Q
 from django.db.models.functions import Cast
@@ -68,7 +68,9 @@ class TaskHistoryManagerTests(TestCase):
         collection: Collection | None = None,
     ) -> CollectionItem:
         """Create and return a historical task run in a collection."""
-        created_at = datetime(2020, 1, 1) + timedelta(seconds=work_request_id)
+        created_at = dt.datetime(2020, 1, 1) + dt.timedelta(
+            seconds=work_request_id
+        )
         return CollectionItem.objects.create_from_bare_data(
             BareDataCategory.HISTORICAL_TASK_RUN,
             parent_collection=collection or self.collection,

@@ -9,7 +9,7 @@
 
 """Tests for management/utils.py."""
 
-import datetime
+import datetime as dt
 from typing import assert_never
 
 from django.conf import settings
@@ -26,19 +26,19 @@ class ManagementUtilsTests(TestCase):
     def test_column_to_data(self) -> None:
         """Test Column.to_data."""
         col = management_utils.Column("foo", "Foo")
-        for val in (None, 1, "str", datetime.datetime.today()):
+        for val in (None, 1, "str", dt.datetime.today()):
             with self.subTest(val=repr(val)):
                 self.assertIs(col.to_data(val), val)
 
     def test_column_to_rich(self) -> None:
         """Test Column.to_rich."""
         col = management_utils.Column("foo", "Foo")
-        dt = datetime.datetime.today()
+        d = dt.datetime.today()
         for val, expected in (
             (None, "-"),
             (1, "1"),
             ("str", "str"),
-            (dt, dt.isoformat()),
+            (d, d.isoformat()),
         ):
             with self.subTest(val=repr(val)):
                 self.assertEqual(col.to_rich(val), expected)

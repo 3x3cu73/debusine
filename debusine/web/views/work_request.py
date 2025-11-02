@@ -9,9 +9,9 @@
 
 """debusine WorkRequest view."""
 import abc
+import datetime as dt
 import functools
 import itertools
-from datetime import timedelta
 from typing import Any, cast
 
 from django.contrib import messages
@@ -339,7 +339,7 @@ class WorkRequestDetailView(
                     value = filesizeformat(value)
 
                 if key in ("duration", "cpu_time") and value is not None:
-                    value = duration_string(timedelta(seconds=value))
+                    value = duration_string(dt.timedelta(seconds=value))
 
                 key = key.replace("_", " ").capitalize().replace("Cpu ", "CPU ")
 

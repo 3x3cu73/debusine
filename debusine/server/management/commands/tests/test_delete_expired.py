@@ -10,10 +10,10 @@
 """Tests for the management command delete_expired."""
 
 import contextlib
+import datetime as dt
 import io
 import threading
 from collections.abc import Iterable, Iterator
-from datetime import timedelta
 from typing import Any
 from unittest import mock
 
@@ -66,10 +66,10 @@ class DeleteExpiredCommandTests(TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
         artifact_1, _ = cls.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2, _ = cls.playground.create_artifact(expiration_delay=1)
-        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_2.save()
 
         ArtifactRelation.objects.create(
@@ -121,24 +121,24 @@ class DeleteExpiredCommandTests(TestCase):
         artifact_id_3, _ = self.playground.create_artifact(
             paths=["README"], create_files=True, expiration_delay=1
         )
-        artifact_id_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_id_3.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_id_3.save()
 
         work_request_1 = self.playground.create_workflow()
-        work_request_1.expiration_delay = timedelta(days=1)
-        work_request_1.created_at = timezone.now() - timedelta(days=365)
+        work_request_1.expiration_delay = dt.timedelta(days=1)
+        work_request_1.created_at = timezone.now() - dt.timedelta(days=365)
         work_request_1.save()
         collection_1 = work_request_1.internal_collection
         assert collection_1 is not None
 
-        create_time = timezone.now() - timedelta(days=30)
+        create_time = timezone.now() - dt.timedelta(days=30)
         with mock.patch("django.utils.timezone.now", return_value=create_time):
             self.playground.create_workspace(
-                name="ws", expiration_delay=timedelta(days=7)
+                name="ws", expiration_delay=dt.timedelta(days=7)
             )
 
         self.playground.create_worker_activation_token(
-            expire_at=timezone.now() - timedelta(days=1)
+            expire_at=timezone.now() - dt.timedelta(days=1)
         )
 
         num_artifacts = Artifact.objects.count()
@@ -193,8 +193,8 @@ class DeleteExpiredCommandTests(TestCase):
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
         work_request_1 = self.playground.create_workflow()
-        work_request_1.created_at = timezone.now() - timedelta(days=365)
-        work_request_1.expiration_delay = timedelta(days=1)
+        work_request_1.created_at = timezone.now() - dt.timedelta(days=365)
+        work_request_1.expiration_delay = dt.timedelta(days=1)
         work_request_1.save()
         collection_1 = work_request_1.internal_collection
         assert collection_1 is not None
@@ -208,16 +208,16 @@ class DeleteExpiredCommandTests(TestCase):
             user=self.playground.get_default_user(),
             name="artifact2",
         )
-        create_time = timezone.now() - timedelta(days=30)
+        create_time = timezone.now() - dt.timedelta(days=30)
         with mock.patch("django.utils.timezone.now", return_value=create_time):
             self.playground.create_workspace(
-                name="ws", expiration_delay=timedelta(days=7)
+                name="ws", expiration_delay=dt.timedelta(days=7)
             )
         self.assertEqual(WorkRequest.objects.count(), 1)
         num_collections = Collection.objects.count()
         group = self.playground.create_group(name="test", ephemeral=True)
         token = self.playground.create_worker_activation_token(
-            expire_at=timezone.now() - timedelta(days=1)
+            expire_at=timezone.now() - dt.timedelta(days=1)
         )
 
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
@@ -285,7 +285,7 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_mark_to_keep_only_artifact_is_expired(self) -> None:
         """One artifact, expired yesterday. No artifacts are kept."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
 
         collection_parent_1 = Collection.objects.create(
@@ -308,7 +308,7 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_mark_to_keep_only_artifact_is_retained(self) -> None:
         """One artifact, expired yesterday. retains_artifacts is set."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
 
         collection_parent_1 = Collection.objects.create(
@@ -352,7 +352,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             artifacts[status], _ = self.playground.create_artifact(
                 expiration_delay=1
             )
-            artifacts[status].created_at = timezone.now() - timedelta(days=2)
+            artifacts[status].created_at = timezone.now() - dt.timedelta(days=2)
             artifacts[status].save()
             collections[status].manager.add_artifact(
                 artifacts[status],
@@ -375,7 +375,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_expired, _ = self.playground.create_artifact(
             expiration_delay=1
         )
-        artifact_expired.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_expired.save()
         artifact_not_expired, _ = self.playground.create_artifact(
             expiration_delay=1
@@ -396,12 +396,12 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_expired_1, _ = self.playground.create_artifact(
             expiration_delay=1
         )
-        artifact_expired_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_expired_1.save()
         artifact_expired_2, _ = self.playground.create_artifact(
             expiration_delay=1
         )
-        artifact_expired_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_expired_2.save()
 
         self.playground.create_artifact_relation(
@@ -413,13 +413,13 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_mark_to_keep_no_artifact_all_expired_three(self) -> None:
         """All artifacts are expired."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_2.save()
         artifact_3, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_3.save()
 
         self.playground.create_artifact_relation(artifact_2, artifact_1)
@@ -430,11 +430,11 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self) -> None:
         """Three artifacts, keep two (non-expired and target of non-expired)."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2, _ = self.playground.create_artifact(expiration_delay=0)
         artifact_3, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_3.save()
 
         self.playground.create_artifact_relation(artifact_2, artifact_1)
@@ -449,10 +449,10 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_mark_to_keep_isolated(self) -> None:
         """Two expired and one non-expired isolated."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_2.save()
         artifact_3, _ = self.playground.create_artifact(expiration_delay=0)
 
@@ -480,17 +480,17 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_sweep_delete_artifacts(self) -> None:
         """Sweep() delete the artifacts and print progress."""
         artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_2.save()
 
         self.playground.create_artifact_relation(artifact_2, artifact_1)
         self.playground.create_artifact_relation(artifact_1, artifact_2)
 
         artifact_3, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_3.save()
         artifact_4, _ = self.playground.create_artifact(expiration_delay=0)
 
@@ -520,7 +520,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             },
             expiration_delay=1,
         )
-        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.created_at = timezone.now() - dt.timedelta(days=2)
         artifact.save()
 
         collection = Collection.objects.create(
@@ -664,7 +664,7 @@ class DeleteExpiredArtifactsTests(TestCase):
     def test_delete_artifact_dry_run(self) -> None:
         """_delete_artifact() does nothing: running in dry-run."""
         artifact, _ = self.playground.create_artifact(expiration_delay=1)
-        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.created_at = timezone.now() - dt.timedelta(days=2)
         artifact.save()
 
         # By default DeleteExpiredArtifacts runs in dry-run
@@ -734,10 +734,10 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         self.artifact_1, _ = self.playground.create_artifact(
             expiration_delay=1, paths=["README"], create_files=True
         )
-        self.artifact_1.created_at = timezone.now() - timedelta(days=2)
+        self.artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         self.artifact_1.save()
         self.artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        self.artifact_2.created_at = timezone.now() - timedelta(days=2)
+        self.artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         self.artifact_2.save()
 
         self.artifact_relation = self.playground.create_artifact_relation(
@@ -878,7 +878,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         artifact, _ = self.playground.create_artifact(
             paths=["README"], create_files=True, expiration_delay=1
         )
-        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.created_at = timezone.now() - dt.timedelta(days=2)
         artifact.save()
 
         message_artifacts_deleted = _format_deleted_artifacts(
@@ -1042,8 +1042,8 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         """Multiple expired work requests."""
         wr1 = self.playground.create_worker_task(expired=True)
         wr2 = self.playground.create_workflow()
-        wr2.created_at = timezone.now() - timedelta(days=365)
-        wr2.expiration_delay = timedelta(days=1)
+        wr2.created_at = timezone.now() - dt.timedelta(days=365)
+        wr2.expiration_delay = dt.timedelta(days=1)
         wr2.save()
         c2 = wr2.internal_collection
         wr3 = self.playground.create_worker_task(parent=wr2, expired=True)
@@ -1211,10 +1211,10 @@ class DeleteExpiredWorkspacesTests(TestCase):
 
     def test_one_expired(self) -> None:
         """One expired workspace."""
-        create_time = timezone.now() - timedelta(days=30)
+        create_time = timezone.now() - dt.timedelta(days=30)
         with mock.patch("django.utils.timezone.now", return_value=create_time):
             ws = self.playground.create_workspace(
-                name="ws", expiration_delay=timedelta(days=7)
+                name="ws", expiration_delay=dt.timedelta(days=7)
             )
 
         with (
@@ -1232,16 +1232,16 @@ class DeleteExpiredWorkspacesTests(TestCase):
 
     def test_multiple_expired(self) -> None:
         """Multiple expired workspaces."""
-        create_time = timezone.now() - timedelta(days=30)
+        create_time = timezone.now() - dt.timedelta(days=30)
         with mock.patch("django.utils.timezone.now", return_value=create_time):
             ws1 = self.playground.create_workspace(
-                name="ws1", expiration_delay=timedelta(days=7)
+                name="ws1", expiration_delay=dt.timedelta(days=7)
             )
             ws2 = self.playground.create_workspace(
-                name="ws2", expiration_delay=timedelta(days=7)
+                name="ws2", expiration_delay=dt.timedelta(days=7)
             )
             ws3 = self.playground.create_workspace(
-                name="ws3", expiration_delay=timedelta(days=7)
+                name="ws3", expiration_delay=dt.timedelta(days=7)
             )
         with (
             self.mock_perform_deletions() as perform_deletions,
@@ -1317,7 +1317,7 @@ class DeleteExpiredTokensTest(TestCase):
     def test_one_expired(self) -> None:
         """One unused token."""
         token = self.playground.create_worker_activation_token(
-            expire_at=timezone.now() - timedelta(seconds=1)
+            expire_at=timezone.now() - dt.timedelta(seconds=1)
         )
 
         with (
@@ -1337,7 +1337,7 @@ class DeleteExpiredTokensTest(TestCase):
         self.playground.create_user_token()
         self.playground.create_worker_token()
         self.playground.create_worker_activation_token(
-            expire_at=timezone.now() + timedelta(days=1)
+            expire_at=timezone.now() + dt.timedelta(days=1)
         )
 
         with (

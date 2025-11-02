@@ -9,10 +9,10 @@
 
 """Tests for scheduler."""
 
+import datetime as dt
 import inspect
 import logging
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any, TYPE_CHECKING
 from unittest import mock
 
@@ -290,7 +290,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
 
     def create_wait_delay_task(
         self,
-        delay_offset: timedelta,
+        delay_offset: dt.timedelta,
     ) -> WorkRequest:
         """Create a Wait/Delay task in a workflow."""
         parent = self.playground.create_workflow(mark_running=True)
@@ -303,7 +303,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_past(self) -> None:
         """schedule() marks expired Wait/Delay tasks as completed."""
-        work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+        work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
         work_request.mark_pending()
 
         result = schedule()
@@ -317,7 +317,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_future(self) -> None:
         """schedule() leaves non-expired Wait/Delay tasks running."""
-        work_request = self.create_wait_delay_task(timedelta(hours=1))
+        work_request = self.create_wait_delay_task(dt.timedelta(hours=1))
         work_request.mark_pending()
 
         result = schedule()
@@ -329,7 +329,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_blocked(self) -> None:
         """schedule() skips blocked Wait/Delay tasks."""
-        work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+        work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
 
         result = schedule()
 
@@ -769,7 +769,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         list_of_work_requests = []
         for offset in (1, 0, 2):  # The second object created will be the oldest
             work_request = self.create_sample_sbuild_work_request()
-            work_request.created_at = now + timedelta(seconds=offset)
+            work_request.created_at = now + dt.timedelta(seconds=offset)
             work_request.save()
             list_of_work_requests.append(work_request)
 

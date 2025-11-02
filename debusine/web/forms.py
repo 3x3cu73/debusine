@@ -8,11 +8,11 @@
 # contained in the LICENSE file.
 
 """debusine Web forms."""
+import datetime as dt
 import functools
 import shutil
 import tempfile
 from collections.abc import Callable
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 
@@ -400,7 +400,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         instance.created_by = self.user
         instance.workspace = self.workspace
         if self.cleaned_data["expiration_delay_in_days"] is not None:
-            instance.expiration_delay = timedelta(
+            instance.expiration_delay = dt.timedelta(
                 days=self.cleaned_data["expiration_delay_in_days"]
             )
 
@@ -570,7 +570,7 @@ class DaysField(IntegerField):
 
     def prepare_value(self, value: Any) -> Any:
         """Convert a timedelta to days."""
-        if isinstance(value, timedelta):
+        if isinstance(value, dt.timedelta):
             return super().prepare_value(value.days)
         return super().prepare_value(value)
 
@@ -578,7 +578,7 @@ class DaysField(IntegerField):
         """Convert days to timedelta."""
         res = super().to_python(value)
         if res is not None:
-            return timedelta(days=res)
+            return dt.timedelta(days=res)
         return res
 
 

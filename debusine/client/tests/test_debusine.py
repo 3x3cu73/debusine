@@ -11,7 +11,7 @@
 
 import base64
 import contextlib
-import datetime
+import datetime as dt
 import hashlib
 import io
 import json
@@ -265,7 +265,7 @@ class SerializeLocalArtifactTests(TestCase):
 
     def test_with_expire_at(self) -> None:
         """``serialize_local_artifact`` includes ``expire_at``."""
-        expire_at = datetime.datetime.now() + datetime.timedelta(days=1)
+        expire_at = dt.datetime.now() + dt.timedelta(days=1)
 
         serialized = serialize_local_artifact(
             self.local_artifact, workspace="workspace", expire_at=expire_at
@@ -735,7 +735,7 @@ class DebusineTests(TestCase):
         workspace = "test"
         download_artifact_tar_gz_url = "https://example.com/path/"
         category = "Testing"
-        created_at = datetime.datetime.now(datetime.UTC)
+        created_at = dt.datetime.now(dt.UTC)
         data: dict[str, Any] = {}
 
         get_artifact_response = create_artifact_response(
@@ -776,13 +776,13 @@ class DebusineTests(TestCase):
 
         workspace = "test"
         work_request = 5
-        expire_at = datetime.datetime.now() + datetime.timedelta(days=1)
+        expire_at = dt.datetime.now() + dt.timedelta(days=1)
 
         artifact_response = create_artifact_response(
             id=2,
             workspace=workspace,
             category="Testing",
-            created_at=datetime.datetime.now(datetime.UTC),
+            created_at=dt.datetime.now(dt.UTC),
             data={},
             files_to_upload=list(files.keys()),
         )
@@ -2217,7 +2217,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         The file in last_completed_at existed and its contents is read.
         """
         command = ["this-is-the-command"]
-        last_completed_at = datetime.datetime.now(datetime.UTC).isoformat()
+        last_completed_at = dt.datetime.now(dt.UTC).isoformat()
 
         last_completed_at_file = self.create_temporary_file(
             contents=json.dumps(

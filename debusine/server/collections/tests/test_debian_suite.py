@@ -9,7 +9,7 @@
 
 """Unit tests for DebianSuiteManager."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 from pathlib import PurePath
 from typing import ClassVar
 
@@ -408,7 +408,7 @@ class DebianSuiteManagerTests(TestCase):
         source_package_artifact_old = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.gz"]
         )
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             source_package_artifact_old,
             user=self.user,
@@ -682,7 +682,7 @@ class DebianSuiteManagerTests(TestCase):
             "amd64",
             ["libhello1_1.0_amd64.deb", "libhello-dev_1.0_amd64.deb"],
         )
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             binary_package_artifact_old,
             user=self.user,
@@ -780,7 +780,7 @@ class DebianSuiteManagerTests(TestCase):
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
         packages_artifact2 = self.create_repository_index("Packages.xz")
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             packages_artifact2,
             user=self.user,
@@ -996,7 +996,7 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
         # Since `may_reuse_versions` defaults to False, the constraints on
         # matching pool file contents are retained.
@@ -1038,7 +1038,7 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
         # Constraints on matching pool file contents are gone.
         self.assert_collection_has_constraints(self.collection, [])

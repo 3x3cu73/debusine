@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Lintian class."""
-import datetime
+import datetime as dt
 import itertools
 import json
 import textwrap
@@ -1519,7 +1519,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     id=artifact_id,
                     workspace=workspace,
                     category="Test",
-                    created_at=datetime.datetime.now(),
+                    created_at=dt.datetime.now(),
                     data={},
                     download_tar_gz_url=pydantic.parse_obj_as(
                         pydantic.AnyUrl, "https://example.com/not-used"

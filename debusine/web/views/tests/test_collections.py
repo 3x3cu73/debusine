@@ -9,7 +9,7 @@
 
 """Tests for the collections views."""
 
-from datetime import timedelta
+import datetime as dt
 from typing import ClassVar
 from unittest import mock
 
@@ -245,8 +245,8 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         self.assertFalse(tree.xpath("//div[@id='metadata']"))
 
     def test_detail_disable_data_retention(self) -> None:
-        self.trixie.full_history_retention_period = timedelta(0)
-        self.trixie.metadata_only_retention_period = timedelta(0)
+        self.trixie.full_history_retention_period = dt.timedelta(0)
+        self.trixie.metadata_only_retention_period = dt.timedelta(0)
         self.trixie.save()
 
         response = self.client.get(self.trixie.get_absolute_url())
@@ -270,8 +270,8 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         self.assertTextContentEqual(element, "0")
 
     def test_detail_fixed_data_retention(self) -> None:
-        self.trixie.full_history_retention_period = timedelta(days=1)
-        self.trixie.metadata_only_retention_period = timedelta(days=7)
+        self.trixie.full_history_retention_period = dt.timedelta(days=1)
+        self.trixie.metadata_only_retention_period = dt.timedelta(days=7)
         self.trixie.save()
 
         response = self.client.get(self.trixie.get_absolute_url())

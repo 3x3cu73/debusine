@@ -14,7 +14,7 @@ import contextlib
 import datetime as dt
 import tempfile
 import textwrap
-import time
+import time as tm
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -304,7 +304,7 @@ class Playground(ArtifactPlayground):
         if roles:
             assert user and user.is_authenticated
             for role in roles:
-                name = f"test_assign_role_{role}_{time.monotonic_ns()}"
+                name = f"test_assign_role_{role}_{tm.monotonic_ns()}"
                 group = self.create_group_role(
                     resource, role, [user], name=name
                 )
@@ -1188,7 +1188,7 @@ class Playground(ArtifactPlayground):
 
         return FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=f"temp_file_{time.monotonic_ns()}",
+            path=f"temp_file_{tm.monotonic_ns()}",
         )
 
     @context.disable_permission_checks()

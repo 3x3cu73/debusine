@@ -10,7 +10,7 @@
 """Utility methods used in management module."""
 
 import abc
-import datetime
+import datetime as dt
 import io
 from collections.abc import Generator
 from dataclasses import dataclass
@@ -46,7 +46,7 @@ class Column:
         match value:
             case None:
                 return "-"
-            case datetime.datetime():
+            case dt.datetime():
                 return value.isoformat()
             case _:
                 return str(value)

@@ -9,7 +9,7 @@
 
 """Unit tests for the Autopkgtest class."""
 import copy
-import datetime
+import datetime as dt
 import shlex
 import textwrap
 from pathlib import Path
@@ -1011,7 +1011,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             id=10,
             workspace=workspace,
             category="Test",
-            created_at=datetime.datetime.now(),
+            created_at=dt.datetime.now(),
             data={},
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com/not-used"
@@ -1047,7 +1047,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             id=10,
             workspace=workspace,
             category="Test",
-            created_at=datetime.datetime.now(),
+            created_at=dt.datetime.now(),
             data={},
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com/not-used"

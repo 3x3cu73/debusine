@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the piuparts task support on the worker."""
-import datetime
+import datetime as dt
 import os
 import shlex
 import tarfile
@@ -449,7 +449,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 id=artifact_id,
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                created_at=datetime.datetime.now(),
+                created_at=dt.datetime.now(),
                 data=data.dict(),
                 download_tar_gz_url=pydantic.parse_obj_as(
                     pydantic.AnyUrl,

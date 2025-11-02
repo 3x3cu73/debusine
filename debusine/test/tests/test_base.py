@@ -10,12 +10,12 @@
 """Tests for debusine.tests.base.TestCase."""
 
 import contextlib
+import datetime as dt
 import io
 import logging
 import os
 import re
 from configparser import ConfigParser
-from datetime import datetime, timezone
 from unittest import mock
 
 import lxml
@@ -410,7 +410,7 @@ class TestCaseTests(TestCase):
         )
         self.assertDatetimeContentEqual(
             tree.xpath("//b")[0],
-            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
         )
 
     def test_assertDatetimeContentEqual_anywhere(self) -> None:
@@ -420,7 +420,7 @@ class TestCaseTests(TestCase):
         )
         self.assertDatetimeContentEqual(
             tree.xpath("//p")[0],
-            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             anywhere=True,
         )
 
@@ -434,7 +434,7 @@ class TestCaseTests(TestCase):
         ):
             self.assertDatetimeContentEqual(
                 tree.xpath("//ul")[0],
-                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+                dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             )
 
     def test_assertDatetimeContentEqualDifferentDatetime(self) -> None:
@@ -447,17 +447,17 @@ class TestCaseTests(TestCase):
         ):
             self.assertDatetimeContentEqual(
                 tree.xpath("//ul")[0],
-                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+                dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             )
 
     def test_assertDatetimeContentEqualIgnoreSeconds(self) -> None:
         """:py:meth:`assertDatetimeContentEqual` ignores seconds."""
         tree = self.assertHTMLValid("<ul><li>2025-01-01 12:30</li></ul>")
         for expected in (
-            datetime(2025, 1, 1, 12, 30, 0, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 1, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 0, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=dt.timezone.utc),
         ):
             with self.subTest(expected=expected.isoformat()):
                 self.assertDatetimeContentEqual(tree.xpath("//ul")[0], expected)

@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Common test-helper code involving Tasks."""
-import datetime
+import datetime as dt
 import hashlib
 import shlex
 import tarfile
@@ -401,9 +401,7 @@ class ExternalTaskHelperMixin(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_TARBALL,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "architecture": "amd64",
                 "codename": "bookworm",
@@ -440,9 +438,7 @@ class ExternalTaskHelperMixin(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_IMAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "architecture": "amd64",
                 "codename": "bookworm",
@@ -483,9 +479,7 @@ class ExternalTaskHelperMixin(
             id=6,
             workspace="Testing",
             category=ArtifactCategory.SOURCE_PACKAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "name": "foo",
                 "version": "1.0-1",
@@ -521,9 +515,7 @@ class ExternalTaskHelperMixin(
             id=7,
             workspace="Testing",
             category=ArtifactCategory.BINARY_PACKAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "srcpkg_name": "foo",
                 "srcpkg_version": "1.0-1",
@@ -571,9 +563,7 @@ class ExternalTaskHelperMixin(
             id=8,
             workspace="Testing",
             category=ArtifactCategory.UPLOAD,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "type": "dpkg",
                 "changes_fields": {

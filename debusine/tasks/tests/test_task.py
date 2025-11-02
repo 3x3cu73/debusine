@@ -9,7 +9,7 @@
 
 """Unit tests for the base Task classes."""
 import abc
-import datetime
+import datetime as dt
 import errno
 import itertools
 import math
@@ -20,7 +20,7 @@ import signal
 import subprocess
 import sys
 import textwrap
-import time
+import time as tm
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
@@ -877,7 +877,7 @@ class BaseExternalTaskTests(TestCase):
             workspace=artifact_workspace,
             id=5,
             category=ArtifactCategory.TEST,
-            created_at=datetime.datetime.now(),
+            created_at=dt.datetime.now(),
             data={},
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com"
@@ -1193,8 +1193,8 @@ class BaseExternalTaskTests(TestCase):
         )
         stages_log_lines = []
         for line in stages_log.read_text().splitlines():
-            dt, message = line.split(maxsplit=1)
-            datetime.datetime.fromisoformat(dt)
+            d, message = line.split(maxsplit=1)
+            dt.datetime.fromisoformat(d)
             stages_log_lines.append(message)
         self.assertEqual(
             stages_log_lines,
@@ -1424,11 +1424,11 @@ class RunCommandTaskForTesting(
         # Open read-write so that select() will block on an empty FIFO
         with pid_file.open("r+b", buffering=0) as f:
             timeout = 5
-            end_time = time.monotonic() + timeout
+            end_time = tm.monotonic() + timeout
             written = False
-            while not written and time.monotonic() < end_time:
+            while not written and tm.monotonic() < end_time:
                 read_set, _, _ = select.select(
-                    [f], [], [], end_time - time.monotonic()
+                    [f], [], [], end_time - tm.monotonic()
                 )
                 if f in read_set:  # pragma: no cover
                     # Empty the FIFO, we're only expecting a single line
@@ -1617,7 +1617,7 @@ class RunCommandTaskTests(
         :param expected_number_files_to_check: number of expected processes
            (PID files) to check.
         """
-        start_time = time.time()
+        start_time = tm.time()
         time_out = 2
 
         files_to_check = list(self.temp_directory.glob("*.pid"))
@@ -1632,7 +1632,7 @@ class RunCommandTaskTests(
 
         while True:
             alive_pids = False
-            elapsed = time.time() - start_time
+            elapsed = tm.time() - start_time
 
             if elapsed > time_out:  # pragma: no cover
                 # "no cover" because if the test pass this branch

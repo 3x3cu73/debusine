@@ -9,8 +9,8 @@
 
 """Unit tests for the ImageCache class."""
 
+import datetime as dt
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
@@ -198,13 +198,13 @@ class ImageCacheTests(ImageCacheTest):
 
         self.assertTrue(destination.exists())
 
-    @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use(self, datetime_mock: MagicMock) -> None:
+    @patch("debusine.tasks.executors.images.now")
+    def test_record_image_use(self, now_mock: MagicMock) -> None:
         """Test that record_image_use writes a usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
-        datetime_mock.now.return_value = datetime(
-            2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc
+        now_mock.return_value = dt.datetime(
+            2024, 1, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc
         )
 
         self.image_cache.record_image_use(self.artifact)
@@ -227,8 +227,8 @@ class ImageCacheTests(ImageCacheTest):
             },
         )
 
-    @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use_appends(self, datetime_mock: MagicMock) -> None:
+    @patch("debusine.tasks.executors.images.now")
+    def test_record_image_use_appends(self, now_mock: MagicMock) -> None:
         """Test that record_image_use updates an existing usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
@@ -247,8 +247,8 @@ class ImageCacheTests(ImageCacheTest):
         with record_path.open("w") as f:
             json.dump(existing, f)
 
-        datetime_mock.now.return_value = datetime(
-            2024, 1, 2, 0, 0, 0, 0, tzinfo=timezone.utc
+        now_mock.return_value = dt.datetime(
+            2024, 1, 2, 0, 0, 0, 0, tzinfo=dt.timezone.utc
         )
 
         self.image_cache.record_image_use(self.artifact)
@@ -302,12 +302,14 @@ class ImageCacheTests(ImageCacheTest):
     def write_image_usage_log(
         self,
         artifact_id: int,
-        timestamp: datetime | None = None,
+        timestamp: dt.datetime | None = None,
         backends: set[BackendType] | None = None,
     ) -> None:
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
-            timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)
+            timestamp = dt.datetime(
+                2024, 1, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc
+            )
         if backends is None:
             backends = set()
         (dir_ := self.image_cache.cache_artifact_path(artifact_id)).mkdir()
@@ -339,7 +341,7 @@ class ImageCacheTests(ImageCacheTest):
             self.write_image_usage_log(i)
         self.write_image_usage_log(
             99,
-            datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc),
+            dt.datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc),
             {BackendType.UNSHARE},
         )
         self.assertEqual(

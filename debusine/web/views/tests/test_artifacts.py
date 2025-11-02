@@ -10,11 +10,11 @@
 """Tests for the artifact views."""
 
 import abc
+import datetime as dt
 import io
 import json
 import os.path
 import tarfile
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -419,7 +419,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         """Test HTML output with no user and expiration."""
         with context.disable_permission_checks():
             self.artifact.created_by = self.user
-            self.artifact.expiration_delay = timedelta(0)
+            self.artifact.expiration_delay = dt.timedelta(0)
             self.artifact.save()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
