@@ -10,9 +10,9 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 
+import datetime as dt
 import os
 import sys
-from datetime import date
 
 import django
 from django.conf import settings
@@ -31,7 +31,7 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = f'2019-{date.today().year}, The Debusine Developers'
+copyright = f'2019-{dt.date.today().year}, The Debusine Developers'
 author = 'The Debusine Developers'
 
 # The short X.Y version

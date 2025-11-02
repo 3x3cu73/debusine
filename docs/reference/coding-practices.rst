@@ -300,15 +300,17 @@ Coding style
      sorted at the top, while the ``from foo import bar`` statements
      are grouped and sorted at the end.
 
+     ``datetime`` is imported as ``dt``; ``time`` is imported as ``tm``.
+
      Example:
 
 .. code-block:: python3
 
    from __future__ import print_function
 
-   import datetime
+   import datetime as dt
    import os
-   from datetime import timedelta
+   import time as tm
    from email.utils import getaddresses, parseaddr
 
    from django.conf import settings
