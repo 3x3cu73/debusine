@@ -20,13 +20,15 @@ from django.db import connection, transaction
 from django.db.models import (
     DateTimeField,
     Exists,
+    F,
     IntegerField,
     JSONField,
     OuterRef,
     Q,
+    Window,
 )
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast
+from django.db.models.functions import Cast, RowNumber
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -237,6 +239,11 @@ def schedule_internal() -> list[WorkRequest]:
     )
     pending_workflow_callbacks = (
         pending_wrs.filter(task_type=TaskTypes.INTERNAL, task_name="workflow")
+        .annotate(
+            row_number=Window(
+                RowNumber(), partition_by=F("parent"), order_by="id"
+            )
+        )
         # Only one workflow callback for a given workflow may run at once.
         .exclude(
             Exists(
@@ -247,9 +254,15 @@ def schedule_internal() -> list[WorkRequest]:
                 )
             )
         )
+        .exclude(row_number__gt=1)
     )
     pending_workflows = (
         pending_wrs.filter(task_type=TaskTypes.WORKFLOW)
+        .annotate(
+            row_number=Window(
+                RowNumber(), partition_by=F("workflow_root"), order_by="id"
+            )
+        )
         # Only one sub-workflow within a given root workflow may run at once.
         .exclude(
             Exists(
@@ -258,6 +271,7 @@ def schedule_internal() -> list[WorkRequest]:
                 )
             )
         )
+        .exclude(row_number__gt=1)
     )
     pending_waits = pending_wrs.filter(task_type=TaskTypes.WAIT)
     pending_combined = WorkRequest.objects.filter(
@@ -267,7 +281,6 @@ def schedule_internal() -> list[WorkRequest]:
         | Q(id__in=pending_waits)
     )
 
-    running_workflow_callback_parents: set[WorkRequest] = set()
     workflow_root_ids: set[int] = set()
     result: list[WorkRequest] = []
     for work_request in pending_combined:
@@ -280,15 +293,6 @@ def schedule_internal() -> list[WorkRequest]:
                 result.append(work_request)
 
             case (TaskTypes.INTERNAL, "workflow"):
-                # Only one workflow callback for a given workflow may run at
-                # once.  (This duplicates the .exclude() above, because the
-                # set of work requests that we need to skip may grow as we
-                # schedule more workflow callbacks.)
-                assert work_request.parent is not None
-                if work_request.parent in running_workflow_callback_parents:
-                    continue
-                running_workflow_callback_parents.add(work_request.parent)
-
                 # Workflow callbacks are handled by the corresponding
                 # workflow orchestrator.  This may take a while, so we
                 # delegate it to a Celery task.
