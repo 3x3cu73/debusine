@@ -230,19 +230,16 @@ def schedule_internal() -> list[WorkRequest]:
         task_args_array=Cast("task_args", JSONField()),
         first_task_arg=Cast("task_args_array__0", IntegerField()),
     )
-    qs = (
-        WorkRequest.objects.pending()
-        .filter(
-            Q(
-                task_type=TaskTypes.INTERNAL,
-                task_name__in={"synchronization_point", "workflow"},
-            )
-            | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
-        )
+
+    pending_wrs = WorkRequest.objects.pending()
+    pending_synchronization_points = pending_wrs.filter(
+        task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+    )
+    pending_workflow_callbacks = (
+        pending_wrs.filter(task_type=TaskTypes.INTERNAL, task_name="workflow")
         # Only one workflow callback for a given workflow may run at once.
         .exclude(
-            Q(task_type=TaskTypes.INTERNAL, task_name="workflow")
-            & Exists(
+            Exists(
                 in_progress_task_results.filter(
                     first_task_arg__in=WorkRequest.objects.filter(
                         parent=OuterRef(OuterRef("parent"))
@@ -250,22 +247,30 @@ def schedule_internal() -> list[WorkRequest]:
                 )
             )
         )
+    )
+    pending_workflows = (
+        pending_wrs.filter(task_type=TaskTypes.WORKFLOW)
         # Only one sub-workflow within a given root workflow may run at once.
         .exclude(
-            Q(task_type=TaskTypes.WORKFLOW)
-            & Exists(
+            Exists(
                 in_progress_task_results.filter(
-                    first_task_arg=OuterRef("workflow_root_id")
+                    first_task_arg=OuterRef("workflow_root")
                 )
             )
         )
-        .order_by("id")
+    )
+    pending_waits = pending_wrs.filter(task_type=TaskTypes.WAIT)
+    pending_combined = WorkRequest.objects.filter(
+        Q(id__in=pending_synchronization_points)
+        | Q(id__in=pending_workflow_callbacks)
+        | Q(id__in=pending_workflows)
+        | Q(id__in=pending_waits)
     )
 
     running_workflow_callback_parents: set[WorkRequest] = set()
     workflow_root_ids: set[int] = set()
     result: list[WorkRequest] = []
-    for work_request in qs:
+    for work_request in pending_combined:
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "synchronization_point"):
                 # Synchronization points do nothing; when pending, they are
