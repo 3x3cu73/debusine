@@ -10,6 +10,7 @@
 """Debusine command line interface, workspace management commands."""
 
 import argparse
+import sys
 from typing import Any
 
 from debusine.client.commands.base import WorkspaceCommand
@@ -67,6 +68,84 @@ class Inheritance(WorkspaceCommand, group="workspace"):
             help="edit the parent list using $EDITOR",
         )
 
+    @classmethod
+    def _print_server_error(cls, error: DebusineError) -> None:
+        """Print a server error in YAML."""
+        description: dict[str, Any] = {
+            "result": "failure",
+            "error": error.asdict(),
+        }
+        cls._print_yaml(description, file=sys.stderr)
+
+    def _apply_inheritance(
+        self,
+        *,
+        workspace: str,
+        chain: WorkspaceInheritanceChain,
+    ) -> WorkspaceInheritanceChain:
+        """
+        Set inheritance.
+
+        If API call fails because of an error not caused by the parameters
+         fail.
+
+        :raises DebusineError: if an error setting the inheritance happens
+          (e.g. invalid chain because workspace does not exist).
+        """
+        with self._api_call_or_fail():
+            return self.debusine.set_workspace_inheritance(
+                workspace, chain=chain
+            )
+
+    def _edit_inheritance(
+        self,
+        workspace: str,
+        current: WorkspaceInheritanceChain,
+    ) -> WorkspaceInheritanceChain:
+        """Run the interactive YAML edit flow and return new inheritance."""
+        editor: YamlEditor[list[Any]] = YamlEditor(
+            current.dict()["chain"],
+            help_text=[
+                "Here you can configure the inheritance"
+                f" of workspace '{workspace}'.",
+                "",
+                "This is a YAML list of dictionaries with"
+                " 'id/scope/workspace' keys.",
+                "Usually you specify the workspace,"
+                " and optionally the scope. The scope",
+                "is only required to refer to a workspace"
+                " outside of the current scope.",
+                "",
+                "For example:",
+                "",
+                "- workspace: base",
+                "- scope: some-other-scope",
+                "  workspace: foobar",
+            ],
+        )
+
+        while True:
+            if editor.edit():
+                new = WorkspaceInheritanceChain(chain=editor.value)
+                if new == current:
+                    return new
+
+                try:
+                    return self._apply_inheritance(
+                        workspace=workspace, chain=new
+                    )
+                except DebusineError as error:
+                    print("Error setting inheritance:\n", file=sys.stderr)
+                    self._print_server_error(error)
+                    answer = editor.confirm(
+                        "\nDo you want to retry the same edit?"
+                    )
+                    if not answer:
+                        return current
+
+            else:
+                return current
+
     def run(self) -> None:
         """Run the command."""
         workspace = self.workspace
@@ -75,10 +154,10 @@ class Inheritance(WorkspaceCommand, group="workspace"):
                 current = self.debusine.get_workspace_inheritance(workspace)
             except DebusineError as err:
                 output = {"result": "failure", "error": err.asdict()}
-                self._print_yaml(output)
+                self._print_yaml(output, file=sys.stderr)
                 raise SystemExit(3)
 
-        new: WorkspaceInheritanceChain = current
+        new = current
         if self.args.append:
             new = new + WorkspaceInheritanceChain.from_strings(self.args.append)
         if self.args.prepend:
@@ -90,41 +169,20 @@ class Inheritance(WorkspaceCommand, group="workspace"):
         if self.args.set:
             new = WorkspaceInheritanceChain.from_strings(self.args.set)
         if self.args.edit:
-            editor: YamlEditor[list[Any]] = YamlEditor(
-                new.dict()["chain"],
-                help_text=[
-                    "Here you can configure the inheritance"
-                    f" of workspace '{workspace}'.",
-                    "",
-                    "This is a YAML list of dictionaries with"
-                    " 'id/scope/workspace' keys.",
-                    "Usually you specify the workspace,"
-                    " and optionally the scope. The scope",
-                    "is only required to refer to a workspace"
-                    " outside of the current scope.",
-                    "",
-                    "For example:",
-                    "",
-                    "- workspace: base",
-                    "- scope: some-other-scope",
-                    "  workspace: foobar",
-                ],
-            )
-            if editor.edit():
-                new = WorkspaceInheritanceChain(chain=editor.value)
+            new = self._edit_inheritance(workspace, current)
+            self._print_yaml(new.dict())
+            # self._edit_inheritance() applies the inheritance, all done
+            return
 
         if new != current:
-            with self._api_call_or_fail():
-                try:
-                    current = self.debusine.set_workspace_inheritance(
-                        workspace, chain=new
-                    )
-                except DebusineError as err:
-                    output = {"result": "failure", "error": err.asdict()}
-                    self._print_yaml(output)
-                    raise SystemExit(3)
+            try:
+                new = self._apply_inheritance(workspace=workspace, chain=new)
+            except DebusineError as error:
+                print("Error setting inheritance:\n", file=sys.stderr)
+                self._print_server_error(error)
+                raise SystemExit(3)
 
-        self._print_yaml(current.dict())
+        self._print_yaml(new.dict())
 
 
 class LegacyInheritance(

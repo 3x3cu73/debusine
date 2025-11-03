@@ -23,7 +23,7 @@ from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, ClassVar, Generic, NoReturn, Optional, TypeVar
+from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
 
 import rich.console
 import yaml
@@ -183,10 +183,11 @@ class Command(abc.ABC):
         return sys.stdout.isatty()
 
     @staticmethod
-    def _print_yaml(data: Any) -> None:
+    def _print_yaml(data: Any, *, file: TextIO | None = None) -> None:
         """Print data to stdout as yaml."""
         output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
-        print(output, end="")
+
+        print(output, file=file, end="")
 
     def print_yaml_output(self, data: Any) -> None:
         """Print the command output as a data structure in YAML."""
