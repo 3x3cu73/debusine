@@ -104,36 +104,21 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
 class CreateBase(RequiredInputDataCommand, InputBase, abc.ABC):
     """Base for both workflow template creation commands."""
 
-    def run(self) -> None:
-        """Run the command."""
+    def create_new(self) -> WorkflowTemplateData:
+        """Create the new workflow template and return the server response."""
         workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
             task_data=self.input_data,
             priority=self.new_priority or 0,
         )
-
-        output: dict[str, Any]
-        try:
-            with self._api_call_or_fail():
-                created = self.debusine.workflow_template_create(
-                    self.workspace, workflow_template
-                )
-        except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-        else:
-            url = self.debusine.webui_url(
-                f"/{self.workspace}/workflow-template/{created.name}/"
+        with self._api_call_or_fail():
+            return self.debusine.workflow_template_create(
+                self.workspace, workflow_template
             )
-            output = {
-                "result": "success",
-                "message": f"Workflow template registered: {url}",
-                "workflow_template_id": created.id,
-            }
-        self.print_yaml_output(output)
 
 
-class Create(CreateBase, group="workflow-template"):
+class Create(CreateBase, WorkflowTemplateCommand, group="workflow-template"):
     """Create a workflow template."""
 
     @classmethod
@@ -148,6 +133,14 @@ class Create(CreateBase, group="workflow-template"):
         parser.add_argument(
             "template_name", type=str, help="Name of the new workflow template"
         )
+
+    def run(self) -> None:
+        """Run the command."""
+        try:
+            created = self.create_new()
+        except DebusineError as err:
+            self.show_error(err)
+        self.show(created)
 
 
 class LegacyCreate(
@@ -169,6 +162,24 @@ class LegacyCreate(
             type=str,
             help="Name of the workflow task that the template will use",
         )
+
+    def run(self) -> None:
+        """Run the command."""
+        try:
+            created = self.create_new()
+        except DebusineError as err:
+            self.show_error(err)
+
+        output: dict[str, Any]
+        url = self.debusine.webui_url(
+            f"/{self.workspace}/workflow-template/{created.name}/"
+        )
+        output = {
+            "result": "success",
+            "message": f"Workflow template registered: {url}",
+            "workflow_template_id": created.id,
+        }
+        self.print_yaml_output(output)
 
 
 class List(WorkflowTemplateCommand, group="workflow-template"):

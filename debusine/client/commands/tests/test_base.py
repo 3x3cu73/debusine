@@ -29,7 +29,7 @@ from debusine.client.commands.base import (
     WorkspaceCommand,
 )
 from debusine.client.commands.tests.base import BaseCliTests
-from debusine.client.exceptions import NotFoundError
+from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     StrictBaseModel,
     model_to_json_serializable_dict,
@@ -38,6 +38,24 @@ from debusine.client.models import (
 
 class CommandTests(BaseCliTests):
     """Test the :py:class:`Command` class."""
+
+    @Command.preserve_registry()
+    def build_command(self, **kwargs: Any) -> Command:
+        """
+        Build a Command for tests.
+
+        :param kwargs: key-value pairs to set in the mock argparse namespace
+          passed to the Command
+        """
+
+        class MockCommand(Command):
+            """Concrete implementation of Command used for tests."""
+
+            def run(self) -> None:
+                raise NotImplementedError("MockCommand.run")
+
+        args = self.build_parsed_namespace(**kwargs)
+        return MockCommand(args)
 
     def make_base_parser(
         self,
@@ -113,13 +131,8 @@ class CommandTests(BaseCliTests):
         args = self.build_parsed_namespace()
         self.assertIsNone(Command.create(args))
 
-    @Command.preserve_registry()
     def test_print_yaml(self) -> None:
-        class Cmd(Command, group="test"):
-            def run(self) -> None:
-                pass  # pragma: no cover
-
-        cmd = Cmd(self.build_parsed_namespace())
+        cmd = self.build_command()
         data = {"message": "x" * 100}
         stderr, stdout = self.capture_output(cmd._print_yaml, args=[data])
         self.assertEqual(stdout.count("\n"), 1)
@@ -130,6 +143,101 @@ class CommandTests(BaseCliTests):
 
         Command._print_yaml(data, file=stream)
         self.assertEqual(stream.getvalue(), yaml.safe_dump(data))
+
+    def test_show_error_debusineerror_yaml(self) -> None:
+        sample = DebusineError(problem={"error": "expected error"})
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._show_error_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout),
+            {"result": "failure", "error": sample.asdict()},
+        )
+        self.assertNotEqual(stdout.splitlines()[0], "---")
+        self.assertEqual(stderr, "")
+
+    def test_show_error_exception_yaml(self) -> None:
+        sample = Exception("expected error")
+        command = self.build_command()
+        stderr, stdout = self.capture_output(
+            partial(command._show_error_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout),
+            {"result": "failure", "error": "expected error"},
+        )
+        self.assertNotEqual(stdout.splitlines()[0], "---")
+        self.assertEqual(stderr, "")
+
+    def test_show_error_yaml_yaml_in_input(self) -> None:
+        sample = DebusineError(problem={"error": "expected error"})
+        command = self.build_command()
+        command.yaml_in_input = True
+        stderr, stdout = self.capture_output(
+            partial(command._show_error_yaml, sample)
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout),
+            {"result": "failure", "error": sample.asdict()},
+        )
+        self.assertEqual(stdout.splitlines()[0], "---")
+        self.assertEqual(stderr, "")
+
+    def test_show_error_debusineerror_rich(self) -> None:
+        sample = DebusineError(problem={"error": "expected error"})
+        command = self.build_command()
+        with mock.patch("rich.console.Console.print") as console_print:
+            stderr, stdout = self.capture_output(
+                partial(command._show_error_rich, sample)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        console_print.assert_has_calls(
+            (mock.call("[red]Command failed:[/]"), mock.call(sample.asdict()))
+        )
+
+    def test_show_error_exception_rich(self) -> None:
+        sample = Exception("expected error")
+        command = self.build_command()
+        with mock.patch("rich.console.Console.print") as console_print:
+            stderr, stdout = self.capture_output(
+                partial(command._show_error_rich, sample)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        console_print.assert_has_calls(
+            (
+                mock.call("[red]Command failed:[/]", end=" "),
+                mock.call(str(sample), highlight=False, markup=False),
+            ),
+        )
+
+    def test_show_error_select_yaml(self) -> None:
+        sample = Exception("expected error")
+        command = self.build_command(yaml=True)
+        with (
+            mock.patch.object(command, "_show_error_rich") as show_rich,
+            mock.patch.object(command, "_show_error_yaml") as show_yaml,
+            self.assertRaises(SystemExit),
+        ):
+            command.show_error(sample)
+        show_yaml.assert_called_once()
+        show_rich.assert_not_called()
+
+    def test_show_error_select_rich(self) -> None:
+        sample = Exception("expected error")
+        command = self.build_command(yaml=False)
+        with (
+            mock.patch.object(command, "_show_error_rich") as show_rich,
+            mock.patch.object(command, "_show_error_yaml") as show_yaml,
+            self.assertRaises(SystemExit),
+        ):
+            command.show_error(sample)
+        show_yaml.assert_not_called()
+        show_rich.assert_called_once()
 
 
 class DebusineCommandTests(BaseCliTests):

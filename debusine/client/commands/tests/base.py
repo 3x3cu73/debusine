@@ -11,6 +11,7 @@
 
 import argparse
 import logging
+from collections.abc import Callable
 from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
@@ -62,3 +63,23 @@ class BaseCliTests(base.BaseCliTests):
         self.addCleanup(patcher.stop)
 
         return mocked
+
+    def assertShowsError(self, func: Callable[[], None]) -> Exception:
+        """
+        Call the function and ensures it calls show_error.
+
+        :returns: the exception passed to show_error.
+        """
+        with mock.patch(
+            "debusine.client.commands.base.Command.show_error",
+            side_effect=SystemExit(42),
+        ) as show_error:
+            stderr, stdout = self.capture_output(
+                func, assert_system_exit_code=42
+            )
+        show_error.assert_called_once()
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        exception = show_error.call_args[0][0]
+        assert isinstance(exception, Exception)
+        return exception

@@ -39,16 +39,11 @@ class StartTests(BaseCliTests):
             autospec=True,
             side_effect=DebusineError({"title": f"invalid {template_name}"}),
         ):
-            stderr, stdout = self.capture_output(cli.execute)
+            exception = self.assertShowsError(cli.execute)
 
-        expected = yaml.safe_dump(
-            {
-                "result": "failure",
-                "error": {"title": f"invalid {template_name}"},
-            },
-            sort_keys=False,
+        self.assertDebusineError(
+            exception, {"title": f"invalid {template_name}"}
         )
-        self.assertEqual(stdout, f"---\n{expected}")
 
     def assert_create_workflow(
         self,

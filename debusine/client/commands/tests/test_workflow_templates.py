@@ -9,6 +9,7 @@
 
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
+import abc
 from functools import partial
 from typing import Any
 from unittest import mock
@@ -113,11 +114,30 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         self.assertEqual(rows[3], ("Priority:", "42"))
 
 
-class CreateTests(BaseCliTests):
-    """Tests for the CLI :py:class:`workflow_template.Create` class."""
+class CreateTestsBase(BaseCliTests, abc.ABC):
+    """Base tests for the CLI workflow_template create commands."""
+
+    base_command: list[str]
+
+    @abc.abstractmethod
+    def assertStdoutYaml(
+        self, workspace: str, stdout: str, result: WorkflowTemplateData
+    ) -> None:
+        """Ensure the program stdout matches the given result."""
+
+    @abc.abstractmethod
+    def command(
+        self, task_name: str, template_name: str, *args: str
+    ) -> list[str]:
+        """Build a command line."""
 
     def assert_create_success(
-        self, *args: str, workspace: str, data: WorkflowTemplateDataNew
+        self,
+        task_name: str,
+        template_name: str,
+        *args: str,
+        workspace: str,
+        data: WorkflowTemplateDataNew,
     ) -> None:
         """
         Call workflow-template create with the given arguments.
@@ -126,7 +146,9 @@ class CreateTests(BaseCliTests):
           ``debusine workflow-template create``
         :param data: data expected to be sent to the server
         """
-        command = self.create_command(["workflow-template", "create", *args])
+        command = self.create_command(
+            self.command(task_name, template_name, "--yaml", *args)
+        )
         assert isinstance(command, DebusineCommand)
         result = WorkflowTemplateData(id=42, **data.dict())
         with mock.patch.object(
@@ -134,29 +156,16 @@ class CreateTests(BaseCliTests):
         ) as create:
             stderr, stdout = self.capture_output(command.run)
 
-        url = (
-            f"https://debusine.debian.org/debian/{workspace}/"
-            f"workflow-template/{result.name}/"
-        )
         create.assert_called_with(workspace, data)
         self.assertEqual(stderr, "")
-        self.assertEqual(
-            yaml.safe_load(stdout),
-            {
-                "workflow_template_id": result.id,
-                "result": "success",
-                "message": f"Workflow template registered: {url}",
-            },
-        )
+        self.assertStdoutYaml(workspace, stdout, result)
 
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
         task_name = "task-name"
 
         self.enterContext(self.patch_sys_stdin_read("{}"))
-        cli = self.create_cli(
-            ["workflow-template", "create", task_name, "test"]
-        )
+        cli = self.create_cli(self.command(task_name, "test"))
 
         with mock.patch.object(
             Debusine,
@@ -164,16 +173,9 @@ class CreateTests(BaseCliTests):
             autospec=True,
             side_effect=DebusineError({"title": f"invalid {task_name}"}),
         ):
-            stderr, stdout = self.capture_output(cli.execute)
+            exception = self.assertShowsError(cli.execute)
 
-        expected = yaml.safe_dump(
-            {
-                "result": "failure",
-                "error": {"title": f"invalid {task_name}"},
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, f"---\n{expected}")
+        self.assertDebusineError(exception, {"title": f"invalid {task_name}"})
 
     def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
@@ -219,14 +221,7 @@ class CreateTests(BaseCliTests):
         """CLI rejects a workflow template with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
-            [
-                "workflow-template",
-                "create",
-                "sbuild",
-                "sbuild-test",
-                "--data",
-                str(empty_file),
-            ]
+            self.command("sbuild", "sbuild-test", "--data", str(empty_file))
         )
 
         stderr, stdout = self.capture_output(
@@ -259,12 +254,7 @@ class CreateTests(BaseCliTests):
             task_data = workflow_template["task_data"]
             with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(
-                    [
-                        "workflow-template",
-                        "create",
-                        "task-name",
-                        "template-name",
-                    ]
+                    self.command("task-name", "template-name")
                 )
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3
@@ -272,6 +262,56 @@ class CreateTests(BaseCliTests):
 
                 self.assertRegex(stderr, "^Error parsing YAML:")
                 self.assertRegex(stderr, "Fix the YAML data\n$")
+
+
+class CreateTests(CreateTestsBase):
+    """Tests for the CLI :py:class:`workflow_template.Create` class."""
+
+    def assertStdoutYaml(
+        self,
+        workspace: str,  # noqa: U100
+        stdout: str,
+        result: WorkflowTemplateData,
+    ) -> None:
+        """Ensure the program stdout matches the given result."""
+        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
+        self.assertEqual(actual, result)
+
+    def command(
+        self, task_name: str, template_name: str, *args: str
+    ) -> list[str]:
+        """Build a command line."""
+        return ["workflow-template", "create", task_name, template_name, *args]
+
+
+class LegacyCreateTests(CreateTestsBase):
+    """Tests for the CLI :py:class:`workflow_template.LegacyCreate` class."""
+
+    def assertStdoutYaml(
+        self, workspace: str, stdout: str, result: WorkflowTemplateData
+    ) -> None:
+        """Ensure the program stdout matches the given result."""
+        url = (
+            f"https://debusine.debian.org/debian/{workspace}/"
+            f"workflow-template/{result.name}/"
+        )
+        self.assertEqual(
+            yaml.safe_load(stdout),
+            {
+                "workflow_template_id": result.id,
+                "result": "success",
+                "message": f"Workflow template registered: {url}",
+            },
+        )
+
+    def command(
+        self, task_name: str, template_name: str, *args: str
+    ) -> list[str]:
+        """Build a command line."""
+        return ["create-workflow-template", template_name, task_name, *args]
+
+
+del CreateTestsBase
 
 
 class ListTests(BaseCliTests):

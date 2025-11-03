@@ -32,6 +32,7 @@ from debusine.client import exceptions
 from debusine.client.client_utils import copy_file
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
+from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     FileResponse,
     StrictBaseModel,
@@ -164,7 +165,11 @@ class Command(abc.ABC):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        # Nothing is added by default
+        parser.add_argument(
+            "--yaml",
+            action="store_true",
+            help="Output data as machine readable YAML.",
+        )
 
     @abc.abstractmethod
     def run(self) -> None:
@@ -189,6 +194,33 @@ class Command(abc.ABC):
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
         self._print_yaml(data)
+
+    def _show_error_yaml(self, error: Exception) -> None:
+        """Output a Debusine error as YAML."""
+        if isinstance(error, DebusineError):
+            self.print_yaml_output(
+                {"result": "failure", "error": error.asdict()}
+            )
+        else:
+            self.print_yaml_output({"result": "failure", "error": str(error)})
+
+    def _show_error_rich(self, error: Exception) -> None:
+        """Output a Debusine error for humans."""
+        console = rich.console.Console()
+        if isinstance(error, DebusineError):
+            console.print("[red]Command failed:[/]")
+            console.print(error.asdict())
+        else:
+            console.print("[red]Command failed:[/]", end=" ")
+            console.print(str(error), highlight=False, markup=False)
+
+    def show_error(self, error: Exception) -> NoReturn:
+        """Output a Debusine error."""
+        if self.args.yaml:
+            self._show_error_yaml(error)
+        else:
+            self._show_error_rich(error)
+        raise SystemExit(3)
 
     @classmethod
     def _parse_yaml_data(cls, data_yaml: str) -> dict[str, Any]:
@@ -374,16 +406,6 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
 
 class ModelCommand(Command, abc.ABC, Generic[Model]):
     """Base for commands that list and show client models."""
-
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        super().configure(parser)
-        parser.add_argument(
-            "--yaml",
-            action="store_true",
-            help="Output data as machine readable YAML.",
-        )
 
     def _list_yaml(self, instances: Iterable[Model]) -> None:
         """Print the list as YAML."""

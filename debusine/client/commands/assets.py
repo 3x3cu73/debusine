@@ -48,21 +48,19 @@ class Create(RequiredInputDataCommand, WorkspaceCommand, group="asset"):
                     workspace=self.workspace,
                 )
         except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-            self.print_yaml_output(output)
-            raise SystemExit(3)
-        else:
-            # TODO: Ideally this would show a URL instead like everything
-            # else, but assets don't have a web view at the moment.
-            self.print_yaml_output(
-                {
-                    "result": "success",
-                    "message": (
-                        f"New asset created in {self.debusine.base_api_url} "
-                        f"in workspace {asset.workspace} with id {asset.id}."
-                    ),
-                }
-            )
+            self.show_error(err)
+
+        # TODO: Ideally this would show a URL instead like everything
+        # else, but assets don't have a web view at the moment.
+        self.print_yaml_output(
+            {
+                "result": "success",
+                "message": (
+                    f"New asset created in {self.debusine.base_api_url} "
+                    f"in workspace {asset.workspace} with id {asset.id}."
+                ),
+            }
+        )
 
 
 class LegacyCreate(
@@ -116,9 +114,8 @@ class List(DebusineCommand, group="asset"):
                     workspace=workspace,
                 )
         except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-            self.print_yaml_output(output)
-            raise SystemExit(3)
+            self.show_error(err)
+
         self.print_yaml_output(model_to_json_serializable_list(assets))
 
 

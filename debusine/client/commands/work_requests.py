@@ -145,22 +145,19 @@ class Create(RequiredInputDataCommand, WorkspaceCommand, group="work-request"):
             event_reactions=parsed_event_reactions,
         )
 
-        output: dict[str, Any]
         try:
             with self._api_call_or_fail():
                 work_request_created = self.debusine.work_request_create(
                     work_request
                 )
         except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-        else:
-            output = {
-                'result': 'success',
-                'message': (
-                    f"Work request registered: {work_request_created.url}"
-                ),
-                'work_request_id': work_request_created.id,
-            }
+            self.show_error(err)
+
+        output: dict[str, Any] = {
+            'result': 'success',
+            'message': (f"Work request registered: {work_request_created.url}"),
+            'work_request_id': work_request_created.id,
+        }
         self.print_yaml_output(output)
 
 
