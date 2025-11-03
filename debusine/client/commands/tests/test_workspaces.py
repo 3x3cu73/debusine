@@ -34,7 +34,11 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
         self.debusine = build_debusine.return_value
 
     def cli(
-        self, args: list[str], current: WorkspaceInheritanceChain
+        self,
+        args: list[str],
+        *,
+        current: WorkspaceInheritanceChain,
+        expected_stderr: str = "",
     ) -> WorkspaceInheritanceChain | None:
         """
         Run the command with the given arguments.
@@ -58,7 +62,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 ["workspace", "inheritance", "workspace"] + args
             )
             stderr, stdout = self.capture_output(cli.execute)
-            self.assertEqual(stderr, "")
+            self.assertEqual(stderr, expected_stderr)
             if set_inheritance.called:
                 submitted = set_inheritance.call_args.kwargs["chain"]
                 assert isinstance(submitted, WorkspaceInheritanceChain)
@@ -106,9 +110,9 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 cli.execute, assert_system_exit_code=3
             )
             self.assertEqual(
-                stdout, "result: failure\nerror:\n  error: expected error\n"
+                stderr, "result: failure\nerror:\n  error: expected error\n"
             )
-            self.assertEqual(stderr, "")
+            self.assertEqual(stdout, "")
 
     def test_change(self) -> None:
         El = WorkspaceInheritanceChainElement
@@ -178,10 +182,14 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             stderr, stdout = self.capture_output(
                 cli.execute, assert_system_exit_code=3
             )
+            self.assertEqual(stdout, "")
             self.assertEqual(
-                stdout, "result: failure\nerror:\n  error: expected error\n"
+                stderr,
+                "Error setting inheritance:\n\n"
+                "result: failure\n"
+                "error:\n"
+                "  error: expected error\n",
             )
-            self.assertEqual(stderr, "")
             set_inheritance.assert_called_with(
                 "workspace", chain=self.chain(El(id=1), El(id=1))
             )
@@ -204,10 +212,31 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 self.chain(el3, el2, el1),
             )
 
-    def test_edit_failed(self) -> None:
-        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
-            self_.value = self.chain(el3, el2, el1).dict()
+    def test_edit_old_new_same(self) -> None:
+        def mock_edit(self_: YamlEditor[list[Any]]) -> bool:
+            self_.value = self.chain(el1, el2, el3).dict()["chain"]
             self_.cleanup()
+            return True
+
+        El = WorkspaceInheritanceChainElement
+        el1, el2, el3 = El(id=1), El(id=2), El(id=3)
+        with mock.patch(
+            "debusine.utils.input.YamlEditor.edit",
+            side_effect=mock_edit,
+            autospec=True,
+        ):
+            # self.cli returns None if Debusine.set_inheritance is not called
+            # (it's not called because the user didn't try changing the
+            # inheritance chain)
+            self.assertIsNone(
+                self.cli(["--edit"], current=self.chain(el1, el2, el3)),
+            )
+
+    def test_edit_failed_editor_returns_error(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.cleanup()
+            # Editor failed (e.g. user never wrote the expected YAML data
+            # structure)
             return False
 
         El = WorkspaceInheritanceChainElement
@@ -219,6 +248,95 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
         ):
             self.assertIsNone(
                 self.cli(["--edit"], current=self.chain(el1, el2, el3))
+            )
+
+    def test_edit_failed_apply_inheritance_failed_one_retry(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.chain(El(workspace="does-not-exist")).dict()[
+                "chain"
+            ]
+            self_.cleanup()
+            return True
+
+        El = WorkspaceInheritanceChainElement
+        with (
+            mock.patch(
+                "debusine.utils.input.YamlEditor.edit",
+                side_effect=mock_edit,
+                autospec=True,
+            ),
+            mock.patch(
+                "debusine.client.commands."
+                "workspaces.Inheritance._apply_inheritance",
+                side_effect=DebusineError(
+                    problem={"error": "Workspace name does not exist"}
+                ),
+                autospec=True,
+            ),
+            mock.patch(
+                "debusine.utils.input.YamlEditor.confirm",
+                # Re-try once, then give up
+                side_effect=[True, False],
+                autospec=True,
+            ),
+        ):
+            expected_stderr = (
+                "Error setting inheritance:\n"
+                "\n"
+                "result: failure\n"
+                "error:\n"
+                "  error: Workspace name does not exist\n"
+            )
+            self.assertIsNone(
+                self.cli(
+                    ["--edit"],
+                    current=self.chain(El(workspace="devel")),
+                    expected_stderr=expected_stderr * 2,
+                )
+            )
+
+    def test_edit_api_call_failed(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.chain(el3, el2, el1).dict()["chain"]
+            self_.cleanup()
+            return True
+
+        El = WorkspaceInheritanceChainElement
+        el1, el2, el3 = El(id=1), El(id=2), El(id=3)
+        with (
+            mock.patch(
+                "debusine.utils.input.YamlEditor.edit",
+                side_effect=mock_edit,
+                autospec=True,
+            ),
+            mock.patch(
+                "debusine.client.commands."
+                "workspaces.Inheritance._apply_inheritance",
+                side_effect=[
+                    DebusineError(problem={"error": "expected error"}),
+                    WorkspaceInheritanceChain(),
+                ],
+                autospec=True,
+            ),
+            mock.patch(
+                "debusine.utils.input.YamlEditor.confirm",
+                side_effect=[True, False],
+                autospec=True,
+            ),
+        ):
+            expected_stderr = (
+                "Error setting inheritance:\n"
+                "\n"
+                "result: failure\n"
+                "error:\n"
+                "  error: expected error\n"
+            )
+            self.assertIsNone(
+                self.cli(
+                    ["--edit"],
+                    current=self.chain(),
+                    expected_stderr=expected_stderr,
+                )
             )
 
     def test_missing_legacy_workspace_uses_standard_one(self) -> None:

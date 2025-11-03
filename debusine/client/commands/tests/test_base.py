@@ -11,6 +11,7 @@
 
 import argparse
 import http
+import io
 import logging
 import sys
 from collections.abc import Iterable
@@ -129,6 +130,13 @@ class CommandTests(BaseCliTests):
         data = {"message": "x" * 100}
         stderr, stdout = self.capture_output(cmd._print_yaml, args=[data])
         self.assertEqual(stdout.count("\n"), 1)
+
+    def test_print_yaml_stderr(self) -> None:
+        data = {"key": "value"}
+        stream = io.StringIO()
+
+        Command._print_yaml(data, file=stream)
+        self.assertEqual(stream.getvalue(), yaml.safe_dump(data))
 
 
 class DebusineCommandTests(BaseCliTests):
