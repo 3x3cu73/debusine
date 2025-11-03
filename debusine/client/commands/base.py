@@ -178,11 +178,6 @@ class Command(abc.ABC):
         raise SystemExit(3)
 
     @staticmethod
-    def isatty() -> bool:
-        """Check if output goes to a tty."""
-        return sys.stdout.isatty()
-
-    @staticmethod
     def _print_yaml(data: Any, *, file: TextIO | None = None) -> None:
         """Print data to stdout as yaml."""
         output = yaml.safe_dump(data, sort_keys=False, width=math.inf)
@@ -380,6 +375,16 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
 class ModelCommand(Command, abc.ABC, Generic[Model]):
     """Base for commands that list and show client models."""
 
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "--yaml",
+            action="store_true",
+            help="Output data as machine readable YAML.",
+        )
+
     def _list_yaml(self, instances: Iterable[Model]) -> None:
         """Print the list as YAML."""
         if self.yaml_in_input:
@@ -394,10 +399,10 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
 
     def list(self, instances: Iterable[Model]) -> None:
         """Output a list of instances."""
-        if self.isatty():
-            self._list_rich(instances)
-        else:
+        if self.args.yaml:
             self._list_yaml(instances)
+        else:
+            self._list_rich(instances)
 
     def _show_yaml(self, instance: Model) -> None:
         """Show an instance in machine parsable YAML."""
@@ -411,10 +416,10 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
 
     def show(self, instance: Model) -> None:
         """Output a list of collections."""
-        if self.isatty():
-            self._show_rich(instance)
-        else:
+        if self.args.yaml:
             self._show_yaml(instance)
+        else:
+            self._show_rich(instance)
 
 
 class InputDataCommand(Command, abc.ABC):
@@ -429,7 +434,7 @@ class InputDataCommand(Command, abc.ABC):
         data: str
         match file:
             case "-":
-                if self.isatty() and sys.stdin.isatty():
+                if sys.stdout.isatty() and sys.stdin.isatty():
                     console = rich.console.Console()
                     console.print(
                         "[bold]Waiting for YAML input...[/]"

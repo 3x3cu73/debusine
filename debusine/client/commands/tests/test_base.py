@@ -13,7 +13,6 @@ import argparse
 import http
 import io
 import logging
-import sys
 from collections.abc import Iterable
 from functools import partial
 from typing import Any, NoReturn
@@ -113,12 +112,6 @@ class CommandTests(BaseCliTests):
     def test_create_not_found(self) -> None:
         args = self.build_parsed_namespace()
         self.assertIsNone(Command.create(args))
-
-    def test_isatty(self) -> None:
-        with mock.patch.object(sys.stdout, "isatty", return_value=True):
-            self.assertTrue(Command.isatty())
-        with mock.patch.object(sys.stdout, "isatty", return_value=False):
-            self.assertFalse(Command.isatty())
 
     @Command.preserve_registry()
     def test_print_yaml(self) -> None:
@@ -473,11 +466,10 @@ class ModelCommandTests(BaseCliTests):
 
     def test_list_select_yaml(self) -> None:
         sample = StrictBaseModel()
-        command = self.build_command()
+        command = self.build_command(yaml=True)
         with (
             mock.patch.object(command, "_list_rich") as list_rich,
             mock.patch.object(command, "_list_yaml") as list_yaml,
-            mock.patch.object(command, "isatty", return_value=False),
         ):
             command.list([sample])
         list_yaml.assert_called_once()
@@ -485,11 +477,10 @@ class ModelCommandTests(BaseCliTests):
 
     def test_list_select_rich(self) -> None:
         sample = StrictBaseModel()
-        command = self.build_command()
+        command = self.build_command(yaml=False)
         with (
             mock.patch.object(command, "_list_rich") as list_rich,
             mock.patch.object(command, "_list_yaml") as list_yaml,
-            mock.patch.object(command, "isatty", return_value=True),
         ):
             command.list([sample])
         list_yaml.assert_not_called()
@@ -532,11 +523,10 @@ class ModelCommandTests(BaseCliTests):
 
     def test_show_select_yaml(self) -> None:
         sample = StrictBaseModel()
-        command = self.build_command()
+        command = self.build_command(yaml=True)
         with (
             mock.patch.object(command, "_show_rich") as show_rich,
             mock.patch.object(command, "_show_yaml") as show_yaml,
-            mock.patch.object(command, "isatty", return_value=False),
         ):
             command.show(sample)
         show_yaml.assert_called_once()
@@ -544,11 +534,10 @@ class ModelCommandTests(BaseCliTests):
 
     def test_show_select_rich(self) -> None:
         sample = StrictBaseModel()
-        command = self.build_command()
+        command = self.build_command(yaml=False)
         with (
             mock.patch.object(command, "_show_rich") as show_rich,
             mock.patch.object(command, "_show_yaml") as show_yaml,
-            mock.patch.object(command, "isatty", return_value=True),
         ):
             command.show(sample)
         show_yaml.assert_not_called()
@@ -593,32 +582,33 @@ class InputDataCommandTests(BaseCliTests):
             stderr, "Error: data must be a dictionary. It is empty\n"
         )
 
-    def test_read_stdin_pipe(self) -> None:
-        command = self.build_command()
-        with (
-            mock.patch.object(command, "isatty", return_value=False),
-            self.patch_sys_stdin_read("test: 1") as mock_stdin,
-            mock.patch("rich.console.Console.print") as console_print,
+    def test_show_read_stdin_message(self) -> None:
+        for stdin_isatty, stdout_isatty, expected in (
+            (False, False, False),
+            (True, False, False),
+            (False, True, False),
+            (True, True, True),
         ):
-            mock_stdin.isatty.return_value = False
-            self.assertEqual(command.read_input_data("-"), {"test": 1})
-        console_print.assert_not_called()
-
-    def test_read_stdin_pipe_stdout_tty(self) -> None:
-        command = self.build_command()
-        with (
-            mock.patch.object(command, "isatty", return_value=True),
-            self.patch_sys_stdin_read("test: 1") as mock_stdin,
-            mock.patch("rich.console.Console.print") as console_print,
-        ):
-            mock_stdin.isatty.return_value = False
-            self.assertEqual(command.read_input_data("-"), {"test": 1})
-        console_print.assert_not_called()
+            with self.subTest(
+                stdin_isatty=stdout_isatty, stdout_isatty=stdout_isatty
+            ):
+                command = self.build_command()
+                with (
+                    mock.patch("sys.stdout.isatty", return_value=stdout_isatty),
+                    self.patch_sys_stdin_read("test: 1") as mock_stdin,
+                    mock.patch("rich.console.Console.print") as console_print,
+                ):
+                    mock_stdin.isatty.return_value = stdin_isatty
+                    self.assertEqual(command.read_input_data("-"), {"test": 1})
+                    if expected:
+                        console_print.assert_called()
+                    else:
+                        console_print.assert_not_called()
 
     def test_read_stdin_pipe_empty(self) -> None:
         command = self.build_command()
         with (
-            mock.patch.object(command, "isatty", return_value=False),
+            mock.patch("sys.stdout.isatty", return_value=False),
             self.patch_sys_stdin_read("") as mock_stdin,
             mock.patch("rich.console.Console.print") as console_print,
         ):
@@ -626,30 +616,10 @@ class InputDataCommandTests(BaseCliTests):
             self.assertEqual(command.read_input_data("-"), {})
         console_print.assert_not_called()
 
-    def test_read_stdin_tty(self) -> None:
-        command = self.build_command()
-        with (
-            mock.patch.object(command, "isatty", return_value=True),
-            self.patch_sys_stdin_read("test: 1"),
-            mock.patch("rich.console.Console.print") as console_print,
-        ):
-            self.assertEqual(command.read_input_data("-"), {"test": 1})
-        console_print.assert_called()
-
-    def test_read_stdin_tty_stdout_pipe(self) -> None:
-        command = self.build_command()
-        with (
-            mock.patch.object(command, "isatty", return_value=False),
-            self.patch_sys_stdin_read("test: 1"),
-            mock.patch("rich.console.Console.print") as console_print,
-        ):
-            self.assertEqual(command.read_input_data("-"), {"test": 1})
-        console_print.assert_not_called()
-
     def test_read_stdin_tty_empty(self) -> None:
         command = self.build_command()
         with (
-            mock.patch.object(command, "isatty", return_value=True),
+            mock.patch("sys.stdout.isatty", return_value=True),
             self.patch_sys_stdin_read(""),
             mock.patch("rich.console.Console.print") as console_print,
         ):
