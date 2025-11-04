@@ -29,7 +29,6 @@ from debusine.client.commands.base import (
     OptionalInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType, model_to_json_serializable_dict
 
 
@@ -83,13 +82,10 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
         except ValueError as exc:
             self._fail(f"Cannot create artifact: {exc}")
 
-        try:
-            with self._api_call_or_fail():
-                artifact_created = self.debusine.artifact_create(
-                    local_artifact, workspace=workspace, expire_at=expire_at
-                )
-        except DebusineError as err:
-            self.show_error(err)
+        with self._api_call_or_fail():
+            artifact_created = self.debusine.artifact_create(
+                local_artifact, workspace=workspace, expire_at=expire_at
+            )
 
         output: dict[str, Any]
         output = {
@@ -247,7 +243,6 @@ class ImportDebian(WorkspaceCommand, group="artifact", name="import-debian"):
             FileNotFoundError,
             ValueError,
             RequestException,
-            DebusineError,
         ) as err:
             self.show_error(err)
 

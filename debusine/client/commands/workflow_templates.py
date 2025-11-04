@@ -25,7 +25,6 @@ from debusine.client.commands.base import (
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 
 
@@ -136,10 +135,7 @@ class Create(CreateBase, WorkflowTemplateCommand, group="workflow-template"):
 
     def run(self) -> None:
         """Run the command."""
-        try:
-            created = self.create_new()
-        except DebusineError as err:
-            self.show_error(err)
+        created = self.create_new()
         self.show(created)
 
 
@@ -165,10 +161,7 @@ class LegacyCreate(
 
     def run(self) -> None:
         """Run the command."""
-        try:
-            created = self.create_new()
-        except DebusineError as err:
-            self.show_error(err)
+        created = self.create_new()
 
         output: dict[str, Any]
         url = self.debusine.webui_url(

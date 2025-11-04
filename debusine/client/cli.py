@@ -150,4 +150,4 @@ class Cli:
         signal.signal(signal.SIGTERM, self._exit)
 
         command = self.get_command()
-        command.run()
+        command.run_porcelain()

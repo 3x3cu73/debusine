@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
 
 import rich.console
+import rich.json
 import yaml
 
 from debusine.client import exceptions
@@ -175,6 +176,13 @@ class Command(abc.ABC):
     def run(self) -> None:
         """Run the command."""
 
+    def run_porcelain(self) -> None:
+        """Run the command, managing well known exceptions."""
+        try:
+            self.run()
+        except DebusineError as e:
+            self.show_error(e)
+
     @staticmethod
     def _fail(error: object, *, summary: str | None = None) -> NoReturn:
         print(error, file=sys.stderr)
@@ -208,8 +216,10 @@ class Command(abc.ABC):
         """Output a Debusine error for humans."""
         console = rich.console.Console()
         if isinstance(error, DebusineError):
-            console.print("[red]Command failed:[/]")
-            console.print(error.asdict())
+            console.print(
+                "[red]Command failed:[/]",
+                rich.json.JSON.from_data(error.asdict(), indent=2),
+            )
         else:
             console.print("[red]Command failed:[/]", end=" ")
             console.print(str(error), highlight=False, markup=False)

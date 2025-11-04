@@ -17,7 +17,6 @@ from debusine.client.commands.base import (
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.exceptions import DebusineError
 from debusine.client.models import model_to_json_serializable_list
 
 
@@ -40,15 +39,12 @@ class Create(RequiredInputDataCommand, WorkspaceCommand, group="asset"):
 
         asset_data = asset_data_model(category, self.input_data)
 
-        try:
-            with self._api_call_or_fail():
-                asset = self.debusine.asset_create(
-                    category=category,
-                    data=asset_data,
-                    workspace=self.workspace,
-                )
-        except DebusineError as err:
-            self.show_error(err)
+        with self._api_call_or_fail():
+            asset = self.debusine.asset_create(
+                category=category,
+                data=asset_data,
+                workspace=self.workspace,
+            )
 
         # TODO: Ideally this would show a URL instead like everything
         # else, but assets don't have a web view at the moment.
@@ -106,15 +102,12 @@ class List(DebusineCommand, group="asset"):
                 "At least one of --id, --workspace, and --work-request must "
                 "be specified."
             )
-        try:
-            with self._api_call_or_fail():
-                assets = self.debusine.asset_list(
-                    asset_id=asset,
-                    work_request=work_request,
-                    workspace=workspace,
-                )
-        except DebusineError as err:
-            self.show_error(err)
+        with self._api_call_or_fail():
+            assets = self.debusine.asset_list(
+                asset_id=asset,
+                work_request=work_request,
+                workspace=workspace,
+            )
 
         self.print_yaml_output(model_to_json_serializable_list(assets))
 
