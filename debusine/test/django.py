@@ -47,7 +47,7 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, connections, transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 from django.test.client import JSON_CONTENT_TYPE_RE
@@ -324,6 +324,16 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         sid = transaction.savepoint()
         yield sid
         transaction.savepoint_rollback(sid)
+
+    @contextlib.contextmanager
+    def separate_connection(self, alias: str) -> Generator[None]:
+        """Temporarily open a separate database connection."""
+        connections[alias] = temp_connection = connection.copy(alias)
+        try:
+            yield
+        finally:
+            del connections[alias]
+            temp_connection.close()
 
     def assertResponseHTML(
         self,
