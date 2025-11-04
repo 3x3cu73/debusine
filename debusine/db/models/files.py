@@ -79,6 +79,7 @@ class File(models.Model):
     size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["sha256", "size"],

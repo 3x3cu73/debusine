@@ -320,6 +320,7 @@ class Worker(models.Model):
     objects = WorkerManager.from_queryset(WorkerQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             # Non-Celery workers must have a token.
             CheckConstraint(

@@ -184,6 +184,11 @@ class Token(models.Model):
 
     key: str
 
+    objects = TokenManager()
+
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the token. If it's a new token it generates a key."""
         if not self.hash:
@@ -216,8 +221,6 @@ class Token(models.Model):
     def _generate_hash(cls, secret: str) -> str:
         """Hash the given secret."""
         return hashlib.sha256(secret.encode()).hexdigest()
-
-    objects = TokenManager()
 
 
 SYSTEM_USER_NAME = "_system"
@@ -277,6 +280,7 @@ class User(AbstractUser):
     objects = UserManager()  # type: ignore[misc]
 
     class Meta(AbstractUserMeta):
+        base_manager_name = "objects"
         constraints = [
             # System users must not have an email address.
             CheckConstraint(
@@ -517,6 +521,7 @@ class Group(models.Model):
     objects = GroupManager.from_queryset(GroupQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["name", "scope"],
@@ -868,6 +873,9 @@ class GroupAuditLog(models.Model):
     changes = models.JSONField()
 
     objects = GroupAuditLogManager()
+
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
 
     @property
     def changes_model(self) -> GroupAuditLogEntry:

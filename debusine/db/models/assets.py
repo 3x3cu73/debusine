@@ -247,6 +247,7 @@ class Asset(models.Model):
     objects = AssetManager.from_queryset(AssetQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             JsonDataUniqueConstraint(
                 fields=["data->>'name'"],
@@ -406,6 +407,7 @@ class AssetUsage(models.Model):
     objects = AssetUsageManager.from_queryset(AssetUsageQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["asset", "workspace"],
