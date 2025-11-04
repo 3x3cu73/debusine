@@ -44,6 +44,8 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     LintianFailOnSeverity,
     LookupMultiple,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
 )
@@ -1607,7 +1609,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-    def _prepare_test_callback_regression_analysis(self) -> WorkRequest:
+    def _prepare_test_callback_regression_analysis(
+        self,
+    ) -> tuple[WorkRequest, Artifact]:
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -1623,16 +1627,17 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             result=WorkRequest.Results.SUCCESS,
             validate=False,
         )
+        reference_autopkgtest_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.AUTOPKGTEST,
+            data={
+                "results": {"upstream": {"status": "PASS"}},
+                "architecture": "amd64",
+            },
+            workspace=reference_autopkgtest_task.workspace,
+            work_request=reference_autopkgtest_task,
+        )
         sid_qa_results.manager.add_artifact(
-            self.playground.create_artifact(
-                category=ArtifactCategory.AUTOPKGTEST,
-                data={
-                    "results": {"upstream": {"status": "PASS"}},
-                    "architecture": "amd64",
-                },
-                workspace=reference_autopkgtest_task.workspace,
-                work_request=reference_autopkgtest_task,
-            )[0],
+            reference_autopkgtest_artifact,
             user=self.playground.get_default_user(),
             variables={
                 "package": "hello",
@@ -1643,7 +1648,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-        return self.orchestrate(
+        workflow = self.orchestrate(
             extra_data={
                 "reference_prefix": "reference-qa-result|",
                 "source_artifact": source_artifact.id,
@@ -1664,11 +1669,14 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             architectures=["amd64"],
             sbuild_workflow_source_artifact=source_artifact,
         )
+        return workflow, reference_autopkgtest_artifact
 
     @preserve_task_registry()
     def test_callback_regression_analysis_success(self) -> None:
         """The collation callback succeeds if there were no regressions."""
-        workflow = self._prepare_test_callback_regression_analysis()
+        workflow, reference_autopkgtest_artifact = (
+            self._prepare_test_callback_regression_analysis()
+        )
         assert workflow.parent is not None
 
         # Add an extra sub-workflow with no regression-analysis callbacks,
@@ -1687,7 +1695,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
-        self.playground.create_artifact(
+        new_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
             data={
                 "results": {"upstream": {"status": "PASS"}},
@@ -1717,11 +1725,28 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest.refresh_from_db()
         self.assertEqual(autopkgtest.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(autopkgtest.result, WorkRequest.Results.SUCCESS)
+        workflow.refresh_from_db()
+        assert workflow.output_data is not None
+        self.assertEqual(
+            workflow.output_data.regression_analysis,
+            {
+                "autopkgtest:hello:amd64": RegressionAnalysis(
+                    original_url=(
+                        reference_autopkgtest_artifact.get_absolute_url()
+                    ),
+                    new_url=new_autopkgtest_artifact.get_absolute_url(),
+                    status=RegressionAnalysisStatus.STABLE,
+                    details={"upstream": "stable"},
+                )
+            },
+        )
 
     @preserve_task_registry()
     def test_callback_regression_analysis_failure(self) -> None:
         """The collation callback fails if there were regressions."""
-        workflow = self._prepare_test_callback_regression_analysis()
+        workflow, reference_autopkgtest_artifact = (
+            self._prepare_test_callback_regression_analysis()
+        )
         assert workflow.parent is not None
 
         self.playground.advance_work_request(
@@ -1736,7 +1761,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
-        self.playground.create_artifact(
+        new_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
             data={
                 "results": {"upstream": {"status": "FAIL"}},
@@ -1766,3 +1791,17 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.FAILURE)
+        assert workflow.output_data is not None
+        self.assertEqual(
+            workflow.output_data.regression_analysis,
+            {
+                "autopkgtest:hello:amd64": RegressionAnalysis(
+                    original_url=(
+                        reference_autopkgtest_artifact.get_absolute_url()
+                    ),
+                    new_url=new_autopkgtest_artifact.get_absolute_url(),
+                    status=RegressionAnalysisStatus.REGRESSION,
+                    details={"upstream": "regression"},
+                )
+            },
+        )
