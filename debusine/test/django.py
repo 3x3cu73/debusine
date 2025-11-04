@@ -47,7 +47,7 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
-from django.db import connection, connections, transaction
+from django.db import OperationalError, connection, connections, transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 from django.test.client import JSON_CONTENT_TYPE_RE
@@ -72,6 +72,7 @@ from debusine.db.models.permissions import (
     get_resource_workspace,
     resolve_roles_list,
 )
+from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.db.playground.scenarios import Scenario
 from debusine.tasks.models import BaseTaskDataModel
 from debusine.test.playground import Playground
@@ -1045,6 +1046,34 @@ class TransactionTestCase(
                     method_scenario, scenario_name=name, set_current=True
                 )
                 setattr(self, name, method_scenario)
+
+    def assert_work_requests_locked(
+        self, *, locked: Sequence[WorkRequest], unlocked: Sequence[WorkRequest]
+    ) -> None:
+        """Check that the given work requests are locked/unlocked for update."""
+        with self.separate_connection(alias := "test-locks"):
+            qs: QuerySet[WorkRequest] = WorkRequestQuerySet(
+                WorkRequest, using=alias
+            )
+            for wr in locked:
+                with (
+                    transaction.atomic(using=alias),
+                    self.assertRaisesRegex(
+                        OperationalError, "could not obtain lock"
+                    ),
+                ):
+                    # .exists() is enough here, since the query set contains
+                    # at most one row.
+                    qs.select_for_update(nowait=True, no_key=True).filter(
+                        id=wr.id
+                    ).exists()
+            for wr in unlocked:
+                with transaction.atomic(using=alias):
+                    # .exists() is enough here, since the query set contains
+                    # at most one row.
+                    qs.select_for_update(nowait=True, no_key=True).filter(
+                        id=wr.id
+                    ).exists()
 
 
 class TestCase(

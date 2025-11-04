@@ -26,6 +26,7 @@ from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
 from django.core.validators import ProhibitNullCharactersValidator
+from django.db import transaction
 from django.template.response import SimpleTemplateResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -74,7 +75,12 @@ from debusine.tasks.models import (
     RegressionAnalysisStatus,
     SystemBootstrapRepository,
 )
-from debusine.test.django import AllowAll, TestCase, override_permission
+from debusine.test.django import (
+    AllowAll,
+    TestCase,
+    TransactionTestCase,
+    override_permission,
+)
 from debusine.web.icons import Icons
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
@@ -1861,6 +1867,37 @@ class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
         self.assertEqual(self.work_request.aborted_by, self.scenario.user)
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         self.assertRedirects(response, self.work_request.get_absolute_url())
+
+
+class WorkRequestAbortViewTransactionTests(ViewTestMixin, TransactionTestCase):
+    """Test transactional behaviour of WorkRequestAbortView."""
+
+    scenario = scenarios.DefaultContext()
+
+    def test_locks_workflow(self) -> None:
+        """The view locks all work requests in the workflow."""
+        with transaction.atomic():
+            workflow = self.playground.create_workflow()
+            work_requests = [
+                workflow.create_child_worker("noop") for _ in range(2)
+            ]
+            self.playground.advance_work_request(
+                work_requests[0], mark_pending=True
+            )
+            unrelated = self.playground.create_worker_task()
+
+        with transaction.atomic():
+            self.client.force_login(self.scenario.user)
+            with override_permission(WorkRequest, "can_abort", AllowAll):
+                self.client.post(work_requests[0].get_absolute_url_abort())
+
+            work_requests[0].refresh_from_db()
+            self.assertEqual(
+                work_requests[0].status, WorkRequest.Statuses.ABORTED
+            )
+            self.assert_work_requests_locked(
+                locked=[workflow, *work_requests], unlocked=[unrelated]
+            )
 
 
 class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):

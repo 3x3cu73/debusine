@@ -30,7 +30,11 @@ logger = logging.getLogger(__name__)
 def run_workflow_task(work_request_id: int) -> bool:
     """Run a workflow callback or workflow in Celery."""
     try:
-        work_request = WorkRequest.objects.get(pk=work_request_id)
+        work_request = (
+            WorkRequest.objects.filter(id=work_request_id)
+            .lock_workflows_for_update()
+            .get()
+        )
     except WorkRequest.DoesNotExist:
         logger.error("Work request %d does not exist", work_request_id)
         raise

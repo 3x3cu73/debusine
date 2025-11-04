@@ -10,6 +10,7 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
+from operator import attrgetter
 from typing import Any
 from uuid import uuid4
 
@@ -77,6 +78,7 @@ def _worker_changed(
         schedule_for_worker(instance)
 
 
+@transaction.atomic
 def _assign_work_request_to_worker(
     work_request: WorkRequest, worker: Worker
 ) -> WorkRequest | None:
@@ -100,6 +102,9 @@ def _assign_work_request_to_worker(
         return None
 
     try:
+        # We don't need to try to lock the whole workflow here, since
+        # WorkRequest.assign_worker has no cascading effects on other work
+        # requests.
         work_request = WorkRequest.objects.select_for_update(nowait=True).get(
             id=work_request.id
         )
@@ -108,6 +113,7 @@ def _assign_work_request_to_worker(
             "[SCHEDULER] Failed to lock WorkRequest %s",
             work_request,
         )
+        transaction.set_rollback(True)
         return None
 
     if work_request.worker:  # pragma: no cover
@@ -178,19 +184,47 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
                 work_request, worker
             )
         except AssignToWorkerError as exc:
-            logger.error(
-                "Error assigning work request %s/%s (%s): %s",
-                work_request.task_type,
-                work_request.task_name,
-                work_request.id,
-                exc.message,
-            )
-            work_request.mark_completed(
-                WorkRequest.Results.ERROR,
-                output_data=OutputData(
-                    errors=[OutputDataError(message=exc.message, code=exc.code)]
-                ),
-            )
+            with transaction.atomic():
+                # _assign_work_request_to_worker runs in its own savepoint,
+                # so any update locks it holds will be released in case an
+                # exception is raised, allowing this to be called in the
+                # exception handler without risking a deadlock on
+                # WorkRequest locks.  We must still use nowait=True, both
+                # because we're in the scheduler and can't block, and
+                # because we're within a Worker update lock and don't want
+                # to risk something else trying to acquire WorkRequest and
+                # Worker locks in the opposite order.
+                try:
+                    WorkRequest.objects.filter(
+                        id=work_request.id
+                    ).lock_workflows_for_update(nowait=True)
+                except django.db.DatabaseError:
+                    # Not ideal, but we'll try the same work request again
+                    # later.
+                    logger.debug(
+                        "[SCHEDULER] Failed to lock WorkRequest %s to record"
+                        " error",
+                        work_request,
+                    )
+                    transaction.set_rollback(True)
+                else:
+                    logger.error(
+                        "Error assigning work request %s/%s (%s): %s",
+                        work_request.task_type,
+                        work_request.task_name,
+                        work_request.id,
+                        exc.message,
+                    )
+                    work_request.mark_completed(
+                        WorkRequest.Results.ERROR,
+                        output_data=OutputData(
+                            errors=[
+                                OutputDataError(
+                                    message=exc.message, code=exc.code
+                                )
+                            ]
+                        ),
+                    )
         else:
             if assigned_work_request is not None:
                 return assigned_work_request
@@ -281,7 +315,23 @@ def schedule_internal() -> list[WorkRequest]:
         | Q(id__in=pending_waits)
     )
 
-    workflow_root_ids: set[int] = set()
+    try:
+        pending_combined.lock_workflows_for_update(nowait=True)
+    except django.db.DatabaseError:
+        # Something like select_for_update(skip_locked=True) might be
+        # better, allowing us to make some progress, but it's unclear how to
+        # acquire a lock on only those work requests that are in workflows
+        # that can be locked as a whole without blocking.  This should be
+        # fine provided that nothing holds a lock for too long on workflows
+        # that had pending internal work requests at the start of its
+        # transaction.
+        logger.debug(
+            "[SCHEDULER] Failed to lock workflows with pending internal"
+            " work requests"
+        )
+        return []
+
+    workflow_roots: set[WorkRequest] = set()
     result: list[WorkRequest] = []
     for work_request in pending_combined:
         match (work_request.task_type, work_request.task_name):
@@ -307,8 +357,8 @@ def schedule_internal() -> list[WorkRequest]:
                 # sub-workflow is pending then its root workflow may deal
                 # with populating it.
                 # Workflows always have a root.
-                assert work_request.workflow_root_id is not None
-                workflow_root_ids.add(work_request.workflow_root_id)
+                assert work_request.workflow_root is not None
+                workflow_roots.add(work_request.workflow_root)
 
             case (TaskTypes.WAIT, _):
                 # Wait tasks are marked running immediately, but otherwise
@@ -322,11 +372,7 @@ def schedule_internal() -> list[WorkRequest]:
                     f"Unexpected internal task name: {unreachable}"
                 )
 
-    for workflow_root in (
-        WorkRequest.objects.filter(id__in=workflow_root_ids)
-        .order_by("id")
-        .select_for_update()
-    ):
+    for workflow_root in sorted(workflow_roots, key=attrgetter("id")):
         # Workflows are populated by the corresponding workflow
         # orchestrator.  This may take a while, so we delegate it to a
         # Celery task.
@@ -340,7 +386,7 @@ def schedule_internal() -> list[WorkRequest]:
 @transaction.atomic
 def complete_wait_tasks() -> None:
     """Mark certain wait tasks as completed."""
-    for work_request in (
+    qs = (
         WorkRequest.objects.running()
         .filter(task_type=TaskTypes.WAIT)
         .filter(
@@ -372,7 +418,25 @@ def complete_wait_tasks() -> None:
             )
         )
         .exclude(task_name="delay", delay_until__gt=timezone.now())
-    ):
+    )
+
+    try:
+        qs.lock_workflows_for_update(nowait=True)
+    except django.db.DatabaseError:
+        # Something like select_for_update(skip_locked=True) might be
+        # better, allowing us to make some progress, but it's unclear how to
+        # acquire a lock on only those work requests that are in workflows
+        # that can be locked as a whole without blocking.  This should be
+        # fine provided that nothing holds a lock for too long on workflows
+        # that had pending internal work requests at the start of its
+        # transaction.
+        logger.debug(
+            "[SCHEDULER] Failed to lock workflows with pending internal"
+            " work requests"
+        )
+        return
+
+    for work_request in qs:
         match work_request.task_name:
             case "delay":
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)

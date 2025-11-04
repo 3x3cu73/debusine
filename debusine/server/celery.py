@@ -76,17 +76,26 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
             # No need to update DB state
             return False
         else:
-            work_request.mark_completed(
-                WorkRequest.Results.SUCCESS
-                if result
-                else WorkRequest.Results.FAILURE
-            )
-            return result
+            # Lock the whole workflow and mark the work request as
+            # completed.
+            with transaction.atomic():
+                WorkRequest.objects.filter(
+                    id=work_request.id
+                ).lock_workflows_for_update()
+                work_request.mark_completed(
+                    WorkRequest.Results.SUCCESS
+                    if result
+                    else WorkRequest.Results.FAILURE
+                )
+                return result
 
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
 @shared_task  # type: ignore[misc]
+# Unlike some other Celery tasks, this must _not_ be decorated with
+# @transaction.atomic, because it needs to do finer-grained transaction
+# control.
 def run_server_task(work_request_id: int) -> bool:
     """
     Run a :py:class:`BaseServerTask` via Celery.
@@ -112,6 +121,16 @@ def run_server_task(work_request_id: int) -> bool:
         )
         raise WorkRequestNotPending
 
+    # We would normally lock the whole workflow as close to the start of the
+    # operation as possible, holding that lock until the end of the
+    # transaction to minimize the risk of deadlocks when updating multiple
+    # work requests in succession.  However, server tasks may take a long
+    # time to run, and some of them manage their own transactions.
+    #
+    # WorkRequest.mark_running has no cascading effects on other work
+    # requests, and at this point we're in Django's default autocommit mode,
+    # so the worst case at this point is that it fails to obtain a lock on
+    # this work request; it cannot cause a deadlock.
     work_request.mark_running()
 
     context.reset()
@@ -120,20 +139,25 @@ def run_server_task(work_request_id: int) -> bool:
     try:
         return _run_server_task_or_error(work_request)
     except ServerTaskRunError as exc:
-        logger.error(
-            "Error running work request %s/%s (%s): %s",
-            work_request.task_type,
-            work_request.task_name,
-            work_request.id,
-            exc.message,
-        )
-        work_request.mark_completed(
-            WorkRequest.Results.ERROR,
-            output_data=OutputData(
-                errors=[OutputDataError(message=exc.message, code=exc.code)]
-            ),
-        )
-        return False
+        # Lock the whole workflow and record the error.
+        with transaction.atomic():
+            logger.error(
+                "Error running work request %s/%s (%s): %s",
+                work_request.task_type,
+                work_request.task_name,
+                work_request.id,
+                exc.message,
+            )
+            WorkRequest.objects.filter(
+                id=work_request.id
+            ).lock_workflows_for_update()
+            work_request.mark_completed(
+                WorkRequest.Results.ERROR,
+                output_data=OutputData(
+                    errors=[OutputDataError(message=exc.message, code=exc.code)]
+                ),
+            )
+            return False
 
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
@@ -147,15 +171,10 @@ def update_workflows() -> None:
     The ``workflow_last_activity_at`` and ``workflow_runtime_status`` fields
     of workflows are used in the web UI and need to be kept up to date.
     """
-    # We'll be updating the rows in need_update, but we don't lock them via
-    # select_for_update here.  workflow_ancestors returns a (non-strict)
-    # superset of these rows, so the select_for_update on its results is
-    # sufficient; and taking only a single lock reduces the risk of
-    # deadlocks.
-    need_update = WorkRequest.objects.filter(workflows_need_update=True)
-    for workflow in WorkRequest.objects.filter(
-        id__in=workflow_ancestors(need_update).values_list("id", flat=True)
-    ).select_for_update():
+    need_update = WorkRequest.objects.filter(
+        workflows_need_update=True
+    ).lock_workflows_for_update()
+    for workflow in workflow_ancestors(need_update):
         assert workflow.task_type == TaskTypes.WORKFLOW
         workflow.workflow_last_activity_at = compute_workflow_last_activity(
             workflow

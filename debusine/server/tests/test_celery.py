@@ -325,29 +325,84 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
 
+    def test_locks_workflow_before_completion(self) -> None:
+        workflow = self.playground.create_workflow()
+        server_noop = workflow.create_child_server(
+            task_name="servernoop", task_data=ServerNoopData(result=True)
+        )
+        noop = workflow.create_child_worker(task_name="noop")
+        self.playground.advance_work_request(server_noop, mark_pending=True)
+        self.playground.assign_worker(server_noop)
+        unrelated = self.playground.create_worker_task()
+
+        with mock.patch.object(
+            WorkRequest,
+            "mark_completed",
+            side_effect=(
+                lambda *args, **kwargs: self.assert_work_requests_locked(
+                    locked=[workflow, server_noop, noop], unlocked=[unrelated]
+                )
+            ),
+        ):
+            result = run_server_task.apply(args=(server_noop.id,))
+
+        self.assertTrue(result.get())
+
+    def test_locks_workflow_before_completion_error(self) -> None:
+        workflow = self.playground.create_workflow()
+        server_noop = workflow.create_child_server(
+            task_name="servernoop", task_data=ServerNoopData(exception=True)
+        )
+        noop = workflow.create_child_worker(task_name="noop")
+        self.playground.advance_work_request(server_noop, mark_pending=True)
+        self.playground.assign_worker(server_noop)
+        unrelated = self.playground.create_worker_task()
+
+        with mock.patch.object(
+            WorkRequest,
+            "mark_completed",
+            side_effect=(
+                lambda *args, **kwargs: self.assert_work_requests_locked(
+                    locked=[workflow, server_noop, noop], unlocked=[unrelated]
+                )
+            ),
+        ):
+            result = run_server_task.apply(args=(server_noop.id,))
+
+        self.assertFalse(result.get())
+
 
 class UpdateWorkflowTransactionTests(TransactionTestCase):
     """Unit tests for :py:func:`update_workflows`."""
 
     def test_updates_workflows(self) -> None:
         """The Celery task updates workflow properties."""
-        with mock.patch("django.db.transaction.on_commit"):
+        with (
+            transaction.atomic(),
+            mock.patch("django.db.transaction.on_commit"),
+        ):
             workflow = self.playground.create_workflow()
             work_request = workflow.create_child_worker("noop")
+            self.assertFalse(work_request.workflows_need_update)
             work_request.mark_aborted()
             self.assertTrue(work_request.workflows_need_update)
+            unrelated = self.playground.create_worker_task()
 
-        result = update_workflows.apply()
-        self.assertFalse(result.failed())
-        self.assertIsNone(result.result)
+        with transaction.atomic():
+            result = update_workflows.apply()
+            self.assertFalse(result.failed())
+            self.assertIsNone(result.result)
 
-        workflow.refresh_from_db()
-        work_request.refresh_from_db()
-        self.assertEqual(
-            workflow.workflow_last_activity_at, work_request.completed_at
-        )
-        self.assertEqual(
-            workflow.workflow_runtime_status,
-            WorkRequest.RuntimeStatuses.ABORTED,
-        )
-        self.assertFalse(work_request.workflows_need_update)
+            workflow.refresh_from_db()
+            work_request.refresh_from_db()
+            self.assertEqual(
+                workflow.workflow_last_activity_at, work_request.completed_at
+            )
+            self.assertEqual(
+                workflow.workflow_runtime_status,
+                WorkRequest.RuntimeStatuses.ABORTED,
+            )
+            self.assertFalse(work_request.workflows_need_update)
+            self.assert_work_requests_locked(
+                locked=[workflow, work_request], unlocked=[unrelated]
+            )
