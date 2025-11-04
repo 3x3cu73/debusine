@@ -1,9 +1,4 @@
 {% extends "web/_file_base.html" %}
 {% block file_contents %}
-    <div class="d-flex flex-nowrap">
-        <div class="flex-shrink line-numbers">
-            <pre class='ms-1 me-2 file_contents_lineno py-2'>{{ file_linenumbers }}</pre>
-        </div>
-        <div class="flex-fill flex-grow overflow-auto py-2 ms-2">{{ file_content }}</div>
-    </div>
+    {% include "web/_file_linenumbers_content.html" with linenumbers=file_linenumbers content=file_content only %}
 {% endblock %}

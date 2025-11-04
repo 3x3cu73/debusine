@@ -11,6 +11,7 @@
 
 import json
 import os.path
+import textwrap
 import unittest
 from typing import ClassVar, NamedTuple, cast
 from unittest import mock
@@ -30,6 +31,7 @@ from debusine.web.views.files import (
     FileDownloadMixin,
     FileUI,
     FileWidget,
+    LogFileWidget,
     MAX_FILE_SIZE,
     PathMixin,
 )
@@ -628,5 +630,232 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
                 "file_max_size": MAX_FILE_SIZE,
+            },
+        )
+
+
+class LogFileWidgetTests(ViewTestMixin, TestCase):
+    """Tests for LogFileWidget."""
+
+    contents: ClassVar[dict[str, bytes]]
+    file: ClassVar[FileInArtifact]
+
+    before_contents = (
+        '<div class="file_highlighted"><pre class="m-0 p-0"><span></span>'
+    )
+    after_contents = '</pre></div>'
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.contents = {
+            "log": textwrap.dedent(
+                """\
+            first line
+            second line\rprogress\rprogress\rfinished
+            third line
+            fourth line"""
+            ).encode(),
+            "output.json": json.dumps({"key": "value"}).encode(),
+        }
+        artifact, _ = cls.playground.create_artifact(
+            paths=cls.contents,
+            create_files=True,
+        )
+        cls.file = artifact.fileinartifact_set.get(path="log")
+
+    @staticmethod
+    def render(widget: LogFileWidget) -> str:
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget widget %}"
+        )
+        setattr(template, "engine", engines["django"])
+        # Set DEBUG=True to have render raise exceptions instead of logging
+        # them
+        with override_settings(DEBUG=True):
+            return template.render({"widget": widget})
+
+    def test_get_context(self) -> None:
+        widget = LogFileWidget(
+            self.file,
+            sections=[
+                LogFileWidget.Section(
+                    title="Start",
+                    start_line=1,
+                    end_line=2,
+                    expanded=True,
+                ),
+                LogFileWidget.Section(
+                    title="End",
+                    start_line=3,
+                    end_line=4,
+                    expanded=True,
+                ),
+            ],
+        )
+
+        context = widget.get_context_data()
+
+        # Sections as expected
+        self.assertEqual(
+            context["sections"],
+            [
+                {
+                    "content": (
+                        f"{self.before_contents}"
+                        f"first line\n"
+                        f"second line^Mprogress^Mprogress^Mfinished"
+                        f"{self.after_contents}"
+                    ),
+                    "expanded": True,
+                    'linenumbers': (
+                        "<a id='L1' href='#L1'>1</a>\n"
+                        "<a id='L2' href='#L2'>2</a>"
+                    ),
+                    "title": "Start",
+                },
+                {
+                    "content": (
+                        f"{self.before_contents}"
+                        f"third line\nfourth line"
+                        f"{self.after_contents}"
+                    ),
+                    "expanded": True,
+                    "linenumbers": (
+                        "<a id='L3' href='#L3'>3</a>\n"
+                        "<a id='L4' href='#L4'>4</a>"
+                    ),
+                    "title": "End",
+                },
+            ],
+        )
+
+        self.assertIsInstance(context["file_ui"], FileUI)
+        self.assertEqual(context["file_in_artifact"], self.file)
+        self.assertEqual(context["file_contents_div_id"], "file-contents")
+        self.assertCountEqual(
+            context.keys(),
+            {"file_contents_div_id", "file_in_artifact", "file_ui", "sections"},
+        )
+
+    def test_get_context_without_sections(self) -> None:
+        widget = LogFileWidget(self.file, sections=[])
+
+        context = widget.get_context_data()
+        self.assertEqual(
+            context["sections"],
+            [
+                {
+                    "title": None,
+                    "expanded": True,
+                    "linenumbers": (
+                        "<a id='L1' href='#L1'>1</a>\n"
+                        "<a id='L2' href='#L2'>2</a>\n"
+                        "<a id='L3' href='#L3'>3</a>\n"
+                        "<a id='L4' href='#L4'>4</a>"
+                    ),
+                    "content": f"{self.before_contents}"
+                    "first line\n"
+                    "second line^Mprogress^Mprogress^Mfinished\n"
+                    "third line\n"
+                    "fourth line"
+                    f"{self.after_contents}",
+                }
+            ],
+        )
+
+    def test_get_context_with_sections_add_beginning_and_end(self) -> None:
+        widget = LogFileWidget(
+            self.file,
+            file_tag="tag",
+            sections=[
+                LogFileWidget.Section(
+                    title="Middle",
+                    start_line=2,
+                    end_line=3,
+                    expanded=True,
+                ),
+            ],
+        )
+
+        context = widget.get_context_data()
+
+        # Sections as expected
+        self.assertEqual(
+            context["sections"],
+            [
+                {
+                    "content": (
+                        f"{self.before_contents}"
+                        f"first line"
+                        f"{self.after_contents}"
+                    ),
+                    "expanded": True,
+                    "linenumbers": "<a id='L1-tag' href='#L1-tag'>1</a>",
+                    "title": None,
+                },
+                {
+                    "content": (
+                        f"{self.before_contents}"
+                        f"second line^Mprogress^Mprogress^Mfinished\nthird line"
+                        f"{self.after_contents}"
+                    ),
+                    "expanded": True,
+                    "linenumbers": (
+                        "<a id='L2-tag' href='#L2-tag'>2</a>\n"
+                        "<a id='L3-tag' href='#L3-tag'>3</a>"
+                    ),
+                    "title": "Middle",
+                },
+                {
+                    "content": (
+                        f"{self.before_contents}"
+                        f"fourth line"
+                        f"{self.after_contents}"
+                    ),
+                    "expanded": True,
+                    "linenumbers": "<a id='L4-tag' href='#L4-tag'>4</a>",
+                    "title": None,
+                },
+            ],
+        )
+
+        self.assertIsInstance(context["file_ui"], FileUI)
+        self.assertEqual(context["file_in_artifact"], self.file)
+        self.assertEqual(context["file_contents_div_id"], "file-contents-tag")
+        self.assertCountEqual(
+            context.keys(),
+            {"file_contents_div_id", "file_in_artifact", "file_ui", "sections"},
+        )
+
+    def test_contents_displayed_sections(self) -> None:
+        rendered = self.render(
+            LogFileWidget(
+                self.file,
+                sections=[
+                    LogFileWidget.Section(
+                        title="A title",
+                        start_line=2,
+                        end_line=3,
+                        expanded=False,
+                    )
+                ],
+            )
+        )
+
+        self.assertIn('<div class="single-horizontal-bar">', rendered)
+        self.assertIn("first line", rendered)
+
+    def test_incomplete(self) -> None:
+        self.file.complete = False
+        self.file.save()
+        context = LogFileWidget(self.file, sections=[]).get_context_data()
+
+        self.assertEqual(
+            context,
+            {
+                "file_contents_div_id": "file-contents",
+                "file_ui": FileUI.from_file_in_artifact(self.file),
+                "file_in_artifact": self.file,
             },
         )
