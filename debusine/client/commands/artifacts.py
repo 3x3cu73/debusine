@@ -29,7 +29,6 @@ from debusine.client.commands.base import (
     OptionalInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.exceptions import DebusineError
 from debusine.client.models import RelationType, model_to_json_serializable_dict
 
 
@@ -83,32 +82,27 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
         except ValueError as exc:
             self._fail(f"Cannot create artifact: {exc}")
 
+        with self._api_call_or_fail():
+            artifact_created = self.debusine.artifact_create(
+                local_artifact, workspace=workspace, expire_at=expire_at
+            )
+
         output: dict[str, Any]
-        try:
-            with self._api_call_or_fail():
-                artifact_created = self.debusine.artifact_create(
-                    local_artifact, workspace=workspace, expire_at=expire_at
-                )
-        except DebusineError as err:
-            self.print_yaml_output({"result": "failure", "error": err.asdict()})
-        else:
-            output = {
-                "result": "success",
-                "message": f"New artifact created: {artifact_created.url}",
-                "artifact_id": artifact_created.id,
-                "files_to_upload": len(artifact_created.files_to_upload),
-                "expire_at": expire_at,
-            }
+        output = {
+            "result": "success",
+            "message": f"New artifact created: {artifact_created.url}",
+            "artifact_id": artifact_created.id,
+            "files_to_upload": len(artifact_created.files_to_upload),
+            "expire_at": expire_at,
+        }
 
-            files_to_upload = {}
-            for artifact_path in artifact_created.files_to_upload:
-                files_to_upload[artifact_path] = local_artifact.files[
-                    artifact_path
-                ]
+        files_to_upload = {}
+        for artifact_path in artifact_created.files_to_upload:
+            files_to_upload[artifact_path] = local_artifact.files[artifact_path]
 
-            self.print_yaml_output(output)
-            with self._api_call_or_fail():
-                self.debusine.upload_files(artifact_created.id, files_to_upload)
+        self.print_yaml_output(output)
+        with self._api_call_or_fail():
+            self.debusine.upload_files(artifact_created.id, files_to_upload)
 
 
 class LegacyCreate(
@@ -245,17 +239,14 @@ class ImportDebian(WorkspaceCommand, group="artifact", name="import-debian"):
                 result.setdefault("relates_to", []).append(
                     {"artifact_id": related_artifact.id}
                 )
-
-        except (FileNotFoundError, ValueError, RequestException) as err:
-            result["result"] = "failure"
-            result["error"] = str(err)
-        except DebusineError as err:
-            result["result"] = "failure"
-            result["error"] = err.asdict()
+        except (
+            FileNotFoundError,
+            ValueError,
+            RequestException,
+        ) as err:
+            self.show_error(err)
 
         self.print_yaml_output(result)
-        if result["result"] != "success":
-            raise SystemExit(3)
 
 
 class LegacyImportDebian(

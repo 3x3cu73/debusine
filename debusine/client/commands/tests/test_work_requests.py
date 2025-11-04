@@ -67,7 +67,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         mocked_work_request_create = self.patch_work_request_create()
         task_name = "task-name"
         mocked_work_request_create.side_effect = DebusineError(
-            {"title": f"invalid {task_name}"}
+            title=f"invalid {task_name}"
         )
 
         self.enterContext(
@@ -78,16 +78,8 @@ class CliCreateWorkRequestTests(BaseCliTests):
 
         cli = self.create_cli(["work-request", "create", task_name])
 
-        stderr, stdout = self.capture_output(cli.execute)
-
-        expected = yaml.safe_dump(
-            {
-                "result": "failure",
-                "error": {"title": f"invalid {task_name}"},
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, f"---\n{expected}")
+        exception = self.assertShowsError(cli.execute)
+        self.assertDebusineError(exception, {"title": f"invalid {task_name}"})
 
     def assert_create_work_request(
         self,

@@ -118,7 +118,7 @@ class IntegrationGenericTests(unittest.TestCase):
         self.connect_worker()
 
         create_work_request_output = Client.execute_command(
-            "create-work-request", self.TASK_NAME, stdin="foo: bar"
+            "work-request", "create", "--yaml", self.TASK_NAME, stdin="foo: bar"
         )
 
         # Work Request is registered

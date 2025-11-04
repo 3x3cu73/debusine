@@ -60,13 +60,11 @@ class CliCreateAssetTests(BaseCliTests):
 
         assert_system_exit_code: int | None = None
         if simulate_failure:
-            mocked_asset_create.side_effect = DebusineError(
-                {
-                    "title": "Workspace not found",
-                    "detail": "Workspace test not found in scope debusine",
-                }
-            )
-            assert_system_exit_code = 3
+            error_detail: dict[str, Any] = {
+                "title": "Workspace not found",
+                "detail": "Workspace test not found in scope debusine",
+            }
+            mocked_asset_create.side_effect = DebusineError(**error_detail)
         else:
             mocked_asset_create.return_value = AssetResponse(
                 id=asset_id,
@@ -90,9 +88,12 @@ class CliCreateAssetTests(BaseCliTests):
 
         cli = self.create_cli(["asset", "create", *create_cli_options])
 
-        stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=assert_system_exit_code
-        )
+        if simulate_failure:
+            exception = self.assertShowsError(cli.execute)
+        else:
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=assert_system_exit_code
+            )
 
         mocked_asset_create.assert_called_once_with(
             mock.ANY, category=category, data=data, workspace=workspace
@@ -101,13 +102,7 @@ class CliCreateAssetTests(BaseCliTests):
         server_url = self.servers[self.default_server]["api-url"]
 
         if simulate_failure:
-            expected_data = {
-                "result": "failure",
-                "error": {
-                    "title": "Workspace not found",
-                    "detail": "Workspace test not found in scope debusine",
-                },
-            }
+            self.assertDebusineError(exception, error_detail)
         else:
             expected_data = {
                 "result": "success",
@@ -116,14 +111,14 @@ class CliCreateAssetTests(BaseCliTests):
                     f"{workspace} with id {asset_id}."
                 ),
             }
-        expected = yaml.safe_dump(
-            expected_data, sort_keys=False, width=math.inf
-        )
-        if use_stdin:
-            expected = f"---\n{expected}"
+            expected = yaml.safe_dump(
+                expected_data, sort_keys=False, width=math.inf
+            )
+            if use_stdin:
+                expected = f"---\n{expected}"
 
-        self.assertEqual(stdout, expected)
-        self.assertEqual(stderr, "")
+            self.assertEqual(stdout, expected)
+            self.assertEqual(stderr, "")
 
     def test_create_signing_asset_stdin(self) -> None:
         """Test create an asset with stdin YAML data."""
@@ -174,46 +169,36 @@ class CliListAssetTests(BaseCliTests):
             ),
             work_request=12,
         ).dict()
-        assert_system_exit_code: int | None = None
+        cli = self.create_cli(["asset", "list", *args])
+
         if simulate_failure:
-            mocked_asset_list.side_effect = DebusineError(
-                {
-                    "title": "Workspace not found",
-                    "detail": "Workspace test not found in scope debusine",
-                }
-            )
-            assert_system_exit_code = 3
+            error_details: dict[str, Any] = {
+                "title": "Workspace not found",
+                "detail": "Workspace test not found in scope debusine",
+            }
+            mocked_asset_list.side_effect = DebusineError(**error_details)
+            exception = self.assertShowsError(cli.execute)
         else:
             mocked_asset_list.return_value = AssetsResponse.parse_obj(
                 [asset_response]
             )
-
-        cli = self.create_cli(["asset", "list", *args])
-
-        stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=assert_system_exit_code
-        )
+            stderr, stdout = self.capture_output(cli.execute)
 
         mocked_asset_list.assert_has_calls([expected_call])
         self.assertEqual(len(mocked_asset_list.mock_calls), 1)
 
-        expected_data: list[dict[str, Any]] | dict[str, Any]
         if simulate_failure:
-            expected_data = {
-                "result": "failure",
-                "error": {
-                    "title": "Workspace not found",
-                    "detail": "Workspace test not found in scope debusine",
-                },
-            }
+            self.assertDebusineError(exception, error_details)
         else:
-            expected_data = [asset_response]
-        expected = yaml.safe_dump(
-            expected_data, sort_keys=False, width=math.inf
-        )
+            expected_data: list[dict[str, Any]] | dict[str, Any] = [
+                asset_response
+            ]
+            expected = yaml.safe_dump(
+                expected_data, sort_keys=False, width=math.inf
+            )
 
-        self.assertEqual(stdout, expected)
-        self.assertEqual(stderr, "")
+            self.assertEqual(stdout, expected)
+            self.assertEqual(stderr, "")
 
     def test_list_assets_by_id(self) -> None:
         """Test list an asset by ID."""

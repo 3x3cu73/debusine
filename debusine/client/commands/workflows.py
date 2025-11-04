@@ -16,7 +16,6 @@ from debusine.client.commands.base import (
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.exceptions import DebusineError
 from debusine.client.models import CreateWorkflowRequest
 
 
@@ -42,18 +41,14 @@ class Start(RequiredInputDataCommand, WorkspaceCommand, group="workflow"):
             task_data=self.input_data,
         )
 
-        output: dict[str, Any]
-        try:
-            with self._api_call_or_fail():
-                workflow_created = self.debusine.workflow_create(workflow)
-        except DebusineError as err:
-            output = {"result": "failure", "error": err.asdict()}
-        else:
-            output = {
-                "result": "success",
-                "message": f"Workflow created: {workflow_created.url}",
-                "workflow_id": workflow_created.id,
-            }
+        with self._api_call_or_fail():
+            workflow_created = self.debusine.workflow_create(workflow)
+
+        output: dict[str, Any] = {
+            "result": "success",
+            "message": f"Workflow created: {workflow_created.url}",
+            "workflow_id": workflow_created.id,
+        }
         self.print_yaml_output(output)
 
 

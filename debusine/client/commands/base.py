@@ -26,12 +26,14 @@ from pathlib import Path
 from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
 
 import rich.console
+import rich.json
 import yaml
 
 from debusine.client import exceptions
 from debusine.client.client_utils import copy_file
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
+from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     FileResponse,
     StrictBaseModel,
@@ -164,11 +166,22 @@ class Command(abc.ABC):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
-        # Nothing is added by default
+        parser.add_argument(
+            "--yaml",
+            action="store_true",
+            help="Output data as machine readable YAML.",
+        )
 
     @abc.abstractmethod
     def run(self) -> None:
         """Run the command."""
+
+    def run_porcelain(self) -> None:
+        """Run the command, managing well known exceptions."""
+        try:
+            self.run()
+        except DebusineError as e:
+            self.show_error(e)
 
     @staticmethod
     def _fail(error: object, *, summary: str | None = None) -> NoReturn:
@@ -176,11 +189,6 @@ class Command(abc.ABC):
         if summary is not None:
             print(summary, file=sys.stderr)
         raise SystemExit(3)
-
-    @staticmethod
-    def isatty() -> bool:
-        """Check if output goes to a tty."""
-        return sys.stdout.isatty()
 
     @staticmethod
     def _print_yaml(data: Any, *, file: TextIO | None = None) -> None:
@@ -194,6 +202,58 @@ class Command(abc.ABC):
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
         self._print_yaml(data)
+
+    def _show_error_yaml(self, error: Exception) -> None:
+        """Output a Debusine error as YAML."""
+        if isinstance(error, DebusineError):
+            self.print_yaml_output(
+                {"result": "failure", "error": error.asdict()}
+            )
+        else:
+            self.print_yaml_output({"result": "failure", "error": str(error)})
+
+    def _show_error_rich(self, error: Exception) -> None:
+        """Output a Debusine error for humans."""
+        console = rich.console.Console()
+        if isinstance(error, DebusineError):
+            if error.status_code is not None:
+                console.print(
+                    f"Error ({error.status_code}):",
+                    style="red",
+                    markup=False,
+                    highlight=False,
+                    end=" ",
+                )
+            else:
+                console.print(
+                    "Error:",
+                    style="red",
+                    markup=False,
+                    highlight=False,
+                    end=" ",
+                )
+            console.print(
+                error.title, style="red", markup=False, highlight=False
+            )
+            if error.detail is not None:
+                console.print(
+                    error.detail, style="yellow", markup=False, highlight=False
+                )
+            if error.validation_errors is not None:
+                console.print(
+                    rich.json.JSON.from_data(error.validation_errors, indent=2)
+                )
+        else:
+            console.print("[red]Command failed:[/]", end=" ")
+            console.print(str(error), highlight=False, markup=False)
+
+    def show_error(self, error: Exception) -> NoReturn:
+        """Output a Debusine error."""
+        if self.args.yaml:
+            self._show_error_yaml(error)
+        else:
+            self._show_error_rich(error)
+        raise SystemExit(3)
 
     @classmethod
     def _parse_yaml_data(cls, data_yaml: str) -> dict[str, Any]:
@@ -394,10 +454,10 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
 
     def list(self, instances: Iterable[Model]) -> None:
         """Output a list of instances."""
-        if self.isatty():
-            self._list_rich(instances)
-        else:
+        if self.args.yaml:
             self._list_yaml(instances)
+        else:
+            self._list_rich(instances)
 
     def _show_yaml(self, instance: Model) -> None:
         """Show an instance in machine parsable YAML."""
@@ -411,10 +471,10 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
 
     def show(self, instance: Model) -> None:
         """Output a list of collections."""
-        if self.isatty():
-            self._show_rich(instance)
-        else:
+        if self.args.yaml:
             self._show_yaml(instance)
+        else:
+            self._show_rich(instance)
 
 
 class InputDataCommand(Command, abc.ABC):
@@ -429,7 +489,7 @@ class InputDataCommand(Command, abc.ABC):
         data: str
         match file:
             case "-":
-                if self.isatty() and sys.stdin.isatty():
+                if sys.stdout.isatty() and sys.stdin.isatty():
                     console = rich.console.Console()
                     console.print(
                         "[bold]Waiting for YAML input...[/]"

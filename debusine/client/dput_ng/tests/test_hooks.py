@@ -191,10 +191,8 @@ class TestCreateWorkflow(TestCase):
         profile["debusine_workspace"] = "base"
         profile["debusine_artifact_ids"] = {"changes": 42}
         error = DebusineError(
-            {
-                "title": "Something went wrong",
-                "detail": "Something went badly wrong",
-            }
+            title="Something went wrong",
+            detail="Something went badly wrong",
         )
 
         with (

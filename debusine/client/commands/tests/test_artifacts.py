@@ -171,7 +171,7 @@ class CliCreateArtifactTests(BaseCliTests):
         if create_artifact_side_effect is not None:
             mocked_create_artifact.side_effect = create_artifact_side_effect
 
-        create_cli_options = [category]
+        create_cli_options = [category, "--yaml"]
 
         if workspace is not None:
             create_cli_options.extend(["--workspace", workspace])
@@ -467,7 +467,7 @@ class CliCreateArtifactTests(BaseCliTests):
         workspace_name = "does-not-exist"
         title_error = f'Workspace "{workspace_name}" cannot be found'
 
-        create_artifact_side_effect = DebusineError({"title": title_error})
+        create_artifact_side_effect = DebusineError(title=title_error)
 
         (
             stderr_actual,
@@ -477,6 +477,7 @@ class CliCreateArtifactTests(BaseCliTests):
             ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=workspace_name,
             create_artifact_side_effect=create_artifact_side_effect,
+            assert_system_exit_code=3,
         )
 
         stdout_expected = yaml.safe_dump(
@@ -708,6 +709,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
             BaseException | type[BaseException] | None
         ) = None,
         assert_system_exit_code: int | None = None,
+        debusine_error: dict[str, Any] | None = None,
+        exception_str: str | None = None,
     ) -> tuple[str, str, MagicMock]:
         """
         Call CLI import-debian-artifact with the correct parameters.
@@ -742,12 +745,20 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
         cli = self.create_cli(["artifact", "import-debian", *args])
 
-        if assert_system_exit_code is None:
-            stderr, stdout = self.capture_output(cli.execute)
-        else:
+        if debusine_error is not None:
+            exception = self.assertShowsError(cli.execute)
+            self.assertDebusineError(exception, debusine_error)
+            stdout, stderr = "", ""
+        elif exception_str is not None:
+            exception = self.assertShowsError(cli.execute)
+            self.assertEqual(str(exception), exception_str)
+            stdout, stderr = "", ""
+        elif assert_system_exit_code is not None:
             stderr, stdout = self.capture_output(
                 cli.execute, assert_system_exit_code=assert_system_exit_code
             )
+        else:
+            stderr, stdout = self.capture_output(cli.execute)
 
         return stderr, stdout, mocked_upload_artifact
 
@@ -1099,17 +1110,12 @@ class CliImportDebianArtifactTests(BaseCliTests):
     def test_import_debian_artifact_unknown_extension(self) -> None:
         """import-debian-artifact fails when given a .foo file."""
         file = self.create_temporary_file(suffix=".foo")
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
-            upload=file, assert_system_exit_code=3
-        )
-
-        self.assertEqual(
-            stdout,
-            (
-                "result: failure\n"
-                "error: Only source packages (.dsc), binary packages (.deb), "
+        self.import_debian_artifact(
+            upload=file,
+            exception_str=(
+                "Only source packages (.dsc), binary packages (.deb), "
                 "and source/binary uploads (.changes) can be directly "
-                f"imported with this command. {file} is not supported.\n"
+                f"imported with this command. {file} is not supported."
             ),
         )
 
@@ -1117,14 +1123,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """import-debian-artifact fails when a named file is missing."""
         file = "/tmp/nonexistent.dsc"
         stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
-            upload=file, assert_system_exit_code=3
-        )
-        self.assertEqual(
-            stdout,
-            (
-                "result: failure\n"
-                "error: '[Errno 2] No such file or directory: "
-                "''/tmp/nonexistent.dsc'''\n"
+            upload=file,
+            exception_str=(
+                "[Errno 2] No such file or directory: '/tmp/nonexistent.dsc'"
             ),
         )
 
@@ -1132,17 +1133,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """import-debian-artifact fails when a referenced file is missing."""
         files = self.create_dsc()
         files[1].unlink()
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
-            upload=files[0], assert_system_exit_code=3
+        self.import_debian_artifact(
+            upload=files[0], exception_str=f'"{files[1]}" does not exist'
         )
-        stdout_expected = yaml.safe_dump(
-            {
-                "result": "failure",
-                "error": f'"{files[1]}" does not exist',
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, stdout_expected)
 
     def test_import_debian_artifact_workspace_not_found(self) -> None:
         """import-debian-artifact fails when the named workspace is missing."""
@@ -1153,17 +1146,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             workspace="test",
             upload=str(files[0]),
-            upload_artifact_side_effect=DebusineError({"title": title_error}),
-            assert_system_exit_code=3,
+            upload_artifact_side_effect=DebusineError(title=title_error),
+            debusine_error={"title": title_error},
         )
-
-        stdout_expected = yaml.safe_dump(
-            {"result": "failure", "error": {"title": title_error}},
-            sort_keys=False,
-        )
-
-        self.assertEqual(stderr, "")
-        self.assertEqual(stdout, stdout_expected)
 
 
 class CliShowArtifactTests(BaseCliTests):

@@ -22,6 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from debusine.client.cli import Cli
 from debusine.client.commands.base import Command
+from debusine.client.exceptions import DebusineError
 from debusine.test import TestCase
 
 
@@ -168,3 +169,10 @@ class BaseCliTests(TestCase):
         return urlunsplit(
             (split_server.scheme, split_server.netloc, "", "", "")
         )
+
+    def assertDebusineError(
+        self, exception: Exception, data: dict[str, Any]
+    ) -> None:
+        """Ensure the exception is a Debusine error with the given data."""
+        assert isinstance(exception, DebusineError)
+        self.assertEqual(exception.asdict(), data)

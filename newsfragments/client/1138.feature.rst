@@ -1,0 +1,7 @@
+CLI: Added ``--yaml`` option to get machine readable YAML output.
+
+Without ``--yaml``, ``debusine`` will, at least in the commands that have been
+ported to it, show colorful output formatted for humans, whether the output is
+a tty or not (so that piping to pagers still work).
+
+Well known error types now are also shown formatted and colored.
