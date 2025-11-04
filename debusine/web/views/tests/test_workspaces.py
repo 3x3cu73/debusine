@@ -530,7 +530,7 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(div.a[1].get("href"), f"?collection={coll_other.pk}")
         self.assertTextContentEqual(
-            div.a[1], f"{coll_other.name} in {self.collection.workspace}"
+            div.a[1], f"{coll_other.name} in {coll_other.workspace}"
         )
 
     def test_collection_selected(self) -> None:
