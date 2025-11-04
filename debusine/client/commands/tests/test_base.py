@@ -145,7 +145,7 @@ class CommandTests(BaseCliTests):
         self.assertEqual(stream.getvalue(), yaml.safe_dump(data))
 
     def test_show_error_debusineerror_yaml(self) -> None:
-        sample = DebusineError(problem={"error": "expected error"})
+        sample = DebusineError(title="expected error")
         command = self.build_command()
         stderr, stdout = self.capture_output(
             partial(command._show_error_yaml, sample)
@@ -171,7 +171,7 @@ class CommandTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
     def test_show_error_yaml_yaml_in_input(self) -> None:
-        sample = DebusineError(problem={"error": "expected error"})
+        sample = DebusineError(title="expected error")
         command = self.build_command()
         command.yaml_in_input = True
         stderr, stdout = self.capture_output(
@@ -185,7 +185,7 @@ class CommandTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
     def test_show_error_debusineerror_rich(self) -> None:
-        sample = DebusineError(problem={"error": "expected error"})
+        sample = DebusineError(title="expected error")
         command = self.build_command()
         with mock.patch("rich.console.Console.print") as console_print:
             stderr, stdout = self.capture_output(
@@ -194,8 +194,74 @@ class CommandTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
         self.assertEqual(stdout, "")
-        console_print.assert_has_calls(
-            (mock.call("[red]Command failed:[/]"), mock.call(sample.asdict()))
+        self.assertEqual(console_print.call_count, 2)
+        self.assertEqual(console_print.call_args_list[0].args[0], "Error:")
+        self.assertEqual(
+            console_print.call_args_list[1].args[0], "expected error"
+        )
+
+    def test_show_error_debusineerror_rich_detail(self) -> None:
+        sample = DebusineError(title="expected error", detail="detail")
+        command = self.build_command()
+        with mock.patch("rich.console.Console.print") as console_print:
+            stderr, stdout = self.capture_output(
+                partial(command._show_error_rich, sample)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertEqual(console_print.call_count, 3)
+        self.assertEqual(console_print.call_args_list[0].args[0], "Error:")
+        self.assertEqual(
+            console_print.call_args_list[1].args[0], "expected error"
+        )
+        self.assertEqual(console_print.call_args_list[2].args[0], "detail")
+
+    def test_show_error_debusineerror_rich_validation_errors(self) -> None:
+        validation_errors = ["test", {"value": True}]
+        sample = DebusineError(
+            title="expected error", validation_errors=validation_errors
+        )
+        command = self.build_command()
+        with (
+            mock.patch("rich.console.Console.print") as console_print,
+            mock.patch(
+                "rich.json.JSON.from_data",
+                side_effect=lambda x, **kwargs: {"r": x},
+            ) as from_data,
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._show_error_rich, sample)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertEqual(console_print.call_count, 3)
+        self.assertEqual(console_print.call_args_list[0].args[0], "Error:")
+        self.assertEqual(
+            console_print.call_args_list[1].args[0], "expected error"
+        )
+        self.assertEqual(
+            console_print.call_args_list[2].args[0], {"r": validation_errors}
+        )
+        from_data.assert_called_with(validation_errors, indent=2)
+
+    def test_show_error_debusineerror_rich_status_code(self) -> None:
+        sample = DebusineError(title="expected error", status_code=418)
+        command = self.build_command()
+        with mock.patch("rich.console.Console.print") as console_print:
+            stderr, stdout = self.capture_output(
+                partial(command._show_error_rich, sample)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertEqual(console_print.call_count, 2)
+        self.assertEqual(
+            console_print.call_args_list[0].args[0], "Error (418):"
+        )
+        self.assertEqual(
+            console_print.call_args_list[1].args[0], "expected error"
         )
 
     def test_show_error_exception_rich(self) -> None:

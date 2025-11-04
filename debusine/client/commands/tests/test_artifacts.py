@@ -467,7 +467,7 @@ class CliCreateArtifactTests(BaseCliTests):
         workspace_name = "does-not-exist"
         title_error = f'Workspace "{workspace_name}" cannot be found'
 
-        create_artifact_side_effect = DebusineError({"title": title_error})
+        create_artifact_side_effect = DebusineError(title=title_error)
 
         (
             stderr_actual,
@@ -1146,7 +1146,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             workspace="test",
             upload=str(files[0]),
-            upload_artifact_side_effect=DebusineError({"title": title_error}),
+            upload_artifact_side_effect=DebusineError(title=title_error),
             debusine_error={"title": title_error},
         )
 

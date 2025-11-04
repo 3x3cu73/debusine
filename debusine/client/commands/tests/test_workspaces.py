@@ -102,7 +102,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             mock.patch.object(
                 self.debusine,
                 "get_workspace_inheritance",
-                side_effect=DebusineError(problem={"error": "expected error"}),
+                side_effect=DebusineError(title="expected error"),
             ),
         ):
             cli = self.create_cli(["workspace", "inheritance", "workspace"])
@@ -110,7 +110,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 cli.execute, assert_system_exit_code=3
             )
             self.assertEqual(
-                stderr, "result: failure\nerror:\n  error: expected error\n"
+                stderr, "result: failure\nerror:\n  title: expected error\n"
             )
             self.assertEqual(stdout, "")
 
@@ -173,7 +173,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             mock.patch.object(
                 self.debusine,
                 "set_workspace_inheritance",
-                side_effect=DebusineError(problem={"error": "expected error"}),
+                side_effect=DebusineError(title="expected error"),
             ) as set_inheritance,
         ):
             cli = self.create_cli(
@@ -188,7 +188,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 "Error setting inheritance:\n\n"
                 "result: failure\n"
                 "error:\n"
-                "  error: expected error\n",
+                "  title: expected error\n",
             )
             set_inheritance.assert_called_with(
                 "workspace", chain=self.chain(El(id=1), El(id=1))
@@ -269,7 +269,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 "debusine.client.commands."
                 "workspaces.Inheritance._apply_inheritance",
                 side_effect=DebusineError(
-                    problem={"error": "Workspace name does not exist"}
+                    title="Workspace name does not exist"
                 ),
                 autospec=True,
             ),
@@ -285,7 +285,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 "\n"
                 "result: failure\n"
                 "error:\n"
-                "  error: Workspace name does not exist\n"
+                "  title: Workspace name does not exist\n"
             )
             self.assertIsNone(
                 self.cli(
@@ -313,7 +313,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 "debusine.client.commands."
                 "workspaces.Inheritance._apply_inheritance",
                 side_effect=[
-                    DebusineError(problem={"error": "expected error"}),
+                    DebusineError(title="expected error"),
                     WorkspaceInheritanceChain(),
                 ],
                 autospec=True,
@@ -329,7 +329,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 "\n"
                 "result: failure\n"
                 "error:\n"
-                "  error: expected error\n"
+                "  title: expected error\n"
             )
             self.assertIsNone(
                 self.cli(

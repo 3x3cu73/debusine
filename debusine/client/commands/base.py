@@ -216,10 +216,33 @@ class Command(abc.ABC):
         """Output a Debusine error for humans."""
         console = rich.console.Console()
         if isinstance(error, DebusineError):
+            if error.status_code is not None:
+                console.print(
+                    f"Error ({error.status_code}):",
+                    style="red",
+                    markup=False,
+                    highlight=False,
+                    end=" ",
+                )
+            else:
+                console.print(
+                    "Error:",
+                    style="red",
+                    markup=False,
+                    highlight=False,
+                    end=" ",
+                )
             console.print(
-                "[red]Command failed:[/]",
-                rich.json.JSON.from_data(error.asdict(), indent=2),
+                error.title, style="red", markup=False, highlight=False
             )
+            if error.detail is not None:
+                console.print(
+                    error.detail, style="yellow", markup=False, highlight=False
+                )
+            if error.validation_errors is not None:
+                console.print(
+                    rich.json.JSON.from_data(error.validation_errors, indent=2)
+                )
         else:
             console.print("[red]Command failed:[/]", end=" ")
             console.print(str(error), highlight=False, markup=False)

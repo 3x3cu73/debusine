@@ -67,7 +67,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         mocked_work_request_create = self.patch_work_request_create()
         task_name = "task-name"
         mocked_work_request_create.side_effect = DebusineError(
-            {"title": f"invalid {task_name}"}
+            title=f"invalid {task_name}"
         )
 
         self.enterContext(

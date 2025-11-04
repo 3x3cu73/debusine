@@ -9,6 +9,7 @@
 
 """Exceptions used by debusine.client."""
 
+from collections.abc import Iterable
 from typing import Any
 
 
@@ -49,13 +50,41 @@ class DebusineError(Exception):
     The message is in the JSON content in "detail".
     """
 
-    def __init__(self, problem: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        title: str,
+        detail: str | None = None,
+        validation_errors: Iterable[Any] | None = None,
+        status_code: int | None = None,
+    ) -> None:
         """Initialize the exception."""
-        self.problem = problem
+        self.title = title
+        self.detail = detail
+        self.validation_errors = validation_errors
+        self.status_code = status_code
+
+    def __str__(self) -> str:
+        """Return a string representation."""
+        parts: list[str] = []
+        if self.status_code is not None:
+            parts.append(f"{self.status_code} ")
+        parts.append(self.title)
+        if self.detail is not None:
+            parts.append(f": {self.detail}")
+        return "".join(parts)
 
     def asdict(self) -> dict[str, Any]:
         """Return the DebusineError as dictionary."""
-        return self.problem
+        res: dict[str, Any] = {
+            "title": self.title,
+        }
+        if self.detail is not None:
+            res["detail"] = self.detail
+        if self.validation_errors is not None:
+            res["validation_errors"] = self.validation_errors
+        if self.status_code is not None:
+            res["status_code"] = self.status_code
+        return res
 
 
 class ContentValidationError(Exception):

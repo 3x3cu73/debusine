@@ -171,7 +171,7 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
             Debusine,
             "workflow_template_create",
             autospec=True,
-            side_effect=DebusineError({"title": f"invalid {task_name}"}),
+            side_effect=DebusineError(title=f"invalid {task_name}"),
         ):
             exception = self.assertShowsError(cli.execute)
 

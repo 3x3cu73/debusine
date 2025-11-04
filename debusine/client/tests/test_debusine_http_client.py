@@ -207,7 +207,7 @@ class DebusineHttpClientTests(TestCase):
         exception = debusine_error.exception
 
         self.assertEqual(
-            exception.problem,
+            exception.asdict(),
             {"title": title, "detail": detail, "validation_errors": errors},
         )
 
@@ -243,10 +243,7 @@ class DebusineHttpClientTests(TestCase):
 
         exception = debusine_error.exception
 
-        self.assertEqual(
-            exception.problem,
-            {"title": title, "detail": detail, "validation_errors": None},
-        )
+        self.assertEqual(exception.asdict(), {"title": title, "detail": detail})
 
     @responses.activate
     def test_api_request_raise_403_error_with_detail(self) -> None:
@@ -269,8 +266,8 @@ class DebusineHttpClientTests(TestCase):
         exception = debusine_error.exception
 
         self.assertEqual(
-            exception.problem,
-            {"title": title, "detail": detail, "validation_errors": None},
+            exception.asdict(),
+            {"title": title, "detail": detail},
         )
 
     @responses.activate

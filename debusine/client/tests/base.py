@@ -175,4 +175,4 @@ class BaseCliTests(TestCase):
     ) -> None:
         """Ensure the exception is a Debusine error with the given data."""
         assert isinstance(exception, DebusineError)
-        self.assertEqual(exception.problem, data)
+        self.assertEqual(exception.asdict(), data)

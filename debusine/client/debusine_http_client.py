@@ -291,7 +291,7 @@ class DebusineHttpClient:
             ) from exc
 
         if error := self._debusine_problem(response):
-            raise exceptions.DebusineError(error)
+            raise exceptions.DebusineError(**error)
         elif response.status_code in expected_statuses:
             return self._handle_response_content(
                 response.content, expected_class, url

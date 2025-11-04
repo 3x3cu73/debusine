@@ -37,7 +37,7 @@ class StartTests(BaseCliTests):
             Debusine,
             "workflow_create",
             autospec=True,
-            side_effect=DebusineError({"title": f"invalid {template_name}"}),
+            side_effect=DebusineError(title=f"invalid {template_name}"),
         ):
             exception = self.assertShowsError(cli.execute)
 

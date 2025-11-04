@@ -60,11 +60,11 @@ class CliCreateAssetTests(BaseCliTests):
 
         assert_system_exit_code: int | None = None
         if simulate_failure:
-            error_detail = {
+            error_detail: dict[str, Any] = {
                 "title": "Workspace not found",
                 "detail": "Workspace test not found in scope debusine",
             }
-            mocked_asset_create.side_effect = DebusineError(error_detail)
+            mocked_asset_create.side_effect = DebusineError(**error_detail)
         else:
             mocked_asset_create.return_value = AssetResponse(
                 id=asset_id,
@@ -172,11 +172,11 @@ class CliListAssetTests(BaseCliTests):
         cli = self.create_cli(["asset", "list", *args])
 
         if simulate_failure:
-            error_details = {
+            error_details: dict[str, Any] = {
                 "title": "Workspace not found",
                 "detail": "Workspace test not found in scope debusine",
             }
-            mocked_asset_list.side_effect = DebusineError(error_details)
+            mocked_asset_list.side_effect = DebusineError(**error_details)
             exception = self.assertShowsError(cli.execute)
         else:
             mocked_asset_list.return_value = AssetsResponse.parse_obj(
