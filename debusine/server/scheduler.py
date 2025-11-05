@@ -87,7 +87,7 @@ def _assign_work_request_to_worker(
 
     :param work_request: the work request to try to assign.
     :param worker: the worker that needs a new work request to be
-      assigned.
+      assigned; must already be locked for update.
     :return: The assigned work request, or None if it could not be assigned.
     :raises AssignToWorkerError: if the work request is broken.
     """
@@ -147,6 +147,69 @@ def _assign_work_request_to_worker(
     return work_request
 
 
+def _assign_work_request_to_worker_or_error(
+    work_request: WorkRequest, worker: Worker
+) -> WorkRequest | None:
+    """
+    Attempt to assign a particular work request to the worker, handling errors.
+
+    This needs special care around transaction management.  Assigning the
+    worker shouldn't take a whole-workflow lock, because it doesn't need to
+    and doing so would increase contention; but if the work request is
+    broken then we must take a whole-workflow lock because marking the work
+    request as completed might cascade to other work requests in the same
+    workflow, and that must therefore be done in a separate savepoint from
+    the assignment to avoid a potential deadlock.
+
+    :param work_request: the work request to try to assign.
+    :param worker: the worker that needs a new work request to be
+      assigned; must already be locked for update.
+    :return: The assigned work request, or None if it could not be assigned.
+    """
+    try:
+        return _assign_work_request_to_worker(work_request, worker)
+    except AssignToWorkerError as exc:
+        with transaction.atomic():
+            # _assign_work_request_to_worker runs in its own savepoint, so
+            # any update locks it holds will be released in case an
+            # exception is raised, allowing this to be called in the
+            # exception handler without risking a deadlock on WorkRequest
+            # locks.  We must still use nowait=True, both because we're in
+            # the scheduler and can't block, and because we're within a
+            # Worker update lock and don't want to risk something else
+            # trying to acquire WorkRequest and Worker locks in the opposite
+            # order.
+            try:
+                WorkRequest.objects.filter(
+                    id=work_request.id
+                ).lock_workflows_for_update(nowait=True)
+            except django.db.DatabaseError:
+                # Not ideal, but we'll try the same work request again
+                # later.
+                logger.debug(
+                    "[SCHEDULER] Failed to lock WorkRequest %s to record error",
+                    work_request,
+                )
+                transaction.set_rollback(True)
+            else:
+                logger.error(
+                    "Error assigning work request %s/%s (%s): %s",
+                    work_request.task_type,
+                    work_request.task_name,
+                    work_request.id,
+                    exc.message,
+                )
+                work_request.mark_completed(
+                    WorkRequest.Results.ERROR,
+                    output_data=OutputData(
+                        errors=[
+                            OutputDataError(message=exc.message, code=exc.code)
+                        ]
+                    ),
+                )
+        return None
+
+
 @transaction.atomic
 def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
@@ -179,55 +242,11 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
-        try:
-            assigned_work_request = _assign_work_request_to_worker(
-                work_request, worker
-            )
-        except AssignToWorkerError as exc:
-            with transaction.atomic():
-                # _assign_work_request_to_worker runs in its own savepoint,
-                # so any update locks it holds will be released in case an
-                # exception is raised, allowing this to be called in the
-                # exception handler without risking a deadlock on
-                # WorkRequest locks.  We must still use nowait=True, both
-                # because we're in the scheduler and can't block, and
-                # because we're within a Worker update lock and don't want
-                # to risk something else trying to acquire WorkRequest and
-                # Worker locks in the opposite order.
-                try:
-                    WorkRequest.objects.filter(
-                        id=work_request.id
-                    ).lock_workflows_for_update(nowait=True)
-                except django.db.DatabaseError:
-                    # Not ideal, but we'll try the same work request again
-                    # later.
-                    logger.debug(
-                        "[SCHEDULER] Failed to lock WorkRequest %s to record"
-                        " error",
-                        work_request,
-                    )
-                    transaction.set_rollback(True)
-                else:
-                    logger.error(
-                        "Error assigning work request %s/%s (%s): %s",
-                        work_request.task_type,
-                        work_request.task_name,
-                        work_request.id,
-                        exc.message,
-                    )
-                    work_request.mark_completed(
-                        WorkRequest.Results.ERROR,
-                        output_data=OutputData(
-                            errors=[
-                                OutputDataError(
-                                    message=exc.message, code=exc.code
-                                )
-                            ]
-                        ),
-                    )
-        else:
-            if assigned_work_request is not None:
-                return assigned_work_request
+        assigned_work_request = _assign_work_request_to_worker_or_error(
+            work_request, worker
+        )
+        if assigned_work_request is not None:
+            return assigned_work_request
 
     return None
 
