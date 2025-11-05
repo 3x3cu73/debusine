@@ -1,0 +1,1 @@
+Serve ``Release``, ``Release.gpg`` and ``InRelease`` files as text.

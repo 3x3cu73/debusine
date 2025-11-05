@@ -547,7 +547,9 @@ class SignRepositoryIndexIntegrationTests(
                     local_artifact.files.items()
                 )
                 uploaded_signed = RepositoryIndex.create(
-                    file=signed_path, path=signed_path_in_suite
+                    file=signed_path,
+                    path=signed_path_in_suite,
+                    content_type="application/pgp-signature; charset=utf-8",
                 )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
@@ -695,7 +697,9 @@ class SignRepositoryIndexIntegrationTests(
                     local_artifact.files.items()
                 )
                 uploaded_signed = RepositoryIndex.create(
-                    file=signed_path, path=signed_path_in_suite
+                    file=signed_path,
+                    path=signed_path_in_suite,
+                    content_type="text/PGP; charset=utf-8",
                 )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],

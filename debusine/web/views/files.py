@@ -80,12 +80,15 @@ class FileUI(NamedTuple):
             main_type, _ = parse_header_parameters(content_type)
             if main_type.startswith("text/") or main_type in {
                 "application/json",
+                "application/pgp-signature",
                 "inode/x-empty",
             }:
                 if main_type not in {
                     "text/plain",
+                    "text/pgp",  # lower-cased by parse_header_parameters
                     "text/markdown",
                     "application/json",
+                    "application/pgp-signature",
                 }:
                     # Serve other text types as text/plain; clients should
                     # not be allowed to tell Debusine to serve arbitrary

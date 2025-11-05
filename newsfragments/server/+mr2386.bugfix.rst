@@ -1,0 +1,1 @@
+:task:`GenerateSuiteIndexes`: Set correct ``Content-Type`` for ``Release`` files.
