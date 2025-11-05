@@ -172,12 +172,12 @@ class PiupartsWorkflowTests(
 
             TASK_NAME = pipeline_task_name
 
-            def populate(self) -> None:
+            def populate(self_) -> None:
                 """Populate the pipeline."""
                 source_data = source_artifact.create_data()
                 assert isinstance(source_data, DebianSourcePackage)
 
-                sbuild = self.work_request_ensure_child_workflow(
+                sbuild = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -188,8 +188,7 @@ class PiupartsWorkflowTests(
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                sbuild.mark_pending()
-                sbuild.mark_running()
+                self.playground.advance_work_request(sbuild, mark_running=True)
                 for architecture in architectures:
                     child = sbuild.create_child_worker(
                         task_name="sbuild",
@@ -201,7 +200,7 @@ class PiupartsWorkflowTests(
                             environment="debian/match:codename=sid",
                         ),
                     )
-                    self.provides_artifact(
+                    self_.provides_artifact(
                         child,
                         ArtifactCategory.BINARY_PACKAGE,
                         f"build-{architecture}",
@@ -212,14 +211,14 @@ class PiupartsWorkflowTests(
                     )
                 sbuild.unblock_workflow_children()
 
-                piuparts = self.work_request_ensure_child_workflow(
+                piuparts = self_.work_request_ensure_child_workflow(
                     task_name="piuparts",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(
                         display_name="piuparts", step="piuparts"
                     ),
                 )
-                self.orchestrate_child(piuparts)
+                self_.orchestrate_child(piuparts)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
@@ -722,7 +721,6 @@ class PiupartsWorkflowTests(
         )
 
         # Completing the work request stores the QA result.
-        child.mark_pending()
         result, _ = self.playground.create_artifact(
             category=ArtifactCategory.PIUPARTS,
             data=DebianPiuparts(
@@ -733,7 +731,9 @@ class PiupartsWorkflowTests(
             ),
             work_request=child,
         )
-        child.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            child, mark_pending=True, result=WorkRequest.Results.SUCCESS
+        )
         self.assertEqual(
             lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/"
@@ -790,7 +790,7 @@ class PiupartsWorkflowTests(
             distribution="debian:sid",
         )
         [child] = wr.children.all()
-        child.mark_pending()
+        self.playground.advance_work_request(child, mark_pending=True)
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -829,8 +829,7 @@ class PiupartsWorkflowTests(
             name="hello", version="1.0-1"
         )
 
-        root = self.playground.create_workflow()
-        root.mark_running()
+        root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
@@ -878,11 +877,15 @@ class PiupartsWorkflowTests(
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
 
         reference_piuparts_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="piuparts"
@@ -934,9 +937,13 @@ class PiupartsWorkflowTests(
 
         self.assertIsNone(new_piuparts_workflow.output_data)
         self.assertEqual(schedule(), [])
-        reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            reference_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
         self.assertEqual(schedule(), [])
-        new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            new_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
 
         self.schedule_and_run_workflow_callback(new_piuparts_workflow)
 
@@ -989,8 +996,12 @@ class PiupartsWorkflowTests(
             ),
         ):
             if reference_result is not None:
-                reference_tasks[architecture].mark_completed(reference_result)
-            new_tasks[architecture].mark_completed(new_result)
+                self.playground.advance_work_request(
+                    reference_tasks[architecture], result=reference_result
+                )
+            self.playground.advance_work_request(
+                new_tasks[architecture], result=new_result
+            )
             expected_analysis.append((architecture, status, None))
             expected_callback_statuses[architecture] = (
                 WorkRequest.Statuses.PENDING

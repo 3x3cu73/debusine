@@ -104,14 +104,14 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         ):
             """Example workflow."""
 
-            def populate(self) -> None:
+            def populate(self_) -> None:
                 """Populate the pipeline."""
                 source_artifact_id = (
                     sbuild_workflow_source_artifact.id
                     if sbuild_workflow_source_artifact is not None
                     else 20
                 )
-                sbuild = self.work_request.create_child_workflow(
+                sbuild = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact_id),
@@ -119,8 +119,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                         architectures=list(architectures or ["all"]),
                     ),
                 )
-                sbuild.mark_pending()
-                sbuild.mark_running()
+                self.playground.advance_work_request(sbuild, mark_running=True)
 
                 if architectures is not None:
                     for arch in architectures:
@@ -139,7 +138,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                             ),
                         )
 
-                        self.provides_artifact(
+                        self_.provides_artifact(
                             child,
                             ArtifactCategory.UPLOAD,
                             f"build-{arch}",
@@ -149,7 +148,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                                 "source_package_name": "hello",
                             },
                         )
-                        self.provides_artifact(
+                        self_.provides_artifact(
                             child,
                             ArtifactCategory.PACKAGE_BUILD_LOG,
                             f"buildlog-{arch}",
@@ -171,14 +170,14 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     "codename": "bookworm",
                 }
 
-                qa = self.work_request_ensure_child_workflow(
+                qa = self_.work_request_ensure_child_workflow(
                     task_name="qa",
                     task_data=QAWorkflowData(**{**data, **extra_data}),
                     workflow_data=WorkRequestWorkflowData(
                         display_name="DebDiff workflow", step="debdiff-workflow"
                     ),
                 )
-                self.orchestrate_child(qa)
+                self_.orchestrate_child(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
         self.assertTrue(orchestrate_workflow(root))
@@ -1478,13 +1477,13 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
             sbuild_workflow_source_artifact=source_artifact,
         )
-        workflow.mark_running()
+        self.playground.advance_work_request(workflow, mark_running=True)
 
         assert workflow.parent is not None
         sbuild_workflow = workflow.parent.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
         )
-        sbuild_workflow.mark_running()
+        self.playground.advance_work_request(sbuild_workflow, mark_running=True)
 
         sbuild_worker_amd64 = sbuild_workflow.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKER
@@ -1676,12 +1675,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         # to make sure that doesn't cause a problem.
         workflow.create_child_workflow(task_name="noop")
 
-        workflow.parent.children.get(
-            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-        ).children.get(
-            task_type=TaskTypes.WORKER, task_name="sbuild"
-        ).mark_completed(
-            WorkRequest.Results.SUCCESS
+        self.playground.advance_work_request(
+            workflow.parent.children.get(
+                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+            ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
+            result=WorkRequest.Results.SUCCESS,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -1698,7 +1696,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workspace=autopkgtest_task.workspace,
             work_request=autopkgtest_task,
         )
-        autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            autopkgtest_task, result=WorkRequest.Results.SUCCESS
+        )
 
         self.schedule_and_run_workflow_callback(autopkgtest)
         self.schedule_and_run_workflow_callback(workflow)
@@ -1724,12 +1724,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self._prepare_test_callback_regression_analysis()
         assert workflow.parent is not None
 
-        workflow.parent.children.get(
-            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-        ).children.get(
-            task_type=TaskTypes.WORKER, task_name="sbuild"
-        ).mark_completed(
-            WorkRequest.Results.SUCCESS
+        self.playground.advance_work_request(
+            workflow.parent.children.get(
+                task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+            ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
+            result=WorkRequest.Results.SUCCESS,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -1746,7 +1745,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workspace=autopkgtest_task.workspace,
             work_request=autopkgtest_task,
         )
-        autopkgtest_task.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            autopkgtest_task, result=WorkRequest.Results.SUCCESS
+        )
 
         self.schedule_and_run_workflow_callback(autopkgtest)
         self.schedule_and_run_workflow_callback(workflow)

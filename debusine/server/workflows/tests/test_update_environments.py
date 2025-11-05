@@ -283,7 +283,9 @@ class UpdateEnvironmentsWorkflowTests(
             work_request=child,
         )
 
-        child.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            child, result=WorkRequest.Results.SUCCESS
+        )
 
         item = collection.manager.lookup(
             "match:format=tarball:codename=bookworm:architecture=amd64"

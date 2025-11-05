@@ -118,9 +118,9 @@ class LintianWorkflowTests(
 
             TASK_NAME = pipeline_task_name
 
-            def populate(self) -> None:
+            def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child_workflow(
+                sbuild = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -130,8 +130,7 @@ class LintianWorkflowTests(
                         architectures=list(architectures) or ["all"],
                     ),
                 )
-                sbuild.mark_pending()
-                sbuild.mark_running()
+                self.playground.advance_work_request(sbuild, mark_running=True)
 
                 for arch in architectures:
                     child = sbuild.create_child_worker(
@@ -145,7 +144,7 @@ class LintianWorkflowTests(
                         ),
                     )
 
-                    self.provides_artifact(
+                    self_.provides_artifact(
                         child,
                         ArtifactCategory.BINARY_PACKAGE,
                         f"build-{arch}",
@@ -153,12 +152,12 @@ class LintianWorkflowTests(
                     )
                 sbuild.unblock_workflow_children()
 
-                lintian = self.work_request.create_child_workflow(
+                lintian = self_.work_request.create_child_workflow(
                     task_name="lintian",
                     task_data=task_data,
                 )
-                lintian.mark_pending()
-                self.orchestrate_child(lintian)
+                self.playground.advance_work_request(lintian, mark_pending=True)
+                self_.orchestrate_child(lintian)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
@@ -1171,7 +1170,6 @@ class LintianWorkflowTests(
             )
 
             # Completing the work request stores the QA result.
-            lintian.mark_pending()
             artifact_architectures = (
                 ["source", "all", architecture]
                 if architecture == "amd64"
@@ -1185,7 +1183,9 @@ class LintianWorkflowTests(
                         work_request=lintian,
                     )[0]
                 )
-            lintian.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                lintian, mark_pending=True, result=WorkRequest.Results.SUCCESS
+            )
 
         for architecture, result in results.items():
             self.assertEqual(
@@ -1242,7 +1242,7 @@ class LintianWorkflowTests(
             trixie_qa_results, "hello", "1.0-1", "amd64", "2.116.3"
         )
         [child] = wr.children.all()
-        child.mark_pending()
+        self.playground.advance_work_request(child, mark_pending=True)
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -1328,8 +1328,7 @@ class LintianWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
         architectures = ["amd64", "i386", "ppc64el", "s390x"]
 
-        root = self.playground.create_workflow()
-        root.mark_running()
+        root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
             task_data=LintianWorkflowData(
                 prefix="reference-qa-result|",
@@ -1377,11 +1376,15 @@ class LintianWorkflowTests(
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
 
         reference_lintian_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="lintian"
@@ -1465,9 +1468,13 @@ class LintianWorkflowTests(
 
         self.assertIsNone(new_lintian_workflow.output_data)
         self.assertEqual(schedule(), [])
-        reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            reference_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
         self.assertEqual(schedule(), [])
-        new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            new_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
 
         self.schedule_and_run_workflow_callback(new_lintian_workflow)
 
@@ -1527,8 +1534,12 @@ class LintianWorkflowTests(
             ),
         ):
             if reference_result is not None:
-                reference_tasks[architecture].mark_completed(reference_result)
-            new_tasks[architecture].mark_completed(new_result)
+                self.playground.advance_work_request(
+                    reference_tasks[architecture], result=reference_result
+                )
+            self.playground.advance_work_request(
+                new_tasks[architecture], result=new_result
+            )
             expected_analysis.append((architecture, status, details))
             expected_callback_statuses[architecture] = (
                 WorkRequest.Statuses.PENDING

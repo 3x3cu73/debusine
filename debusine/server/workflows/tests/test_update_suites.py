@@ -286,7 +286,9 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
             workspace=workspace,
             created_by_work_request=generate_key,
         )
-        generate_key.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            generate_key, result=WorkRequest.Results.SUCCESS
+        )
 
         generated_key = workflow.children.get(
             task_type=TaskTypes.INTERNAL, task_name="workflow"
@@ -384,10 +386,9 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         ]
         self.create_binary_package_item(suites[0])
         workflow = self.playground.create_workflow(
-            task_name="update_suites", workspace=workspace
+            task_name="update_suites", workspace=workspace, mark_running=True
         )
 
-        workflow.mark_running()
         self.assertTrue(orchestrate_workflow(workflow))
 
         expected_children = [
@@ -487,10 +488,9 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
         for suite in suites:
             self.create_binary_package_item(suite)
         workflow = self.playground.create_workflow(
-            task_name="update_suites", workspace=workspace
+            task_name="update_suites", workspace=workspace, mark_running=True
         )
 
-        workflow.mark_running()
         self.assertTrue(orchestrate_workflow(workflow))
 
         self.assertQuerySetEqual(

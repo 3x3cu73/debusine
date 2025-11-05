@@ -614,9 +614,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
 
             TASK_NAME = pipeline_task_name
 
-            def populate(self) -> None:
+            def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child_workflow(
+                sbuild = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -635,7 +635,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                             environment="debian/match:codename=sid",
                         ),
                     )
-                    self.provides_artifact(
+                    self_.provides_artifact(
                         child,
                         ArtifactCategory.UPLOAD,
                         f"build-{architecture}",
@@ -645,7 +645,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                         },
                     )
 
-                rdep_autopkgtest = self.work_request.create_child_workflow(
+                rdep_autopkgtest = self_.work_request.create_child_workflow(
                     task_name="reverse_dependencies_autopkgtest",
                     task_data=ReverseDependenciesAutopkgtestWorkflowData(
                         source_artifact=source_artifact.id,
@@ -662,8 +662,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                         **(extra_data or {}),
                     ),
                 )
-                rdep_autopkgtest.mark_pending()
-                self.orchestrate_child(rdep_autopkgtest)
+                self.playground.advance_work_request(
+                    rdep_autopkgtest, mark_pending=True
+                )
+                self_.orchestrate_child(rdep_autopkgtest)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
@@ -870,8 +872,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         architectures = ("amd64", "i386")
 
-        root = self.playground.create_workflow()
-        root.mark_running()
+        root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
             source_artifact,
             architectures,

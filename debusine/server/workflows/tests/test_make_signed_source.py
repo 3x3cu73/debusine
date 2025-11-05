@@ -449,7 +449,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 work_request=extract_for_signing,
             )
             extract_for_signing.refresh_from_db()
-            extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                extract_for_signing, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 [
                     result.artifact
@@ -473,7 +475,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 work_request=sign,
             )
             sign.refresh_from_db()
-            sign.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sign, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 [
                     result.artifact
@@ -499,7 +503,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 work_request=assemble_signed_source,
             )
             assemble_signed_source.refresh_from_db()
-            assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                assemble_signed_source, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 lookup_single(
                     sbuild_workflow.task_data["input"]["source_artifact"],
