@@ -23,6 +23,7 @@ class HeadersMiddlewareTests(TestCase):
     def test_unauthenticated(self) -> None:
         wrapped_view = HeadersMiddleware(lambda _: HttpResponse())
         response = wrapped_view(RequestFactory().get("/"))
+        assert isinstance(response, HttpResponse)
         self.assertTrue(has_vary_header(response, "Cookie"))
         self.assertTrue(has_vary_header(response, "Token"))
 
@@ -31,6 +32,7 @@ class HeadersMiddlewareTests(TestCase):
         response = wrapped_view(
             RequestFactory().get("/", headers={"Cookie": "tasty"})
         )
+        assert isinstance(response, HttpResponse)
         self.assertTrue(has_vary_header(response, "Cookie"))
         self.assertTrue(has_vary_header(response, "Token"))
 
@@ -39,5 +41,6 @@ class HeadersMiddlewareTests(TestCase):
         response = wrapped_view(
             RequestFactory().get("/", headers={"Token": "valid"})
         )
+        assert isinstance(response, HttpResponse)
         self.assertTrue(has_vary_header(response, "Cookie"))
         self.assertTrue(has_vary_header(response, "Token"))
