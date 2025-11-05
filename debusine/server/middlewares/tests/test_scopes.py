@@ -9,7 +9,7 @@
 
 """Tests for scope handling in views."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar, Generic, Protocol, TypeVar, cast
 from unittest import mock
 
@@ -45,7 +45,7 @@ class MiddlewareProtocol(Protocol):
 
     def __call__(
         self, request: django.http.HttpRequest
-    ) -> django.http.HttpResponse:
+    ) -> django.http.HttpResponseBase | Awaitable[django.http.HttpResponseBase]:
         """Call the middleware."""
 
 
@@ -181,6 +181,7 @@ class AuthorizationMiddlewareTests(
         ):
             response = mw(request)
 
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.content, b"expected fail")
         self.assertIsNone(context.user)
@@ -227,6 +228,7 @@ class AuthorizationMiddlewareTests(
         mw = self.get_middleware()
         request = self.make_request(token=token)
         response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.content, b"user token has an inactive user")
         self.assertIsNone(context.user)
@@ -238,6 +240,7 @@ class AuthorizationMiddlewareTests(
         mw = self.get_middleware()
         request = self.make_request(token=token, user=token.user)
         response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(
             response.content,
@@ -262,6 +265,7 @@ class AuthorizationMiddlewareTests(
         ):
             response = mw(request)
 
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.content, b"expected fail")
         self.assertIsNone(context.user)
@@ -306,6 +310,7 @@ class AuthorizationMiddlewareTests(
             token=token, user=self.playground.get_default_user()
         )
         response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(
             response.content,
