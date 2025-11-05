@@ -70,9 +70,9 @@ class UpdateSuiteWorkflowTests(TestCase):
             task_data=UpdateSuiteData(
                 suite_collection=f"sid@{CollectionCategory.SUITE}"
             ),
+            mark_running=True,
         )
 
-        workflow.mark_running()
         self.assertTrue(orchestrate_workflow(workflow))
 
         with connection.cursor() as cursor:
@@ -174,7 +174,9 @@ class UpdateSuiteWorkflowTests(TestCase):
             [(release_item.artifact_id, "Release")],
             ordered=False,
         )
-        generate_suite_indexes.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            generate_suite_indexes, result=WorkRequest.Results.SUCCESS
+        )
 
         sign_detached = workflow.children.get(
             workflow_data_json__step="sign-detached-sid"
@@ -189,7 +191,9 @@ class UpdateSuiteWorkflowTests(TestCase):
             category=ArtifactCategory.REPOSITORY_INDEX,
             work_request=sign_detached,
         )
-        sign_detached.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            sign_detached, result=WorkRequest.Results.SUCCESS
+        )
 
         self.assertQuerySetEqual(
             suite.child_items.values_list("artifact", "data__path"),
@@ -205,7 +209,9 @@ class UpdateSuiteWorkflowTests(TestCase):
         inrelease, _ = self.playground.create_artifact(
             category=ArtifactCategory.REPOSITORY_INDEX, work_request=sign_clear
         )
-        sign_clear.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            sign_clear, result=WorkRequest.Results.SUCCESS
+        )
 
         self.assertQuerySetEqual(
             suite.child_items.values_list("artifact", "data__path"),

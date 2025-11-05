@@ -1547,7 +1547,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             work_request=extract_for_signing,
         )
         extract_for_signing.refresh_from_db()
-        extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            extract_for_signing, result=WorkRequest.Results.SUCCESS
+        )
         self.playground.create_signing_output_artifact(
             purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
@@ -1556,7 +1558,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             work_request=sign,
         )
         sign.refresh_from_db()
-        sign.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            sign, result=WorkRequest.Results.SUCCESS
+        )
         self.playground.create_upload_artifacts(
             src_name="hello-signed-template",
             source=True,
@@ -1565,7 +1569,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             work_request=assemble_signed_source,
         )
         assemble_signed_source.refresh_from_db()
-        assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            assemble_signed_source, result=WorkRequest.Results.SUCCESS
+        )
         package_upload_signed_amd64.refresh_from_db()
         self.assertEqual(
             package_upload_signed_amd64.status, WorkRequest.Statuses.PENDING
@@ -2176,7 +2182,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Assembling the signed source package makes progress.
         extract_for_signing.refresh_from_db()
-        extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            extract_for_signing, result=WorkRequest.Results.SUCCESS
+        )
         self.playground.create_signing_output_artifact(
             purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
@@ -2185,7 +2193,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             work_request=sign,
         )
         sign.refresh_from_db()
-        sign.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            sign, result=WorkRequest.Results.SUCCESS
+        )
         signed_source = self.playground.create_upload_artifacts(
             src_name="hello-signed-template",
             source=True,
@@ -2195,7 +2205,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             work_request=assemble_signed_source,
         ).source
         assemble_signed_source.refresh_from_db()
-        assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            assemble_signed_source, result=WorkRequest.Results.SUCCESS
+        )
         package_publish_signed_amd64.refresh_from_db()
         self.assertEqual(
             package_publish_signed_amd64.status, WorkRequest.Statuses.PENDING

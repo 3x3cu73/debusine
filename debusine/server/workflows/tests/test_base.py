@@ -37,8 +37,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_success(self) -> None:
         """A workflow callback is run and marked as completed."""
-        parent = self.playground.create_workflow(task_name="noop")
-        parent.mark_running()
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -57,8 +58,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_failure(self) -> None:
         """A workflow callback that returns False is marked as failed."""
-        parent = self.playground.create_workflow(task_name="noop")
-        parent.mark_running()
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -77,8 +79,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_step_not_implemented(self) -> None:
         """A workflow callback must have a matching ``callback_*`` method."""
-        parent = self.playground.create_workflow(task_name="noop")
-        parent.mark_running()
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -137,8 +140,9 @@ class OrchestrateWorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        parent = self.playground.create_workflow(task_name="example")
-        parent.mark_running()
+        parent = self.playground.create_workflow(
+            task_name="example", mark_running=True
+        )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -371,8 +375,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         def populate() -> None:
             wr.create_child_worker("noop")
@@ -390,8 +395,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_empty(self) -> None:
         """An empty workflow is populated and marked as completed."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.populate"
@@ -420,8 +426,9 @@ class OrchestrateWorkflowTests(TestCase):
                 # we skip that for the purposes of this test.
                 self.work_request.create_child_workflow("noop")
 
-        wr = self.playground.create_workflow(task_name="example")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="example", mark_running=True
+        )
 
         self.assertTrue(orchestrate_workflow(wr))
 
@@ -455,8 +462,9 @@ class OrchestrateWorkflowTests(TestCase):
             def populate(self) -> None:
                 self.work_request.create_child_worker("noop")
 
-        wr = self.playground.create_workflow(task_name="example")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="example", mark_running=True
+        )
 
         self.assertTrue(orchestrate_workflow(wr))
 
@@ -476,7 +484,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr.task_data = {"nonsense": ""}
         wr.configured_task_data = {"nonsense": ""}
         wr.save()
-        wr.mark_running()
+        self.playground.advance_work_request(wr, mark_running=True)
         expected_message = "Failed to configure: 1 validation error"
 
         with (
@@ -506,8 +514,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflows_with_failing_compute_dynamic_data(self) -> None:
         """A workflow where computing dynamic data fails is skipped."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         expected_message = "Failed to compute dynamic data: Boom"
 
         with (
@@ -573,8 +582,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_fails(self) -> None:
         """A workflow that fails is logged."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         expected_message = "Orchestrator failed: Boom"
 
         with (
@@ -608,8 +618,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_unblocks_children(self) -> None:
         """Workflow children are unblocked if possible."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         def populate() -> None:
             children = [wr.create_child_worker("noop") for _ in range(2)]

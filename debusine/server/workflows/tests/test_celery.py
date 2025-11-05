@@ -72,8 +72,9 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow_run_error(self) -> None:
         """The Celery task returns False if the orchestrator fails."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         with (
             self.assertLogsContains(
@@ -111,9 +112,8 @@ class RunWorkflowTaskTests(TestCase):
         """The Celery task returns False if given a sub-workflow."""
         root_wr = self.playground.create_workflow(task_name="noop")
         sub_wr = self.playground.create_workflow(
-            task_name="noop", parent=root_wr
+            task_name="noop", parent=root_wr, mark_running=True
         )
-        sub_wr.mark_running()
 
         with self.assertLogsContains(
             f"Error running work request Workflow/noop ({sub_wr.id}): Must be "
@@ -146,12 +146,13 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""
-        parent = self.playground.create_workflow(task_name="noop")
-        parent.mark_running()
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
-        wr.mark_running()
+        self.playground.advance_work_request(wr, mark_running=True)
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback"
@@ -167,8 +168,9 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         def populate() -> None:
             wr.create_child_worker("noop")
@@ -188,8 +190,9 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow_empty(self) -> None:
         """An empty workflow is populated and marked as completed."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.populate"
@@ -209,8 +212,9 @@ class RunWorkflowTaskTransactionTests(TransactionTestCase):
 
     def test_runs_in_transaction(self) -> None:
         """The workflow orchestrator is run in a transaction."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wr.mark_running()
+        wr = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
 
         def fake_populate() -> None:
             self.assertTrue(connections["default"].in_atomic_block)

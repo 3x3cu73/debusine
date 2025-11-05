@@ -142,5 +142,7 @@ class WorkflowTestBase(TestCase, Generic[W]):
                 work_request=sbuild,
             )
             binaries[arch] = upload.binaries
-            sbuild.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
         return binaries
