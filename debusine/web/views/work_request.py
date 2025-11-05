@@ -609,6 +609,9 @@ class WorkRequestAbortView(
         """Handle POST requests."""
         work_request = self.get_object()
         self.enforce(work_request.can_abort)
+        WorkRequest.objects.filter(
+            id=work_request.id
+        ).lock_workflows_for_update()
         return self.abort(work_request)
 
 

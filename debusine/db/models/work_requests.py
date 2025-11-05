@@ -700,6 +700,50 @@ class WorkRequestQuerySet(
             }
         )
 
+    def lock_workflows_for_update(
+        self, nowait: bool = False
+    ) -> "WorkRequestQuerySet[A]":
+        """
+        Take an update lock on all work requests in each of some workflows.
+
+        To minimize the chance of deadlocks, this should be used near the
+        beginning of any transaction that might update multiple work
+        requests (which can happen as a result of what appear to be status
+        changes to single work requests, due to effects propagating across
+        dependencies and around workflow trees), before any other update
+        locks are taken.
+
+        All work requests that are in the same workflow as any of the work
+        requests in this query set will be locked for update, as well as
+        these work requests themselves even if they are not in a workflow.
+
+        :param nowait: if True, raise an exception immediately if another
+          transaction has already acquired a lock on one of the selected
+          work requests; if False, block until the conflicting lock is
+          released.
+        """
+        # The query set needs to actually select all the rows in question
+        # (`.exists()` isn't enough), and we have to evaluate it (hence
+        # `bool()`), but we try to pull back as little data as possible
+        # since we aren't actually interested in the results.
+        bool(
+            WorkRequest.objects.select_for_update(nowait=nowait, no_key=True)
+            .filter(
+                # Select any work requests in the same workflows as the
+                # input work requests.
+                Q(
+                    workflow_root__in=self.filter(
+                        workflow_root__isnull=False
+                    ).values("workflow_root")
+                )
+                # Always select the work requests themselves, even if they
+                # aren't in workflows.
+                | Q(id__in=self)
+            )
+            .values("id")
+        )
+        return self
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
@@ -2378,6 +2422,10 @@ class WorkRequest(models.Model):
                 pass
             case _ as unreachable:
                 assert_never(unreachable)
+        # TODO: This may cascade to other work requests in the same
+        # workflow, so WorkRequestQuerySet.lock_workflows_for_update must
+        # have been called first in this transaction.  We should check this.
+        # https://salsa.debian.org/freexian-team/debusine/-/merge_requests/2381#note_689749
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
@@ -2996,6 +3044,10 @@ class WorkRequest(models.Model):
             else:
                 self.output_data = self.output_data.merge(output_data)
         self.save()
+        # TODO: This may cascade to other work requests in the same
+        # workflow, so WorkRequestQuerySet.lock_workflows_for_update must
+        # have been called first in this transaction.  We should check this.
+        # https://salsa.debian.org/freexian-team/debusine/-/merge_requests/2381#note_689749
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()

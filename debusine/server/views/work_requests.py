@@ -514,6 +514,9 @@ class WorkRequestExternalDebsignView(
     ) -> HttpResponseBase:
         """Complete an `ExternalDebsign` task."""
         work_request = self.get_object()
+        WorkRequest.objects.filter(
+            id=work_request.id
+        ).lock_workflows_for_update()
         user = context.require_user()
         # This view's permission_classes ensure that the user can't be
         # anonymous by this point.

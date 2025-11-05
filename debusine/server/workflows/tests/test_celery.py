@@ -10,9 +10,10 @@
 """Unit tests for workflow Celery integration."""
 
 import logging
+from typing import Any
 from unittest import mock
 
-from django.db import connections
+from django.db import connections, transaction
 
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.celery import run_workflow_task
@@ -223,3 +224,27 @@ class RunWorkflowTaskTransactionTests(TransactionTestCase):
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
         mock_noop_populate.assert_called_once_with()
+
+    def test_locks_workflow(self) -> None:
+        with transaction.atomic():
+            wr = self.playground.create_workflow()
+            wr.mark_running()
+            wr_child = wr.create_child_worker(task_name="noop")
+            unrelated = self.playground.create_workflow()
+
+        def mock_orchestrate_workflow(*args: Any, **kwargs: Any) -> bool:
+            self.assert_work_requests_locked(
+                locked=[wr, wr_child], unlocked=[unrelated]
+            )
+            return True
+
+        with (
+            transaction.atomic(),
+            mock.patch(
+                "debusine.server.workflows.celery.orchestrate_workflow",
+                side_effect=mock_orchestrate_workflow,
+            ),
+        ):
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertTrue(result.get())

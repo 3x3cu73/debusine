@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Max
 from django.http import HttpResponse
 from django.test import override_settings
@@ -63,6 +64,7 @@ from debusine.test.django import (
     JSONResponseProtocol,
     TestCase,
     TestResponseType,
+    TransactionTestCase,
     override_permission,
 )
 from debusine.test.test_utils import date_time_to_isoformat_rest_framework
@@ -2660,6 +2662,86 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             self.work_request.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+
+
+class WorkRequestExternalDebsignViewTransactionTests(TransactionTestCase):
+    """Transaction tests for :py:class:`WorkRequestExternalDebsignView`."""
+
+    scenario = scenarios.DefaultContextAPI()
+
+    def test_post_locks_workflow(self) -> None:
+        """The view locks all work requests in the workflow."""
+        with transaction.atomic():
+            workflow = self.playground.create_workflow()
+            noop = workflow.create_child_worker("noop")
+            unsigned_files = {
+                "foo_1.0.orig.tar.gz": b"orig.tar.gz",
+                "foo_1.0.dsc": b"unsigned dsc",
+                "foo_1.0_source.changes": b"unsigned changes",
+            }
+            unsigned, _ = self.playground.create_artifact(
+                paths=unsigned_files,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "source",
+                        "Files": [{"name": name} for name in unsigned_files],
+                    },
+                ),
+                create_files=True,
+                skip_add_files_in_store=True,
+            )
+            work_request = workflow.create_child_wait(
+                task_name="externaldebsign",
+                task_data=ExternalDebsignData(
+                    unsigned=f"{unsigned.id}@artifacts"
+                ),
+                workflow_data=WorkRequestWorkflowData(needs_input=True),
+            )
+            unrelated = self.playground.create_worker_task()
+
+            self.playground.advance_work_request(
+                work_request, mark_running=True
+            )
+            signed, _ = self.playground.create_artifact(
+                paths={
+                    **unsigned_files,
+                    "foo_1.0.dsc": b"signed dsc",
+                    "foo_1.0_source.changes": b"signed changes",
+                },
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "source",
+                        "Files": [{"name": name} for name in unsigned_files],
+                    },
+                ),
+                create_files=True,
+                skip_add_files_in_store=True,
+            )
+
+        with transaction.atomic():
+            response = self.client.post(
+                reverse(
+                    "api:work-request-external-debsign",
+                    kwargs={"work_request_id": work_request.id},
+                ),
+                data={"signed_artifact": signed.id},
+                headers={"Token": self.scenario.user_token.key},
+                content_type="application/json",
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            work_request.refresh_from_db()
+            self.assertEqual(
+                work_request.status, WorkRequest.Statuses.COMPLETED
+            )
+            self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+            self.assert_work_requests_locked(
+                locked=[workflow, noop, work_request], unlocked=[unrelated]
+            )
 
 
 class WorkRequestConfirmViewTests(WorkRequestTestCase):
