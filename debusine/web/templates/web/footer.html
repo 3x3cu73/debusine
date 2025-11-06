@@ -1,4 +1,9 @@
-<p class="mt-2 mb-0">
+<p id="footer-copyright" class="mt-2 mb-0">
+    {% block copyright %}
+        © 2019-2025 <a href="https://salsa.debian.org/freexian-team/debusine/-/blob/devel/AUTHORS">Debusine Developers</a>
+    {% endblock %}
+</p>
+<p id="footer-status" class="mt-0 mb-0">
     {% block status %}
         Status:
         <a href="{% url "worker-pools:list" %}">Worker pools</a>
@@ -6,13 +11,9 @@
         • <a href="{% url "task-status" %}">Task status</a>
     {% endblock %}
 </p>
-<p class="mt-0 mb-0">
-    {% block copyright %}
-        © 2019-2025 <a href="https://salsa.debian.org/freexian-team/debusine/-/blob/devel/AUTHORS">Debusine Developers</a>
-    {% endblock %}
-</p>
-<p class="mt-0 mb-0">
+<p id="footer-software" class="mt-0 mb-0">
     {% block links %}
+        Debusine software project:
         <a href="https://freexian-team.pages.debian.net/debusine/"
            target="_blank">Documentation</a> •
         <a href="https://salsa.debian.org/freexian-team/debusine/-/issues"
@@ -22,5 +23,10 @@
         <a href="https://freexian-team.pages.debian.net/debusine/howtos/contribute.html"
            target="_blank">Contributing</a>
         {% if debusine_version %}• {{ debusine_version }}{% endif %}
+    {% endblock %}
+</p>
+<p id="footer-extra" class="mt-0 mb-0">
+    {% block extra %}
+        Commercial support: <a href="https://www.freexian.com/services/debusine/" target="_blank">Freexian</a>
     {% endblock %}
 </p>

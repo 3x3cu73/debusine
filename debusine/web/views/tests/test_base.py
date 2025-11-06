@@ -272,8 +272,9 @@ class TestBaseUI(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
-            tree.xpath("//footer/p")[-1],
-            "Documentation • Bugs • Code • Contributing • 0.1.0",
+            tree.xpath("//footer/p[@id='footer-software']")[0],
+            "Debusine software project: Documentation • Bugs • Code • "
+            "Contributing • 0.1.0",
         )
 
     def test_footer_without_version(self) -> None:
@@ -287,8 +288,9 @@ class TestBaseUI(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
-            tree.xpath("//footer/p")[-1],
-            "Documentation • Bugs • Code • Contributing",
+            tree.xpath("//footer/p[@id='footer-software']")[0],
+            "Debusine software project: Documentation • Bugs • Code • "
+            "Contributing",
         )
 
     def test_footer_custom_replace(self) -> None:
@@ -296,9 +298,9 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         tree = self.assertResponseHTML(self.render_base())
-        footer = self.assertHasElement(tree, "//footer")
+        footer = self.assertHasElement(tree, "//footer/p[@id='footer-status']")
         self.assertTextContentEqual(
-            footer.p[0], "Status: Worker pools • Workers • Task status"
+            footer, "Status: Worker pools • Workers • Task status"
         )
 
         with self.custom_template("web/footer.html") as template:
@@ -312,9 +314,9 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         tree = self.assertResponseHTML(self.render_base())
-        footer = self.assertHasElement(tree, "//footer")
+        footer = self.assertHasElement(tree, "//footer/p[@id='footer-status']")
         self.assertTextContentEqual(
-            footer.p[0], "Status: Worker pools • Workers • Task status"
+            footer, "Status: Worker pools • Workers • Task status"
         )
 
         with self.custom_template("web/footer.html") as template:
@@ -323,8 +325,10 @@ class TestBaseUI(ViewTestMixin, TestCase):
                 "{% block status %}{{block.super}} • Testing{% endblock %}"
             )
             tree = self.assertResponseHTML(self.render_base())
-            footer = self.assertHasElement(tree, "//footer")
+            footer = self.assertHasElement(
+                tree, "//footer/p[@id='footer-status']"
+            )
             self.assertTextContentEqual(
-                footer.p[0],
+                footer,
                 "Status: Worker pools • Workers • Task status • Testing",
             )
