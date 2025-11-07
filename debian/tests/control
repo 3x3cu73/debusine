@@ -38,6 +38,7 @@ Depends:
  dbconfig-no-thanks,
  debusine-server,
  postgresql,
+ python3-daphne,
  python3-lxml,
  python3-paramiko,
  python3-pyftpdlib,
