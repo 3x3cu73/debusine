@@ -34,6 +34,7 @@ from debusine.tasks.models import (
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
+    OutputData,
     RegressionAnalysisStatus,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -515,23 +516,30 @@ class QAWorkflow(
 
     def callback_regression_analysis(self) -> bool:
         """Collate regression analysis results."""
-        # TODO: Ideally we'd do this entirely in SQL to avoid pulling so
-        # much data back into Python, but the structure makes that
-        # difficult: querying
-        # output_data_json__regression_analysis__*__status is awkward.  This
-        # at least only requires a single query.
+        output_data = self.work_request.output_data or OutputData()
+        output_data.regression_analysis = {}
+        overall_result = True
         for (
-            analysis_by_architecture
+            task_name,
+            subject,
+            analysis_by_architecture,
         ) in self._find_regression_analysis_sources().values_list(
-            "output_data_json__regression_analysis", flat=True
+            "task_name",
+            "dynamic_task_data__subject",
+            "output_data_json__regression_analysis",
         ):
-            if any(
-                analysis["status"]
-                in {
+            for key, analysis in (analysis_by_architecture or {}).items():
+                # If we have output data, then dynamic task data must have
+                # been populated, and all our sub-workflows have a subject.
+                assert subject is not None
+                output_data.regression_analysis[
+                    f"{task_name}:{subject}:{key}"
+                ] = analysis
+                if analysis["status"] in {
                     RegressionAnalysisStatus.ERROR,
                     RegressionAnalysisStatus.REGRESSION,
-                }
-                for analysis in (analysis_by_architecture or {}).values()
-            ):
-                return False
-        return True
+                }:
+                    overall_result = False
+        self.work_request.output_data = output_data
+        self.work_request.save()
+        return overall_result
