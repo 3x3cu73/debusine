@@ -132,6 +132,18 @@ class FileUITests(TestCase):
                 "text/plain",
             ),
             SubTest(
+                "Release.gpg",
+                "application/pgp-signature; charset=utf-8",
+                files.TextFileWidget,
+                "application/pgp-signature; charset=utf-8",
+            ),
+            SubTest(
+                "InRelease",
+                "text/PGP; charset=utf-8",
+                files.TextFileWidget,
+                "text/PGP; charset=utf-8",
+            ),
+            SubTest(
                 "a.out",
                 "application/octet-stream",
                 files.BinaryFileWidget,

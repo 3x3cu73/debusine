@@ -528,6 +528,10 @@ class GenerateSuiteIndexesTests(TestCase):
         assert release_item is not None
         self.assertEqual(release_item.created_at, task.data.generate_at)
         assert release_item.artifact is not None
+        self.assertEqual(
+            release_item.artifact.fileinartifact_set.get().content_type,
+            "text/plain; charset=utf-8",
+        )
         release_file = release_item.artifact.files.get()
         file_backend = scenario.scope.download_file_backend(release_file)
         with file_backend.get_stream(release_file) as f:
