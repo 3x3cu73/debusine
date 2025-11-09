@@ -279,8 +279,8 @@ class EnrollViewTests(TestCase):
             # Simulate a browser disconnect
             mock_channel_layer.future.cancel()
 
-            # Consume streaming content as a replacement for daphne doing its
-            # thing
+            # Consume streaming content as a replacement for the ASGI server
+            # doing its thing
             # TODO: is there a better way to simulate a client disconnect?
             with self.assertRaises(asyncio.CancelledError):
                 assert isinstance(response.streaming_content, AsyncIterator)

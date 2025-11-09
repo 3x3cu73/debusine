@@ -360,7 +360,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # status to COMPLETED (via the API).
         #
         # During the execution of a task, debusine-server will send
-        # pings to the debusine-worker (via daphne defaults). debusine-worker
+        # pings to the debusine-worker (via uvicorn defaults). debusine-worker
         # will not be able to respond until the task has finished.
         # This causes debusine server to disconnect the worker during
         # the execution of the task.

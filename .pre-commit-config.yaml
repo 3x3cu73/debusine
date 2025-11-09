@@ -89,7 +89,6 @@ repos:
           - channels
           - channels_redis
           - cryptography
-          - daphne
           - Django>=4.2,<5.3
           - django-celery-results
           - django-cte
