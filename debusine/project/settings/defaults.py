@@ -306,6 +306,10 @@ LOGGING = {
             'format': '%(asctime)s %(process)d %(levelname)s: %(message)s'
         },
         'simple': {'format': '%(asctime)s %(levelname)s: %(message)s'},
+        'access': {
+            '()': 'uvicorn.logging.AccessFormatter',
+            'fmt': '%(client_addr)s - "%(request_line)s" %(status_code)s',
+        },
     },
     'filters': {
         'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
@@ -317,6 +321,11 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
             'filters': ['require_debug_true'],
+        },
+        'access': {
+            'level': 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'access',
         },
         'mail_admins': {
             'level': 'ERROR',
@@ -367,8 +376,13 @@ LOGGING = {
             'level': 'ERROR',
             'propagate': False,
         },
-        'daphne': {
+        'uvicorn': {
             'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'uvicorn.access': {
+            'handlers': ['access'],
             'level': 'INFO',
             'propagate': False,
         },

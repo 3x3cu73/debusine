@@ -78,6 +78,7 @@ server = [
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
   "unidiff",                        # deb: python3-unidiff
+  "uvicorn",                        # deb: python3-uvicorn
   # Not used directly, but makes uvicorn websocket pings work properly.
   "websockets",                     # deb: python3-websockets
                                     # Packages not (usefully) in pypi
