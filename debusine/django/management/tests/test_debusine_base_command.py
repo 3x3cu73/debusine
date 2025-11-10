@@ -15,7 +15,6 @@ from typing import Any
 from unittest import mock
 
 from django.core.management import CommandError
-from django.db import connections
 from django.db.utils import DatabaseError
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -39,18 +38,7 @@ class TestSignalHandlersMixin:
 class DebusineBaseCommandRunFromArgv(
     TestSignalHandlersMixin, TransactionTestCase
 ):
-    """
-    Tests for the DebusineBaseCommand that use run_from_argv method.
-
-    Django's BaseCommand.run_from_argv calls connections.close_all() . After
-    each test it's calling 'connections["default"].connect()' so the
-    next test finds the DB connected as expected.
-    """
-
-    def setUp(self) -> None:
-        """Connect to the DB (tests in this class might disconnect from it)."""
-        connections['default'].connect()
-        super().setUp()
+    """Tests for the DebusineBaseCommand that use run_from_argv method."""
 
     def test_signal_handlers_sigint_sigterm_setup(self) -> None:
         """Test DebusineBaseCommand set SIGINT/SIGTERM handlers."""
