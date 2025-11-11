@@ -82,8 +82,8 @@ class RunServerTaskTests(TestCase):
             level=logging.ERROR,
         ):
             result = run_server_task.apply(args=(work_request_id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
+        with self.assertRaises(WorkRequest.DoesNotExist):
+            result.get()
 
     def test_not_pending(self) -> None:
         """The Celery task fails if the work request is not pending."""
@@ -96,8 +96,8 @@ class RunServerTaskTests(TestCase):
             level=logging.ERROR,
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, WorkRequestNotPending)
+        with self.assertRaises(WorkRequestNotPending):
+            result.get()
 
     def test_bad_task_name(self) -> None:
         """The Celery task logs but does not fail if given a bad task name."""
@@ -115,8 +115,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -152,8 +151,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -188,8 +186,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -222,8 +219,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -256,8 +252,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNone(work_request.completed_at)
@@ -272,8 +267,7 @@ class RunServerTaskTests(TestCase):
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -288,8 +282,7 @@ class RunServerTaskTests(TestCase):
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -310,8 +303,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         )
         work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
 
     def test_task_managing_transactions(self) -> None:
         """An atomic block is not used for tasks that manage transactions."""
@@ -322,8 +314,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         )
         work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
 
     def test_locks_workflow_before_completion(self) -> None:
         workflow = self.playground.create_workflow()
@@ -390,8 +381,7 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
 
         with transaction.atomic():
             result = update_workflows.apply()
-            self.assertFalse(result.failed())
-            self.assertIsNone(result.result)
+            self.assertIsNone(result.get())
 
             workflow.refresh_from_db()
             work_request.refresh_from_db()
