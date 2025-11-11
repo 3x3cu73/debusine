@@ -13,9 +13,18 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+    DebianAutopkgtestResultStatus,
+    DebianAutopkgtestSource,
     DebianBinaryPackage,
     DebianSourcePackage,
     TaskTypes,
@@ -1611,9 +1620,15 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
     def _prepare_test_callback_regression_analysis(
         self,
-    ) -> tuple[WorkRequest, Artifact]:
-        source_artifact = self.playground.create_source_artifact(
+    ) -> tuple[WorkRequest, Artifact, Artifact]:
+        reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
+        )
+        reference_source_url = (
+            f"http://example.com/{reference_source_artifact.get_absolute_url()}"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
         )
         self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
@@ -1629,10 +1644,23 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         reference_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
-            data={
-                "results": {"upstream": {"status": "PASS"}},
-                "architecture": "amd64",
-            },
+            data=DebianAutopkgtest(
+                results={
+                    "upstream": DebianAutopkgtestResult(
+                        status=DebianAutopkgtestResultStatus.PASS
+                    )
+                },
+                cmdline="unused",
+                source_package=DebianAutopkgtestSource(
+                    name="hello",
+                    version="1.0-1",
+                    url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl, reference_source_url
+                    ),
+                ),
+                architecture="amd64",
+                distribution="sid",
+            ),
             workspace=reference_autopkgtest_task.workspace,
             work_request=reference_autopkgtest_task,
         )
@@ -1651,7 +1679,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "reference_prefix": "reference-qa-result|",
-                "source_artifact": source_artifact.id,
+                "source_artifact": new_source_artifact.id,
                 # This would normally be the corresponding binary artifacts
                 # in qa_suite, but that doesn't really matter for testing
                 # purposes.
@@ -1667,14 +1695,14 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "enable_blhc": False,
             },
             architectures=["amd64"],
-            sbuild_workflow_source_artifact=source_artifact,
+            sbuild_workflow_source_artifact=new_source_artifact,
         )
-        return workflow, reference_autopkgtest_artifact
+        return workflow, reference_autopkgtest_artifact, new_source_artifact
 
     @preserve_task_registry()
     def test_callback_regression_analysis_success(self) -> None:
         """The collation callback succeeds if there were no regressions."""
-        workflow, reference_autopkgtest_artifact = (
+        workflow, reference_autopkgtest_artifact, new_source_artifact = (
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
@@ -1695,12 +1723,26 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
+        )
         new_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
-            data={
-                "results": {"upstream": {"status": "PASS"}},
-                "architecture": "amd64",
-            },
+            data=DebianAutopkgtest(
+                results={
+                    "upstream": DebianAutopkgtestResult(
+                        status=DebianAutopkgtestResultStatus.PASS
+                    )
+                },
+                cmdline="unused",
+                source_package=DebianAutopkgtestSource(
+                    name="hello",
+                    version="1.0-2",
+                    url=pydantic.parse_obj_as(pydantic.AnyUrl, new_source_url),
+                ),
+                architecture="amd64",
+                distribution="sid",
+            ),
             workspace=autopkgtest_task.workspace,
             work_request=autopkgtest_task,
         )
@@ -1731,9 +1773,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workflow.output_data.regression_analysis,
             {
                 "autopkgtest:hello:amd64": RegressionAnalysis(
+                    original_source_version="1.0-1",
                     original_url=(
                         reference_autopkgtest_artifact.get_absolute_url()
                     ),
+                    new_source_version="1.0-2",
                     new_url=new_autopkgtest_artifact.get_absolute_url(),
                     status=RegressionAnalysisStatus.STABLE,
                     details={"upstream": "stable"},
@@ -1744,7 +1788,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
     @preserve_task_registry()
     def test_callback_regression_analysis_failure(self) -> None:
         """The collation callback fails if there were regressions."""
-        workflow, reference_autopkgtest_artifact = (
+        workflow, reference_autopkgtest_artifact, new_source_artifact = (
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
@@ -1761,12 +1805,26 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
+        )
         new_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
-            data={
-                "results": {"upstream": {"status": "FAIL"}},
-                "architecture": "amd64",
-            },
+            data=DebianAutopkgtest(
+                results={
+                    "upstream": DebianAutopkgtestResult(
+                        status=DebianAutopkgtestResultStatus.FAIL
+                    )
+                },
+                cmdline="unused",
+                source_package=DebianAutopkgtestSource(
+                    name="hello",
+                    version="1.0-2",
+                    url=pydantic.parse_obj_as(pydantic.AnyUrl, new_source_url),
+                ),
+                architecture="amd64",
+                distribution="sid",
+            ),
             workspace=autopkgtest_task.workspace,
             work_request=autopkgtest_task,
         )
@@ -1796,9 +1854,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workflow.output_data.regression_analysis,
             {
                 "autopkgtest:hello:amd64": RegressionAnalysis(
+                    original_source_version="1.0-1",
                     original_url=(
                         reference_autopkgtest_artifact.get_absolute_url()
                     ),
+                    new_source_version="1.0-2",
                     new_url=new_autopkgtest_artifact.get_absolute_url(),
                     status=RegressionAnalysisStatus.REGRESSION,
                     details={"upstream": "regression"},

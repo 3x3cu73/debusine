@@ -79,7 +79,9 @@ class RegressionTrackingWorkflowTestMixin:
     def assert_regression_analysis(
         self,
         workflow: WorkRequest,
+        reference_source_version: str,
         reference_results: dict[str, Artifact],
+        new_source_version: str,
         new_results: dict[str, Artifact],
         expected_analysis: Sequence[
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
@@ -91,11 +93,17 @@ class RegressionTrackingWorkflowTestMixin:
             workflow.output_data.regression_analysis,
             {
                 architecture: RegressionAnalysis(
+                    original_source_version=(
+                        reference_source_version
+                        if architecture in reference_results
+                        else None
+                    ),
                     original_url=(
                         reference_results[architecture].get_absolute_url()
                         if architecture in reference_results
                         else None
                     ),
+                    new_source_version=new_source_version,
                     new_url=new_results[architecture].get_absolute_url(),
                     status=status,
                     details=details,

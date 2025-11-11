@@ -11,15 +11,24 @@
 
 import datetime as dt
 from collections.abc import Iterable, Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeAlias
 
 from django.test import override_settings
 from django.utils import timezone
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+    DebianAutopkgtestResultStatus,
+    DebianAutopkgtestSource,
     DebusinePromise,
     TaskTypes,
 )
@@ -1030,10 +1039,10 @@ class AutopkgtestWorkflowTests(
             "s390x",
         ]
         reference_source_artifact = self.playground.create_source_artifact(
-            version="1.0-1"
+            name="hello", version="1.0-1"
         )
         new_source_artifact = self.playground.create_source_artifact(
-            version="1.0-2"
+            name="hello", version="1.0-2"
         )
 
         root = self.playground.create_workflow(mark_running=True)
@@ -1094,8 +1103,13 @@ class AutopkgtestWorkflowTests(
                 sbuild, result=WorkRequest.Results.SUCCESS
             )
 
+        DARS: TypeAlias = DebianAutopkgtestResultStatus
+
         reference_autopkgtest_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        reference_source_url = (
+            f"http://example.com/{reference_source_artifact.get_absolute_url()}"
         )
         reference_tasks = {
             wr.task_data["host_architecture"]: wr
@@ -1106,26 +1120,38 @@ class AutopkgtestWorkflowTests(
         reference_results = {
             architecture: self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST,
-                data={
-                    "results": {
-                        name: {"status": status}
+                data=DebianAutopkgtest(
+                    results={
+                        name: DebianAutopkgtestResult(status=status)
                         for name, status in statuses.items()
                     },
-                    "architecture": architecture,
-                },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello",
+                        version="1.0-1",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, reference_source_url
+                        ),
+                    ),
+                    architecture=architecture,
+                    distribution="sid",
+                ),
                 workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
             )[0]
             for architecture, statuses in (
-                ("amd64", {"upstream": "PASS", "old": "PASS"}),
-                ("arm64", {"upstream": "PASS"}),
-                ("i386", {"upstream": "FAIL"}),
-                ("riscv64", {"upstream": "FAIL", "performance": "FAIL"}),
-                ("s390x", {"upstream": "FAIL"}),
+                ("amd64", {"upstream": DARS.PASS, "old": DARS.PASS}),
+                ("arm64", {"upstream": DARS.PASS}),
+                ("i386", {"upstream": DARS.FAIL}),
+                ("riscv64", {"upstream": DARS.FAIL, "performance": DARS.FAIL}),
+                ("s390x", {"upstream": DARS.FAIL}),
             )
         }
         new_autopkgtest_workflow = new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
         )
         new_tasks = {
             wr.task_data["host_architecture"]: wr
@@ -1136,23 +1162,32 @@ class AutopkgtestWorkflowTests(
         new_results = {
             architecture: self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST,
-                data={
-                    "results": {
-                        name: {"status": status}
+                data=DebianAutopkgtest(
+                    results={
+                        name: DebianAutopkgtestResult(status=status)
                         for name, status in statuses.items()
                     },
-                    "architecture": architecture,
-                },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello",
+                        version="1.0-2",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, new_source_url
+                        ),
+                    ),
+                    architecture=architecture,
+                    distribution="sid",
+                ),
                 workspace=new.workspace,
                 work_request=new_tasks[architecture],
             )[0]
             for architecture, statuses in (
-                ("amd64", {"upstream": "PASS"}),
-                ("arm64", {"upstream": "FAIL"}),
-                ("i386", {"upstream": "PASS"}),
-                ("ppc64el", {"new": "PASS"}),
-                ("riscv64", {"upstream": "FAIL", "performance": "PASS"}),
-                ("s390x", {"upstream": "PASS", "new": "FAIL"}),
+                ("amd64", {"upstream": DARS.PASS}),
+                ("arm64", {"upstream": DARS.FAIL}),
+                ("i386", {"upstream": DARS.PASS}),
+                ("ppc64el", {"new": DARS.PASS}),
+                ("riscv64", {"upstream": DARS.FAIL, "performance": DARS.PASS}),
+                ("s390x", {"upstream": DARS.PASS, "new": DARS.FAIL}),
             )
         }
 
@@ -1180,7 +1215,9 @@ class AutopkgtestWorkflowTests(
         new_autopkgtest_workflow.refresh_from_db()
         self.assert_regression_analysis(
             new_autopkgtest_workflow,
+            "1.0-1",
             reference_results,
+            "1.0-2",
             new_results,
             expected_analysis,
         )
@@ -1260,7 +1297,9 @@ class AutopkgtestWorkflowTests(
             new_autopkgtest_workflow.refresh_from_db()
             self.assert_regression_analysis(
                 new_autopkgtest_workflow,
+                "1.0-1",
                 reference_results,
+                "1.0-2",
                 new_results,
                 expected_analysis,
             )

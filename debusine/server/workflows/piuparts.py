@@ -13,8 +13,15 @@ from typing import Any
 
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianUpload,
+    get_source_package_version,
+)
 from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
@@ -229,6 +236,35 @@ class PiupartsWorkflow(
         for architecture in sorted(architectures):
             self._populate_single(architecture)
 
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:piuparts`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            analyzed_artifact = (
+                artifact.relations.filter(
+                    type=ArtifactRelation.Relations.RELATES_TO
+                )
+                .earliest("id")
+                .target
+            )
+            analyzed_data = analyzed_artifact.create_data()
+            assert isinstance(
+                analyzed_data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+            )
+            source_version = get_source_package_version(analyzed_data)
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
+
     def callback_regression_analysis(self) -> bool:
         """
         Analyze regressions compared to reference results.
@@ -252,17 +288,19 @@ class PiupartsWorkflow(
             set(reference_artifacts) | set(new_artifacts)
         ):
             reference = reference_artifacts.get(architecture)
-            reference_wr = (
-                None if reference is None else reference.created_by_work_request
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
             )
             new = new_artifacts.get(architecture)
-            new_wr = None if new is None else new.created_by_work_request
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
+            )
 
             output_data.regression_analysis[architecture] = RegressionAnalysis(
-                original_url=(
-                    None if reference is None else reference.get_absolute_url()
-                ),
-                new_url=(None if new is None else new.get_absolute_url()),
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
                 status=self.compare_qa_results(reference_wr, new_wr),
             )
 
