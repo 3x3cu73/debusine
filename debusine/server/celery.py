@@ -17,6 +17,7 @@ from django.db import transaction
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
+from debusine.db.isolation import IsolationLevel, set_transaction
 from debusine.db.models import WorkRequest
 from debusine.db.models.work_requests import (
     compute_workflow_last_activity,
@@ -171,6 +172,9 @@ def update_workflows() -> None:
     The ``workflow_last_activity_at`` and ``workflow_runtime_status`` fields
     of workflows are used in the web UI and need to be kept up to date.
     """
+    # We may encounter serialization failures, but if so it's probably OK to
+    # just let the next run of this task catch up.
+    set_transaction(IsolationLevel.REPEATABLE_READ)
     need_update = WorkRequest.objects.filter(
         workflows_need_update=True
     ).lock_workflows_for_update()
