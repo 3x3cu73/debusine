@@ -1910,7 +1910,10 @@ class WorkRequestTests(TestCase):
         wr_aborted.save()
 
         self.assertTrue(wr_aborted.verify_retry())
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr_aborted.retry()
 
         self.workflow.refresh_from_db()
@@ -2929,7 +2932,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
         """Test mark_aborted() propagates last_activity_at to workflow."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.workflow.create_child_worker("noop")
 
             wr.mark_aborted()
@@ -2943,7 +2949,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 assign_new_worker=True, parent=self.workflow, task_name="noop"
             )
@@ -2957,7 +2966,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_propagates_last_activity_at(self) -> None:
         """Test mark_completed() propagates last_activity_at to workflow."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
@@ -2976,7 +2988,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_updates_runtime_status(self) -> None:
         """Test mark_aborted() updates workflow's runtime status."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
@@ -2996,7 +3011,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_completed_updates_runtime_status(self) -> None:
         """Test mark_completed() updates workflow's runtime status."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
@@ -3016,7 +3034,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_pending_updates_runtime_status(self) -> None:
         """Test mark_pending() updates workflow's runtime status."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 mark_running=True,
                 assign_new_worker=True,
@@ -3038,7 +3059,10 @@ class WorkRequestTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_updates_runtime_status(self) -> None:
         """Test mark_running() updates workflow's runtime status."""
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             wr = self.playground.create_worker_task(
                 assign_new_worker=True,
                 parent=self.workflow,
@@ -3177,7 +3201,10 @@ class WorkRequestTests(TestCase):
         self.assertIsNone(sub_workflow.workflow_runtime_status)
         self.assertIsNone(self.workflow.workflow_runtime_status)
 
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            mock.patch("debusine.server.celery.set_transaction"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             sub_workflow.schedule_workflow_update()
             self.assertTrue(sub_workflow.workflows_need_update)
 
@@ -3431,6 +3458,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         with (
             override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            mock.patch("debusine.server.celery.set_transaction"),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):
             child.mark_completed(WorkRequest.Results.SUCCESS)
@@ -3508,6 +3536,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         with (
             override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            mock.patch("debusine.server.celery.set_transaction"),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):
             child.mark_running()

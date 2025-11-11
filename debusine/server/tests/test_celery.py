@@ -10,12 +10,14 @@
 """Unit tests for Celery integration."""
 
 import logging
+import threading
 from typing import Any
 from unittest import mock
 
 from django.db import connections, transaction
 
 from debusine.db.models import WorkRequest, Worker
+from debusine.db.models.work_requests import workflow_ancestors
 from debusine.server.celery import (
     WorkRequestNotPending,
     run_server_task,
@@ -388,7 +390,10 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
             self.assertTrue(work_request.workflows_need_update)
             unrelated = self.playground.create_worker_task()
 
-        with transaction.atomic():
+        with (
+            transaction.atomic(),
+            mock.patch("debusine.server.celery.set_transaction"),
+        ):
             result = update_workflows.apply()
             self.assertFalse(result.failed())
             self.assertIsNone(result.result)
@@ -406,3 +411,56 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
             self.assert_work_requests_locked(
                 locked=[workflow, work_request], unlocked=[unrelated]
             )
+
+    def test_repeatable_read(self) -> None:
+        """The task runs in the correct transaction isolation level."""
+        with (
+            transaction.atomic(),
+            mock.patch("django.db.transaction.on_commit"),
+        ):
+            workflows = [self.playground.create_workflow() for _ in range(2)]
+            work_requests = [
+                workflow.create_child_worker("noop") for workflow in workflows
+            ]
+            self.assertFalse(work_requests[0].workflows_need_update)
+            work_requests[0].mark_aborted()
+            self.assertTrue(work_requests[0].workflows_need_update)
+            self.assertFalse(work_requests[1].workflows_need_update)
+
+        def create_workflow_needs_update() -> None:
+            with transaction.atomic():
+                with mock.patch("django.db.transaction.on_commit"):
+                    work_requests[1].mark_aborted()
+                self.assertTrue(work_requests[1].workflows_need_update)
+
+        def create_workflow_needs_update_in_thread(
+            *args: Any, **kwargs: Any
+        ) -> Any:
+            thread = threading.Thread(target=create_workflow_needs_update)
+            thread.start()
+            thread.join()
+            return mock.DEFAULT
+
+        with mock.patch(
+            "debusine.server.celery.workflow_ancestors",
+            side_effect=create_workflow_needs_update_in_thread,
+            wraps=workflow_ancestors,
+        ):
+            result = update_workflows.apply()
+            self.assertIsNone(result.get())
+
+        # The first workflow is updated.
+        workflows[0].refresh_from_db()
+        work_requests[0].refresh_from_db()
+        self.assertEqual(
+            workflows[0].workflow_last_activity_at,
+            work_requests[0].completed_at,
+        )
+        self.assertFalse(work_requests[0].workflows_need_update)
+
+        # The second workflow is untouched, since it didn't need an update
+        # until after our task's transaction started.
+        workflows[1].refresh_from_db()
+        work_requests[1].refresh_from_db()
+        self.assertIsNone(workflows[1].workflow_last_activity_at)
+        self.assertTrue(work_requests[1].workflows_need_update)
