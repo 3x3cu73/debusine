@@ -17,10 +17,11 @@ from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    DebianAutopkgtest,
     DebianAutopkgtestResultStatus,
     TaskTypes,
 )
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -275,6 +276,25 @@ class AutopkgtestWorkflow(
             for architecture in sorted(new_architectures):
                 self._populate_single(architecture)
 
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:autopkgtest`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            data = artifact.create_data()
+            assert isinstance(data, DebianAutopkgtest)
+            source_version = data.source_package.version
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
+
     @staticmethod
     def compare_qa_results_fine_grained(
         reference: Artifact | None, new: Artifact | None
@@ -325,11 +345,13 @@ class AutopkgtestWorkflow(
             set(reference_artifacts) | set(new_artifacts)
         ):
             reference = reference_artifacts.get(architecture)
-            reference_wr = (
-                None if reference is None else reference.created_by_work_request
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
             )
             new = new_artifacts.get(architecture)
-            new_wr = None if new is None else new.created_by_work_request
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
+            )
 
             status = self.compare_qa_results(reference_wr, new_wr)
             details = self.compare_qa_results_fine_grained(reference, new)
@@ -342,10 +364,10 @@ class AutopkgtestWorkflow(
                     status = RegressionAnalysisStatus.STABLE
 
             output_data.regression_analysis[architecture] = RegressionAnalysis(
-                original_url=(
-                    None if reference is None else reference.get_absolute_url()
-                ),
-                new_url=(None if new is None else new.get_absolute_url()),
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
                 status=status,
                 details=details,
             )

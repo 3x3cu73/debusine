@@ -15,8 +15,15 @@ from debian.debian_support import Version
 from django.utils import timezone
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianSourcePackage,
+    DebianUpload,
+    get_source_package_version,
+)
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     LintianWorkflowData,
@@ -302,6 +309,40 @@ class LintianWorkflow(
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:lintian`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            analyzed_artifact = (
+                artifact.relations.filter(
+                    type=ArtifactRelation.Relations.RELATES_TO
+                )
+                .earliest("id")
+                .target
+            )
+            analyzed_data = analyzed_artifact.create_data()
+            assert isinstance(
+                analyzed_data,
+                (
+                    DebianSourcePackage,
+                    DebianBinaryPackage,
+                    DebianBinaryPackages,
+                    DebianUpload,
+                ),
+            )
+            source_version = get_source_package_version(analyzed_data)
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
+
     @staticmethod
     def compare_qa_results_fine_grained(
         reference: Artifact | None, new: Artifact | None
@@ -360,11 +401,13 @@ class LintianWorkflow(
             set(reference_artifacts) | set(new_artifacts)
         ):
             reference = reference_artifacts.get(architecture)
-            reference_wr = (
-                None if reference is None else reference.created_by_work_request
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
             )
             new = new_artifacts.get(architecture)
-            new_wr = None if new is None else new.created_by_work_request
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
+            )
 
             # A single Lintian task may produce artifacts for multiple
             # architectures (e.g. amd64+all); that may result in regressions
@@ -380,10 +423,10 @@ class LintianWorkflow(
                 status = fine_grained_status
 
             output_data.regression_analysis[architecture] = RegressionAnalysis(
-                original_url=(
-                    None if reference is None else reference.get_absolute_url()
-                ),
-                new_url=(None if new is None else new.get_absolute_url()),
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
                 status=status,
                 details=details,
             )

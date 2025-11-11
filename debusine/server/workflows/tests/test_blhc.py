@@ -820,7 +820,12 @@ class BlhcWorkflowTests(
         ]
         new_blhc_workflow.refresh_from_db()
         self.assert_regression_analysis(
-            new_blhc_workflow, reference_results, new_results, expected_analysis
+            new_blhc_workflow,
+            "0.9-1",
+            reference_results,
+            "1.0-1",
+            new_results,
+            expected_analysis,
         )
 
         expected_callback_statuses = {
@@ -887,7 +892,9 @@ class BlhcWorkflowTests(
             assert new_blhc_workflow.output_data is not None
             self.assert_regression_analysis(
                 new_blhc_workflow,
+                "0.9-1",
                 reference_results,
+                "1.0-1",
                 new_results,
                 expected_analysis,
             )

@@ -25,6 +25,7 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     Collection,
     CollectionItem,
     TaskDatabase,
@@ -76,7 +77,7 @@ class LintianWorkflowTests(
         """Set up common data."""
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
         )
 
     def create_lintian_workflow(
@@ -1428,6 +1429,12 @@ class LintianWorkflowTests(
                 ("s390x", {"warning": 1, "error": 1}, ["warning-1", "error-1"]),
             )
         }
+        for artifact in reference_results.values():
+            self.playground.create_artifact_relation(
+                artifact,
+                reference_source_artifact,
+                ArtifactRelation.Relations.RELATES_TO,
+            )
         new_lintian_workflow = new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="lintian"
         )
@@ -1468,6 +1475,12 @@ class LintianWorkflowTests(
                 ("s390x", {"warning": 1, "error": 0}, ["warning-1"]),
             )
         }
+        for artifact in new_results.values():
+            self.playground.create_artifact_relation(
+                artifact,
+                self.source_artifact,
+                ArtifactRelation.Relations.RELATES_TO,
+            )
 
         self.assertIsNone(new_lintian_workflow.output_data)
         self.assertEqual(schedule(), [])
@@ -1498,7 +1511,9 @@ class LintianWorkflowTests(
         new_lintian_workflow.refresh_from_db()
         self.assert_regression_analysis(
             new_lintian_workflow,
+            "0.9-1",
             reference_results,
+            "1.0-1",
             new_results,
             expected_analysis,
         )
@@ -1562,7 +1577,9 @@ class LintianWorkflowTests(
             new_lintian_workflow.refresh_from_db()
             self.assert_regression_analysis(
                 new_lintian_workflow,
+                "0.9-1",
                 reference_results,
+                "1.0-1",
                 new_results,
                 expected_analysis,
             )

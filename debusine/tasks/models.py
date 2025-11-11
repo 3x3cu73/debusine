@@ -674,7 +674,9 @@ class RegressionAnalysisStatus(StrEnum):
 class RegressionAnalysis(BaseTaskDataModel):
     """The result of a regression analysis."""
 
+    original_source_version: str | None = None
     original_url: str | None = None
+    new_source_version: str | None = None
     new_url: str | None = None
     status: RegressionAnalysisStatus
     details: dict[str, Any] | list[Any] | None = None

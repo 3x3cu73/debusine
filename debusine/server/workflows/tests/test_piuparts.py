@@ -25,6 +25,7 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     Collection,
     CollectionItem,
     TaskDatabase,
@@ -828,9 +829,22 @@ class PiupartsWorkflowTests(
         reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
+        reference_binary_artifacts = {
+            arch: self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-1", architecture=arch
+            )
+            for arch in architectures
+            if arch != "ppc64el"
+        }
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
+        new_binary_artifacts = {
+            arch: self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-2", architecture=arch
+            )
+            for arch in architectures
+        }
 
         root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
@@ -842,9 +856,8 @@ class PiupartsWorkflowTests(
                 source_artifact=reference_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
-                        f"internal@collections/name:build-{arch}"
-                        for arch in architectures
-                        if arch != "ppc64el"
+                        artifact.id
+                        for artifact in reference_binary_artifacts.values()
                     ]
                 ),
                 vendor="debian",
@@ -914,6 +927,12 @@ class PiupartsWorkflowTests(
             for architecture in architectures
             if architecture != "ppc64el"
         }
+        for arch, artifact in reference_results.items():
+            self.playground.create_artifact_relation(
+                artifact,
+                reference_binary_artifacts[arch],
+                ArtifactRelation.Relations.RELATES_TO,
+            )
         new_piuparts_workflow = new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="piuparts"
         )
@@ -937,6 +956,12 @@ class PiupartsWorkflowTests(
             )[0]
             for architecture in architectures
         }
+        for arch, artifact in new_results.items():
+            self.playground.create_artifact_relation(
+                artifact,
+                new_binary_artifacts[arch],
+                ArtifactRelation.Relations.RELATES_TO,
+            )
 
         self.assertIsNone(new_piuparts_workflow.output_data)
         self.assertEqual(schedule(), [])
@@ -956,7 +981,9 @@ class PiupartsWorkflowTests(
         new_piuparts_workflow.refresh_from_db()
         self.assert_regression_analysis(
             new_piuparts_workflow,
+            "1.0-1",
             reference_results,
+            "1.0-2",
             new_results,
             expected_analysis,
         )
@@ -1024,7 +1051,9 @@ class PiupartsWorkflowTests(
             new_piuparts_workflow.refresh_from_db()
             self.assert_regression_analysis(
                 new_piuparts_workflow,
+                "1.0-1",
                 reference_results,
+                "1.0-2",
                 new_results,
                 expected_analysis,
             )
