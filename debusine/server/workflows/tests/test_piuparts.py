@@ -825,8 +825,11 @@ class PiupartsWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
         architectures = ["amd64", "arm64", "i386", "ppc64el", "s390x"]
 
-        source_artifact = self.playground.create_source_artifact(
+        reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
         )
 
         root = self.playground.create_workflow(mark_running=True)
@@ -836,7 +839,7 @@ class PiupartsWorkflowTests(
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
-                source_artifact=source_artifact.id,
+                source_artifact=reference_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"
@@ -847,7 +850,7 @@ class PiupartsWorkflowTests(
                 vendor="debian",
                 codename="sid",
             ),
-            source_artifact=source_artifact,
+            source_artifact=reference_source_artifact,
             architectures=architectures,
             parent=root,
             pipeline_task_name="referencepipeline",
@@ -858,7 +861,7 @@ class PiupartsWorkflowTests(
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 enable_regression_tracking=True,
-                source_artifact=source_artifact.id,
+                source_artifact=new_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"
@@ -868,7 +871,7 @@ class PiupartsWorkflowTests(
                 vendor="debian",
                 codename="sid",
             ),
-            source_artifact=source_artifact,
+            source_artifact=new_source_artifact,
             architectures=architectures,
             parent=root,
         )

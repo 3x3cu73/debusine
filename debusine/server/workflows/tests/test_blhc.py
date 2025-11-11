@@ -699,6 +699,9 @@ class BlhcWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
         architectures = ["amd64", "arm64", "i386", "ppc64el", "s390x"]
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="0.9-1"
+        )
 
         root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
@@ -707,7 +710,7 @@ class BlhcWorkflowTests(
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
-                source_artifact=self.source_artifact.id,
+                source_artifact=reference_source_artifact.id,
                 package_build_logs=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:buildlog-{arch}"
@@ -718,7 +721,7 @@ class BlhcWorkflowTests(
                 vendor="debian",
                 codename="sid",
             ),
-            source_artifact=self.source_artifact,
+            source_artifact=reference_source_artifact,
             architectures=architectures,
             parent=root,
             pipeline_task_name="referencepipeline",
@@ -771,7 +774,7 @@ class BlhcWorkflowTests(
             architecture: self.playground.create_artifact(
                 category=ArtifactCategory.BLHC,
                 data=DebianBlhc(
-                    source="hello", version="1.0-1", architecture=architecture
+                    source="hello", version="0.9-1", architecture=architecture
                 ),
                 workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
