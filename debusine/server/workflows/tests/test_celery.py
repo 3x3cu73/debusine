@@ -35,8 +35,8 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(work_request_id,))
 
-        self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
+        with self.assertRaises(WorkRequest.DoesNotExist):
+            result.get()
 
     def test_not_running(self) -> None:
         """The Celery task returns False if the work request is not running."""
@@ -50,8 +50,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         wr.refresh_from_db()
         self.assertIsNotNone(wr.completed_at)
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -90,8 +89,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         wr.refresh_from_db()
         self.assertIsNotNone(wr.completed_at)
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -123,8 +121,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(sub_wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertFalse(result.result)
+        self.assertFalse(result.get())
         sub_wr.refresh_from_db()
         self.assertIsNotNone(sub_wr.started_at)
         self.assertIsNotNone(sub_wr.completed_at)
@@ -159,8 +156,7 @@ class RunWorkflowTaskTests(TestCase):
         ) as mock_noop_callback:
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
         mock_noop_callback.assert_called_once_with(wr)
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -181,8 +177,7 @@ class RunWorkflowTaskTests(TestCase):
         ) as mock_noop_populate:
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
         mock_noop_populate.assert_called_once_with()
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
@@ -199,8 +194,7 @@ class RunWorkflowTaskTests(TestCase):
         ) as mock_noop_populate:
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
         mock_noop_populate.assert_called_once_with()
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -225,8 +219,7 @@ class RunWorkflowTaskTransactionTests(TransactionTestCase):
         ) as mock_noop_populate:
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.failed())
-        self.assertTrue(result.result)
+        self.assertTrue(result.get())
         mock_noop_populate.assert_called_once_with()
 
     def test_locks_workflow(self) -> None:

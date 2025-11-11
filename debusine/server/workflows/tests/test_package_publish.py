@@ -233,8 +233,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         copy_collection_items_result = run_server_task.apply(
             args=(copy_collection_items.id,)
         )
-        self.assertFalse(copy_collection_items_result.failed())
-        self.assertTrue(copy_collection_items_result.result)
+        self.assertTrue(copy_collection_items_result.get())
 
         trigger_update_suites.refresh_from_db()
         self.assertEqual(
