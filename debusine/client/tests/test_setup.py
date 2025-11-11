@@ -904,7 +904,7 @@ class ServerSelectorTests(TestCase):
                 "1…3, new, quit:",
             ),
         ):
-            with self.subTest(entries=entries):
+            with self.subTest(entries=repr(entries)):
                 console = BufferConsole()
                 selector = ServerSelector(entries, console=console)
                 selector.menu()
