@@ -572,10 +572,7 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
 
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate category and data."""
-        try:
-            # Python 3.11 doesn't support X in StrEnum
-            AssetCategory(data["category"])
-        except ValueError:
+        if data["category"] not in AssetCategory:
             raise serializers.ValidationError(
                 {"category": f"{data['category']} is not a known category."}
             )

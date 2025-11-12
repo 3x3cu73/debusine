@@ -17,7 +17,6 @@ import tarfile
 import textwrap
 import time as tm
 from abc import abstractmethod
-from copy import copy
 from io import BytesIO
 from pathlib import Path, PurePath
 from subprocess import (
@@ -289,9 +288,7 @@ class IncusLXCImageCache(IncusImageCache):
                 if dest_path in parent_directories:
                     parent_directories[dest_path] = True
 
-                # Can be replaced with entry.replace(name=...) in Python 3.12
-                dest_entry = copy(entry)
-                dest_entry.name = str(dest_path)
+                dest_entry = entry.replace(name=str(dest_path))
                 if entry.isreg():
                     dest.addfile(dest_entry, source_tar.extractfile(entry))
                 elif entry.islnk():
