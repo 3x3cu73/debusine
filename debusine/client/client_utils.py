@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, TypeAlias, Union
+from typing import Any, Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
@@ -37,7 +37,7 @@ from debusine.client import exceptions
 
 SOURCE_PACKAGE_HASHES = ("sha256", "sha1", "md5")
 log = logging.getLogger(__name__)
-DownloadedFileStats: TypeAlias = dict[str, Union[str, int]]
+type DownloadedFileStats = dict[str, Union[str, int]]
 
 
 def requests_put_or_connection_error(

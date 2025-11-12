@@ -31,7 +31,6 @@ from typing import (
     Generic,
     Protocol,
     TYPE_CHECKING,
-    TypeAlias,
     TypeVar,
     Union,
     cast,
@@ -91,11 +90,9 @@ M = TypeVar("M", bound=Model)
 R = TypeVar("R", bound=Roles)
 
 #: Type alias for response objects returned by the Django test client
-TestResponseType: TypeAlias = "_MonkeyPatchedWSGIResponse"
+type TestResponseType = "_MonkeyPatchedWSGIResponse"
 #: Type alias for any response type
-AnyResponseType: TypeAlias = Union[
-    HttpResponseBase, "_MonkeyPatchedWSGIResponse"
-]
+type AnyResponseType = Union[HttpResponseBase, "_MonkeyPatchedWSGIResponse"]
 
 
 class PermissionOverride(abc.ABC, Generic[M]):

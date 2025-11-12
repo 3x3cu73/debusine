@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any, TypeAlias, cast
+from typing import Any, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -49,7 +49,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 log = logging.getLogger(__name__)
 
-ParsedSummaryFile: TypeAlias = dict[str, DebianAutopkgtestResult]
+type ParsedSummaryFile = dict[str, DebianAutopkgtestResult]
 
 
 class Autopkgtest(

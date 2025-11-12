@@ -20,7 +20,6 @@ from typing import (
     Protocol,
     Self,
     TYPE_CHECKING,
-    TypeAlias,
     TypeVar,
     Union,
     assert_never,
@@ -38,7 +37,7 @@ from debusine.db.context import ContextConsistencyError, context
 if TYPE_CHECKING:
     from debusine.db.models import Scope, User, Workspace
 
-ImpliedByCollection: TypeAlias = Collection[Any]
+type ImpliedByCollection = Collection[Any]
 
 R = TypeVar("R", bound="RoleBase", contravariant=True)
 
@@ -144,7 +143,7 @@ class Roles:
 
 
 #: Type alias for the user variable used by permission predicates
-PermissionUser: TypeAlias = Union["User", AnonymousUser, None]
+type PermissionUser = Union["User", AnonymousUser, None]
 
 M = TypeVar("M", bound=Model)
 QS = TypeVar("QS", bound=QuerySet[Any, Any])
@@ -204,7 +203,7 @@ class Allow(enum.StrEnum):
     PASS = "pass"
 
 
-P: TypeAlias = Callable[[M, PermissionUser], bool]
+type P[M] = Callable[[M, PermissionUser], bool]
 
 
 def permission_check(
@@ -271,7 +270,7 @@ def permission_check(
     return wrap
 
 
-PF: TypeAlias = Callable[[QS, PermissionUser], QS]
+type PF[QS] = Callable[[QS, PermissionUser], QS]
 
 
 def permission_filter(
