@@ -251,9 +251,9 @@ class IntegrationTaskAPTMirrorTests(
                 # fine as long as we only care about .dsc and .deb files.
                 re.sub(r"_[^_]+([_.])", r"\1", filename): (
                     filename,
-                    Path(dirpath, filename).read_bytes(),
+                    (dirpath / filename).read_bytes(),
                 )
-                for dirpath, _, filenames in os.walk(temp_path / "pool")
+                for dirpath, _, filenames in (temp_path / "pool").walk()
                 for filename in filenames
             }
             host, port = self.serve_archive(temp_path)

@@ -183,8 +183,8 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
           callable returns True when given their modification time.  The
           callable may assume that its argument is an aware datetime.
         """
-        for root, dirnames, filenames in os.walk(self._base_directory):
-            reldirpath = PurePath(root).relative_to(self._base_directory)
+        for root, dirnames, filenames in self._base_directory.walk():
+            reldirpath = root.relative_to(self._base_directory)
             dirnames.sort()
             for filename in sorted(filenames):
                 relpath = reldirpath / filename

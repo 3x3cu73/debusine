@@ -10,7 +10,6 @@
 """Debusine task configuration repository management."""
 
 import logging
-import os
 import shutil
 import subprocess
 from collections import defaultdict
@@ -359,11 +358,11 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
     @classmethod
     def iter_files(cls, root: Path) -> Generator[Path]:
         """Generate a sequence of all yaml files in path."""
-        for cur_root, dirs, files in os.walk(root):
+        for cur_root, dirs, files in root.walk():
             for name in files:
                 if not name.endswith(".yaml"):
                     continue
-                yield Path(os.path.join(cur_root, name))
+                yield cur_root / name
 
     @classmethod
     def iter_items(cls, root: Path) -> Generator[ItemInFile]:
