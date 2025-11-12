@@ -28,7 +28,6 @@
             {% block importmap %}
                 "bootstrap": "{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}",
                 "debusine": "{% static "web/js/debusine.js" %}",
-                "popper": "{% static "vendor/popperjs2/popper.min.js" %}"
             {% endblock %}
             }
         }
@@ -164,7 +163,6 @@
         </div>
         {% block tail_js %}
             <script type="module">
-            import "popper";
             import "bootstrap";
 
             // Enable Toast

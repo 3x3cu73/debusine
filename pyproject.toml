@@ -83,7 +83,6 @@ server = [
   "websockets",                     # deb: python3-websockets
                                     # Packages not (usefully) in pypi
                                     # deb: libjs-bootstrap5
-                                    # deb: node-popper2
                                     # deb: python3-apt
 ]
 client = [
