@@ -130,7 +130,9 @@ class FileUI(NamedTuple):
                         'gzip': 'application/gzip',
                         'xz': 'application/x-xz',
                     }
-                    _content_type, encoding = mimetypes.guess_type(file.path)
+                    _content_type, encoding = mimetypes.guess_file_type(
+                        file.path
+                    )
                     content_type = _content_type or 'application/octet-stream'
                     # Encoding isn't set to prevent browsers from automatically
                     # uncompressing files.
