@@ -68,7 +68,7 @@ Initial Configuration
         - my-ssh-key
       labels:
         role: debusine-worker
-      debian_release: bookworm
+      debian_release: trixie
       debusine_install_source: backports
 
 #. Create a worker pool named ``hetzner-cloud``:

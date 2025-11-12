@@ -3,7 +3,7 @@
   $ sudo tee /etc/apt/sources.list.d/debusine.sources <<END
   Types: deb
   URIs: https://freexian-team.pages.debian.net/debusine/repository/
-  Suites: bookworm
+  Suites: trixie
   Components: main
   Architectures: all
   Signed-By: |
