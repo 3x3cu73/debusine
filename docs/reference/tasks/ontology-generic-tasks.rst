@@ -85,17 +85,28 @@ The ``task_data`` associated to this task can contain the following keys:
   Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``, and
   ``unshare``.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
-  Each repository is described by a dictionary with the following
-  possible keys:
+  Each repository is described by a dictionary which can take either of the
+  following forms:
 
-  * ``url`` (required): the base URL of the repository
-  * ``suite`` (required): the name of the suite in the repository; if
-    this ends with ``/``, then this is a `flat repository
-    <https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format>`_
-    and ``components`` must be omitted
-  * ``components`` (optional): components to enable
-  * ``signing_key`` (optional): ASCII-armored public key used to authenticate
-    this suite
+  * a Debusine repository, with the following possible keys:
+
+    * ``suite`` (:ref:`lookup-single`, required): a
+      :collection:`debian:suite` collection
+    * ``components`` (list of strings, optional): components to enable; if
+      unset, defaults to ``components`` from the suite's metadata, which
+      must be set
+
+  * an external repository, with the following possible keys:
+
+    * ``url`` (required): the base URL of the repository
+    * ``suite`` (required): the name of the suite in the repository; if this
+      ends with ``/``, then this is a `flat repository
+      <https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format>`_
+      and ``components`` must be omitted
+    * ``components`` (list of strings, required unless ``suite`` ends with
+      ``/``, otherwise forbidden): components to enable
+    * ``signing_key`` (optional): ASCII-armored public key used to
+      authenticate this suite
 
 * ``host_architecture`` (required): the architecture that we want to build
   for, it defines the architecture of the resulting architecture-specific

@@ -68,7 +68,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
-    ExtraRepository,
+    ExtraExternalRepository,
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
@@ -565,7 +565,7 @@ class AutopkgtestWorkflowTests(
                 vendor="debian",
                 codename="sid",
                 extra_repositories=[
-                    ExtraRepository.parse_obj(
+                    ExtraExternalRepository.parse_obj(
                         {
                             "url": "http://example.com/",
                             "suite": "bookworm",
@@ -676,7 +676,7 @@ class AutopkgtestWorkflowTests(
                 vendor="debian",
                 codename="sid",
                 extra_repositories=[
-                    ExtraRepository.parse_obj(
+                    ExtraExternalRepository.parse_obj(
                         {
                             "url": "http://example.com/",
                             "suite": "bookworm",

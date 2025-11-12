@@ -175,6 +175,7 @@ class Autopkgtest(
 
         return AutopkgtestDynamicData(
             environment_id=environment.id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_source_artifact_id=input_source_artifact.id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             input_context_artifacts_ids=input_context_artifacts.get_ids(),

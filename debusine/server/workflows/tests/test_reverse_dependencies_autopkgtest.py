@@ -50,7 +50,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
-    ExtraRepository,
+    ExtraExternalRepository,
     LookupMultiple,
     LookupSingle,
     SbuildData,
@@ -715,7 +715,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             architectures,
             extra_data={
                 "extra_repositories": [
-                    ExtraRepository.parse_obj(
+                    ExtraExternalRepository.parse_obj(
                         {
                             "url": "http://example.com/",
                             "suite": "bookworm",

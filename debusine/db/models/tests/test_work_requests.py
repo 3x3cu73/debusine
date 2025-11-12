@@ -5979,6 +5979,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 "runtime_context": "any:amd64:amd64",
@@ -6027,6 +6028,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 # This is None because task-configuration has set
@@ -6089,6 +6091,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 # This is None because task-configuration has set

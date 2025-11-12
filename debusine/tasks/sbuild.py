@@ -144,6 +144,7 @@ class Sbuild(
 
         return SbuildDynamicData(
             environment_id=environment.id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
                 task_database.lookup_multiple_artifacts(
