@@ -37,7 +37,7 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
 
 class ModelCategory(BaseAssetDataModel):

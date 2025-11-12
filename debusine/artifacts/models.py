@@ -56,7 +56,7 @@ class BaseArtifactDataModel(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     def dict(self, **kwargs: Any) -> dict[str, Any]:
         """Use aliases by default when serializing."""
@@ -87,7 +87,7 @@ class DebusinePromise(BaseArtifactDataModel):
     class Config(BaseArtifactDataModel.Config):
         """Allow extra fields."""
 
-        extra = pydantic.Extra.allow
+        extra = "allow"
 
     @pydantic.root_validator(pre=True)
     @classmethod

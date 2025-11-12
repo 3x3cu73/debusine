@@ -82,7 +82,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Whether the parent workflow and reverse-dependencies should continue
     #: if this work request fails.  If False, they are aborted instead.
