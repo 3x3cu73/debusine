@@ -157,9 +157,7 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
         super().__init__(*args, **kwargs)
         self.line_count = 0
 
-    def wrap(
-        self, *args: Any, **kwargs: Any
-    ) -> Generator[tuple[int, str], None, None]:
+    def wrap(self, *args: Any, **kwargs: Any) -> Generator[tuple[int, str]]:
         """Count rendered lines."""
         # mypy complains that pygments.formatters.HtmlFormatter.wrap is
         # untyped, which is true, but we can't fix that here.

@@ -33,7 +33,7 @@ class FakeInterface(AbstractInterface):  # type: ignore[misc]
 
 
 @contextmanager
-def mock_client_config(api_url: str, token: str) -> Generator[None, None, None]:
+def mock_client_config(api_url: str, token: str) -> Generator[None]:
     """Mock the debusine client handler with given configuration."""
     with mock.patch(
         "debusine.client.dput_ng.dput_ng_utils.get_debusine_client_config",
@@ -51,7 +51,7 @@ def mock_client_config(api_url: str, token: str) -> Generator[None, None, None]:
 @contextmanager
 def use_local_dput_ng_config(
     include_core: bool = False,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """
     Use our local dput-ng configuration.
 
@@ -73,7 +73,7 @@ def use_local_dput_ng_config(
 
 
 @contextmanager
-def ignore_dput_ng_warnings() -> Generator[None, None, None]:
+def ignore_dput_ng_warnings() -> Generator[None]:
     """Ignore some warnings that should be fixed in dput-ng."""
     with warnings.catch_warnings():
         warnings.filterwarnings(

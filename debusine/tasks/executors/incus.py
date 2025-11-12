@@ -13,7 +13,6 @@ import logging
 import random
 import string
 import subprocess
-import sys
 import tarfile
 import textwrap
 import time as tm
@@ -363,12 +362,9 @@ class IncusVMImageCache(IncusImageCache):
                 raise AssertionError(
                     "Raw image tarballs must not include any directories"
                 )
-            kwargs: dict[str, Any] = {}
-            # TODO: Remove this once we require Python >= 3.14, since it's
-            # the new default.
-            if sys.version_info >= (3, 12):  # pragma: no cover
-                kwargs["filter"] = "data"
-            tar.extract(name, path=workdir, set_attrs=False, **kwargs)
+            # TODO: Remove filter="data" once we require Python >= 3.14,
+            # since it's the new default.
+            tar.extract(name, path=workdir, set_attrs=False, filter="data")
             raw = workdir / name
 
         dest = workdir / "image.qcow2"

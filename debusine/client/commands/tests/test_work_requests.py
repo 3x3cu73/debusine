@@ -341,7 +341,7 @@ class CliWorkRequestListTests(BaseCliTests):
 
         def work_request_iter(
             self: Debusine,
-        ) -> Generator[WorkRequestResponse, None, None]:
+        ) -> Generator[WorkRequestResponse]:
             yield work_request_response_1
             yield work_request_response_2
 
@@ -494,7 +494,7 @@ class CliProvideSignatureTests(BaseCliTests):
     @contextlib.contextmanager
     def patch_debusine_method(
         self, name: str, **kwargs: Any
-    ) -> Generator[mock.MagicMock, None, None]:
+    ) -> Generator[mock.MagicMock]:
         """Patch a method on :py:class:`Debusine`."""
         with mock.patch.object(
             Debusine, name, autospec=True, **kwargs

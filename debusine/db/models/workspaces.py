@@ -912,7 +912,7 @@ class Workspace(models.Model):
         *,
         ws_seen: tuple[int, ...] = (),
         coll_seen: set[int] | None = None,
-    ) -> Generator["Collection", None, None]:
+    ) -> Generator["Collection"]:
         """
         List all collections of a given category accessible from a workspace.
 

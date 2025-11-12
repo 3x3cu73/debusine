@@ -40,7 +40,7 @@ class Fail(Exception):
 
 
 @contextmanager
-def local_sys_path() -> Generator[None, None, None]:
+def local_sys_path() -> Generator[None]:
     """Temporarily add top_srcdir to sys.path."""
     old_sys_path = list(sys.path)
     try:

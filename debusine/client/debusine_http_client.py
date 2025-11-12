@@ -45,7 +45,7 @@ class DebusineHttpClient:
 
     def iter_paginated_get(
         self, path: str, expected_class: type[ClientModel]
-    ) -> Generator[ClientModel, None, None]:
+    ) -> Generator[ClientModel]:
         """
         Iterate through a paginated listing endpoint.
 

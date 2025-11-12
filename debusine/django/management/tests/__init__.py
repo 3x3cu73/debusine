@@ -54,7 +54,7 @@ def call_command(
 
 
 @contextmanager
-def _redirect_stdin(new_stdin: TextIO) -> Generator[None, None, None]:
+def _redirect_stdin(new_stdin: TextIO) -> Generator[None]:
     """Context manager to temporarily redirect stdin."""
     old_stdin = sys.stdin
     sys.stdin = new_stdin

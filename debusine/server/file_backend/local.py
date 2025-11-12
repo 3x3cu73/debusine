@@ -175,7 +175,7 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
 
     def list_entries(
         self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[LocalFileBackendEntry, None, None]:
+    ) -> Generator[LocalFileBackendEntry]:
         """
         Yield entries in this backend.
 

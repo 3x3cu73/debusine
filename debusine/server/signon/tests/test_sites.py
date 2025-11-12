@@ -25,7 +25,7 @@ from debusine.server.signon.tests.test_signon import SignonTestCase
 
 
 @contextlib.contextmanager
-def nm_status(status: str | None = None) -> Generator[None, None, None]:
+def nm_status(status: str | None = None) -> Generator[None]:
     """
     Mock fetch_nm_claims.
 
@@ -43,7 +43,7 @@ def nm_status(status: str | None = None) -> Generator[None, None, None]:
 
 
 @contextlib.contextmanager
-def nm_not_called() -> Generator[None, None, None]:
+def nm_not_called() -> Generator[None]:
     """Ensure fetch_nm_claims is not called."""
     with mock.patch(
         "debusine.server.signon.sites.DebianSignon.fetch_nm_claims",

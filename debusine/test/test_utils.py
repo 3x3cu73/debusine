@@ -242,7 +242,7 @@ def create_system_tarball_data(
 
 
 @contextlib.contextmanager
-def preserve_task_registry() -> Generator[None, None, None]:
+def preserve_task_registry() -> Generator[None]:
     """Make task registry changes ephemeral."""
     orig = BaseTask._sub_tasks
     BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)
@@ -253,7 +253,7 @@ def preserve_task_registry() -> Generator[None, None, None]:
 
 
 @contextlib.contextmanager
-def print_sql_and_stack() -> Generator[None, None, None]:
+def print_sql_and_stack() -> Generator[None]:
     """Print each SQL query executed, with python stack trace."""
     from django.db import connection
 

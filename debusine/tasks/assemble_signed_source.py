@@ -160,7 +160,7 @@ class AssembleSignedSource(
         artifact_id: int,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> Generator[int, None, None]:
+    ) -> Generator[int]:
         assert self.debusine is not None
 
         for relation in self.debusine.relation_list(artifact_id=artifact_id):

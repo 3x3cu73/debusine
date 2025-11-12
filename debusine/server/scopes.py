@@ -37,7 +37,7 @@ def get_scope_urlconf(scope_name: str) -> str:
 
 
 @contextlib.contextmanager
-def urlconf_scope(scope_name: str) -> Generator[None, None, None]:
+def urlconf_scope(scope_name: str) -> Generator[None]:
     """Temporarily set the scope for reverse URL resolution."""
     orig = get_urlconf()
     try:

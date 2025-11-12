@@ -357,7 +357,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         return self._pull(repo, logger, preserve_deleted=True)
 
     @classmethod
-    def iter_files(cls, root: Path) -> Generator[Path, None, None]:
+    def iter_files(cls, root: Path) -> Generator[Path]:
         """Generate a sequence of all yaml files in path."""
         for cur_root, dirs, files in os.walk(root):
             for name in files:
@@ -366,7 +366,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
                 yield Path(os.path.join(cur_root, name))
 
     @classmethod
-    def iter_items(cls, root: Path) -> Generator[ItemInFile, None, None]:
+    def iter_items(cls, root: Path) -> Generator[ItemInFile]:
         """Generate DebusineTaskConfiguration items for all files in a path."""
         for path in cls.iter_files(root):
             relpath = path.relative_to(root)

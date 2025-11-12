@@ -176,7 +176,7 @@ class ExternalDebianSuiteFileBackend(
     def list_entries(
         self,
         mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[ExternalDebianSuiteFileBackendEntry, None, None]:
+    ) -> Generator[ExternalDebianSuiteFileBackendEntry]:
         """Yield entries in this backend."""
         # We cannot currently iterate over all files in an external suite
         # (though in principle it should be possible).

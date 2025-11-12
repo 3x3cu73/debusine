@@ -238,7 +238,7 @@ class DGet:
 
     def _iter_referenced_files(
         self, path: Path
-    ) -> Generator[tuple[str, int, str, str], None, None]:
+    ) -> Generator[tuple[str, int, str, str]]:
         parser: type[Deb822]
         if path.suffix == ".dsc":
             parser = Dsc
@@ -272,7 +272,7 @@ def dget(url: str, workdir: Path) -> None:
 
 
 @contextmanager
-def get_debian_package(path: str) -> Generator[Path, None, None]:
+def get_debian_package(path: str) -> Generator[Path]:
     """
     Context Manager to get a Path to a specified package URL.
 

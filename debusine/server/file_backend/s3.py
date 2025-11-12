@@ -192,7 +192,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
 
     def list_entries(
         self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[S3FileBackendEntry, None, None]:
+    ) -> Generator[S3FileBackendEntry]:
         """
         Yield entries in this backend.
 

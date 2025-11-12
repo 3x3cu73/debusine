@@ -67,9 +67,7 @@ class BaseProtectedKey(pydantic.BaseModel, ABC):
 
     @contextmanager
     @abstractmethod
-    def available(
-        self, public_key: bytes
-    ) -> Generator[BaseAvailableKey, None, None]:
+    def available(self, public_key: bytes) -> Generator[BaseAvailableKey]:
         """
         Make a protected key temporarily available.
 
@@ -197,9 +195,7 @@ class ProtectedKeyNaCl(BaseProtectedKey):
         )
 
     @contextmanager
-    def available(
-        self, public_key: bytes
-    ) -> Generator[BaseAvailableKey, None, None]:
+    def available(self, public_key: bytes) -> Generator[BaseAvailableKey]:
         """Make this protected key temporarily available."""
         with SensitiveTemporaryDirectory(
             "debusine-available-nacl-"
@@ -237,9 +233,7 @@ class ProtectedKeyPKCS11Static(BaseProtectedKey):
         return value
 
     @contextmanager
-    def available(
-        self, public_key: bytes
-    ) -> Generator[BaseAvailableKey, None, None]:
+    def available(self, public_key: bytes) -> Generator[BaseAvailableKey]:
         """Make this protected key temporarily available."""
         with TemporaryDirectory(
             "debusine-available-pkcs11-static-"
@@ -260,9 +254,7 @@ class ProtectedKey(pydantic.BaseModel):
     ]
 
     @contextmanager
-    def available(
-        self, public_key: bytes
-    ) -> Generator[BaseAvailableKey, None, None]:
+    def available(self, public_key: bytes) -> Generator[BaseAvailableKey]:
         """
         Make a protected key temporarily available.
 

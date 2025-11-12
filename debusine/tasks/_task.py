@@ -743,7 +743,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
     @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path, None, None]:
+    def _temporary_directory() -> Generator[Path]:
         with tempfile.TemporaryDirectory(
             prefix="debusine-fetch-exec-upload-"
         ) as directory:
