@@ -709,7 +709,7 @@ class GroupAuditLogEntryBase(pydantic.BaseModel, abc.ABC):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Username of the user performing the action
     actor: str = ""

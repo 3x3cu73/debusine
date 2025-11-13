@@ -401,7 +401,7 @@ class EnrollPayload(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Nonce identifying the client enrollment
     nonce: str
@@ -447,7 +447,7 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     outcome: EnrollOutcome
     token: str | None = None

@@ -44,7 +44,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Artifact type
     category: data_models.ArtifactCategory
