@@ -468,12 +468,11 @@ class WorkRequestListView(
                 continue
 
             if task.host_architecture() == architecture:
-                queryset = (
-                    queryset
-                    | WorkRequest.objects.filter(id=work_request.id).distinct()
+                queryset = queryset | WorkRequest.objects.filter(
+                    id=work_request.id
                 )
 
-        return queryset
+        return queryset.distinct()
 
     def get_queryset(self) -> WorkRequestQuerySet[WorkRequest]:
         """Filter work requests displayed by the workspace GET parameter."""

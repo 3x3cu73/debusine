@@ -117,7 +117,9 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         """Keep only resources where the user has the given role."""
         if not user or not user.is_authenticated:
             return self.none()
-        return self.filter(role.q(user))
+        return self.filter(
+            pk__in=self.model.objects.filter(role.q(user)).distinct()
+        )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.ALWAYS)
     def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
