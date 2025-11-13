@@ -512,7 +512,9 @@ class WorkRequestQuerySet(
 
     def with_role(self, user: PermissionUser, role: WorkRequestRoles) -> Self:
         """Keep only resources where the user has the given role."""
-        return self.filter(role.q(user)).distinct()
+        return self.filter(
+            pk__in=self.model.objects.filter(role.q(user)).distinct()
+        )
 
     def can_be_unblocked(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Filter to work requests that can be unblocked at all."""

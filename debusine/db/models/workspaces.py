@@ -225,7 +225,9 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
 
     def with_role(self, user: PermissionUser, role: WorkspaceRoles) -> Self:
         """Keep only resources where the user has the given role."""
-        return self.filter(role.q(user)).distinct()
+        return self.filter(
+            pk__in=self.model.objects.filter(role.q(user)).distinct()
+        )
 
     def in_current_scope(self) -> Self:
         """Filter to workspaces in the current scope."""
