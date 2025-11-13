@@ -29,6 +29,7 @@ from debusine.client.models import (
     EnrollPayload,
     FileRequest,
     FilesRequestType,
+    Link,
     LookupMultipleResponse,
     LookupResultType,
     LookupSingleResponse,
@@ -49,6 +50,26 @@ from debusine.test.test_utils import (
     create_artifact_response,
     create_work_request_response,
 )
+
+
+class LinkTests(TestCase):
+    """Tests for :py:class:`Link`."""
+
+    def test_can_be_str(self) -> None:
+        for link, expected in (
+            (Link(href="foo"), True),
+            (Link(href="foo", type="bar"), False),
+        ):
+            with self.subTest(link=link.dict(exclude_unset=True)):
+                self.assertEqual(link.can_be_str(), expected)
+
+    def test_extra_arguments(self) -> None:
+        link = Link.parse_obj(
+            {"href": "foo", "rel": "bar", "title": "Baz", "type": "wibble"}
+        )
+        self.assertEqual(link.href, "foo")
+        self.assertEqual(link.type, "wibble")
+        self.assertFalse(hasattr(link, "rel"))
 
 
 class ServerObjectTests(TestCase):

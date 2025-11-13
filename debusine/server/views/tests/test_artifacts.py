@@ -892,7 +892,6 @@ class ArtifactViewTests(TestCase):
             Link(
                 href=artifact.get_absolute_url_download() + "?archive=tar.gz",
                 type="application/tar+gzip",
-                rel="download",
             ),
         )
 

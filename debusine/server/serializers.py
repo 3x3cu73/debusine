@@ -539,7 +539,6 @@ class ArtifactSerializerResponse(
         res["download_tar_gz"] = Link(
             href=instance.get_absolute_url_download() + "?archive=tar.gz",
             type="application/tar+gzip",
-            rel="download",
         )
         return res
 
