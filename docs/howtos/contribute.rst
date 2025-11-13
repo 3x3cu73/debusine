@@ -158,11 +158,35 @@ development:
 
        $ python3 -m celery -A debusine.project worker -l INFO
 
-  #. You'll also need at least one worker, with ``sbin`` dirs in ``PATH``, e.g.:
+  #. You will need to set up a worker:
+
+     .. code-block:: console
+
+       $ mkdir -p ~/.config/debusine/worker
+       $ cat <<EOF > ~/.config/debusine/worker/config.ini
+       [General]
+       api-url = http://localhost:8000/api
+       log-level = DEBUG
+       EOF
+
+  #. Run the worker with ``sbin`` dirs in ``PATH``, e.g.:
 
      .. code-block:: console
 
        $ PATH="/usr/sbin:/sbin:$PATH" LANG=C.UTF-8 python3 -m debusine.worker
+
+  #. Enable the worker. You can find the name of the worker
+     (by default is the hostname):
+
+     .. code-block:: console
+
+       $ ./manage.py list_workers
+
+     And then enable it:
+
+     .. code-block:: console
+
+       $ ./manage.py manage_worker enable NAME
 
   #. Create a local Django superuser on your test instance:
 
@@ -172,6 +196,51 @@ development:
 
   #. Login as that user using the link in the top right of the initial REST
      framework site.
+
+  #. If you want to use the debusine client, set it up via:
+
+     .. code-block:: console
+
+       $ python3 -m debusine.client setup
+
+     Set the default workspace to ``System``.
+
+  #. Many of the Debusine worker tasks require an *environment*, which is
+     a tarball or system image to pass to an executor such as ``unshare`` or
+     ``incus``). You can create one via:
+
+     .. code-block:: console
+
+       $ python3 -m debusine.client work-request create mmdebstrap <<EOF
+         bootstrap_options:
+           architecture: amd64
+           extra_packages:
+           - devscripts
+           variant: minbase
+         bootstrap_repositories:
+         - components:
+           - main
+           mirror: http://deb.debian.org/debian
+           suite: trixie
+       EOF
+
+     Note that the worker needs the package ``mmdebstrap`` installed.
+     If the worker does not have the package installed the work request
+     will be in ``Pending`` and never run. If needed install the package and
+     restart the worker.
+
+     You can follow the progress (e.g. ``Pending``, ``Running``, or
+     ``Completed``) via the web interface (browse to the scope, then
+     click on the navigation bar for "Work Requests" to see it).
+
+  #. In order to create workflows or tasks (and also other operations such as
+     creating workflow templates) you will need to give permissions to the user:
+
+    .. code-block:: console
+
+        $ ./manage.py group create debusine/SystemAdmins
+        $ ./manage.py workspace grant_role debusine/System owner SystemAdmins
+        $ ./manage.py group members debusine/SystemAdmins --add YOUR-USER-NAME
 
   #. Set up ``pre-commit`` (optional):
 
