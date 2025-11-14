@@ -15,7 +15,7 @@ Restart=on-failure
 RestartSec=5
 
 ExecStartPre=/usr/bin/debusine-admin check
-ExecStart=/usr/bin/env DEBUSINE_WORKER_MANAGER=1 /usr/bin/gunicorn --config=/etc/debusine/server/gunicorn.conf.py debusine.project.asgi:application
+ExecStart=/usr/bin/gunicorn --config=/etc/debusine/server/gunicorn.conf.py debusine.project.asgi:application
 
 WorkingDirectory=~
 PrivateTmp=true

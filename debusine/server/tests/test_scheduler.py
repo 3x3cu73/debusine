@@ -159,16 +159,18 @@ class SchedulerTestCase(PlaygroundTestCase):
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token=token)
 
-        worker.dynamic_metadata = {
-            "system:worker_type": worker_type,
-            "system:host_architecture": "amd64",
-            "system:architectures": ["amd64"],
-            "sbuild:version": Sbuild.TASK_VERSION,
-            "sbuild:available": True,
-            "executor:unshare:available": True,
-        }
-
         worker.mark_connected()
+
+        worker.set_dynamic_metadata(
+            {
+                "system:worker_type": worker_type,
+                "system:host_architecture": "amd64",
+                "system:architectures": ["amd64"],
+                "sbuild:version": Sbuild.TASK_VERSION,
+                "sbuild:available": True,
+                "executor:unshare:available": True,
+            }
+        )
 
         return worker
 

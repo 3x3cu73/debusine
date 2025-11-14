@@ -436,8 +436,8 @@ class DebusineCollector(Collector):
                 "dynamic_metadata__system:architectures",
             )
             .annotate(
-                connected=ExpressionWrapper(
-                    Q(connected_at__isnull=False), output_field=BooleanField()
+                connected=Exists(
+                    Worker.objects.connected().filter(pk=OuterRef("pk"))
                 ),
                 busy=Exists(
                     WorkRequest.objects.filter(
