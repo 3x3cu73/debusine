@@ -119,6 +119,7 @@ class WorkerTable(Table[Worker]):
             )
 
         # Add options to status filter
+        connected = Worker.objects.connected()
         self.filters["status"].add_option(
             "disabled",
             "Disabled",
@@ -127,21 +128,21 @@ class WorkerTable(Table[Worker]):
         self.filters["status"].add_option(
             "disconnected",
             "Disconnected",
-            Q(token__enabled=True, connected_at__isnull=True),
+            Q(token__enabled=True) & ~Q(pk__in=connected),
         )
         self.filters["status"].add_option(
             "running",
             "Running",
             Q(
                 token__enabled=True,
-                connected_at__isnull=False,
+                pk__in=connected,
                 assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
             ),
         )
         self.filters["status"].add_option(
             "idle",
             "Idle",
-            Q(token__enabled=True, connected_at__isnull=False)
+            Q(token__enabled=True, pk__in=connected)
             & ~Q(
                 assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
             ),

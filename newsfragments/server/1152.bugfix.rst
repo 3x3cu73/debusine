@@ -1,0 +1,1 @@
+Only consider workers as connected if they have sent their dynamic metadata recently.

@@ -26,18 +26,41 @@ class WorkerManagerTests(TestCase):
 
     def test_connected(self) -> None:
         """WorkerManager.connected() return the connected Workers."""
-        worker_connected = Worker.objects.create_with_fqdn(
-            'connected-worker', token=Token.objects.create()
+        workers = {
+            name: Worker.objects.create_with_fqdn(
+                name, token=Token.objects.create(), worker_type=worker_type
+            )
+            for name, worker_type in (
+                ("connected-celery", WorkerType.CELERY),
+                ("connected-no-dynamic-metadata", WorkerType.EXTERNAL),
+                ("connected-old-dynamic-metadata", WorkerType.EXTERNAL),
+                ("connected-recent-dynamic-metadata", WorkerType.EXTERNAL),
+                ("not-connected", WorkerType.EXTERNAL),
+                ("not-connected-celery", WorkerType.CELERY),
+            )
+        }
+
+        workers["connected-celery"].mark_connected()
+        workers["connected-no-dynamic-metadata"].mark_connected()
+        workers["connected-old-dynamic-metadata"].mark_connected()
+        workers["connected-old-dynamic-metadata"].set_dynamic_metadata({})
+        workers[
+            "connected-old-dynamic-metadata"
+        ].dynamic_metadata_updated_at = timezone.now() - dt.timedelta(
+            hours=1, minutes=6
         )
+        workers["connected-old-dynamic-metadata"].save()
+        workers["connected-recent-dynamic-metadata"].mark_connected()
+        workers["connected-recent-dynamic-metadata"].set_dynamic_metadata({})
 
-        worker_connected.mark_connected()
-
-        Worker.objects.create_with_fqdn(
-            'not-connected-worker',
-            token=Token.objects.create(),
+        self.assertQuerySetEqual(
+            Worker.objects.connected(),
+            [
+                workers["connected-celery"],
+                workers["connected-recent-dynamic-metadata"],
+            ],
+            ordered=False,
         )
-
-        self.assertQuerySetEqual(Worker.objects.connected(), [worker_connected])
 
     def test_active(self) -> None:
         """Test active() filter."""
@@ -115,6 +138,11 @@ class WorkerManagerTests(TestCase):
 
         worker.mark_connected()
 
+        # The worker is not fully connected until it sends dynamic metadata
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        worker.set_dynamic_metadata({})
+
         # Now the Worker is ready to have a task assigned
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
@@ -183,11 +211,13 @@ class WorkerManagerTests(TestCase):
             "worker-enabled", token=Token.objects.create(enabled=True)
         )
         worker_enabled.mark_connected()
+        worker_enabled.set_dynamic_metadata({})
 
         worker_disabled = Worker.objects.create_with_fqdn(
             "worker-disabled", token=Token.objects.create(enabled=False)
         )
         worker_disabled.mark_connected()
+        worker_disabled.set_dynamic_metadata({})
 
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker_enabled]
@@ -212,7 +242,9 @@ class WorkerManagerTests(TestCase):
         worker_cloud.save()
 
         worker_cloud.mark_connected()
+        worker_cloud.set_dynamic_metadata({})
         worker_static.mark_connected()
+        worker_static.set_dynamic_metadata({})
 
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(),
