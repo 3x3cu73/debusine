@@ -3,12 +3,26 @@
         © 2019-2025 <a href="https://salsa.debian.org/freexian-team/debusine/-/blob/devel/AUTHORS">Debusine Developers</a>
     {% endblock %}
 </p>
+<form method="post"
+      id="theme-selector-form"
+      action="{% url "theme-selection" %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+</form>
 <p id="footer-status" class="mt-0 mb-0">
     {% block status %}
         Status:
         <a href="{% url "worker-pools:list" %}">Worker pools</a>
         • <a href="{% url "workers:list" %}">Workers</a>
         • <a href="{% url "task-status" %}">Task status</a>
+    {% endblock %}
+    {% block themeselect %}
+        — Theme:
+        <button form="theme-selector-form" type="submit" name="theme" value="dark">dark</button>
+        •
+        <button form="theme-selector-form" type="submit" name="theme" value="light">light</button>
+        •
+        <button form="theme-selector-form" type="submit" name="theme" value="auto">auto</button>
     {% endblock %}
 </p>
 <p id="footer-software" class="mt-0 mb-0">
