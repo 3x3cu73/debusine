@@ -623,6 +623,7 @@ class CollectionViewSetTests(TestCase):
 
     scenario = scenarios.DefaultContextAPI()
     sid: ClassVar[Collection]
+    sid_links: ClassVar[dict[str, str]]
     trixie: ClassVar[Collection]
 
     @classmethod
@@ -635,6 +636,20 @@ class CollectionViewSetTests(TestCase):
         cls.trixie = cls.playground.create_collection(
             "trixie", CollectionCategory.SUITE, data={"test": 1}
         )
+        cls.sid_links = cls.get_links(cls.sid)
+
+    @classmethod
+    def get_links(cls, collection: Collection) -> dict[str, str]:
+        return {
+            "self": reverse(
+                "api:collection-detail",
+                kwargs={
+                    "workspace": collection.workspace.name,
+                    "pk": collection.pk,
+                },
+            ),
+            "webui_self": collection.get_absolute_url(),
+        }
 
     def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
         match workspace:
@@ -891,6 +906,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": {"test": 1},
+            "links": self.sid_links,
         }
 
     def test_lookup_not_found(self) -> None:
@@ -911,6 +927,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": {"test": 1},
+            "links": self.sid_links,
         }
 
     @override_permission(Workspace, "can_create_collections", AllowAll)
@@ -942,6 +959,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": {"created": True},
+            "links": self.get_links(new),
         }
 
     @override_permission(Workspace, "can_create_collections", AllowAll)
@@ -996,11 +1014,12 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": self.sid.data,
+            "links": self.sid_links,
         }
         self.assertSidUnchanged()
 
     @override_permission(Collection, "can_configure", AllowAll)
-    def test_post_noop_all_set(self) -> None:
+    def test_patch_noop_all_set(self) -> None:
         response = self.patch(
             data={
                 "name": "sid",
@@ -1017,6 +1036,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": self.sid.data,
+            "links": self.sid_links,
         }
         self.assertSidUnchanged()
 
@@ -1024,6 +1044,7 @@ class CollectionViewSetTests(TestCase):
     def test_patch_rename(self) -> None:
         response = self.patch(data={"name": "renamed"})
         new_data = self.assertAPIResponseOk(response)
+        self.sid.refresh_from_db()
         assert new_data == {
             "id": self.sid.pk,
             "category": self.sid.category,
@@ -1031,8 +1052,8 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": self.sid.data,
+            "links": self.get_links(self.sid),
         }
-        self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "renamed")
         self.assertEqual(self.sid.category, CollectionCategory.SUITE)
         self.assertIsNone(self.sid.full_history_retention_period)
@@ -1055,6 +1076,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": 123,
             "metadata_only_retention_period": 456,
             "data": self.sid.data,
+            "links": self.sid_links,
         }
         self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "sid")
@@ -1080,6 +1102,7 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": None,
             "metadata_only_retention_period": None,
             "data": {"changed": True},
+            "links": self.sid_links,
         }
         self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "sid")
@@ -1099,6 +1122,7 @@ class CollectionViewSetTests(TestCase):
             }
         )
         new_data = self.assertAPIResponseOk(response)
+        self.sid.refresh_from_db()
         assert new_data == {
             "id": self.sid.pk,
             "name": "renamed",
@@ -1106,8 +1130,8 @@ class CollectionViewSetTests(TestCase):
             "full_history_retention_period": 123,
             "metadata_only_retention_period": 456,
             "data": {"changed": True},
+            "links": self.get_links(self.sid),
         }
-        self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "renamed")
         self.assertEqual(
             self.sid.full_history_retention_period,
@@ -1162,6 +1186,7 @@ class CollectionViewSetTests(TestCase):
 
         response = self.patch(data={"name": "renamed"})
         new_data = self.assertAPIResponseOk(response)
+        self.sid.refresh_from_db()
         assert new_data == {
             "id": self.sid.pk,
             "category": self.sid.category,
@@ -1173,6 +1198,7 @@ class CollectionViewSetTests(TestCase):
                 self.sid.metadata_only_retention_period
             ),
             "data": self.sid.data,
+            "links": self.get_links(self.sid),
         }
 
     @override_permission(Collection, "can_configure", AllowAll)
@@ -1196,6 +1222,7 @@ class CollectionViewSetTests(TestCase):
                 collection.metadata_only_retention_period
             ),
             "data": collection.data,
+            "links": self.get_links(collection),
         }
 
     @override_permission(Collection, "can_configure", AllowAll)

@@ -1,0 +1,16 @@
+Add a ``links`` section to API response records.
+
+A ``links`` section, mapping link names to URLs or a dict with link details,
+has been added to serialized responses for work requests, artifacts, workflow
+templates and collections. Links records include both API links and links to
+the web UI (link names prefixed with ``webui_``)
+
+This allows the Debusine client to show convenience links to the web UI,
+without reimplementing link construction client-side. This also makes the
+debusine client resilient should web UI URLs change.
+
+Old clients ignore the extra field while parsing responses from the server.
+
+This is an attempt to move towards the `HATEOAS
+<https://en.wikipedia.org/wiki/HATEOAS>`_ pattern.
+

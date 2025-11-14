@@ -171,7 +171,9 @@ class CollectionInput(CollectionCommand, abc.ABC):
             " Use a dash ('-') to unset",
         )
 
-    def update_collection(self, collection: CollectionDataNew) -> None:
+    def update_collection(
+        self, collection: CollectionDataNew | CollectionData
+    ) -> None:
         """Update a collection record with data from command line arguments."""
         if (period := self.args.full_history_retention_period) is not None:
             if period == "-":
@@ -198,7 +200,9 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
             "name", type=str, default="_", help="collection name"
         )
 
-    def update_collection(self, collection: CollectionDataNew) -> None:
+    def update_collection(
+        self, collection: CollectionDataNew | CollectionData
+    ) -> None:
         """Update a collection record with data from command line arguments."""
         super().update_collection(collection)
         collection.data = self.input_data
@@ -211,11 +215,11 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
         self.update_collection(collection)
 
         with self._api_call_or_fail():
-            collection = self.debusine.collection_create(
+            collection_new = self.debusine.collection_create(
                 self.workspace, collection
             )
 
-        self.show(collection)
+        self.show(collection_new)
 
 
 class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
@@ -231,7 +235,9 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
         )
         parser.add_argument("--rename", type=str, help="rename collection")
 
-    def update_collection(self, collection: CollectionDataNew) -> None:
+    def update_collection(
+        self, collection: CollectionDataNew | CollectionData
+    ) -> None:
         """Update a collection record with data from command line arguments."""
         super().update_collection(collection)
         if self.input_data is not None:

@@ -29,6 +29,7 @@ from debusine.client.models import (
     EnrollPayload,
     FileRequest,
     FilesRequestType,
+    Link,
     LookupMultipleResponse,
     LookupResultType,
     LookupSingleResponse,
@@ -37,6 +38,7 @@ from debusine.client.models import (
     RelationResponse,
     RelationType,
     RelationsResponse,
+    ServerObject,
     StrMaxLength255,
     StrictBaseModel,
     WorkspaceInheritanceChain,
@@ -48,6 +50,38 @@ from debusine.test.test_utils import (
     create_artifact_response,
     create_work_request_response,
 )
+
+
+class LinkTests(TestCase):
+    """Tests for :py:class:`Link`."""
+
+    def test_can_be_str(self) -> None:
+        for link, expected in (
+            (Link(href="foo"), True),
+            (Link(href="foo", type="bar"), False),
+        ):
+            with self.subTest(link=link.dict(exclude_unset=True)):
+                self.assertEqual(link.can_be_str(), expected)
+
+    def test_extra_arguments(self) -> None:
+        link = Link.parse_obj(
+            {"href": "foo", "rel": "bar", "title": "Baz", "type": "wibble"}
+        )
+        self.assertEqual(link.href, "foo")
+        self.assertEqual(link.type, "wibble")
+        self.assertFalse(hasattr(link, "rel"))
+
+
+class ServerObjectTests(TestCase):
+    """Tests for ServerObject."""
+
+    def test_extra_json_fields(self) -> None:
+        # Ensure client models ignore extra fields in serialized data, so that
+        # new ones can be added without breaking old clients
+        serialized = {"extra": 1}
+        o = ServerObject.parse_obj(serialized)
+        self.assertEqual(o.links, {})
+        self.assertFalse(hasattr(o, "extra"))
 
 
 class WorkRequestTests(TestCase):
@@ -617,7 +651,7 @@ class WorkspaceInheritanceChainTests(TestCase):
 
     def test_empty(self) -> None:
         val = WorkspaceInheritanceChain()
-        self.assertEqual(val.dict(), {"chain": []})
+        self.assertEqual(val, WorkspaceInheritanceChain(chain=[]))
 
     def test_from_strings(self) -> None:
         El = WorkspaceInheritanceChainElement

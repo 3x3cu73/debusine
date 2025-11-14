@@ -21,6 +21,7 @@ from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.client.models import (
+    Link,
     StrictBaseModel,
     WorkflowTemplateData,
     WorkflowTemplateDataNew,
@@ -341,6 +342,7 @@ class WorkflowTemplateViewSetTests(TestCase):
     scenario = scenarios.DefaultContextAPI()
     sample: ClassVar[WorkflowTemplate]
     sample_client: ClassVar[WorkflowTemplateData]
+    sample_client_with_links: ClassVar[WorkflowTemplateData]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -356,6 +358,23 @@ class WorkflowTemplateViewSetTests(TestCase):
             priority=cls.sample.priority,
             task_data=cls.sample.task_data,
         )
+        cls.sample_client_with_links = cls.sample_client.copy()
+        cls.sample_client_with_links.links = cls.get_links(cls.sample)
+
+    @classmethod
+    def get_links(
+        cls, workflow_template: WorkflowTemplate
+    ) -> dict[str, str | Link]:
+        return {
+            "self": reverse(
+                "api:workflow-template-detail",
+                kwargs={
+                    "workspace": workflow_template.workspace.name,
+                    "pk": workflow_template.pk,
+                },
+            ),
+            "webui_self": workflow_template.get_absolute_url(),
+        }
 
     def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
         match workspace:
@@ -653,6 +672,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "task_name": self.sample.task_name,
                 "task_data": self.sample.task_data,
                 "priority": self.sample.priority,
+                "links": self.get_links(self.sample),
             },
         )
 
@@ -667,6 +687,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "task_name": self.sample.task_name,
                 "task_data": self.sample.task_data,
                 "priority": self.sample.priority,
+                "links": self.get_links(self.sample),
             },
         )
 
@@ -708,6 +729,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "priority": 0,
                         "task_data": {},
                         "task_name": "noop",
+                        "links": self.get_links(self.sample),
                     }
                 ],
             },
@@ -736,6 +758,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "priority": 0,
                         "task_data": {},
                         "task_name": "noop",
+                        "links": self.get_links(other1),
                     },
                     {
                         "id": other2.pk,
@@ -743,6 +766,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "priority": 0,
                         "task_data": {},
                         "task_name": "noop",
+                        "links": self.get_links(other2),
                     },
                 ],
             },
@@ -832,7 +856,7 @@ class WorkflowTemplateViewSetTests(TestCase):
     def test_patch_noop(self) -> None:
         response = self.patch(data={})
         new_data = self.assertAPIResponseOk(response)
-        assert new_data == self.sample_client.dict()
+        assert WorkflowTemplateData(**new_data) == self.sample_client_with_links
         self.assertSampleUnchanged()
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
@@ -846,7 +870,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             },
         )
         new_data = self.assertAPIResponseOk(response)
-        assert new_data == self.sample_client.dict()
+        assert WorkflowTemplateData(**new_data) == self.sample_client_with_links
         self.assertSampleUnchanged()
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
@@ -855,8 +879,9 @@ class WorkflowTemplateViewSetTests(TestCase):
         new_data = self.assertAPIResponseOk(response)
         changed = self.sample_client.dict()
         changed["name"] = "renamed"
-        assert new_data == changed
         self.sample.refresh_from_db()
+        changed["links"] = self.get_links(self.sample)
+        assert WorkflowTemplateData(**new_data) == changed
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, 0)
@@ -907,14 +932,15 @@ class WorkflowTemplateViewSetTests(TestCase):
             }
         )
         new_data = self.assertAPIResponseOk(response)
+        self.sample.refresh_from_db()
         assert new_data == {
             "id": self.sample.pk,
             "name": "renamed",
             "task_name": "noop",
             "priority": -3,
             "task_data": {"changed": True},
+            "links": self.get_links(self.sample),
         }
-        self.sample.refresh_from_db()
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, -3)
@@ -956,9 +982,11 @@ class WorkflowTemplateViewSetTests(TestCase):
 
         response = self.patch(data={"name": "renamed"})
         new_data = self.assertAPIResponseOk(response)
-        changed = self.sample_client.dict()
-        changed["name"] = "renamed"
-        assert new_data == changed
+        changed = self.sample_client.copy()
+        changed.name = "renamed"
+        self.sample.refresh_from_db()
+        changed.links = self.get_links(self.sample)
+        assert WorkflowTemplateData(**new_data) == changed
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_debusine_workflow_template_create(self) -> None:
@@ -985,14 +1013,14 @@ class WorkflowTemplateViewSetTests(TestCase):
         result = debusine.workflow_template_get(
             self.scenario.workspace.name, self.sample.pk
         )
-        self.assertEqual(result, self.sample_client)
+        self.assertEqual(result, self.sample_client_with_links)
 
     def test_debusine_workflow_template_get_name(self) -> None:
         debusine = self.get_debusine()
         result = debusine.workflow_template_get(
             self.scenario.workspace.name, self.sample.name
         )
-        self.assertEqual(result, self.sample_client)
+        self.assertEqual(result, self.sample_client_with_links)
 
     def test_debusine_workflow_template_iter(self) -> None:
         debusine = self.get_debusine()
@@ -1009,8 +1037,10 @@ class WorkflowTemplateViewSetTests(TestCase):
         result = debusine.workflow_template_update(
             self.scenario.workspace.name, changed
         )
-        self.assertEqual(result, changed)
         self.sample.refresh_from_db()
+        changed_with_links = changed.copy()
+        changed_with_links.links = self.get_links(self.sample)
+        self.assertEqual(result, changed_with_links)
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, -2)

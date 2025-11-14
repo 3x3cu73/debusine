@@ -32,6 +32,7 @@ from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     ArtifactResponse,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     RemoteArtifact,
     model_to_json_serializable_dict,
@@ -1242,27 +1243,25 @@ class CliShowArtifactRelationsTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
 
-        _, expected_output = self.capture_output(
-            DebusineCommand._print_yaml,
-            [
-                [
-                    {
-                        "artifact": 11,
-                        "target": 15,
-                        "type": "relates-to",
-                        "id": 1,
-                    },
-                    {
-                        "artifact": 11,
-                        "target": 16,
-                        "type": "relates-to",
-                        "id": 2,
-                    },
-                ]
-            ],
+        output = RelationsResponse(__root__=yaml.safe_load(stdout))
+        expected = RelationsResponse(
+            __root__=[
+                RelationResponse(
+                    artifact=11,
+                    target=15,
+                    type=RelationType.RELATES_TO,
+                    id=1,
+                ),
+                RelationResponse(
+                    artifact=11,
+                    target=16,
+                    type=RelationType.RELATES_TO,
+                    id=2,
+                ),
+            ]
         )
 
-        self.assertEqual(stdout, expected_output)
+        self.assertEqual(output, expected)
 
     def test_show_artifact_relations_reverse(self) -> None:
         """Test show-artifact-relations shows reverse relations."""
@@ -1296,27 +1295,24 @@ class CliShowArtifactRelationsTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
 
-        _, expected_output = self.capture_output(
-            DebusineCommand._print_yaml,
-            [
-                [
-                    {
-                        "artifact": 8,
-                        "target": 11,
-                        "type": "relates-to",
-                        "id": 3,
-                    },
-                    {
-                        "artifact": 9,
-                        "target": 11,
-                        "type": "relates-to",
-                        "id": 4,
-                    },
-                ]
-            ],
+        output = RelationsResponse(__root__=yaml.safe_load(stdout))
+        expected = RelationsResponse(
+            __root__=[
+                RelationResponse(
+                    artifact=8,
+                    target=11,
+                    type=RelationType.RELATES_TO,
+                    id=3,
+                ),
+                RelationResponse(
+                    artifact=9,
+                    target=11,
+                    type=RelationType.RELATES_TO,
+                    id=4,
+                ),
+            ]
         )
-
-        self.assertEqual(stdout, expected_output)
+        self.assertEqual(output, expected)
 
 
 class CliDownloadArtifact(BaseCliTests):

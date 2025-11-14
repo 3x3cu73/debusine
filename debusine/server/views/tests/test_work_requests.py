@@ -45,6 +45,7 @@ from debusine.db.playground import scenarios
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.tasks.wait.models import ExternalDebsignData
+from debusine.server.views.tests.base import TestCase
 from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
@@ -62,7 +63,6 @@ from debusine.test.django import (
     AllowAll,
     DenyAll,
     JSONResponseProtocol,
-    TestCase,
     TestResponseType,
     TransactionTestCase,
     override_permission,
@@ -72,6 +72,16 @@ from debusine.test.test_utils import date_time_to_isoformat_rest_framework
 
 class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
+
+    @classmethod
+    def get_links(cls, work_request: WorkRequest) -> dict[str, str]:
+        return {
+            "self": reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.pk},
+            ),
+            "webui_self": work_request.get_absolute_url(),
+        }
 
     def check_response_for_work_request(
         self,
@@ -137,6 +147,7 @@ class WorkRequestTestCase(TestCase):
                     if work_request.aborted_by is None
                     else work_request.aborted_by.id
                 ),
+                "links": self.get_links(work_request),
             },
         )
 
@@ -234,6 +245,7 @@ class WorkRequestTestCase(TestCase):
                         if work_request.aborted_by is None
                         else work_request.aborted_by.id
                     ),
+                    "links": self.get_links(work_request),
                 }
             )
 
@@ -1362,6 +1374,16 @@ class WorkRequestViewTests(WorkRequestTestCase):
             response,
             "Cannot deserialize work request update",
             validation_errors_pattern="Invalid fields: priority_base",
+        )
+
+    def test_debusine_work_request_get(self) -> None:
+        work_request = self.create_test_work_request()
+        debusine = self.get_debusine()
+        result = debusine.work_request_get(work_request.pk)
+        self.assertEqual(result.id, work_request.id)
+        self.assertEqual(result.task_type, work_request.task_type)
+        self.assertEqual(
+            result.links["webui_self"], work_request.get_absolute_url()
         )
 
 

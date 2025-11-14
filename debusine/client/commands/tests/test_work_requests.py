@@ -356,42 +356,41 @@ class CliWorkRequestListTests(BaseCliTests):
 
         stderr, stdout = self.capture_output(cli.execute)
 
-        expected = yaml.safe_dump(
-            {
-                "results": [
-                    {
-                        "id": work_request_response.id,
-                        "url": (
-                            f"https://example.com/debusine/"
-                            f"{quote(work_request_response.workspace)}/"
-                            f"work-request/{work_request_response.id}/"
-                        ),
-                        "created_at": work_request_response.created_at,
-                        "started_at": work_request_response.started_at,
-                        "completed_at": work_request_response.completed_at,
-                        "duration": work_request_response.duration,
-                        "status": work_request_response.status,
-                        "result": work_request_response.result,
-                        "worker": work_request_response.worker,
-                        "task_type": work_request_response.task_type,
-                        "task_name": work_request_response.task_name,
-                        "task_data": work_request_response.task_data,
-                        "dynamic_task_data": None,
-                        "priority_base": 0,
-                        "priority_adjustment": 0,
-                        "artifacts": [],
-                        "scope": work_request_response.scope,
-                        "workspace": work_request_response.workspace,
-                    }
-                    for work_request_response in (
-                        work_request_response_1,
-                        work_request_response_2,
-                    )
-                ]
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, expected)
+        output = [
+            WorkRequestResponse(**kw)
+            for kw in yaml.safe_load(stdout)["results"]
+        ]
+        expected = [
+            WorkRequestResponse(
+                id=work_request_response.id,
+                url=(
+                    f"https://example.com/debusine/"
+                    f"{quote(work_request_response.workspace)}/"
+                    f"work-request/{work_request_response.id}/"
+                ),
+                created_at=work_request_response.created_at,
+                started_at=work_request_response.started_at,
+                completed_at=work_request_response.completed_at,
+                duration=work_request_response.duration,
+                status=work_request_response.status,
+                result=work_request_response.result,
+                worker=work_request_response.worker,
+                task_type=work_request_response.task_type,
+                task_name=work_request_response.task_name,
+                task_data=work_request_response.task_data,
+                dynamic_task_data=None,
+                priority_base=0,
+                priority_adjustment=0,
+                artifacts=[],
+                scope=work_request_response.scope,
+                workspace=work_request_response.workspace,
+            )
+            for work_request_response in (
+                work_request_response_1,
+                work_request_response_2,
+            )
+        ]
+        self.assertEqual(output, expected)
 
 
 class CliWorkRequestStatusTests(BaseCliTests):
@@ -456,36 +455,36 @@ class CliWorkRequestStatusTests(BaseCliTests):
                 )
             )
 
-        expected = yaml.safe_dump(
-            {
-                'id': work_request_response.id,
-                "url": (
-                    f"https://example.com/debusine/"
-                    f"{quote(work_request_response.workspace)}/"
-                    f"work-request/{work_request_response.id}/"
-                ),
-                'created_at': work_request_response.created_at,
-                'started_at': work_request_response.started_at,
-                'completed_at': work_request_response.completed_at,
-                'duration': work_request_response.duration,
-                'status': work_request_response.status,
-                'result': work_request_response.result,
-                'worker': work_request_response.worker,
-                "task_type": work_request_response.task_type,
-                'task_name': work_request_response.task_name,
-                'task_data': work_request_response.task_data,
-                "dynamic_task_data": None,
-                "priority_base": work_request_response.priority_base,
-                "priority_adjustment": (
-                    work_request_response.priority_adjustment
-                ),
-                "artifacts": expected_artifacts,
-                "scope": work_request_response.scope,
-                "workspace": work_request_response.workspace,
-            },
-            sort_keys=False,
+        stdout_parsed = yaml.safe_load(stdout)
+        stdout_artifacts = stdout_parsed.pop("artifacts", None)
+        stdout_parsed["artifacts"] = [a["id"] for a in stdout_artifacts]
+        output = WorkRequestResponse(**stdout_parsed)
+        expected = WorkRequestResponse(
+            id=work_request_response.id,
+            url=(
+                f"https://example.com/debusine/"
+                f"{quote(work_request_response.workspace)}/"
+                f"work-request/{work_request_response.id}/"
+            ),
+            created_at=work_request_response.created_at,
+            started_at=work_request_response.started_at,
+            completed_at=work_request_response.completed_at,
+            duration=work_request_response.duration,
+            status=work_request_response.status,
+            result=work_request_response.result,
+            worker=work_request_response.worker,
+            task_type=work_request_response.task_type,
+            task_name=work_request_response.task_name,
+            task_data=work_request_response.task_data,
+            dynamic_task_data=None,
+            priority_base=work_request_response.priority_base,
+            priority_adjustment=(work_request_response.priority_adjustment),
+            artifacts=[a["id"] for a in expected_artifacts],
+            scope=work_request_response.scope,
+            workspace=work_request_response.workspace,
         )
-        self.assertEqual(stdout, expected)
+        self.assertEqual(output, expected)
+        self.assertEqual(stdout_artifacts, expected_artifacts)
 
 
 class CliProvideSignatureTests(BaseCliTests):
