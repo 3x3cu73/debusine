@@ -1,0 +1,1 @@
+Change footer template structure, reorganizing content and adding ``id``s.
