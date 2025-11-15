@@ -164,13 +164,11 @@
                 {% block content %}{% endblock %}
             {% endblock %}
         </div>
-        <div class="container">
-            <footer class="mt-3 border-top text-muted text-center">
-                {% block footer %}
-                    {% include "web/footer.html" %}
-                {% endblock %}
-            </footer>
-        </div>
+        <footer class="mt-3 border-top text-muted container text-center pt-2">
+            {% block footer %}
+                {% include "web/footer.html" %}
+            {% endblock %}
+        </footer>
         {% block tail_js %}
             <script type="module">
             import "popper";

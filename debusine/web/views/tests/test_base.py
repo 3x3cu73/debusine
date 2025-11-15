@@ -45,7 +45,6 @@ class TestBaseUI(ViewTestMixin, TestCase):
     """Test the BaseUI view."""
 
     scenario = scenarios.DefaultContext()
-    theme_text = " — Theme: dark • light • auto"
 
     def render_base(self) -> TestResponseType:
         """Render the base template."""
@@ -279,7 +278,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
-            tree.xpath("//footer/p[@id='footer-software']")[0],
+            tree.xpath("//footer/div[@id='footer-software']")[0],
             "Debusine software project: Documentation • Bugs • Code • "
             "Contributing • 0.1.0",
         )
@@ -295,7 +294,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         self.assertTextContentEqual(
-            tree.xpath("//footer/p[@id='footer-software']")[0],
+            tree.xpath("//footer/div[@id='footer-software']")[0],
             "Debusine software project: Documentation • Bugs • Code • "
             "Contributing",
         )
@@ -305,10 +304,11 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         tree = self.assertResponseHTML(self.render_base())
-        footer = self.assertHasElement(tree, "//footer/p[@id='footer-status']")
+        footer = self.assertHasElement(
+            tree, "//footer/*/div[@id='footer-status']"
+        )
         self.assertTextContentEqual(
-            footer,
-            "Status: Worker pools • Workers • Task status" + self.theme_text,
+            footer, "Status: Worker pools • Workers • Task status"
         )
 
         with self.custom_template("web/footer.html") as template:
@@ -322,25 +322,28 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         tree = self.assertResponseHTML(self.render_base())
-        footer = self.assertHasElement(tree, "//footer/p[@id='footer-status']")
+        footer = self.assertHasElement(
+            tree, "//footer/*/div[@id='footer-status']"
+        )
         self.assertTextContentEqual(
-            footer,
-            "Status: Worker pools • Workers • Task status" + self.theme_text,
+            footer, "Status: Worker pools • Workers • Task status"
         )
 
         with self.custom_template("web/footer.html") as template:
             template.write_text(
                 "{% extends 'web/footer.html' %}"
-                "{% block status %}{{block.super}} • Testing{% endblock %}"
+                "{% block footer_status %}{{block.super}}"
+                "<div id='footer-testing'>Testing</div>{% endblock %}"
             )
             tree = self.assertResponseHTML(self.render_base())
             footer = self.assertHasElement(
-                tree, "//footer/p[@id='footer-status']"
+                tree, "//footer/div[@id='footer-utils']"
             )
             self.assertTextContentEqual(
                 footer,
-                "Status: Worker pools • Workers • Task status • Testing"
-                + self.theme_text,
+                "Status: Worker pools • Workers • Task status"
+                " Testing"
+                " Theme: dark • light • auto",
             )
 
     def test_theme_selection(self) -> None:
