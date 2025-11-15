@@ -4,15 +4,15 @@
 <html lang="en"{% if theme %} data-bs-theme="{{ theme }}"{% endif %}>
     <head>
         {% block head %}
-            <script blocking="render">
+            {% if not theme %}
+                <script blocking="render">
                 (function() {
-                    let theme = {% if theme %}"{{theme}}"{% else %}null{% endif %};
-                    if (theme === null)
-                        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    let theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                     let [html] = document.getElementsByTagName("html");
                     html.setAttribute("data-bs-theme", theme);
                 })();
-            </script>
+                </script>
+            {% endif %}
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             {{ place.as_head_title }}
