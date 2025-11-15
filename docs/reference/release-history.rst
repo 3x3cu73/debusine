@@ -26,9 +26,8 @@ Features
 
 - Report ``task_data`` validation failures back to the client. (:issue:`182`)
 - Add ``completed_by`` field to work requests, used for ``WAIT`` tasks that
-  were explicitly completed by a user action.
-
-  Add :task:`Confirm` task. (:issue:`573`)
+  were explicitly completed by a user action. (:issue:`573`)
+- Add :task:`Confirm` task. (:issue:`573`)
 - Log warnings on invalid work request state transitions, in preparation for
   raising exceptions instead. (:issue:`1094`)
 - Add HTTP request/response metrics using `django-prometheus
@@ -63,9 +62,8 @@ Bug Fixes
 - Fix possible deadlock when updating expensive properties of workflows.
   (:issue:`1131`)
 - Only consider workers as connected if they have sent their dynamic metadata
-  recently.
-
-  Stop marking workers as disconnected on server startup. (:issue:`1152`)
+  recently. (:issue:`1152`)
+- Stop marking workers as disconnected on server startup. (:issue:`1152`)
 - :task:`GenerateSuiteIndexes`: Set correct ``Content-Type`` for ``Release``
   files.
 
@@ -78,7 +76,7 @@ Incompatible Changes
 
 - Changed the base template structures, moving the title into its own block.
   (:issue:`444`)
-- Change footer template structure, reorganizing content and adding ``id``s.
+- Change footer template structure, reorganizing content and adding ``id``\ s.
 
 
 Features
@@ -137,18 +135,16 @@ Incompatible Changes
   This introduces a uniform handling, but adds some subtle differences in
   behaviour:
 
-  * ``debusine asset create``: ``--workspace`` changes from mandatory to
-  optional.
+  * ``debusine asset create``: ``--workspace`` changes from mandatory to optional.
   * ``debusine workspace inheritance`` now takes a ``--workspace`` argument,
-    deprecating its positional version, which becomes optional. The
-    positional argument for a workspace, if given, overrides the
-  ``--workspace``
-    one (or its default).
-  * ``debusine task-config pull`` does not require ``--workspace`` to be set
-  for
-    a first checkout, as it uses the configured default server. However, if a
-    checkout exists and ``--workspace`` is provided, it raises an error if the
-    argument provided does not match the workspace in the checkout metadata.
+    deprecating its positional version, which becomes optional.
+    The positional argument for a workspace, if given, overrides the
+    ``--workspace`` one (or its default).
+  * ``debusine task-config pull`` does not require ``--workspace`` to be
+    set for a first checkout, as it uses the configured default server.
+    However, if a checkout exists and ``--workspace`` is provided, it
+    raises an error if the argument provided does not match the
+    workspace in the checkout metadata.
   * In all other cases when ``--workspace`` was optional, the server assigned a
     default value taken from the settings on the remote site. Now the client
     assigns a default value, as described above.
@@ -216,8 +212,7 @@ Features
   * ``collection create`` (it used to assume ``{}`` instead)
   * ``workflow-template create`` (it used to assume ``{}`` instead)
   * ``asset create`` (it used to require the ``--data`` argument, now it
-  defaults
-    to ``--data=-`` when not specified)
+    defaults to ``--data=-`` when not specified)
 
   The following commands assume ``{}`` when ``--data`` is not specified:
 
@@ -231,11 +226,10 @@ Features
   (:issue:`1129`)
 - CLI: Added ``--yaml`` option to get machine readable YAML output.
 
-  Without ``--yaml``, ``debusine`` will, at least in the commands that have
-  been
-  ported to it, show colorful output formatted for humans, whether the output
-  is
-  a tty or not (so that piping to pagers still work).
+  Without ``--yaml``, ``debusine`` will, at least in the commands that
+  have been ported to it, show colorful output formatted for humans,
+  whether the output is a tty or not (so that piping to pagers still
+  work).
 
   Well known error types now are also shown formatted and colored.
   (:issue:`1138`)
