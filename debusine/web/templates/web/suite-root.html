@@ -1,4 +1,5 @@
 {% extends base_template %}
+{% load debusine %}
 {% block navbar %}{% endblock %}
 {% block content %}
     <div id="suite-summary">
@@ -31,5 +32,7 @@
     </div>
 {% endblock %}
 {% block footer %}
-    {% include "web/_archives_footer.html" %}
+    {% withscope scope %}
+        {% include "web/footer.html" %}
+    {% endwithscope %}
 {% endblock %}
