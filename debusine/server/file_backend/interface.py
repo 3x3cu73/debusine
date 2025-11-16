@@ -95,7 +95,7 @@ class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
         """
 
     @contextlib.contextmanager
-    def get_stream(self) -> Generator[FileBackendStream, None, None]:
+    def get_stream(self) -> Generator[FileBackendStream]:
         """
         Return a file-like object that can be read.
 
@@ -196,9 +196,7 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
         return self.get_entry(fileobj).get_url(content_type=content_type)
 
     @contextlib.contextmanager
-    def get_stream(
-        self, fileobj: File
-    ) -> Generator[FileBackendStream, None, None]:
+    def get_stream(self, fileobj: File) -> Generator[FileBackendStream]:
         """
         Return a file-like object that can be read.
 
@@ -266,7 +264,7 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
     @abstractmethod
     def list_entries(
         self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[FileBackendEntryInterface[Any, Any], None, None]:
+    ) -> Generator[FileBackendEntryInterface[Any, Any]]:
         """
         Yield entries in this backend.
 

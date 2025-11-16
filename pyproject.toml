@@ -13,7 +13,7 @@ name = "debusine"
 dynamic = ["version"]
 description = "Debusine is a general purpose software factory tailored to the needs of a Debian-based distribution."
 readme = "README.md"
-requires-python = ">= 3.11"
+requires-python = ">= 3.13"
 license = "GPL-3.0-or-later"
 license-files = { paths = ["LICENSE"] }
 authors = [
@@ -23,7 +23,7 @@ classifiers = [
   "Framework :: Django",
   "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
   "Operating System :: POSIX :: Linux",
   "Topic :: Software Development",
   "Typing :: Typed",
@@ -83,7 +83,6 @@ server = [
   "websockets",                     # deb: python3-websockets
                                     # Packages not (usefully) in pypi
                                     # deb: libjs-bootstrap5
-                                    # deb: node-popper2
                                     # deb: python3-apt
 ]
 client = [
@@ -153,9 +152,7 @@ debusine-signing = "debusine.__main__:main"
 DJANGO_SETTINGS_MODULE = "debusine.project.settings"
 addopts = "-n auto --dist=loadgroup"
 asyncio_mode = "strict"
-# TODO: Once we drop bookworm support, add
-# asyncio_default_fixture_loop_scope = "function" here and stop passing "-o
-# asyncio_default_fixture_loop_scope=function" on the pytest command line.
+asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
     # Ignore warnings in our dependencies that we can't do anything about.
     "ignore:The asyncore module is deprecated and will be removed:DeprecationWarning:asynchat",

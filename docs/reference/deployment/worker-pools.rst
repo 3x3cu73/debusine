@@ -175,7 +175,7 @@ Amazon EC2 Worker Pool Specifications are structured like this::
     # optional parameters:
     instance_market_type: spot
     max_spot_price_per_hour: 0.2
-    debian_release: bookworm
+    debian_release: trixie
     debusine_install_source: backports
 
 EC2 Specification Fields
@@ -351,7 +351,7 @@ Hetzner Cloud Worker Pool Specifications are structured like this::
       role: debusine-worker
     enable_ipv4: True
     enable_ipv6: True
-    debian_release: bookworm
+    debian_release: trixie
     debusine_install_source: backports
 
 Hetzner Cloud Specification Fields

@@ -126,7 +126,7 @@ def lookup_templates(
     config_collection: Collection,
     entry: DebusineTaskConfiguration,
     stack: tuple[str, ...] = (),
-) -> Generator[DebusineTaskConfiguration, None, None]:
+) -> Generator[DebusineTaskConfiguration]:
     """
     Generate Task Configuration objects for a list of template names.
 
@@ -158,7 +158,7 @@ def lookup_templates(
 
 def list_configuration(
     config_collection: Collection, name: str
-) -> Generator[DebusineTaskConfiguration, None, None]:
+) -> Generator[DebusineTaskConfiguration]:
     """
     Lookup DebusineTaskConfiguration objects for an item name.
 

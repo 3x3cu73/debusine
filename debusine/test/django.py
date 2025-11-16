@@ -31,7 +31,6 @@ from typing import (
     Generic,
     Protocol,
     TYPE_CHECKING,
-    TypeAlias,
     TypeVar,
     Union,
     cast,
@@ -91,11 +90,9 @@ M = TypeVar("M", bound=Model)
 R = TypeVar("R", bound=Roles)
 
 #: Type alias for response objects returned by the Django test client
-TestResponseType: TypeAlias = "_MonkeyPatchedWSGIResponse"
+type TestResponseType = "_MonkeyPatchedWSGIResponse"
 #: Type alias for any response type
-AnyResponseType: TypeAlias = Union[
-    HttpResponseBase, "_MonkeyPatchedWSGIResponse"
-]
+type AnyResponseType = Union[HttpResponseBase, "_MonkeyPatchedWSGIResponse"]
 
 
 class PermissionOverride(abc.ABC, Generic[M]):
@@ -188,7 +185,7 @@ def override_permission(
     pred: str,
     override_cls: type[PermissionOverride[M]],
     **kwargs: Any,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """
     Override a permission.
 
@@ -313,7 +310,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 loader.reset()
 
     @contextlib.contextmanager
-    def ephemeral_savepoint(self) -> Generator[Any, None, None]:
+    def ephemeral_savepoint(self) -> Generator[Any]:
         """
         Run the code inside a savepoint, rolled back at the end.
 
@@ -764,7 +761,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     @contextlib.contextmanager
     def assert_model_count_unchanged(
         self, model_cls: type[Model]
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """Context manager to assert count of rows in a model is unchanged."""
         initial_count = getattr(model_cls, "objects").count()
         try:
@@ -775,7 +772,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             )
 
     @contextlib.contextmanager
-    def template_dir(self) -> Generator[Path, None, None]:
+    def template_dir(self) -> Generator[Path]:
         """Prepend a temporary directory to the template search paths."""
         template_dir = self.create_temporary_directory()
         template_settings = copy.deepcopy(settings.TEMPLATES)
@@ -845,7 +842,7 @@ class PlaygroundTestCase(BaseDjangoTestCase):
     @classmethod
     def list_playground_scenarios(
         cls,
-    ) -> Generator[tuple[str, Scenario], None, None]:
+    ) -> Generator[tuple[str, Scenario]]:
         """
         List the scenarios configured in the test case.
 

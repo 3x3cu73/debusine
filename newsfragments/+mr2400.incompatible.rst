@@ -1,0 +1,2 @@
+Drop compatibility with Debian bookworm; Debusine now requires Python >= 3.13.
+

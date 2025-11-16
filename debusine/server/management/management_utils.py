@@ -86,7 +86,7 @@ class Printer(abc.ABC):
         self.yaml = yaml
 
     @abc.abstractmethod
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
 
     def print(
@@ -138,7 +138,7 @@ class Tokens(Printer):
         Column("comment", 'Comment'),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for token in qs.order_by('user__username', 'created_at'):
             yield [
@@ -163,7 +163,7 @@ class Workers(Printer):
         AttrColumn("enabled", 'Enabled', "enabled"),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for worker in qs.order_by('registered_at'):
             token = worker.token
@@ -186,7 +186,7 @@ class Workspaces(Printer):
         Column("expiration", 'Default Expiration Delay (days)'),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for workspace in qs.order_by('id'):
             yield [
@@ -204,7 +204,7 @@ class ResourceRoles(Printer):
         Column("role", 'Role'),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for role in qs.order_by('group__name', 'role'):
             yield [
@@ -226,7 +226,7 @@ class WorkRequests(Printer):
         Column("result", "Result"),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for work_request in qs.order_by("created_at"):
             yield [
@@ -249,7 +249,7 @@ class Users(Printer):
         Column("date_joined", "Joined"),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for user in qs.order_by("date_joined"):
             yield [user.username, user.email, user.date_joined]
@@ -264,7 +264,7 @@ class Groups(Printer):
         Column("users", "Users"),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for group in qs.order_by("name"):
             yield [group.scope.name, group.name, group.users.count()]
@@ -284,7 +284,7 @@ class NotificationChannels(Printer):
         Column("data", "Data"),
     ]
 
-    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for notification_channel in qs.order_by("name"):
             yield [
@@ -304,7 +304,7 @@ class Assets(Printer):
         Column("data", "Data"),
     ]
 
-    def rows(self, qs: QuerySet[Asset]) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[Asset]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for asset in qs.order_by("id"):
             data: dict[str, Any] = {}
@@ -328,9 +328,7 @@ class AssetUsageRoles(Printer):
         Column("role", "Role"),
     ]
 
-    def rows(
-        self, qs: QuerySet[AssetUsageRole]
-    ) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[AssetUsageRole]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for asset_usage_role in qs.order_by("id"):
             yield [
@@ -351,9 +349,7 @@ class WorkerPools(Printer):
         Column("limits", "Limits"),
     ]
 
-    def rows(
-        self, qs: QuerySet[WorkerPool]
-    ) -> Generator[list[Any], None, None]:
+    def rows(self, qs: QuerySet[WorkerPool]) -> Generator[list[Any]]:
         """Generate rows to display."""
         for worker_pool in qs.order_by("id"):
             yield [

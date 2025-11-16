@@ -64,16 +64,15 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
     @contextmanager
     def get_temporary_local_path(self) -> Generator[Path]:
         """Yield a temporary local path for the file."""
-        # TODO: Once we can assume Python >= 3.12, it would be better to use
-        # delete_on_close=False here and call temp_file.close() instead of
-        # temp_file.flush().
-        with tempfile.NamedTemporaryFile(prefix="debusine-s3-") as temp_file:
+        with tempfile.NamedTemporaryFile(
+            prefix="debusine-s3-", delete_on_close=False
+        ) as temp_file:
             self.backend.client.download_fileobj(
                 self.backend.configuration.bucket_name,
                 self._identifier,
                 temp_file,
             )
-            temp_file.flush()
+            temp_file.close()
             yield Path(temp_file.name)
 
     def get_url(self, content_type: str | None = None) -> str:
@@ -192,7 +191,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
 
     def list_entries(
         self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[S3FileBackendEntry, None, None]:
+    ) -> Generator[S3FileBackendEntry]:
         """
         Yield entries in this backend.
 

@@ -243,7 +243,7 @@ class APTMirror(
 
     def get_indextargets(
         self, temp_path: Path, identifier: str | None = None
-    ) -> Generator[Deb822, None, None]:
+    ) -> Generator[Deb822]:
         """Yield relevant index targets according to APT."""
         args = ["apt-get", "indextargets"]
         if identifier is not None:
@@ -629,7 +629,7 @@ class APTMirror(
                 self.collection.manager.remove_item(remove)
 
     @contextmanager
-    def apt_config(self, temp_path: Path) -> Generator[None, None, None]:
+    def apt_config(self, temp_path: Path) -> Generator[None]:
         """Temporarily use a different APT configuration."""
         import apt_pkg
 

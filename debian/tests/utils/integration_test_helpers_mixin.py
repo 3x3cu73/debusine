@@ -36,7 +36,7 @@ class IntegrationTestHelpersMixin(TestCase):
 
     @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path, None, None]:
+    def _temporary_directory() -> Generator[Path]:
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
@@ -58,7 +58,7 @@ class IntegrationTestHelpersMixin(TestCase):
         ) = "/usr/share/keyrings/debian-archive-keyring.gpg",
         architectures: list[str] | None = None,
         trusted: bool = False,
-    ) -> Generator[Path, None, None]:
+    ) -> Generator[Path]:
         """Fetch APT indexes for a suite."""
         if architectures is None:
             architectures = [

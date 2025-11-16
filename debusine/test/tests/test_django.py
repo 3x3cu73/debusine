@@ -177,7 +177,7 @@ class TestCaseTests(TestCase):
     @contextlib.contextmanager
     def assertExceptionHasFormattedAPIResponse(
         self,
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         with mock.patch(
             "debusine.test.django.BaseDjangoTestCase.format_api_response",
             return_value="…",

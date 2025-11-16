@@ -14,17 +14,17 @@ stages:
 variables:
   APT_CACHE_ROOT: "$CI_PROJECT_DIR/.cache/apt"
   DROP_PRIVS: 'setpriv --reuid=debusine-test --regid=debusine-test --init-groups --reset-env -- env MYPY_CACHE_DIR=$CI_PROJECT_DIR/.cache/mypy XDG_CACHE_HOME=$CI_PROJECT_DIR/.cache'
-  RELEASE: 'bookworm-backports'
+  RELEASE: 'trixie-backports'
   SALSA_CI_DISABLE_BUILD_PACKAGE_ANY: 1
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
   SALSA_CI_DISABLE_CROSSBUILD_ARM64: 1
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
-  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:bookworm
+  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:trixie
   XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
 
 ## Traditional upstream tests on top of salsa-ci
-image: 'debian:bookworm-backports'
+image: 'debian:trixie-backports'
 
 cache:
   key: $CI_JOB_NAME
@@ -36,7 +36,7 @@ cache:
   - useradd -m debusine-test
   - "chown -R debusine-test: ."
   - $DROP_PRIVS env NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
-  - ci/pin-bookworm-backports.sh
+  - ci/pin-trixie-backports.sh
   - $DROP_PRIVS mkdir -p "$CI_PROJECT_DIR/.cache"
   - mkdir -p "$APT_CACHE_ROOT/lists/partial" "$APT_CACHE_ROOT/archives/partial"
   - (echo "Dir::State::Lists \"$APT_CACHE_ROOT/lists\";"; echo "Dir::Cache::Archives \"$APT_CACHE_ROOT/archives\";") >/etc/apt/apt.conf.d/00gitlab
@@ -164,6 +164,7 @@ unit-tests-pip:
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/apt_pkg.*.so venv/lib/python*/site-packages/
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/dput venv/lib/python*/site-packages/
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/gpg venv/lib/python*/site-packages/
+    - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/xdg venv/lib/python*/site-packages/
     - *unit-tests-shared-prepare
     - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1 TOTAL_COVERAGE=1 HTML_COVERAGE=1"
     - *unit-tests-shared-cleanup
@@ -193,30 +194,29 @@ reprotest:
 lintian:
   extends: .test-lintian
   rules:
-    # lintian/bookworm doesn't understand bookworm-backports, lintian/trixie
-    # produces errors related to the /usr move, and there's no distinct
-    # lintian version in bookworm-backports.  As such, this is the best we
-    # can do.
-    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+    # The build job sets the distribution to match RELEASE, tripping this
+    # check.  This is harmless unless we're actually uploading to
+    # -backports.
+    - if: $CI_COMMIT_BRANCH !~ /^debian\/.*-backports$/
       variables:
-        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "bad-distribution-in-changes-file"
+        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "backports-upload-has-incorrect-version-number"
 
 autopkgtest:
   extends: .test-autopkgtest
   parallel:
     matrix:
       - SALSA_CI_AUTOPKGTEST_ARGS:
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-generic"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-workflow-debian-pipeline"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-aptmirror"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=integration-tests-generic"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=integration-tests-task-signing"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=integration-tests-workflow-debian-pipeline"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
+          - "--setup-commands=ci/pin-trixie-backports.sh --test-name=integration-tests-task-aptmirror"
 
-autopkgtest-trixie:
+autopkgtest-forky:
   extends: .test-autopkgtest
   variables:
-    RELEASE: "trixie"
+    RELEASE: "forky"
   parallel:
     matrix:
       - SALSA_CI_AUTOPKGTEST_ARGS:
@@ -235,14 +235,14 @@ autopkgtest-trixie:
 piuparts:
   extends: .test-piuparts
   before_script:
-    - ci/pin-bookworm-backports.sh
+    - ci/pin-trixie-backports.sh
   variables:
-    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-bookworm-backports.sh
+    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-trixie-backports.sh
 
 aptly:
   extends: .publish-aptly
   variables:
-    RELEASE: 'bookworm'
+    RELEASE: 'trixie'
 
 pages:
   stage: deploy

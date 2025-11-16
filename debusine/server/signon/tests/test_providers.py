@@ -95,7 +95,7 @@ class SignonProviders(TestCase):
     @contextlib.contextmanager
     def mock_load_keyset(
         self, provider: providers.OIDCProvider
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """Do the right mocking setup to prepare loading a remote keyset."""
         # Mock answer with the keyset
         response = requests.Response()
@@ -113,7 +113,7 @@ class SignonProviders(TestCase):
     @contextlib.contextmanager
     def mock_fetch_token(
         self, response_token: str, time: int = 123450
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """Mock the remote call in OAuth2Session.fetch_token."""
         with mock.patch(
             "requests_oauthlib.OAuth2Session.fetch_token",
@@ -134,7 +134,7 @@ class SignonProviders(TestCase):
         provider: providers.OIDCProvider,
         response_token: str,
         time: int = 123450,
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """Do the mocking needed to call load_tokens."""
         with self.mock_load_keyset(provider):
             with self.mock_fetch_token(response_token, time):

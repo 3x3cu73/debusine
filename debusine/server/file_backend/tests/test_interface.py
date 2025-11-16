@@ -91,7 +91,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
     def list_entries(
         self,
         mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[FakeFileBackendEntry, None, None]:
+    ) -> Generator[FakeFileBackendEntry]:
         """Yield entries in this backend."""
         raise NotImplementedError()
 

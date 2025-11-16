@@ -23,7 +23,7 @@ repos:
       - id: pyupgrade
         args:
           - --keep-percent-format
-          - --py311-plus
+          - --py313-plus
   - repo: https://github.com/isidentical/teyit
     rev: 0.4.3
     hooks:

@@ -15,10 +15,8 @@ worker machine/VM itself.
 Install Incus
 =============
 
-Incus is a recent fork from LXD and is not yet present in any stable
-Debian releases.
-You can find the package in Debian Testing (Trixie) and Debian Unstable,
-and in bookworm-backports (backports for Debian 12).
+Incus is a recent fork from LXD.
+You can find the package in Debian 13 (Trixie) and newer.
 You can also `use the upstream packages <https://github.com/zabbly/incus>`_.
 
 You can install incus with:
@@ -154,10 +152,10 @@ Test that you can launch containers and VMs:
 
 .. code-block:: console
 
-    $ incus launch images:debian/bookworm/amd64 test-container
+    $ incus launch images:debian/trixie/amd64 test-container
     $ incus exec test-container ping 8.8.8.8
     $ incus delete --force test-container
-    $ incus launch --vm images:debian/bookworm/amd64 test-vm
+    $ incus launch --vm images:debian/trixie/amd64 test-vm
     $ # wait for the VM to come up ...
     $ incus exec test-vm ping 8.8.8.8
     $ incus delete --force test-vm

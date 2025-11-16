@@ -173,9 +173,7 @@ class DeleteExpiredArtifacts:
         ]
 
     @contextlib.contextmanager
-    def lock_tables(
-        self, table_names: list[str]
-    ) -> Generator[CursorWrapper, None, None]:
+    def lock_tables(self, table_names: list[str]) -> Generator[CursorWrapper]:
         """
         Lock the tables or raise LockTableFailed.
 

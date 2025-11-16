@@ -17,8 +17,7 @@ devices.
 Install packages needed to use the YubiHSM 2
 ============================================
 
-These packages can be installed from ``bookworm-backports`` or newer
-(including ``trixie``):
+These packages can be installed from ``trixie`` or newer:
 
 .. code-block:: console
 

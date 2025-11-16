@@ -52,7 +52,7 @@ class EnrollViewTests(TestCase):
         cls.url = reverse("api:enroll")
 
     @contextlib.contextmanager
-    def assertValidationSuccessful(self) -> Generator[None, None, None]:
+    def assertValidationSuccessful(self) -> Generator[None]:
         """Ensure EnrollView passes validation."""
 
         class Reached(BaseException):

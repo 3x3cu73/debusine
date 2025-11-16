@@ -278,7 +278,7 @@ class Command(abc.ABC):
 
     @staticmethod
     @contextlib.contextmanager
-    def preserve_registry() -> Generator[None, None, None]:
+    def preserve_registry() -> Generator[None]:
         """Make Command registry changes ephemeral."""
         orig = Command.commands_by_group
         Command.commands_by_group = copy.deepcopy(orig)
@@ -345,7 +345,7 @@ class DebusineCommand(Command, abc.ABC):
             setattr(http.client, "print", print_to_log)
 
     @contextmanager
-    def _api_call_or_fail(self) -> Generator[None, None, None]:
+    def _api_call_or_fail(self) -> Generator[None]:
         """
         Context manager to handle failures from calling a method.
 

@@ -575,7 +575,7 @@ class GroupTests(TestCase):
     @contextlib.contextmanager
     def assertGroupAuditLog(
         self,
-    ) -> Generator[list[auth.GroupAuditLogEntry], None, None]:
+    ) -> Generator[list[auth.GroupAuditLogEntry]]:
         """
         Ensure add_audit_log is called.
 

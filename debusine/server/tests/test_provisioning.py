@@ -72,7 +72,7 @@ class TerminateIdleTests(TestCase):
     """Test :py:func:`terminate_idle`."""
 
     @contextmanager
-    def mock_terminate(self) -> Generator[mock.MagicMock, None, None]:
+    def mock_terminate(self) -> Generator[mock.MagicMock]:
         """Mock WorkerPool.terminate_idle."""
         with mock.patch.object(
             WorkerPool,

@@ -107,7 +107,7 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         self.storage[hash_hex] = value
 
     @contextlib.contextmanager
-    def get_stream(self, fileobj: File) -> Generator[io.BytesIO, None, None]:
+    def get_stream(self, fileobj: File) -> Generator[io.BytesIO]:
         """Yield a file-like object that can be read."""
         hash_hex = fileobj.hash_digest.hex()
         with io.BytesIO(self.storage[hash_hex]) as out:
@@ -116,7 +116,7 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
     def list_entries(
         self,
         mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[MemoryFileBackendEntry, None, None]:
+    ) -> Generator[MemoryFileBackendEntry]:
         """
         Yield entries in this backend.
 

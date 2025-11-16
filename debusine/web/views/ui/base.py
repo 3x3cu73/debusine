@@ -117,7 +117,7 @@ class UI(Generic[M]):
 
     @classmethod
     @contextmanager
-    def preserve_registry(cls) -> Generator[None, None, None]:
+    def preserve_registry(cls) -> Generator[None]:
         """Undo changes to the helper registry on exit."""
         orig = _helper_registry.copy()
         try:

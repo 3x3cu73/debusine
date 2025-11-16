@@ -250,7 +250,7 @@ class APTMirrorTests(TestCase):
     @contextmanager
     def patch_run_indextargets(
         self, targets: list[dict[str, str]]
-    ) -> Generator[MagicMock, None, None]:
+    ) -> Generator[MagicMock]:
         """Temporarily patch the output of `apt-get indextargets`."""
 
         def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
@@ -296,7 +296,7 @@ class APTMirrorTests(TestCase):
     @contextmanager
     def patch_download(
         self, last_arg_to_files: dict[str, dict[str, bytes]]
-    ) -> Generator[MagicMock, None, None]:
+    ) -> Generator[MagicMock]:
         """Temporarily patch the effects of an `apt-get` download command."""
 
         def fake_run(

@@ -116,9 +116,7 @@ class DefaultScopeUser(Scenario):
         return self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
 
     @contextlib.contextmanager
-    def assign_role(
-        self, resource: Model, *roles: str
-    ) -> Generator[None, None, None]:
+    def assign_role(self, resource: Model, *roles: str) -> Generator[None]:
         """Temporarily assign roles to the scenario user on the resource."""
         with self.playground.assign_role(resource, self.user, *roles):
             yield
