@@ -195,7 +195,11 @@ class ArchiveRootView(ArchiveView):
                 )
             )
         return Response(
-            {"base_template": "web/_base_unscoped.html", "suites": suites}
+            {
+                "base_template": "web/_base_unscoped.html",
+                "suites": suites,
+                "scope": self.kwargs["scope"],
+            }
         )
 
 
@@ -225,6 +229,7 @@ class SuiteRootView(ArchiveView):
                     snapshot=self.kwargs.get("snapshot"),
                     collection=suite,
                 ),
+                "scope": self.kwargs["scope"],
             }
         )
 
