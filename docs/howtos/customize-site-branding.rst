@@ -28,12 +28,18 @@ Customize the footer
 Create a ``/var/lib/debusine/server/templates/web/footer.html`` template that
 either provides your own footer, or ``{% extends "web/footer.html" %}``.
 
-For example, to add an extra status link to the existing footer::
+For example, to add an extra line to the existing footer::
 
     {% extends "web/footer.html" %}
-    {% block status %}
-    {{ block.super }} • <a href="https://example.org/dashboard">Infrastructure</a>
+    {% block footer_links %}
+    {{ block.super }}
+    <div class="row">
+        <div class="col-auto">
+            <a href="https://example.org/dashboard">Service dashboard</a>
+        </div>
+    </div>
     {% endblock %}
+
 
 Customize the homepage
 ----------------------

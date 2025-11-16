@@ -1,9 +1,18 @@
 {% load static %}
 {% load debusine %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if theme %} data-bs-theme="{{ theme }}"{% endif %}>
     <head>
         {% block head %}
+            {% if not theme %}
+                <script blocking="render">
+                (function() {
+                    let theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    let [html] = document.getElementsByTagName("html");
+                    html.setAttribute("data-bs-theme", theme);
+                })();
+                </script>
+            {% endif %}
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             {{ place.as_head_title }}
@@ -42,7 +51,7 @@
                     <ul id="navbar-homepage" class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item">
                             <a id="navbar-homepage-link"
-                               class="navbar-brand btn btn-light"
+                               class="navbar-brand btn"
                                href="{% url 'homepage:homepage' %}">
                                 <img src="{% static 'web/icons/debusine.png' %}"
                                      height="25"
@@ -68,7 +77,7 @@
                         <ul id="navbar-right" class="navbar-nav mb-2 mb-lg-0">
                             {% if user.is_authenticated %}
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link btn btn-light dropdown-toggle"
+                                    <a class="nav-link btn dropdown-toggle"
                                        href="#"
                                        role="button"
                                        data-bs-toggle="dropdown"
@@ -106,9 +115,9 @@
                             {% else %}
                                 <li class="nav-item">
                                     {% if is_logout_view or is_login_view %}
-                                        <a class="nav-link btn btn-light" href="{% url "login" %}"><span class="bi {% icon 'user' %}"></span> Log in</a>
+                                        <a class="nav-link btn" href="{% url "login" %}"><span class="bi {% icon 'user' %}"></span> Log in</a>
                                     {% else %}
-                                        <a class="nav-link btn btn-light"
+                                        <a class="nav-link btn"
                                            href="{% url "login" %}?next={{ request.get_full_path }}"><span class="bi {% icon 'user' %}"></span> Log in</a>
                                     {% endif %}
                                 </li>
@@ -155,13 +164,11 @@
                 {% block content %}{% endblock %}
             {% endblock %}
         </div>
-        <div class="container">
-            <footer class="mt-3 border-top text-muted text-center">
-                {% block footer %}
-                    {% include "web/footer.html" %}
-                {% endblock %}
-            </footer>
-        </div>
+        <footer class="mt-3 border-top text-muted container text-center pt-2">
+            {% block footer %}
+                {% include "web/footer.html" %}
+            {% endblock %}
+        </footer>
         {% block tail_js %}
             <script type="module">
             import "popper";

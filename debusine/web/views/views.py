@@ -9,12 +9,19 @@
 
 """debusine views."""
 
+import datetime as dt
 from typing import Any
 
 from django.contrib import messages
-from django.http import HttpRequest, HttpResponseBase
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBase,
+    HttpResponseRedirect,
+)
+from django.urls import reverse
 from django.utils.safestring import SafeString
-from django.views.generic import TemplateView
+from django.views.generic import TemplateView, View
 
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, Workspace
@@ -133,4 +140,25 @@ class ToastView(BaseUIView, TemplateView):
             case _:
                 messages.error(request, "Unknown toast type.")
 
+        return response
+
+
+class ThemeSelectionView(View):
+    """Select and save the current theme."""
+
+    def post(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> HttpResponse:
+        """Set the selected theme."""
+        value = request.POST.get("theme", "auto")
+        next_url = request.POST.get("next", None)
+        if next_url is None:
+            next_url = reverse("homepage:homepage")
+        response = HttpResponseRedirect(next_url)
+        if value == "auto":
+            response.delete_cookie("theme")
+        else:
+            response.set_cookie(
+                "theme", value, httponly=False, max_age=dt.timedelta(days=3650)
+            )
         return response

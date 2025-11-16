@@ -161,6 +161,7 @@ class BaseUIView(ContextMixin, View):
         * title: string to use as default page title and header
         """
         ctx = super().get_context_data(**kwargs)
+        ctx["theme"] = self.request.COOKIES.get("theme", None)
         ctx["base_template"] = self.get_base_template()
         ctx["place"] = self.get_place()
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")

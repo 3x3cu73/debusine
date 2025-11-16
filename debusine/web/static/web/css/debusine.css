@@ -20,6 +20,13 @@ footer a {
 }
 footer a:visited {
 }
+footer button {
+    background: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+    color: var(--bs-link-color);
+}
 
 .line-numbers {
     background-color: #e0e0e0;
