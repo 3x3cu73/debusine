@@ -11,6 +11,9 @@ Release history
 0.13.0 (2025-11-16)
 -------------------
 
+This will be the final release that supports Debian 12 (Bookworm). Future
+versions will target Debian 13 (Trixie) and later.
+
 Server
 ~~~~~~
 
