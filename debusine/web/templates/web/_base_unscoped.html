@@ -35,12 +35,14 @@
         {
             "imports": {
             {% block importmap %}
-                "bootstrap": "{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}",
-                "debusine": "{% static "web/js/debusine.js" %}",
+                "debusine": "{% static "web/js/debusine.js" %}"
             {% endblock %}
             }
         }
             </script>
+            <script src="{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}"
+                    async
+                    defer></script>
         {% endblock %}
     </head>
     <body>
@@ -170,8 +172,6 @@
         </footer>
         {% block tail_js %}
             <script type="module">
-            import "bootstrap";
-
             // Enable Toast
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {
