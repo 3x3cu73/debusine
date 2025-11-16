@@ -223,7 +223,7 @@ def render_sort_icon(
     current, next_ = compute_sort_icon_current_next(orderings)
     class_ = "btn"
     if for_table:
-        class_ += " btn-light"
+        class_ += " btn-debusine-toolbar"
     else:
         class_ += " btn-sm"
     if current:

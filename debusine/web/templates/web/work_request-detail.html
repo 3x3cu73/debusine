@@ -195,7 +195,7 @@
             {% if validation_error %}
                 <h2>Validation error</h2>
                 <div id="validation-error"
-                     class="bg-light border rounded p-2 mb-2 position-relative">
+                     class="border rounded p-2 mb-2 position-relative">
                     <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
                             type="button"
                             aria-label="Copy validation error to clipboard"
@@ -211,7 +211,7 @@
                     {% for error in work_request.output_data.errors %}
                         <li>
                             <div id="error-{{ forloop.counter }}"
-                                 class="bg-light border rounded p-2 mb-2 position-relative">
+                                 class="border rounded p-2 mb-2 position-relative">
                                 {#Floating copy button#}
                                 <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
                                         type="button"

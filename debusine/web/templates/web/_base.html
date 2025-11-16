@@ -13,7 +13,7 @@
             <li class="nav-item dropdown" id="nav-workspaces">
                 <div class="btn-group">
                     {{ workspaceui.place.as_nav }}
-                    <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
+                    <a class="nav-link btn btn-debusine dropdown-toggle dropdown-toggle-split"
                        href="#"
                        role="button"
                        data-bs-toggle="dropdown"
@@ -31,21 +31,21 @@
             </li>
         {% else %}
             <li class="nav-item" id="nav-workspaces">
-                <a class="nav-link btn btn-light"
+                <a class="nav-link btn btn-debusine"
                    href="{{ workspace.get_absolute_url }}">
                     <span class="bi {% icon "workspace" %}"></span> {{ workspace.name }}</a>
             </li>
         {% endif %}
         <li class="nav-item">
-            <a class="nav-link btn btn-light"
+            <a class="nav-link btn btn-debusine"
                href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi {% icon "work_request" %}"></span> Work requests</a>
         </li>
         <li class="nav-item" id="nav-workflows">
             {% if workflow_templates %}
                 <div class="btn-group">
-                    <a class="nav-link btn btn-light"
+                    <a class="nav-link btn btn-debusine"
                        href="{% url "workspaces:workflows:list" wname=workspace.name %}"><span class="bi {% icon "workflow" %}"></span> Workflows</a>
-                    <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
+                    <a class="nav-link btn btn-debusine dropdown-toggle dropdown-toggle-split"
                        href="#"
                        role="button"
                        data-bs-toggle="dropdown"
@@ -62,15 +62,15 @@
                     </ul>
                 </div>
             {% else %}
-                <a class="nav-link btn btn-light"
+                <a class="nav-link btn btn-debusine"
                    href="{% url "workspaces:workflows:list" wname=workspace.name %}"><span class="bi {% icon "workflow" %}"></span> Workflows</a>
             {% endif %}
         </li>
         <li class="nav-item dropdown" id="nav-collections">
             <div class="btn-group">
-                <a class="nav-link btn btn-light"
+                <a class="nav-link btn btn-debusine"
                    href="{% url "workspaces:collections:list" wname=workspace.name %}"><span class="bi {% icon "collections" %}"></span> Collections</a>
-                <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
+                <a class="nav-link btn btn-debusine dropdown-toggle dropdown-toggle-split"
                    href="#"
                    role="button"
                    data-bs-toggle="dropdown"
@@ -87,7 +87,7 @@
             </div>
         </li>
         <li class="nav-item dropdown">
-            <a class="nav-link btn btn-light dropdown-toggle"
+            <a class="nav-link btn btn-debusine dropdown-toggle"
                href="#"
                id="navbar-plumbing-actions"
                role="button"
