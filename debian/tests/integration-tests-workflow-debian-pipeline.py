@@ -438,7 +438,9 @@ class IntegrationWorkflowDebianPipelineTests(
         )["workflow_id"]
         assert Client.wait_for_work_request_completed(workflow_id, "success")
 
-        work_requests = Client.execute_command("list-work-requests")
+        work_requests = Client.execute_command(
+            "list-work-requests", "--limit", "1000"
+        )
         update_suites_id = next(
             wr
             for wr in work_requests["results"]
