@@ -1,1 +1,0 @@
-Work request view detail: hide "Output" tab for workflows.

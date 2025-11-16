@@ -1,1 +1,0 @@
-Task configuration inspector: show the matching workspace for the collections shown.

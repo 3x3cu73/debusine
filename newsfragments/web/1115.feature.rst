@@ -1,1 +1,0 @@
-Add archive access views to show some useful information for archives and suites.

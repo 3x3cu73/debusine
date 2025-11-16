@@ -1,3 +1,0 @@
-Add ``completed_by`` field to work requests, used for ``WAIT`` tasks that were explicitly completed by a user action.
-
-Add :task:`Confirm` task.

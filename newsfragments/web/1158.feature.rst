@@ -1,8 +1,0 @@
-Web UI now has a dark mode.
-
-By default, light/dark mode is selected based on browser preferences, and there
-are buttons in the footer to pick between light, dark, and autodetect.
-
-The footer had to be refactored to fit the new buttons, which should also
-improve flexibility of customization. Please see the new structure of
-``footer.html`` if you are customizing the footer in your instance.

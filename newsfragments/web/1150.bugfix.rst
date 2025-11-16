@@ -1,1 +1,0 @@
-Significantly improve the performance of some views, including the homepage.
