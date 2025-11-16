@@ -180,6 +180,7 @@ class QAWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 original=self.data.qa_suite,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
                 allow_failure=allow_failure,
             )
 
@@ -412,6 +413,7 @@ class QAWorkflow(
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         original: LookupSingle,
+        arch_all_host_architecture: str,
         allow_failure: bool,
     ) -> None:
         data = DebDiffWorkflowData(
@@ -420,6 +422,7 @@ class QAWorkflow(
             binary_artifacts=binary_artifacts,
             vendor=vendor,
             codename=codename,
+            arch_all_host_architecture=arch_all_host_architecture,
         )
 
         wr = self.work_request_ensure_child_workflow(
