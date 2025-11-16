@@ -1,1 +1,0 @@
-:task:`SignRepositoryIndex`: Set correct ``Content-Type`` for ``Release.gpg`` and ``InRelease`` files.

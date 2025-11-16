@@ -1,1 +1,0 @@
-Changed the base template structures, moving the title into its own block.

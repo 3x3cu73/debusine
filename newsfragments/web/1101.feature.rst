@@ -1,1 +1,0 @@
-Export :collection:`debian:suite` collections in archive access views even if they are not in a :collection:`debian:archive`, unless they have ``exported`` set to False.

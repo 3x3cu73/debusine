@@ -1,1 +1,0 @@
-Implemented ``debusine workflow-template list``, ``show`` and ``manage``.

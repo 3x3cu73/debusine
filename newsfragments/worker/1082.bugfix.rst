@@ -1,1 +1,0 @@
-Cleanly shut down both the signing and external workers.

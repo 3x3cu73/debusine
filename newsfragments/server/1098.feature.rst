@@ -1,1 +1,0 @@
-Add HTTP request/response metrics using `django-prometheus <https://github.com/django-commons/django-prometheus>`__.

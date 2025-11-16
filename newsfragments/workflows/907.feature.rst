@@ -1,1 +1,0 @@
-:workflow:`piuparts`: When preparing reference QA results, store the new :artifact:`debian:piuparts` artifact rather than bare data items.
