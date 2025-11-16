@@ -11,6 +11,7 @@
 
 import datetime as dt
 import re
+from abc import ABC
 from collections.abc import Iterator
 from enum import StrEnum
 from itertools import groupby
@@ -137,12 +138,37 @@ class CollectionItemMatcher(BaseTaskDataModel):
     value: Any
 
 
-class ExtraRepository(BaseTaskDataModel):
-    """extra_repositories for Debian tasks."""
+class BaseExtraRepository(BaseTaskDataModel, ABC):
+    """Generic extra repositories for Debian tasks."""
+
+    components: list[str] | None = None
+
+    @pydantic.validator("components")
+    @classmethod
+    def components_regex(cls, components: list[str] | None) -> list[str] | None:
+        """Ensure that ``components`` matches a regex."""
+        if not components:
+            return None
+        # Replace with an Annotated[str] in pydantic 2
+        for component in components:
+            if not re.match(r"^(\w|-)+$", component):
+                raise ValueError(
+                    f"Invalid component {component}, must match (\\w|-)+"
+                )
+        return components
+
+
+class ExtraDebusineRepository(BaseExtraRepository):
+    """An extra Debusine-hosted repository for Debian tasks."""
+
+    suite: LookupSingle
+
+
+class ExtraExternalRepository(BaseExtraRepository):
+    """An extra external repository for Debian tasks."""
 
     url: pydantic.AnyUrl
     suite: str
-    components: list[str] | None = None
     signing_key: str | None = None
 
     @pydantic.validator("suite")
@@ -153,20 +179,6 @@ class ExtraRepository(BaseTaskDataModel):
         if not re.match(r"^(\w|[./ -])+$", suite):
             raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
         return suite
-
-    @pydantic.validator("components")
-    @classmethod
-    def components_regex(cls, components: list[str] | None) -> list[str] | None:
-        """Ensure that suite matches a regex."""
-        if not components:
-            return None
-        # Replace with an Annotated[str] in pydantic 2
-        for component in components:
-            if not re.match(r"^(\w|-)+$", component):
-                raise ValueError(
-                    f"Invalid component {component}, must match (\\w|-)+"
-                )
-        return components
 
     @pydantic.root_validator
     @classmethod
@@ -214,6 +226,9 @@ class ExtraRepository(BaseTaskDataModel):
                     for line in self.signing_key.splitlines()
                 )
         return source.dump()
+
+
+ExtraRepository: TypeAlias = ExtraDebusineRepository | ExtraExternalRepository
 
 
 class LookupDict(BaseTaskDataModel):
@@ -654,6 +669,12 @@ class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     environment_id: int | None = None
 
 
+class BaseDynamicTaskDataWithExtraRepositories(BaseDynamicTaskData):
+    """Dynamic task data for extra repositories."""
+
+    extra_repositories: list[ExtraExternalRepository] | None = None
+
+
 class OutputDataError(BaseTaskDataModel):
     """An error encountered when running a task."""
 
@@ -776,7 +797,9 @@ class AutopkgtestData(
     environment: LookupSingle
 
 
-class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
+class AutopkgtestDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Autopkgtest task."""
 
     # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
@@ -1157,7 +1180,9 @@ class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     environment: LookupSingle
 
 
-class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
+class PiupartsDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Piuparts task."""
 
     # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
@@ -1239,7 +1264,9 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
         return values
 
 
-class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
+class SbuildDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Sbuild task."""
 
     input_source_artifact_id: int

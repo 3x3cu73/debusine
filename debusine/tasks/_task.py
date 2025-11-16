@@ -34,6 +34,7 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from typing import (
     Any,
@@ -48,6 +49,7 @@ from typing import (
     TextIO,
     TypeVar,
     Union,
+    assert_never,
     overload,
 )
 
@@ -56,6 +58,11 @@ if TYPE_CHECKING:
     from debusine.db.models import WorkRequest
 
 from debian.debian_support import Version
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
@@ -76,10 +83,14 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
+    BaseDynamicTaskDataWithExtraRepositories,
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
     EventReaction,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
+    ExtraRepository,
     LookupSingle,
     WorkerType,
     build_key_value_lookup_segment,
@@ -1565,10 +1576,11 @@ class RunCommandTask(
 
 
 TDER = TypeVar("TDER", bound=BaseTaskDataWithExtraRepositories)
+DTDER = TypeVar("DTDER", bound=BaseDynamicTaskDataWithExtraRepositories)
 
 
 class ExtraRepositoryMixin(
-    BaseExternalTask[TDER, DTD], Generic[TDER, DTD], metaclass=ABCMeta
+    BaseExternalTask[TDER, DTDER], Generic[TDER, DTDER], metaclass=ABCMeta
 ):
     """Methods for configuring external APT repositories."""
 
@@ -1587,6 +1599,63 @@ class ExtraRepositoryMixin(
         self.extra_repository_sources = []
         self.extra_repository_lists = []
         self.extra_repository_keys = []
+
+    @cache
+    def _get_archive_fqdn(self, task_database: TaskDatabaseInterface) -> str:
+        """Return the primary Debusine archive FQDN."""
+        return task_database.get_server_setting(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+
+    def _resolve_extra_repository(
+        self,
+        task_database: TaskDatabaseInterface,
+        extra_repository: ExtraRepository,
+    ) -> ExtraExternalRepository:
+        """Resolve a single extra repository into the external form."""
+        match extra_repository:
+            case ExtraDebusineRepository():
+                suite = task_database.lookup_single_collection(
+                    extra_repository.suite
+                )
+                components = extra_repository.components
+                if components is None:
+                    if "components" not in suite.data:
+                        raise TaskConfigError(
+                            f"'components' not set for {extra_repository.suite}"
+                        )
+                    components = suite.data["components"]
+                return ExtraExternalRepository(
+                    # Ideally we'd use HTTPS, but that might require
+                    # certificate setup within environments, and we know that
+                    # our own repositories are signed, so HTTP should be good
+                    # enough to use from workers for now.
+                    url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl,
+                        f"http://{self._get_archive_fqdn(task_database)}"
+                        f"/{suite.scope_name}/{suite.workspace_name}",
+                    ),
+                    suite=suite.name,
+                    components=components,
+                    signing_key=task_database.export_suite_signing_keys(
+                        suite.id
+                    ),
+                )
+            case ExtraExternalRepository():
+                return extra_repository
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def resolve_extra_repositories(
+        self, task_database: TaskDatabaseInterface
+    ) -> list[ExtraExternalRepository] | None:
+        """Resolve Debusine repositories so that the worker can handle them."""
+        if self.data.extra_repositories is None:
+            return None
+        return [
+            self._resolve_extra_repository(task_database, extra_repository)
+            for extra_repository in self.data.extra_repositories
+        ]
 
     def supports_deb822_sources(self, codename: str) -> bool:
         """Determine if codename supports deb822 sources."""
@@ -1619,8 +1688,12 @@ class ExtraRepositoryMixin(
         will be populated with them; otherwise, ``extra_repository_lists``
         will be populated with one-line sources.
         """
+        assert self.dynamic_data is not None
+
         inline_signed_by = self.supports_inline_signed_by(codename)
-        for i, extra_repo in enumerate(self.data.extra_repositories or []):
+        for i, extra_repo in enumerate(
+            self.dynamic_data.extra_repositories or []
+        ):
             signed_by = None
             if not inline_signed_by:
                 if extra_repo.signing_key:
@@ -1650,8 +1723,10 @@ class ExtraRepositoryMixin(
 
         Use this for releases that don't supports_deb822_sources.
         """
+        assert self.dynamic_data is not None
+
         for i, extra_repository in enumerate(
-            self.data.extra_repositories or []
+            self.dynamic_data.extra_repositories or []
         ):
             yield extra_repository.as_oneline_source(
                 signed_by_filename=f"/etc/apt/keyrings/extra_apt_key_{i}.asc"

@@ -47,6 +47,7 @@ from debusine.server.collections.lookup import (
 from debusine.tasks import BaseTask, TaskConfigError, get_environment
 from debusine.tasks.models import (
     BackendType,
+    ExtraExternalRepository,
     ExtraRepository,
     LookupMultiple,
     LookupSingle,
@@ -450,7 +451,7 @@ def get_available_architectures(
 def configure_for_overlay_suite(
     workflow: "Workflow[Any, Any]",
     *,
-    extra_repositories: list[ExtraRepository] | None,
+    extra_repositories: Sequence[ExtraRepository] | None,
     vendor: str,
     codename: str,
     environment: LookupSingle,
@@ -463,7 +464,9 @@ def configure_for_overlay_suite(
         case ("debian", "experimental"):
             pass
         case _:
-            return extra_repositories
+            return (
+                None if extra_repositories is None else list(extra_repositories)
+            )
 
     if extra_repositories is None:
         extra_repositories = []
@@ -481,8 +484,8 @@ def configure_for_overlay_suite(
     mirror = environment_artifact.data.mirror
     components = environment_artifact.data.components
 
-    return extra_repositories + [
-        ExtraRepository(
+    return list(extra_repositories) + [
+        ExtraExternalRepository(
             url=mirror,
             suite=codename,
             components=components,

@@ -49,7 +49,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     PiupartsDynamicData,
 )
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -853,6 +853,60 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 Components: main
                 Signed-By:
                  KEY A
+                """
+            )
+        )
+        self.assertIn(
+            (
+                f"printf %s {source} > "
+                f"/etc/apt/sources.list.d/extra_repository_0.sources\n"
+            ),
+            script,
+        )
+
+    def test_prepare_scripts_extra_debusine_repositories(self) -> None:
+        """_prepare_scripts with extra repositories hosted by Debusine."""
+        self.configure_task(
+            override={
+                "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
+            }
+        )
+        self.task_db.single_collection_lookups[
+            ("trixie-local@debian:suite", None)
+        ] = CollectionInfo(
+            id=1,
+            scope_name="scope",
+            workspace_name="workspace",
+            category=CollectionCategory.SUITE,
+            name="trixie-local",
+            data={"components": ["main"]},
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
+        )
+        self.task_db.suite_signing_keys[1] = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
+        self.set_dynamic_data()
+        script = self.prepare_scripts("trixie")
+        self.assertNotIn("/etc/apt/keyrings", script)
+        source = shlex.quote(
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://deb.example.com/scope/workspace
+                Suites: trixie-local
+                Components: main
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
                 """
             )
         )

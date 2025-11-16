@@ -157,6 +157,7 @@ class Piuparts(
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ).id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
             subject=" ".join(package_names_sorted),

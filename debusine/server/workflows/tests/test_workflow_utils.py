@@ -38,6 +38,7 @@ from debusine.server.workflows.models import (
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
+    ExtraExternalRepository,
     ExtraRepository,
     LookupMultiple,
     SbuildInput,
@@ -1143,7 +1144,7 @@ class WorkflowUtilsTests(TestCase):
                 self.assertEqual(
                     result,
                     [
-                        ExtraRepository(
+                        ExtraExternalRepository(
                             url=pydantic.parse_obj_as(
                                 pydantic.AnyUrl,
                                 "http://ftp.uk.debian.org/debian",
@@ -1158,7 +1159,7 @@ class WorkflowUtilsTests(TestCase):
         work_request = self.playground.create_workflow()
         workflow = self.get_noop_workflow(work_request)
         extra_repositories = [
-            ExtraRepository(
+            ExtraExternalRepository(
                 url=pydantic.parse_obj_as(
                     pydantic.AnyUrl, "http://deb.debian.org/debian"
                 ),
