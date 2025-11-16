@@ -48,6 +48,7 @@ repos:
       - id: flake8
         args:
           - --docstring-convention=all
+          - --ignore-decorators=override
           - --unused-arguments-ignore-variadic-names
           - --unused-arguments-ignore-stub-functions
         additional_dependencies:
