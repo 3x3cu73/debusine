@@ -218,7 +218,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             pool.specifications,
             HetznerCloudWorkerPoolSpecification(
                 server_type="cx22",
-                image_name="debian-12",
+                image_name="debian-13",
             ).dict(),
         )
 

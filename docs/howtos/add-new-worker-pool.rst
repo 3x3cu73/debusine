@@ -63,7 +63,7 @@ Initial Configuration
 
       provider_type: hetzner
       server_type: cx22
-      image_name: debian-12
+      image_name: debian-13
       ssh_keys:
         - my-ssh-key
       labels:
