@@ -5,8 +5,6 @@
 {% block navbar_brand_name %}{% endblock %}
 {# Implement a navigation bar with scope / workspace / etc. #}
 {% block navbar_left %}
-    {% ui scope as scopeui %}
-    <li class="nav-item">{{ scopeui.place.as_nav }}</li>
     {% if workspace %}
         {% ui workspace as workspaceui %}
         {% if other_workspaces %}
