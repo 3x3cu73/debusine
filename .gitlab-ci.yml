@@ -199,7 +199,7 @@ lintian:
     # -backports.
     - if: $CI_COMMIT_BRANCH !~ /^debian\/.*-backports$/
       variables:
-        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "backports-upload-has-incorrect-version-number"
+        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "backports-upload-has-incorrect-version-number,distribution-and-changes-mismatch"
 
 autopkgtest:
   extends: .test-autopkgtest
