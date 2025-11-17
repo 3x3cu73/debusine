@@ -108,7 +108,7 @@ repos:
           - paramiko
           - pgpy
           - prometheus-client
-          - psycopg2
+          - psycopg
           - psutil
           - pydantic
           - pyftpdlib

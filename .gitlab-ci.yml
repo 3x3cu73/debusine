@@ -155,7 +155,6 @@ unit-tests-pip:
     - *prepare-test
     - apt-get install -y arch-test devscripts dpkg-dev dput-ng graphviz make openssl postgresql postgresql-client python3-apt python3-gpg python3-venv redis-server sbsigntool sensible-utils
     - $DROP_PRIVS python3 -m venv venv
-    - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,client,signing,tests] coverage
     # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
     - $DROP_PRIVS venv/bin/pip install standard-imghdr
