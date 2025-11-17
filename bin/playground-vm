@@ -65,7 +65,7 @@ from rich.table import Table
 
 log = logging.getLogger("playground-vm")
 
-OS_IMAGE = "debian-12"
+OS_IMAGE = "debian-13"
 
 
 class Fail(Exception):
@@ -95,9 +95,9 @@ DEPLOY_PLAYBOOK = r"""
         owner: root
         group: root
         mode: 0644
-        dest: /etc/apt/sources.list.d/debian-bookworm-backports.list
+        dest: /etc/apt/sources.list.d/debian-trixie-backports.list
         content: |
-           deb [arch=amd64] https://deb.debian.org/debian/ bookworm-backports main contrib
+           deb [arch=amd64] https://deb.debian.org/debian/ trixie-backports main contrib
    - name: Update after enabling backports
      apt:
        update_cache: yes
@@ -118,7 +118,7 @@ DEPLOY_PLAYBOOK = r"""
      ansible.builtin.apt:
        name: "/srv/sources/debusine"
        state: build-dep
-       default_release: bookworm-backports
+       default_release: trixie-backports
    - name: Rebuild debusine source
      ansible.builtin.shell:
        cmd: "DEB_BUILD_OPTIONS='nocheck' eatmydata dpkg-buildpackage -us -uc"
@@ -137,7 +137,7 @@ DEPLOY_PLAYBOOK = r"""
    - name: "Install built debs"
      ansible.builtin.apt:
        deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
-       default_release: bookworm-backports
+       default_release: trixie-backports
      loop: "{{debusine_packages}}"
    - name: "Create debusine-server postgres user"
      become: yes
