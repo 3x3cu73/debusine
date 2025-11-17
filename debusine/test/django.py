@@ -338,6 +338,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         response: TestResponseType,
         status_code: int = status.HTTP_200_OK,
         content_type: str = "text/html; charset=utf-8",
+        dump_on_error: bool = False,
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Check that the response is valid HTML.
@@ -349,7 +350,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         """
         self.assertEqual(response.status_code, status_code)
         self.assertEqual(response.headers["Content-Type"], content_type)
-        return self.assertHTMLValid(response.content)
+        return self.assertHTMLValid(
+            response.content, dump_on_error=dump_on_error
+        )
 
     def assertResponse400(
         self, response: "_MonkeyPatchedWSGIResponse", error: str

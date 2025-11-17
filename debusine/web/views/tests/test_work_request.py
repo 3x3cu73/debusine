@@ -84,6 +84,7 @@ from debusine.test.django import (
 from debusine.web.icons import Icons
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
@@ -188,13 +189,23 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         view.object = self.work_request
         view.request = RequestFactory().get("/")
         place = view.get_place()
+        assert isinstance(place, ResourcePlace)
         self.assertEqual(
             place.title,
-            f"{self.work_request.pk}: {self.work_request.get_label()}",
+            f"#{self.work_request.pk}: {self.work_request.get_label()}",
         )
         self.assertEqual(place.url, self.work_request.get_absolute_url())
         self.assertEqual(place.icon, Icons.WORK_REQUEST)
-        self.assertEqual(place.icon_title, self.work_request.task_name)
+        self.assertEqual(
+            place.description,
+            f"Work request #{self.work_request.pk}:"
+            " sbuild: hello_1.0-1 (amd64)",
+        )
+        self.assertEqual(place.breadcrumb, f"#{self.work_request.pk}")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.scenario.workspace.get_absolute_url()
+        )
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
@@ -760,7 +771,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         # that this doesn't make a query for each child work request.
         # Django >= 5.2 makes an extra two queries to put a savepoint around
         # constraint checks.
-        with self.assertNumQueries(33 if django.VERSION >= (5, 2) else 31):
+        with self.assertNumQueries(34 if django.VERSION >= (5, 2) else 32):
             response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 

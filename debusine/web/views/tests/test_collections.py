@@ -35,6 +35,7 @@ from debusine.web.views.collections import (
     CollectionItemDetailView,
     CollectionListView,
 )
+from debusine.web.views.places import IndexPlace
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -86,6 +87,7 @@ class CollectionListViewTests(CollectionViewsTestsBase):
         view = CollectionListView()
         view.request = RequestFactory().get("/")
         place = view.get_place()
+        self.assertIsInstance(place, IndexPlace)
         self.assertEqual(
             place.title, f"{self.scenario.workspace.name} collections"
         )
@@ -97,7 +99,13 @@ class CollectionListViewTests(CollectionViewsTestsBase):
             ),
         )
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertEqual(
+            place.description, "System public workspace collection list"
+        )
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.scenario.workspace.get_absolute_url()
+        )
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""
@@ -151,7 +159,7 @@ class CollectionCategoryListViewTests(CollectionViewsTestsBase):
             ),
         )
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""
@@ -650,7 +658,7 @@ class CollectionItemDetailViewTests(CollectionViewsTestsBase):
         self.assertEqual(place.title, self.item.name)
         self.assertEqual(place.url, self.item.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""

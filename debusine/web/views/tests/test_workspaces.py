@@ -501,10 +501,7 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
             )
 
     def test_title(self) -> None:
-        expected_title = (
-            "Task configuration inspector for "
-            f"{self.scenario.workspace.name} workspace"
-        )
+        expected_title = "System task configuration inspector"
 
         response = self.get()
         tree = self.assertResponseHTML(response)
@@ -722,7 +719,7 @@ class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_title(self) -> None:
         expected_title = (
-            f"Configure inheritance of workspace {self.scenario.workspace.name}"
+            f"{self.scenario.workspace.name} inheritance configuration"
         )
 
         response = self.get()

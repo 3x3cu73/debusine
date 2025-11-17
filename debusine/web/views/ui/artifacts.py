@@ -31,8 +31,9 @@ class ArtifactUI(UI[Artifact]):
             icon=ARTIFACT_CATEGORY_ICON_NAMES.get(
                 ArtifactCategory(self.instance.category), "file"
             ),
-            description="{self.instance.category} artifact"
-            " {self.instance.get_label()}",
+            description=f"{self.instance.category} artifact"
+            f" {self.instance.get_label()}",
+            parent=self.instance.workspace.ui(self.request).place,
         )
 
 
@@ -49,6 +50,7 @@ class FileInArtifactUI(UI[FileInArtifact]):
             title=title,
             breadcrumb=str(self.instance.path),
             url=self.instance.get_absolute_url(),
+            parent=self.instance.artifact.ui(self.request).place,
         )
 
     @cached_property
@@ -59,8 +61,9 @@ class FileInArtifactUI(UI[FileInArtifact]):
             title += " (incomplete)"
         return ResourcePlace(
             title=title,
-            breadcrumb=title,
+            breadcrumb=str(self.instance.path),
             url=self.instance.get_absolute_url_raw(),
+            parent=self.instance.artifact.ui(self.request).place,
         )
 
     @cached_property
@@ -73,4 +76,5 @@ class FileInArtifactUI(UI[FileInArtifact]):
             title=title,
             breadcrumb=str(self.instance.path),
             url=self.instance.get_absolute_url_download(),
+            parent=self.instance.artifact.ui(self.request).place,
         )

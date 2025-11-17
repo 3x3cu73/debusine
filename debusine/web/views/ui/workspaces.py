@@ -9,7 +9,6 @@
 
 """UI helpers for workspaces."""
 
-import copy
 from functools import cached_property
 
 from django.urls import reverse
@@ -17,7 +16,7 @@ from django.urls import reverse
 from debusine.db.context import context
 from debusine.db.models import Workspace
 from debusine.web.icons import Icons
-from debusine.web.views.places import Place, ResourcePlace
+from debusine.web.views.places import IndexPlace, Place, ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -42,6 +41,7 @@ class WorkspaceUI(UI[Workspace]):
     def place_update(self) -> ResourcePlace:
         """Return a place to update this workspace."""
         parent = self.place
+        assert parent.description is not None
         return ResourcePlace(
             title=f"Configure workspace {self.instance.name}",
             url=self.instance.get_absolute_url_configure(),
@@ -107,6 +107,7 @@ class WorkspaceUI(UI[Workspace]):
             )
 
         parent = self.place
+        assert parent.description is not None
         return ResourcePlace(
             title=f"{self.instance.name} workflows",
             url=url,
@@ -127,11 +128,14 @@ class WorkspaceUI(UI[Workspace]):
                 kwargs={"wname": self.instance.name},
             )
 
-        place = copy.copy(self.place)
-        assert place.description is not None
-        place.title = f"{self.instance.name} collections"
-        place.url = url
-        place.description = place.description + " collection list"
+        parent = self.place
+        assert parent.description is not None
+        place = IndexPlace(
+            title=f"{self.instance.name} collections",
+            url=url,
+            description=parent.description + " collection list",
+            parent=parent,
+        )
         return place
 
     @cached_property

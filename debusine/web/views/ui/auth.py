@@ -24,12 +24,15 @@ class UserUI(UI[User]):
     @cached_property
     def place(self) -> ResourcePlace:
         """Return a place to show this user."""
+        if full_name := self.instance.get_full_name():
+            description = f"User {full_name} <{self.instance.username}>"
+        else:
+            description = f"User <{self.instance.username}>"
         return ResourcePlace(
             title=self.instance.get_full_name() or self.instance.username,
             breadcrumb=self.instance.username,
             url=self.instance.get_absolute_url(),
-            description=f"User {self.instance.get_full_name()}"
-            f" <{self.instance.username}>",
+            description=description,
         )
 
 
@@ -39,8 +42,12 @@ class GroupUI(UI[Group]):
     @cached_property
     def place(self) -> ResourcePlace:
         """Return a place to show this group."""
-        parent = copy.copy(context.require_user().ui(self.request).place)
-        parent.parent = context.require_scope().ui(self.request).place
+        user = context.require_user()
+        if user.is_authenticated:
+            parent = copy.copy(user.ui(self.request).place)
+            parent.parent = context.require_scope().ui(self.request).place
+        else:
+            parent = context.require_scope().ui(self.request).place
         return ResourcePlace(
             title=f"Group {self.instance}",
             breadcrumb=self.instance.name,
