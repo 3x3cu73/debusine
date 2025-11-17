@@ -362,6 +362,7 @@ class IntegrationWorkflowDebianPipelineTests(
             "vendor": "debian",
             "codename": "trixie",
             "architectures": [self.architecture],
+            "arch_all_host_architecture": self.architecture,
             "sbuild_backend": BackendType.UNSHARE,
             "qa_suite": f"{suite_name}@{CollectionCategory.SUITE}",
             "autopkgtest_backend": BackendType.UNSHARE,
