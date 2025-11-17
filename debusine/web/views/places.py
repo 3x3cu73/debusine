@@ -59,7 +59,7 @@ class Place:
     def as_nav(self) -> str:
         """Render as a <nav> link."""
         return format_html(
-            """<a class="nav-link btn btn-light" href="{url}">"""
+            """<a class="nav-link btn btn-debusine" href="{url}">"""
             "{icon}{title}</a>",
             url=self.url,
             icon=self.as_icon(),
