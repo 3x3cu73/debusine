@@ -1504,6 +1504,18 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             task_name="debdiff", task_type=TaskTypes.WORKFLOW
         )
 
+        self.assertEqual(
+            debdiff_workflow.task_data,
+            {
+                "arch_all_host_architecture": "amd64",
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "codename": "bookworm",
+                "original": "trixie@debian:suite",
+                "source_artifact": source_artifact.id,
+                "vendor": "debian",
+            },
+        )
+
         # No children and blocked: it needs the binary artifacts to be able
         # to create the debdiff tasks
         self.assertEqual(debdiff_workflow.children.count(), 0)
