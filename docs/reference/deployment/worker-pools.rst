@@ -339,7 +339,7 @@ Hetzner Cloud Worker Pool Specifications are structured like this::
 
     provider_type: hetzner
     server_type: cx22
-    image_name: debian-12
+    image_name: debian-13
 
     # optional parameters:
     ssh_keys:

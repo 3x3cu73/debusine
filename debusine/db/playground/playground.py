@@ -966,7 +966,7 @@ class Playground(ArtifactPlayground):
                 case CloudProvidersType.HETZNER:
                     specifications = HetznerCloudWorkerPoolSpecification(
                         server_type="cx22",
-                        image_name="debian-12",
+                        image_name="debian-13",
                     )
                 case _:
                     raise NotImplementedError(f"No support for {provider_type}")

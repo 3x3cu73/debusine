@@ -153,7 +153,7 @@ class TestHetznerCloudWorkerPool(TestCase):
     def test_create_instance_complete(self) -> None:
         token = self.playground.create_bare_token()
         worker_pool = self.get_worker_pool()
-        worker_pool.specifications.image_name = "debian-12"
+        worker_pool.specifications.image_name = "debian-13"
         worker_pool.specifications.ssh_keys = ["testkey"]
         worker_pool.specifications.location = "nbg1"
         worker_pool.specifications.networks = ["my-net"]
@@ -202,7 +202,7 @@ class TestHetznerCloudWorkerPool(TestCase):
     def test_create_instance_simple(self) -> None:
         token = self.playground.create_bare_token()
         worker_pool = self.get_worker_pool()
-        worker_pool.specifications.image_name = "debian-12"
+        worker_pool.specifications.image_name = "debian-13"
         worker_pool.specifications.ssh_keys = []
         worker_pool.specifications.location = None
         worker_pool.specifications.networks = []
