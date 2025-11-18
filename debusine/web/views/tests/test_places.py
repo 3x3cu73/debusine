@@ -44,7 +44,7 @@ class TestIndexPlace(ViewTestMixin, TestCase):
         place = IndexPlace(title="test title", url="url")
         tree = self.assertHTMLValid(place.as_head_title())
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - test title")
+        self.assertTextContentEqual(title, "test title")
 
     def test_as_page_title(self) -> None:
         place = IndexPlace(title="test title", url="url")
@@ -103,7 +103,7 @@ class TestResourcePlace(ViewTestMixin, TestCase):
         place = ResourcePlace(title="test title", url="url", breadcrumb="test")
         tree = self.assertHTMLValid(place.as_head_title())
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - test title")
+        self.assertTextContentEqual(title, "test title")
 
     def test_as_page_title(self) -> None:
         place = ResourcePlace(title="test title", url="url", breadcrumb="test")

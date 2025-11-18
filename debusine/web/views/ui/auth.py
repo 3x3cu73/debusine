@@ -28,12 +28,15 @@ class UserUI(UI[User]):
             description = f"User {full_name} <{self.instance.username}>"
         else:
             description = f"User <{self.instance.username}>"
-        return ResourcePlace(
+        place = ResourcePlace(
             title=self.instance.get_full_name() or self.instance.username,
             breadcrumb=self.instance.username,
             url=self.instance.get_absolute_url(),
             description=description,
         )
+        if context.scope is not None:
+            place.parent = context.scope.ui(self.request).place
+        return place
 
 
 class GroupUI(UI[Group]):

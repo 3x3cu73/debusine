@@ -38,21 +38,20 @@ class WorkspaceUI(UI[Workspace]):
         return place
 
     @cached_property
-    def place_update(self) -> ResourcePlace:
+    def place_update(self) -> IndexPlace:
         """Return a place to update this workspace."""
         parent = self.place
         assert parent.description is not None
-        return ResourcePlace(
-            title=f"Configure workspace {self.instance.name}",
+        return IndexPlace(
+            title="Configure workspace",
             url=self.instance.get_absolute_url_configure(),
             description=parent.description + " configuration",
             icon=parent.icon,
-            breadcrumb=parent.breadcrumb,
             parent=parent,
         )
 
     @cached_property
-    def place_config_inspector(self) -> ResourcePlace:
+    def place_config_inspector(self) -> IndexPlace:
         """Return a place to inspect this workspace task configuration."""
         from debusine.server.scopes import urlconf_scope
 
@@ -64,12 +63,11 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        return ResourcePlace(
-            title=f"{self.instance.name} task configuration inspector",
+        return IndexPlace(
+            title="Task configuration inspector",
             url=url,
             description=parent.description + " task configuration inspector",
             icon=parent.icon,
-            breadcrumb=parent.breadcrumb,
             parent=parent,
         )
 
@@ -86,12 +84,11 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        return ResourcePlace(
-            title=f"{self.instance.name} inheritance configuration",
+        return IndexPlace(
+            title="Inheritance configuration",
             url=url,
             description=parent.description + " inheritance configuration",
             icon=parent.icon,
-            breadcrumb=parent.breadcrumb,
             parent=parent,
         )
 
@@ -108,12 +105,11 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        return ResourcePlace(
-            title=f"{self.instance.name} workflows",
+        return IndexPlace(
+            title="Workflow list",
             url=url,
             description=parent.description + " workflow list",
             icon=parent.icon,
-            breadcrumb=parent.breadcrumb,
             parent=parent,
         )
 
@@ -131,7 +127,7 @@ class WorkspaceUI(UI[Workspace]):
         parent = self.place
         assert parent.description is not None
         place = IndexPlace(
-            title=f"{self.instance.name} collections",
+            title="Collections",
             url=url,
             description=parent.description + " collection list",
             parent=parent,

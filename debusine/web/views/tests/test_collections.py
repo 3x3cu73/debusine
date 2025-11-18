@@ -88,9 +88,7 @@ class CollectionListViewTests(CollectionViewsTestsBase):
         view.request = RequestFactory().get("/")
         place = view.get_place()
         self.assertIsInstance(place, IndexPlace)
-        self.assertEqual(
-            place.title, f"{self.scenario.workspace.name} collections"
-        )
+        self.assertEqual(place.title, "Collections")
         self.assertEqual(
             place.url,
             reverse(

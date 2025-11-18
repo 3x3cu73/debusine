@@ -100,8 +100,13 @@ class Place(abc.ABC):
 
     def as_head_title(self) -> str:
         """Render as a <title> element."""
+        if self.parent is None:
+            prefix = ""
+        else:
+            prefix = " - ".join(p.breadcrumb for p in self.parent.as_parents())
+            prefix += " - "
         return format_html(
-            "<title>Debusine - {title}</title>", title=self.title
+            "<title>{prefix}{title}</title>", prefix=prefix, title=self.title
         )
 
     def as_page_title(self) -> str:
@@ -148,6 +153,15 @@ class ResourcePlace(Place):
         super().__init__(**kwargs)
         #: Short label used for breadcrumbs
         self.breadcrumb = breadcrumb
+
+    def as_parents(self) -> list["ResourcePlace"]:
+        """Build the parent chain as a list, topmost parent first, self last."""
+        if self.parent is None:
+            res = []
+        else:
+            res = self.parent.as_parents()
+        res.append(self)
+        return res
 
     def get_type(self) -> PlaceType:
         """Get the view type for this place."""

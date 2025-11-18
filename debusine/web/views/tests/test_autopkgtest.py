@@ -627,7 +627,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         tree = self.assertResponseHTML(response, dump_on_error=True)
         title = self.assertHasElement(tree, "//head/title")
         self.assertTextContentEqual(
-            title, f"Debusine - #{work_request.id}: autopkgtest"
+            title, f"debusine - Public - #{work_request.id}: autopkgtest"
         )
 
         result_output = get_template("web/_work_request-result.html").render(

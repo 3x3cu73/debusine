@@ -863,7 +863,9 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         )
         self.assertIn("file", response.context)
         title = self.assertHasElement(tree, "head/title")
-        self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
+        self.assertTextContentEqual(
+            title, f"debusine - System - debusine:test - {self.file.path}"
+        )
 
     def test_get_incomplete(self) -> None:
         """Test a get of an incomplete file."""
@@ -882,7 +884,9 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertIn("file", response.context)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(
-            title, f"Debusine - {self.file.path} (incomplete)"
+            title,
+            "debusine - System - debusine:test"
+            f" - {self.file.path} (incomplete)",
         )
 
 

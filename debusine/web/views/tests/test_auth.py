@@ -520,7 +520,7 @@ class UserTokenCreateViewTests(ViewTestMixin, TestCase):
         )
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Create token")
+        self.assertTextContentEqual(title, "debusine - testuser - Create token")
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Create token")
         self.assertContains(
@@ -643,7 +643,7 @@ class UserTokenUpdateViewTests(TestCase):
         )
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Edit token")
+        self.assertTextContentEqual(title, "debusine - playground - Edit token")
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Edit token")
 

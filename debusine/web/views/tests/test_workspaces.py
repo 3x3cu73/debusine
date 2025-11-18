@@ -383,11 +383,11 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
         ws = self.scenario.workspace
         self.client.force_login(self.scenario.user)
 
-        title_text = f"Configure workspace {ws.name}"
+        title_text = "Configure workspace"
         response = self.client.get(ws.get_absolute_url_configure())
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//head//title")
-        self.assertTextContentEqual(title, f"Debusine - {title_text}")
+        self.assertTextContentEqual(title, f"debusine - System - {title_text}")
         h1 = self.assertHasElement(tree, "//body//h1")
         self.assertTextContentEqual(h1, title_text)
 
@@ -501,12 +501,14 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
             )
 
     def test_title(self) -> None:
-        expected_title = "System task configuration inspector"
+        expected_title = "Task configuration inspector"
 
         response = self.get()
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//head//title")
-        self.assertTextContentEqual(title, f"Debusine - {expected_title}")
+        self.assertTextContentEqual(
+            title, f"debusine - System - {expected_title}"
+        )
         h1 = self.assertHasElement(tree, "//body//h1")
         self.assertTextContentEqual(h1, expected_title)
 
@@ -718,14 +720,14 @@ class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_title(self) -> None:
-        expected_title = (
-            f"{self.scenario.workspace.name} inheritance configuration"
-        )
+        expected_title = "Inheritance configuration"
 
         response = self.get()
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//head//title")
-        self.assertTextContentEqual(title, f"Debusine - {expected_title}")
+        self.assertTextContentEqual(
+            title, f"debusine - System - {expected_title}"
+        )
         h1 = self.assertHasElement(tree, "//body//h1")
         self.assertTextContentEqual(h1, expected_title)
 

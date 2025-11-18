@@ -264,12 +264,12 @@ class UserTokenCreateView(TokenFormView, CreateViewBase[Token, TokenForm]):
         else:
             title = f"{self.action} token"
 
-        return ResourcePlace(
+        return IndexPlace(
             title=title,
             url=reverse(
                 "user:token-create", kwargs={"username": self.user.username}
             ),
-            breadcrumb="token",
+            parent=self.user.ui(self.request).place,
         )
 
     def get_template_names(self) -> list[str]:
@@ -307,13 +307,13 @@ class UserTokenUpdateView(TokenFormView, UpdateViewBase[Token, TokenForm]):
 
     def get_place(self) -> Place:
         """Return the Place for this page."""
-        return ResourcePlace(
+        return IndexPlace(
             title=f"{self.action} token",
-            breadcrumb="token",
             url=reverse(
                 "user:token-edit",
                 kwargs={"username": self.user.username, "pk": self.object.pk},
             ),
+            parent=self.user.ui(self.request).place,
         )
 
     def get_queryset(self) -> QuerySet[Token]:
