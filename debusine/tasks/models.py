@@ -700,8 +700,6 @@ class RegressionAnalysis(BaseTaskDataModel):
     new_artifact_id: int | None = None
     status: RegressionAnalysisStatus
     details: dict[str, Any] | list[Any] | None = None
-    original_artifact_id: int | None = None
-    new_artifact_id: int | None = None
 
     # Obsolete, but may be present in old rows.
     original_url: str | None = None

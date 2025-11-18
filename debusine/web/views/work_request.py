@@ -370,6 +370,7 @@ class WorkRequestPlugin(abc.ABC):
     model = WorkRequest
     task_type: str
     task_name: str
+    task: BaseTask[Any, Any]
     template_name: str
 
     #: Maps (task_type, task_name) tuples to their associated plugin class.
@@ -383,6 +384,14 @@ class WorkRequestPlugin(abc.ABC):
     def __init__(self, work_request: WorkRequest) -> None:
         """Store the work_request to display."""
         self.work_request = work_request
+
+        task_cls = BaseTask.class_from_name(
+            TaskTypes(self.task_type), self.task_name
+        )
+        self.task = task_cls(
+            task_data=self.work_request.used_task_data,
+            dynamic_task_data=self.work_request.dynamic_task_data,
+        )
 
     @classmethod
     def plugin_for(cls, instance: WorkRequest) -> "WorkRequestPlugin | None":
@@ -400,17 +409,6 @@ class WorkRequestPlugin(abc.ABC):
     def is_enabled(self) -> bool:
         """Check if the tab should appear."""
         return True
-
-    @functools.cached_property
-    def task(self) -> BaseTask[Any, Any]:
-        """Return task for the work request self.work_request."""
-        task_cls = BaseTask.class_from_name(
-            TaskTypes(self.task_type), self.task_name
-        )
-        return task_cls(
-            task_data=self.work_request.used_task_data,
-            dynamic_task_data=self.work_request.dynamic_task_data,
-        )
 
     def get_description_data(self) -> dict[str, Any]:
         """Return data for the description or {} if dynamic_data is None."""

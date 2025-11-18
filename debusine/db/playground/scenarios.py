@@ -1097,7 +1097,9 @@ class UIRegressionTesting(DebianWorkspace):
         self.workflow_qa.output_data = OutputData(
             regression_analysis={
                 "": RegressionAnalysis(
-                    original_source_version=None,
+                    original_source_version=self.reference_source.data[
+                        "version"
+                    ],
                     new_source_version=self.new_source.data["version"],
                     status=RegressionAnalysisStatus.REGRESSION,
                     original_artifact_id=self.reference_source.id,
