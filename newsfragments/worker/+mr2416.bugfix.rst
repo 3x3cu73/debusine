@@ -1,0 +1,1 @@
+Avoid ``debsums`` errors causing ``piuparts`` failures when there is a ``dpkg`` security update in a suite.

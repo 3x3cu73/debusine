@@ -232,6 +232,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
                 '--customize-hook='
                 'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"'
             ),
+            '--skip=chroot/start-stop-daemon',
             (
                 '--customize-hook='
                 '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
