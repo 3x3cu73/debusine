@@ -120,7 +120,8 @@ class UserDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(place.title, self.scenario.user.get_full_name())
         self.assertEqual(place.url, self.scenario.user.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertEqual(place.description, "User Play Ground <playground>")
+        self.assertIsNone(place.parent)
 
     def test_get_place_username(self) -> None:
         # Full name is not set
@@ -132,7 +133,8 @@ class UserDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(place.title, user.username)
         self.assertEqual(place.url, user.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertEqual(place.description, "User <John>")
+        self.assertIsNone(place.parent)
 
     def test_anonymous(self) -> None:
         """Test accessing as anonymous user."""
@@ -518,7 +520,7 @@ class UserTokenCreateViewTests(ViewTestMixin, TestCase):
         )
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Create token")
+        self.assertTextContentEqual(title, "debusine - testuser - Create token")
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Create token")
         self.assertContains(
@@ -641,7 +643,7 @@ class UserTokenUpdateViewTests(TestCase):
         )
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Edit token")
+        self.assertTextContentEqual(title, "debusine - playground - Edit token")
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Edit token")
 

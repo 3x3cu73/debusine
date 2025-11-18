@@ -1,0 +1,7 @@
+Introduced breadcrumbs in the UI design.
+
+* Added breadcrumbs bar below the navbar
+* Breadcrumbs remain visible while scrolling
+* Scope has been moved from the navbar to the breadcrumbs
+* Moved "Work requests" link from the navbar to the plumbing menu
+

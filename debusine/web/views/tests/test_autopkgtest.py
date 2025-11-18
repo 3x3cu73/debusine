@@ -624,11 +624,10 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         self.create_autopkgtest_artifact(work_request)
 
         response = self.client.get(work_request.get_absolute_url())
-
-        self.assertContains(
-            response,
-            f"<title>Debusine - {work_request.id}: autopkgtest</title>",
-            html=True,
+        tree = self.assertResponseHTML(response, dump_on_error=True)
+        title = self.assertHasElement(tree, "//head/title")
+        self.assertTextContentEqual(
+            title, f"debusine - Public - #{work_request.id}: autopkgtest"
         )
 
         result_output = get_template("web/_work_request-result.html").render(

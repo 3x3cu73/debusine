@@ -325,7 +325,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(place.title, "Artifact debusine:test")
         self.assertEqual(place.url, self.artifact.get_absolute_url())
         self.assertEqual(place.icon, "file")
-        self.assertEqual(place.icon_title, self.artifact.category)
+        self.assertEqual(
+            place.description, "debusine:test artifact debusine:test"
+        )
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.artifact.workspace.get_absolute_url()
+        )
 
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
@@ -791,7 +797,7 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(place.title, self.file.path)
         self.assertEqual(place.url, self.file.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_get_place_incomplete_file(self) -> None:
         self.file.complete = False
@@ -802,7 +808,7 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(place.title, self.file.path + " (incomplete)")
         self.assertEqual(place.url, self.file.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
@@ -857,7 +863,9 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         )
         self.assertIn("file", response.context)
         title = self.assertHasElement(tree, "head/title")
-        self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
+        self.assertTextContentEqual(
+            title, f"debusine - System - debusine:test - {self.file.path}"
+        )
 
     def test_get_incomplete(self) -> None:
         """Test a get of an incomplete file."""
@@ -876,7 +884,9 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertIn("file", response.context)
         title = self.assertHasElement(tree, "head/title")
         self.assertTextContentEqual(
-            title, f"Debusine - {self.file.path} (incomplete)"
+            title,
+            "debusine - System - debusine:test"
+            f" - {self.file.path} (incomplete)",
         )
 
 
@@ -945,7 +955,7 @@ class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
         self.assertEqual(place.title, self.file.path)
         self.assertEqual(place.url, self.file.get_absolute_url_raw())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_get_place_incomplete_file(self) -> None:
         self.file.complete = False
@@ -956,7 +966,7 @@ class FileDetailViewRawTests(ViewTestMixin, PermissionTests):
         self.assertEqual(place.title, self.file.path + " (incomplete)")
         self.assertEqual(place.url, self.file.get_absolute_url_raw())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
 
     def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""

@@ -43,7 +43,14 @@ class ArtifactUITests(TestCase):
         self.assertEqual(place.title, f"Artifact {self.artifact.get_label()}")
         self.assertEqual(place.url, self.artifact.get_absolute_url())
         self.assertEqual(place.icon, "file")
-        self.assertEqual(place.icon_title, self.artifact.category)
+        self.assertEqual(
+            place.description, "debusine:test artifact debusine:test"
+        )
+        self.assertEqual(place.breadcrumb, "debusine:test")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.scenario.workspace.get_absolute_url()
+        )
 
 
 class FileInArtifactUITests(TestCase):
@@ -75,7 +82,12 @@ class FileInArtifactUITests(TestCase):
         self.assertEqual(place.title, self.file.path)
         self.assertEqual(place.url, self.file.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )
 
     def test_place_incomplete(self) -> None:
         self.file.complete = False
@@ -83,14 +95,24 @@ class FileInArtifactUITests(TestCase):
         self.assertEqual(place.title, self.file.path + " (incomplete)")
         self.assertEqual(place.url, self.file.get_absolute_url())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )
 
     def test_place_raw(self) -> None:
         place = self.ui().place_raw
         self.assertEqual(place.title, self.file.path)
         self.assertEqual(place.url, self.file.get_absolute_url_raw())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )
 
     def test_place_raw_incomplete(self) -> None:
         self.file.complete = False
@@ -98,14 +120,24 @@ class FileInArtifactUITests(TestCase):
         self.assertEqual(place.title, self.file.path + " (incomplete)")
         self.assertEqual(place.url, self.file.get_absolute_url_raw())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )
 
     def test_place_download(self) -> None:
         place = self.ui().place_download
         self.assertEqual(place.title, self.file.path)
         self.assertEqual(place.url, self.file.get_absolute_url_download())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )
 
     def test_place_download_incomplete(self) -> None:
         self.file.complete = False
@@ -113,4 +145,9 @@ class FileInArtifactUITests(TestCase):
         self.assertEqual(place.title, self.file.path + " (incomplete)")
         self.assertEqual(place.url, self.file.get_absolute_url_download())
         self.assertIsNone(place.icon)
-        self.assertIsNone(place.icon_title)
+        self.assertIsNone(place.description)
+        self.assertEqual(place.breadcrumb, "hello.deb")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.file.artifact.get_absolute_url()
+        )

@@ -3,7 +3,9 @@
 {% block main-layout %}
     <div class="row">
         <div class="col-8">
-            {% block pagetitle %}{{ place.as_page_title }}{% endblock %}
+            {% block pagetitle %}
+                {% if place.get_type == "detail" %}{{ place.as_page_title }}{% endif %}
+            {% endblock %}
             {% block content %}{% endblock %}
         </div>
         <div class="col-4">

@@ -15,7 +15,7 @@ from functools import cached_property
 from debusine.db.models import WorkRequest, WorkflowTemplate, work_requests
 from debusine.web.helps import DOCS_BASE_URL
 from debusine.web.icons import Icons
-from debusine.web.views.places import Place
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -23,11 +23,12 @@ class WorkflowTemplateUI(UI[WorkflowTemplate]):
     """UI helpers for WorkflowTemplate instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this workflow template."""
-        return Place(
+        return ResourcePlace(
             title=f"Workflow template {self.instance.name}",
             url=self.instance.get_absolute_url(),
+            breadcrumb=self.instance.name,
         )
 
     def get_help_url(self) -> str:
@@ -45,14 +46,26 @@ class WorkRequestUI(UI[WorkRequest]):
     """UI helpers for WorkRequest instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this work request."""
-        return Place(
-            title=f"{self.instance.id}: {self.instance.get_label()}",
+        is_workflow_root = self.instance == self.instance.workflow_root
+        place = ResourcePlace(
+            title=f"#{self.instance.id}: {self.instance.get_label()}",
+            description=f"Work request #{self.instance.id}:"
+            f" {self.instance.get_label()}",
+            breadcrumb=(
+                f"#{self.instance.id}: {self.instance.get_label()}"
+                if is_workflow_root
+                else f"#{self.instance.id}"
+            ),
             url=self.instance.get_absolute_url(),
             icon=Icons.WORK_REQUEST,
-            icon_title=self.instance.task_name,
         )
+        if self.instance.parent is not None:
+            place.parent = self.instance.parent.ui(self.request).place
+        else:
+            place.parent = self.instance.workspace.ui(self.request).place
+        return place
 
     @cached_property
     def workflow_flattened(self) -> list[WorkRequest]:

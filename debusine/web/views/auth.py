@@ -10,6 +10,7 @@
 """debusine auth views."""
 
 import abc
+import copy
 from collections import defaultdict
 from functools import cached_property
 from typing import Any, cast
@@ -49,7 +50,7 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     UpdateViewBase,
 )
-from debusine.web.views.places import Place
+from debusine.web.views.places import IndexPlace, Place, ResourcePlace
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import (
     GroupAuditLogTable,
@@ -176,6 +177,15 @@ class TokenView(BaseUIView):
         self.enforce(user.can_manage)
         return user
 
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return IndexPlace(
+            title="User tokens",
+            description=f"Token list for {self.user}",
+            url=self.request.get_full_path(),
+            parent=self.user.ui(self.request).place,
+        )
+
     def get_success_url(self) -> str:
         """Redirect to the view to see the created artifact."""
         return reverse(
@@ -254,11 +264,12 @@ class UserTokenCreateView(TokenFormView, CreateViewBase[Token, TokenForm]):
         else:
             title = f"{self.action} token"
 
-        return Place(
+        return IndexPlace(
             title=title,
             url=reverse(
                 "user:token-create", kwargs={"username": self.user.username}
             ),
+            parent=self.user.ui(self.request).place,
         )
 
     def get_template_names(self) -> list[str]:
@@ -296,12 +307,13 @@ class UserTokenUpdateView(TokenFormView, UpdateViewBase[Token, TokenForm]):
 
     def get_place(self) -> Place:
         """Return the Place for this page."""
-        return Place(
+        return IndexPlace(
             title=f"{self.action} token",
             url=reverse(
                 "user:token-edit",
                 kwargs={"username": self.user.username, "pk": self.object.pk},
             ),
+            parent=self.user.ui(self.request).place,
         )
 
     def get_queryset(self) -> QuerySet[Token]:
@@ -335,9 +347,13 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
 
     def get_place(self) -> Place:
         """Return the Place for this page."""
-        return Place(
+        parent = copy.copy(self.user.ui(self.request).place)
+        parent.parent = context.require_scope().ui(self.request).place
+        return ResourcePlace(
             title=f"{self.user} group list in scope {context.scope}",
+            breadcrumb=f"{self.user.username} groups",
             url=reverse("user:groups", kwargs={"username": self.user.username}),
+            parent=parent,
         )
 
     @cached_property
@@ -533,8 +549,9 @@ class MembershipDeleteView(
 
     def get_place(self) -> Place:
         """Return the Place for this page."""
-        return Place(
+        return ResourcePlace(
             title=f"Remove user from {self.object.group}",
+            breadcrumb=self.object.group.name,
             url=reverse(
                 "groups:remove-member",
                 kwargs={
@@ -588,9 +605,10 @@ class GroupAuditLogView(
         """All audit log entries for the current group."""
         return self.group.audit_log.select_related("actor")
 
-    def get_place(self) -> Place:
+    def get_place(self) -> IndexPlace:
         """Return the Place for this page."""
-        return Place(
+        return IndexPlace(
             title=f"Audit log for {self.group}",
             url=reverse("groups:audit-log", kwargs={"group": self.group.name}),
+            parent=self.group.ui(self.request).place,
         )

@@ -27,7 +27,7 @@ from debusine.web.views.base import (
     WorkspaceView,
 )
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
-from debusine.web.views.places import Place
+from debusine.web.views.places import Place, ResourcePlace
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import CollectionItemTable
 from debusine.web.views.view_utils import format_yaml
@@ -66,12 +66,13 @@ class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
     def get_place(self) -> Place:
         """Return the Place for this page."""
         workspace = context.require_workspace()
-        return Place(
+        return ResourcePlace(
             title=f"{workspace.name} {self.kwargs['ccat']} collections",
             url=reverse(
                 "workspaces:collections:category_list",
                 kwargs={"wname": workspace.name, "ccat": self.kwargs["ccat"]},
             ),
+            breadcrumb=self.kwargs["ccat"],
         )
 
     def get_queryset(self) -> QuerySet[Collection]:
