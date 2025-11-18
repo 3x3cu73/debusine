@@ -228,11 +228,15 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             f"--customize-hook=download /etc/os-release {os_release_file}",
             f"--customize-hook=copy-out /var/lib/dpkg {var_lib_dpkg}",
             '--customize-hook=rm -f "$1/etc/hostname"',
-            '--customize-hook='
-            'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"',
-            '--customize-hook='
-            '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
-            'echo $? > "$1/test_sbin_init"',
+            (
+                '--customize-hook='
+                'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"'
+            ),
+            (
+                '--customize-hook='
+                '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
+                'echo $? > "$1/test_sbin_init"'
+            ),
             f'--customize-hook=download test_sbin_init {test_sbin_init}',
             '--customize-hook=rm "$1/test_sbin_init"',
             "--include=hello,python3",
