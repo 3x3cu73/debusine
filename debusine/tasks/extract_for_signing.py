@@ -236,18 +236,13 @@ class ExtractForSigning(
         return True
 
     def _run_cmd_or_raise(
-        self,
-        cmd: list[str],
-        execute_directory: PurePath,
-        *,
-        override_cmd_name: str | None = None,
+        self, cmd: list[str], execute_directory: PurePath
     ) -> None:
-        cmd_name = override_cmd_name or cmd[0]
         self.logger.info("Executing: %s", shlex.join(cmd))
         returncode = self.run_cmd(cmd, Path(execute_directory))
-        self.logger.info("%s exited with code %s", cmd_name, returncode)
+        self.logger.info("%s exited with code %s", cmd[0], returncode)
         if returncode != 0:
-            raise ExtractError(f"{cmd_name} exited with code {returncode}")
+            raise ExtractError(f"{cmd[0]} exited with code {returncode}")
 
     def _pull_from_executor(self, source: PurePath, target: Path) -> None:
         """Pull a subdirectory from the executor, preserving timestamps."""
@@ -263,17 +258,7 @@ class ExtractForSigning(
         source_tar_path = PurePath(f"{source}.tar")
         target_tar_path = Path(f"{target}.tar")
         self._run_cmd_or_raise(
-            [
-                "tar",
-                # Executors don't currently support cwd:
-                # https://salsa.debian.org/freexian-team/debusine/-/issues/434
-                "-C",
-                str(source.parent),
-                "-cf",
-                str(source_tar_path),
-                source.name,
-            ],
-            source.parent,
+            ["tar", "-cf", str(source_tar_path), source.name], source.parent
         )
         self.executor_instance.file_pull(source_tar_path, target_tar_path)
         subprocess.run(
