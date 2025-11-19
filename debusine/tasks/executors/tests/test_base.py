@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Executor basic interface."""
+
+import os
 from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, Literal
@@ -62,6 +64,7 @@ class SampleInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[True] | Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:

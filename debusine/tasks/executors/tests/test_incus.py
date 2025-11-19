@@ -1120,7 +1120,7 @@ class IncusInstanceTests(TestCase):
 
     @patch("subprocess.run")
     def test_run(self, run: MagicMock) -> None:
-        """Test that run() executes commands as root."""
+        """Test that run() executes commands as non-root."""
         self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
@@ -1138,8 +1138,66 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
+    def test_run_cwd_absolute(self, run: MagicMock) -> None:
+        """run() can execute commands in an absolute working directory."""
+        self.patch_spin_until_started()
+        self.instance.start()
+        instance_name = self.instance._instance
+        self.run_incus_cmd.reset_mock()
+
+        self.instance._uid_map["_debusine"] = 1042
+
+        self.instance.run(["true"], cwd="/home/build/work")
+
+        run.assert_called_with(
+            [
+                "incus",
+                "exec",
+                instance_name,
+                "--cwd",
+                "/home/build/work",
+                "--user",
+                "1042",
+                "--",
+                "true",
+            ],
+            text=None,
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+
+    @patch("subprocess.run")
+    def test_run_cwd_relative(self, run: MagicMock) -> None:
+        """run() can execute commands in a relative working directory."""
+        self.patch_spin_until_started()
+        self.instance.start()
+        instance_name = self.instance._instance
+        self.run_incus_cmd.reset_mock()
+
+        self.instance._uid_map["_debusine"] = 1042
+
+        self.instance.run(["true"], cwd="work")
+
+        run.assert_called_with(
+            [
+                "incus",
+                "exec",
+                instance_name,
+                "--cwd",
+                "/root/work",
+                "--user",
+                "1042",
+                "--",
+                "true",
+            ],
+            text=None,
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+
+    @patch("subprocess.run")
     def test_run_as_root(self, run: MagicMock) -> None:
-        """Test that run() executes commands as non-root."""
+        """Test that run() executes commands as root."""
         self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
