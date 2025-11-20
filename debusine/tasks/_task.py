@@ -260,10 +260,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # self.workspace_name (see issue #186).
         self.workspace_name: str | None = None
 
-        # The worker's host architecture.  If set, this is used as a
+        # The worker's native architecture.  If set, this is used as a
         # fallback for tasks that do not specify their own host
         # architecture.
-        self.worker_host_architecture: str | None = None
+        self.worker_native_architecture: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
@@ -291,7 +291,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         new_task = self.__class__(task_data, dynamic_task_data)
         new_task.work_request_id = self.work_request_id
         new_task.workspace_name = self.workspace_name
-        new_task.worker_host_architecture = self.worker_host_architecture
+        new_task.worker_native_architecture = self.worker_native_architecture
         return new_task
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
@@ -445,7 +445,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         if task_architecture is not None:
             assert isinstance(task_architecture, str)
             return task_architecture
-        return self.worker_host_architecture
+        return self.worker_native_architecture
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """

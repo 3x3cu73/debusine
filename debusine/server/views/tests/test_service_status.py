@@ -32,7 +32,7 @@ class ServiceStatusViewTests(TestCase):
         self.assertServiceStatus(
             {
                 "external_workers_arch": {},
-                "external_workers_host_arch": {},
+                "external_workers_native_arch": {},
                 "tasks": {
                     "Internal": {"pending": 0, "running": 0},
                     "Server": {"pending": 0, "running": 0},
@@ -146,7 +146,7 @@ class ServiceStatusViewTests(TestCase):
                         "registered": 1,
                     },
                 },
-                "external_workers_host_arch": {
+                "external_workers_native_arch": {
                     "amd64": {
                         "busy": 1,
                         "connected": 1,

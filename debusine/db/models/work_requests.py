@@ -2248,7 +2248,7 @@ class WorkRequest(models.Model):
         Instantiate the Task for this work request.
 
         :param worker: if set, the worker that this work request is intended
-          to run on; `worker_host_architecture` will be set to its host
+          to run on; `worker_native_architecture` will be set to its native
           architecture
         :raise InternalTaskError: if the work request is for an internal
           task other than a workflow callback
@@ -2301,7 +2301,7 @@ class WorkRequest(models.Model):
                 )
 
         if worker is not None:
-            task.worker_host_architecture = worker.metadata().get(
+            task.worker_native_architecture = worker.metadata().get(
                 "system:host_architecture"
             )
 

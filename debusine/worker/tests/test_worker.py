@@ -75,7 +75,7 @@ from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 from debusine.worker.system_information import (
     cpu_time,
-    host_architecture,
+    native_architecture,
     system_metadata,
 )
 from debusine.worker.tests import server
@@ -936,11 +936,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
-        # Check the workspace and worker host architecture assigned to the
+        # Check the workspace and worker native architecture assigned to the
         # task
         task = mocked_execute.call_args[0][0]
         self.assertEqual(task.workspace_name, "TestWorkspace")
-        self.assertEqual(task.worker_host_architecture, host_architecture())
+        self.assertEqual(task.worker_native_architecture, native_architecture())
 
         # BaseTask.configure_server_access was called
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]

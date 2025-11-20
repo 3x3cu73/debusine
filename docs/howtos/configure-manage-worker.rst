@@ -64,7 +64,7 @@ Configure the list of compatible architectures
 ----------------------------------------------
 
 For tasks that have architecture requirements, by default, a worker will
-only run those which are corresponding to its host architecture. But if
+only run those which are corresponding to its native architecture. But if
 the worker is compatible with other architectures, it is possible to
 document the list of compatible architectures in its
 ``system:architectures`` metadata key.

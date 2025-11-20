@@ -392,11 +392,11 @@ class DebusineCollector(Collector):
             "busy",
             "worker_type",
             "worker_pool",
-            "host_architecture",
+            "native_architecture",
         ]
         architectures: set[str] = set()
-        host_architectures: set[str] = set()
-        for archs, host_arch in (
+        native_architectures: set[str] = set()
+        for archs, native_arch in (
             Worker.objects.values_list(
                 "static_metadata__system:architectures",
                 "static_metadata__system:host_architecture",
@@ -418,8 +418,8 @@ class DebusineCollector(Collector):
             if archs:
                 for arch in archs:
                     architectures.add(arch)
-            if host_arch:
-                host_architectures.add(host_arch)
+            if native_arch:
+                native_architectures.add(native_arch)
 
         for arch in architectures:
             labels.append(f"architecture_{arch}")
@@ -476,10 +476,10 @@ class DebusineCollector(Collector):
                 (worker_type,),
             ]
             if worker_type == WorkerType.EXTERNAL:
-                # worker_pool, host_architecture, architecture_*
+                # worker_pool, native_architecture, architecture_*
                 label_values += [
                     self._worker_pools(include_null=True),
-                    host_architectures,
+                    native_architectures,
                 ]
                 label_values += [("0", "1")] * len(architectures)
             else:

@@ -748,7 +748,9 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    def test_computes_dynamic_data_with_worker_host_architecture(self) -> None:
+    def test_computes_dynamic_data_with_worker_native_architecture(
+        self,
+    ) -> None:
         """schedule_for_worker() uses worker arch to compute dynamic data."""
         self.worker.dynamic_metadata.update(
             {
@@ -758,7 +760,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             }
         )
         # Lintian tasks don't care what architecture they run on, so they
-        # defer to the worker's host architecture.
+        # defer to the worker's native architecture.
         work_request = self.playground.create_worker_task(
             task_name="lintian",
             task_data=LintianData(

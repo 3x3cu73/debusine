@@ -2498,7 +2498,7 @@ class WorkRequestTests(TestCase):
                     assert task.work_request is not None
                     self.assertEqual(task.work_request, wr)
                     self.assertEqual(task.work_request.workspace, wr.workspace)
-                    self.assertIsNotNone(task.worker_host_architecture)
+                    self.assertIsNotNone(task.worker_native_architecture)
 
     def test_get_task_internal_workflow_callback(self) -> None:
         """A workflow callback is instantiated as its workflow."""
@@ -2530,8 +2530,8 @@ class WorkRequestTests(TestCase):
         ):
             wr.get_task()
 
-    def test_get_task_worker_host_architecture(self) -> None:
-        """get_task() sets worker_host_architecture if it has a worker."""
+    def test_get_task_worker_native_architecture(self) -> None:
+        """get_task() sets worker_native_architecture if it has a worker."""
         wr = self.playground.create_worker_task(task_name="noop")
         worker = self.playground.create_worker(
             extra_dynamic_metadata={"system:host_architecture": "i386"}
@@ -2539,15 +2539,15 @@ class WorkRequestTests(TestCase):
 
         task = wr.get_task(worker=worker)
 
-        self.assertEqual(task.worker_host_architecture, "i386")
+        self.assertEqual(task.worker_native_architecture, "i386")
 
-    def test_get_task_no_worker_host_architecture(self) -> None:
-        """get_task() skips worker_host_architecture if it has no worker."""
+    def test_get_task_no_worker_native_architecture(self) -> None:
+        """get_task() skips worker_native_architecture if it has no worker."""
         wr = self.playground.create_worker_task(task_name="noop")
 
         task = wr.get_task()
 
-        self.assertIsNone(task.worker_host_architecture)
+        self.assertIsNone(task.worker_native_architecture)
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
