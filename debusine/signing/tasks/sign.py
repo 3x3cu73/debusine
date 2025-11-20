@@ -26,7 +26,7 @@ from debusine.client.models import (
     FilesResponseType,
     RelationType,
 )
-from debusine.signing.db.models import Key
+from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
@@ -69,7 +69,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         # OpenPGP support is implemented in Python and is always available.
         # Other key purposes require external tools.
-        if self.data.purpose != KeyPurpose.OPENPGP:
+        if self.data.purpose != KeyPurpose.OPENPGP_UPLOAD:
             available_key = self.prefix_with_task_name(
                 f"available:{self.data.purpose}"
             )
@@ -91,8 +91,8 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             ],
         )
 
-    def get_source_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
             return []
         return self.dynamic_data.unsigned_ids
@@ -201,13 +201,19 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     match self.data.purpose:
                         case KeyPurpose.UEFI:
                             mode = SigningMode.DETACHED
-                        case KeyPurpose.OPENPGP:
+                        case KeyPurpose.OPENPGP_UPLOAD:
                             mode = SigningMode.CLEAR
+                        case KeyPurpose.OPENPGP_REPOSITORY:  # pragma: no cover
+                            raise AssertionError(
+                                f"Sign task does not support "
+                                f"{KeyPurpose.OPENPGP_REPOSITORY} keys"
+                            )
                         case _ as unreachable:
                             assert_never(unreachable)
                     permission_check = self._permission_checks[unsigned_id]
                     try:
-                        self._key.sign(
+                        sign(
+                            [self._key],
                             data_path,
                             signature_path,
                             mode,

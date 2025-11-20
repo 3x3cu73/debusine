@@ -9,24 +9,20 @@
 
 """Set common HTTP headers."""
 
-from collections.abc import Callable
-
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponseBase
 from django.utils.cache import patch_vary_headers
+from django.utils.deprecation import MiddlewareMixin
 
 
-class HeadersMiddleware:
+class HeadersMiddleware(MiddlewareMixin):
     """Set common HTTP headers."""
 
-    def __init__(
-        self, get_response: Callable[[HttpRequest], HttpResponse]
-    ) -> None:
-        """Middleware API entry point."""
-        self.get_response = get_response
-
-    def __call__(self, request: HttpRequest) -> HttpResponse:
-        """Middleware entry point."""
-        response = self.get_response(request)
+    def process_response(
+        self,
+        request: HttpRequest,  # noqa: U100
+        response: HttpResponseBase,
+    ) -> HttpResponseBase:
+        """Process response in middleware."""
         # Don't allow caches to use responses to satisfy requests that have
         # different authentication.
         patch_vary_headers(response, ("Cookie", "Token"))

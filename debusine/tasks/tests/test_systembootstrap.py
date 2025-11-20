@@ -13,6 +13,7 @@ import hashlib
 import io
 import textwrap
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, cast
 from unittest import mock
 from unittest.mock import call
@@ -81,12 +82,24 @@ class SystemBootstrapTests(
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.configure_task()
 
     def tearDown(self) -> None:
         """Delete objects."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+        self.task_db = FakeTaskDatabase()
 
     def test_configure_task(self) -> None:
         """Ensure self.SAMPLE_TASK_DATA is valid."""
@@ -133,12 +146,11 @@ class SystemBootstrapTests(
             self.configure_task(task_data)
 
     def test_compute_dynamic_data(self) -> None:
-        task_database = FakeTaskDatabase()
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_database),
+            self.task.compute_dynamic_data(self.task_db),
             BaseDynamicTaskData(
                 subject="bookworm",
+                parameter_summary="bookworm (amd64-buildd)",
                 runtime_context="amd64:buildd:hello,python3",
                 configuration_context="amd64",
             ),
@@ -549,9 +561,29 @@ class SystemBootstrapTests(
         with self.assertRaisesRegex(ValueError, msg):
             SystemBootstrap._list_components_for_suite(mirror_url, suite)
 
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system tarball")
+    def test_get_source_components_reads_first_source(self) -> None:
+        sources = self.create_temporary_file(
+            contents=dedent(
+                """\
+                Types: deb
+                URIs: http://deb.debian.org/debian
+                Suites: unstable
+                Components: main contrib
+
+                Types: deb
+                URIs: http://deb.debian.org/debian
+                Suites: unstable
+                Components: non-free
+                """
+            ).encode("ascii")
+        )
+        self.assertEqual(
+            SystemBootstrap._get_source_components(sources), ["main", "contrib"]
+        )
+
+    def test_get_source_components_returns_empty_list(self) -> None:
+        sources = self.create_temporary_file(contents=b"")
+        self.assertEqual(SystemBootstrap._get_source_components(sources), [])
 
     @responses.activate
     def test_configure_for_execution(self) -> None:

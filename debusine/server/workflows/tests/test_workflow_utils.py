@@ -23,8 +23,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
-from debusine.db.models import ArtifactRelation, CollectionItem
+from debusine.db.models import ArtifactRelation, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import (
     LintianWorkflow,
@@ -49,6 +48,13 @@ from debusine.test.django import TestCase
 class WorkflowUtilsTests(TestCase):
     """Tests for functions in workflows.workflow_utils."""
 
+    @staticmethod
+    def get_noop_workflow(work_request: WorkRequest) -> NoopWorkflow:
+        """Return NoopWorkflow from work_request."""
+        workflow = work_request.get_task()
+        assert isinstance(workflow, NoopWorkflow)
+        return workflow
+
     def test_source_package_input_and_source_package_data(self) -> None:
         source_package = self.playground.create_source_artifact(
             name="hello", version="1.0"
@@ -66,7 +72,8 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-        workflow = SbuildWorkflow(work_request)
+        workflow = work_request.get_task()
+        assert isinstance(workflow, SbuildWorkflow)
 
         artifact = workflow_utils.source_package(workflow)
         self.assertEqual(artifact, source_package)
@@ -97,7 +104,8 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-        workflow = LintianWorkflow(work_request)
+        workflow = work_request.get_task()
+        assert isinstance(workflow, LintianWorkflow)
 
         source_package_data = workflow_utils.source_package_data(workflow)
 
@@ -240,10 +248,9 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_architecture_binary_packages_artifact(self) -> None:
         """lookup_result_architecture with a binary-packages artifact."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0-1", "1.0-1", "i386"
-            )
+        artifact = self.playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0-1", "1.0-1", "i386"
+        )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
         )
@@ -281,16 +288,15 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_architecture_debian_binary_package(self) -> None:
         """lookup_result_architecture return arch from a binary package."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data={
-                    "srcpkg_name": "hello",
-                    "srcpkg_version": "1.0.0",
-                    "deb_fields": {"Architecture": "amd64"},
-                    "deb_control_files": [],
-                },
-            )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data={
+                "srcpkg_name": "hello",
+                "srcpkg_version": "1.0.0",
+                "deb_fields": {"Architecture": "amd64"},
+                "deb_control_files": [],
+            },
+        )
 
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -337,17 +343,37 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_architecture_debian_upload(self) -> None:
         """lookup_result_architecture return arch from an upload artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.UPLOAD,
-                data={
-                    "type": "dpkg",
-                    "changes_fields": {
-                        "Architecture": "amd64",
-                        "Files": [{"name": "test.deb"}],
-                    },
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data={
+                "type": "dpkg",
+                "changes_fields": {
+                    "Architecture": "amd64",
+                    "Files": [{"name": "test.deb"}],
                 },
-            )
+            },
+        )
+
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_architecture(result),
+            "amd64",
+        )
+
+    def test_lookup_result_architecture_debian_package_build_log(self) -> None:
+        """lookup_result_architecture return arch from a build log."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.PACKAGE_BUILD_LOG,
+            data={
+                "source": "hello",
+                "version": "1.0.0-1",
+                "architecture": "amd64",
+                "filename": "hello.build",
+            },
+        )
 
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -393,23 +419,21 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_architecture_other_artifacts(self) -> None:
         """lookup_result_architecture with source package artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data={
-                    "name": "hello",
-                    "version": "1.0-1",
-                    "type": "dpkg",
-                    "dsc_fields": {"Architecture": "any"},
-                },
-            )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": "hello",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {"Architecture": "any"},
+            },
+        )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
         )
 
         with self.assertRaisesRegex(
-            workflow_utils.ArtifactHasNoArchitecture,
-            re.escape(f"{DebianSourcePackage!r}"),
+            ValueError, f"Unexpected type: {DebianSourcePackage.__name__}"
         ):
             workflow_utils.lookup_result_architecture(result)
 
@@ -519,16 +543,15 @@ class WorkflowUtilsTests(TestCase):
         self,
     ) -> None:
         """lookup_result_binary_package_name return BPN from a binary."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data={
-                    "srcpkg_name": "hello",
-                    "srcpkg_version": "1.0.0",
-                    "deb_fields": {"Package": "hello-bin"},
-                    "deb_control_files": [],
-                },
-            )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data={
+                "srcpkg_name": "hello",
+                "srcpkg_version": "1.0.0",
+                "deb_fields": {"Package": "hello-bin"},
+                "deb_control_files": [],
+            },
+        )
 
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -575,16 +598,15 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_binary_package_name_other_artifacts(self) -> None:
         """lookup_result_binary_package_name with source package artifact."""
-        with context.disable_permission_checks():
-            artifact, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data={
-                    "name": "hello",
-                    "version": "1.0-1",
-                    "type": "dpkg",
-                    "dsc_fields": {"Package": "hello-bin"},
-                },
-            )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": "hello",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {"Package": "hello-bin"},
+            },
+        )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
         )
@@ -648,7 +670,9 @@ class WorkflowUtilsTests(TestCase):
             workflow_utils.lookup_result_binary_package_name(result)
 
     def test_filter_artifact_lookup_by_arch(self) -> None:
-        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
         assert wf.work_request.internal_collection
         for architecture in ("amd64", "i386"):
             wf.work_request.internal_collection.manager.add_bare_data(
@@ -700,7 +724,9 @@ class WorkflowUtilsTests(TestCase):
         )
 
     def test_get_architectures(self) -> None:
-        wf = NoopWorkflow(self.playground.create_workflow(task_name="noop"))
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
         assert wf.work_request.internal_collection
         wf.work_request.internal_collection.manager.add_bare_data(
             name="hello-amd64",
@@ -759,6 +785,44 @@ class WorkflowUtilsTests(TestCase):
         )
         self.assertEqual(result, upload_artifacts.source)
 
+    def test_locate_debian_source_package_with_upload_without_relations(
+        self,
+    ) -> None:
+        """Test with a lone debian:upload (no relations)."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=False)
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Unable to find an artifact of category debian:source-package "
+            r'with a relationship of type extends from ".* debian:upload .*"',
+        ):
+            workflow_utils.locate_debian_source_package(
+                "upload_artifact",
+                upload_artifacts.upload,
+            )
+
+    def test_locate_debian_source_package_with_upload_with_multiple_relations(
+        self,
+    ) -> None:
+        """Test with a debian:upload extending multiple source packages."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=True)
+        source2 = self.playground.create_source_artifact()
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=source2,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Multiple artifacts of category debian:source-package with "
+            r'a relationship of type extends from ".* debian:upload .*" found',
+        ):
+            workflow_utils.locate_debian_source_package(
+                "upload_artifact",
+                upload_artifacts.upload,
+            )
+
     def test_locate_debian_source_package_with_junk(self) -> None:
         """Test with a debian:source-package."""
         artifact, _ = self.playground.create_artifact(
@@ -774,7 +838,53 @@ class WorkflowUtilsTests(TestCase):
                 "test_artifact", artifact
             )
 
-    def test_follow_artifact_relation_multiple_found(self) -> None:
+    def test_locate_debian_binary_packages_with_binary_package(self) -> None:
+        """Test with debian:binary-package artifacts."""
+        binary_artifacts = [
+            self.playground.create_minimal_binary_package_artifact()
+            for _ in range(2)
+        ]
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", binary_artifacts
+        )
+        self.assertCountEqual(result, binary_artifacts)
+
+    def test_locate_debian_binary_packages_with_upload(self) -> None:
+        """Test with a debian:upload artifact."""
+        upload_artifacts = self.playground.create_upload_artifacts(
+            binaries=["foo", "bar"]
+        )
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", [upload_artifacts.upload]
+        )
+        self.assertCountEqual(result, upload_artifacts.binaries)
+
+    def test_locate_debian_binary_packages_with_upload_no_binaries(
+        self,
+    ) -> None:
+        """Test with a debian:upload without binaries."""
+        upload_artifacts = self.playground.create_upload_artifacts(binary=False)
+        result = workflow_utils.locate_debian_binary_packages(
+            "source_artifact", [upload_artifacts.upload]
+        )
+        self.assertEqual(result, [])
+
+    def test_locate_debian_binary_packages_with_junk(self) -> None:
+        """Test with a non-binary-package-related artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^test_artifact\[0\]: unexpected artifact category: "
+            r"'debusine:test'. Valid categories: "
+            r"\['debian:binary-package', 'debian:upload'\]$",
+        ):
+            workflow_utils.locate_debian_binary_packages(
+                "test_artifact", [artifact]
+            )
+
+    def test_follow_artifact_relations_multiple_found(self) -> None:
         """Test with a debian:upload extending multiple srcpkgs."""
         upload_artifacts = self.playground.create_upload_artifacts(source=True)
         source2 = self.playground.create_source_artifact()
@@ -784,33 +894,29 @@ class WorkflowUtilsTests(TestCase):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
 
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"Multiple artifacts of category debian:source-package with "
-            r'a relationship of type extends from ".* debian:upload .*" found',
-        ):
-            workflow_utils.follow_artifact_relation(
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
                 upload_artifacts.upload,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
-            )
+            ),
+            [upload_artifacts.source, source2],
+        )
 
-    def test_follow_artifact_relation_not_found(self) -> None:
+    def test_follow_artifact_relations_not_found(self) -> None:
         """Test with a lone debian:upload (no relations)."""
         upload_artifacts = self.playground.create_upload_artifacts(source=False)
 
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"Unable to find an artifact of category debian:source-package "
-            r'with a relationship of type extends from ".* debian:upload .*"',
-        ):
-            workflow_utils.follow_artifact_relation(
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
                 upload_artifacts.upload,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
-            )
+            ),
+            [],
+        )
 
-    def test_follow_artifact_relation_upload(self) -> None:
+    def test_follow_artifact_relations_upload(self) -> None:
         """Test finding a source package from an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
         test_artifact, _ = self.playground.create_artifact()
@@ -827,16 +933,18 @@ class WorkflowUtilsTests(TestCase):
             relation_type=ArtifactRelation.Relations.EXTENDS,
         )
 
-        artifact = workflow_utils.follow_artifact_relation(
-            upload_artifacts.upload,
-            ArtifactRelation.Relations.EXTENDS,
-            ArtifactCategory.SOURCE_PACKAGE,
+        self.assertQuerySetEqual(
+            workflow_utils.follow_artifact_relations(
+                upload_artifacts.upload,
+                ArtifactRelation.Relations.EXTENDS,
+                ArtifactCategory.SOURCE_PACKAGE,
+            ),
+            [upload_artifacts.source],
         )
-        self.assertEqual(artifact, upload_artifacts.source)
 
     def test_locate_debian_source_package_lookup_srcpkg(self) -> None:
         """Test locate_debian_source_package_lookup() with a source package."""
-        workflow = NoopWorkflow(
+        workflow = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
         source_artifact = self.playground.create_source_artifact()
@@ -849,7 +957,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_locate_debian_source_package_lookup_upload(self) -> None:
         """Test locate_debian_source_package_lookup() with a debian:upload."""
-        workflow = NoopWorkflow(
+        workflow = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
         artifacts = self.playground.create_upload_artifacts()
@@ -984,7 +1092,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_get_available_architectures(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environment(
             codename="bookworm", architecture="amd64"
         )
@@ -1000,7 +1108,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_get_available_architectures_no_environment(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -1012,9 +1120,12 @@ class WorkflowUtilsTests(TestCase):
 
     def test_configure_for_overlay_suite_experimental(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         self.playground.create_debian_environment(
-            codename="sid", mirror="http://ftp.uk.debian.org/debian"
+            codename="sid",
+            variant="sbuild",
+            mirror="http://ftp.uk.debian.org/debian",
+            components=["main", "contrib"],
         )
         extra_repositories: list[ExtraRepository] | None
         for extra_repositories in (None, []):
@@ -1027,6 +1138,7 @@ class WorkflowUtilsTests(TestCase):
                     environment="debian/match:codename=sid",
                     backend=BackendType.UNSHARE,
                     architecture="amd64",
+                    try_variant="sbuild",
                 )
                 self.assertEqual(
                     result,
@@ -1044,7 +1156,7 @@ class WorkflowUtilsTests(TestCase):
 
     def test_configure_for_overlay_suite_no_overlay(self) -> None:
         work_request = self.playground.create_workflow()
-        workflow = NoopWorkflow(work_request)
+        workflow = self.get_noop_workflow(work_request)
         extra_repositories = [
             ExtraRepository(
                 url=pydantic.parse_obj_as(
@@ -1066,6 +1178,7 @@ class WorkflowUtilsTests(TestCase):
                         environment=f"debian/match:codename={codename}",
                         backend=BackendType.UNSHARE,
                         architecture="amd64",
+                        try_variant="autopkgtest",
                     ),
                     extra_repositories,
                 )

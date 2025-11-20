@@ -1,14 +1,6 @@
 {% extends base_template %}
 {% load debusine %}
-{% block navbar_left %}
-    <li class="nav-item">
-        <a class="nav-link btn btn-light" href="{% url "homepage:homepage" %}">
-            <span class="bi bi-arrow-up-left-circle"></span> Debusine</a>
-    </li>
-    {{ block.super }}
-{% endblock %}
 {% block content %}
-    <h1>{{ title }}</h1>
     <p>
         This is the <b>{{ scope.label }}</b> scope, the main entry point for
         everything in Debusine related to {{ scope.label }}.

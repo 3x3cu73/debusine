@@ -9,14 +9,14 @@
 
 """Unit tests for task models."""
 
+import datetime as dt
 import re
 import textwrap
-from datetime import datetime, timezone
 from typing import get_args
 from unittest import TestCase
 
 import debusine.tasks.models as task_models
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, RuntimeStatistics
 
 
 class LookupTests(TestCase):
@@ -383,10 +383,52 @@ class EnumTests(TestCase):
             task_models.SystemBootstrapRepositoryCheckSignatureWith,
             task_models.SystemBootstrapRepositoryType,
         ):
-            with self.subTest(enum_cls=enum_cls):
+            with self.subTest(enum_cls=repr(enum_cls)):
                 for el in enum_cls:
-                    with self.subTest(el=el):
+                    with self.subTest(el=el.value):
                         self.assertEqual(str(el), el.value)
+
+
+class OutputDataTests(TestCase):
+    """Tests for ``OutputData``."""
+
+    def test_merge_disjoint(self) -> None:
+        """``merge`` sets all the fields explicitly set on each model."""
+        left = task_models.OutputData(
+            runtime_statistics=RuntimeStatistics(duration=1)
+        )
+        right = task_models.OutputData(
+            errors=[task_models.OutputDataError(message="message", code="code")]
+        )
+
+        merged = left.merge(right)
+
+        self.assertEqual(
+            merged.__fields_set__, {"runtime_statistics", "errors"}
+        )
+        self.assertEqual(
+            merged.runtime_statistics, RuntimeStatistics(duration=1)
+        )
+        self.assertEqual(
+            merged.errors,
+            [task_models.OutputDataError(message="message", code="code")],
+        )
+
+    def test_merge_other_wins(self) -> None:
+        """``merge`` prefers values from the ``other`` model."""
+        left = task_models.OutputData(
+            runtime_statistics=RuntimeStatistics(duration=1)
+        )
+        right = task_models.OutputData(
+            runtime_statistics=RuntimeStatistics(duration=1, cpu_time=1)
+        )
+
+        merged = left.merge(right)
+
+        self.assertEqual(merged.__fields_set__, {"runtime_statistics"})
+        self.assertEqual(
+            merged.runtime_statistics, RuntimeStatistics(duration=1, cpu_time=1)
+        )
 
 
 class LintianDataTests(TestCase):
@@ -794,14 +836,14 @@ class ImageCacheUsageLogEntryTests(TestCase):
     def test_timestamp_validation_succeeds(self) -> None:
         """Test ImageCacheUsageLogEntry accepts aware timestamp."""
         task_models.ImageCacheUsageLogEntry(
-            filename="foo", timestamp=datetime.now(timezone.utc)
+            filename="foo", timestamp=dt.datetime.now(dt.timezone.utc)
         )
 
     def test_timestamp_validation_fails(self) -> None:
         """Test ImageCacheUsageLogEntry rejects naive timestamp."""
         with self.assertRaisesRegex(ValueError, "timestamp is TZ-naive"):
             task_models.ImageCacheUsageLogEntry(
-                filename="foo", timestamp=datetime.now()
+                filename="foo", timestamp=dt.datetime.now()
             )
 
 
@@ -891,6 +933,51 @@ class AssembleSignedSourceDataTests(TestCase):
 
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
+
+    def test_serialize_exclude_unset(self) -> None:
+        update_collection_with_artifacts = (
+            task_models.ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template="test",
+                artifact_filters={"category": ArtifactCategory.TEST},
+            )
+        )
+        value = task_models.EventReactions(
+            on_success=[update_collection_with_artifacts]
+        )
+        self.assertEqual(
+            value.dict(exclude_unset=True),
+            {
+                "on_success": [
+                    update_collection_with_artifacts.dict(exclude_unset=True)
+                ],
+            },
+        )
+
+        # Try deserializing the serialized version
+        value1 = task_models.EventReactions(**value.dict(exclude_unset=True))
+        self.assertEqual(value1, value)
+
+    def test_add_reaction(self) -> None:
+        update_collection_with_artifacts = (
+            task_models.ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template="test",
+                artifact_filters={"category": ArtifactCategory.TEST},
+            )
+        )
+
+        value = task_models.EventReactions()
+        value.add_reaction("on_success", update_collection_with_artifacts)
+
+        self.assertEqual(
+            value.dict(exclude_unset=True),
+            {
+                "on_success": [
+                    update_collection_with_artifacts.dict(exclude_unset=True)
+                ],
+            },
+        )
 
     def test_deserialize(self) -> None:
         """Test basic deserialization."""

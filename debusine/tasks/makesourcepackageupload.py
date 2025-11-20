@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianSourcePackage,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
@@ -58,6 +59,7 @@ class MakeSourcePackageUpload(
         Resolve artifact lookups for this task.
 
         :subject: source package name of ``input.source_artifact``
+        :parameter_summary: source package name and version
         """
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
@@ -70,6 +72,7 @@ class MakeSourcePackageUpload(
         )
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
         package_name = get_source_package_name(input_source_artifact.data)
+        version = get_source_package_version(input_source_artifact.data)
 
         return MakeSourcePackageUploadDynamicData(
             environment_id=self.get_environment(
@@ -79,7 +82,17 @@ class MakeSourcePackageUpload(
             ).id,
             input_source_artifact_id=input_source_artifact.id,
             subject=package_name,
+            parameter_summary=f"{package_name}_{version}",
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.environment_id,
+            self.dynamic_data.input_source_artifact_id,
+        ]
 
     def fetch_input(self, destination: Path) -> bool:
         """Populate work directory with user-specified source artifact."""
@@ -152,6 +165,19 @@ ls -lh "$2"
             )
 
         self._prepare_executor_instance()
+
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        self.executor_instance.run(
+            ["apt-get", "update"], run_as_root=True, check=True
+        )
+        self.executor_instance.run(
+            ["apt-get", "--yes", "install", "dpkg-dev"],
+            run_as_root=True,
+            check=True,
+        )
+
         return True
 
     def _cmdline(self) -> list[str]:
@@ -197,7 +223,3 @@ ls -lh "$2"
             self.dynamic_data.input_source_artifact_id,
             RelationType.RELATES_TO,
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "prepare source package upload"

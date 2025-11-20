@@ -8,26 +8,30 @@
 # contained in the LICENSE file.
 
 """Unit tests for the piuparts task support on the worker."""
-import datetime
-import lzma
+import datetime as dt
 import os
 import shlex
 import tarfile
 import textwrap
+from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
+
+from debian.debian_support import Version
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
     EmptyArtifactData,
@@ -36,17 +40,26 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    RelationType,
     StrMaxLength255,
 )
 from debusine.tasks import Piuparts, TaskConfigError
-from debusine.tasks.models import LookupMultiple, PiupartsDynamicData
+from debusine.tasks.models import (
+    BackendType,
+    LookupMultiple,
+    PiupartsDynamicData,
+)
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_system_tarball_data
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_remote_artifact,
+    create_system_tarball_data,
+)
 
 
 class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
@@ -63,23 +76,63 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         type="dpkg",
         changes_fields={
             "Architecture": "amd64",
+            "Version": "1.0",
             "Files": [{"name": "hello_1.0_amd64.deb"}],
             "Source": "hello",
         },
     )
 
-    def setUp(self) -> None:  # noqa: D102
-        self.task = Piuparts(self.SAMPLE_TASK_DATA)
-        self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1, input_binary_artifacts_ids=[421], base_tgz_id=44
-        )
+    def setUp(self) -> None:
+        super().setUp()
+        self.configure_task()
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
-    def test_configure_fails_with_missing_required_data(  # noqa: D102
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+
+        self.task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=piuparts",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # base_tgz
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (LookupMultiple.parse_obj([421]), None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self._binary_upload_data,
+                    )
+                ]
+            },
+        )
+
+    def test_configure_fails_with_missing_required_data(
         self,
     ) -> None:
         with self.assertRaises(TaskConfigError):
@@ -102,45 +155,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # base_tgz
-                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
-                    id=44,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self._binary_upload_data,
-                    )
-                ]
-            },
-        )
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             PiupartsDynamicData(
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="sid:amd64",
                 configuration_context="sid",
             ),
@@ -148,59 +170,99 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     def test_compute_dynamic_data_base_tgz_constraints(self) -> None:
         """Dynamic data applies environment-like constraints to base_tgz."""
-        self.task = Piuparts(
-            {
-                **self.SAMPLE_TASK_DATA,
-                "base_tgz": "debian/match:codename=bookworm",
-            }
+        self.configure_task(
+            override={"base_tgz": "debian/match:codename=bookworm"}
         )
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # base_tgz
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=44,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(codename="bookworm"),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self._binary_upload_data,
-                    )
-                ]
-            },
-        )
+        self.task_db.single_lookups = {
+            # environment
+            (
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare:variant=piuparts",
+                CollectionCategory.ENVIRONMENTS,
+            ): ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            # base_tgz
+            (
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball",
+                CollectionCategory.ENVIRONMENTS,
+            ): ArtifactInfo(
+                id=44,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(codename="bookworm"),
+            ),
+        }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             PiupartsDynamicData(
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
                 subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
                 runtime_context="bookworm:amd64",
                 configuration_context="bookworm",
             ),
         )
+
+    def test_compute_dynamic_data_multiple_source_packages(self) -> None:
+        self.configure_task(
+            override={"input": {"binary_artifacts": [421, 422]}}
+        )
+
+        self.task_db.single_lookups = {
+            # environment
+            (
+                44,
+                CollectionCategory.ENVIRONMENTS,
+            ): ArtifactInfo(
+                id=44,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            # base_tgz
+            (
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare:variant=",
+                CollectionCategory.ENVIRONMENTS,
+            ): ArtifactInfo(
+                id=45,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(codename="bookworm"),
+            ),
+        }
+        self.task_db.multiple_lookups = {
+            # input.binary_artifacts
+            (LookupMultiple.parse_obj([421, 422]), None): [
+                ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.UPLOAD,
+                    data=self._binary_upload_data,
+                ),
+                ArtifactInfo(
+                    id=422,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Version": "2.0",
+                            "Files": [{"name": "bye_1.0-1_amd64.deb"}],
+                            "Source": "bye",
+                        },
+                    ),
+                ),
+            ]
+        }
+
+        dynamic_data = self.task.compute_dynamic_data(self.task_db)
+
+        self.assertEqual(dynamic_data.subject, "bye hello")
+        self.assertEqual(dynamic_data.parameter_summary, "bye hello (amd64)")
 
     def test_compute_dynamic_raise_config_task_error_wrong_environment(
         self,
@@ -210,36 +272,12 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         environment artifact category is unexpected.
         """
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # base_tgz
-                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
-                    id=44,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=EmptyArtifactData(),
-                    )
-                ]
-            },
+        self.task_db.single_lookups[(44, CollectionCategory.ENVIRONMENTS)] = (
+            ArtifactInfo(
+                id=44,
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=EmptyArtifactData(),
+            )
         )
 
         with self.assertRaisesRegex(
@@ -247,7 +285,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             "^base_tgz: unexpected artifact category: 'debian:source-package'. "
             r"Valid categories: \['debian:system-tarball'\]$",
         ):
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
 
     def test_compute_dynamic_raise_config_task_error_wrong_binary_artifact(
         self,
@@ -257,45 +295,18 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         binary_artifact artifact category is unexpected.
         """
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # base_tgz
-                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
-                    id=44,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (binary_artifacts_lookup, None): [
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.SYSTEM_TARBALL,
-                        data=EmptyArtifactData(),
-                    )
-                ]
-            },
-        )
+        self.task_db.multiple_lookups[(LookupMultiple.parse_obj([421]), None)][
+            0
+        ].category = ArtifactCategory.SYSTEM_TARBALL
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "^input.binary_artifact: unexpected artifact category: "
+            r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: "
-            r"\['debian:binary-packages', 'debian:upload'\]$",
+            r"\['debian:binary-package', 'debian:binary-packages', "
+            r"'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_cmdline_without_usr_sbin(self) -> None:
         """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
@@ -315,15 +326,68 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
             )
 
+    def test_get_input_artifacts_ids(self) -> None:
+        """Test get_input_artifacts_ids."""
+        self.task.dynamic_data = None
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1,
+            base_tgz_id=2,
+            input_binary_artifacts_ids=[3, 4],
+        )
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
+
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())
+
+    def create_basetgz_tarfile(
+        self,
+        destination: Path,
+        directories: Iterable[Path] = (),
+        symlinks: Iterable[tuple[Path, Path]] = (),
+        empty_files: Iterable[Path] = (),
+    ) -> None:
+        """Create a tar file that would make a useful test for base_tgz."""
+        assert destination.suffix == ".xz"
+        with tarfile.open(destination, "w:xz") as tar:
+            tarinfo = tarfile.TarInfo(name="./foo")
+            tarinfo.size = 12
+            tar.addfile(tarinfo, BytesIO(b"A tar member"))
+
+            # Add this even if with_dev=False, so that we can test
+            # whether the preparation step removes it.
+            tarinfo = tarfile.TarInfo(name="./dev/null")
+            tarinfo.type = tarfile.CHRTYPE
+            tarinfo.devmajor = 1
+            tarinfo.devminor = 3
+            tar.addfile(tarinfo)
+
+            # We're skipping parent directories, but that's fine, this will
+            # never be extracted.
+            for path in directories:
+                tarinfo = tarfile.TarInfo(name=f".{path}")
+                tarinfo.type = tarfile.DIRTYPE
+                tar.addfile(tarinfo)
+
+            for src, dst in symlinks:
+                tarinfo = tarfile.TarInfo(name=f".{dst}")
+                tarinfo.type = tarfile.SYMTYPE
+                tarinfo.linkname = str(src)
+                tar.addfile(tarinfo)
+
+            for path in empty_files:
+                tarinfo = tarfile.TarInfo(name=f".{path}")
+                tarinfo.size = 0
+                tar.addfile(tarinfo, BytesIO(b""))
 
     def patch_fetch_artifact_for_basetgz(
         self,
         *,
         with_dev: bool,
         with_resolvconf_symlink: bool = False,
+        with_dpkg_available: bool = True,
         codename: str = "bookworm",
         filename: str = "system.tar.xz",
     ) -> MagicMock:
@@ -336,18 +400,22 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             destination: Path,
             default_category: CollectionCategory | None = None,  # noqa: U100
         ) -> ArtifactResponse:
-            with tarfile.open(destination / filename, "w:xz") as tar:
-                tarinfo = tarfile.TarInfo(name="./foo")
-                tarinfo.size = 12
-                tar.addfile(tarinfo, BytesIO(b"A tar member"))
-                if with_resolvconf_symlink:
-                    tarinfo = tarfile.TarInfo(name="./etc")
-                    tarinfo.type = tarfile.DIRTYPE
-                    tar.addfile(tarinfo)
-                    tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
-                    tarinfo.type = tarfile.SYMTYPE
-                    tarinfo.linkname = "../run/systemd/resolve/stub-resolv.conf"
-                    tar.addfile(tarinfo)
+            symlinks: list[tuple[Path, Path]] = []
+            empty_files: list[Path] = []
+            if with_resolvconf_symlink:
+                symlinks.append(
+                    (
+                        Path("../run/systemd/resolve/stub-resolv.conf"),
+                        Path("/etc/resolv.conf"),
+                    )
+                )
+            if with_dpkg_available:
+                empty_files.append(Path("/var/lib/dpkg/available"))
+            self.create_basetgz_tarfile(
+                destination / filename,
+                symlinks=symlinks,
+                empty_files=empty_files,
+            )
 
             fake_url = pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://not-used"
@@ -357,6 +425,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 filename=filename,
                 vendor="debian",
                 codename=codename,
+                components=["main"],
                 mirror=fake_url,
                 variant=None,
                 pkglist={},
@@ -376,11 +445,11 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
             files = FilesResponseType({"system.tar.xz": file_model})
 
-            return ArtifactResponse(
+            return create_artifact_response(
                 id=artifact_id,
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                created_at=datetime.datetime.now(),
+                created_at=dt.datetime.now(),
                 data=data.dict(),
                 download_tar_gz_url=pydantic.parse_obj_as(
                     pydantic.AnyUrl,
@@ -421,13 +490,18 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     def test_configure_for_execution_prepare_executor_base_tgz(self) -> None:
         """configure_for_execution() prepare the executor and base tgz."""
         download_directory = self.create_temporary_directory()
-        (download_directory / "package1.deb").write_bytes(b"pkg1")
+        self.write_deb_file(download_directory / "package1_1.0_all.deb")
 
         self.patch_prepare_executor_instance()
 
-        with mock.patch.object(
-            self.task, "_prepare_base_tgz", autospec=True
-        ) as prepare_base_tgz_mocked:
+        with (
+            mock.patch.object(
+                self.task, "_prepare_base_tgz", autospec=True
+            ) as prepare_base_tgz_mocked,
+            mock.patch.object(
+                self.task, "_check_piuparts_version", autospec=True
+            ) as check_piuparts_version_mocked,
+        ):
             self.assertTrue(
                 self.task.configure_for_execution(download_directory)
             )
@@ -441,7 +515,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 stderr=mock.ANY,
             ),
             call(
-                ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+                ["apt-get", "--yes", "install", "piuparts"],
                 run_as_root=True,
                 check=True,
                 stdout=mock.ANY,
@@ -452,6 +526,46 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.task.executor_instance.run.assert_has_calls(run_called_with)
 
         prepare_base_tgz_mocked.assert_called_with(download_directory)
+
+        check_piuparts_version_mocked.assert_called_once()
+
+    def test_check_piuparts_version_stretch(self) -> None:
+        with (
+            mock.patch.object(
+                self.task, "get_package_version", return_value=Version("0.77")
+            ),
+            self.assertRaisesRegex(
+                TaskConfigError,
+                (
+                    r"The environment contains a version of piuparts \(0\.77\) "
+                    r"that is too old\. Container-based backends require "
+                    r"piuparts >= 1\.5\. We recommend a >= trixie environment "
+                    r"with an older base_tgz\."
+                ),
+            ),
+        ):
+            self.task._check_piuparts_version()
+
+    def test_check_piuparts_version_trixie(self) -> None:
+        with mock.patch.object(
+            self.task, "get_package_version", return_value=Version("1.6.0")
+        ):
+            self.task._check_piuparts_version()
+
+    def test_check_piuparts_version_incus_vm(self) -> None:
+        self.task = Piuparts(
+            {
+                **self.SAMPLE_TASK_DATA,
+                "backend": BackendType.INCUS_VM,
+            }
+        )
+
+        with mock.patch.object(
+            self.task, "get_package_version"
+        ) as mock_get_package_version:
+            self.task._check_piuparts_version()
+
+        mock_get_package_version.assert_not_called()
 
     def test_prepare_base_tgz_raise_assertion_error(self) -> None:
         """_prepare_base_tgz raise AssertionError: executor_instance is None."""
@@ -475,6 +589,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
             with_dev=False, codename=codename, filename=filename
         )
+        self.set_dynamic_data()
 
         # Use mock's side effect to set self.task.executor_instance
         self.patch_prepare_executor_instance()
@@ -491,8 +606,16 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
 
+        with tarfile.open(self.task._base_tar) as tar:
+            self.assertEqual(
+                tar.getnames(),
+                ["./foo", "./dev/null", "./var/lib/dpkg/available"],
+            )
+
     def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self) -> None:
         r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
+        self.set_dynamic_data()
+
         # Use mock's side effect to set self.task.executor_instance
         self.patch_prepare_executor_instance()
         self.task._prepare_executor_instance()
@@ -516,36 +639,15 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         # to system.tar.gz
         self.assertEqual(self.task._base_tar, system_tar)
 
-        assert isinstance(self.task.executor_instance, MagicMock)
-        self.assertEqual(
-            self.task.executor_instance.run.call_args[0][0],
-            [
-                "mmtarfilter",
-                "--path-exclude=/dev/*",
-            ],
-        )
-
-        reading_from_file = self.task.executor_instance.run.call_args[1][
-            "stdin"
-        ]
-        writing_to_file = self.task.executor_instance.run.call_args[1]["stdout"]
-
-        self.assertEqual(reading_from_file.mode, "rb")
-        self.assertEqual(
-            reading_from_file.name, str(destination_dir / "system.tar.xz")
-        )
-
-        self.assertEqual(writing_to_file.mode, "wb")
-        self.assertEqual(
-            writing_to_file.name, str(destination_dir / "system.tar")
-        )
-
-        self.assertEqual(
-            list(destination_dir.iterdir()), [destination_dir / "system.tar.gz"]
-        )
+        with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(), ["./foo", "./var/lib/dpkg/available"]
+            )
 
     def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
         r"""_prepare_base_tgz download the artifact and install resolv.conf."""
+        self.set_dynamic_data()
+
         # Use mock's side effect to set self.task.executor_instance
         self.patch_prepare_executor_instance()
         self.task._prepare_executor_instance()
@@ -557,27 +659,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             with_dev=False, with_resolvconf_symlink=True
         )
 
-        def fake_mmtarfilter(
-            args: list[str], stdin: BinaryIO, stdout: BinaryIO  # noqa: U100
-        ) -> None:
-            """Fake for run() that decompresses the tar."""
-            stdout.write(lzma.decompress(stdin.read()))
-
-        assert isinstance(self.task.executor_instance, MagicMock)
-        self.task.executor_instance.run.side_effect = fake_mmtarfilter
-
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
             self.task.data.base_tgz, destination_dir
-        )
-
-        self.assertEqual(
-            self.task.executor_instance.run.call_args[0][0],
-            [
-                "mmtarfilter",
-                "--path-exclude=/etc/resolv.conf",
-            ],
         )
 
         # Downloaded system.tar.xz, then processed it and wrote the result
@@ -586,7 +671,75 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.assertEqual(self.task._base_tar, system_tar)
 
         with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var/lib/dpkg/available",
+                    "./etc",
+                    "./etc/resolv.conf",
+                ],
+            )
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
+
+    def test_prepare_base_tgz_download_base_tgz_dpkg_available(self) -> None:
+        r"""_prepare_base_tgz download the artifact and touch dpkg available."""
+        self.set_dynamic_data()
+
+        # Use mock's side effect to set self.task.executor_instance
+        self.patch_prepare_executor_instance()
+        self.task._prepare_executor_instance()
+
+        download_directory = self.create_temporary_directory()
+        destination_dir = download_directory / "base_tar"
+
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=False, with_dpkg_available=False
+        )
+
+        self.task._prepare_base_tgz(download_directory)
+
+        fetch_artifact_mocked.assert_called_with(
+            self.task.data.base_tgz, destination_dir
+        )
+
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
+        system_tar = destination_dir / "system.tar.gz"
+        self.assertEqual(self.task._base_tar, system_tar)
+
+        with tarfile.open(system_tar, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var",
+                    "./var/lib",
+                    "./var/lib/dpkg",
+                    "./var/lib/dpkg/available",
+                ],
+            )
+            self.assertTrue(tar.getmember("./var/lib/dpkg/available").isreg())
+
+    def test_filter_tar_existing_directory(self) -> None:
+        directory = self.create_temporary_directory()
+        filename = directory / "input.tar.xz"
+        self.create_basetgz_tarfile(filename, directories=[Path("/var")])
+        output = self.task._filter_tar(
+            filename, create_empty_files=[Path("/var/test")]
+        )
+        with tarfile.open(output, "r:gz") as tar:
+            self.assertEqual(
+                tar.getnames(),
+                [
+                    "./foo",
+                    "./dev/null",
+                    "./var",
+                    "./var/test",
+                ],
+            )
 
     def prepare_scripts(self, codename: str) -> str:
         """Build and read the post_chroot_unpack_debusine script."""
@@ -613,6 +766,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             }
         )
+        self.set_dynamic_data()
         script = self.prepare_scripts("jessie")
         self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
         key = shlex.quote("KEY A\n")
@@ -646,6 +800,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             }
         )
+        self.set_dynamic_data()
         script = self.prepare_scripts("buster")
         self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
         key = shlex.quote("KEY A\n")
@@ -686,6 +841,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             }
         )
+        self.set_dynamic_data()
         script = self.prepare_scripts("bookworm")
         self.assertNotIn("/etc/apt/keyrings", script)
         source = shlex.quote(
@@ -708,12 +864,90 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             script,
         )
 
+    def test_execution_consistency_no_errors(self) -> None:
+        """There are no consistency errors."""
+        build_directory = self.create_temporary_directory()
+        (build_directory / self.task.CAPTURE_OUTPUT_FILENAME).touch()
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), []
+        )
+
+    def test_execution_consistency_errors(self) -> None:
+        """There is one consistency error: no piuparts.txt."""
+        build_directory = self.create_temporary_directory()
+
+        expected = (
+            f"{self.task.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"
+        )
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), [expected]
+        )
+
+    def test_upload_artifacts(self) -> None:
+        """``upload_artifacts`` uploads an artifact and creates relations."""
+        execute_directory = self.create_temporary_directory()
+        piuparts_output = execute_directory / self.task.CAPTURE_OUTPUT_FILENAME
+        piuparts_output.write_text("piuparts output\n")
+
+        self.task._source_artifacts_ids = [1, 2]
+        self.task._deb_versions = {"hello": "1.0", "hello-doc": "1.0"}
+        piuparts_version = "1.6.0"
+        with mock.patch.object(
+            self.task,
+            "get_package_version",
+            return_value=Version(piuparts_version),
+        ):
+            self.task._check_piuparts_version()
+        codename = "trixie"
+        self.task._base_tar_data = create_system_tarball_data(codename=codename)
+
+        debusine_mock = self.mock_debusine()
+        workspace_name = "testing"
+        uploaded_artifact = create_remote_artifact(
+            id=10, workspace=workspace_name
+        )
+        debusine_mock.upload_artifact.side_effect = [uploaded_artifact]
+
+        self.task.workspace_name = workspace_name
+        self.task.work_request_id = work_request_id = 147
+
+        self.task.upload_artifacts(execute_directory, execution_success=True)
+
+        debusine_mock.upload_artifact.assert_called_once_with(
+            PiupartsArtifact.create(
+                piuparts_output=piuparts_output,
+                data=DebianPiuparts(
+                    piuparts_version=piuparts_version,
+                    binary_packages=self.task._deb_versions,
+                    architecture="amd64",
+                    distribution=f"debian:{codename}",
+                ),
+            ),
+            workspace=workspace_name,
+            work_request=work_request_id,
+        )
+        expected_relation_create = [
+            call(
+                uploaded_artifact.id,
+                source_artifact_id,
+                RelationType.RELATES_TO,
+            )
+            for source_artifact_id in self.task._source_artifacts_ids
+        ]
+        self.assertEqual(
+            debusine_mock.relation_create.call_count,
+            len(expected_relation_create),
+        )
+        debusine_mock.relation_create.assert_has_calls(expected_relation_create)
+
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=7, input_binary_artifacts_ids=[1, 2], base_tgz_id=42
         )
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
@@ -724,15 +958,29 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         fetch_artifact_mocked.assert_any_call(1, download_directory)
         fetch_artifact_mocked.assert_any_call(2, download_directory)
 
-        (file2 := download_directory / "file2.deb").write_text("")
-        (file1 := download_directory / "file1.deb").write_text("")
-        (file3 := download_directory / "makedev_2.3.1-97_all.deb").write_text(
-            ""
+        self.write_deb_file(file2 := download_directory / "file2_1.0_amd64.deb")
+        self.write_deb_file(file1 := download_directory / "file1_1.0_amd64.deb")
+        self.write_deb_file(
+            file3 := download_directory / "makedev_2.3.1-97_all.deb"
         )
 
-        self.assertTrue(self.task.configure_for_execution(download_directory))
+        with mock.patch.object(
+            self.task,
+            "get_package_version",
+            autospec=True,
+            return_value="1.6.0",
+        ) as check_piuparts_version_mocked:
+            self.assertTrue(
+                self.task.configure_for_execution(download_directory)
+            )
+
+        check_piuparts_version_mocked.assert_called_once()
 
         self.assertEqual(self.task._deb_files, [file1, file2, file3])
+        self.assertEqual(
+            self.task._deb_versions,
+            {"file1": "1.0", "file2": "1.0", "makedev": "2.3.1-97"},
+        )
         with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
             self.assertEqual(
                 self.task._cmdline(),
@@ -751,25 +999,11 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ],
             )
 
+        (download_directory / self.task.CAPTURE_OUTPUT_FILENAME).write_text(
+            "piuparts output\n"
+        )
+
+        assert self.task.executor is not None
+        self.task.executor.system_image = self.fake_system_tarball_artifact()
+
         self.task.upload_artifacts(download_directory, execution_success=True)
-
-    def test_get_label_dynamic_data_is_none(self) -> None:
-        """Test get_label if dynamic_data.subject is None."""
-        self.assertEqual(self.task.get_label(), "piuparts")
-
-    def test_get_label_dynamic_data_subject_is_none(self) -> None:
-        """Test get_label if dynamic_data is None."""
-        self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1, input_binary_artifacts_ids=[], base_tgz_id=2
-        )
-        self.assertEqual(self.task.get_label(), "piuparts")
-
-    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
-        """Test get_label if dynamic_data.subject is set."""
-        self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1,
-            input_binary_artifacts_ids=[],
-            base_tgz_id=2,
-            subject="hello",
-        )
-        self.assertEqual(self.task.get_label(), "piuparts hello")

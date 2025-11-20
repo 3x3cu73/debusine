@@ -12,13 +12,17 @@
 from pathlib import Path
 from typing import Any
 
+from debian.debian_support import Version
+
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianPackageBuildLog,
+    get_architecture,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
@@ -54,6 +58,7 @@ class Blhc(
         Resolve artifact lookups for this task.
 
         :subject: source package name out of the analyzed build log
+        :parameter_summary: source package name and version (arch)
         """
         input_artifact = task_database.lookup_single_artifact(
             self.data.input.artifact
@@ -66,19 +71,45 @@ class Blhc(
         )
         assert isinstance(input_artifact.data, DebianPackageBuildLog)
         package_name = get_source_package_name(input_artifact.data)
+        package_version = get_source_package_version(input_artifact.data)
+        architecture = get_architecture(input_artifact.data)
 
         return BlhcDynamicData(
-            environment_id=(
-                None
-                if self.data.environment is None
-                else self.get_environment(
-                    task_database,
-                    self.data.environment,
-                    default_category=CollectionCategory.ENVIRONMENTS,
-                ).id
-            ),
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
+            ).id,
             input_artifact_id=input_artifact.id,
+            # We don't need the dose-distcheck analysis, and it's
+            # potentially complex.
+            input_artifact_data=input_artifact.data.copy(
+                update={"bd_uninstallable": None}
+            ),
             subject=package_name,
+            parameter_summary=f"{package_name}_{package_version} "
+            f"({architecture})",
+        )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.input_artifact_id,
+            self.dynamic_data.environment_id,
+        ]
+
+    def _blhc_supports_debian_option(self) -> bool:
+        """
+        Check whether the environment's blhc supports ``--debian``.
+
+        This was added in https://bugs.debian.org/845339, and we want to use
+        it if it's available, but if it isn't then it's better to omit that
+        option than to fail.
+        """
+        return self.get_package_version("blhc") >= Version(
+            "0.07+20170817+gita232d32"
         )
 
     def _cmdline(self) -> list[str]:
@@ -87,10 +118,9 @@ class Blhc(
 
         Use configuration of self.data and self.blhc_target.
         """
-        cmd = [
-            "blhc",
-            "--debian",
-        ]
+        cmd = ["blhc"]
+        if self._blhc_supports_debian_option():
+            cmd.append("--debian")
 
         if extra_flags := self.data.extra_flags:
             for flag in extra_flags:
@@ -153,12 +183,16 @@ class Blhc(
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
+        assert self.dynamic_data
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
         blhc_file = exec_directory / self.CAPTURE_OUTPUT_FILENAME
 
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_file)
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_file,
+            build_log=self.dynamic_data.input_artifact_data,
+        )
 
         uploaded = self.debusine.upload_artifact(
             blhc_artifact,
@@ -183,9 +217,3 @@ class Blhc(
         :return: True for success, False failure.
         """
         return returncode in [0, 1]
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "blhc"

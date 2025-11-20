@@ -9,21 +9,18 @@
 
 """Unit tests for the make_signed_source workflow."""
 from collections.abc import Sequence
-from typing import Any
-
-from django.test import override_settings
+from typing import ClassVar
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebusineSigningInput,
     DebusineSigningOutput,
+    TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -32,43 +29,42 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    BackendType,
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildInput,
-    TaskTypes,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class MakeSignedSourceWorkflowTests(TestCase):
+class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
 
-    def create_make_signed_source_workflow(
-        self,
-        *,
-        extra_task_data: dict[str, Any],
-    ) -> MakeSignedSourceWorkflow:
-        """Create a make_signed_source workflow."""
-        task_data = {
-            "binary_artifacts": [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ],
-            "signing_template_artifacts": [200, 201],
-            "architectures": ["amd64", "i386"],
-            "vendor": "debian",
-            "codename": "bookworm",
-            "purpose": "uefi",
-            "key": "ABC123",
-        }
-        task_data.update(extra_task_data)
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source", task_data=task_data
+    source_artifact: ClassVar[Artifact]
+    binary_amd64: ClassVar[Artifact]
+    binary_i386: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
         )
-        return MakeSignedSourceWorkflow(wr)
+        cls.binary_amd64 = (
+            cls.playground.create_minimal_binary_package_artifact(
+                architecture="amd64"
+            )
+        )
+        cls.binary_i386 = cls.playground.create_minimal_binary_package_artifact(
+            architecture="i386"
+        )
 
     def create_signing_template_artifact(self, architecture: str) -> Artifact:
         """
@@ -112,7 +108,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
         source_artifact = self.playground.create_source_artifact()
 
         class ExamplePipeline(
-            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Pipeline workflow."""
 
@@ -123,8 +119,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         *architectures,
                         *(extra_sbuild_architectures or []),
                     ]
-                    sbuild = self.work_request_ensure_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    sbuild = self.work_request_ensure_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -141,11 +136,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             display_name="sbuild", step="sbuild"
                         ),
                     )
-                    sbuild.mark_running()
-                    orchestrate_workflow(sbuild)
+                    self.orchestrate_child(sbuild)
 
-                make_signed_source = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                make_signed_source = self.work_request_ensure_child_workflow(
                     task_name="make_signed_source",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(
@@ -153,13 +146,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         step="make_signed_source",
                     ),
                 )
-                make_signed_source.mark_running()
-                orchestrate_workflow(make_signed_source)
+                self.orchestrate_child(make_signed_source)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-
-        root.mark_running()
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 
@@ -190,11 +180,14 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 key="ABC123",
             ),
         )
-        workflow = MakeSignedSourceWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello linux-base"),
+            BaseDynamicTaskData(
+                subject="hello linux-base",
+                parameter_summary="hello linux-base for debian:trixie",
+            ),
         )
 
     @preserve_task_registry()
@@ -291,30 +284,22 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "step": f"extract-for-signing-{arch}-{template_name}",
                 },
             )
-            self.assertEqual(
-                extract_for_signing.event_reactions_json,
-                {
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": "debusine:signing-input"
-                            },
-                            "collection": "internal@collections",
-                            "name_template": (
-                                "extracted-for-signing-{architecture}-"
-                                "{binary_package_name}"
-                            ),
-                            "variables": {
-                                "$binary_package_name": "binary_package_name",
-                                "architecture": arch,
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                extract_for_signing,
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": "debusine:signing-input"},
+                        collection="internal@collections",
+                        name_template=(
+                            "extracted-for-signing-{architecture}-"
+                            "{binary_package_name}"
+                        ),
+                        variables={
+                            "$binary_package_name": "binary_package_name",
+                            "architecture": arch,
+                        },
+                    )
+                ],
             )
 
             unsigned = LookupMultiple.parse_obj(
@@ -347,31 +332,25 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 },
             )
 
-            self.assertEqual(
-                sign.event_reactions_json,
-                {
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": "debusine:signing-output"
-                            },
-                            "collection": "internal@collections",
-                            "name_template": (
-                                "signed-{architecture}-{template_name}-"
-                                "{binary_package_name}"
-                            ),
-                            "variables": {
-                                "$binary_package_name": "binary_package_name",
-                                "architecture": arch,
-                                "template_name": template_name,
-                            },
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                sign,
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={
+                            "category": "debusine:signing-output"
+                        },
+                        collection="internal@collections",
+                        name_template=(
+                            "signed-{architecture}-{template_name}-"
+                            "{binary_package_name}"
+                        ),
+                        variables={
+                            "$binary_package_name": "binary_package_name",
+                            "architecture": arch,
+                            "template_name": template_name,
+                        },
+                    )
+                ],
             )
 
             signed = LookupMultiple.parse_obj(
@@ -410,24 +389,15 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "step": f"assemble-signed-source-{arch}-{template_name}",
                 },
             )
-            self.assertEqual(
-                assemble_signed_source.event_reactions_json,
-                {
-                    "on_creation": [],
-                    "on_failure": [],
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {"category": "debian:upload"},
-                            "collection": "internal@collections",
-                            "name_template": (
-                                f"signed-source-{arch}-{template_name}"
-                            ),
-                            "variables": None,
-                        }
-                    ],
-                    "on_unblock": [],
-                },
+            self.assert_work_request_event_reactions(
+                assemble_signed_source,
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": "debian:upload"},
+                        collection="internal@collections",
+                        name_template=(f"signed-source-{arch}-{template_name}"),
+                    )
+                ],
             )
 
             sbuild_workflow = sbuild_workflows.get(
@@ -445,7 +415,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 {
                     "prefix": f"signed-source-{arch}-{template_name}|",
                     "architectures": ["all", "amd64", "i386"],
-                    "backend": "auto",
+                    "backend": BackendType.AUTO,
                     "input": {
                         "source_artifact": (
                             f"internal@collections/"
@@ -469,10 +439,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
             # Completing each work request adds items to the internal
             # collection that can be used by the next work request.
-            initial_sbuild = initial_sbuild_workflow.children.get(
-                task_data__host_architecture=arch
+            self.simulate_sbuild_workflow_completion(
+                initial_sbuild_workflow, only_architecture=arch
             )
-            initial_sbuild.mark_completed(WorkRequest.Results.SUCCESS)
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,
                 data=DebusineSigningInput(binary_package_name="hello"),
@@ -480,7 +449,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 work_request=extract_for_signing,
             )
             extract_for_signing.refresh_from_db()
-            extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                extract_for_signing, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 [
                     result.artifact
@@ -504,7 +475,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 work_request=sign,
             )
             sign.refresh_from_db()
-            sign.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                sign, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 [
                     result.artifact
@@ -530,7 +503,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 work_request=assemble_signed_source,
             )
             assemble_signed_source.refresh_from_db()
-            assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.advance_work_request(
+                assemble_signed_source, result=WorkRequest.Results.SUCCESS
+            )
             self.assertEqual(
                 lookup_single(
                     sbuild_workflow.task_data["input"]["source_artifact"],
@@ -551,11 +526,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
             # The scheduler would run on commit, but run it explicitly now
             # so that we can test what it does.
-            with self.captureOnCommitCallbacks() as on_commit:
-                self.assertEqual(schedule(), [root])
-            with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-                for callback in on_commit:
-                    callback()
+            self.schedule_and_run_workflow(root)
             sbuild_workflow.refresh_from_db()
             self.assertEqual(
                 sbuild_workflow.status, WorkRequest.Statuses.RUNNING
@@ -568,23 +539,22 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
         task_data["architectures"] specifies only one architecture.
         """
-        with context.disable_permission_checks():
-            architectures = ["amd64"]
+        architectures = ["amd64"]
 
-            binary_artifact = (
-                self.playground.create_minimal_binary_package_artifact(
-                    "hello", "1.0.0", "hello", "1.0.0", "amd64"
-                )
-            )
-            upload_artifact = self.playground.create_upload_artifacts(
-                src_name="coreutils", version="9.1"
-            ).upload
-            signing_artifact = self.create_signing_template_artifact("amd64")
-
+        binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
-                "hello2", "1.0.0", "hello2", "1.0.0", "i386"
+                "hello", "1.0.0", "hello", "1.0.0", "amd64"
             )
-            self.create_signing_template_artifact("i386")
+        )
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="coreutils", version="9.1"
+        ).upload
+        signing_artifact = self.create_signing_template_artifact("amd64")
+
+        self.playground.create_minimal_binary_package_artifact(
+            "hello2", "1.0.0", "hello2", "1.0.0", "i386"
+        )
+        self.create_signing_template_artifact("i386")
 
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(
@@ -614,8 +584,3 @@ class MakeSignedSourceWorkflowTests(TestCase):
             task_name="extractforsigning"
         )
         self.assertEqual(extract_for_signings.count(), len(architectures))
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_make_signed_source_workflow(extra_task_data={})
-        self.assertEqual(w.get_label(), "run sign source")

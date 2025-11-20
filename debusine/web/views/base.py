@@ -28,7 +28,7 @@ from django.views.generic import (
 )
 from django.views.generic.base import ContextMixin, View
 from django.views.generic.detail import SingleObjectMixin
-from django.views.generic.edit import FormMixin
+from django.views.generic.edit import FormMixin, FormView
 from django.views.generic.list import MultipleObjectMixin
 
 from debusine.artifacts.models import CollectionCategory
@@ -38,6 +38,7 @@ from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
+from debusine.web.views.places import Place
 
 if TYPE_CHECKING:
     CreateViewBase = CreateView
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     ListViewBase = ListView
     UpdateViewBase = UpdateView
     FormMixinBase = FormMixin
+    FormViewBase = FormView
     SingleObjectMixinBase = SingleObjectMixin
     MultipleObjectMixinBase = MultipleObjectMixin
 else:
@@ -74,6 +76,10 @@ else:
         def __class_getitem__(*args):
             return FormMixin
 
+    class _FormViewBase:
+        def __class_getitem__(*args):
+            return FormView
+
     class _SingleObjectMixinBase:
         def __class_getitem__(*args):
             return SingleObjectMixin
@@ -90,6 +96,7 @@ else:
     MultipleObjectMixinBase = _MultipleObjectMixinBase
     UpdateViewBase = _UpdateViewBase
     FormMixinBase = _FormMixinBase
+    FormViewBase = _FormViewBase
 
 
 class Widget(abc.ABC):
@@ -136,9 +143,9 @@ class BaseUIView(ContextMixin, View):
         checks.
         """
 
-    def get_title(self) -> str:
-        """Get the title for the page."""
-        return self.title
+    def get_place(self) -> Place:
+        """Get a Place object for this page."""
+        return Place(title=self.title)
 
     def get_base_template(self) -> str:
         """Return the name of the base template to use with this view."""
@@ -154,8 +161,9 @@ class BaseUIView(ContextMixin, View):
         * title: string to use as default page title and header
         """
         ctx = super().get_context_data(**kwargs)
+        ctx["theme"] = self.request.COOKIES.get("theme", None)
         ctx["base_template"] = self.get_base_template()
-        ctx["title"] = self.get_title()
+        ctx["place"] = self.get_place()
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
         if context.workspace:
             ctx["other_workspaces"] = list(
@@ -192,7 +200,8 @@ class BaseUIView(ContextMixin, View):
         if isinstance(workspace, Workspace):
             workspace = workspace.name
         raise Http404(
-            f"Workspace {workspace} not found in scope {context.scope}"
+            f"Workspace {workspace} not found in scope {context.scope}, or "
+            f"you are not authorized to see it"
         )
 
     def set_current_workspace(

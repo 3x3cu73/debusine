@@ -48,7 +48,6 @@ from debusine.tasks.models import (
     MakeSourcePackageUploadInput,
     MergeUploadsData,
     MergeUploadsInput,
-    TaskTypes,
     empty_lookup_multiple,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -60,12 +59,11 @@ class PackageUploadWorkflow(
     """Run package uploads for a set of architectures."""
 
     TASK_NAME = "package_upload"
+    _artifacts_pending_upload: list[tuple[LookupSingle, bool]]
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
-
-        self._artifacts_pending_upload: list[LookupSingle] = []
+    def post_init(self) -> None:
+        """Initialize."""
+        self._artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
 
     @cached_property
     def source_category(self) -> str | None:
@@ -78,7 +76,7 @@ class PackageUploadWorkflow(
                 self.data.source_artifact,
                 self.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
         )
@@ -105,7 +103,7 @@ class PackageUploadWorkflow(
 
     def populate(self) -> None:
         """Create package upload work requests."""
-        workflow_root = self.work_request.get_workflow_root()
+        artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
 
         if (source_artifact := self.data.source_artifact) is not None:
             since_version = self.data.since_version
@@ -119,24 +117,31 @@ class PackageUploadWorkflow(
                         target_distribution=target_distribution,
                     )
                 )
-                self._artifacts_pending_upload.append(package_upload_source)
+                artifacts_pending_upload.append((package_upload_source, False))
 
             else:
-                self._artifacts_pending_upload.append(source_artifact)
+                artifacts_pending_upload.append((source_artifact, False))
 
         # Upload binary_artifacts
         results = lookup_multiple(
             self.data.binary_artifacts,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=workflow_root,
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        for result in results:
-            self._artifacts_pending_upload.append(
-                reconstruct_lookup(result, workflow_root=workflow_root)
+        artifacts_pending_upload += sorted(
+            (
+                reconstruct_lookup(
+                    result, workflow_root=self.work_request.workflow_root
+                ),
+                True,
             )
+            for result in results
+        )
+
+        self._artifacts_pending_upload = artifacts_pending_upload
 
         self._populate_package_uploads()
 
@@ -148,10 +153,11 @@ class PackageUploadWorkflow(
 
         :subject: source package names (separated by spaces) of
           ``binary_artifacts`` and ``source_artifact``
+        :parameter_summary: package names (same as subject) -> target
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             workspace=self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
@@ -169,7 +175,7 @@ class PackageUploadWorkflow(
         if self.data.source_artifact is not None:
             source_artifact = lookup_single(
                 self.data.source_artifact,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 workspace=self.workspace,
                 user=self.work_request.created_by,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
@@ -187,7 +193,12 @@ class PackageUploadWorkflow(
                 set(source_package_names) | set(source_artifact_names)
             )
 
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
+        package_names = " ".join(source_package_names)
+
+        return BaseDynamicTaskData(
+            subject=package_names,
+            parameter_summary=f"{package_names} → {self.data.target}",
+        )
 
     def _populate_make_source_package_upload(
         self,
@@ -201,7 +212,7 @@ class PackageUploadWorkflow(
 
         :returns: Lookup of the signed artifact in the collection
         """
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="makesourcepackageupload",
             task_data=MakeSourcePackageUploadData(
                 input=MakeSourcePackageUploadInput(source_artifact=lookup),
@@ -211,6 +222,7 @@ class PackageUploadWorkflow(
                     f"{self.data.vendor}/match:"
                     f"codename={self.data.codename}"
                 ),
+                host_architecture=self.data.arch_all_host_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Make .changes file",
@@ -228,6 +240,7 @@ class PackageUploadWorkflow(
         signer_identifier: str,
         unsigned_artifact: LookupSingle,
         key: str | None,
+        signed_source_artifact: LookupSingle | None,
     ) -> LookupSingle:
         """
         Create a signer: Debsign or ExternalDebsign depending on self.data.
@@ -237,11 +250,12 @@ class PackageUploadWorkflow(
         :param unsigned_artifact: unsigned artifact for the signer
         :param key: key to be used by the signer. If None, will use
           ExternalDebsign
+        :param signed_source_artifact: if not None, signing this artifact
+          requires this other signature to have been completed first
         :returns: lookup of the signed artifact
         """
         if key is not None:
-            signer = self.work_request_ensure_child(
-                task_type=TaskTypes.SIGNING,
+            signer = self.work_request_ensure_child_signing(
                 task_name="debsign",
                 task_data=DebsignData(unsigned=unsigned_artifact, key=key),
                 workflow_data=WorkRequestWorkflowData(
@@ -251,8 +265,7 @@ class PackageUploadWorkflow(
             )
 
         else:
-            signer = self.work_request_ensure_child(
-                task_type=TaskTypes.WAIT,
+            signer = self.work_request_ensure_child_wait(
                 task_name="externaldebsign",
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact),
                 workflow_data=WorkRequestWorkflowData(
@@ -266,6 +279,8 @@ class PackageUploadWorkflow(
             )
 
         self.requires_artifact(signer, unsigned_artifact)
+        if signed_source_artifact is not None:
+            self.requires_artifact(signer, signed_source_artifact)
 
         name_signed_artifact = (
             f"package-upload-signed-{unsigned_artifact}".replace(":", "_")
@@ -290,12 +305,15 @@ class PackageUploadWorkflow(
         -Create a single work request of type MergeUpload
         """
         if self.data.merge_uploads:
-            wr = self.work_request_ensure_child(
+            wr = self.work_request_ensure_child_worker(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
                     input=MergeUploadsInput(
                         uploads=LookupMultiple.parse_obj(
-                            self._artifacts_pending_upload
+                            [
+                                upload
+                                for upload, _ in self._artifacts_pending_upload
+                            ]
                         )
                     ),
                 ),
@@ -305,28 +323,52 @@ class PackageUploadWorkflow(
                 ),
             )
 
-            for upload in self._artifacts_pending_upload:
+            any_binaries = False
+            for upload, contains_binaries in self._artifacts_pending_upload:
                 self.requires_artifact(wr, upload)
+                any_binaries = any_binaries or contains_binaries
 
-            merged_artifact_name = "package-upload-merged"
+            merged_artifact_name = (
+                f"package-upload-merged-{self.work_request.id}"
+            )
             self.provides_artifact(
                 wr, ArtifactCategory.UPLOAD, merged_artifact_name
             )
 
             self._artifacts_pending_upload = [
-                f"internal@collections/name:{merged_artifact_name}"
+                (
+                    f"internal@collections/name:{merged_artifact_name}",
+                    any_binaries,
+                )
             ]
 
-        for upload in self._artifacts_pending_upload:
+        source_upload: LookupSingle | None = None
+        source_uploader: WorkRequest | None = None
+        for upload, contains_binaries in self._artifacts_pending_upload:
             identifier = str(upload)
 
-            if self.data.key is not None or self.data.require_signature:
-
+            key = self.data.key
+            split_binary_signing = False
+            if key is None and (
+                self.data.binary_key is not None and contains_binaries
+            ):
+                key = self.data.binary_key
+                split_binary_signing = True
+            if key is not None or self.data.require_signature:
                 upload = self._populate_signer(
-                    identifier, upload, key=self.data.key
+                    identifier,
+                    upload,
+                    key=key,
+                    signed_source_artifact=(
+                        source_upload if split_binary_signing else None
+                    ),
                 )
+                if not contains_binaries:
+                    # There is at most one source artifact to upload.
+                    assert source_upload is None
+                    source_upload = upload
 
-            uploader = self.work_request_ensure_child(
+            uploader = self.work_request_ensure_child_server(
                 task_name="packageupload",
                 task_data=PackageUploadData(
                     input=PackageUploadInput(upload=upload),
@@ -339,11 +381,12 @@ class PackageUploadWorkflow(
                     display_name=f"Package upload {identifier}",
                     step=f"package-upload-{identifier}",
                 ),
-                task_type=TaskTypes.SERVER,
             )
+            if not contains_binaries:
+                # There is at most one source artifact to upload.
+                assert source_uploader is None
+                source_uploader = uploader
 
             self.requires_artifact(uploader, upload)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run package uploads"
+            if split_binary_signing and source_uploader is not None:
+                uploader.add_dependency(source_uploader)

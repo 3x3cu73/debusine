@@ -16,7 +16,7 @@ from shutil import rmtree
 from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
 from textwrap import dedent
-from typing import Any, cast
+from typing import Any, Literal, cast
 from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
 import yaml
@@ -43,6 +43,7 @@ from debusine.tasks.executors.incus import (
     log,
     run_incus_cmd,
 )
+from debusine.tasks.models import BackendType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
@@ -118,9 +119,11 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
             )
             cast(TestCase, self).addCleanup(path.unlink)
 
-        mode = "w"
+        mode: Literal["w", "w:xz"]
         if path.suffix == ".xz":
-            mode += ":xz"
+            mode = "w:xz"
+        else:
+            mode = "w"
 
         with tarfile.open(name=path, mode=mode) as tar:
             for dir_ in dirs:
@@ -756,11 +759,11 @@ class IncusLXCExecutorTests(IncusExecutorCommonTests):
 
     def test_backend_name(self) -> None:
         """Test that the backend_name attribute was set."""
-        self.assertEqual(self.executor_cls.backend_name, "incus-lxc")
+        self.assertEqual(self.executor_cls.backend_name, BackendType.INCUS_LXC)
 
     def test_executor_class_finds_incus_lxc(self) -> None:
         """Test that executor_class() supports incus-lxc."""
-        instance = executor_class("incus-lxc")
+        instance = executor_class(BackendType.INCUS_LXC)
         self.assertEqual(instance, self.executor_cls)
 
     def test_available_no_driver(self) -> None:
@@ -801,11 +804,11 @@ class IncusVMExecutorTests(IncusExecutorCommonTests):
 
     def test_backend_name(self) -> None:
         """Test that the backend_name attribute was set."""
-        self.assertEqual(self.executor_cls.backend_name, "incus-vm")
+        self.assertEqual(self.executor_cls.backend_name, BackendType.INCUS_VM)
 
     def test_executor_class_finds_incus_vm(self) -> None:
         """Test that executor_class() supports incus-vm."""
-        instance = executor_class("incus-vm")
+        instance = executor_class(BackendType.INCUS_VM)
         self.assertEqual(instance, self.executor_cls)
 
     def test_available_no_driver(self) -> None:
@@ -838,6 +841,7 @@ class IncusInstanceTests(TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.instance = IncusInstance("image-name")
 
         run_incus_cmd_patcher = patch(

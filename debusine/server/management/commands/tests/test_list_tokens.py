@@ -8,12 +8,11 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_tokens."""
-from datetime import timedelta
+import datetime as dt
 from typing import ClassVar
 
 from django.utils import timezone
 
-from debusine.db.context import context
 from debusine.db.models import Token, User
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
@@ -27,7 +26,6 @@ class ListTokensCommandTests(TabularOutputTests, TestCase):
     token: ClassVar[Token]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -50,7 +48,7 @@ class ListTokensCommandTests(TabularOutputTests, TestCase):
 
     def test_list_tokens_expire_at(self) -> None:
         """list_tokens prints `expire_at` if set."""
-        self.token.expire_at = timezone.now() + timedelta(hours=1)
+        self.token.expire_at = timezone.now() + dt.timedelta(hours=1)
         self.token.save()
 
         with self.assertPrintsTable() as output:
@@ -83,7 +81,7 @@ class ListTokensCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(output.col(0), [self.token.hash, token_2.hash])
 
         # Make token_1.created_at later than token_2
-        self.token.created_at = token_2.created_at + timedelta(minutes=1)
+        self.token.created_at = token_2.created_at + dt.timedelta(minutes=1)
         self.token.save()
 
         with self.assertPrintsTable() as output:

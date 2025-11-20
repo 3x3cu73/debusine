@@ -1,8 +1,7 @@
 {% extends base_template %}
 {% load debusine %}
 {% block content %}
-    <h1>{{ title }}</h1>
-    <table class="table table-sm">
+    <table class="table table-sm table-hover table-striped">
         <tbody>
             <tr id="row-name">
                 <th>Name</th>
@@ -13,8 +12,6 @@
                 <td>
                     {% if worker.worker_type == "external" %}
                         <i class="bi {% icon "worker_external" %}"></i>
-                    {% elif worker.worker_type == "celery" %}
-                        <i class="bi {% icon "worker_celery" %}"></i>
                     {% elif worker.worker_type == "signing" %}
                         <i class="bi {% icon "worker_signing" %}"></i>
                     {% endif %}
@@ -27,7 +24,7 @@
                     {% if worker.registered_at %}
                         {{ worker.registered_at|date:"Y-m-d H:i" }} ({{ worker.registered_at|timesince }} ago)
                     {% else %}
-                        never
+                        Never
                     {% endif %}
                 </td>
             </tr>
@@ -37,7 +34,7 @@
                     {% if worker.connected_at %}
                         {{ worker.connected_at|date:"Y-m-d H:i" }} ({{ worker.connected_at|timesince }} ago)
                     {% else %}
-                        never
+                        Never
                     {% endif %}
                 </td>
             </tr>
@@ -47,7 +44,7 @@
                     {% if worker.instance_created_at %}
                         {{ worker.instance_created_at|date:"Y-m-d H:i" }} ({{ worker.instance_created_at|timesince }} ago)
                     {% else %}
-                        never
+                        Never
                     {% endif %}
                 </td>
             </tr>
@@ -60,7 +57,7 @@
                     <th>Metadata</th>
                     <td>
                         <div class="card">
-                            <div class="card-body text-white bg-dark">{{ worker.metadata|format_yaml }}</div>
+                            {% include "web/_card-body.html" with data=worker.metadata|format_yaml only %}
                             <div class="card-footer text-end text-white text-italic fw-light bg-dark">
                                 <small><em>
                                     {% if worker.dynamic_metadata_updated_at %}
@@ -83,7 +80,7 @@
                                 <div class="card-header">
                                     <a href="{{ worker.worker_pool.get_absolute_url }}">{{ worker.worker_pool.name }}</a>
                                 </div>
-                                <div class="card-body text-white bg-dark">{{ worker.worker_pool_data|format_yaml }}</div>
+                                {% include "web/_card-body.html" with data=worker.worker_pool_data|format_yaml only %}
                             </div>
                         {% else %}
                             <a href="{{ worker.worker_pool.get_absolute_url }}">{{ worker.worker_pool.name }}</a>

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -27,7 +28,7 @@ from debusine.db.models.permissions import (
     format_permission_check_error,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.worker.system_information import host_architecture
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -52,15 +53,12 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
     workspace: Workspace | None = None
 
     def set_work_request(self, work_request: WorkRequest) -> None:
-        """Set this task's work request and workspace."""
+        """Set this task's work request and workspace information."""
+        super().set_work_request(work_request)
+
         self.work_request = work_request
         self.workspace = work_request.workspace
 
-        # BaseTask attributes; work_request_id and workspace_name are less
-        # useful for server tasks since we have the model instances, but we
-        # set them anyway for compatibility.
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
         self.worker_host_architecture = host_architecture()
 
     def execute(self) -> bool:

@@ -19,6 +19,8 @@ from unittest import SkipTest, mock
 from dput.interface import AbstractInterface
 from dput.profile import load_profile
 
+from debusine.client.config import ServerInfo
+
 
 class FakeInterface(AbstractInterface):  # type: ignore[misc]
     """A dput-ng user interface that does nothing."""
@@ -35,7 +37,13 @@ def mock_client_config(api_url: str, token: str) -> Generator[None, None, None]:
     """Mock the debusine client handler with given configuration."""
     with mock.patch(
         "debusine.client.dput_ng.dput_ng_utils.get_debusine_client_config",
-        return_value={"api-url": api_url, "token": token},
+        return_value=ServerInfo(
+            name="test",
+            desc="test",
+            scope="test",
+            api_url=api_url,
+            api_token=token,
+        ),
     ):
         yield
 

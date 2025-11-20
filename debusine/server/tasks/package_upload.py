@@ -9,9 +9,9 @@
 
 """Task to upload Debian packages to an upload queue."""
 
+import datetime as dt
 import shutil
 import tempfile
-from datetime import timedelta
 from ftplib import FTP
 from pathlib import Path
 from typing import cast
@@ -36,7 +36,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 # At some point it might be useful to make this configurable, but hardcoding
 # it will do for now.
-_TIMEOUT = timedelta(seconds=15)
+_TIMEOUT = dt.timedelta(seconds=15)
 
 
 class PackageUpload(
@@ -56,6 +56,12 @@ class PackageUpload(
                 self.data.input.upload
             ).id,
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [self.dynamic_data.input_upload_id]
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""
@@ -96,7 +102,7 @@ class PackageUpload(
             # Some upload queues use the appearance of the .changes file as
             # an indication that the upload is complete, so sort it to the
             # end.
-            key=lambda path: path.name.endswith(".changes"),
+            key=lambda path: (path.name.endswith(".changes"), path),
         )
 
     def _make_target(self) -> PackageUploadTarget:

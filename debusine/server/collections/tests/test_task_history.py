@@ -9,7 +9,7 @@
 
 """Unit tests for TaskHistoryManager."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 
 from django.db.models import IntegerField, Q
 from django.db.models.functions import Cast
@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebusineHistoricalTaskRun,
     RuntimeStatistics,
+    TaskTypes,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -32,7 +33,7 @@ from debusine.db.playground import scenarios
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.lookup import LookupResult, lookup_multiple
 from debusine.server.collections.task_history import TaskHistoryManager
-from debusine.tasks.models import LookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase
 
 
@@ -42,6 +43,7 @@ class TaskHistoryManagerTests(TestCase):
     scenario = scenarios.DefaultContext()
     workflow: WorkRequest
     collection: Collection
+    collection_lookup: str
     manager: TaskHistoryManager
 
     @classmethod
@@ -52,6 +54,7 @@ class TaskHistoryManagerTests(TestCase):
         cls.collection = cls.scenario.workspace.get_singleton_collection(
             user=cls.scenario.user, category=CollectionCategory.TASK_HISTORY
         )
+        cls.collection_lookup = f"_@{CollectionCategory.TASK_HISTORY}"
         cls.manager = TaskHistoryManager(collection=cls.collection)
 
     def create_historical_task_run(
@@ -65,7 +68,9 @@ class TaskHistoryManagerTests(TestCase):
         collection: Collection | None = None,
     ) -> CollectionItem:
         """Create and return a historical task run in a collection."""
-        created_at = datetime(2020, 1, 1) + timedelta(seconds=work_request_id)
+        created_at = dt.datetime(2020, 1, 1) + dt.timedelta(
+            seconds=work_request_id
+        )
         return CollectionItem.objects.create_from_bare_data(
             BareDataCategory.HISTORICAL_TASK_RUN,
             parent_collection=collection or self.collection,
@@ -342,9 +347,9 @@ class TaskHistoryManagerTests(TestCase):
         # Matching items are pruned, but the most recent success is kept
         # despite not being within the window of old items to keep.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             [items[0], *items[2:]],
         )
 
@@ -394,9 +399,9 @@ class TaskHistoryManagerTests(TestCase):
         # Matching items are pruned, but the most recent failure is kept
         # despite not being within the window of old items to keep.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             [items[0], *items[2:]],
         )
 
@@ -429,23 +434,22 @@ class TaskHistoryManagerTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).order_by("id"),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .order_by("id"),
             items[3:],
         )
 
-    def test_remove_bare_data(self) -> None:
-        """`remove_bare_data` removes the item."""
+    def test_remove_item_bare_data(self) -> None:
+        """`remove_item` removes a bare data item."""
         item = self.create_historical_task_run(
             TaskTypes.WORKER, "sbuild", "base-files", "sid/amd64", 1
         )
 
-        self.manager.remove_bare_data(
-            item.name, user=self.scenario.user, workflow=self.workflow
+        self.manager.remove_item(
+            item, user=self.scenario.user, workflow=self.workflow
         )
 
-        item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.scenario.user)
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)
@@ -611,9 +615,7 @@ class TaskHistoryManagerTests(TestCase):
 
     def test_lookup_filter_same_work_request_single(self) -> None:
         """`lookup_filter`: `same_work_request` with a single lookup."""
-        work_requests = [
-            self.playground.create_work_request() for _ in range(2)
-        ]
+        work_requests = [self.playground.create_worker_task() for _ in range(2)]
         upload, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD, work_request=work_requests[0]
         )
@@ -641,16 +643,16 @@ class TaskHistoryManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             [items[0]],
         )
         self.assertCountEqual(
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_work_request": subordinate_lookup,
                     }
@@ -662,6 +664,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
                 )
             ],
@@ -669,9 +672,7 @@ class TaskHistoryManagerTests(TestCase):
 
     def test_lookup_filter_same_work_request_multiple(self) -> None:
         """`lookup_filter`: `same_work_request` with a multiple lookup."""
-        work_requests = [
-            self.playground.create_work_request() for _ in range(3)
-        ]
+        work_requests = [self.playground.create_worker_task() for _ in range(3)]
         uploads = [
             self.playground.create_artifact(
                 category=ArtifactCategory.UPLOAD, work_request=work_request
@@ -704,9 +705,9 @@ class TaskHistoryManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:2],
             ordered=False,
         )
@@ -714,7 +715,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_work_request": subordinate_lookup,
                     }
@@ -725,7 +726,9 @@ class TaskHistoryManagerTests(TestCase):
             ),
             [
                 LookupResult(
-                    result_type=CollectionItem.Types.BARE, collection_item=item
+                    result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
+                    collection_item=item,
                 )
                 for item in items[:2]
             ],
@@ -733,8 +736,10 @@ class TaskHistoryManagerTests(TestCase):
 
     def test_lookup_filter_same_workflow_single(self) -> None:
         """`lookup_filter`: `same_workflow` with a single lookup."""
-        work_requests = [self.workflow.create_child("noop") for _ in range(2)]
-        work_requests.append(self.playground.create_work_request())
+        work_requests = [
+            self.workflow.create_child_worker("noop") for _ in range(2)
+        ]
+        work_requests.append(self.playground.create_worker_task())
         upload, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD, work_request=work_requests[0]
         )
@@ -755,9 +760,9 @@ class TaskHistoryManagerTests(TestCase):
         # Ideally we'd check the query itself, but digging into the
         # WorkRequest subquery is hard, so we just check the results.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:2],
             ordered=False,
         )
@@ -765,7 +770,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_workflow": subordinate_lookup,
                     }
@@ -777,6 +782,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                 )
                 for item in items[:2]
@@ -785,12 +791,14 @@ class TaskHistoryManagerTests(TestCase):
 
     def test_lookup_filter_same_workflow_multiple(self) -> None:
         """`lookup_filter`: `same_workflow` with a multiple lookup."""
-        work_requests = [self.workflow.create_child("noop") for _ in range(2)]
+        work_requests = [
+            self.workflow.create_child_worker("noop") for _ in range(2)
+        ]
         other_workflow = self.playground.create_workflow()
         work_requests.extend(
-            [other_workflow.create_child("noop") for _ in range(2)]
+            [other_workflow.create_child_worker("noop") for _ in range(2)]
         )
-        work_requests.append(self.playground.create_work_request())
+        work_requests.append(self.playground.create_worker_task())
         uploads = [
             self.playground.create_artifact(
                 category=ArtifactCategory.UPLOAD, work_request=work_request
@@ -816,9 +824,9 @@ class TaskHistoryManagerTests(TestCase):
         # Ideally we'd check the query itself, but digging into the
         # WorkRequest subquery is hard, so we just check the results.
         self.assertQuerySetEqual(
-            CollectionItem.active_objects.filter(
-                parent_collection=self.collection
-            ).filter(condition),
+            CollectionItem.objects.active()
+            .filter(parent_collection=self.collection)
+            .filter(condition),
             items[:4],
             ordered=False,
         )
@@ -826,7 +834,7 @@ class TaskHistoryManagerTests(TestCase):
             lookup_multiple(
                 LookupMultiple.parse_obj(
                     {
-                        "collection": self.collection.id,
+                        "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
                         "lookup__same_workflow": subordinate_lookup,
                     }
@@ -838,6 +846,7 @@ class TaskHistoryManagerTests(TestCase):
             [
                 LookupResult(
                     result_type=CollectionItem.Types.BARE,
+                    parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                 )
                 for item in items[:4]

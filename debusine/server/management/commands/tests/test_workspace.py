@@ -8,8 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the management command workspace."""
+import datetime as dt
 import io
-from datetime import timedelta
 from typing import ClassVar
 
 import yaml
@@ -20,7 +20,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     SINGLETON_COLLECTION_CATEGORIES,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     ArtifactRelation,
     Scope,
@@ -101,7 +100,9 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
             )
             self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
             self.assertFalse(workspace.public)
-            self.assertEqual(workspace.default_expiration_delay, timedelta(30))
+            self.assertEqual(
+                workspace.default_expiration_delay, dt.timedelta(30)
+            )
             self.assertQuerySetEqual(
                 workspace.collections.values_list("category", flat=True),
                 SINGLETON_COLLECTION_CATEGORIES,
@@ -121,7 +122,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         )
         workspace = Workspace.objects.get(scope=self.scope, name="myws-new")
         self.assertTrue(workspace.public)
-        self.assertEqual(workspace.default_expiration_delay, timedelta(0))
+        self.assertEqual(workspace.default_expiration_delay, dt.timedelta(0))
         self.assertQuerySetEqual(
             workspace.collections.values_list("category", flat=True), []
         )
@@ -138,7 +139,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         )
         workspace.refresh_from_db()
         self.assertFalse(workspace.public)
-        self.assertEqual(workspace.default_expiration_delay, timedelta(10))
+        self.assertEqual(workspace.default_expiration_delay, dt.timedelta(10))
         role = WorkspaceRole.objects.get(
             resource=workspace, group__name="Owners-myws2"
         )
@@ -151,7 +152,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
             "localtest/myws-new",
         )
         self.assertFalse(workspace.public)
-        self.assertEqual(workspace.default_expiration_delay, timedelta(10))
+        self.assertEqual(workspace.default_expiration_delay, dt.timedelta(10))
 
     def test_rename_scenario(self) -> None:
         """Test rename command."""
@@ -345,7 +346,6 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         self.assertEqual(data, expected_data[0:-1])
         # fmt: on
 
-    @context.disable_permission_checks()
     def create_workspace_for_delete(self) -> Workspace:
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
@@ -361,7 +361,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
                 architecture=architecture,
                 workspace=workspace,
             )
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             workspace=workspace, task_name="noop"
         )
         collection = self.playground.create_collection(
@@ -474,6 +474,36 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
 
         with self.assertRaises(Workspace.DoesNotExist):
             Workspace.objects.get(name="Test")
+
+    def test_delete_workspace_missing(self) -> None:
+        """Try to delete a workspace that does not exist."""
+        self.playground.get_or_create_scope("scope")
+        with self.assertRaisesRegex(
+            CommandError, r"Workspace 'Test' not found in scope 'scope'$"
+        ) as exc:
+            call_command("workspace", "delete", "scope/Test", "--yes")
+        self.assertEqual(exc.exception.returncode, 3)
+
+        stdout, stderr, exit_code = call_command(
+            "workspace",
+            "delete",
+            "scope/Test",
+            "--force",
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        stdout, stderr, exit_code = call_command(
+            "workspace",
+            "delete",
+            "scope/Test",
+            "--force",
+            "--yes",
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_delete_workspace_playground_ui_scenario(self) -> None:
         """Delete a workspace with the playground UI scenario."""

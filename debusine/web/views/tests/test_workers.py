@@ -9,7 +9,7 @@
 
 """Tests related to workers views."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
 from django.urls import reverse
@@ -54,13 +54,13 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_signing.name = "c-third-one"
         worker_signing.save()
 
-        work_request_1 = self.playground.create_work_request(
+        work_request_1 = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
             workspace=self.scenario.workspace,
         )
-        work_request_2 = self.playground.create_work_request(
+        work_request_2 = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -72,19 +72,15 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert names
+        self.assertEqual(len(table.tbody.tr), 2)
         self.assertEqual(table.tbody.tr[0].td[0].i.get("title"), "External")
         self.assertEqual(
             table.tbody.tr[0].td[0].i.get("class"),
             f"bi bi-{Icons.WORKER_EXTERNAL}",
         )
-        self.assertEqual(table.tbody.tr[1].td[0].i.get("title"), "Celery")
+        self.assertEqual(table.tbody.tr[1].td[0].i.get("title"), "Signing")
         self.assertEqual(
             table.tbody.tr[1].td[0].i.get("class"),
-            f"bi bi-{Icons.WORKER_CELERY}",
-        )
-        self.assertEqual(table.tbody.tr[2].td[0].i.get("title"), "Signing")
-        self.assertEqual(
-            table.tbody.tr[2].td[0].i.get("class"),
             f"bi bi-{Icons.WORKER_SIGNING}",
         )
 
@@ -166,7 +162,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_external.save()
         worker_external.mark_connected()
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -191,7 +187,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_external.save()
         worker_external.mark_connected()
 
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="noop",
             worker=worker_external,
             mark_running=True,
@@ -209,21 +205,6 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(
             table.tbody.tr[0].td[4], external_running
         )
-
-    def test_celery_worker(self) -> None:
-        """Template shows "-" in Last Seen and Status for Celery workers."""
-        self.playground.create_worker(WorkerType.CELERY)
-
-        response = self.client.get(reverse("workers:list"))
-        tree = self.assertResponseHTML(response)
-
-        table = self.assertHasElement(tree, "//table[@id='worker-list']")
-
-        # Last Seen At is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
-
-        # Status is "-"
-        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[4], "<td>-</td>")
 
 
 class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
@@ -271,18 +252,14 @@ class WorkersListViewOrderingTests(ViewTestMixin, TestCase):
     def test_order_ascending(self) -> None:
         """Test ordering alphabetically."""
         response = self.client.get(reverse("workers:list"), {"order": "name"})
-        self.assertTableEntries(
-            response, ["a-external", "b-celery", "c-signing"]
-        )
+        self.assertTableEntries(response, ["a-external", "c-signing"])
 
     def test_order_descending(self) -> None:
         """Test ordering reverse-alphabetically."""
         response = self.client.get(
             reverse("workers:list"), {"order": "name.desc"}
         )
-        self.assertTableEntries(
-            response, ["c-signing", "b-celery", "a-external"]
-        )
+        self.assertTableEntries(response, ["c-signing", "a-external"])
 
 
 class WorkerDetailViewTests(ViewTestMixin, TestCase):
@@ -306,9 +283,9 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
             el.td[0], worker.registered_at, anywhere=True
         )
         el = self.assertHasElement(tree, "//tr[@id='row-connected_at']")
-        self.assertTextContentEqual(el.td[0], "never")
+        self.assertTextContentEqual(el.td[0], "Never")
         el = self.assertHasElement(tree, "//tr[@id='row-instance_created_at']")
-        self.assertTextContentEqual(el.td[0], "never")
+        self.assertTextContentEqual(el.td[0], "Never")
         el = self.assertHasElement(tree, "//tr[@id='row-concurrency']")
         self.assertTextContentEqual(el.td[0], str(worker.concurrency))
 
@@ -333,11 +310,11 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
     def test_dates(self) -> None:
         """Test a GET with all dates present."""
         worker = self.playground.create_worker()
-        worker.instance_created_at = datetime.datetime(
-            2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+        worker.instance_created_at = dt.datetime(
+            2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC
         )
-        worker.dynamic_metadata_updated_at = datetime.datetime(
-            2024, 2, 2, 0, 0, 0, tzinfo=datetime.UTC
+        worker.dynamic_metadata_updated_at = dt.datetime(
+            2024, 2, 2, 0, 0, 0, tzinfo=dt.UTC
         )
         worker.mark_connected()
         worker.save()
@@ -430,7 +407,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
     def test_work_requests_visible(self) -> None:
         """Check the list of assigned work requests."""
         worker = self.playground.create_worker()
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         work_request.assign_worker(worker)
 
         self.client.force_login(self.scenario.user)
@@ -445,7 +422,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         worker = self.playground.create_worker()
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         work_request.assign_worker(worker)
 
         self.client.force_login(self.scenario.user)

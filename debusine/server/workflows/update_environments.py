@@ -13,7 +13,11 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Literal, assert_never
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    TaskTypes,
+)
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
     UpdateEnvironmentsWorkflowData,
@@ -26,7 +30,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     MmDebstrapData,
     SystemImageBuildData,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -117,7 +120,7 @@ class UpdateEnvironmentsWorkflow(
         self,
         *,
         codenames: list[str],
-        variants: list[str],
+        variants: list[str | None],
         backends: list[str],
     ) -> list[ActionVariables]:
         """
@@ -169,7 +172,7 @@ class UpdateEnvironmentsWorkflow(
         step = f"{task_name}-{codename}-{architecture}"
         display_name = f"{display_name_prefix} for {codename}/{architecture}"
 
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name=task_name,
             task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(
@@ -189,8 +192,20 @@ class UpdateEnvironmentsWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        return BaseDynamicTaskData(subject=self.data.vendor)
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: ``vendor``
+        :parameter_summary: ``vendor`` being updated and number of targets
+        """
+        if (targets_count := len(self.data.targets)) == 1:
+            summary = f"{self.data.vendor} (1 target)"
+        else:
+            summary = f"{self.data.vendor} ({targets_count} targets)"
+
+        return BaseDynamicTaskData(
+            subject=self.data.vendor, parameter_summary=summary
+        )
 
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""
@@ -221,7 +236,9 @@ class UpdateEnvironmentsWorkflow(
                 # Build the group name for the child work requests.
                 group = codename
                 if variants:
-                    group += f" [{','.join(variants)}]"
+                    group += (
+                        f" [{','.join([str(variant) for variant in variants])}]"
+                    )
 
                 for architecture in target.architectures:
                     # Build data structures to help check whether a matching
@@ -276,13 +293,3 @@ class UpdateEnvironmentsWorkflow(
                             action_variables=action_variables,
                             architecture=architecture,
                         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        if len(self.data.targets) == 1:
-            return f"update 1 {self.data.vendor} environment"
-        else:
-            return (
-                f"update {len(self.data.targets)}"
-                f" {self.data.vendor} environments"
-            )

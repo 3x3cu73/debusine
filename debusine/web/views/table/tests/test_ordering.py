@@ -11,6 +11,7 @@
 
 from typing import Any, cast
 from unittest import mock
+from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
@@ -45,7 +46,7 @@ class OrderByTupleTests(TestCase):
             [F("name")],
             [F("name").asc()],
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(
                     str(order_by_tuple(val)),
                     "(OrderBy(F(name), descending=False),)",
@@ -59,7 +60,7 @@ class OrderByTupleTests(TestCase):
             cast(OrderBys, ["name1", F("name2").asc()]),
             cast(OrderBys, [F("name1"), "name2"]),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(
                     str(order_by_tuple(val)),
                     "(OrderBy(F(name1), descending=False),"
@@ -73,7 +74,7 @@ class OrderingTests(TestCase):
     def test_default_desc(self) -> None:
         """Test inferring descending with a single field."""
         for val in ("name", F("name"), F("name").asc()):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 o = Ordering(val)
                 self.assertEqual(list(o.options.keys()), ["asc", "desc"])
                 self.assertEqual(
@@ -92,7 +93,7 @@ class OrderingTests(TestCase):
             (F("name1"), F("name2")),
             (F("name1").asc(), F("name2").asc()),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 o = Ordering(val)
                 self.assertEqual(list(o.options.keys()), ["asc", "desc"])
                 self.assertEqual(
@@ -230,6 +231,7 @@ class SortIconTests(TestCase):
         """Create ordering lists."""
         table = mock.Mock()
         table.prefix = ""
+        table.dom_id = "tdom_id"
         table.request = RequestFactory().get("/")
         table_orderings: TableOrderings[User] = TableOrderings(table)
 
@@ -350,6 +352,7 @@ class TableOrderingsTests(TestCase):
         """Create a mock table."""
         table = mock.Mock()
         table.prefix = prefix
+        table.dom_id = "tdom_id"
         if default_order is not None:
             table.default_order = default_order
 
@@ -357,6 +360,7 @@ class TableOrderingsTests(TestCase):
         if order is not None:
             data[f"{prefix}order"] = order
         table.request = RequestFactory().get("/", data=data)
+        table.make_link = lambda **kwargs: urlencode(kwargs)
         return TableOrderings(table)
 
     def test_init(self) -> None:
@@ -483,3 +487,37 @@ class TableOrderingsTests(TestCase):
                     ),
                     expected,
                 )
+
+    def test_what_menu_entries(self) -> None:
+        orderings = self._orderings(
+            default_order="username", order="username.desc"
+        )
+        uasc, udesc = orderings.add("username", Ordering("username"))
+        easc, edesc = orderings.add("email", Ordering("username"))
+        orderings.finalize()
+        entries = orderings.what_menu_entries
+
+        self.assertEqual(len(entries), 2)
+        tree = self.assertHTMLValid(entries[0])
+        self.assertTextContentEqual(tree, "Username")
+        self.assertElementHasClass(tree.body.a, "active")
+        tree = self.assertHTMLValid(entries[1])
+        self.assertTextContentEqual(tree, "Email")
+        self.assertElementHasNoClass(tree.body.a, "active")
+
+    def test_how_menu_entries(self) -> None:
+        orderings = self._orderings(
+            default_order="username", order="email.desc"
+        )
+        uasc, udesc = orderings.add("username", Ordering("username"))
+        easc, edesc = orderings.add("email", Ordering("username"))
+        orderings.finalize()
+        entries = orderings.how_menu_entries
+
+        self.assertEqual(len(entries), 2)
+        tree = self.assertHTMLValid(entries[0])
+        self.assertTextContentEqual(tree, easc.sort.label)
+        self.assertElementHasNoClass(tree.body.a, "active")
+        tree = self.assertHTMLValid(entries[1])
+        self.assertTextContentEqual(tree, edesc.sort.label)
+        self.assertElementHasClass(tree.body.a, "active")

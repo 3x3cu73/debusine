@@ -23,7 +23,10 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
+    DebianUpload,
+    get_architecture,
     get_binary_package_name,
+    get_binary_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
@@ -89,6 +92,7 @@ class ExtractForSigning(
         Resolve artifact lookups for this task.
 
         :subject: binary package name of ``template_artifact``
+        :parameter_summary: same as subject (architecture)
         """
         template_artifact = task_database.lookup_single_artifact(
             self.data.input.template_artifact
@@ -101,12 +105,15 @@ class ExtractForSigning(
         )
         assert isinstance(template_artifact.data, DebianBinaryPackage)
         binary_package_name = get_binary_package_name(template_artifact.data)
+        version = get_binary_package_version(template_artifact.data)
 
         binary_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.binary_artifacts
         )
         individual_binary_artifact_ids = []
         upload_artifact_ids = []
+        architectures = set()
+
         for i, binary_artifact in enumerate(binary_artifacts):
             self.ensure_artifact_categories(
                 configuration_key=f"input.binary_artifacts[{i}]",
@@ -119,12 +126,19 @@ class ExtractForSigning(
             match binary_artifact.category:
                 case ArtifactCategory.BINARY_PACKAGE:
                     individual_binary_artifact_ids.append(binary_artifact.id)
+                    assert isinstance(binary_artifact.data, DebianBinaryPackage)
+                    architectures.add(get_architecture(binary_artifact.data))
+
                 case ArtifactCategory.UPLOAD:
                     upload_artifact_ids.append(binary_artifact.id)
+                    assert isinstance(binary_artifact.data, DebianUpload)
+                    architectures.add(get_architecture(binary_artifact.data))
+
                 case _ as unreachable:
                     raise AssertionError(
                         f"Unexpected artifact category: {unreachable}"
                     )
+
         if upload_artifact_ids:
             individual_binary_artifact_ids.extend(
                 task_database.find_related_artifacts(
@@ -133,6 +147,8 @@ class ExtractForSigning(
                     relation_type=RelationType.EXTENDS,
                 ).get_ids()
             )
+
+        architectures_str = ", ".join(sorted(architectures))
 
         return ExtractForSigningDynamicData(
             environment_id=self.get_environment(
@@ -143,7 +159,19 @@ class ExtractForSigning(
             input_template_artifact_id=template_artifact.id,
             input_binary_artifacts_ids=individual_binary_artifact_ids,
             subject=binary_package_name,
+            parameter_summary=f"{binary_package_name}_{version} "
+            f"({architectures_str})",
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.environment_id,
+            self.dynamic_data.input_template_artifact_id,
+            *self.dynamic_data.input_binary_artifacts_ids,
+        ]
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
@@ -391,7 +419,3 @@ class ExtractForSigning(
         if self._local_execute_directory is not None:
             shutil.rmtree(self._local_execute_directory)
         super().cleanup()
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "extract signing input"

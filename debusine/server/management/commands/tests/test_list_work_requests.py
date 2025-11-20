@@ -9,12 +9,11 @@
 
 """Tests for the management command list_work_requests."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
 from django.utils import timezone
 
-from debusine.db.context import context
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
@@ -27,13 +26,10 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
-            task_name="sbuild"
-        )
+        cls.work_request = cls.playground.create_worker_task(task_name="noop")
 
     def test_list_work_requests_not_assigned(self) -> None:
         """Test a non-assigned work request output."""
@@ -48,11 +44,11 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     def test_list_work_requests_assigned_finished(self) -> None:
         """Test an assigned work request output."""
         worker = Worker.objects.create_with_fqdn(
-            "neptune", Token.objects.create()
+            "neptune", token=Token.objects.create()
         )
         self.work_request.worker = worker
         self.work_request.created_at = timezone.now()
-        one_sec = datetime.timedelta(seconds=1)
+        one_sec = dt.timedelta(seconds=1)
         self.work_request.started_at = self.work_request.created_at + one_sec
         self.work_request.completed_at = self.work_request.started_at + one_sec
         self.work_request.result = WorkRequest.Results.SUCCESS

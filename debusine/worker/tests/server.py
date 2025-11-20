@@ -9,9 +9,9 @@
 
 """Test utility classes to help to test the Worker."""
 
+import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum, auto
 from typing import Any
 
@@ -20,10 +20,8 @@ from aiohttp.test_utils import AioHTTPTestCase
 from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent
 from multidict import MultiMapping
 
-from debusine.client.models import (
-    WorkRequestResponse,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import model_to_json_serializable_dict
+from debusine.test.test_utils import create_work_request_response
 
 
 @dataclass
@@ -34,6 +32,9 @@ class ServerConfig:
 
     # HTTP status code returned by /api/1.0/worker/register/ endpoint
     register_response_status_code: int = HTTPCreated.status_code
+
+    # HTTP status code returned by /api/1.0/worker/dynamic-metadata/
+    dynamic_metadata_status_code: int = HTTPNoContent.status_code
 
     # The response body when a websocket connection is established
     # If None the server only sends a "connected" message
@@ -152,7 +153,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         ) -> web.Response:
             await self._update_latest_request_information(request)
 
-            return web.Response(status=HTTPNoContent.status_code)
+            return web.Response(
+                status=self.server_config.dynamic_metadata_status_code
+            )
 
         async def connect(request: web.Request) -> web.WebSocketResponse:
             ws = web.WebSocketResponse()
@@ -180,11 +183,11 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 ],
             }
 
-            next_work_request = WorkRequestResponse(
+            next_work_request = create_work_request_response(
                 id=52,
                 task_type="Worker",
                 task_name="sbuild",
-                created_at=datetime.fromisoformat(
+                created_at=dt.datetime.fromisoformat(
                     "2022-01-05T11:14:22.242178Z"
                 ),
                 started_at=None,

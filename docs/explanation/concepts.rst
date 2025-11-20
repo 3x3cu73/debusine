@@ -53,14 +53,18 @@ relationships <artifact-relationships>`.
 Assets
 ======
 
-Assets are holders of data, like Artifacts. They don't store any files,
-but like assets, they have:
+Assets are typed holders of key-value data with strong permissions to
+encode how the data may be used. Similarly to Artifacts, the category
+is used to distinguish Assets sharing the same structure and purpose. See
+the :ref:`ontology <assets>` of possible assets.
 
-* a category
-* key-value data (stored as a JSON-encoded dictionary)
-
-Assets are used to manage signing keys.  They have strong permissions
-associated with them, that may link them to workspaces.
+Assets are used to store credentials (with permissions dictating who can
+see/edit/use those credentials). They are also used to represent external
+objects with permissions for the various operations that are possible
+on those objects. One example of these objects is a signing key (managed
+by a signing worker, possibly stored in a hardware security module), and
+the associated permissions encode who is able to generate signatures with
+that key.
 
 .. _explanation-collections:
 
@@ -75,14 +79,15 @@ metadata, etc. See the :ref:`reference <collection-reference>`.
 A collection is meant to represent things like this:
 
 * A suite in the Debian archive (e.g. "Debian bookworm"): the
-  ``debian:suite`` collection is a collection of ``debian:source-package``
-  and ``debian:binary-package`` artifacts.
+  :collection:`debian:suite` collection is a collection of
+  :artifact:`debian:source-package` and :artifact:`debian:binary-package`
+  artifacts.
 * A Debian archive (a.k.a. repository) that contains multiple suites:
-  the ``debian:archive`` collection is a collection of ``debian:suite``
-  collections
-* Build chroots for all Debian suites: the
-  ``debian:environments`` collection stores ``debian:system-tarballs``
-  artifacts for multiple Debian suites
+  the :collection:`debian:archive` collection is a collection of
+  :collection:`debian:suite` collections
+* Build chroots for all Debian suites: the :collection:`debian:environments`
+  collection stores :artifact:`debian:system-tarball` artifacts for multiple
+  Debian suites
 * The results of a lintian analysis or autopkgtests runs across all the
   packages in a target suite
 * Extracted ``.desktop`` files for each package name in a suite
@@ -199,41 +204,16 @@ To learn more about work requests, you can read:
 Workflows
 =========
 
-Workflows are advanced server-side logic that can schedule and combine
-server tasks and worker tasks: outputs of some work requests can become
-the input of other work requests, and the flow of execution can be
-influenced by the results of already executed work requests.
+Workflows bring advanced orchestration logic to Debusine: they
+combine multiple individual tasks in a meaningful way. A workflow
+can:
 
-Workflows are powerful operations in particular due to their ability
-to run server tasks. Until finer grained access control is implemented,
-users can only start the subset of workflows that have been made available
-by the workspace administrator (by creating *workflow templates*). This
-process:
-
-* grants a unique name to the workflow so that it can be easily identified
-  and started by users
-* defines all the input parameters that cannot be overridden when a user
-  starts the workflow
-
-Those workflow templates can then be turned into actual running workflows
-by users or external events, through the web
-interface or through the API.
-
-The input parameters that are not set in the workflow template are
-called run-time parameters and they have to be provided by the user
-that starts the workflow. Those parameters are stored in a WorkRequest
-model with task_type ``workflow`` that will be used as the root of a
-WorkRequest hierarchy covering the whole duration of the process
-controlled by the workflow.
-
-Once completed, the remaining lifetime of the workflow instances is
-controlled by their expiration date and the expiration of some associated
-artifacts.
-
-To begin with, available workflows will be limited to those that
-are fully implemented in Debusine. In the future, we expect to add
-a more flexible approach where administrators can submit a fully
-customized logic combining various building blocks.
+* start multiple work requests
+* analyze their results to decide on the next steps
+* reuse the output of a work request as input for another work request
+* extract data from collections
+* feed data into collections
+* etc.
 
 Here are some examples of possible workflows:
 
@@ -243,7 +223,7 @@ Here are some examples of possible workflows:
    { sbuild on all architectures supported in the target distribution }
    → add source and binary packages to target distribution.
 
-   See :ref:`sbuild workflow <workflow-sbuild>`.
+   See :workflow:`sbuild` workflow.
 
  * Package review: it would take a source package and associated binary
    packages and a target distribution, and the workflow would control
@@ -262,11 +242,56 @@ Here are some examples of possible workflows:
    given distribution based on the changes of the collection
    representing that distribution.
 
-   Here again the set of lintian analyses to run depends on a :ref:`first
-   step of comparison between the two collections <collection-derived>`.
+   Here again the set of lintian analyses to run depends on a first
+   step of comparison between the two collections.
 
-See :ref:`workflow-orchestration` for more on how they work, and
-:ref:`Workflows <workflow-reference>` for a list of available workflows.
+Terminology
+~~~~~~~~~~~
+
+We often use the term "workflow" in different contexts to refer to
+different things. Workflows are a special kind of Work Request so we have
+the same distinction between a Task (the code) and Work Request (a running
+instance of the code with specific parameters). Here are the terms that
+we use, in the context of workflows, to distinguish between them:
+
+* **Workflow Implementation**: the code implementing the orchestration
+  logic. Each workflow implementation uses many input parameters. They are
+  documented in the :ref:`reference documentation <workflow-reference>`.
+
+* **Workflow Instance**: it's a Work Request associating a Workflow
+  Implementation to a set of input parameters. It has its own lifecycle
+  from creation up to completion.
+
+* **Workflow Template**: it's really a shortcut for a *Workflow Instance
+  Template*. It is a pre-configured workflow provided by the
+  workspace administrator that can be turned into workflow instances by
+  users. More on this below.
+
+.. _explanation-workflow-template:
+
+Workflow Template
+~~~~~~~~~~~~~~~~~
+
+Workflows are powerful operations in particular due to their ability
+to run server tasks. Due to this, users cannot start arbitrary workflows,
+they can only start the subset of workflows that have been made available
+by the workspace administrator through *workflow templates*. A workflow
+template:
+
+* grants a unique name to a pre-configured workflow so that it can be
+  easily identified and started by users
+* defines all the input parameters that cannot be overridden when a user
+  starts the workflow
+
+The input parameters that are not set in the workflow template are
+called run-time parameters and they have to be provided by the user
+that starts the workflow.
+
+The resulting input parameters are stored in a WorkRequest model with
+task_type ``workflow`` that will be used as the root of a WorkRequest
+hierarchy covering the whole duration of the process controlled by the
+workflow. See :ref:`workflow-orchestration` to learn more about how
+child work requests are created.
 
 .. _explanation-file-stores:
 
@@ -282,11 +307,11 @@ workspace, then it does not need to be reuploaded; but otherwise, it must be
 reuploaded to avoid users obtaining unauthorized access to existing file
 contents.
 
-Local storage is useful as the initial destination for uploads to Debusine,
-but it has to be backed up manually and might not scale to sufficiently
-large volumes of data.  Remote storage such as S3 is also available.  It is
-possible to serve a file from any store, with policies for which one to
-prefer for downloads and uploads.
+:file-backend:`Local` storage is useful as the initial destination for
+uploads to Debusine, but it has to be backed up manually and might not scale
+to sufficiently large volumes of data.  Remote storage such as
+:file-backend:`S3` is also available.  It is possible to serve a file from
+any store, with policies for which one to prefer for downloads and uploads.
 
 Administrators can set policies for which file stores to use at the
 :ref:`scope <explanation-scopes>` level, as well as policies for populating
@@ -329,6 +354,9 @@ Workspaces have the following important properties:
 * default_expiration_delay: the minimal duration that a new
   artifact is kept in the workspace before being expired. See
   :ref:`expiration-of-data`.
+
+To learn more about workspaces, see their :ref:`reference
+<workspace-reference>`.
 
 .. _explanation-workers:
 

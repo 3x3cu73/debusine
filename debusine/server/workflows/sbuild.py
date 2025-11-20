@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
@@ -37,6 +37,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     SbuildBuildComponent,
+    SbuildBuildDepResolver,
     SbuildData,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -47,19 +48,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
     TASK_NAME = "sbuild"
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """
+        r"""
         Compute dynamic data for this workflow.
 
         :subject: package name of ``input.source_artifact``
+        :parameter_summary: package name of
+          ``input.source_artifact``\_"version"
         """
         source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(
@@ -166,11 +168,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 # TODO: This duplicates logic from
                 # BaseTaskWithExecutor.backend.
                 backend=(
-                    "unshare"
-                    if self.data.backend == "auto"
+                    BackendType.UNSHARE
+                    if self.data.backend == BackendType.AUTO
                     else self.data.backend
                 ),
                 default_category=CollectionCategory.ENVIRONMENTS,
+                try_variant="sbuild",
             ).id
         except KeyError:
             raise WorkflowValidationError(
@@ -242,7 +245,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             input_.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         assert source_artifact.category == ArtifactCategory.SOURCE_PACKAGE
@@ -256,8 +259,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             codename=codename,
             environment=environment,
             backend=self.data.backend,
-            architecture=architecture,
+            architecture=host_architecture,
+            try_variant="sbuild",
         )
+
+        build_dep_resolver: SbuildBuildDepResolver | None = None
+        aspcud_criteria: str | None = None
+        if (vendor, codename) == ("debian", "experimental"):
+            # https://salsa.debian.org/dsa-team/mirror/dsa-puppet/-/blob/production/modules/buildd/templates/sbuild.conf.erb
+            # TODO: Implement this entirely in task-configuration
+            build_dep_resolver = SbuildBuildDepResolver.ASPCUD
+            aspcud_criteria = (
+                "-count(down),-count(changed,APT-Release:=/experimental/),"
+                "-removed,-changed,-new"
+            )
 
         task_data = SbuildData(
             input=input_,
@@ -274,8 +289,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             build_profiles=self.data.build_profiles,
             extra_repositories=extra_repositories,
             binnmu=self.data.binnmu,
+            build_dep_resolver=build_dep_resolver,
+            aspcud_criteria=aspcud_criteria,
         )
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="sbuild",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -294,6 +311,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 "source_package_name": get_source_package_name(
                     debian_source_package
                 ),
+            },
+        )
+        self.provides_artifact(
+            wr,
+            ArtifactCategory.PACKAGE_BUILD_LOG,
+            f"{self.data.prefix}buildlog-{architecture}",
+            data={
+                "source_package_name": debian_source_package.name,
+                "source_package_version": debian_source_package.version,
+                "architecture": architecture,
             },
         )
 
@@ -356,9 +383,3 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                     "data__deb_fields__Package": binary_package_name
                 },
             )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return f"{self.data.prefix}build a package"

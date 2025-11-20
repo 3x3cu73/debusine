@@ -9,46 +9,53 @@
 
 """debian_pipeline workflow."""
 
+from functools import partial
+from typing import assert_never
+
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic  # type: ignore
 
+from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
+from debusine.server.tasks.wait.models import ConfirmData
 from debusine.server.workflows import (
     Workflow,
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
+    PackagePublishWorkflowData,
     PackageUploadWorkflowData,
+    QAFailOn,
+    QAFailurePolicy,
     QAWorkflowData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
     BackendType,
-    BaseDynamicTaskData,
+    DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
-    TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
 
 class DebianPipelineWorkflow(
-    Workflow[DebianPipelineWorkflowData, BaseDynamicTaskData]
+    Workflow[DebianPipelineWorkflowData, DebianPipelineWorkflowDynamicData]
 ):
     """Debian pipeline workflow."""
 
@@ -56,34 +63,60 @@ class DebianPipelineWorkflow(
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
-        if self.data.reverse_dependencies_autopkgtest_suite is not None:
+        if self.data.qa_suite is not None:
             try:
                 lookup_single(
-                    self.data.reverse_dependencies_autopkgtest_suite,
+                    self.data.qa_suite,
                     self.workspace,
                     user=self.work_request.created_by,
-                    workflow_root=self.work_request.get_workflow_root(),
+                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
-                ).collection
+                )
             except LookupError as e:
                 raise WorkflowValidationError(str(e)) from e
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> DebianPipelineWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
         """
         source_data = workflow_utils.source_package_data(self)
-        return BaseDynamicTaskData(
+
+        source_artifact_id = lookup_single(
+            self.data.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact.id
+
+        return DebianPipelineWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
+            input_source_artifact_id=source_artifact_id,
         )
 
-    def populate(self) -> None:
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return a list with the source package (or empty list)."""
+        if (
+            self.dynamic_data is None
+            or (artifact_id := self.dynamic_data.input_source_artifact_id)
+            is None
+        ):
+            return []
+
+        return [artifact_id]
+
+    def populate(self) -> None:  # noqa: C901
         """Create work requests."""
+        assert self.dynamic_data is not None
+        assert self.dynamic_data.subject is not None
+
+        source_data = workflow_utils.source_package_data(self)
+
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
         else:
@@ -123,28 +156,51 @@ class DebianPipelineWorkflow(
             }
         )
 
-        to_upload = [(self.data.source_artifact, binary_artifacts, False)]
+        # sbuild workflow promises the buildlog-{arch} artifacts
+        package_build_logs = LookupMultiple.parse_obj(
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                "name__startswith": "buildlog-",
+            }
+        )
 
+        to_upload = [
+            (
+                self.data.source_artifact,
+                binary_artifacts,
+                self.dynamic_data.subject,
+                False,
+            )
+        ]
+
+        # Work request that post-QA steps in the pipeline should depend on
+        # for QA confirmation.  Depending on the task data, this may be
+        # automatic or manual.
+        qa_confirmation: WorkRequest | None = None
+
+        qa: WorkRequest | None = None
         if (
             self.data.enable_autopkgtest
             or self.data.enable_reverse_dependencies_autopkgtest
             or self.data.enable_lintian
             or self.data.enable_piuparts
+            or self.data.enable_debdiff
+            or self.data.enable_blhc
         ):
-            self._populate_qa(
+            populate_qa = partial(
+                self._populate_qa,
                 source_artifact=self.data.source_artifact,
-                binary_artifacts=binary_artifacts,
+                package_build_logs=package_build_logs,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                qa_suite=self.data.qa_suite,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
                 enable_reverse_dependencies_autopkgtest=(
                     self.data.enable_reverse_dependencies_autopkgtest
-                ),
-                reverse_dependencies_autopkgtest_suite=(
-                    self.data.reverse_dependencies_autopkgtest_suite
                 ),
                 enable_lintian=self.data.enable_lintian,
                 lintian_backend=self.data.lintian_backend,
@@ -152,7 +208,98 @@ class DebianPipelineWorkflow(
                 enable_piuparts=self.data.enable_piuparts,
                 piuparts_backend=self.data.piuparts_backend,
                 piuparts_environment=self.data.piuparts_environment,
+                enable_blhc=self.data.enable_blhc,
             )
+
+            if self.data.enable_regression_tracking:
+                reference_source_lookup = (
+                    f"{self.data.qa_suite}/source:{source_data.name}"
+                )
+                try:
+                    reference_source = lookup_single(
+                        reference_source_lookup,
+                        self.workspace,
+                        user=self.work_request.created_by,
+                        workflow_root=self.work_request.workflow_root,
+                        expect_type=LookupChildType.ARTIFACT,
+                    ).artifact
+                except KeyError:
+                    # This source package does not exist in qa_suite.  Skip
+                    # regression tracking.
+                    pass
+                else:
+                    reference_source_data = reference_source.create_data()
+                    assert isinstance(
+                        reference_source_data, DebianSourcePackage
+                    )
+                    reference_name = reference_source_data.name
+                    reference_version = reference_source_data.version
+                    populate_qa(
+                        prefix="reference-qa-result|",
+                        source_artifact=reference_source.id,
+                        binary_artifacts=LookupMultiple.parse_obj(
+                            {
+                                "collection": self.data.qa_suite,
+                                "category": ArtifactCategory.BINARY_PACKAGE,
+                                "data__srcpkg_name": reference_name,
+                                "data__srcpkg_version": reference_version,
+                            }
+                        ),
+                        enable_regression_tracking=False,
+                        reference_qa_results=(
+                            self.data.regression_tracking_qa_results
+                        ),
+                        update_qa_results=True,
+                        # The debdiff workflow doesn't contribute any QA
+                        # results, so don't waste time running it here.
+                        enable_debdiff=False,
+                        fail_on=QAFailOn.NEVER,
+                        workflow_data=WorkRequestWorkflowData(
+                            display_name=(
+                                f"QA (reference tests for "
+                                f"{reference_name}_{reference_version})"
+                            ),
+                            step="qa-reference",
+                            expanded=False,
+                        ),
+                    )
+                    qa = populate_qa(
+                        source_artifact=self.data.source_artifact,
+                        binary_artifacts=binary_artifacts,
+                        enable_regression_tracking=True,
+                        reference_qa_results=(
+                            self.data.regression_tracking_qa_results
+                        ),
+                        reference_prefix="reference-qa-result|",
+                        fail_on=QAFailOn.REGRESSION,
+                        enable_debdiff=self.data.enable_debdiff,
+                    )
+
+            if qa is None:
+                qa = populate_qa(
+                    source_artifact=self.data.source_artifact,
+                    binary_artifacts=binary_artifacts,
+                    enable_debdiff=self.data.enable_debdiff,
+                )
+
+            match self.data.qa_failure_policy:
+                case QAFailurePolicy.IGNORE:
+                    pass
+                case QAFailurePolicy.FAIL:
+                    qa_confirmation = qa
+                case QAFailurePolicy.CONFIRM:
+                    qa_confirmation = self._populate_confirmation(
+                        auto_confirm_if_no_failure=True,
+                        confirm_label=(
+                            "Continue the workflow despite QA failures"
+                        ),
+                    )
+                    qa_confirmation.add_dependency(qa)
+                case _ as unreachable:
+                    assert_never(unreachable)
+
+        if qa_confirmation is None and self.data.enable_confirmation:
+            qa_confirmation = self._populate_confirmation()
 
         if (
             self.data.enable_make_signed_source
@@ -173,6 +320,7 @@ class DebianPipelineWorkflow(
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
+                upload_subject,
             ) in self._populate_make_signed_source(
                 binary_artifacts=binary_artifacts,
                 vendor=self.data.vendor,
@@ -182,15 +330,22 @@ class DebianPipelineWorkflow(
                 key=self.data.make_signed_source_key,
                 sbuild_backend=self.data.sbuild_backend,
                 signing_template_names=self.data.signing_template_names,
+                qa_confirmation=qa_confirmation,
             ):
                 to_upload.append(
-                    (upload_source_artifact, upload_binary_artifacts, True)
+                    (
+                        upload_source_artifact,
+                        upload_binary_artifacts,
+                        upload_subject,
+                        True,
+                    )
                 )
 
         if self.data.enable_upload:
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
+                upload_subject,
                 signed_source,
             ) in to_upload:
                 self._populate_package_upload(
@@ -202,11 +357,30 @@ class DebianPipelineWorkflow(
                     merge_uploads=self.data.upload_merge_uploads,
                     since_version=self.data.upload_since_version,
                     key=self.data.upload_key,
+                    binary_key=self.data.upload_binary_key,
                     require_signature=self.data.upload_require_signature,
                     target=self.data.upload_target,
                     delayed_days=self.data.upload_delayed_days,
                     vendor=self.data.vendor,
                     codename=self.data.codename,
+                    subject=upload_subject,
+                    qa_confirmation=qa_confirmation,
+                )
+
+        if self.data.publish_target:
+            for (
+                upload_source_artifact,
+                upload_binary_artifacts,
+                upload_subject,
+                _,
+            ) in to_upload:
+                self._populate_package_publish(
+                    source_artifact=upload_source_artifact,
+                    binary_artifacts=upload_binary_artifacts,
+                    target_suite=self.data.publish_target,
+                    replace=self.data.publish_replace,
+                    subject=upload_subject,
+                    qa_confirmation=qa_confirmation,
                 )
 
     def _populate_sbuild(
@@ -220,9 +394,8 @@ class DebianPipelineWorkflow(
         signing_template_names: dict[str, list[str]],
     ) -> None:
         """Create work request for sbuild workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="sbuild",
-            task_type=TaskTypes.WORKFLOW,
             task_data=SbuildWorkflowData(
                 input=SbuildInput(source_artifact=source_artifact),
                 target_distribution=target_distribution,
@@ -238,68 +411,103 @@ class DebianPipelineWorkflow(
                 step="sbuild",
             ),
         )
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def _populate_qa(
         self,
         *,
+        prefix: str = "",
+        reference_prefix: str = "",
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
+        package_build_logs: LookupMultiple,
         vendor: str,
         codename: str,
         architectures: list[str],
         arch_all_host_architecture: str,
+        qa_suite: LookupSingle | None,
+        reference_qa_results: LookupSingle | None = None,
+        enable_regression_tracking: bool = False,
+        update_qa_results: bool = False,
         enable_autopkgtest: bool,
         autopkgtest_backend: BackendType,
         enable_reverse_dependencies_autopkgtest: bool,
-        reverse_dependencies_autopkgtest_suite: LookupSingle | None,
         enable_lintian: bool,
         lintian_backend: BackendType,
         lintian_fail_on_severity: LintianFailOnSeverity,
         enable_piuparts: bool,
         piuparts_backend: BackendType,
         piuparts_environment: LookupSingle | None,
-    ) -> None:
+        enable_debdiff: bool,
+        enable_blhc: bool,
+        fail_on: QAFailOn = QAFailOn.FAILURE,
+        workflow_data: WorkRequestWorkflowData | None = None,
+    ) -> WorkRequest:
         """Create work request for qa workflow."""
         data = QAWorkflowData(
+            prefix=prefix,
+            reference_prefix=reference_prefix,
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
+            package_build_logs=package_build_logs,
             vendor=vendor,
             codename=codename,
             architectures=architectures,
             arch_all_host_architecture=arch_all_host_architecture,
             extra_repositories=self.data.extra_repositories,
+            qa_suite=qa_suite,
+            reference_qa_results=reference_qa_results,
+            enable_regression_tracking=enable_regression_tracking,
+            update_qa_results=update_qa_results,
             enable_autopkgtest=enable_autopkgtest,
             autopkgtest_backend=autopkgtest_backend,
             enable_reverse_dependencies_autopkgtest=(
                 enable_reverse_dependencies_autopkgtest
-            ),
-            reverse_dependencies_autopkgtest_suite=(
-                reverse_dependencies_autopkgtest_suite
             ),
             enable_lintian=enable_lintian,
             lintian_backend=lintian_backend,
             lintian_fail_on_severity=lintian_fail_on_severity,
             enable_piuparts=enable_piuparts,
             piuparts_backend=piuparts_backend,
+            enable_debdiff=enable_debdiff,
+            enable_blhc=enable_blhc,
+            fail_on=fail_on,
         )
         if piuparts_environment:
             data.piuparts_environment = piuparts_environment
-        wr = self.work_request_ensure_child(
+        if workflow_data is None:
+            workflow_data = WorkRequestWorkflowData(
+                display_name="QA", step="qa"
+            )
+        wr = self.work_request_ensure_child_workflow(
             task_name="qa",
-            task_type=TaskTypes.WORKFLOW,
             task_data=data,
-            workflow_data=WorkRequestWorkflowData(
-                display_name="QA",
-                step="qa",
-            ),
+            task_data_filter=Q(task_data__update_qa_results=update_qa_results),
+            workflow_data=workflow_data,
         )
         # The qa workflow's children will have dependencies on the work
         # requests creating binary_artifacts, but the qa workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
+        return wr
+
+    def _populate_confirmation(
+        self,
+        *,
+        auto_confirm_if_no_failure: bool = False,
+        confirm_label: str = "Continue the workflow",
+    ) -> WorkRequest:
+        """Create a work request acting as a confirmation step."""
+        return self.work_request_ensure_child_wait(
+            task_name="confirm",
+            task_data=ConfirmData(
+                auto_confirm_if_no_failure=auto_confirm_if_no_failure,
+                confirm_label=confirm_label,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="Confirm", step="confirm", needs_input=True
+            ),
+        )
 
     def _populate_make_signed_source(
         self,
@@ -312,11 +520,12 @@ class DebianPipelineWorkflow(
         key: str,
         sbuild_backend: BackendType,
         signing_template_names: dict[str, list[str]],
-    ) -> list[tuple[LookupSingle, LookupMultiple]]:
+        qa_confirmation: WorkRequest | None = None,
+    ) -> list[tuple[LookupSingle, LookupMultiple, str]]:
         """Create work request for make signed source workflow."""
         signing_artifacts: list[LookupSingle] = []
-        to_upload: list[tuple[LookupSingle, LookupMultiple]] = []
-        for arch, names in signing_template_names.items():
+        to_upload: list[tuple[LookupSingle, LookupMultiple, str]] = []
+        for arch, names in sorted(signing_template_names.items()):
             for name in names:
                 # The promises for the signing_artifacts are created
                 # by Sbuild workflow
@@ -327,7 +536,7 @@ class DebianPipelineWorkflow(
                     signing_artifact,
                     self.workspace,
                     user=self.work_request.created_by or AnonymousUser(),
-                    workflow_root=self.work_request.get_workflow_root(),
+                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
                 )
 
@@ -347,13 +556,13 @@ class DebianPipelineWorkflow(
                                 ),
                             }
                         ),
+                        f"{arch}/{name}",
                     )
                 )
 
         signing_template_artifacts = LookupMultiple.parse_obj(signing_artifacts)
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="make_signed_source",
-            task_type=TaskTypes.WORKFLOW,
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=binary_artifacts,
                 signing_template_artifacts=signing_template_artifacts,
@@ -368,12 +577,19 @@ class DebianPipelineWorkflow(
                 display_name="make signed source", step="make_signed_source"
             ),
         )
+
+        # If confirmation is enabled, then the make_signed_source workflow
+        # will not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request for each
+        # architecture).
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
+
         # The make_signed_source workflow's children will have dependencies
         # on the work requests creating binary_artifacts and
         # signing_artifacts, but the make_signed_source workflow itself
         # doesn't need that in order to populate itself.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
         return to_upload
 
@@ -388,16 +604,18 @@ class DebianPipelineWorkflow(
         merge_uploads: bool,
         since_version: str | None,
         key: str | None,
+        binary_key: str | None,
         require_signature: bool,
         target: str,
         delayed_days: int | None,
         vendor: str,
         codename: str,
+        subject: str,
+        qa_confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package upload workflow."""
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_workflow(
             task_name="package_upload",
-            task_type=TaskTypes.WORKFLOW,
             task_data=PackageUploadWorkflowData(
                 source_artifact=(
                     source_artifact if include_source or signed_source else None
@@ -411,16 +629,25 @@ class DebianPipelineWorkflow(
                 since_version=since_version,
                 target_distribution=self.data.upload_target_distribution,
                 key=key,
+                binary_key=binary_key,
                 require_signature=require_signature,
                 target=pydantic.parse_obj_as(PackageUploadTarget, target),
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
-                display_name="package upload", step="package_upload"
+                display_name=f"package upload ({subject})",
+                step=f"package_upload/{subject}",
             ),
         )
+
+        # If confirmation is enabled, then the package_upload workflow will
+        # not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request).
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
 
         # The package_upload workflow's children will have dependencies on
         # the work requests creating source_artifact and binary_artifacts,
@@ -432,10 +659,44 @@ class DebianPipelineWorkflow(
         if signed_source and include_binaries and binary_artifacts:
             self.requires_artifact(wr, source_artifact)
 
-        if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
-            orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run Debian pipeline"
+    def _populate_package_publish(
+        self,
+        *,
+        binary_artifacts: LookupMultiple,
+        source_artifact: LookupSingle,
+        target_suite: LookupSingle,
+        replace: bool,
+        subject: str,
+        qa_confirmation: WorkRequest | None = None,
+    ) -> None:
+        """Create work request for package publish workflow."""
+        wr = self.work_request_ensure_child_workflow(
+            task_name="package_publish",
+            task_data=PackagePublishWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                target_suite=target_suite,
+                replace=replace,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"publish packages ({subject})",
+                step=f"package_publish/{subject}",
+            ),
+        )
+
+        # If confirmation is enabled, then the package_publish workflow will
+        # not be populated until confirmation (to avoid having to poke
+        # around in its internals to find the first work request).
+        if qa_confirmation is not None:
+            wr.add_dependency(qa_confirmation)
+
+        # The package_publish workflow needs to split up debian:upload
+        # binary artifacts into individual debian:binary-package artifacts
+        # when preparing data for the CopyCollectionItems task, so its input
+        # artifacts must exist before it can populate itself.
+        self.requires_artifact(wr, source_artifact)
+        self.requires_artifact(wr, binary_artifacts)
+
+        self.orchestrate_child(wr)

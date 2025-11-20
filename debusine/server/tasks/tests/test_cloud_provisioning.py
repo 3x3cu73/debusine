@@ -12,7 +12,6 @@
 from unittest import mock
 
 from debusine.server.tasks import CloudProvisioning
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
 
@@ -21,13 +20,12 @@ class CloudProvisioningTests(TestCase):
 
     def _task(self) -> CloudProvisioning:
         """Create a CloudProvisioning task."""
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="cloud_provisioning"
+        work_request = self.playground.create_server_task(
+            task_name="cloud_provisioning"
         )
         task = work_request.get_task()
         self.assertIsInstance(task, CloudProvisioning)
         assert isinstance(task, CloudProvisioning)
-        task.set_work_request(work_request)
         return task
 
     def test_get_label(self) -> None:

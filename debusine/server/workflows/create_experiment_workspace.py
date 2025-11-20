@@ -14,7 +14,7 @@ from debusine.server.workflows.models import (
     ExperimentWorkspaceData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
@@ -33,8 +33,7 @@ class CreateExperimentWorkspaceWorkflow(
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
         task_data = CreateExperimentWorkspaceData(**self.data.dict())
-        self.work_request_ensure_child(
-            task_type=TaskTypes.SERVER,
+        self.work_request_ensure_child_server(
             task_name="create_experiment_workspace",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -46,9 +45,13 @@ class CreateExperimentWorkspaceWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        return BaseDynamicTaskData()
+        """
+        Compute dynamic data for this workflow.
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"create experiment workspace {self.data.experiment_name!r}"
+        :subject: experiment name
+        :parameter_summary: experiment name
+        """
+        return BaseDynamicTaskData(
+            subject=self.data.experiment_name,
+            parameter_summary=self.data.experiment_name,
+        )

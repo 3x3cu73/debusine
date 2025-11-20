@@ -9,9 +9,9 @@
 
 """Utility code for testing views."""
 
+import datetime as dt
 import re
 from collections.abc import Callable
-from datetime import datetime
 from typing import Any, TypeVar
 from unittest import mock
 
@@ -155,7 +155,8 @@ class ViewTestMixin(BaseDjangoTestCase):
             self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
             self.assertRegex(
                 response.context["exception"],
-                r"Workspace .+ not found in scope .+",
+                r"Workspace .+ not found in scope .+, or you are not "
+                r"authorized to see it",
             )
 
         with (
@@ -227,15 +228,11 @@ class ViewTestMixin(BaseDjangoTestCase):
         target.assert_not_called()
 
     def assertNavCommonElements(
-        self, tree: lxml.objectify.ObjectifiedElement, is_homepage: bool = False
+        self, tree: lxml.objectify.ObjectifiedElement
     ) -> None:
         """Check that the common elements in the navbar are present."""
-        el = self.assertHasElement(tree, "//a[@class='navbar-brand']")
-
-        if is_homepage:
-            self.assertEqual(el.get("href"), reverse("homepage:homepage"))
-        else:
-            self.assertEqual(el.get("href"), reverse("scopes:detail"))
+        el = self.assertHasElement(tree, "//a[@id='navbar-homepage-link']")
+        self.assertEqual(el.get("href"), reverse("homepage:homepage"))
 
     def assertNavNoWorkspaces(
         self, tree: lxml.objectify.ObjectifiedElement
@@ -275,12 +272,12 @@ class ViewTestMixin(BaseDjangoTestCase):
         workflow_templates: list[WorkflowTemplate],
     ) -> None:
         """Check that the page has the given collections in the navbar."""
-        el = self.assertHasElement(tree, "//li[@id='nav-workflows']")
+        nav = self.assertHasElement(tree, "//li[@id='nav-workflows']")
         if not workflow_templates:
-            workflows_a = self.assertHasElement(el, "a")
-            self.assertFalse(el.xpath("div"))
+            workflows_a = self.assertHasElement(nav, "a")
+            self.assertFalse(nav.xpath("div"))
         else:
-            workflows_a = self.assertHasElement(el, "div/a[@href!='#']")
+            workflows_a = self.assertHasElement(nav, "div/a[@href!='#']")
 
         list_url = reverse(
             "workspaces:workflows:list", kwargs={"wname": workspace.name}
@@ -291,14 +288,22 @@ class ViewTestMixin(BaseDjangoTestCase):
         if not workflow_templates:
             return
 
-        expected: list[tuple[str, str]] = [
-            (list_url + f"?workflow_templates={wt.name}", wt.name)
-            for wt in workflow_templates
-        ]
-        actual: list[tuple[str, str]] = []
-        for li in el.div.ul.li:
-            actual.append((li.a.get("href") or "", li.a.text or ""))
-        self.assertEqual(expected, actual)
+        workflow_list_base_url = reverse(
+            "workspaces:workflows:list",
+            kwargs={"wname": workspace.name},
+        )
+        menu = self.assertHasElement(nav, "*/ul")
+        for wt, li in zip(workflow_templates, menu.li):
+            a = li.a
+            self.assertTextContentEqual(a, wt.name)
+            url = a.get("href")
+            assert url is not None
+            self.assertIn(workflow_list_base_url, url)
+            paginator = self.client.get(url).context["paginator"]
+            self.assertEqual(
+                paginator.table.filters["workflow_templates"].value,
+                wt.name,
+            )
 
     def assertNavNoCollections(
         self, tree: lxml.objectify.ObjectifiedElement
@@ -390,6 +395,6 @@ def html_check_icon(value: bool) -> str:
         return '<i style="color:red;" class="bi bi-x"></i>'
 
 
-def date_format(dt: datetime) -> str:
+def date_format(d: dt.datetime) -> str:
     """Return dt datetime formatted with the Django template format."""
-    return django_date_format(dt, "DATETIME_FORMAT")
+    return django_date_format(d, "DATETIME_FORMAT")

@@ -8,14 +8,13 @@
 # contained in the LICENSE file.
 
 """Tests for the scope views."""
-from datetime import timedelta
+import datetime as dt
 from typing import ClassVar
 
 import lxml
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.context import context
 from debusine.db.models import Scope, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.scopes import urlconf_scope
@@ -46,7 +45,6 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
     scope_workspace: ClassVar[Workspace]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
@@ -136,7 +134,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
 
     def test_list_workspace_expiration(self) -> None:
         """Render public workspace's non-NULL default expiration delay."""
-        self.scenario.workspace.default_expiration_delay = timedelta(400)
+        self.scenario.workspace.default_expiration_delay = dt.timedelta(400)
         self.scenario.workspace.save()
         response = self.client.get(reverse("scopes:detail"))
         tree = self.assertResponseHTML(response)

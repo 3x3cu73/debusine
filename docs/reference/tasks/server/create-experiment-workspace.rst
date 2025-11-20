@@ -1,4 +1,4 @@
-.. _task-create-experiment-workspace:
+.. task:: CreateExperimentWorkspace
 
 CreateExperimentWorkspace task
 ------------------------------
@@ -28,10 +28,11 @@ The base workspace is the workspace that this task runs in.  The task
 creates a new workspace whose name is composed of the name of the base
 workspace and ``experiment_name`` separated by an ASCII hyphen, makes it
 inherit from the base workspace, and gives it the specified expiration
-delay.  It creates a new ephemeral group (or looks up an existing one, if
-``owner_group`` is set), and assigns the ``OWNER`` role for the new
-workspace to that group.  Finally, it copies the specified workflow
-templates to the new workspace.
+delay.  It creates the usual :ref:`singleton collections
+<collection-singleton>` in the new workspace.  It creates a new ephemeral
+group (or looks up an existing one, if ``owner_group`` is set), and assigns
+the ``OWNER`` role for the new workspace to that group.  Finally, it copies
+the specified workflow templates to the new workspace.
 
 If the task creates an ephemeral group, it adds the user who created the
 task to the group with group administration permissions, in order that they

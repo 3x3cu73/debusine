@@ -1,0 +1,26 @@
+{% load artifacts %}
+{% if data %}
+    {% if data.source_artifact_original_id %}
+        <p id="description-source_artifacts">
+            Compare source package {% artifact_link data.source_artifact_original_id %}
+            with {% artifact_link data.source_artifact_new_id %} using debdiff
+        </p>
+    {% else %}
+        <p id="description-binary_artifacts">
+            Compare binary package(s) {% artifact_links data.binary_artifacts_original_ids %}
+            with {% artifact_links data.binary_artifacts_new_ids %} using debdiff
+        </p>
+    {% endif %}
+    <ul>
+        <li id="description-executed_in_environment">
+            Executed in environment
+            {% artifact_link data.environment_id %}
+        </li>
+        {% if data.extra_arguments %}
+            <li id="description-extra_arguments">
+                Extra arguments:
+                {% include "web/_list_to_code.html" with values=data.extra_arguments only %}
+            </li>
+        {% endif %}
+    </ul>
+{% endif %}

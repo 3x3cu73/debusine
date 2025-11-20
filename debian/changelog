@@ -1,3 +1,75 @@
+debusine (0.13.1) unstable; urgency=medium
+
+  * Minor update to resolve autopkgtest failures in Debian.
+    - Fix the debian-pipeline workflow autopkgtest on non-amd64.
+    - Fix an artifact sorting bug in the server workflow.
+    - Fix a regression in dark-mode.
+    - Depend on iproute2 for integration-tests-task-signing.
+
+ -- Stefano Rivera <stefanor@debian.org>  Mon, 17 Nov 2025 14:03:35 +0100
+
+debusine (0.13.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Migrated the web server from daphne to gunicorn+uvicorn.
+    - API responses include links.
+    - Resolve occasional deadlocks in workflow scheduling, that was sometimes
+      seen as autopkgtest timeouts.
+    - Fix deadlocks in test_task.py (Closes: #1119859)
+    - Significant performance improvement for page rendering, especially the
+      home page.
+    - Dark Mode is available in the UI.
+    - CLI: Refactor to use object verb syntax.
+    - Cleanly shut down workers.
+    - Recommend iproute2 in debusine-worker for sbuild unshare backend.
+
+ -- Stefano Rivera <stefanor@debian.org>  Sun, 16 Nov 2025 11:21:33 +0100
+
+debusine (0.12.2) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Repositories are nearing general usability. The debian_pipeline can
+      publish to suites. Indexes can be signed, using the update_suite
+      subworkflow.
+    - Improve the worker's resilience to server errors.
+    - Work around sbuild's autopkgtest backend selection bug (#1110102).
+    - Allow the worker to function in a non-default scope.
+    - UI to edit workspace inheritance.
+  * Add myself to uploaders.
+  * Bump Standards-Version to 4.7.2, no changes needed.
+
+ -- Stefano Rivera <stefanor@debian.org>  Mon, 22 Sep 2025 19:27:50 +0200
+
+debusine (0.12.1) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Add `debusine workspace-inheritance` to configure a workspace's
+      inheritance.
+    - Add shell completion via argcomplete (closes: #1111282).
+    - Return more user-friendly errors if an incorrect file is specified to
+      `debusine provide-signature --local-file`.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 21 Aug 2025 15:53:54 +0100
+
+debusine (0.12.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Implement archives (although currently the only way to get packages
+      into them is by mirroring).  They support snapshot views, so this can
+      be used as an equivalent of snapshot.debian.org.
+    - Require the CONTRIBUTOR role for modifications in public workspaces.
+    - Add a metrics API.
+    - Fix several crashes in expiry scripts.
+    - Many UI improvements, including restructuring the home page around
+      workflows, adding tabs to the work request detail view, and giving
+      workflow tables a mobile-friendly layout.
+    - Add commands to manage task configuration collections.
+    - Add debdiff workflow.
+    - Add split source/binary upload signing, where the developer signs the
+      source package and Debusine signs the binaries.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 15 Aug 2025 08:57:00 +0100
+
 debusine (0.11.3~bpo12+1) bookworm-backports; urgency=medium
 
   * Rebuild for bookworm-backports.

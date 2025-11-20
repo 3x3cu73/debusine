@@ -9,9 +9,10 @@
 
 """Test for the main entry point of debusine."""
 
+import base64
+import datetime as dt
 import secrets
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 try:
     import pydantic.v1 as pydantic
@@ -28,6 +29,7 @@ from debusine.client.models import (
     EnrollPayload,
     FileRequest,
     FilesRequestType,
+    Link,
     LookupMultipleResponse,
     LookupResultType,
     LookupSingleResponse,
@@ -36,8 +38,11 @@ from debusine.client.models import (
     RelationResponse,
     RelationType,
     RelationsResponse,
+    ServerObject,
     StrMaxLength255,
     StrictBaseModel,
+    WorkspaceInheritanceChain,
+    WorkspaceInheritanceChainElement,
     model_to_json_serializable_dict,
 )
 from debusine.test import TestCase
@@ -45,6 +50,38 @@ from debusine.test.test_utils import (
     create_artifact_response,
     create_work_request_response,
 )
+
+
+class LinkTests(TestCase):
+    """Tests for :py:class:`Link`."""
+
+    def test_can_be_str(self) -> None:
+        for link, expected in (
+            (Link(href="foo"), True),
+            (Link(href="foo", type="bar"), False),
+        ):
+            with self.subTest(link=link.dict(exclude_unset=True)):
+                self.assertEqual(link.can_be_str(), expected)
+
+    def test_extra_arguments(self) -> None:
+        link = Link.parse_obj(
+            {"href": "foo", "rel": "bar", "title": "Baz", "type": "wibble"}
+        )
+        self.assertEqual(link.href, "foo")
+        self.assertEqual(link.type, "wibble")
+        self.assertFalse(hasattr(link, "rel"))
+
+
+class ServerObjectTests(TestCase):
+    """Tests for ServerObject."""
+
+    def test_extra_json_fields(self) -> None:
+        # Ensure client models ignore extra fields in serialized data, so that
+        # new ones can be added without breaking old clients
+        serialized = {"extra": 1}
+        o = ServerObject.parse_obj(serialized)
+        self.assertEqual(o.links, {})
+        self.assertFalse(hasattr(o, "extra"))
 
 
 class WorkRequestTests(TestCase):
@@ -63,6 +100,7 @@ class FileTests(TestCase):
 
     def setUp(self) -> None:
         """Set up testing objects."""
+        super().setUp()
         self.size = 10
         self.checksums = {
             "sha256": pydantic.parse_obj_as(
@@ -119,6 +157,7 @@ class ArtifactCreateRequestTests(TestCase):
 
     def setUp(self) -> None:
         """Set up testing objects."""
+        super().setUp()
         self.category = "debian"
         self.workspace = "debian-lts"
         self.files = FilesRequestType(
@@ -133,7 +172,7 @@ class ArtifactCreateRequestTests(TestCase):
             }
         )
         self.data: dict[str, Any] = {}
-        self.expire_at = datetime.now() + timedelta(days=1)
+        self.expire_at = dt.datetime.now() + dt.timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
             category=self.category,
@@ -177,6 +216,7 @@ class ArtifactResponseTests(TestCase):
 
     def setUp(self) -> None:
         """Set up objects."""
+        super().setUp()
         self.artifact_id = 5
         self.files_to_upload = ["README", "src/.dirstamp"]
 
@@ -184,7 +224,7 @@ class ArtifactResponseTests(TestCase):
             id=self.artifact_id,
             category="Testing",
             workspace="some workspace",
-            created_at=datetime.utcnow(),
+            created_at=dt.datetime.now(dt.timezone.utc),
             download_tar_gz_url="https://example.com/some/path/",
             files_to_upload=self.files_to_upload,
         )
@@ -200,6 +240,7 @@ class RelationCreateRequestTests(TestCase):
 
     def setUp(self) -> None:
         """Set up test."""
+        super().setUp()
         self.artifact_id = 1
         self.target_id = 2
 
@@ -310,7 +351,7 @@ class ModelToTest(pydantic.BaseModel):
     """Simple model to be used in a test."""
 
     id: int
-    created_at: datetime
+    created_at: dt.datetime
 
 
 class ModelToDictTests(TestCase):
@@ -319,7 +360,7 @@ class ModelToDictTests(TestCase):
     def test_model_to_json_serializable_dict(self) -> None:
         """model_to_json_serializable_dict return datetime as str."""
         obj_id = 4
-        created_at = datetime.now(tz=timezone.utc)
+        created_at = dt.datetime.now(tz=dt.timezone.utc)
 
         model = ModelToTest(id=obj_id, created_at=created_at)
         expected = {"id": obj_id, "created_at": created_at.isoformat()}
@@ -339,7 +380,7 @@ class AssetResponseTest(TestCase):
             "data": {
                 "purpose": "openpgp",
                 "fingerprint": "ABC123",
-                "public_key": "PUBLIC KEY",
+                "public_key": base64.b64encode(b"PUBLIC KEY").decode(),
                 "description": "Description",
             },
             "work_request": 5,
@@ -371,9 +412,9 @@ class AssetsResponsesTest(TestCase):
                     category=AssetCategory.SIGNING_KEY,
                     workspace="test",
                     data=SigningKeyData(
-                        purpose=KeyPurpose.OPENPGP,
+                        purpose=KeyPurpose.OPENPGP_UPLOAD,
                         fingerprint="ABC123",
-                        public_key="PUBLIC KEY",
+                        public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                         description="Description",
                     ),
                 ).dict()
@@ -552,3 +593,129 @@ class EnrollConfirmPayloadTest(TestCase):
                     outcome=EnrollOutcome.CONFIRM, token=token
                 )
                 self.assertEqual(payload.token, token)
+
+
+class WorkspaceInheritanceChainElementTests(TestCase):
+    """Test for :py:class:`WorkspaceInheritanceChainElement`."""
+
+    def test_from_string(self) -> None:
+        for value, expected in (
+            ("42", WorkspaceInheritanceChainElement(id=42)),
+            ("test", WorkspaceInheritanceChainElement(workspace="test")),
+            (
+                "foo/bar",
+                WorkspaceInheritanceChainElement(scope="foo", workspace="bar"),
+            ),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    WorkspaceInheritanceChainElement.from_string(value),
+                    expected,
+                )
+
+    def test_matches(self) -> None:
+        El = WorkspaceInheritanceChainElement
+        sample = El(id=42, scope="scope", workspace="workspace")
+        for a, b, expected in (
+            (sample, El(id=42), True),
+            (El(id=42, scope="scope", workspace="workspace"), El(id=43), False),
+            (sample, El(workspace="workspace"), True),
+            (sample, El(workspace="invalid"), False),
+            (sample, El(id=42, scope="scope", workspace="workspace"), True),
+            (sample, El(id=43, scope="scope", workspace="workspace"), False),
+            (sample, El(id=42, scope="invalid", workspace="workspace"), False),
+            (sample, El(id=42, scope="scope", workspace="invalid"), False),
+        ):
+            with self.subTest(a=repr(a), b=repr(b)):
+                self.assertEqual(a.matches(b), expected)
+
+    def test_invalid(self) -> None:
+        class Kwargs(TypedDict):
+            id: NotRequired[int]
+            scope: NotRequired[str]
+            workspace: NotRequired[str]
+
+        kwargs: Kwargs
+        for kwargs in (Kwargs(), Kwargs(scope="scope")):
+            with (
+                self.subTest(kwargs=kwargs),
+                self.assertRaisesRegex(
+                    ValueError, r"at least id or workspace need to be set"
+                ),
+            ):
+                WorkspaceInheritanceChainElement(**kwargs)
+
+
+class WorkspaceInheritanceChainTests(TestCase):
+    """Test for :py:class:`WorkspaceInheritanceChain`."""
+
+    def test_empty(self) -> None:
+        val = WorkspaceInheritanceChain()
+        self.assertEqual(val, WorkspaceInheritanceChain(chain=[]))
+
+    def test_from_strings(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        for strings, expected in (
+            ([], chain()),
+            (["42"], chain(El(id=42))),
+            (["test"], chain(El(workspace="test"))),
+            (
+                ["scope/workspace"],
+                chain(El(scope="scope", workspace="workspace")),
+            ),
+            (
+                ["1", "test", "scope/workspace"],
+                chain(
+                    El(id=1),
+                    El(workspace="test"),
+                    El(scope="scope", workspace="workspace"),
+                ),
+            ),
+        ):
+            with self.subTest(strings=strings):
+                self.assertEqual(
+                    WorkspaceInheritanceChain.from_strings(strings), expected
+                )
+
+    def test_add(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        el1 = El(id=1)
+        el2 = El(id=2)
+        for a, b, expected in (
+            (chain(), chain(el1, el2), chain(el1, el2)),
+            (chain(el1), chain(el2), chain(el1, el2)),
+            (chain(el1, el2), chain(), chain(el1, el2)),
+        ):
+            self.assertEqual(a + b, expected)
+
+    def test_sub(self) -> None:
+        El = WorkspaceInheritanceChainElement
+
+        def chain(
+            *args: WorkspaceInheritanceChainElement,
+        ) -> WorkspaceInheritanceChain:
+            return WorkspaceInheritanceChain(chain=list(args))
+
+        el1 = El(id=1)
+        el2 = El(id=2)
+        el3 = El(id=3)
+        for a, b, expected in (
+            (chain(), chain(el1, el2), chain()),
+            (chain(el1, el2), chain(el2), chain(el1)),
+            (chain(el1, el2, el3), chain(), chain(el1, el2, el3)),
+            (chain(el1, el2, el3), chain(el1, el3), chain(el2)),
+        ):
+            with self.subTest(a=repr(a), b=repr(b)):
+                self.assertEqual(a - b, expected)

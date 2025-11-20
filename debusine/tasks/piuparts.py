@@ -16,29 +16,41 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 
 import gzip
 import os
+import re
 import shlex
 import shutil
 import tarfile
+from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
+from debian.debian_support import Version
+
 import debusine.utils
-from debusine.artifacts import BinaryPackages
+from debian import debfile
+from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
+    get_source_package_version,
 )
+from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
+    TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.models import PiupartsData, PiupartsDynamicData
+from debusine.tasks.models import BackendType, PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
@@ -51,6 +63,8 @@ class Piuparts(
 
     TASK_VERSION = 1
 
+    CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
+
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -58,8 +72,13 @@ class Piuparts(
     ) -> None:
         """Initialize (constructor)."""
         super().__init__(task_data, dynamic_task_data)
-        # *.deb paths. Set by self.configure_for_execution()
+        # *.deb paths and versions. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
+        self._deb_versions: dict[str, str] | None = None
+
+        # Version of piuparts in the executor.
+        # Set by self.configure_for_execution()
+        self._piuparts_version: Version | None = None
 
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
@@ -75,6 +94,7 @@ class Piuparts(
 
         :subject: space-separated list of source package names from
           ``input.binary_artifact``
+        :parameter_summary: same as subject with the version (if one package)
         :runtime_context: ``codename:host_architecture`` where ``codename``
           is from ``base_tgz``
         :configuration_context: ``codename`` from ``base_tgz``
@@ -88,6 +108,7 @@ class Piuparts(
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=ExecutorImageCategory.TARBALL,
             set_backend=False,
+            try_variant=False,
         )
 
         self.ensure_artifact_categories(
@@ -98,22 +119,37 @@ class Piuparts(
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         package_names = []
-        for binary_artifact in input_binary_artifacts:
+        source_versions = set()
+        for i, binary_artifact in enumerate(input_binary_artifacts):
             self.ensure_artifact_categories(
-                configuration_key="input.binary_artifact",
+                configuration_key=f"input.binary_artifacts[{i}]",
                 category=binary_artifact.category,
                 expected=(
+                    ArtifactCategory.BINARY_PACKAGE,
                     ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
             assert isinstance(
-                binary_artifact.data, (BinaryPackages, DebianUpload)
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
+            source_versions.add(
+                get_source_package_version(binary_artifact.data)
+            )
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
         configuration_context = base_tgz.data.codename
+        package_names_sorted = sorted(package_names)
+
+        if len(package_names_sorted) == 1 and len(source_versions) == 1:
+            source_version = next(iter(source_versions))
+            parameter_summary = f"{package_names_sorted[0]}_{source_version}"
+        else:
+            parameter_summary = " ".join(package_names_sorted)
+
+        parameter_summary += f" ({self.host_architecture()})"
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(
@@ -123,10 +159,21 @@ class Piuparts(
             ).id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=" ".join(sorted(package_names)),
+            subject=" ".join(package_names_sorted),
+            parameter_summary=parameter_summary,
             runtime_context=runtime_context,
             configuration_context=configuration_context,
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.environment_id,
+            self.dynamic_data.base_tgz_id,
+            *self.dynamic_data.input_binary_artifacts_ids,
+        ]
 
     def fetch_input(self, destination: Path) -> bool:
         """Populate work directory with user-specified binary artifact(s)."""
@@ -168,6 +215,16 @@ class Piuparts(
             )
             return False
 
+        deb_versions: dict[str, str] = {}
+        for file in self._deb_files:
+            pkg = debfile.DebFile(file)
+            try:
+                control = pkg.control.debcontrol()
+                deb_versions[control["Package"]] = control["Version"]
+            finally:
+                pkg.close()
+        self._deb_versions = deb_versions
+
         # Prepare executor
         self._prepare_executor_instance()
 
@@ -182,13 +239,14 @@ class Piuparts(
             check=True,
         )
 
-        # mmdebstrap to use mmtarfilter
         self.run_executor_command(
-            ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+            ["apt-get", "--yes", "install", "piuparts"],
             log_filename="install.log",
             run_as_root=True,
             check=True,
         )
+
+        self._check_piuparts_version()
 
         self._prepare_base_tgz(download_directory)
         self._scripts_dir = download_directory / "scripts"
@@ -196,6 +254,25 @@ class Piuparts(
         self._prepare_scripts(self._scripts_dir)
 
         return True
+
+    def _check_piuparts_version(self) -> None:
+        """Check that the environment contains a supported piuparts version."""
+        # We are root, older piuparts will work
+        if self.backend in (BackendType.INCUS_VM, BackendType.QEMU):
+            return
+
+        # We are inside a container, and can't create device nodes (#638)
+        self._piuparts_version = self.get_package_version("piuparts")
+        min_version = Version("1.5")
+
+        if self._piuparts_version < min_version:
+            raise TaskConfigError(
+                f"The environment contains a version of piuparts "
+                f"({self._piuparts_version}) that is too old. "
+                f"Container-based backends require piuparts >= "
+                f"{min_version}. We recommend a >= trixie environment "
+                f"with an older base_tgz."
+            )
 
     def _prepare_base_tgz(self, download_directory: Path) -> None:
         """
@@ -215,73 +292,133 @@ class Piuparts(
         self._base_tar_data = DebianSystemTarball.parse_obj(
             base_tgz_response.data
         )
-
-        self._base_tar = base_tar_dir / base_tgz_response.data["filename"]
-        assert self._base_tar  # For mypy, otherwise fails below with:
-        #     error: Item "None" of "Path | None" has no \
-        #     attribute "stem" [union-attr]
+        self._base_tar = base_tar_dir / self._base_tar_data.filename
 
         # Is the base_tgz set up for systemd-resolved?
         resolvconf_symlink = False
+        # Does /var/lib/dpkg/available exist?
+        dpkg_available = False
         with tarfile.open(self._base_tar) as tar:
-            for name in (
-                "etc/resolv.conf",
-                "/etc/resolv.conf",
-                "./etc/resolv.conf",
-            ):
-                try:
-                    if tar.getmember(name).issym():  # pragma: no cover
-                        resolvconf_symlink = True
-                        break
-                except KeyError:
-                    continue
+            first_member = tar.getmembers()[0]
+            # How are the members prefixed? Typically ./
+            m = re.search(r"^(?:\.?/)?", first_member.name)
+            assert m  # This regex would match an empty string
+            prefix = m.group(0)
 
-        if not base_tgz_response.data["with_dev"] and not resolvconf_symlink:
+            try:
+                if tar.getmember(
+                    f"{prefix}etc/resolv.conf"
+                ).issym():  # pragma: no cover
+                    resolvconf_symlink = True
+            except KeyError:
+                pass
+
+            try:
+                if tar.getmember(
+                    f"{prefix}var/lib/dpkg/available"
+                ):  # pragma: no cover
+                    dpkg_available = True
+            except KeyError:
+                pass
+
+        if (
+            not base_tgz_response.data["with_dev"]
+            and not resolvconf_symlink
+            and dpkg_available
+        ):
             # No processing needs to be done, the image can stay as
             # .tar.xz (or the format retrieved)
             return
 
-        # /dev/* and/or /etc/resolv.conf will be removed from the image.
-        # Will create a .tar.gz file, and point self._base_tar to the new file.
+        # The tar will be fixed up and self._base_tar pointed at the new file
 
-        processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
-        processed_tar = self._base_tar.with_name(processed_tar_name)
-
-        cmd = ["mmtarfilter"]
+        filter_dirs: list[Path] = []
+        filter_files: list[Path] = []
+        create_empty_files: list[Path] = []
         if base_tgz_response.data["with_dev"]:
-            cmd.append("--path-exclude=/dev/*")
+            filter_dirs.append(Path("/dev"))
         if resolvconf_symlink:
-            cmd.append("--path-exclude=/etc/resolv.conf")
+            # Replace a broken symlink with an empty file
+            filter_files.append(Path("/etc/resolv.conf"))
+            create_empty_files.append(Path("/etc/resolv.conf"))
+        if not dpkg_available:
+            create_empty_files.append(Path("/var/lib/dpkg/available"))
 
-        with (
-            self._base_tar.open("rb") as input_image,
-            processed_tar.open("wb") as output_image,
-        ):
-            self.executor_instance.run(
-                cmd, stdin=input_image, stdout=output_image
-            )
-
-        if resolvconf_symlink:
-            with tarfile.open(processed_tar, "a") as tar:
-                tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
-                tarinfo.mode = 0o644
-                tarinfo.size = 0
-                tar.addfile(tarinfo, BytesIO(b""))
-
-        # Compress the processed tarball for compatibility with piuparts < 1.3
-        processed_tar_gz = processed_tar.with_suffix(".tar.gz")
-        with (
-            open(processed_tar, "rb") as uncompressed,
-            gzip.open(processed_tar_gz, "wb") as compressed,
-        ):
-            shutil.copyfileobj(uncompressed, compressed)
-
-        # Delete unused images
-        self._base_tar.unlink()
-        processed_tar.unlink()
+        processed_tar_gz = self._filter_tar(
+            self._base_tar,
+            filter_dirs=filter_dirs,
+            filter_files=filter_files,
+            create_empty_files=create_empty_files,
+        )
 
         # Use the processed image
         self._base_tar = processed_tar_gz
+
+    def _filter_tar(
+        self,
+        input_: Path,
+        filter_dirs: Collection[Path] = (),
+        filter_files: Collection[Path] = (),
+        create_empty_files: Collection[Path] = (),
+    ) -> Path:
+        """Process a tarball, filtering contents and creating empty files."""
+        processed_tar_name = input_.stem.rsplit(".", 1)[0] + ".tar"
+        output = input_.with_name(processed_tar_name)
+        if input_ == output:
+            raise AssertionError(
+                "We generated a filtered filename that matched the input."
+            )
+
+        with (
+            tarfile.open(input_) as input_tar,
+            tarfile.open(output, mode="w") as output_tar,
+        ):
+            for member in input_tar:
+                path = Path("/" + member.name.lstrip('./'))
+                if any(path.is_relative_to(dir_) for dir_ in filter_dirs):
+                    continue
+                if path in filter_files:
+                    continue
+
+                if member.isfile():
+                    output_tar.addfile(
+                        member, input_tar.extractfile(member.name)
+                    )
+                else:
+                    output_tar.addfile(member)
+
+            for path in create_empty_files:
+                for parent in reversed(path.parents):
+                    if parent == Path("/"):
+                        continue
+                    try:
+                        if output_tar.getmember(f".{parent}").isdir():
+                            continue
+                        raise AssertionError(
+                            f"{parent} exists in the tarball, but not a "
+                            "directory."
+                        )
+                    except KeyError:
+                        tarinfo = tarfile.TarInfo(name=f".{parent}")
+                        tarinfo.mode = 0o755
+                        tarinfo.type = tarfile.DIRTYPE
+                        output_tar.addfile(tarinfo)
+                tarinfo = tarfile.TarInfo(name=f".{path}")
+                tarinfo.mode = 0o644
+                tarinfo.size = 0
+                output_tar.addfile(tarinfo, BytesIO(b""))
+
+        # Compress the processed tarball for compatibility with piuparts < 1.3
+        output_tar_gz = output.with_suffix(".tar.gz")
+        with (
+            open(output, "rb") as uncompressed,
+            gzip.open(output_tar_gz, "wb") as compressed,
+        ):
+            shutil.copyfileobj(uncompressed, compressed)
+
+        output.unlink()
+
+        return output_tar_gz
 
     def _prepare_scripts(self, script_directory: Path) -> None:
         """Prepare scripts for piuparts."""
@@ -292,35 +429,33 @@ class Piuparts(
                 "self._base_tar_data not set, call _prepare_base_tgz first."
             )
         codename = self._base_tar_data.codename
-        supports_deb822_sources = self.supports_deb822_sources(codename)
-        inline_signed_by = self.supports_inline_signed_by(codename)
         post_unpack_script = script_directory / "post_chroot_unpack_debusine"
-        with post_unpack_script.open("w") as f:
+        with (
+            TemporaryDirectory(
+                prefix="debusine-piuparts-"
+            ) as extra_repositories_dir,
+            post_unpack_script.open("w") as f,
+        ):
+            extra_repositories_path = Path(extra_repositories_dir)
+            self.write_extra_repository_config(
+                codename=codename, destination=extra_repositories_path
+            )
+
             f.write("#!/bin/sh\nset -eux\n")
-            if not inline_signed_by:
+            if self.extra_repository_keys:
                 f.write("mkdir -p /etc/apt/keyrings\n")
-            for i, repo in enumerate(self.data.extra_repositories):
-                signed_by = None
-                if not inline_signed_by and repo.signing_key:
-                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
-                    signing_key = shlex.quote(repo.signing_key + "\n")
-                    f.write(f"printf %s {signing_key} > {signed_by}\n")
-
-                if supports_deb822_sources:
-                    source = repo.as_deb822_source(signed_by_filename=signed_by)
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.sources"
-                    )
-                else:
-                    source = (
-                        repo.as_oneline_source(signed_by_filename=signed_by)
-                        + "\n"
-                    )
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.list"
-                    )
-                f.write(f"printf %s {shlex.quote(source)} > {source_file}\n")
-
+            for key in self.extra_repository_keys:
+                f.write(
+                    f"printf %s {shlex.quote(key.read_text())}"
+                    f" > /etc/apt/keyrings/{key.name}\n"
+                )
+            for source in (
+                self.extra_repository_sources + self.extra_repository_lists
+            ):
+                f.write(
+                    f"printf %s {shlex.quote(source.read_text())}"
+                    f" > /etc/apt/sources.list.d/{source.name}\n"
+                )
             f.write("echo DONE\n")
         post_unpack_script.chmod(0o755)
 
@@ -364,15 +499,46 @@ class Piuparts(
         """Piuparts must run as root."""
         return True
 
+    def execution_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Return list of errors."""
+        if build_directory / self.CAPTURE_OUTPUT_FILENAME not in set(
+            build_directory.iterdir()
+        ):
+            return [f"{self.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"]
+
+        return []
+
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
-        """cmd-output.log is enough for now, upload nothing."""
+        """Upload a PiupartsArtifact with the files, data, and relationships."""
+        assert self.debusine is not None
+        assert self._deb_versions is not None
+        assert self._piuparts_version is not None
+        assert self._base_tar_data is not None
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"piuparts {subject}"
-            if (subject := self.get_subject())
-            else "piuparts"
+        base_tar_data = self._base_tar_data
+        piuparts_artifact = PiupartsArtifact.create(
+            piuparts_output=execute_directory / self.CAPTURE_OUTPUT_FILENAME,
+            data=DebianPiuparts(
+                piuparts_version=str(self._piuparts_version),
+                binary_packages=self._deb_versions,
+                architecture=self.data.host_architecture,
+                distribution=f"{base_tar_data.vendor}:{base_tar_data.codename}",
+            ),
         )
+
+        uploaded_piuparts_artifact = self.debusine.upload_artifact(
+            piuparts_artifact,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
+
+        for source_artifact_id in self._source_artifacts_ids:
+            self.debusine.relation_create(
+                uploaded_piuparts_artifact.id,
+                source_artifact_id,
+                RelationType.RELATES_TO,
+            )

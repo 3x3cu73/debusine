@@ -9,7 +9,7 @@
 
 """Tests for scope handling in views."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar, Generic, Protocol, TypeVar, cast
 from unittest import mock
 
@@ -45,7 +45,7 @@ class MiddlewareProtocol(Protocol):
 
     def __call__(
         self, request: django.http.HttpRequest
-    ) -> django.http.HttpResponse:
+    ) -> django.http.HttpResponseBase | Awaitable[django.http.HttpResponseBase]:
         """Call the middleware."""
 
 
@@ -181,6 +181,7 @@ class AuthorizationMiddlewareTests(
         ):
             response = mw(request)
 
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.content, b"expected fail")
         self.assertIsNone(context.user)
@@ -216,6 +217,22 @@ class AuthorizationMiddlewareTests(
         self.assertIs(response, MOCK_RESPONSE)
         self.assertEqual(getattr(request, "_debusine_token"), token)
         self.assertIsNone(context.worker_token)
+        self.assertIsNotNone(context.user)
+
+    def test_user_token_inactive_user(self) -> None:
+        """Inactive users are not allowed."""
+        token = self.playground.create_user_token()
+        assert token.user is not None
+        token.user.is_active = False
+        token.user.save()
+        mw = self.get_middleware()
+        request = self.make_request(token=token)
+        response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.content, b"user token has an inactive user")
+        self.assertIsNone(context.user)
+        self.assertIsNone(context.worker_token)
 
     def test_user_token_logged_in(self) -> None:
         """Check handling of user tokens while logged in."""
@@ -223,12 +240,14 @@ class AuthorizationMiddlewareTests(
         mw = self.get_middleware()
         request = self.make_request(token=token, user=token.user)
         response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(
             response.content,
             b"cannot use both Django and user token authentication",
         )
         self.assertIsNone(context.user)
+        self.assertIsNone(context.worker_token)
 
     def test_user_token_forbidden(self) -> None:
         """Test the forbidden case for user token."""
@@ -246,6 +265,7 @@ class AuthorizationMiddlewareTests(
         ):
             response = mw(request)
 
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.content, b"expected fail")
         self.assertIsNone(context.user)
@@ -290,6 +310,7 @@ class AuthorizationMiddlewareTests(
             token=token, user=self.playground.get_default_user()
         )
         response = mw(request)
+        assert isinstance(response, django.http.HttpResponse)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(
             response.content,

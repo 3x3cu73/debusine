@@ -9,12 +9,13 @@
 
 """Unit tests for the worker pool models."""
 
+import datetime as dt
 import logging
-from datetime import timedelta
 from unittest.mock import PropertyMock, patch
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.assets import (
@@ -62,6 +63,14 @@ class WorkerPoolTests(TestCase):
             worker_pool.__str__(),
             "Id: 42 Name: foo",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.worker_pools import WorkerPoolUI
+
+        request = RequestFactory().get("/")
+        worker_pool = WorkerPool(id=42, name="foo")
+        ui = worker_pool.ui(request)
+        self.assertIsInstance(ui, WorkerPoolUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
@@ -264,7 +273,7 @@ class WorkerPoolTests(TestCase):
         """Terminating a worker records running time statistics."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        worker.instance_created_at = timezone.now() - timedelta(minutes=1)
+        worker.instance_created_at = timezone.now() - dt.timedelta(minutes=1)
         worker.save()
 
         worker_pool.terminate_worker(worker)
@@ -299,8 +308,8 @@ class WorkerPoolTests(TestCase):
         """Terminate a worker retries a running work request."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        work_request_pending = self.playground.create_work_request()
-        work_request_running = self.playground.create_work_request()
+        work_request_pending = self.playground.create_worker_task()
+        work_request_running = self.playground.create_worker_task()
         work_request_running.assign_worker(worker)
         work_request_running.mark_running()
 
@@ -332,9 +341,10 @@ class WorkerPoolTests(TestCase):
         """If a running work request cannot be retried, it is logged."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        work_request_running = self.playground.create_work_request()
+        work_request_running = self.playground.create_worker_task()
         work_request_running.assign_worker(worker)
         work_request_running.task_data = {"invalid": True}
+        work_request_running.configured_task_data = {"invalid": True}
         work_request_running.save()
         work_request_running.mark_running()
 

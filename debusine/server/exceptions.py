@@ -11,9 +11,14 @@
 
 import logging
 import traceback
-from collections.abc import Iterable
 from typing import Any, NoReturn, TYPE_CHECKING
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
+from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.views import exception_handler, set_rollback
@@ -23,6 +28,8 @@ from debusine.db.models import Workspace
 
 if TYPE_CHECKING:
     from debusine.server.views import ProblemResponse
+
+    ErrorDict = pydantic.error_wrappers.ErrorDict
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +41,8 @@ class DebusineAPIException(APIException):
         self,
         title: str,
         detail: str | None = None,
-        validation_errors: Iterable[Any] | None = None,
+        validation_errors: dict[str, Any] | None = None,
+        pydantic_validation_errors: list["ErrorDict"] | None = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
         rollback_transaction: bool = True,
     ) -> None:
@@ -42,9 +50,21 @@ class DebusineAPIException(APIException):
         super().__init__(code=str(status_code))
         self.debusine_title = title
         self.debusine_detail = detail
-        self.debusine_validation_errors = validation_errors
         self.debusine_status_code = status_code
         self.rollback_transaction = rollback_transaction
+        if pydantic_validation_errors is not None:
+            if validation_errors is not None:
+                raise ValueError(
+                    "Cannot accept both validation_errors and "
+                    "pydantic_validation_errors."
+                )
+            validation_errors = {}
+            for error in pydantic_validation_errors:
+                for loc in error['loc']:
+                    validation_errors.setdefault(str(loc), []).append(
+                        error['msg']
+                    )
+        self.debusine_validation_errors = validation_errors
 
 
 def raise_workspace_not_found(workspace: str | Workspace) -> NoReturn:
@@ -80,6 +100,10 @@ def debusine_exception_handler(
                 validation_errors=exc.debusine_validation_errors,
                 status_code=exc.debusine_status_code,
             )
+        case Http404():
+            return ProblemResponse(
+                title="Object not found", status_code=status.HTTP_404_NOT_FOUND
+            )
         case _:
             rest_response = exception_handler(exc, context)
 
@@ -97,6 +121,10 @@ def debusine_exception_handler(
                 formatted_traceback,
             )
 
-            return ProblemResponse(
+            result = ProblemResponse(
                 title="Error", detail=detail, status_code=status_code
             )
+            # Annotate the response with the original exception, so that
+            # BaseDjangoTestCase.format_api_response can find it and print it
+            setattr(result, "_original_exception", exc)
+            return result

@@ -9,11 +9,13 @@
 
 """debusine auth views."""
 
+import abc
 from collections import defaultdict
 from functools import cached_property
 from typing import Any, cast
 
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -31,7 +33,12 @@ from debusine.db.models.auth import (
 from debusine.server.signon.providers import Provider
 from debusine.server.signon.signon import Signon
 from debusine.server.signon.views import SignonLogoutMixin
-from debusine.web.forms import GroupAddUserForm, ModelFormBase, TokenForm
+from debusine.web.forms import (
+    BootstrapMixin,
+    GroupAddUserForm,
+    ModelFormBase,
+    TokenForm,
+)
 from debusine.web.views.base import (
     BaseUIView,
     CreateViewBase,
@@ -42,6 +49,7 @@ from debusine.web.views.base import (
     SingleObjectMixinBase,
     UpdateViewBase,
 )
+from debusine.web.views.places import Place
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import (
     GroupAuditLogTable,
@@ -50,10 +58,18 @@ from debusine.web.views.tables import (
 )
 
 
+class AuthenticationBootstrapForm(BootstrapMixin, AuthenticationForm):
+    """Django's AuthenticationForm using BootstrapMixin from Debusine."""
+
+    pass
+
+
 class LoginView(BaseUIView, auth_views.LoginView):
     """Class for the login view."""
 
+    base_template = "web/_base_unscoped.html"
     template_name = "account/login.html"
+    form_class = AuthenticationBootstrapForm
     title = "Log in"
 
     def get(
@@ -77,6 +93,7 @@ class LogoutView(
 ):
     """Class for the logout view."""
 
+    base_template = "web/_base_unscoped.html"
     template_name = "account/logged_out.html"
     title = "Logged out"
 
@@ -91,14 +108,15 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
     """Show user details."""
 
     model = User
+    base_template = "web/_base_unscoped.html"
     template_name = "web/user-detail.html"
     # We need something that is not "user" not to confuse it with the
     # current user
     context_object_name = "person"
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return self.object.get_full_name()
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return self.object.ui(self.request).place
 
     def get_queryset(self) -> QuerySet[User]:
         """All workspaces for authenticated users or only public ones."""
@@ -146,6 +164,8 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
 class TokenView(BaseUIView):
     """Base view for token management."""
 
+    base_template = "web/_base_unscoped.html"
+
     @cached_property
     def user(self) -> User:
         """Return the user for which we manage tokens."""
@@ -189,15 +209,11 @@ class UserTokenListView(TokenView, ListViewBase[Token]):
         return Token.objects.filter(user=self.user).order_by('created_at')
 
 
-class TokenFormView(TokenView, FormMixinBase[TokenForm]):
+class TokenFormView(TokenView, FormMixinBase[TokenForm], abc.ABC):
     """Mixin for views using TokenForm."""
 
     form_class = TokenForm
     action: str
-
-    def get_title(self) -> str:
-        """Get the default title for the view."""
-        return f"{self.action} token"
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Add action name to context data."""
@@ -231,12 +247,19 @@ class UserTokenCreateView(TokenFormView, CreateViewBase[Token, TokenForm]):
         ctx["person"] = self.user
         return ctx
 
-    def get_title(self) -> str:
-        """Switch title if we have a newly created token."""
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
         if self.object:
-            return "Token created"
+            title = "Token created"
         else:
-            return super().get_title()
+            title = f"{self.action} token"
+
+        return Place(
+            title=title,
+            url=reverse(
+                "user:token-create", kwargs={"username": self.user.username}
+            ),
+        )
 
     def get_template_names(self) -> list[str]:
         """Switch template if we have a newly created token."""
@@ -271,6 +294,16 @@ class UserTokenUpdateView(TokenFormView, UpdateViewBase[Token, TokenForm]):
     template_name = "web/user_token-form.html"
     action = "Edit"
 
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return Place(
+            title=f"{self.action} token",
+            url=reverse(
+                "user:token-edit",
+                kwargs={"username": self.user.username, "pk": self.object.pk},
+            ),
+        )
+
     def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
         return super().get_queryset().filter(user=self.user)
@@ -295,13 +328,17 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
     """List groups for a user."""
 
     model = GroupMembership
+    base_template = "web/_base_unscoped.html"
     template_name = "web/user_group-list.html"
     context_object_name = "membership_list"
     ordering = "group__name"
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"{self.user} group list in scope {context.scope}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return Place(
+            title=f"{self.user} group list in scope {context.scope}",
+            url=reverse("user:groups", kwargs={"username": self.user.username}),
+        )
 
     @cached_property
     def user(self) -> User:
@@ -341,9 +378,9 @@ class GroupDetailView(
     template_name = "web/group-detail.html"
     context_object_name = "group"
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Group {self.object}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return self.object.ui(self.request).place
 
     def get_object(
         self, queryset: QuerySet[Group, Group] | None = None
@@ -494,9 +531,18 @@ class MembershipDeleteView(
     model = GroupMembership
     template_name = "web/membership-confirm_delete.html"
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Remove user from {self.object.group}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return Place(
+            title=f"Remove user from {self.object.group}",
+            url=reverse(
+                "groups:remove-member",
+                kwargs={
+                    "group": self.object.group.name,
+                    "user": self.object.user.username,
+                },
+            ),
+        )
 
     def form_valid(
         self, form: ModelFormBase[GroupMembership]  # noqa: U100
@@ -542,6 +588,9 @@ class GroupAuditLogView(
         """All audit log entries for the current group."""
         return self.group.audit_log.select_related("actor")
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"Audit log for {self.group}"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return Place(
+            title=f"Audit log for {self.group}",
+            url=reverse("groups:audit-log", kwargs={"group": self.group.name}),
+        )

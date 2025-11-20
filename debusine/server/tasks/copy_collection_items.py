@@ -34,8 +34,8 @@ from debusine.server.collections.lookup import (
 )
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CopyCollectionItemsData
+from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class CannotCopy(Exception):
@@ -43,7 +43,8 @@ class CannotCopy(Exception):
 
 
 class CopyCollectionItems(
-    BaseServerTask[CopyCollectionItemsData, BaseDynamicTaskData]
+    BaseServerTask[CopyCollectionItemsData, BaseDynamicTaskData],
+    DefaultDynamicData[CopyCollectionItemsData],
 ):
     """Task that copies items into target collections."""
 
@@ -96,10 +97,7 @@ class CopyCollectionItems(
                         dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
                     ) as temp_file,
                 ):
-                    # https://github.com/python/mypy/issues/15031
-                    shutil.copyfileobj(
-                        source_file, temp_file
-                    )  # type: ignore[misc]
+                    shutil.copyfileobj(source_file, temp_file)
                     temp_file.flush()
                     target_file_backend.add_file(Path(temp_file.name), file)
             FileInArtifact.objects.create(
@@ -107,6 +105,7 @@ class CopyCollectionItems(
                 path=file_in_artifact.path,
                 file=file,
                 complete=True,
+                content_type=file_in_artifact.content_type,
             )
         return new_artifact
 
@@ -210,25 +209,32 @@ class CopyCollectionItems(
         assert self.work_request is not None
         assert self.workspace is not None
 
+        target_collection_lookups = {
+            copies.target_collection for copies in self.data.copies
+        }
+        target_collections = {
+            lookup: lookup_single(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
+                workflow_root=self.work_request.workflow_root,
+                expect_type=LookupChildType.COLLECTION,
+            ).collection
+            for lookup in target_collection_lookups
+        }
+
         for copies in self.data.copies:
             source_items = lookup_multiple(
                 copies.source_items,
                 self.workspace,
                 user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
+                workflow_root=self.work_request.workflow_root,
                 expect_type=LookupChildType.ANY,
             )
-            target_collection = lookup_single(
-                lookup=copies.target_collection,
-                workspace=self.work_request.workspace,
-                user=self.work_request.created_by,
-                workflow_root=self.work_request.get_workflow_root(),
-                expect_type=LookupChildType.COLLECTION,
-            ).collection
             for source_item in source_items:
                 self.copy_item(
                     source_item,
-                    target_collection,
+                    target_collections[copies.target_collection],
                     unembargo=copies.unembargo,
                     replace=copies.replace,
                     name_template=copies.name_template,
@@ -238,12 +244,6 @@ class CopyCollectionItems(
                 )
 
         return True
-
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        return BaseDynamicTaskData()
 
     def get_label(self) -> str:
         """Return the task label."""

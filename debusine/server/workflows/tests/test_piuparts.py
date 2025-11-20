@@ -8,92 +8,424 @@
 # contained in the LICENSE file.
 
 """Unit tests for the piuparts workflow."""
-from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
-from debusine.db.context import context
-from debusine.db.models import TaskDatabase, WorkRequest
+from collections.abc import Sequence
+from typing import Any, ClassVar
+
+from django.test import override_settings
+from django.utils import timezone
+
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianPiuparts,
+    DebianSourcePackage,
+    TaskTypes,
+)
+from debusine.client.models import LookupChildType
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Collection,
+    CollectionItem,
+    TaskDatabase,
+    WorkRequest,
+)
+from debusine.db.models.work_requests import SkipWorkRequest
+from debusine.server.collections.lookup import lookup_single
+from debusine.server.scheduler import schedule
+from debusine.server.workflows import WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     PiupartsWorkflowData,
     SbuildWorkflowData,
+    WorkRequestWorkflowData,
 )
 from debusine.server.workflows.piuparts import PiupartsWorkflow
-from debusine.server.workflows.tests.helpers import TestWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithArtifacts,
+    BackendType,
     BaseDynamicTaskData,
     LookupMultiple,
+    OutputData,
+    RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
-    TaskTypes,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class PiupartsWorkflowTests(TestCase):
+class PiupartsWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[PiupartsWorkflow]
+):
     """Unit tests for :py:class:`PiupartsWorkflow`."""
+
+    source_artifact: ClassVar[Artifact]
+    binary_artifact1: ClassVar[Artifact]
+    binary_artifact2: ClassVar[Artifact]
+    binary_artifact3: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+        cls.binary_artifact1 = (
+            cls.playground.create_minimal_binary_package_artifact("hello1")
+        )
+        cls.binary_artifact2 = (
+            cls.playground.create_minimal_binary_package_artifact("hello2")
+        )
+        cls.binary_artifact3 = (
+            cls.playground.create_minimal_binary_package_artifact("hello3")
+        )
 
     def create_piuparts_workflow(
         self,
         *,
-        extra_task_data: dict[str, Any],
+        extra_task_data: dict[str, Any] | None = None,
+        validate: bool = True,
     ) -> PiupartsWorkflow:
         """Create a piuparts workflow."""
         task_data = {
-            "binary_artifacts": [39, 46, 53],
+            "source_artifact": self.source_artifact.pk,
+            "binary_artifacts": [
+                self.binary_artifact1.pk,
+                self.binary_artifact2.pk,
+                self.binary_artifact3.pk,
+            ],
             "vendor": "debian",
             "codename": "bookworm",
         }
-        task_data.update(extra_task_data)
+        if extra_task_data is not None:
+            task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="piuparts", task_data=task_data
+            task_name="piuparts", task_data=task_data, validate=validate
         )
-        return PiupartsWorkflow(wr)
+        return self.get_workflow(wr)
+
+    def add_qa_result(
+        self,
+        qa_results: Collection,
+        package: str,
+        version: str,
+        architecture: str,
+        *,
+        binary_packages: dict[str, str],
+        distribution: str,
+    ) -> CollectionItem:
+        """Add a piuparts result to a ``debian:qa-results`` collection."""
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+        )
+        return qa_results.manager.add_artifact(
+            self.playground.create_artifact(
+                category=ArtifactCategory.PIUPARTS,
+                data=DebianPiuparts(
+                    piuparts_version="1.6.0",
+                    binary_packages=binary_packages,
+                    architecture=architecture,
+                    distribution=distribution,
+                ),
+            )[0],
+            user=self.playground.get_default_user(),
+            variables={
+                "package": package,
+                "version": version,
+                "architecture": architecture,
+                "timestamp": int(timezone.now().timestamp()),
+                "work_request_id": work_request.id,
+            },
+        )
+
+    def orchestrate(
+        self,
+        *,
+        task_data: PiupartsWorkflowData,
+        source_artifact: Artifact,
+        architectures: Sequence[str],
+        parent: WorkRequest | None = None,
+        pipeline_task_name: str = "examplepipeline",
+    ) -> WorkRequest:
+        """Create and orchestrate a PiupartsWorkflow."""
+
+        class ExamplePipeline(
+            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """
+            Pipeline workflow that provides a promise (e.g. by Sbuild).
+
+            Piuparts will use the promise.
+            """
+
+            TASK_NAME = pipeline_task_name
+
+            def populate(self_) -> None:
+                """Populate the pipeline."""
+                source_data = source_artifact.create_data()
+                assert isinstance(source_data, DebianSourcePackage)
+
+                sbuild = self_.work_request_ensure_child_workflow(
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(source_artifact=source_artifact.id),
+                        target_distribution="debian:sid",
+                        architectures=list(architectures),
+                    ),
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="sbuild", step="sbuild"
+                    ),
+                )
+                self.playground.advance_work_request(sbuild, mark_running=True)
+                for architecture in architectures:
+                    child = sbuild.create_child_worker(
+                        task_name="sbuild",
+                        task_data=SbuildData(
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
+                            host_architecture=architecture,
+                            environment="debian/match:codename=sid",
+                        ),
+                    )
+                    self_.provides_artifact(
+                        child,
+                        ArtifactCategory.BINARY_PACKAGE,
+                        f"build-{architecture}",
+                        data={
+                            "source_package_name": source_data.name,
+                            "architecture": architecture,
+                        },
+                    )
+                sbuild.unblock_workflow_children()
+
+                piuparts = self_.work_request_ensure_child_workflow(
+                    task_name="piuparts",
+                    task_data=task_data,
+                    workflow_data=WorkRequestWorkflowData(
+                        display_name="piuparts", step="piuparts"
+                    ),
+                )
+                self_.orchestrate_child(piuparts)
+
+        root = self.playground.create_workflow(
+            task_name=pipeline_task_name, parent=parent
+        )
+        self.assertTrue(orchestrate_workflow(root))
+
+        return root
+
+    def test_validate_input(self) -> None:
+        """validate_input passes a valid case."""
+        w = self.create_piuparts_workflow()
+
+        w.validate_input()
+
+    def test_validate_input_bad_qa_suite(self) -> None:
+        """validate_input raises errors in looking up a suite."""
+        w = self.create_piuparts_workflow(
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
+            validate=False,
+        )
+
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            "'nonexistent@debian:suite' does not exist or is hidden",
+        ):
+            w.validate_input()
+
+    def test_validate_input_bad_reference_qa_results(self) -> None:
+        """validate_input raises errors in looking up reference QA results."""
+        w = self.create_piuparts_workflow(
+            extra_task_data={
+                "reference_qa_results": "nonexistent@debian:qa-results"
+            },
+            validate=False,
+        )
+
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            "'nonexistent@debian:qa-results' does not exist or is hidden",
+        ):
+            w.validate_input()
+
+    def test_has_current_reference_qa_result_no_match(self) -> None:
+        """_has_current_reference_qa_result: no matching result."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_qa_result(
+            sid_qa_results,
+            "other",
+            "1.0-1",
+            "amd64",
+            binary_packages={"other": "1.0-1"},
+            distribution="debian:sid",
+        )
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-1"
+            )
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertFalse(
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_different_version(self) -> None:
+        """_has_current_reference_qa_result: result for different version."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_qa_result(
+            sid_qa_results,
+            "hello",
+            "1.0-1",
+            "amd64",
+            binary_packages={"hello": "1.0-1"},
+            distribution="debian:sid",
+        )
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-2"
+            )
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertFalse(
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
+        )
+
+    def test_has_current_reference_qa_result_current(self) -> None:
+        """_has_current_reference_qa_result: current result."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_qa_result(
+            sid_qa_results,
+            "hello",
+            "1.0-1",
+            "amd64",
+            binary_packages={"hello": "1.0-1"},
+            distribution="debian:sid",
+        )
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-1"
+            )
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.assertTrue(
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
+        )
 
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        with context.disable_permission_checks():
-            # Expected architectures as per intersection of architectures
-            # of binary_artifacts and requested architectures
-            binaries_all = (
-                self.playground.create_minimal_binary_packages_artifact(
-                    "hello", "1.0.0", "1.0.0", "all"
-                )
+        # Expected architectures as per intersection of architectures of
+        # binary_artifacts and requested architectures
+        source = self.playground.create_source_artifact(
+            name="hello", version="1.0.0"
+        )
+        binaries_all = self.playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0.0", "1.0.0", "all"
+        )
+        binaries_amd64 = (
+            self.playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0.0", "1.0.0", "amd64"
             )
-            binaries_amd64 = (
-                self.playground.create_minimal_binary_packages_artifact(
-                    "hello", "1.0.0", "1.0.0", "amd64"
-                )
-            )
-            binaries_i386 = (
-                self.playground.create_minimal_binary_packages_artifact(
-                    "hello", "1.0.0", "1.0.0", "i386"
-                )
-            )
+        )
+        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0.0", "1.0.0", "i386"
+        )
 
-            o = self.playground.create_workflow(
-                task_name="piuparts",
-                task_data={
-                    "binary_artifacts": [
-                        binaries_all.id,
-                        binaries_amd64.id,
-                        binaries_i386.id,
-                    ],
-                    "vendor": "debian",
-                    "codename": "bookworm",
-                    "extra_repositories": [
-                        {
-                            "url": "http://example.com/",
-                            "suite": "bookworm",
-                            "components": ["main"],
-                        }
-                    ],
-                },
-            )
-        PiupartsWorkflow(o).populate()
+        o = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data={
+                "source_artifact": source.id,
+                "binary_artifacts": [
+                    binaries_all.id,
+                    binaries_amd64.id,
+                    binaries_i386.id,
+                ],
+                "vendor": "debian",
+                "codename": "bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
+            },
+        )
+        self.get_workflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
             task_type=TaskTypes.WORKER,
@@ -110,12 +442,14 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
-                    "binary_artifacts": [
-                        f"{binaries_all.id}@artifacts",
-                        f"{binaries_amd64.id}@artifacts",
-                    ]
+                    "binary_artifacts": sorted(
+                        [
+                            f"{binaries_all.id}@artifacts",
+                            f"{binaries_amd64.id}@artifacts",
+                        ]
+                    )
                 },
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
@@ -130,7 +464,16 @@ class PiupartsWorkflowTests(TestCase):
             },
         )
 
-        self.assertEqual(piuparts_wr.event_reactions_json, {})
+        self.assert_work_request_event_reactions(
+            piuparts_wr,
+            on_success=[
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
+                    collection="internal@collections",
+                    name_template="piuparts-amd64",
+                )
+            ],
+        )
 
         piuparts_wr = piuparts_wrs.get(
             task_data__input__binary_artifacts__contains=(
@@ -140,12 +483,14 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
-                    "binary_artifacts": [
-                        f"{binaries_all.id}@artifacts",
-                        f"{binaries_i386.id}@artifacts",
-                    ]
+                    "binary_artifacts": sorted(
+                        [
+                            f"{binaries_all.id}@artifacts",
+                            f"{binaries_i386.id}@artifacts",
+                        ]
+                    )
                 },
                 "host_architecture": "i386",
                 "base_tgz": "debian/match:codename=bookworm",
@@ -160,7 +505,16 @@ class PiupartsWorkflowTests(TestCase):
             },
         )
 
-        self.assertEqual(piuparts_wr.event_reactions_json, {})
+        self.assert_work_request_event_reactions(
+            piuparts_wr,
+            on_success=[
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
+                    collection="internal@collections",
+                    name_template="piuparts-i386",
+                )
+            ],
+        )
 
         # If only Architecture: all binary packages are provided
         # in binary_artifacts, then piuparts will be run once for
@@ -168,6 +522,7 @@ class PiupartsWorkflowTests(TestCase):
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
+                "source_artifact": source.id,
                 "binary_artifacts": [
                     binaries_all.id,
                     binaries_amd64.id,
@@ -180,7 +535,7 @@ class PiupartsWorkflowTests(TestCase):
                 "environment": "debian/match:codename=trixie",
             },
         )
-        PiupartsWorkflow(o).populate()
+        self.get_workflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
             task_type=TaskTypes.WORKER,
@@ -198,7 +553,7 @@ class PiupartsWorkflowTests(TestCase):
         self.assertEqual(
             piuparts_wr.task_data,
             {
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "input": {
                     "binary_artifacts": [
                         f"{binaries_all.id}@artifacts",
@@ -213,7 +568,9 @@ class PiupartsWorkflowTests(TestCase):
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
-        self.playground.create_debian_environment(codename="experimental")
+        self.playground.create_debian_environment(
+            codename="experimental", variant="piuparts"
+        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
@@ -232,7 +589,483 @@ class PiupartsWorkflowTests(TestCase):
         repo = child.task_data["extra_repositories"][0]
         self.assertEqual(repo["suite"], "experimental")
 
+    def test_populate_has_current_reference_qa_result(self) -> None:
+        """The workflow does nothing with a current reference QA result."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.add_qa_result(
+            sid_qa_results,
+            "hello",
+            "1.0-1",
+            "amd64",
+            binary_packages={"hello": "1.0-1"},
+            distribution="debian:sid",
+        )
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.get_workflow(wr).populate()
+
+        self.assertQuerySetEqual(wr.children.all(), [])
+
+    def test_populate_no_previous_reference_qa_result(self) -> None:
+        """The workflow produces a reference QA result if there is none."""
+        sid_suite = self.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        source_item = sid_suite.manager.add_artifact(
+            source_artifact,
+            user=self.playground.get_default_user(),
+            variables={"component": "main", "section": "devel"},
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.get_workflow(wr).populate()
+
+        [child] = wr.children.all()
+        self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(child.task_type, TaskTypes.WORKER)
+        self.assertEqual(child.task_name, "piuparts")
+        self.assertEqual(
+            child.task_data,
+            {
+                "backend": BackendType.UNSHARE,
+                "base_tgz": "debian/match:codename=sid",
+                "environment": "debian/match:codename=sid",
+                "extra_repositories": None,
+                "host_architecture": "amd64",
+                "input": {
+                    "binary_artifacts": [f"{binary_artifact.id}@artifacts"]
+                },
+            },
+        )
+        qa_result_action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.PIUPARTS},
+            collection=f"sid@{CollectionCategory.QA_RESULTS}",
+            variables={
+                "package": "hello",
+                "version": "1.0-1",
+                "architecture": "amd64",
+                "timestamp": int(source_item.created_at.timestamp()),
+                "work_request_id": child.id,
+            },
+        )
+        self.assert_work_request_event_reactions(
+            child,
+            on_assignment=[
+                ActionSkipIfLookupResultChanged(
+                    lookup=(
+                        f"sid@{CollectionCategory.QA_RESULTS}/"
+                        f"latest:piuparts_hello_amd64"
+                    ),
+                    collection_item_id=None,
+                    promise_name=None,
+                )
+            ],
+            on_failure=[qa_result_action],
+            on_success=[
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
+                    collection="internal@collections",
+                    name_template="reference-qa-result|piuparts-amd64",
+                ),
+                qa_result_action,
+            ],
+        )
+
+        # Completing the work request stores the QA result.
+        result, _ = self.playground.create_artifact(
+            category=ArtifactCategory.PIUPARTS,
+            data=DebianPiuparts(
+                piuparts_version="1.6.0",
+                binary_packages={"hello": "1.0-1"},
+                architecture="amd64",
+                distribution="debian:sid",
+            ),
+            work_request=child,
+        )
+        self.playground.advance_work_request(
+            child, mark_pending=True, result=WorkRequest.Results.SUCCESS
+        )
+        self.assertEqual(
+            lookup_single(
+                f"sid@{CollectionCategory.QA_RESULTS}/"
+                f"latest:piuparts_hello_amd64",
+                child.workspace,
+                user=child.created_by,
+                expect_type=LookupChildType.ARTIFACT,
+            ).artifact,
+            result,
+        )
+
+    def test_populate_reference_qa_result_backs_off(self) -> None:
+        """Reference tasks are skipped if another workflow got there first."""
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        sid_qa_results = self.playground.create_collection(
+            "sid", CollectionCategory.QA_RESULTS
+        )
+        self.playground.create_debian_environment(
+            codename="sid", variant="piuparts"
+        )
+
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                architecture="amd64",
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="sid",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+            ),
+        )
+
+        self.get_workflow(wr).populate()
+
+        racing_qa_result = self.add_qa_result(
+            sid_qa_results,
+            "hello",
+            "1.0-1",
+            "amd64",
+            binary_packages={"hello": "1.0-1"},
+            distribution="debian:sid",
+        )
+        [child] = wr.children.all()
+        self.playground.advance_work_request(child, mark_pending=True)
+
+        with self.assertRaises(SkipWorkRequest):
+            child.assign_worker(self.playground.create_worker())
+
+        self.assertEqual(child.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(child.result, WorkRequest.Results.SKIPPED)
+        self.assertEqual(
+            child.output_data,
+            OutputData(
+                skip_reason=(
+                    f"Result of lookup "
+                    f"'sid@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:piuparts_hello_amd64' changed"
+                )
+            ),
+        )
+        self.assertEqual(
+            lookup_single(
+                f"sid@{CollectionCategory.QA_RESULTS}/"
+                f"latest:piuparts_hello_amd64",
+                child.workspace,
+                user=child.created_by,
+                expect_type=LookupChildType.ARTIFACT,
+            ).collection_item,
+            racing_qa_result,
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    @preserve_task_registry()
+    def test_callback_regression_analysis(self) -> None:
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
+        architectures = ["amd64", "arm64", "i386", "ppc64el", "s390x"]
+
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        reference_binary_artifacts = {
+            arch: self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-1", architecture=arch
+            )
+            for arch in architectures
+            if arch != "ppc64el"
+        }
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+        new_binary_artifacts = {
+            arch: self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello", srcpkg_version="1.0-2", architecture=arch
+            )
+            for arch in architectures
+        }
+
+        root = self.playground.create_workflow(mark_running=True)
+        reference = self.orchestrate(
+            task_data=PiupartsWorkflowData(
+                prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                update_qa_results=True,
+                source_artifact=reference_source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        artifact.id
+                        for artifact in reference_binary_artifacts.values()
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            source_artifact=reference_source_artifact,
+            architectures=architectures,
+            parent=root,
+            pipeline_task_name="referencepipeline",
+        )
+        new = self.orchestrate(
+            task_data=PiupartsWorkflowData(
+                reference_prefix="reference-qa-result|",
+                qa_suite=f"sid@{CollectionCategory.SUITE}",
+                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
+                enable_regression_tracking=True,
+                source_artifact=new_source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            source_artifact=new_source_artifact,
+            architectures=architectures,
+            parent=root,
+        )
+
+        # Unblock the piuparts tasks.
+        for sbuild in reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
+        for sbuild in new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
+
+        reference_piuparts_workflow = reference.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="piuparts"
+        )
+        reference_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in reference_piuparts_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="piuparts"
+            )
+        }
+        reference_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.PIUPARTS,
+                data=DebianPiuparts(
+                    piuparts_version="1.6.0",
+                    binary_packages={"hello": "1.0-1"},
+                    architecture=architecture,
+                    distribution="debian:sid",
+                ),
+                workspace=reference.workspace,
+                work_request=reference_tasks[architecture],
+            )[0]
+            for architecture in architectures
+            if architecture != "ppc64el"
+        }
+        for arch, artifact in reference_results.items():
+            self.playground.create_artifact_relation(
+                artifact,
+                reference_binary_artifacts[arch],
+                ArtifactRelation.Relations.RELATES_TO,
+            )
+        new_piuparts_workflow = new.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="piuparts"
+        )
+        new_tasks = {
+            wr.task_data["host_architecture"]: wr
+            for wr in new_piuparts_workflow.children.filter(
+                task_type=TaskTypes.WORKER, task_name="piuparts"
+            )
+        }
+        new_results = {
+            architecture: self.playground.create_artifact(
+                category=ArtifactCategory.PIUPARTS,
+                data=DebianPiuparts(
+                    piuparts_version="1.6.0",
+                    binary_packages={"hello": "1.0-1"},
+                    architecture=architecture,
+                    distribution="debian:sid",
+                ),
+                workspace=new.workspace,
+                work_request=new_tasks[architecture],
+            )[0]
+            for architecture in architectures
+        }
+        for arch, artifact in new_results.items():
+            self.playground.create_artifact_relation(
+                artifact,
+                new_binary_artifacts[arch],
+                ArtifactRelation.Relations.RELATES_TO,
+            )
+
+        self.assertIsNone(new_piuparts_workflow.output_data)
+        self.assertEqual(schedule(), [])
+        self.playground.advance_work_request(
+            reference_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
+        self.assertEqual(schedule(), [])
+        self.playground.advance_work_request(
+            new_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+        )
+
+        self.schedule_and_run_workflow_callback(new_piuparts_workflow)
+
+        expected_analysis: list[tuple[str, RegressionAnalysisStatus, None]] = [
+            ("amd64", RegressionAnalysisStatus.STABLE, None),
+        ]
+        new_piuparts_workflow.refresh_from_db()
+        self.assert_regression_analysis(
+            new_piuparts_workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
+        )
+
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "arm64": WorkRequest.Statuses.BLOCKED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_piuparts_workflow, expected_callback_statuses
+        )
+
+        for architecture, reference_result, new_result, status in (
+            (
+                "arm64",
+                WorkRequest.Results.SUCCESS,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+            ),
+            (
+                "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.STABLE,
+            ),
+            (
+                "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.NO_RESULT,
+            ),
+            (
+                "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.IMPROVEMENT,
+            ),
+        ):
+            if reference_result is not None:
+                self.playground.advance_work_request(
+                    reference_tasks[architecture], result=reference_result
+                )
+            self.playground.advance_work_request(
+                new_tasks[architecture], result=new_result
+            )
+            expected_analysis.append((architecture, status, None))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
+
+        self.assert_callback_statuses(
+            new_piuparts_workflow, expected_callback_statuses
+        )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("arm64", "i386", "ppc64el", "s390x"):
+            self.schedule_and_run_workflow_callback(new_piuparts_workflow)
+
+            new_piuparts_workflow.refresh_from_db()
+            self.assert_regression_analysis(
+                new_piuparts_workflow,
+                "1.0-1",
+                reference_results,
+                "1.0-2",
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_piuparts_workflow, expected_callback_statuses
+            )
+
     def test_compute_dynamic_data_binary_package(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
@@ -241,19 +1074,23 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello in debian:trixie"
+            ),
         )
 
     def test_compute_dynamic_data_binary_packages(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_minimal_binary_packages_artifact(
                 srcpkg_name="hello"
@@ -262,19 +1099,23 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello in debian:trixie"
+            ),
         )
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_1 = (
             self.playground.create_minimal_binary_packages_artifact(
                 srcpkg_name="hello"
@@ -289,6 +1130,7 @@ class PiupartsWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
+                source_artifact=source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [binary_artifact_1.id, binary_artifact_2.id]
                 ),
@@ -296,35 +1138,37 @@ class PiupartsWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PiupartsWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello linux-base"),
+            BaseDynamicTaskData(
+                subject="hello linux-base",
+                parameter_summary="hello linux-base in debian:trixie",
+            ),
         )
 
     def test_compute_dynamic_data_collection_raise_error(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_debian_environments_collection()
         )
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [f"{binary_artifact.id}@collections"]
-                ),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = PiupartsWorkflow(wr)
-
         with self.assertRaisesRegex(
             LookupError,
             f"^'{binary_artifact.id}@collections' is of type 'collection' "
             f"instead of expected 'artifact_or_promise'",
         ):
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            self.playground.create_workflow(
+                task_name="piuparts",
+                task_data=PiupartsWorkflowData(
+                    source_artifact=source_artifact.id,
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        [f"{binary_artifact.id}@collections"]
+                    ),
+                    vendor="debian",
+                    codename="trixie",
+                ),
+            )
 
     def test_compute_dynamic_data_binary_promises(self) -> None:
         source_artifact = self.playground.create_source_artifact()
@@ -332,7 +1176,7 @@ class PiupartsWorkflowTests(TestCase):
         with preserve_task_registry():
 
             class ExamplePipeline(
-                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+                SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
             ):
                 """
                 Pipeline workflow that provides a promise (e.g. by Sbuild).
@@ -342,8 +1186,7 @@ class PiupartsWorkflowTests(TestCase):
 
                 def populate(self) -> None:
                     """Populate the pipeline."""
-                    sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    sbuild = self.work_request.create_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -353,7 +1196,7 @@ class PiupartsWorkflowTests(TestCase):
                             architectures=["amd64"],
                         ),
                     )
-                    sbuild = sbuild.create_child(
+                    sbuild = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -387,10 +1230,10 @@ class PiupartsWorkflowTests(TestCase):
                         },
                     )
 
-                    self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW,
+                    self.work_request.create_child_workflow(
                         task_name="piuparts",
                         task_data=PiupartsWorkflowData(
+                            source_artifact=source_artifact.id,
                             binary_artifacts=LookupMultiple.parse_obj(
                                 [
                                     "internal@collections/name:build-amd64",
@@ -404,23 +1247,20 @@ class PiupartsWorkflowTests(TestCase):
                     )
 
             root = self.playground.create_workflow(task_name="examplepipeline")
-            root.mark_running()
-            orchestrate_workflow(root)
+            self.assertTrue(orchestrate_workflow(root))
 
             piuparts = WorkRequest.objects.get(
                 task_type=TaskTypes.WORKFLOW,
                 task_name="piuparts",
             )
 
-            computed_data = PiupartsWorkflow(piuparts).compute_dynamic_data(
+            computed_data = self.get_workflow(piuparts).compute_dynamic_data(
                 TaskDatabase(piuparts)
             )
             self.assertEqual(
-                computed_data, BaseDynamicTaskData(subject="hello linux-base")
+                computed_data,
+                BaseDynamicTaskData(
+                    subject="hello linux-base",
+                    parameter_summary="hello linux-base in debian:sid",
+                ),
             )
-
-    @context.disable_permission_checks()
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        w = self.create_piuparts_workflow(extra_task_data={})
-        self.assertEqual(w.get_label(), "run piuparts")

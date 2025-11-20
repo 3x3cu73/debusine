@@ -1,0 +1,25 @@
+{% extends base_template %}
+{% load debusine %}
+{% block navbar %}{% endblock %}
+{% block content %}
+    <div id="archive-suites">
+        {% if suites %}
+            <p>This archive contains the following suites:</p>
+            <ul>
+                {% for suite in suites %}
+                    <li>
+                        <p>{{ suite.name }}: {{ suite.description|default_if_none:"" }}</p>
+                        <pre><code>{{ suite.as_deb822_source }}</code></pre>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>This archive is empty.</p>
+        {% endif %}
+    </div>
+{% endblock %}
+{% block footer %}
+    {% withscope scope %}
+        {% include "web/footer.html" %}
+    {% endwithscope %}
+{% endblock %}

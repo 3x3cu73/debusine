@@ -11,17 +11,19 @@
 
 import asyncio
 import concurrent.futures
+import datetime as dt
 import functools
 import logging
+import re
 import secrets
 import signal
 import socket
 import threading
-import time
+import time as tm
 from collections.abc import AsyncGenerator, Awaitable
 from contextlib import asynccontextmanager
-from datetime import datetime
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, Literal
 from unittest import mock
 from unittest.mock import MagicMock
@@ -30,19 +32,20 @@ import aiohttp
 import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_reqrep import ConnectionKey
-from aiohttp.web import json_response
-from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
+from aiohttp.web import Response, json_response
+from aiohttp.web_exceptions import (
+    HTTPForbidden,
+    HTTPInternalServerError,
+    HTTPServiceUnavailable,
+)
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
 import debusine.tasks.models as task_models
-from debusine.artifacts.models import RuntimeStatistics
+from debusine.artifacts.models import RuntimeStatistics, TaskTypes
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
-from debusine.client.models import (
-    WorkRequestResponse,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
@@ -57,12 +60,17 @@ from debusine.tasks.models import (
     OutputDataError,
     SbuildData,
     SbuildInput,
-    TaskTypes,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask
+from debusine.tasks.tests.helper_mixin import (
+    SampleBaseExternalTask,
+    SampleBaseTask,
+)
 from debusine.test import TestCase
-from debusine.test.test_utils import create_artifact_response
+from debusine.test.test_utils import (
+    create_artifact_response,
+    create_work_request_response,
+)
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 from debusine.worker.system_information import (
@@ -136,6 +144,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             worker_type=worker_type,
             config=config,
         )
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = Path("/nonexistent")
 
         try:
             # If the caller of setup_worker created an event loop
@@ -505,6 +514,35 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertRaises(exception):
             await self.worker.connect()
 
+    async def test_close_exits_connect_loop(self) -> None:
+        """The main loop in connect() stops if we explicitly close."""
+        self.setup_valid_token()
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['token_disabled_error']
+        ]
+
+        self.setup_worker(disable_endless_retry=False)
+        assert self.worker is not None
+
+        async def process_message(
+            msg: aiohttp.WSMessage, client: Debusine  # noqa: U100
+        ) -> bool:
+            assert self.worker is not None
+            await self.worker.close()
+            return False
+
+        with (
+            mock.patch.object(
+                self.worker, "_process_message", side_effect=process_message
+            ),
+            mock.patch.object(
+                self.worker, "_raise_try_again"
+            ) as try_again_mock,
+        ):
+            await self.worker.connect()
+
+        try_again_mock.assert_not_called()
+
     async def test_connection_error_token_disabled_try_again(self) -> None:
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
@@ -547,24 +585,6 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_process_message_dynamic_metadata_request(self) -> None:
         """Worker receives a request to send the dynamic metadata."""
-        executors_metadata = {"executor:unshare:available": True}
-        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
-
-        analyze_executors_patcher = mock.patch(
-            "debusine.worker._worker.analyze_worker_all_executors",
-            autospec=True,
-        )
-        mocked_analyze_executors = analyze_executors_patcher.start()
-        mocked_analyze_executors.return_value = executors_metadata
-        self.addCleanup(analyze_executors_patcher.stop)
-
-        analyze_tasks_patcher = mock.patch(
-            'debusine.tasks.BaseTask.analyze_worker_all_tasks', autospec=True
-        )
-        mocked_analyze_tasks = analyze_tasks_patcher.start()
-        mocked_analyze_tasks.return_value = tasks_metadata
-        self.addCleanup(analyze_tasks_patcher.stop)
-
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['request_dynamic_metadata']
@@ -575,28 +595,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        send_dynamic_metadata = self.patch_worker("_send_dynamic_metadata")
+
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends system_metadata(task_models.WorkerType.EXTERNAL),
         # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
-
-        assert self.server_latest_request is not None
-        self.assertEqual(
-            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
-        )
-
-        self.assertTrue(self.server_latest_request.is_authenticated)
-
-        self.assertEqual(
-            self.server_latest_request.json_content,
-            {
-                **system_metadata(task_models.WorkerType.EXTERNAL),
-                **executors_metadata,
-                **tasks_metadata,
-            },
-        )
+        send_dynamic_metadata.assert_called_once()
 
     async def test_process_message_dynamic_metadata_request_signing(
         self,
@@ -632,6 +639,87 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             {
                 **system_metadata(task_models.WorkerType.SIGNING),
             },
+        )
+
+    async def test_send_dynamic_metadata(self) -> None:
+        """Test a successful dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            self.assertLogs(level=logging.DEBUG) as logs,
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        regex = r'Sent dynamic_metadata \(response: 204\) Dynamic metadata: .*'
+        found = sum(
+            int(re.search(regex, log) is not None) for log in logs.output
+        )
+        self.assertEqual(found, 1)
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
+        )
+
+        self.assertTrue(self.server_latest_request.is_authenticated)
+
+        self.assertEqual(
+            self.server_latest_request.json_content,
+            {
+                **system_metadata(task_models.WorkerType.EXTERNAL),
+                **executors_metadata,
+                **tasks_metadata,
+            },
+        )
+
+    async def test_send_dynamic_metadata_failed(self) -> None:
+        """Test a failed dynamic metadata update."""
+        executors_metadata = {"executor:unshare:available": True}
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+
+        self.setup_worker()
+        self.setup_valid_token()
+        assert self.worker is not None
+
+        self.server_config.dynamic_metadata_status_code = (
+            HTTPServiceUnavailable.status_code
+        )
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            self.assertLogsContains(
+                'INFO:root:Failed to send dynamic_metadata: (response: 503): '
+            ),
+        ):
+            await self.worker._send_dynamic_metadata({})
+
+        assert self.server_latest_request is not None
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
         )
 
     def assert_request_done_times(
@@ -860,11 +948,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(debusine_server.token, self.config.token)
         self.assertEqual(debusine_server.base_api_url, self.config.api_url)
 
-        work_request_completed_mocked.assert_called_once_with(
-            task.work_request_id, json_result, mock.ANY
-        )
+        work_request_completed_mocked.assert_called_once()
+        call_args = work_request_completed_mocked.call_args[0]
 
-        output_data = work_request_completed_mocked.call_args[0][2]
+        client = call_args[0]  # the self arg
+        self.assertEqual(client.scope, "testscope")
+        self.assertEqual(call_args[1], task.work_request_id)
+        self.assertEqual(call_args[2], json_result)
+
+        output_data = call_args[3]
         self.assertIsInstance(output_data, OutputData)
         runtime_statistics = output_data.runtime_statistics
         assert runtime_statistics is not None
@@ -872,7 +964,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker._task_start_cpu_time is not None
         self.assertLessEqual(
             runtime_statistics.duration,
-            time.monotonic() - self.worker._task_start_time,
+            tm.monotonic() - self.worker._task_start_time,
         )
         self.assertLessEqual(
             runtime_statistics.cpu_time,
@@ -982,8 +1074,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             # Allow the execute call to finish
             lock.release()
 
-    async def test_log_work_request_cannot_report_logs(self) -> None:
-        """Worker can't report to the server, so logs this."""
+    async def test_log_work_request_cannot_report_exits(self) -> None:
+        """Worker can't report to the server, so logs this and exits."""
         # Mock Sbuild.execute()
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
@@ -1009,11 +1101,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         work_request_completed_mocked.side_effect = Exception("network error")
 
-        with self.assertLogsContains(
-            "Cannot reach server", level=logging.ERROR
+        with (
+            self.assertLogsContains("Cannot reach server", level=logging.ERROR),
+            mock.patch(
+                "debusine.worker.Worker._exit_worker", autospec=True
+            ) as exit_worker,
         ):
             async with self.completed_task():
                 await self.worker.connect()
+            exit_worker.assert_called_once()
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker: ServerConfig.GetNextForWorkerResponse
@@ -1047,6 +1143,23 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             ServerConfig.GetNextForWorkerResponse.INVALID_JSON
         )
 
+    async def test_request_work_request_retries(self) -> None:
+        """_request_work_request retires failed requests."""
+        self.server_config.get_next_for_worker = Response(
+            status=HTTPServiceUnavailable.status_code
+        )
+        self.setup_worker()
+        assert self.worker is not None
+
+        def sleep(delay: float) -> None:  # noqa: U100
+            self.server_config.get_next_for_worker = (
+                ServerConfig.GetNextForWorkerResponse.VALID_WORK_REQUEST
+            )
+
+        self.patch_worker("_asyncio_sleep", side_effect=sleep)
+        response = await self.worker._request_work_request()
+        self.assertIsNotNone(response)
+
     async def assert_execute_work_request_send_and_log_error(
         self,
         error_msg: str,
@@ -1073,9 +1186,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 await self.worker.connect()
 
         work_request_completed_mocked.assert_called_once_with(
-            mock.ANY, "error", mock.ANY
+            mock.ANY, mock.ANY, "error", mock.ANY
         )
-        work_request_id, _, output_data = (
+        _, work_request_id, _, output_data = (
             work_request_completed_mocked.call_args[0]
         )
         self.assertIsInstance(work_request_id, int)
@@ -1103,7 +1216,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class ServerTest(
-            TestBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
+            SampleBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
@@ -1118,11 +1231,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "servertest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Server",
             task_name="servertest",
-            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
+            created_at=dt.datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
@@ -1151,7 +1264,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestBaseExternalTask[
+            SampleBaseExternalTask[
                 SigningTestData, task_models.BaseDynamicTaskData
             ],
         ):
@@ -1165,11 +1278,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Signing",
             task_name="signingtest",
-            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
+            created_at=dt.datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
@@ -1194,11 +1307,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_worker_task_on_signing_worker(self) -> None:
         """A signing worker refuses to run a worker task."""
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Worker",
             task_name="noop",
-            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
+            created_at=dt.datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
@@ -1229,7 +1342,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestBaseExternalTask[
+            SampleBaseExternalTask[
                 SigningTestData, task_models.BaseDynamicTaskData
             ],
         ):
@@ -1243,11 +1356,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
         )
 
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Signing",
             task_name="signingtest",
-            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
+            created_at=dt.datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
@@ -1275,11 +1388,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_unknown_task_name(self) -> None:
         """A worker refuses to run a task with an unknown name."""
-        next_work_request = WorkRequestResponse(
+        next_work_request = create_work_request_response(
             id=52,
             task_type="Worker",
             task_name="nonexistent",
-            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
+            created_at=dt.datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
@@ -1304,13 +1417,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:
-        """Patch self.worker._debusine. Return its mock."""
+        """Patch Debusine.work_request_completed_update. Return its mock."""
         # setup_worker must be called first.
         assert self.worker is not None
 
-        patcher = mock.patch.object(
-            self.worker._debusine,
-            "work_request_completed_update",
+        patcher = mock.patch(
+            "debusine.client.debusine.Debusine.work_request_completed_update",
             autospec=True,
         )
         mocked = patcher.start()
@@ -1334,8 +1446,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1344,11 +1457,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         log_message = "Disconnected. Reason: 'unknown'"
 
         with self.assertLogsContains(log_message):
-            message_processed = await self.worker._process_message(msg)
+            message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1363,9 +1477,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertRaises(TokenDisabledError) as exc:
-            await self.worker._process_message(msg)
+            await self.worker._process_message(msg, client)
 
         self.assertEqual(str(exc.exception), "Disabled token")
 
@@ -1380,9 +1495,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertRaises(TokenDisabledError) as exc:
-            await self.worker._process_message(msg)
+            await self.worker._process_message(msg, client)
 
         self.assertEqual(str(exc.exception), "Unknown")
 
@@ -1399,9 +1515,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         with self.assertLogsContains('SOMETHING_NOT_IMPLEMENTED'):
-            processed = await self.worker._process_message(msg)
+            processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(processed)
 
@@ -1410,8 +1527,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         msg = WSMessage(WSMsgType.PING, None, None)
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1421,6 +1539,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         log_message = (
             "Worker._process_message: unexpected type: <class 'str'> is not an "
@@ -1428,7 +1547,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             message_processed = await self.worker._process_message(
-                msg  # type: ignore[arg-type]
+                msg, client  # type: ignore[arg-type]
             )
 
         self.assertFalse(message_processed)
@@ -1439,8 +1558,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
-        message_processed = await self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
 
@@ -1591,7 +1711,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         test_signals = [signal.SIGINT, signal.SIGTERM]
 
         for test_signal in test_signals:
-            with self.subTest(test_signal=test_signal):
+            with self.subTest(test_signal=repr(test_signal)):
                 sig_handler = self.worker._create_task_signal_int_term_handler(
                     test_signal
                 )
@@ -1718,6 +1838,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """Assert that _send_task_result does not send the result (aborted)."""
         self.setup_worker()
         assert self.worker is not None
+        client = self.worker._create_client()
 
         work_request_completed_update = (
             self.patch_debusine_work_request_completed_update()
@@ -1731,7 +1852,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Noop has been aborted", level=logging.INFO
         ):
-            await self.worker._send_task_result(11, concurrent.futures.Future())
+            await self.worker._send_task_result(
+                11, concurrent.futures.Future(), client
+            )
 
         work_request_completed_update.assert_not_called()
 
@@ -1825,3 +1948,71 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(task_statistics_poller.cancelling())
         self.assertIsNone(self.worker._task_statistics_poller)
+
+    async def test_run_after_work_request_hook(self) -> None:
+        """Run a simple script via _run_after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        hook_dir = Path(self.create_temporary_directory())
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = hook_dir
+
+        marker = hook_dir / "marker"
+        script = hook_dir / "hook"
+        script.write_text(
+            dedent(
+                f"""\
+                #!/bin/sh
+                touch {marker}
+                """
+            )
+        )
+        script.chmod(0o755)
+        await self.worker._run_after_work_request_hook()
+        self.assertTrue(marker.exists())
+
+    async def test_run_after_work_request_hook_error(self) -> None:
+        """Run a simple failing script via _run_after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        hook_dir = Path(self.create_temporary_directory())
+        self.worker.AFTER_WORK_REQUEST_HOOK_DIR = hook_dir
+
+        script = hook_dir / "hook"
+        script.write_text(
+            dedent(
+                """\
+                #!/bin/sh
+                exit 1
+                """
+            )
+        )
+        script.chmod(0o755)
+        with self.assertLogsContains(
+            f"Hooks failed to execute in {str(hook_dir)!r} .\n"
+            "stdout:\n"
+            "\n"
+            "stderr:\n"
+            f"run-parts: {str(hook_dir)}/hook exited with return code 1",
+            level=logging.WARNING,
+        ):
+            await self.worker._run_after_work_request_hook()
+
+    async def test_send_task_result_runs_after_work_request_hook(self) -> None:
+        """Assert that _send_task_result calls _after_work_request_hook."""
+        self.setup_worker()
+        assert self.worker is not None
+
+        self.worker._task_name = "Noop"
+        self.worker._task_running = Noop({"result": False})
+        self.worker._initialize_statistics()
+        self.worker._task_running.abort()
+        client = self.worker._create_client()
+
+        with self.assertLogsContains(
+            "No hooks in '/nonexistent'", level=logging.DEBUG
+        ):
+            await self.worker._send_task_result(
+                11, concurrent.futures.Future(), client=client
+            )

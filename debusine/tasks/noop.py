@@ -11,12 +11,14 @@
 
 from pathlib import Path
 
-from debusine.tasks import BaseExternalTask
+from debusine.tasks import BaseExternalTask, DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData, NoopData
-from debusine.tasks.server import TaskDatabaseInterface
 
 
-class Noop(BaseExternalTask[NoopData, BaseDynamicTaskData]):
+class Noop(
+    BaseExternalTask[NoopData, BaseDynamicTaskData],
+    DefaultDynamicData[NoopData],
+):
     """
     Task that returns a boolean (execute() depending on the result field).
 
@@ -28,14 +30,3 @@ class Noop(BaseExternalTask[NoopData, BaseDynamicTaskData]):
     def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Return self.data.result (was sent by the client)."""
         return self.data.result
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "noop"
-
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
-        """Resolve artifact lookups for this task."""
-        return BaseDynamicTaskData()

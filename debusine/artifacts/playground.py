@@ -9,6 +9,7 @@
 
 """Infrastructure to create mock artifact data."""
 
+import datetime as dt
 import email.utils
 import hashlib
 import re
@@ -16,7 +17,6 @@ import subprocess
 import tempfile
 import textwrap
 from collections.abc import Set
-from datetime import UTC, datetime
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -76,10 +76,16 @@ class ArtifactPlayground:
         name: str = "hello",
         version: str = "1.0-1",
         architecture: str = "all",
+        source_name: str | None = None,
+        source_version: str | None = None,
     ) -> BinaryPackage:
         """Create a BinaryPackage artifact."""
         deb = destdir / f"{name}_{version}_{architecture}.deb"
-        cls.write_deb_file(deb, source_name=name, source_version=version)
+        cls.write_deb_file(
+            deb,
+            source_name=source_name or name,
+            source_version=source_version or version,
+        )
         return BinaryPackage.create(file=deb)
 
     @classmethod
@@ -90,9 +96,12 @@ class ArtifactPlayground:
         source: bool = True,
         src_name: str = "hello",
         version: str = "1.0-1",
+        src_architectures: set[str] | None = None,
         binary: bool = False,
         binaries: list[str] | None = None,
         bin_architecture: str = "all",
+        section: str = "unknown",
+        priority: str = "optional",
     ) -> Upload:
         """Create an Upload artifact."""
         architectures: set[str] = set()
@@ -122,6 +131,7 @@ class ArtifactPlayground:
                 source=src_name,
                 binaries=binaries,
                 version=version,
+                architectures=src_architectures,
             )
             files += [dsc] + src_files
         if binary:
@@ -129,7 +139,13 @@ class ArtifactPlayground:
             for bin_name in binaries:
                 deb = destdir / f"{bin_name}_{version}_{bin_architecture}.deb"
                 cls.write_deb_file(
-                    deb, source_name=src_name, source_version=version
+                    deb,
+                    source_name=src_name,
+                    source_version=version,
+                    extra_control_fields={
+                        "Section": section,
+                        "Priority": priority,
+                    },
                 )
                 files.append(deb)
         else:
@@ -143,6 +159,7 @@ class ArtifactPlayground:
             source=src_name,
             binaries=binaries,
             version=version,
+            section=section,
         )
         return Upload.create(changes_file=changes)
 
@@ -153,6 +170,7 @@ class ArtifactPlayground:
         *,
         source: str | None = None,
         version: str | None = None,
+        architecture: str | None = None,
     ) -> PackageBuildLog:
         """Create a PackageBuildLog artifact."""
         if source is None or version is None:
@@ -176,6 +194,7 @@ class ArtifactPlayground:
             file=file,
             source=source,
             version=version,
+            architecture=architecture,
         )
 
     @classmethod
@@ -187,6 +206,7 @@ class ArtifactPlayground:
         source_version: str | None = None,
         control_file_names: list[str] | None = None,
         maintainer: str = "Example Maintainer <example@example.org>",
+        extra_control_fields: dict[str, str] | None = None,
         data_files: dict[PurePath, bytes] | None = None,
         data_symlinks: dict[PurePath, PurePath] | None = None,
     ) -> dict[str, Any]:
@@ -218,6 +238,9 @@ class ArtifactPlayground:
             )
             if source != package:
                 control_contents += f"Source: {source}\n"
+            if extra_control_fields is not None:
+                for key, value in extra_control_fields.items():
+                    control_contents += f"{key}: {value}\n"
             (build_directory / "DEBIAN" / "control").write_text(
                 control_contents
             )
@@ -238,7 +261,13 @@ class ArtifactPlayground:
                     )
                     (build_directory / data_path).symlink_to(target)
             subprocess.run(
-                ["dpkg-deb", "--build", build_directory, path],
+                [
+                    "dpkg-deb",
+                    "--root-owner-group",
+                    "--build",
+                    build_directory,
+                    path,
+                ],
                 stdout=subprocess.DEVNULL,
             )
 
@@ -258,6 +287,7 @@ class ArtifactPlayground:
         architectures: set[str] | None = None,
         binnmu: bool = False,
         maintainer: str = "Example Maintainer <example@example.org>",
+        section: str = "unknown",
     ) -> dict[str, Any]:
         """Write dsc or changes file with files information."""
         architectures = set(architectures or set())
@@ -297,18 +327,23 @@ class ArtifactPlayground:
             case deb822.Dsc:
                 if binaries is None:
                     binaries = [source]
-                changes_contents += textwrap.dedent(
-                    f"""\
-                    Binary: {', '.join(binaries)}
-                    Homepage: http://www.gnu.org/software/{source}/
-                    Standards-Version: 4.3.0
-                    Package-List:
-                     {source} deb devel optional arch=any
-                    """
+                changes_contents += (
+                    textwrap.dedent(
+                        f"""\
+                        Binary: {', '.join(binaries)}
+                        Homepage: http://www.gnu.org/software/{source}/
+                        Standards-Version: 4.3.0
+                        Package-List:
+                        """
+                    )
+                    + "".join(
+                        f" {binary} deb devel optional arch=any\n"
+                        for binary in binaries
+                    )
                 )
             case deb822.Changes:
-                timestamp = datetime(
-                    2024, 12, 1, 0, 0, 0, tzinfo=UTC
+                timestamp = dt.datetime(
+                    2024, 12, 1, 0, 0, 0, tzinfo=dt.UTC
                 ).timestamp()
                 changes_contents += textwrap.dedent(
                     f"""\
@@ -338,7 +373,9 @@ class ArtifactPlayground:
                     " only Dsc and Changes are supported"
                 )
         changes_contents += cls.hash_deb822_files(
-            file_type, {file.name: file.read_bytes() for file in files}
+            file_type,
+            {file.name: file.read_bytes() for file in files},
+            section=section,
         )
         path.write_text(changes_contents)
 
@@ -350,6 +387,7 @@ class ArtifactPlayground:
         file_contents: dict[str, bytes],
         break_hashes: Set[str] = frozenset(),
         break_sizes: Set[str] = frozenset(),
+        section: str = "unknown",
     ) -> str:
         """
         Build the file-manifest parts of a Deb822 file that we're generating.
@@ -378,7 +416,7 @@ class ArtifactPlayground:
                     size += 1
                 if hash_ == "md5" and file_type == deb822.Changes:
                     output.append(
-                        f" {hasher.hexdigest()} {size} unknown optional "
+                        f" {hasher.hexdigest()} {size} {section} optional "
                         f"{filename}"
                     )
                 else:

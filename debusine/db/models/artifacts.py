@@ -9,7 +9,7 @@
 
 """Data models for db artifacts."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 from functools import partial
 from pathlib import Path
 from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
@@ -26,7 +26,7 @@ from debusine.artifacts.models import ArtifactCategory, ArtifactData
 from debusine.db.context import context
 from debusine.db.models.files import File
 from debusine.db.models.permissions import (
-    AllowWorkers,
+    Allow,
     PermissionUser,
     permission_check,
     permission_filter,
@@ -35,9 +35,11 @@ from debusine.db.models.workspaces import Workspace
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.work_requests import WorkRequest
+    from debusine.web.views.ui.artifacts import ArtifactUI, FileInArtifactUI
 else:
     TypedModelMeta = object
 
@@ -89,7 +91,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
         """Filter to artifacts in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
-    @permission_filter(workers=AllowWorkers.ALWAYS)
+    @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
         """Keep only Artifacts that can be displayed."""
         # Delegate to workspace can_display check
@@ -108,7 +110,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
             )
         )
 
-    def not_expired(self, at: datetime) -> "ArtifactQuerySet[Any]":
+    def not_expired(self, at: dt.datetime) -> "ArtifactQuerySet[Any]":
         """
         Return queryset with artifacts that have not expired.
 
@@ -122,7 +124,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
                 "workspace__default_expiration_delay",
             )
         ).filter(
-            Q(effective_expiration_delay=timedelta(0))
+            Q(effective_expiration_delay=dt.timedelta(0))
             | Q(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__gt=(
@@ -131,7 +133,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
             )
         )
 
-    def expired(self, at: datetime) -> "ArtifactQuerySet[Any]":
+    def expired(self, at: dt.datetime) -> "ArtifactQuerySet[Any]":
         """
         Return queryset with artifacts that have expired.
 
@@ -145,7 +147,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
                     "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=timedelta(0))
+            .exclude(effective_expiration_delay=dt.timedelta(0))
             .filter(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__lte=(
@@ -195,7 +197,7 @@ class ArtifactManager(models.Manager["Artifact"]):
         *,
         created_by_work_request: Optional["WorkRequest"] = None,
     ) -> "Artifact":
-        """Return a new Artifact based on a :class:`LocalArtifact`."""
+        """Return a new Artifact based on a :py:class:`LocalArtifact`."""
         artifact = Artifact.objects.create(
             category=local_artifact.category,
             workspace=workspace,
@@ -208,7 +210,11 @@ class ArtifactManager(models.Manager["Artifact"]):
             file_backend = workspace.scope.upload_file_backend(file)
             file_backend.add_file(local_path, fileobj=file)
             FileInArtifact.objects.create(
-                artifact=artifact, path=artifact_path, file=file, complete=True
+                artifact=artifact,
+                path=artifact_path,
+                file=file,
+                complete=True,
+                content_type=local_artifact.content_types.get(artifact_path),
             )
 
         return artifact
@@ -235,6 +241,22 @@ class Artifact(models.Model):
 
     objects = ArtifactManager.from_queryset(ArtifactQuerySet)()
 
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+        indexes = [
+            # Used by debusine.server.open_metrics.DebusineCollector.  This
+            # is imperfect (on debusine.debian.net at the time of writing it
+            # only takes the artifact-counting query from ~550ms to ~300ms).
+            # Doing any better seems likely to involve a separate
+            # trigger-maintained statistics table.
+            models.Index(
+                "workspace",
+                "category",
+                name="%(app_label)s_%(class)s_workspace_category",
+                include=["id"],
+            )
+        ]
+
     def clean(self) -> None:
         """
         Ensure that data is valid for this artifact category.
@@ -259,7 +281,9 @@ class Artifact(models.Model):
             ) from e
 
     @permission_check(
-        "{user} cannot display artifact {resource}", workers=AllowWorkers.ALWAYS
+        "{user} cannot display artifact {resource}",
+        workers=Allow.ALWAYS,
+        anonymous=Allow.PASS,
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the artifact can be displayed."""
@@ -302,7 +326,7 @@ class Artifact(models.Model):
             return label
         return str(self.category)
 
-    def effective_expiration_delay(self) -> timedelta:
+    def effective_expiration_delay(self) -> dt.timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
@@ -311,14 +335,14 @@ class Artifact(models.Model):
         return expiration_delay
 
     @property
-    def expire_at(self) -> datetime | None:
+    def expire_at(self) -> dt.datetime | None:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
-        if delay == timedelta(0):
+        if delay == dt.timedelta(0):
             return None
         return self.created_at + delay
 
-    def expired(self, at: datetime) -> bool:
+    def expired(self, at: dt.datetime) -> bool:
         """
         Return True if this artifact has expired at a given datetime.
 
@@ -331,19 +355,31 @@ class Artifact(models.Model):
             return False
         return expire_at <= at
 
+    def ui(self, request: "HttpRequest") -> "ArtifactUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.artifacts import ArtifactUI
+
+        return ArtifactUI.get(request, self)
+
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the artifact."""
-        return reverse(
-            "workspaces:artifacts:detail",
-            kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:detail",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
 
     def get_absolute_url_download(self) -> str:
         """Return the canonical URL to download the artifact."""
-        return reverse(
-            "workspaces:artifacts:download",
-            kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:download",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""
@@ -366,6 +402,7 @@ class FileInArtifact(models.Model):
     # added.  (debusine.debian.net only had a single workspace at the time
     # of this migration, so that's not a problem there.)
     complete = models.BooleanField(default=False)
+    content_type = models.CharField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -382,38 +419,53 @@ class FileInArtifact(models.Model):
             f"Path: {self.path} File: {self.file.id}"
         )
 
+    def ui(self, request: "HttpRequest") -> "FileInArtifactUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.artifacts import FileInArtifactUI
+
+        return FileInArtifactUI.get(request, self)
+
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this file."""
-        return reverse(
-            "workspaces:artifacts:file-detail",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-detail",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
     def get_absolute_url_raw(self) -> str:
         """Return an absolute URL to view this file as raw."""
-        return reverse(
-            "workspaces:artifacts:file-raw",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-raw",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
     def get_absolute_url_download(self) -> str:
         """Return an absolute URL to download this file."""
-        return reverse(
-            "workspaces:artifacts:file-download",
-            kwargs={
-                "wname": self.artifact.workspace.name,
-                "artifact_id": self.artifact.id,
-                "path": self.path,
-            },
-        )
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.artifact.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:file-download",
+                kwargs={
+                    "wname": self.artifact.workspace.name,
+                    "artifact_id": self.artifact.id,
+                    "path": self.path,
+                },
+            )
 
 
 class FileUpload(models.Model):
@@ -509,7 +561,7 @@ class ArtifactRelationQuerySet(QuerySet["ArtifactRelation", A], Generic[A]):
             artifact__workspace__scope=scope, target__workspace__scope=scope
         )
 
-    @permission_filter(workers=AllowWorkers.ALWAYS)
+    @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(
         self, user: PermissionUser
     ) -> "ArtifactRelationQuerySet[A]":
@@ -552,6 +604,7 @@ class ArtifactRelation(models.Model):
         return f"{self.artifact.id} {self.type} {self.target.id}"
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["artifact", "target", "type"],
@@ -561,7 +614,8 @@ class ArtifactRelation(models.Model):
 
     @permission_check(
         "{user} cannot display artifact relation {resource}",
-        workers=AllowWorkers.ALWAYS,
+        workers=Allow.ALWAYS,
+        anonymous=Allow.PASS,
     )
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the artifact can be displayed."""

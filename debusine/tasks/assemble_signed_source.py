@@ -32,7 +32,9 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
+    get_architecture,
     get_binary_package_name,
+    get_binary_package_version,
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import ArtifactResponse, RelationType
@@ -100,6 +102,7 @@ class AssembleSignedSource(
         Resolve artifact lookups for this task.
 
         :subject: binary package name out of ``template``
+        :parameter_summary: binary package name and version (architecture)
         """
         template = task_database.lookup_single_artifact(self.data.template)
 
@@ -110,6 +113,8 @@ class AssembleSignedSource(
         )
         assert isinstance(template.data, DebianBinaryPackage)
         package_name = get_binary_package_name(template.data)
+        package_version = get_binary_package_version(template.data)
+        package_architecture = get_architecture(template.data)
 
         return AssembleSignedSourceDynamicData(
             environment_id=self.get_environment(
@@ -122,7 +127,19 @@ class AssembleSignedSource(
                 self.data.signed
             ).get_ids(),
             subject=package_name,
+            parameter_summary=f"{package_name}_{package_version} "
+            f"({package_architecture})",
         )
+
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.environment_id,
+            self.dynamic_data.template_id,
+            *self.dynamic_data.signed_ids,
+        ]
 
     def _check_category(
         self, artifact: ArtifactResponse, expected_category: ArtifactCategory
@@ -538,8 +555,5 @@ class AssembleSignedSource(
         """Clean up after running the task."""
         if self._local_execute_directory is not None:
             shutil.rmtree(self._local_execute_directory)
-        super().cleanup()
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "assemble signed source"
+        super().cleanup()

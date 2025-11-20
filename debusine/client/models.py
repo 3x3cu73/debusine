@@ -9,19 +9,20 @@
 
 """Models used by debusine client."""
 
+import datetime as dt
 import json
 import re
-from collections.abc import Iterator, Sequence
-from datetime import datetime
+from collections.abc import Collection, Iterator, Sequence
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Generic, Literal, NewType, TypeVar
+from typing import Any, Generic, Literal, NewType, Self, TypeVar
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import DebusineTaskConfiguration
 from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
 from debusine.utils import calculate_hash
 
@@ -33,6 +34,32 @@ class StrictBaseModel(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
+
+
+class Link(StrictBaseModel):
+    """
+    Structured version of a resource link.
+
+    This is modeled as a subset of
+    https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/link
+    """  # noqa: E501
+
+    #: Resource URL
+    href: str
+    type: str | None = None
+
+    def can_be_str(self) -> bool:
+        """Check if the only field set is href."""
+        return self.type is None
+
+
+class ServerObject(StrictBaseModel):
+    """Model representing an object on the server."""
+
+    # See https://en.wikipedia.org/wiki/HATEOAS
+
+    #: URLs to related resources
+    links: dict[str, str | Link] = {}
 
 
 class PaginatedResponse(StrictBaseModel):
@@ -53,13 +80,14 @@ class WorkRequestRequest(StrictBaseModel):
     event_reactions: dict[str, Any]
 
 
-class WorkRequestResponse(StrictBaseModel):
+class WorkRequestResponse(ServerObject):
     """Server return a WorkRequest to the client."""
 
     id: int
-    created_at: datetime
-    started_at: datetime | None = None
-    completed_at: datetime | None = None
+    url: str
+    created_at: dt.datetime
+    started_at: dt.datetime | None = None
+    completed_at: dt.datetime | None = None
     duration: int | None = None
     status: str
     result: str
@@ -71,6 +99,7 @@ class WorkRequestResponse(StrictBaseModel):
     priority_base: int
     priority_adjustment: int
     artifacts: list[int]
+    scope: str | None = None  # Server >= 0.12 specifies scope
     workspace: str
 
     def __str__(self) -> str:
@@ -84,7 +113,7 @@ class WorkRequestExternalDebsignRequest(StrictBaseModel):
     signed_artifact: int
 
 
-class OnWorkRequestCompleted(StrictBaseModel):
+class OnWorkRequestCompleted(ServerObject):
     """
     Server return an OnWorkRequestCompleted to the client.
 
@@ -92,7 +121,7 @@ class OnWorkRequestCompleted(StrictBaseModel):
     """
 
     work_request_id: int
-    completed_at: datetime
+    completed_at: dt.datetime
     result: str
 
 
@@ -106,14 +135,35 @@ class WorkflowTemplateRequest(StrictBaseModel):
     priority: int
 
 
-class WorkflowTemplateResponse(StrictBaseModel):
+class WorkflowTemplateResponse(ServerObject):
     """Server returns a WorkflowTemplate to the server."""
 
     id: int
+    url: str
+    name: str
     task_name: str
     workspace: str
     task_data: dict[str, Any]
     priority: int
+
+
+class WorkflowTemplateDataNew(StrictBaseModel):
+    """Data for a WorkflowTemplate to be created."""
+
+    name: str
+    task_name: str
+    task_data: dict[str, Any]
+    priority: int = 0
+
+
+class WorkflowTemplateData(ServerObject):
+    """Data for a WorkflowTemplate."""
+
+    id: int
+    name: str
+    task_name: str
+    task_data: dict[str, Any]
+    priority: int = 0
 
 
 class CreateWorkflowRequest(StrictBaseModel):
@@ -139,9 +189,13 @@ class FileRequest(StrictBaseModel):
     size: int = pydantic.Field(ge=0)
     checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
+    #: A media type, suitable for an HTTP ``Content-Type`` header.
+    content_type: str | None = None
 
     @staticmethod
-    def create_from(path: Path) -> "FileRequest":
+    def create_from(
+        path: Path, *, content_type: str | None = None
+    ) -> "FileRequest":
         """Return a FileRequest for the file path."""
         return FileRequest(
             size=path.stat().st_size,
@@ -151,16 +205,18 @@ class FileRequest(StrictBaseModel):
                 )
             },
             type="file",
+            content_type=content_type,
         )
 
 
-class FileResponse(StrictBaseModel):
+class FileResponse(ServerObject):
     """Declare a FileResponse: server sends it to the client."""
 
     size: int = pydantic.Field(ge=0)
     checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
     url: pydantic.AnyUrl
+    content_type: str | None = None
 
 
 FilesRequestType = NewType("FilesRequestType", dict[str, FileRequest])
@@ -175,27 +231,29 @@ class ArtifactCreateRequest(StrictBaseModel):
     files: FilesRequestType = FilesRequestType({})
     data: dict[str, Any] = {}
     work_request: int | None = None
-    expire_at: datetime | None = None
+    expire_at: dt.datetime | None = None
 
 
-class ArtifactResponse(StrictBaseModel):
+class ArtifactResponse(ServerObject):
     """Declare an ArtifactResponse: server sends it to the client."""
 
     id: int
+    url: str
     workspace: str
     category: str
-    created_at: datetime
+    created_at: dt.datetime
     data: dict[str, Any]
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
-    expire_at: datetime | None = None
+    expire_at: dt.datetime | None = None
     files: FilesResponseType = FilesResponseType({})
 
 
-class RemoteArtifact(StrictBaseModel):
+class RemoteArtifact(ServerObject):
     """Declare RemoteArtifact."""
 
     id: int
+    url: str
     workspace: str
 
 
@@ -208,7 +266,7 @@ class AssetCreateRequest(StrictBaseModel):
     workspace: str
 
 
-class AssetResponse(StrictBaseModel):
+class AssetResponse(ServerObject):
     """Response from an Asset creation / listing API."""
 
     id: int
@@ -218,7 +276,8 @@ class AssetResponse(StrictBaseModel):
     workspace: str
 
     @pydantic.root_validator
-    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:  # noqa: U100
+    @classmethod
+    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:
         """Parse data using the correct data model."""
         if isinstance(values.get("data"), dict):
             category = values.get("category")
@@ -238,7 +297,7 @@ class AssetsResponse(StrictBaseModel):
         return iter(self.__root__)
 
 
-class AssetPermissionCheckResponse(StrictBaseModel):
+class AssetPermissionCheckResponse(ServerObject):
     """A response from the asset permission check endpoint."""
 
     has_permission: bool
@@ -263,10 +322,13 @@ class RelationCreateRequest(StrictBaseModel):
     type: RelationType
 
 
-class RelationResponse(RelationCreateRequest):
+class RelationResponse(ServerObject):
     """Declare a RelationResponse."""
 
     id: int
+    artifact: int
+    target: int
+    type: RelationType
 
 
 class RelationsResponse(StrictBaseModel):
@@ -316,7 +378,7 @@ class LookupMultipleRequest(StrictBaseModel):
     default_category: str | None = None
 
 
-class LookupSingleResponse(StrictBaseModel):
+class LookupSingleResponse(ServerObject):
     """A response from the server with a single lookup result."""
 
     result_type: LookupResultType
@@ -372,7 +434,7 @@ class EnrollPayload(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Nonce identifying the client enrollment
     nonce: str
@@ -418,7 +480,7 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     outcome: EnrollOutcome
     token: str | None = None
@@ -430,6 +492,120 @@ class EnrollConfirmPayload(pydantic.BaseModel):
         if token is not None and not re_token.match(token):
             raise ValueError("Token is malformed")
         return token
+
+
+class TaskConfigurationCollection(ServerObject):
+    """Response fragment identifying a TaskConfiguration collection."""
+
+    id: int
+    name: str
+    data: dict[str, Any]
+
+
+class TaskConfigurationCollectionContents(ServerObject):
+    """Bundle together a TaskConfiguration collection and its items."""
+
+    collection: TaskConfigurationCollection
+    items: list[DebusineTaskConfiguration]
+
+
+class TaskConfigurationCollectionUpdateResults(ServerObject):
+    """Results of a task configuration collection update."""
+
+    added: int
+    updated: int
+    removed: int
+    unchanged: int
+
+
+class WorkspaceInheritanceChainElement(StrictBaseModel):
+    """An element in an inheritance chain."""
+
+    id: int | None = None
+    scope: str | None = None
+    workspace: str | None = None
+
+    @pydantic.root_validator
+    @classmethod
+    def not_empty(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Ensure at least one of id or workspace is set."""
+        if values.get("id") is None and values.get("workspace") is None:
+            raise ValueError("at least id or workspace need to be set")
+        return values
+
+    def matches(self, element: "WorkspaceInheritanceChainElement") -> bool:
+        """Check if the components of element that are set match this one."""
+        return (
+            (element.id is None or element.id == self.id)
+            and (element.scope is None or element.scope == self.scope)
+            and (
+                element.workspace is None or element.workspace == self.workspace
+            )
+        )
+
+    @classmethod
+    def from_string(cls, value: str) -> Self:
+        """Resolve a command line argument to a WorkspaceInheritanceChain."""
+        if value.isdigit():
+            return cls(id=int(value))
+        elif "/" in value:
+            scope, workspace = value.split("/", 1)
+            return cls(scope=scope, workspace=workspace)
+        else:
+            return cls(workspace=value)
+
+
+class WorkspaceInheritanceChain(ServerObject):
+    """Ordered list of workspaces inherited by a workspace."""
+
+    chain: list[WorkspaceInheritanceChainElement] = []
+
+    def __add__(self, other: "WorkspaceInheritanceChain") -> Self:
+        """Return the concatenation of this chain and another."""
+        return self.__class__(chain=self.chain + other.chain)
+
+    def __sub__(self, other: "WorkspaceInheritanceChain") -> Self:
+        """Return a copy of this chain without the elements in other."""
+        filtered: list[WorkspaceInheritanceChainElement] = []
+        for element in self.chain:
+            for to_remove in other.chain:
+                if element.matches(to_remove):
+                    break
+            else:
+                filtered.append(element)
+
+        return self.__class__(chain=filtered)
+
+    @classmethod
+    def from_strings(cls, values: Collection[str]) -> Self:
+        """Build an inheritance chain from a list of user-provided strings."""
+        return cls(
+            chain=[
+                WorkspaceInheritanceChainElement.from_string(value)
+                for value in values
+            ]
+        )
+
+
+class CollectionDataNew(StrictBaseModel):
+    """Data for a Collection to be created."""
+
+    name: str
+    category: str
+    full_history_retention_period: int | None = None
+    metadata_only_retention_period: int | None = None
+    data: dict[str, Any]
+
+
+class CollectionData(ServerObject):
+    """Data for a Collection."""
+
+    id: int
+    name: str
+    category: str
+    full_history_retention_period: int | None = None
+    metadata_only_retention_period: int | None = None
+    data: dict[str, Any]
 
 
 def model_to_json_serializable_dict(

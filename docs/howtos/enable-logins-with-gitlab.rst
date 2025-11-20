@@ -39,7 +39,7 @@ In your local settings:
             client_secret=read_secret_key("/etc/debusine/gitlab-app-secret"),
             scope=("openid", "profile", "email"),
             # Restrict local user creation to users with these matching claims
-            restrict=("email-verified", "group:debian"),
+            restrict=["email-verified", "group:debian"],
         ),
     ]
 
@@ -58,7 +58,7 @@ Create the application in GitLab
 
    1. Tick "Confidential" checkbox
    2. Select scopes: "openid", "profile", "email"
-   3. Redirect URI: ``https://your.debusine.server/accounts/accounts/oidc_callback/$PROVIDER_NAME/``
+   3. Redirect URI: ``https://your.debusine.server/-/signon/oidc_callback/$PROVIDER_NAME/``
       (note that https is required, and this cannot be deployed over plain http)
    4. Copy the Application ID and the Secret to your Debusine local settings
 
@@ -101,7 +101,7 @@ mapped to a local user.
 ``restrict`` can be set to a sequence of strings, each specifying a
 restriction:
 
-* ``group:name``: the given group name must be present
+* ``group:name``: the given GitLab group name must be present
 * ``email-verified``: the primary email needs to be reported as verified
 
 All listed restrictions must be met (i.e. they are AND-ed together).
@@ -109,3 +109,12 @@ All listed restrictions must be met (i.e. they are AND-ed together).
 Example::
 
   restrict=["group:debian", "email-verified"],
+
+
+Provider-specific behaviour
+===========================
+
+If the current options available to control external login providers are not
+sufficient, one can extend the ``Signon`` class and set it as the
+``SIGNON_CLASS`` setting. See ``debusine.server.signon.sites.DebianSignon``
+documentation for an example.

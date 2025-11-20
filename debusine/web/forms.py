@@ -8,21 +8,24 @@
 # contained in the LICENSE file.
 
 """debusine Web forms."""
+import datetime as dt
 import functools
 import shutil
 import tempfile
 from collections.abc import Callable
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.forms import (
     BaseForm,
+    BaseFormSet,
     BooleanField,
     CharField,
+    CheckboxInput,
     ChoiceField,
     ClearableFileInput,
     DateTimeField,
@@ -33,10 +36,10 @@ from django.forms import (
     ModelChoiceField,
     ModelForm,
     MultipleChoiceField,
+    NumberInput,
     Textarea,
+    formset_factory,
 )
-
-from debusine.db.context import context
 
 try:
     import pydantic.v1 as pydantic
@@ -47,6 +50,7 @@ import yaml
 
 # from debusine.client import LocalArtifact
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.models import BareDataCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -57,18 +61,23 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
-    WorkflowTemplate,
     Workspace,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
+    from debusine.web.views.ui.workspaces import WorkspaceUI
+
+    BaseFormSetBase = BaseFormSet
     ModelFormBase = ModelForm
     ModelChoiceFieldBase = ModelChoiceField
 else:
     # Django's ModelForm and ModelChoiceField don't support generic types at
     # run-time yet.
+    class _BaseFormSetBase:
+        def __class_getitem__(*args):
+            return BaseFormSet
+
     class _ModelFormBase:
         def __class_getitem__(*args):
             return ModelForm
@@ -77,6 +86,7 @@ else:
         def __class_getitem__(*args):
             return ModelChoiceField
 
+    BaseFormSetBase = _BaseFormSetBase
     ModelFormBase = _ModelFormBase
     ModelChoiceFieldBase = _ModelChoiceFieldBase
 
@@ -144,7 +154,9 @@ class BootstrapMixin:
 
         if isinstance(field, ChoiceField):
             bootstrap_class = "form-select"
-        elif isinstance(field, (CharField, FileField, DateTimeField)):
+        elif isinstance(
+            field, (CharField, DateTimeField, DaysField, FileField)
+        ):
             bootstrap_class = "form-control"
         elif isinstance(field, BooleanField):
             bootstrap_class = "form-check-input"
@@ -158,6 +170,26 @@ class BootstrapMixin:
         """Adjust the CSS classes of form fields to be Bootstrap-compatible."""
         for field in self.fields.values():
             self._adjust_bootstrap_for_field(field)
+
+
+class OrderingWidget(NumberInput):
+    """Local customization of the ordering widget for formsets."""
+
+    def __init__(self, attrs: dict[str, Any] | None = None) -> None:
+        """Add form-control to the widget class."""
+        super().__init__(attrs)
+        existing_class = self.attrs.get("class", "")
+        self.attrs["class"] = f"{existing_class} form-control"
+
+
+class DeletionWidget(CheckboxInput):
+    """Local customization of the deletion widget for formsets."""
+
+    def __init__(self, attrs: dict[str, Any] | None = None) -> None:
+        """Add form-check-input to the widget class."""
+        super().__init__(attrs)
+        existing_class = self.attrs.get("class", "")
+        self.attrs["class"] = f"{existing_class} form-check-input"
 
 
 class TokenForm(BootstrapMixin, ModelFormBase[Token]):
@@ -214,7 +246,7 @@ class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
 
 class YamlMixin:
     """
-    Mixin that that handles fields and validate/convert from YAML to a dict.
+    Mixin that handles fields and validate/convert from YAML to a dict.
 
     Usage:
     In the class inheriting from YamlMixin:
@@ -293,6 +325,16 @@ class WorkRequestUnblockForm(BootstrapMixin, Form):
     )
 
 
+class WorkRequestConfirmForm(BootstrapMixin, Form):
+    """Form for confirming a work request."""
+
+    # Django defaults to 10 rows, which is a bit much.  Just make it clear
+    # that we accept multi-line input.
+    comment = CharField(
+        required=False, empty_value=None, widget=Textarea(attrs={"rows": 3})
+    )
+
+
 class MultipleFileInput(ClearableFileInput):
     """ClearableFileInput allowing to select multiple files."""
 
@@ -358,7 +400,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         instance.created_by = self.user
         instance.workspace = self.workspace
         if self.cleaned_data["expiration_delay_in_days"] is not None:
-            instance.expiration_delay = timedelta(
+            instance.expiration_delay = dt.timedelta(
                 days=self.cleaned_data["expiration_delay_in_days"]
             )
 
@@ -478,19 +520,6 @@ class WorkflowFilterForm(Form):
         """Initialize form."""
         super().__init__(*args, **kwargs)
 
-        workflow_templates_choices = [
-            (template_name, template_name)
-            for template_name in WorkflowTemplate.objects.in_current_workspace()
-            .can_display(context.user)
-            .order_by("name")
-            .values_list("name", flat=True)
-        ]
-
-        self.fields["workflow_templates"] = MultipleChoiceField(
-            choices=workflow_templates_choices,
-            required=False,
-        )
-
         statuses: list[tuple[str, str | list[tuple[str, str]]]] = []
         for status_value, status_label in WorkRequest.Statuses.choices:
             if status_value == WorkRequest.Statuses.RUNNING:
@@ -531,20 +560,6 @@ class WorkflowFilterForm(Form):
             required=False,
         )
 
-        usernames = [
-            (username, username)
-            for username in WorkRequest.objects.in_current_workspace()
-            .filter(task_type=TaskTypes.WORKFLOW, parent__isnull=True)
-            .order_by("created_by__username")
-            .distinct("created_by__username")
-            .values_list("created_by__username", flat=True)
-        ]
-
-        self.fields["started_by"] = MultipleChoiceField(
-            choices=usernames,
-            required=False,
-        )
-
         self.fields["with_failed_work_requests"] = BooleanField(
             required=False,
         )
@@ -555,7 +570,7 @@ class DaysField(IntegerField):
 
     def prepare_value(self, value: Any) -> Any:
         """Convert a timedelta to days."""
-        if isinstance(value, timedelta):
+        if isinstance(value, dt.timedelta):
             return super().prepare_value(value.days)
         return super().prepare_value(value)
 
@@ -563,12 +578,26 @@ class DaysField(IntegerField):
         """Convert days to timedelta."""
         res = super().to_python(value)
         if res is not None:
-            return timedelta(days=res)
+            return dt.timedelta(days=res)
         return res
 
 
 class WorkspaceForm(BootstrapMixin, ModelFormBase[Workspace]):
     """Form for configuring a workspace."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Set help texts for the fields."""
+        super().__init__(*args, **kwargs)
+
+        self.fields["expiration_delay"].help_text = (
+            "If unset, workspace is permanent. Otherwise, the workspace gets "
+            "removed after the given period of inactivity (expressed as a "
+            "number of days after the completion of the last work request)"
+        )
+        self.fields["default_expiration_delay"].help_text = (
+            "Number of days that new artifacts and work requests are kept "
+            "in the workspace before being expired (0 means no expiration)"
+        )
 
     class Meta:
         model = Workspace
@@ -577,6 +606,65 @@ class WorkspaceForm(BootstrapMixin, ModelFormBase[Workspace]):
             "expiration_delay": DaysField,
             "default_expiration_delay": DaysField,
         }
+
+
+class WorkspaceInheritanceForm(BootstrapMixin, Form):
+    """Form for one item in the inheritance chain of a workspace."""
+
+    parent = ChoiceField()
+
+    def __init__(
+        self, workspace_ui: "WorkspaceUI", *args: Any, **kwargs: Any
+    ) -> None:
+        """Set help texts for the fields."""
+        super().__init__(*args, **kwargs)
+        self.workspace_ui = workspace_ui
+        cast(ChoiceField, self.fields["parent"]).choices = [(None, "None")] + [
+            (ws.pk, str(ws)) for ws in self.workspace_ui.candidate_parents
+        ]
+
+
+class WorkspaceInheritanceFormSet(BaseFormSetBase[WorkspaceInheritanceForm]):
+    """FormSet to edit an inheritance chain."""
+
+    ordering_widget = OrderingWidget
+    deletion_widget = DeletionWidget
+
+    def __init__(
+        self, *args: Any, workspace_ui: "WorkspaceUI", **kwargs: Any
+    ) -> None:
+        """Store a WorkspaceUI to use to fill in form choices."""
+        super().__init__(*args, **kwargs)
+        self.workspace_ui = workspace_ui
+
+    def get_form_kwargs(self, index: int | None) -> dict[str, Any]:
+        """Pass the WorkspaceUI to use to fill in form choices."""
+        kwargs = super().get_form_kwargs(index)
+        kwargs["workspace_ui"] = self.workspace_ui
+        return kwargs
+
+    @classmethod
+    def formset_factory(
+        cls, workspace_ui: "WorkspaceUI"
+    ) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
+        """Create a Form class for a WorkspaceUI."""
+
+        class Partial(WorkspaceInheritanceFormSet):
+            def __init__(
+                self,
+                *args: Any,
+                **kwargs: Any,
+            ) -> None:
+                """Store a WorkspaceUI to use to fill in form choices."""
+                super().__init__(*args, workspace_ui=workspace_ui, **kwargs)
+
+        return formset_factory(
+            WorkspaceInheritanceForm,
+            formset=Partial,
+            can_order=True,
+            can_delete=True,
+            extra=1,
+        )
 
 
 class GroupAddUserForm(BootstrapMixin, Form):
@@ -615,3 +703,50 @@ class GroupAddUserForm(BootstrapMixin, Form):
             )
 
         return cleaned_data
+
+
+class TaskConfigurationInspectorForm(BootstrapMixin, Form):
+    """Form for looking up task configurations."""
+
+    task = ChoiceField()
+    subject = ChoiceField(required=False)
+    context = ChoiceField(required=False)
+
+    def __init__(
+        self, *args: Any, collection: Collection, **kwargs: Any
+    ) -> None:
+        """Initialize choices from the database."""
+        super().__init__(*args, **kwargs)
+        children = collection.child_items.filter(
+            Q(data__template=None) | ~Q(data__has_key="template"),
+            category=BareDataCategory.TASK_CONFIGURATION,
+        )
+
+        task_choices = []
+        for ttype, tname in (
+            children.order_by("data__task_type", "data__task_name")
+            .values_list("data__task_type", "data__task_name")
+            .distinct()
+        ):
+            task_choices.append((f"{ttype}:{tname}", f"{ttype}:{tname}"))
+        cast(ChoiceField, self.fields["task"]).choices = task_choices
+
+        subject_choices = [("", "(unspecified)")]
+        for subject in (
+            children.order_by("data__subject")
+            .values_list("data__subject", flat=True)
+            .distinct()
+        ):
+            if subject is not None:
+                subject_choices.append((subject, subject))
+        cast(ChoiceField, self.fields["subject"]).choices = subject_choices
+
+        context_choices = [("", "(unspecified)")]
+        for context in (
+            children.order_by("data__context")
+            .values_list("data__context", flat=True)
+            .distinct()
+        ):
+            if context is not None:
+                context_choices.append((context, context))
+        cast(ChoiceField, self.fields["context"]).choices = context_choices

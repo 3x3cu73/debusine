@@ -2,23 +2,16 @@
 {% block tail_js %}
     {{ block.super }}
     <script type="module">
-    import { toast_notify } from "debusine";
-    
-    document.getElementById("copy-token").addEventListener("click", evt => {
-        navigator.clipboard.writeText("{{token.key}}").then(() => {
-            let message = document.createElement("div");
-            let icon = document.createElement("i");
-            icon.classList.add("bi", "bi-clipboard-plus");
-            message.append(icon, " Token copied to clipboard");
-            toast_notify({message: message, close_button: false, delay: 1000});
-        });
+    import { DebusineClipboardCopy } from "debusine";
+
+    document.addEventListener("DOMContentLoaded", () => {
+        DebusineClipboardCopy.setup_all();
     });
     </script>
 {% endblock %}
 {% block content %}
-    <h1>{{ title }}</h1>
     <div class="alert alert-primary" role="alert">New token created.</div>
-    <table class="table table-sm">
+    <table class="table table-sm table-hover table-striped table-ths-vertical-align-middle">
         <tbody>
             <tr>
                 <th class="col-2">Created at</th>
@@ -47,14 +40,17 @@
                             data-bs-target=".token-secret">
                         <i class="bi bi-search" title="Show/hide token"></i>
                     </button>
-                    <button class="btn btn-primary btn-sm" type="button" id="copy-token">
+                    <button class="btn btn-primary btn-sm debusine-clipboard-copy"
+                            type="button"
+                            aria-label="Copy token to clipboard"
+                            data-copy-text="{{ token.key }}">
                         <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
                     </button>
                     <code id="token-key" class="collapse token-secret ms-2">{{ token.key }}</code>
                     <div class="collapse token-secret">
                         <p></p>
                         <p>
-                            Here is an example <tt>~/.config/debusine/client/config.ini</tt> file:
+                            Here is an example <code style="color: inherit;">~/.config/debusine/client/config.ini</code> file:
                         </p>
                         {% include "web/user_token-config_snippet.html" with config_token=token.key %}
                     </div>

@@ -15,7 +15,7 @@ Debusine: Interacts with debusine server.
 Debusine fetches information, submit work requests and other operations.
 """
 import asyncio
-import datetime
+import datetime as dt
 import functools
 import io
 import json
@@ -24,30 +24,35 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib
-from collections.abc import Coroutine, Iterable
-from pathlib import Path
+from collections.abc import Coroutine, Iterable, Sequence
+from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlparse, urlunparse
 
 import aiohttp
+import magic
 import requests
 import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactData, CollectionCategory
 from debusine.assets import AssetCategory, BaseAssetDataModel
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
+    ArtifactCreateRequest,
     ArtifactResponse,
     AssetCreateRequest,
     AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
+    CollectionData,
+    CollectionDataNew,
     CreateWorkflowRequest,
+    FileRequest,
+    FilesRequestType,
     LookupChildType,
     LookupMultipleRequest,
     LookupMultipleResponse,
@@ -61,15 +66,24 @@ from debusine.client.models import (
     RelationType,
     RelationsResponse,
     RemoteArtifact,
+    TaskConfigurationCollectionContents,
+    TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
+    WorkflowTemplateData,
+    WorkflowTemplateDataNew,
     WorkflowTemplateRequest,
     WorkflowTemplateResponse,
+    WorkspaceInheritanceChain,
     model_to_json_serializable_dict,
 )
 
 if TYPE_CHECKING:
+    from debusine.client.task_configuration import (
+        LocalTaskConfigurationRepository,
+        RemoteTaskConfigurationRepository,
+    )
     from debusine.tasks.models import LookupMultiple, LookupSingle, OutputData
 
 
@@ -79,6 +93,73 @@ class _MessageProcessor(Protocol):
     def __call__(
         self, *, msg_content: dict[str, Any]
     ) -> Coroutine[Any, Any, None] | None: ...
+
+
+def serialize_local_artifact(
+    artifact: LocalArtifact[Any],
+    *,
+    workspace: str | None,
+    work_request: int | None = None,
+    expire_at: dt.datetime | None = None,
+) -> dict[str, Any]:
+    """Return dictionary to be used by the API to create an artifact."""
+    files: FilesRequestType = FilesRequestType({})
+    for artifact_path, local_path in artifact.files.items():
+        content_type = artifact.content_types.get(artifact_path)
+        if content_type is None:
+            match PurePath(artifact_path).suffix:
+                case ".buildinfo" | ".dsc" | ".changes":
+                    # Policy requires these to be UTF-8.
+                    content_type = "text/plain; charset=utf-8"
+                case ".md":
+                    # libmagic guesses this as text/plain.
+                    content_type = "text/markdown; charset=utf-8"
+                case _:
+                    # Try to automatically detect a suitable Content-Type.
+                    # Note that for the moment we deliberately don't look at
+                    # the content of compressed files, since as a general
+                    # rule we don't want browsers to automatically
+                    # uncompress them.
+                    #
+                    # We run Content-Type detection on the client so that
+                    # the server doesn't need to run possibly
+                    # security-sensitive parsing/guessing code, but we also
+                    # don't want to give the client entirely free rein since
+                    # some Content-Types could be used to attack browsers.
+                    # The server therefore squashes Content-Types that it
+                    # doesn't know to be safe; see debusine.web.views.files.
+                    content_type = magic.Magic(
+                        mime=True, mime_encoding=True
+                    ).from_file(local_path)
+        files[artifact_path] = FileRequest.create_from(
+            local_path, content_type=content_type
+        )
+    for artifact_path, file_request in artifact.remote_files.items():
+        files[artifact_path] = file_request
+
+    artifact.validate_model()
+
+    serialized = model_to_json_serializable_dict(
+        ArtifactCreateRequest(
+            workspace=workspace,
+            category=artifact.category,
+            files=files,
+            data=(
+                artifact.data.dict()
+                if isinstance(artifact.data, ArtifactData)
+                else artifact.data
+            ),
+            work_request=work_request,
+            expire_at=expire_at,
+        )
+    )
+
+    # If the workspace was not specified: do not send it to the API.
+    # The server will assign it.
+    if serialized["workspace"] is None:
+        del serialized["workspace"]
+
+    return serialized
 
 
 class Debusine:
@@ -104,10 +185,7 @@ class Debusine:
         self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
-        # TODO: Currently Workers don't have access to a
-        # WorkRequestResponse's scope in and can't set it here.
-        # Also Workers reuse a Debusine client instance for multiple
-        # requests with different scopes.
+        # TODO: Currently Workers require the use of an unscoped client.
         # Ideally 'scope' will become a constructor parameter, where
         # self.scope can't be None, simplifying/hardening the code.
         self.scope: str | None = scope
@@ -117,6 +195,15 @@ class Debusine:
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
             self.api_url, api_token, scope
         )
+
+    def webui_url(self, path: str) -> str:
+        """Generate a URL to the web UI given a path under the current scope."""
+        assert self.scope is not None
+        parsed = urlparse(self.base_api_url)
+        scope_path = (PurePath(parsed.path).parent / self.scope).as_posix()
+
+        parsed = parsed._replace(path=f"{scope_path}/{path.lstrip('/')}")
+        return urlunparse(parsed)
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:
         """
@@ -156,6 +243,17 @@ class Debusine:
         """Retry a work request."""
         return self._debusine_http_client.post(
             path=f"/work-request/{work_request_id}/retry/",
+            data={},
+            expected_class=WorkRequestResponse,
+        )
+
+    def work_request_abort(
+        self,
+        work_request_id: int,
+    ) -> WorkRequestResponse:
+        """Abort a work request."""
+        return self._debusine_http_client.post(
+            path=f"/work-request/{work_request_id}/abort/",
             data={},
             expected_class=WorkRequestResponse,
         )
@@ -226,7 +324,7 @@ class Debusine:
             data,
         )
 
-    def workflow_template_create(
+    def legacy_workflow_template_create(
         self, workflow_template: WorkflowTemplateRequest
     ) -> WorkflowTemplateResponse:
         """
@@ -248,6 +346,50 @@ class Debusine:
             WorkflowTemplateResponse,
             data=data,
             expected_statuses=[requests.codes.created],
+        )
+
+    def workflow_template_create(
+        self, workspace: str, workflow_template: WorkflowTemplateDataNew
+    ) -> WorkflowTemplateData:
+        """
+        Create a workflow template (via POST /workflow-template/{workspace}/).
+
+        :return: WorkflowTemplate returned by the server.
+        :raises: see _api_request method documentation.
+        """
+        return self._debusine_http_client.post(
+            f"/workflow-template/{quote(workspace)}/",
+            WorkflowTemplateData,
+            data=workflow_template.dict(),
+            expected_statuses=[requests.codes.created],
+        )
+
+    def workflow_template_iter(
+        self, workspace: str
+    ) -> Iterable[WorkflowTemplateData]:
+        """List workflow templates on a workspace."""
+        return self._debusine_http_client.iter_paginated_get(
+            f"/workflow-template/{quote(workspace)}/", WorkflowTemplateData
+        )
+
+    def workflow_template_get(
+        self, workspace: str, workflow_template: int | str
+    ) -> WorkflowTemplateData:
+        """Fetch information about a workflow template."""
+        name = quote(str(workflow_template))
+        return self._debusine_http_client.get(
+            f"/workflow-template/{quote(workspace)}/{quote(name)}/",
+            expected_class=WorkflowTemplateData,
+        )
+
+    def workflow_template_update(
+        self, workspace: str, data: WorkflowTemplateData
+    ) -> WorkflowTemplateData:
+        """Set information for a workflow template."""
+        return self._debusine_http_client.patch(
+            f"/workflow-template/{quote(workspace)}/{data.id}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=WorkflowTemplateData,
         )
 
     def workflow_create(
@@ -291,13 +433,14 @@ class Debusine:
         *,
         workspace: str | None,
         work_request: int | None = None,
-        expire_at: datetime.datetime | None = None,
+        expire_at: dt.datetime | None = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
         return self._debusine_http_client.post(
             "/artifact/",
             ArtifactResponse,
-            data=artifact.serialize_for_create_artifact(
+            data=serialize_local_artifact(
+                artifact=artifact,
                 workspace=workspace,
                 work_request=work_request,
                 expire_at=expire_at,
@@ -309,7 +452,7 @@ class Debusine:
         self, artifact_id: int, path_in_artifact: str
     ) -> str:
         """Return URL to upload a file in the artifact."""
-        quoted_path = urllib.parse.quote(path_in_artifact)
+        quoted_path = quote(path_in_artifact)
 
         return f"{self.api_url}/artifact/{artifact_id}/files/{quoted_path}/"
 
@@ -354,7 +497,7 @@ class Debusine:
         *,
         workspace: str | None,
         work_request: int | None = None,
-        expire_at: datetime.datetime | None = None,
+        expire_at: dt.datetime | None = None,
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
@@ -376,7 +519,9 @@ class Debusine:
         )
 
         return RemoteArtifact(
-            id=artifact_response.id, workspace=artifact_response.workspace
+            id=artifact_response.id,
+            url=artifact_response.url,
+            workspace=artifact_response.workspace,
         )
 
     def relation_create(
@@ -648,7 +793,8 @@ class Debusine:
     ) -> AssetPermissionCheckResponse:
         """Check work_request's permission to use an asset on an artifact."""
         return self._debusine_http_client.post(
-            f"/asset/{asset_category}/{asset_slug}/{permission_name}/",
+            f"/asset/{quote(asset_category)}/{quote(asset_slug)}/"
+            f"{quote(permission_name)}/",
             AssetPermissionCheckResponse,
             data={
                 "artifact_id": artifact_id,
@@ -747,6 +893,105 @@ class Debusine:
             "/lookup/multiple/", LookupMultipleResponse, data=request.dict()
         )
 
+    def fetch_task_configuration_collection(
+        self, *, workspace: str, name: str
+    ) -> "RemoteTaskConfigurationRepository":
+        """Fetch a task configuration collection."""
+        from debusine.client.task_configuration import (
+            Manifest,
+            RemoteTaskConfigurationRepository,
+        )
+
+        response = self._debusine_http_client.get(
+            f"/task-configuration/{quote(workspace)}/{quote(name)}/",
+            TaskConfigurationCollectionContents,
+        )
+        manifest = Manifest(workspace=workspace, collection=response.collection)
+        return RemoteTaskConfigurationRepository.from_items(
+            manifest, response.items
+        )
+
+    def push_task_configuration_collection(
+        self,
+        *,
+        repo: "LocalTaskConfigurationRepository",
+        dry_run: bool,
+    ) -> TaskConfigurationCollectionUpdateResults:
+        """Replace the contents of a task configuration collection on server."""
+        from debusine.client.task_configuration import InvalidRepository
+
+        if repo.manifest is None:
+            raise InvalidRepository("repository has no manifest")
+
+        data = {
+            "collection": repo.manifest.collection.dict(),
+            "items": [i.item.dict() for i in repo.entries.values()],
+            "dry_run": dry_run,
+        }
+
+        return self._debusine_http_client.post(
+            f"/task-configuration/{quote(repo.manifest.workspace)}"
+            f"/{quote(repo.manifest.collection.name)}/",
+            data=data,
+            expected_class=TaskConfigurationCollectionUpdateResults,
+        )
+
+    def get_workspace_inheritance(
+        self, workspace: str
+    ) -> WorkspaceInheritanceChain:
+        """Get a workspace inheritance chain."""
+        return self._debusine_http_client.get(
+            f"/workspace/{quote(workspace)}/inheritance/",
+            expected_class=WorkspaceInheritanceChain,
+        )
+
+    def set_workspace_inheritance(
+        self, workspace: str, *, chain: WorkspaceInheritanceChain
+    ) -> WorkspaceInheritanceChain:
+        """Set a workspace inheritance chain."""
+        return self._debusine_http_client.post(
+            f"/workspace/{quote(workspace)}/inheritance/",
+            data=model_to_json_serializable_dict(chain),
+            expected_class=WorkspaceInheritanceChain,
+        )
+
+    def collection_get(
+        self, workspace: str, category: str, name: str
+    ) -> CollectionData:
+        """Fetch information about a collection."""
+        return self._debusine_http_client.get(
+            f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/",
+            expected_class=CollectionData,
+        )
+
+    def collection_create(
+        self, workspace: str, data: CollectionDataNew
+    ) -> CollectionData:
+        """Create a new collection."""
+        return self._debusine_http_client.post(
+            f"/collection/{quote(workspace)}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=CollectionData,
+            expected_statuses=[requests.codes.created],
+        )
+
+    def collection_update(
+        self, workspace: str, data: CollectionData
+    ) -> CollectionData:
+        """Set information for a collection."""
+        return self._debusine_http_client.patch(
+            f"/collection/{quote(workspace)}/{data.id}/",
+            data=model_to_json_serializable_dict(data),
+            expected_class=CollectionData,
+        )
+
+    def collection_iter(self, workspace: str) -> Iterable[CollectionData]:
+        """List collections on a workspace."""
+        return self._debusine_http_client.iter_paginated_get(
+            f"/collection/{quote(workspace)}/",
+            CollectionData,
+        )
+
     def _log_tenacity_exception(
         self, retry_state: tenacity.RetryCallState
     ) -> None:
@@ -759,7 +1004,7 @@ class Debusine:
     def _on_work_request_completed(
         self,
         *,
-        command: str | os.PathLike[str],
+        command: Sequence[str | os.PathLike[str]],
         working_directory: Path,
         last_completed_at: Path | None,
         msg_content: dict[str, Any],
@@ -769,8 +1014,7 @@ class Debusine:
         )
 
         # Execute the command
-        cmd = [
-            str(command),
+        cmd = list(command) + [
             str(on_work_request_completed.work_request_id),
             on_work_request_completed.result,
         ]
@@ -787,7 +1031,7 @@ class Debusine:
         self,
         *,
         url: str,
-        command: str | os.PathLike[str],
+        command: Sequence[str | os.PathLike[str]],
         working_directory: Path,
         last_completed_at: Path | None,
     ) -> None:
@@ -839,7 +1083,7 @@ class Debusine:
     @staticmethod
     def write_last_completed_at(
         completed_at_file: Path | None,
-        completed_at: datetime.datetime | None,
+        completed_at: dt.datetime | None,
     ) -> None:
         """Write to completed_at_file the completed_at datetime."""
         if completed_at_file is None:
@@ -876,7 +1120,7 @@ class Debusine:
         *,
         workspaces: list[str] | None = None,
         last_completed_at: Path | None = None,
-        command: str,
+        command: list[str],
         working_directory: Path,
     ) -> None:
         """Execute command when a work request is completed."""

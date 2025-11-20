@@ -12,7 +12,8 @@ Reference for Debusine contributors
    project-management-practices
    design-practices
    coding-practices
-   release-note-practices
+   release-practices
    documentation-practices
+   javascript-practices
    internal-api/index
 

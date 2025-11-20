@@ -10,13 +10,15 @@
 """Ontology definition of SystemImageBuild."""
 import abc
 
-from debusine.tasks import RunCommandTask
+from debusine.tasks import DefaultDynamicData, RunCommandTask
 from debusine.tasks.models import BaseDynamicTaskData, SystemImageBuildData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SystemImageBuild(
-    abc.ABC, RunCommandTask[SystemImageBuildData, BaseDynamicTaskData]
+    abc.ABC,
+    RunCommandTask[SystemImageBuildData, BaseDynamicTaskData],
+    DefaultDynamicData[SystemImageBuildData],
 ):
     """Implement ontology SystemImageBuild."""
 
@@ -34,12 +36,14 @@ class SystemImageBuild(
             sorted(self.data.bootstrap_options.extra_packages)
         )
 
+        if variant is None:
+            parameter_summary = f"{suite_name} ({architecture})"
+        else:
+            parameter_summary = f"{suite_name} ({architecture}-{variant})"
+
         return BaseDynamicTaskData(
             subject=suite_name,
+            parameter_summary=parameter_summary,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
             configuration_context=architecture,
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "bootstrap a system image"

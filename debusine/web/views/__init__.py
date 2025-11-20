@@ -9,14 +9,14 @@
 
 """Views for debusine."""
 
-from debusine.web.views.autopkgtest import AutopkgtestView
-from debusine.web.views.debdiff import DebDiffView
-from debusine.web.views.lintian import LintianView
+from debusine.web.views.autopkgtest import AutopkgtestViewWorkRequestPlugin
+from debusine.web.views.debdiff import DebDiffViewArtifactPlugin
+from debusine.web.views.lintian import LintianViewWorkRequestPlugin
 from debusine.web.views.views import HomepageView
 
 __all__ = [
-    "AutopkgtestView",
-    "DebDiffView",
+    "AutopkgtestViewWorkRequestPlugin",
+    "DebDiffViewArtifactPlugin",
     "HomepageView",
-    "LintianView",
+    "LintianViewWorkRequestPlugin",
 ]

@@ -14,8 +14,8 @@ Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
 """
 
+import datetime as dt
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError
@@ -112,6 +112,11 @@ class Command(DebusineBaseCommand):
         )
         delete.add_argument(
             '--yes', action='store_true', help='Skips confirmation of deletion'
+        )
+        delete.add_argument(
+            "--force",
+            action="store_true",
+            help="Do not fail if trying to delete nonexistent workspaces",
         )
 
         list_sp = subparsers.add_parser("list", help=self.handle_list.__doc__)
@@ -228,12 +233,12 @@ class Command(DebusineBaseCommand):
                         scope=scope,
                         # defaults:
                         public=False,
-                        default_expiration_delay=timedelta(30),
+                        default_expiration_delay=dt.timedelta(30),
                     )
                 if options["public"] is not None:
                     workspace.public = options["public"]
                 if options["default_expiration_delay"] is not None:
-                    workspace.default_expiration_delay = timedelta(
+                    workspace.default_expiration_delay = dt.timedelta(
                         days=options["default_expiration_delay"]
                     )
                 workspace.full_clean()
@@ -335,10 +340,16 @@ class Command(DebusineBaseCommand):
         raise SystemExit(0)
 
     def handle_delete(
-        self, *, scope_workspace: str, yes: bool, **options: Any
+        self, *, scope_workspace: str, yes: bool, force: bool, **options: Any
     ) -> NoReturn:
         """Delete a workspace with associated resources."""
-        workspace = get_workspace(scope_workspace)
+        try:
+            workspace = get_workspace(scope_workspace)
+        except CommandError:
+            if force:
+                raise SystemExit(0)
+            else:
+                raise
 
         # Prevent deletion of default workspace
         if workspace == default_workspace():

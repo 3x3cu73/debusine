@@ -15,7 +15,7 @@ from unittest.mock import patch
 import responses
 from hcloud import APIException
 from hcloud.networks.domain import Network
-from responses.matchers import query_string_matcher
+from responses.matchers import header_matcher, query_string_matcher
 
 from debusine.assets import CloudProvidersType, HetznerProviderAccountData
 from debusine.db.models import Asset, WorkerPool
@@ -53,16 +53,22 @@ class TestHetznerCloudWorkerPool(TestCase):
         assert isinstance(worker_pool, HetznerCloudWorkerPool)
         return worker_pool
 
-    def test_client_attributes(self) -> None:
+    @responses.activate
+    def test_client_token(self) -> None:
         worker_pool = self.get_worker_pool()
         client = worker_pool.client
         self.assertIsNotNone(client)
         provider_account_data = self.provider_account.data_model
         assert isinstance(provider_account_data, HetznerProviderAccountData)
-        self.assertEqual(
-            client.token,
-            provider_account_data.credentials.api_token,
+        account_token = provider_account_data.credentials.api_token
+        responses.add(
+            responses.GET,
+            "https://api.hetzner.cloud/v1/servers",
+            match=[
+                header_matcher({"Authorization": f"Bearer {account_token}"})
+            ],
         )
+        client.request(method="GET", url="/servers")
 
     @responses.activate
     def test_terminate_existing_instances(self) -> None:

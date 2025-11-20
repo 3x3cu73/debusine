@@ -9,8 +9,8 @@
 
 """Unit tests for the ImageCache class."""
 
+import datetime as dt
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
@@ -26,15 +26,17 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.executors.images import log as images_log
+from debusine.tasks.models import BackendType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 
-class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
+class ImageCacheTest(ExternalTaskHelperMixin[Noop], TestCase):
     """Common setup for unit tests of ImageCache class."""
 
     def setUp(self) -> None:
         """Mock the Debusine API for tests."""
+        super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = ImageCache(
             self.debusine_api, ExecutorImageCategory.TARBALL
@@ -43,7 +45,7 @@ class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
         self.debusine_api.artifact_get.return_value = self.artifact
 
 
-class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
+class ImageCacheMetadataTests(ImageCacheTest):
     """Unit tests for ImageCache class that don't work with images."""
 
     def test_cache_artifact_path(self) -> None:
@@ -64,12 +66,12 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
         """Test that cache_artifact_image_path builds a correct backend path."""
         self.assertEqual(
             self.image_cache.cache_artifact_image_path(
-                42, "foo.img", backend="bar"
+                42, "foo.img", backend=BackendType.UNSHARE
             ),
             self.image_cache.image_cache_path
             / "42"
             / "backends"
-            / "bar"
+            / "unshare"
             / "foo.img",
         )
 
@@ -91,7 +93,7 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
             self.image_cache.image_artifact(42)
 
 
-class ImageCacheTests(ImageCacheTestMixin, TestCase):
+class ImageCacheTests(ImageCacheTest):
     """Unit tests for ImageCache class that work with images."""
 
     def setUp(self) -> None:
@@ -196,13 +198,13 @@ class ImageCacheTests(ImageCacheTestMixin, TestCase):
 
         self.assertTrue(destination.exists())
 
-    @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use(self, datetime_mock: MagicMock) -> None:
+    @patch("debusine.tasks.executors.images.now")
+    def test_record_image_use(self, now_mock: MagicMock) -> None:
         """Test that record_image_use writes a usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
-        datetime_mock.now.return_value = datetime(
-            2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc
+        now_mock.return_value = dt.datetime(
+            2024, 1, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc
         )
 
         self.image_cache.record_image_use(self.artifact)
@@ -225,8 +227,8 @@ class ImageCacheTests(ImageCacheTestMixin, TestCase):
             },
         )
 
-    @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use_appends(self, datetime_mock: MagicMock) -> None:
+    @patch("debusine.tasks.executors.images.now")
+    def test_record_image_use_appends(self, now_mock: MagicMock) -> None:
         """Test that record_image_use updates an existing usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
@@ -245,8 +247,8 @@ class ImageCacheTests(ImageCacheTestMixin, TestCase):
         with record_path.open("w") as f:
             json.dump(existing, f)
 
-        datetime_mock.now.return_value = datetime(
-            2024, 1, 2, 0, 0, 0, 0, tzinfo=timezone.utc
+        now_mock.return_value = dt.datetime(
+            2024, 1, 2, 0, 0, 0, 0, tzinfo=dt.timezone.utc
         )
 
         self.image_cache.record_image_use(self.artifact)
@@ -300,12 +302,14 @@ class ImageCacheTests(ImageCacheTestMixin, TestCase):
     def write_image_usage_log(
         self,
         artifact_id: int,
-        timestamp: datetime | None = None,
-        backends: set[str] | None = None,
+        timestamp: dt.datetime | None = None,
+        backends: set[BackendType] | None = None,
     ) -> None:
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
-            timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)
+            timestamp = dt.datetime(
+                2024, 1, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc
+            )
         if backends is None:
             backends = set()
         (dir_ := self.image_cache.cache_artifact_path(artifact_id)).mkdir()
@@ -336,10 +340,13 @@ class ImageCacheTests(ImageCacheTestMixin, TestCase):
         for i in range(CACHE_SIZE):
             self.write_image_usage_log(i)
         self.write_image_usage_log(
-            99, datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc), {"foo"}
+            99,
+            dt.datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=dt.timezone.utc),
+            {BackendType.UNSHARE},
         )
         self.assertEqual(
-            self.image_cache._find_least_used_images(), [(99, {"foo"})]
+            self.image_cache._find_least_used_images(),
+            [(99, {BackendType.UNSHARE})],
         )
 
     @patch("debusine.tasks.executors.images.rmtree")

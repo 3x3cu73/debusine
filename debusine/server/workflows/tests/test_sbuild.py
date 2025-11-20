@@ -14,8 +14,8 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    TaskTypes,
 )
-from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -32,19 +32,22 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
+    ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
     BackendType,
     BaseDynamicTaskData,
     SbuildInput,
-    TaskTypes,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
 
-class SbuildWorkflowTests(CollectionTestMixin, TestCase):
+class SbuildWorkflowTests(
+    CollectionTestMixin, WorkflowTestBase[SbuildWorkflow]
+):
     """Unit tests for SbuildWorkflow class."""
 
     def create_sbuild_template(
@@ -58,21 +61,48 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             task_data=task_data or {},
         )
 
+    def create_sbuild_workflow(
+        self,
+        template: WorkflowTemplate,
+        source: Artifact,
+        target_distribution: str = "debian:bookworm",
+        architectures: list[str] = ["amd64"],
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        return self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {
+                    "source_artifact": source.pk,
+                },
+                "target_distribution": target_distribution,
+                "architectures": architectures,
+                **kwargs,
+            },
+            validate=validate,
+        )
+
     def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
+        source_artifact = self.playground.create_source_artifact()
+        self.playground.create_debian_environment(
+            vendor="debian", codename="bookworm"
+        )
         task_data: dict[str, Any] = {
             "input": {
-                "source_artifact": 42,
+                "source_artifact": source_artifact.id,
             },
             "target_distribution": "debian:bookworm",
             "architectures": ["all", "amd64"],
         }
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
             task_data=task_data,
             workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
-        self.assertEqual(w.data.input.source_artifact, 42)
+        w = self.get_workflow(wr)
+        self.assertEqual(w.data.input.source_artifact, source_artifact.id)
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
@@ -90,11 +120,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "components": ["main", "non-free"],
             },
         ]
-        wr = WorkRequest(
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
             task_data=task_data,
             workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
+        w = self.get_workflow(wr)
         assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
         assert w.data.extra_repositories is not None
@@ -114,7 +145,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 architectures=["all"],
             ),
         )
-        workflow = SbuildWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -123,10 +154,11 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             ),
         )
 
-    @context.disable_permission_checks()
     def test_validate_input(self) -> None:
         """Test that validate_input passes a valid case."""
-        tarball_item = self.playground.create_debian_environment()
+        tarball_item = self.playground.create_debian_environment(
+            variant="sbuild"
+        )
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all"}
@@ -145,7 +177,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
 
-        o = SbuildWorkflow(wr)
+        o = self.get_workflow(wr)
         self.assertEqual(workflow_utils.source_package(o), source)
         self.assertEqual(o.architectures, {"all"})
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
@@ -161,7 +193,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         # add with explicit :variant
         tarball_item = self.playground.create_debian_environment(
             environment=tarball_item.artifact,
-            variables={"variant": "buildd", "backend": "unshare"},
+            variables={"variant": "buildd", "backend": BackendType.UNSHARE},
         )
 
         wr = self.playground.create_workflow(
@@ -175,11 +207,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "environment_variant": "buildd",
             },
         )
-        o = SbuildWorkflow(wr)
+        o = self.get_workflow(wr)
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
-    @context.disable_permission_checks()
     def test_computation_of_architecture_intersection(self) -> None:
         """Test computation of architectures to build."""
         template = self.create_sbuild_template()
@@ -203,7 +234,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
             for wr_archs in (["amd64"], ["all"], ["arm64", "all"]):
                 with self.subTest("", dsc_arch=dsc_arch, wr_archs=wr_archs):
-                    o = SbuildWorkflow(
+                    o = self.get_workflow(
                         self.playground.create_workflow(
                             template,
                             task_data={
@@ -229,54 +260,50 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_unshare(self) -> None:
         """Test creating a Sbuild workflow workrequest with unshare."""
-        with context.disable_permission_checks():
-            environments = (
-                self.playground.create_debian_environments_collection()
+        environments = self.playground.create_debian_environments_collection()
+        tarballs = {
+            arch: self.playground.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(
+                    codename="bookworm", variant="apt", architecture=arch
+                ),
+            )[0]
+            for arch in ("amd64", "s390x")
+        }
+        for arch in ("amd64", "s390x"):
+            environments.manager.add_artifact(
+                tarballs[arch],
+                user=self.playground.get_default_user(),
+                variables={"backend": BackendType.UNSHARE},
             )
-            tarballs = {
-                arch: self.playground.create_artifact(
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(
-                        codename="bookworm", variant="apt", architecture=arch
-                    ),
-                )[0]
-                for arch in ("amd64", "s390x")
-            }
-            for arch in ("amd64", "s390x"):
-                environments.manager.add_artifact(
-                    tarballs[arch],
-                    user=self.playground.get_default_user(),
-                    variables={"backend": "unshare"},
-                )
-            default_workspace().collections.filter(
-                category=CollectionCategory.PACKAGE_BUILD_LOGS
-            ).delete()
+        default_workspace().collections.filter(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS
+        ).delete()
 
-            # Create a source package
-            source = self.create_source_package(
-                "hello",
-                "1.0",
-                dsc_fields={
-                    "Binary": "hello, hello-dev",
-                    "Architecture": "all amd64 s390x",
-                },
-            )
+        # Create a source package
+        source = self.create_source_package(
+            "hello",
+            "1.0",
+            dsc_fields={
+                "Binary": "hello, hello-dev",
+                "Architecture": "all amd64 s390x",
+            },
+        )
 
-            template = self.create_sbuild_template()
-            wr = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {
-                        "source_artifact": source.pk,
-                    },
-                    "backend": "unshare",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["all", "amd64", "s390x"],
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {
+                    "source_artifact": source.pk,
                 },
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
+                "backend": BackendType.UNSHARE,
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(wr))
 
         expected_children = [
             (
@@ -316,11 +343,13 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             self.assertEqual(
                 child.task_data,
                 {
-                    'backend': 'unshare',
+                    'backend': BackendType.UNSHARE,
                     'environment': 'debian/match:codename=bookworm',
                     'input': {'source_artifact': source.pk},
                     'binnmu': None,
                     'extra_repositories': None,
+                    'build_dep_resolver': None,
+                    'aspcud_criteria': None,
                     **expected_data,
                 },
             )
@@ -344,19 +373,28 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.UPLOAD
-                        },
-                        "collection": "internal@collections",
-                        "name_template": f"build-{expected_arch}",
-                        "variables": {
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={"category": ArtifactCategory.UPLOAD},
+                        collection="internal@collections",
+                        name_template=f"build-{expected_arch}",
+                        variables={
                             "binary_names": ["hello", "hello-dev"],
                             "source_package_name": "hello",
                             "architecture": expected_arch,
                         },
-                    }
+                    ),
+                    ActionUpdateCollectionWithArtifacts(
+                        artifact_filters={
+                            "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                        },
+                        collection="internal@collections",
+                        name_template=f"buildlog-{expected_arch}",
+                        variables={
+                            "source_package_name": "hello",
+                            "source_package_version": "1.0",
+                            "architecture": expected_arch,
+                        },
+                    ),
                 ],
             )
             self.assertQuerySetEqual(child.dependencies.all(), [])
@@ -369,51 +407,47 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             )
 
         # populate() idempotence
-        orchestrator = SbuildWorkflow(wr)
+        orchestrator = self.get_workflow(wr)
         orchestrator.populate()
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
 
     def test_create_work_request_arch_all_host_architecture(self) -> None:
         """Test using a non-default `arch_all_host_architecture`."""
-        with context.disable_permission_checks():
-            environments = (
-                self.playground.create_debian_environments_collection()
+        environments = self.playground.create_debian_environments_collection()
+        tarballs = {
+            arch: self.playground.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(
+                    codename="bookworm", variant="apt", architecture=arch
+                ),
+            )[0]
+            for arch in ("amd64", "s390x")
+        }
+        for arch in ("amd64", "s390x"):
+            environments.manager.add_artifact(
+                tarballs[arch],
+                user=self.playground.get_default_user(),
+                variables={"backend": BackendType.UNSHARE},
             )
-            tarballs = {
-                arch: self.playground.create_artifact(
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(
-                        codename="bookworm", variant="apt", architecture=arch
-                    ),
-                )[0]
-                for arch in ("amd64", "s390x")
-            }
-            for arch in ("amd64", "s390x"):
-                environments.manager.add_artifact(
-                    tarballs[arch],
-                    user=self.playground.get_default_user(),
-                    variables={"backend": "unshare"},
-                )
-            source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
-            )
-            template = self.create_sbuild_template()
-            wr = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {
-                        "source_artifact": source.pk,
-                    },
-                    "backend": "unshare",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["all", "amd64", "s390x"],
-                    "arch_all_host_architecture": "s390x",
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
+        )
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {
+                    "source_artifact": source.pk,
                 },
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
+                "backend": BackendType.UNSHARE,
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+                "arch_all_host_architecture": "s390x",
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(wr))
 
         expected_children = [
             (
@@ -447,49 +481,45 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_retain_build_logs(self) -> None:
         """Test retaining build logs in a collection."""
-        with context.disable_permission_checks():
-            environments = (
-                self.playground.create_debian_environments_collection()
-            )
-            tarball, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(
-                    codename="bookworm", variant="apt", architecture="amd64"
-                ),
-            )
-            environments.manager.add_artifact(
-                tarball,
-                user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
-            )
-            build_logs = default_workspace().get_singleton_collection(
-                user=self.playground.get_default_user(),
-                category=CollectionCategory.PACKAGE_BUILD_LOGS,
-            )
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(
+                codename="bookworm", variant="apt", architecture="amd64"
+            ),
+        )
+        environments.manager.add_artifact(
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": BackendType.UNSHARE},
+        )
+        build_logs = default_workspace().get_singleton_collection(
+            user=self.playground.get_default_user(),
+            category=CollectionCategory.PACKAGE_BUILD_LOGS,
+        )
 
-            # Create a source package
-            source = self.create_source_package(
-                "hello",
-                "1.0",
-                dsc_fields={
-                    "Binary": "hello, hello-dev",
-                    "Architecture": "amd64",
-                },
-            )
+        # Create a source package
+        source = self.create_source_package(
+            "hello",
+            "1.0",
+            dsc_fields={
+                "Binary": "hello, hello-dev",
+                "Architecture": "amd64",
+            },
+        )
 
-            template = self.create_sbuild_template()
-            wr = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {"source_artifact": source.pk},
-                    "backend": "unshare",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["amd64"],
-                },
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {"source_artifact": source.pk},
+                "backend": BackendType.UNSHARE,
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
@@ -504,7 +534,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_profiles": None,
                 "binnmu": None,
                 "extra_repositories": None,
-                "backend": "unshare",
+                "build_dep_resolver": None,
+                "aspcud_criteria": None,
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
@@ -528,12 +560,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assert_work_request_event_reactions(
             child,
             on_creation=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                    "collection": build_logs.id,
-                    "category": BareDataCategory.PACKAGE_BUILD_LOG,
-                    "name_template": None,
-                    "data": {
+                ActionUpdateCollectionWithData(
+                    collection=build_logs.id,
+                    category=BareDataCategory.PACKAGE_BUILD_LOG,
+                    data={
                         "work_request_id": child.id,
                         "vendor": "debian",
                         "codename": "bookworm",
@@ -541,26 +571,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                },
+                ),
             ],
             on_unblock=[],
             on_success=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                    "collection": "internal@collections",
-                    "name_template": "build-amd64",
-                    "variables": {
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": ArtifactCategory.UPLOAD},
+                    collection="internal@collections",
+                    name_template="build-amd64",
+                    variables={
                         "binary_names": ["hello", "hello-dev"],
                         "architecture": "amd64",
                         "source_package_name": "hello",
                     },
-                },
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "collection": build_logs.id,
-                    "name_template": None,
-                    "variables": {
+                ),
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={
+                        "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                    },
+                    collection="internal@collections",
+                    name_template="buildlog-amd64",
+                    variables={
+                        "source_package_name": "hello",
+                        "source_package_version": "1.0",
+                        "architecture": "amd64",
+                    },
+                ),
+                ActionUpdateCollectionWithArtifacts(
+                    collection=build_logs.id,
+                    variables={
                         "work_request_id": child.id,
                         "vendor": "debian",
                         "codename": "bookworm",
@@ -568,10 +607,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                    "artifact_filters": {
+                    artifact_filters={
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                },
+                ),
             ],
             on_failure=[],
         )
@@ -583,43 +622,39 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_retry_delays(self) -> None:
         """Test adding automatic retries with delays."""
-        with context.disable_permission_checks():
-            environments = (
-                self.playground.create_debian_environments_collection()
-            )
-            tarball, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(
-                    codename="bookworm", variant="apt", architecture="amd64"
-                ),
-            )
-            environments.manager.add_artifact(
-                tarball,
-                user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
-            )
-            source = self.create_source_package(
-                "hello",
-                "1.0",
-                dsc_fields={
-                    "Binary": "hello, hello-dev",
-                    "Architecture": "amd64",
-                },
-            )
-            template = self.create_sbuild_template()
-            wr = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {"source_artifact": source.pk},
-                    "backend": "unshare",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["amd64"],
-                    "retry_delays": ["1h", "1d"],
-                },
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(
+                codename="bookworm", variant="apt", architecture="amd64"
+            ),
+        )
+        environments.manager.add_artifact(
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": BackendType.UNSHARE},
+        )
+        source = self.create_source_package(
+            "hello",
+            "1.0",
+            dsc_fields={
+                "Binary": "hello, hello-dev",
+                "Architecture": "amd64",
+            },
+        )
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {"source_artifact": source.pk},
+                "backend": BackendType.UNSHARE,
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "retry_delays": ["1h", "1d"],
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
@@ -634,23 +669,25 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_profiles": None,
                 "binnmu": None,
                 "extra_repositories": None,
-                "backend": "unshare",
+                "build_dep_resolver": None,
+                "aspcud_criteria": None,
+                "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
             },
         )
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                "collection": "internal@collections",
-                "name_template": "build-amd64",
-                "variables": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.UPLOAD},
+                collection="internal@collections",
+                created_at=None,
+                name_template="build-amd64",
+                variables={
                     "binary_names": ["hello", "hello-dev"],
                     "architecture": "amd64",
                     "source_package_name": "hello",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
         self.assertIn(
             {
@@ -662,172 +699,153 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_signing_template_names(self) -> None:
         """Test signing template handling."""
-        with context.disable_permission_checks():
-            environments = (
-                self.playground.create_debian_environments_collection()
-            )
-            tarball, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(
-                    codename="bookworm", variant="apt", architecture="amd64"
-                ),
-            )
-            environments.manager.add_artifact(
-                tarball,
-                user=self.playground.get_default_user(),
-                variables={"backend": "unshare"},
-            )
-            source = self.create_source_package(
-                "hello",
-                "1.0",
-                dsc_fields={
-                    "Binary": "hello-unsigned",
-                    "Architecture": "amd64",
-                },
-            )
-            template = self.create_sbuild_template()
-            wr = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {"source_artifact": source.pk},
-                    "backend": "unshare",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["amd64"],
-                    "signing_template_names": {"amd64": ["hello-unsigned"]},
-                },
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.playground.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(
+                codename="bookworm", variant="apt", architecture="amd64"
+            ),
+        )
+        environments.manager.add_artifact(
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": BackendType.UNSHARE},
+        )
+        source = self.create_source_package(
+            "hello",
+            "1.0",
+            dsc_fields={
+                "Binary": "hello-unsigned",
+                "Architecture": "amd64",
+            },
+        )
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
+            task_data={
+                "input": {"source_artifact": source.pk},
+                "backend": BackendType.UNSHARE,
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "signing_template_names": {"amd64": ["hello-unsigned"]},
+            },
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(wr))
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(child.task_type, TaskTypes.WORKER)
         self.assertEqual(child.task_name, "sbuild")
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                "collection": "internal@collections",
-                "name_template": "build-amd64",
-                "variables": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={"category": ArtifactCategory.UPLOAD},
+                collection="internal@collections",
+                created_at=None,
+                name_template="build-amd64",
+                variables={
                     "binary_names": ["hello-unsigned"],
                     "architecture": "amd64",
                     "source_package_name": "hello",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
         self.assertIn(
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "artifact_filters": {
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={
                     "category": ArtifactCategory.BINARY_PACKAGE,
                     "data__deb_fields__Package": "hello-unsigned",
                 },
-                "collection": "internal@collections",
-                "name_template": "signing-template-amd64-hello-unsigned",
-                "variables": {
+                collection="internal@collections",
+                created_at=None,
+                name_template="signing-template-amd64-hello-unsigned",
+                variables={
                     "architecture": "amd64",
                     "binary_package_name": "hello-unsigned",
                 },
-            },
-            child.event_reactions_json["on_success"],
+            ),
+            child.event_reactions.on_success,
         )
 
-    @context.disable_permission_checks()
     def test_source_package_error_handling(self) -> None:
         """Test source_package error handling."""
         template = self.create_sbuild_template()
 
-        def create_orchestrator(
-            source: Artifact,
-            target_distribution: str = "debian:bookworm",
-            architectures: list[str] = ["amd64"],
-            **kwargs: Any,
-        ) -> SbuildWorkflow:
-            workflow = self.playground.create_workflow(
-                template,
-                task_data={
-                    "input": {
-                        "source_artifact": source.pk,
-                    },
-                    "target_distribution": target_distribution,
-                    "architectures": architectures,
-                    **kwargs,
-                },
-                validate=False,
-            )
-            orchestrator = SbuildWorkflow(workflow)
-            return orchestrator
-
         invalid_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^input.source_artifact: unexpected artifact category: "
             r"'debusine:test'. Valid categories: "
             r"\['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow_utils.source_package_data(orchestrator)
+            self.create_sbuild_workflow(template, invalid_artifact)
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": ""}
         )
-        orchestrator = create_orchestrator(source)
+        wr = self.create_sbuild_workflow(template, source, validate=False)
         with self.assertRaisesRegex(
             WorkflowValidationError, "package architecture list is empty"
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-armhf"}
         )
-        orchestrator = create_orchestrator(
-            source, architectures=["kfreebsd-i386"]
+        wr = self.create_sbuild_workflow(
+            template, source, architectures=["kfreebsd-i386"], validate=False
         )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
         # wildcards support
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-amd64"}
         )
-        orchestrator = create_orchestrator(
-            source, architectures=["i386", "hurd-amd64"]
+        wr = self.create_sbuild_workflow(
+            template,
+            source,
+            architectures=["i386", "hurd-amd64"],
+            validate=False,
         )
-        self.assertEqual(orchestrator.architectures, {"hurd-amd64"})
+        self.assertEqual(self.get_workflow(wr).architectures, {"hurd-amd64"})
 
         # wildcards are for packages, not workflows
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "amd64"}
         )
-        orchestrator = create_orchestrator(source, architectures=["any"])
+        wr = self.create_sbuild_workflow(
+            template, source, architectures=["any"], validate=False
+        )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            orchestrator.architectures
+            self.get_workflow(wr).architectures
 
-        orchestrator = create_orchestrator(source, backend="qemu")
-
+        wr = self.create_sbuild_workflow(
+            template, source, backend=BackendType.QEMU, validate=False
+        )
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             WorkflowValidationError, "environment not found for"
         ):
-            orchestrator._get_environment("any")
+            self.get_workflow(wr)._get_environment("any")
 
-        orchestrator = create_orchestrator(source, target_distribution="Ubuntu")
+        wr = self.create_sbuild_workflow(
+            template, source, target_distribution="Ubuntu", validate=False
+        )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "target_distribution must be in vendor:codename format",
         ):
-            orchestrator.validate_input()
+            self.get_workflow(wr).validate_input()
 
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload artifacts."""
@@ -844,7 +862,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 architectures=["amd64"],
             ),
         )
-        SbuildWorkflow(wf).populate()
+        self.get_workflow(wf).populate()
 
         children = list(WorkRequest.objects.filter(parent=wf))
         self.assertEqual(len(children), 1)
@@ -856,8 +874,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
-        source_artifact = self.playground.create_source_artifact()
-        self.playground.create_debian_environment(codename="experimental")
+        source_artifact = self.playground.create_source_artifact(
+            architectures={"all"}
+        )
+        self.playground.create_debian_environment(
+            codename="experimental", variant="sbuild"
+        )
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
@@ -865,10 +887,11 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     source_artifact=source_artifact.id,
                 ),
                 target_distribution="debian:experimental",
-                architectures=["amd64"],
+                arch_all_host_architecture="amd64",
+                architectures=["all"],
             ),
         )
-        SbuildWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
         children = list(wr.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
@@ -876,18 +899,32 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         repo = child.task_data["extra_repositories"][0]
         self.assertEqual(repo["suite"], "experimental")
 
+        self.assertEqual(child.task_data["build_dep_resolver"], "aspcud")
+        self.assertEqual(
+            child.task_data["aspcud_criteria"],
+            (
+                "-count(down),-count(changed,APT-Release:=/experimental/),"
+                "-removed,-changed,-new"
+            ),
+        )
+
     def test_label(self) -> None:
         """Test get_label."""
-        wr = WorkRequest(
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all"}
+        )
+        self.playground.create_debian_environment(codename="bookworm")
+        template = self.create_sbuild_template()
+        wr = self.playground.create_workflow(
+            template,
             task_data={
-                "prefix": "signed-source|",
                 "input": {
-                    "source_artifact": 42,
+                    "source_artifact": source.id,
                 },
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
             },
-            workspace=default_workspace(),
         )
-        w = SbuildWorkflow(wr)
-        self.assertEqual(w.get_label(), "signed-source|build a package")
+
+        workflow = self.get_workflow(wr)
+        self.assertEqual(workflow.get_label(), "sbuild")

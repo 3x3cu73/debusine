@@ -10,14 +10,15 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 
+import datetime as dt
 import os
 import sys
-from datetime import date
 
 import django
 from django.conf import settings
 
 sys.path.insert(0, os.path.abspath('..'))
+sys.path.insert(0, os.path.abspath('_ext'))
 
 from docs.dynamic_data import DynamicDataDirective
 
@@ -30,7 +31,7 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = f'2019-{date.today().year}, The Debusine Developers'
+copyright = f'2019-{dt.date.today().year}, The Debusine Developers'
 author = 'The Debusine Developers'
 
 # The short X.Y version
@@ -49,7 +50,9 @@ release = ''
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
 extensions = [
+    'debusine_sphinx',
     'sphinx.ext.autodoc',
+    'sphinx.ext.extlinks',
     'sphinx.ext.intersphinx',
     'sphinx.ext.todo',
     'sphinx.ext.coverage',
@@ -76,6 +79,9 @@ master_doc = 'index'
 # This is also used if you do content translation via gettext catalogs.
 # Usually you set "language" from the command line for these cases.
 language = 'en'
+
+# The name of the default domain.
+primary_domain = 'debusine'
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -104,12 +110,17 @@ html_theme = 'sphinx_rtd_theme'
 # further.  For a list of options available for each theme, see the
 # documentation.
 #
-# html_theme_options = {}
+html_theme_options = {
+    'logo_only': True,
+    'style_nav_header_background': '#757575',
+}
+html_logo = 'images/debusine-logo-with-white-name.png'
+html_favicon = 'images/favicon.png'
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = []
+html_static_path = ['_static']
 
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
@@ -248,6 +259,10 @@ linkcheck_anchors_ignore = [
     r"^note_[0-9]+$",
 ]
 
+linkcheck_exclude_documents = [
+    r"^reference/release-history$",
+]
+
 linkcheck_request_headers = {
     # These sites seem to block non-browser User-Agents, but work if we look
     # at least a bit like a browser.
@@ -256,6 +271,19 @@ linkcheck_request_headers = {
     "https://www.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
 }
 
+# -- Options for extlinks extension ------------------------------------------
+extlinks = {
+    "issue": (
+        "https://salsa.debian.org/freexian-team/debusine/-/issues/%s",
+        "#%s",
+    ),
+    "mr": (
+        "https://salsa.debian.org/freexian-team/debusine/-/merge_requests/%s",
+        "!%s",
+    ),
+}
+
 
 def setup(app):
     app.add_directive("dynamic_data", DynamicDataDirective)
+    app.add_css_file("css/debusine.css")

@@ -22,7 +22,6 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.db.context import context
 from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
@@ -38,6 +37,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
 
     def setUp(self) -> None:
         """Initialize test."""
+        super().setUp()
         self.token = Token.objects.create()
 
     async def test_message_is_not_sent(self) -> None:
@@ -67,13 +67,12 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
         workspace = cls.playground.create_workspace(name="Tests")
         token = cls.playground.create_user_token()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             workspace=workspace, created_by=token.user
         )
 
@@ -128,22 +127,14 @@ class NotifyWorkRequestCompletedTests(TestCase):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
-        event_reactions = EventReactions.parse_obj(
-            {
-                event_name: [
-                    {
-                        "action": "send-notification",
-                        "channel": notification_channel_name,
-                    }
-                ]
-            }
-        )
+        action = ActionSendNotification(channel=notification_channel_name)
         if notification_data is not None:
-            getattr(event_reactions, event_name)[
-                0
-            ].data = notification_data.dict()
+            action.data = notification_data
 
-        work_request: WorkRequest = self.playground.create_work_request(
+        event_reactions = EventReactions()
+        setattr(event_reactions, event_name, [action])
+
+        work_request: WorkRequest = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
@@ -196,7 +187,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             expected_to=to,
             expected_cc=cc,
             expected_subject=(
-                "WorkRequest {work_request_id} " "completed in success"
+                "WorkRequest {work_request_id} completed in success"
             ),
         )
 
@@ -210,7 +201,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             notification_data=NotificationDataEmail.parse_obj({"cc": cc}),
             expected_cc=cc,
             expected_subject=(
-                "WorkRequest {work_request_id} " "completed in success"
+                "WorkRequest {work_request_id} completed in success"
             ),
         )
 
@@ -265,7 +256,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             WorkRequest.Results.SUCCESS,
             WorkRequest.Results.FAILURE,
         ):
-            work_request: WorkRequest = self.playground.create_work_request(
+            work_request: WorkRequest = self.playground.create_worker_task(
                 status=WorkRequest.Statuses.RUNNING,
             )
             work_request.event_reactions = EventReactions()
@@ -289,7 +280,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 )
             ]
         )
-        work_request: WorkRequest = self.playground.create_work_request(
+        work_request: WorkRequest = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
@@ -305,7 +296,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
 
     def test_send_work_request_completed_fail_logs(self) -> None:
         """Send email fails: log failure."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         notification_channel = NotificationChannel.objects.create(
             name="deblts-email",
             method=NotificationChannel.Methods.EMAIL,

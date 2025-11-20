@@ -9,15 +9,17 @@
 
 """Tests for serializers."""
 
-from datetime import datetime, timezone
+import base64
+import datetime as dt
 from typing import Any, ClassVar
 
 from django.conf import settings
+from django.db import transaction
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
-from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import ErrorDetail, ValidationError
 
-from debusine.artifacts.models import RuntimeStatistics
+from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
     LookupChildType,
@@ -26,29 +28,36 @@ from debusine.client.models import (
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
+    Collection,
     File,
+    FileInArtifact,
     Token,
     WorkRequest,
     Worker,
     Workspace,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializer,
     ArtifactSerializerResponse,
     AssetSerializer,
+    CollectionSerializer,
     FileSerializer,
+    LegacyWorkflowTemplateSerializer,
     LookupMultipleSerializer,
     LookupSingleSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
+    WorkspaceChainItemField,
+    WorkspaceChainSerializer,
 )
 from debusine.tasks.models import OutputData, SbuildData, SbuildInput
 from debusine.test import test_utils
-from debusine.test.django import TestCase
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class WorkRequestSerializerTests(TestCase):
@@ -58,6 +67,7 @@ class WorkRequestSerializerTests(TestCase):
     work_request: ClassVar[WorkRequest]
     work_request_serializer: ClassVar[WorkRequestSerializer]
     workspace: ClassVar[Workspace]
+    source_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -65,24 +75,31 @@ class WorkRequestSerializerTests(TestCase):
         super().setUpTestData()
 
         cls.token = cls.playground.create_user_token()
+        cls.source_artifact = cls.playground.create_source_artifact()
+        cls.playground.create_debian_environment(
+            codename="sid", architecture="amd64"
+        )
 
         worker = Worker.objects.create_with_fqdn(
             'worker.lan', token=cls.playground.create_bare_token()
         )
 
-        cls.work_request = cls.playground.create_work_request(
-            started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
-            completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.SUCCESS,
+        cls.work_request = cls.playground.create_worker_task(
+            started_at=dt.datetime(
+                2022, 2, 20, 15, 19, 1, 158424, dt.timezone.utc
+            ),
+            completed_at=dt.datetime(
+                2022, 2, 20, 16, 2, 3, 558425, dt.timezone.utc
+            ),
             worker=worker,
             task_name='sbuild',
             task_data=SbuildData(
-                input=SbuildInput(source_artifact=1),
-                host_architecture="x64",
+                input=SbuildInput(source_artifact=cls.source_artifact.pk),
+                host_architecture="amd64",
                 environment="debian/match:codename=sid",
             ),
             created_by=cls.token.user,
+            result=WorkRequest.Results.SUCCESS,
         )
 
         cls.work_request_serializer = WorkRequestSerializer(cls.work_request)
@@ -94,29 +111,33 @@ class WorkRequestSerializerTests(TestCase):
         self.assertCountEqual(
             self.work_request_serializer.data.keys(),
             {
+                'aborted_by',
                 'artifacts',
                 'completed_at',
+                'completed_by',
                 'created_at',
                 'created_by',
                 'duration',
                 'dynamic_task_data',
                 'event_reactions',
                 'id',
+                'links',
                 'priority_adjustment',
                 'priority_base',
                 'result',
+                'scope',
                 'started_at',
                 'status',
                 'task_data',
                 'task_name',
                 'task_type',
+                'url',
                 'worker',
                 'workflow_data',
                 'workspace',
             },
         )
 
-    @context.disable_permission_checks()
     def test_serialize_include_artifact_ids_created_by_work_request(
         self,
     ) -> None:
@@ -201,10 +222,13 @@ class WorkRequestSerializerTests(TestCase):
         }
         self.assert_is_valid(data, None, True)
 
-    def test_serialized_workspace_name(self) -> None:
-        """Serialized work request has workspace name."""
+    def test_serialized_scope_and_workspace_names(self) -> None:
+        """Serialized work request has scope and workspace names."""
         work_request_serialized = WorkRequestSerializer(self.work_request).data
 
+        self.assertEqual(
+            work_request_serialized["scope"], self.workspace.scope.name
+        )
         self.assertEqual(
             work_request_serialized["workspace"], self.workspace.name
         )
@@ -474,7 +498,6 @@ class ArtifactSerializerResponseTests(TestCase):
     files: ClassVar[dict[str, bytes]]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test."""
         super().setUpTestData()
@@ -482,6 +505,21 @@ class ArtifactSerializerResponseTests(TestCase):
         cls.artifact, cls.files = cls.playground.create_artifact(
             cls.files_to_add, create_files=True, skip_add_files_in_store=True
         )
+
+    @classmethod
+    def get_links(cls, artifact: Artifact) -> dict[str, str | dict[str, str]]:
+        return {
+            "self": reverse(
+                "api:artifact",
+                kwargs={"artifact_id": artifact.pk},
+            ),
+            "webui_self": artifact.get_absolute_url(),
+            "download_tar_gz": {
+                "href": artifact.get_absolute_url_download()
+                + "?archive=tar.gz",
+                "type": "application/tar+gzip",
+            },
+        }
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_from_artifact(self) -> None:
@@ -501,6 +539,16 @@ class ArtifactSerializerResponseTests(TestCase):
         files = {}
 
         for file_name, file_content in self.files.items():
+            if file_name == "README.txt":
+                content_type = "text/plain; charset=utf-8"
+                file_in_artifact = self.artifact.fileinartifact_set.get(
+                    path=file_name
+                )
+                file_in_artifact.content_type = content_type
+                file_in_artifact.save()
+            else:
+                content_type = None
+
             checksums = {
                 File.current_hash_algorithm: _calculate_hash_from_data(
                     file_content
@@ -519,22 +567,23 @@ class ArtifactSerializerResponseTests(TestCase):
                 "checksums": checksums,
                 "type": "file",
                 "url": f"http://{host}{path}",
+                "content_type": content_type,
             }
 
-        self.assertEqual(
-            serializer.data,
-            {
-                "id": self.artifact.id,
-                "workspace": self.artifact.workspace.name,
-                "category": str(self.artifact.category),
-                "data": self.artifact.data,
-                "created_at": created_at,
-                "expire_at": self.artifact.expire_at,
-                "download_tar_gz_url": download_url,
-                "files_to_upload": self.files_to_add,
-                "files": files,
-            },
-        )
+        assert serializer.data == {
+            "id": self.artifact.id,
+            "url": self.artifact.get_absolute_url(),
+            "scope": self.artifact.workspace.scope.name,
+            "workspace": self.artifact.workspace.name,
+            "category": str(self.artifact.category),
+            "data": self.artifact.data,
+            "created_at": created_at,
+            "expire_at": self.artifact.expire_at,
+            "download_tar_gz_url": download_url,
+            "files_to_upload": self.files_to_add,
+            "files": files,
+            "links": self.get_links(self.artifact),
+        }
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_build_absolute_download_url(self) -> None:
@@ -551,6 +600,75 @@ class ArtifactSerializerResponseTests(TestCase):
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
+
+
+class ArtifactSerializerResponseTransactionTests(TransactionTestCase):
+    """Tests for ArtifactSerializerResponse class that require transactions."""
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_files_to_upload_race(self) -> None:
+        """
+        ``files_to_upload`` ignores files created in other transactions.
+
+        Since Debusine currently uses the ``READ COMMITTED`` transaction
+        isolation level, it can experience "phantom reads", where a
+        transaction re-executes a query and finds that the set of rows
+        satisfying its search condition has changed due to another
+        recently-committed transaction.  The serializer does not get
+        confused by this when computing ``files_to_upload``, even if another
+        transaction races with it.
+        """
+        with transaction.atomic():
+            # Ensure that the playground's default workspace has been
+            # created with an ID visible to both transactions.
+            self.playground.get_default_workspace()
+
+            # Create a pre-existing file so that we can make sure that
+            # different transactions reference the same file.  It isn't in
+            # any artifact, so artifacts will be considered as needing to
+            # upload it.
+            common_file_contents = b"Common file contents"
+            common_file = self.playground.create_file_in_backend(
+                self.playground.get_default_file_store().get_backend_object(),
+                common_file_contents,
+            )
+
+        with transaction.atomic():
+            artifact, files = self.playground.create_artifact(
+                {"common-file": common_file_contents},
+                create_files=True,
+                skip_add_files_in_store=True,
+            )
+
+            with self.separate_connection(racing_alias := "racing"):
+                with (
+                    transaction.atomic(using=racing_alias),
+                    context.disable_permission_checks(),
+                ):
+                    racing_artifact = Artifact.objects.using(
+                        racing_alias
+                    ).create(
+                        category=artifact.category,
+                        workspace=artifact.workspace,
+                        data=artifact.data,
+                    )
+                    FileInArtifact.objects.using(racing_alias).create(
+                        artifact=racing_artifact,
+                        file_id=common_file.id,
+                        path="common-file",
+                        complete=True,
+                    )
+
+                host = "example.com"
+                request = RequestFactory().get("/test", HTTP_HOST=host)
+
+                serializer = ArtifactSerializerResponse.from_artifact(
+                    artifact, request
+                )
+
+                self.assertEqual(
+                    serializer.data["files_to_upload"], ["common-file"]
+                )
 
 
 class AssetSerializerTests(TestCase):
@@ -598,7 +716,7 @@ class AssetSerializerTests(TestCase):
 
     def test_valid_data_work_request(self) -> None:
         """Deserialize an asset with valid data, created by a work request."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         serializer = AssetSerializer(
             data={
                 "category": AssetCategory.SIGNING_KEY,
@@ -606,8 +724,8 @@ class AssetSerializerTests(TestCase):
                 "data": SigningKeyData(
                     description="A Test Key",
                     fingerprint="ABC123",
-                    public_key="PUBLIC KEY",
-                    purpose=KeyPurpose.OPENPGP,
+                    public_key=base64.b64encode(b"PUBLIC KEY").decode(),
+                    purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
                 "work_request": work_request.id,
             },
@@ -628,8 +746,8 @@ class AssetSerializerTests(TestCase):
                 "data": SigningKeyData(
                     description="A Test Key",
                     fingerprint="ABC123",
-                    public_key="PUBLIC KEY",
-                    purpose=KeyPurpose.OPENPGP,
+                    public_key=base64.b64encode(b"PUBLIC KEY").decode(),
+                    purpose=KeyPurpose.OPENPGP_UPLOAD,
                 ).dict(),
             },
         )
@@ -645,7 +763,7 @@ class LookupSingleSerializerTests(TestCase):
 
     def test_expect_type(self) -> None:
         """Test possible values of `expect_type`."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         for expect_type, validated_expect_type in (
             # All the items in LookupChildType are valid.
@@ -677,7 +795,7 @@ class LookupMultipleSerializerTests(TestCase):
 
     def test_expect_type(self) -> None:
         """Test possible values of `expect_type`."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         for expect_type, validated_expect_type in (
             # All the items in LookupChildType are valid.
@@ -704,8 +822,8 @@ class LookupMultipleSerializerTests(TestCase):
                 )
 
 
-class WorkflowTemplateSerializerTests(TestCase):
-    """Tests for WorkflowTemplateSerializer."""
+class LegacyWorkflowTemplateSerializerTests(TestCase):
+    """Tests for LegacyWorkflowTemplateSerializer."""
 
     def test_valid_data(self) -> None:
         """Test valid data."""
@@ -716,7 +834,7 @@ class WorkflowTemplateSerializerTests(TestCase):
             "task_name": "noop",
         }
 
-        serializer = WorkflowTemplateSerializer(data=data)
+        serializer = LegacyWorkflowTemplateSerializer(data=data)
 
         self.assertTrue(serializer.is_valid())
         self.assertEqual(
@@ -733,7 +851,7 @@ class WorkflowTemplateSerializerTests(TestCase):
             "task_name": "nonexistent",
         }
 
-        serializer = WorkflowTemplateSerializer(data=data)
+        serializer = LegacyWorkflowTemplateSerializer(data=data)
 
         self.assertFalse(serializer.is_valid())
 
@@ -757,7 +875,7 @@ class WorkflowTemplateSerializerTests(TestCase):
         for workspace in (workspace1, workspace2):
             with context.local():
                 context.set_scope(workspace.scope)
-                serializer = WorkflowTemplateSerializer(data=data)
+                serializer = LegacyWorkflowTemplateSerializer(data=data)
                 self.assertTrue(serializer.is_valid())
                 self.assertEqual(
                     serializer.validated_data["workspace"], workspace
@@ -765,5 +883,224 @@ class WorkflowTemplateSerializerTests(TestCase):
 
         with context.local():
             context.set_scope(scope3)
-            serializer = WorkflowTemplateSerializer(data=data)
+            serializer = LegacyWorkflowTemplateSerializer(data=data)
             self.assertFalse(serializer.is_valid())
+
+
+class WorkflowTemplateSerializerTests(TestCase):
+    """Tests for WorkflowTemplateSerializer."""
+
+    def test_valid_data(self) -> None:
+        """Test valid data."""
+        data = {
+            "name": "wt",
+            "task_name": "noop",
+        }
+
+        serializer = WorkflowTemplateSerializer(data=data)
+
+        self.assertTrue(serializer.is_valid())
+        self.assertEqual(serializer.validated_data, data)
+
+    def test_invalid_task_name(self) -> None:
+        """The serializer rejects an invalid task name."""
+        data = {
+            "name": "wt",
+            "task_name": "nonexistent",
+        }
+        serializer = WorkflowTemplateSerializer(data=data)
+        self.assertFalse(serializer.is_valid())
+
+
+class WorkspaceChainItemFieldTests(TestCase):
+    """Tests for :py:class:`WorkspaceChainItemField`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    def test_to_representation(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_representation(self.scenario.workspace),
+            {
+                "id": self.scenario.workspace.pk,
+                "scope": self.scenario.scope.name,
+                "workspace": self.scenario.workspace.name,
+            },
+        )
+
+    def test_from_id(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_internal_value({"id": self.scenario.workspace.pk}),
+            self.scenario.workspace,
+        )
+
+    def test_from_id_cannot_display(self) -> None:
+        field = WorkspaceChainItemField()
+        hidden = self.playground.create_workspace(name="hidden")
+        with self.assertRaisesRegex(
+            ValidationError, r"Workspace with id \d+ does not exist"
+        ):
+            field.to_internal_value({"id": hidden.pk}),
+
+    def test_from_scope_workspace(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_internal_value(
+                {
+                    "scope": self.scenario.scope.name,
+                    "workspace": self.scenario.workspace.name,
+                }
+            ),
+            self.scenario.workspace,
+        )
+
+    def test_from_workspace_only(self) -> None:
+        field = WorkspaceChainItemField()
+        self.assertEqual(
+            field.to_internal_value(
+                {"workspace": self.scenario.workspace.name}
+            ),
+            self.scenario.workspace,
+        )
+
+    def test_from_mismatch_id_worksapce(self) -> None:
+        field = WorkspaceChainItemField()
+        with self.assertRaisesRegex(
+            ValidationError, r"Workspace with id \d+ is not named 'invalid'"
+        ):
+            field.to_internal_value(
+                {"id": self.scenario.workspace.id, "workspace": "invalid"}
+            )
+        with self.assertRaisesRegex(
+            ValidationError, r"Workspace with id \d+ is not in scope 'invalid'"
+        ):
+            field.to_internal_value(
+                {"id": self.scenario.workspace.id, "scope": "invalid"}
+            )
+
+    def test_from_str_cannot_display(self) -> None:
+        field = WorkspaceChainItemField()
+        self.playground.create_workspace(name="hidden")
+        with self.assertRaisesRegex(
+            ValidationError,
+            r"Workspace 'hidden' does not exist in scope 'debusine'",
+        ):
+            field.to_internal_value({"workspace": "hidden"}),
+
+    def test_from_invalid(self) -> None:
+        field = WorkspaceChainItemField()
+        value: Any
+        for value in (None, [], 3.14, False, True, "invalid", 42):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    ValidationError,
+                    r"Workspace indicator should be a dict",
+                ):
+                    field.to_internal_value(value)
+
+    def test_from_empty_dict(self) -> None:
+        field = WorkspaceChainItemField()
+        with self.assertRaisesRegex(
+            ValidationError,
+            r"at least id or workspace need to be set",
+        ):
+            field.to_internal_value({})
+
+
+class WorkspaceChainSerializerTests(TestCase):
+    """Tests for :py:class:`WorkspaceChainSerializer`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    def test_valid_data(self) -> None:
+        first = self.playground.create_workspace(name="first", public=True)
+        second = self.playground.create_workspace(name="second", public=True)
+
+        for data, expected in (
+            ([], []),
+            ([{"id": first.pk}, {"id": second.pk}], [first, second]),
+            ([{"workspace": "first"}], [first]),
+            ([{"scope": "debusine", "workspace": "first"}], [first]),
+            (
+                [
+                    {"id": second.pk},
+                    {"scope": "debusine", "workspace": "first"},
+                ],
+                [second, first],
+            ),
+        ):
+            with self.subTest(data=data):
+                serializer = WorkspaceChainSerializer(data={"chain": data})
+                self.assertTrue(serializer.is_valid(raise_exception=True))
+                self.assertEqual(serializer.validated_data, {"chain": expected})
+
+
+class CollectionSerializerTests(TestCase):
+    """Tests for :py:class:`CollectionSerializer`."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    sid: ClassVar[Collection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize test."""
+        super().setUpTestData()
+        cls.sid = cls.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+
+    def test_duration(self) -> None:
+        for value, expected in (
+            (None, None),
+            (dt.timedelta(microseconds=1), 1),
+            (dt.timedelta(milliseconds=1), 1),
+            (dt.timedelta(days=0), 0),
+            (dt.timedelta(days=1), 1),
+            (dt.timedelta(hours=1), 1),
+            (dt.timedelta(hours=25), 2),
+            (dt.timedelta(seconds=1), 1),
+            (dt.timedelta(days=3, seconds=1), 4),
+            (dt.timedelta(days=365, hours=24), 366),
+        ):
+            with self.subTest(value=str(value)):
+                # Test serialization
+                self.sid.full_history_retention_period = value
+                self.sid.metadata_only_retention_period = value
+                serializer = CollectionSerializer(self.sid)
+                self.assertEqual(
+                    serializer.data["full_history_retention_period"], expected
+                )
+                self.assertEqual(
+                    serializer.data["metadata_only_retention_period"], expected
+                )
+
+                # Test deserialization
+                serializer = CollectionSerializer(
+                    data={
+                        "id": self.sid.id,
+                        "name": self.sid.name,
+                        "category": self.sid.category,
+                        "full_history_retention_period": expected,
+                        "metadata_only_retention_period": expected,
+                        "data": {},
+                    }
+                )
+                self.assertTrue(serializer.is_valid(raise_exception=True))
+                self.assertEqual(
+                    serializer.validated_data["full_history_retention_period"],
+                    (
+                        dt.timedelta(days=expected)
+                        if expected is not None
+                        else None
+                    ),
+                )
+                self.assertEqual(
+                    serializer.validated_data["metadata_only_retention_period"],
+                    (
+                        dt.timedelta(days=expected)
+                        if expected is not None
+                        else None
+                    ),
+                )

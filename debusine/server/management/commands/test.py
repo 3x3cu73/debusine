@@ -9,41 +9,15 @@
 
 """Decorate 'test' command."""
 
-import os
-import shutil
 import sys
-import tempfile
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 from django.core.management import CommandParser
 from django.core.management.commands import test
 
-
-def setup_temp_data_directories() -> None:
-    """
-    Create and configure temporary directories for use by the test suite.
-
-    Do not pollute the development/production directories, such as the store.
-    Called through from LOGGING_CONFIG, after settings are fully processed.
-    """
-    tempdir = tempfile.mkdtemp(prefix="debusine-testsuite-data-")
-    settings.DEBUSINE_DATA_PATH = tempdir
-    settings.DEBUSINE_CACHE_DIRECTORY = os.path.join(tempdir, 'cache')
-    settings.DEBUSINE_TEMPLATE_DIRECTORY = os.path.join(tempdir, 'templates')
-    settings.DEBUSINE_UPLOAD_DIRECTORY = os.path.join(tempdir, 'uploads')
-    settings.DEBUSINE_STORE_DIRECTORY = os.path.join(tempdir, 'store')
-    settings.DEBUSINE_LOG_DIRECTORY = os.path.join(tempdir, 'logs')
-    os.mkdir(settings.DEBUSINE_CACHE_DIRECTORY)
-    os.mkdir(settings.DEBUSINE_TEMPLATE_DIRECTORY)
-    os.mkdir(settings.DEBUSINE_UPLOAD_DIRECTORY)
-    os.mkdir(settings.DEBUSINE_STORE_DIRECTORY)
-    os.mkdir(settings.DEBUSINE_LOG_DIRECTORY)
-
-    # We could send signals for tests that cache settings, and restore them:
-    # https://docs.djangoproject.com/en/3.2/ref/signals/#django.test.signals.setting_changed
-    # but we're early in the start-up process, this complexifies the code,
-    # and it's hard to assess the side effects, so let's not.
+from debusine.django.django_utils import cleanup_temp_directory
 
 
 class Command(test.Command):
@@ -63,11 +37,12 @@ class Command(test.Command):
         try:
             super().handle(*args, **kwargs)
         finally:
+            data_path = Path(settings.DEBUSINE_DATA_PATH)
             if kwargs["keepdata"]:
                 if kwargs["verbosity"] >= 1:
                     sys.stderr.write(
-                        "Preserving test data directory '%s'...\n"
-                        % settings.DEBUSINE_DATA_PATH
+                        f"Preserving test data directory "
+                        f"{str(data_path)!r}...\n"
                     )
             else:
-                shutil.rmtree(settings.DEBUSINE_DATA_PATH)
+                cleanup_temp_directory()

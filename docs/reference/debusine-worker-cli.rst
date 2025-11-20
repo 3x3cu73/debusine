@@ -52,3 +52,10 @@ Return values of the ``debusine-worker`` command:
 
                   invalid configuration file, etc.
 ===============  ==================================================================================
+
+Hooks
+-----
+
+It is possible to run a command after the worker completes a task, by
+adding it to ``/etc/debusine/worker/hooks/after-work-request.d``. No
+information about the task is available to the hook.

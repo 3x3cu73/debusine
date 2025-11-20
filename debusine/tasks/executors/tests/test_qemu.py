@@ -21,6 +21,7 @@ from debusine.tasks.executors.base import (
     executor_class,
 )
 from debusine.tasks.executors.qemu import QemuExecutor
+from debusine.tasks.models import BackendType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
@@ -30,6 +31,7 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def setUp(self) -> None:
         """Mock the Debusine API for tests."""
+        super().setUp()
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(
             self.debusine_api, system_image=True
@@ -40,7 +42,7 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_backend_name(self) -> None:
         """Test that the backend_name attribute was set."""
-        self.assertEqual(QemuExecutor.backend_name, "qemu")
+        self.assertEqual(QemuExecutor.backend_name, BackendType.QEMU)
 
     @mock.patch("platform.machine")
     @mock.patch("os.access")
@@ -137,7 +139,7 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_executor_class_finds_qemu(self) -> None:
         """Test that executor_class() supports qemu."""
-        instance = executor_class("qemu")
+        instance = executor_class(BackendType.QEMU)
         self.assertEqual(instance, QemuExecutor)
 
     def test_create(self) -> None:

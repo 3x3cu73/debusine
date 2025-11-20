@@ -10,12 +10,12 @@
 """Tests for debusine.tests.base.TestCase."""
 
 import contextlib
+import datetime as dt
 import io
 import logging
 import os
 import re
 from configparser import ConfigParser
-from datetime import datetime, timezone
 from unittest import mock
 
 import lxml
@@ -67,19 +67,23 @@ class TestCaseTests(TestCase):
     def test_assert_dict_contains_subset_arg1_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 1."""
         expected_message = (
-            "'a' is not an instance of <class 'dict'> : "
-            "First argument is not a dictionary"
+            "'a' is not an instance of <class 'collections.abc.Mapping'> : "
+            "First argument is not a mapping"
         )
-        with self.assertRaisesRegex(self.failureException, expected_message):
+        with self.assertRaisesRegex(
+            self.failureException, re.escape(expected_message)
+        ):
             self.assertDictContainsAll('a', {})  # type: ignore[arg-type]
 
     def test_assert_dict_contains_subset_arg2_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 2."""
         expected_message = (
-            "'b' is not an instance of <class 'dict'> : "
-            "Second argument is not a dictionary"
+            "'b' is not an instance of <class 'collections.abc.Mapping'> : "
+            "Second argument is not a mapping"
         )
-        with self.assertRaisesRegex(self.failureException, expected_message):
+        with self.assertRaisesRegex(
+            self.failureException, re.escape(expected_message)
+        ):
             self.assertDictContainsAll({}, 'b')  # type: ignore[arg-type]
 
     def test_assert_raises_system_exit_no_system_exit(self) -> None:
@@ -277,16 +281,10 @@ class TestCaseTests(TestCase):
         """Test warnings on invalid HTML."""
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
-            content = b"<!DOCTYPE html><html><does-not-exist></html>"
-            with self.assertRaisesRegex(
-                AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
-            ):
-                self.assertHTMLValid(content)
-
-            content = b"<!DOCTYPE html><html"
+            content = b"<!DOCTYPE html><html></nothtml>"
             with self.assertRaisesRegex(
                 AssertionError,
-                r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
+                r"1:ERR_TAG_NAME_MISMATCH:Unexpected end tag : nothtml",
             ):
                 self.assertHTMLValid(content)
 
@@ -294,21 +292,22 @@ class TestCaseTests(TestCase):
 
     def test_invalid_html_dump_on_error(self) -> None:
         """Test warnings on invalid HTML with dump_on_error."""
-        content = b"<!DOCTYPE html><html>\n<does-not-exist>\n</html>"
+        content = b"<!DOCTYPE html><html>\n</nothtml>"
 
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             with self.assertRaisesRegex(
-                AssertionError, r"2:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+                AssertionError,
+                r"2:ERR_TAG_NAME_MISMATCH:Unexpected end tag : nothtml",
             ):
                 self.assertHTMLValid(content, dump_on_error=True)
 
         lines = stdout.getvalue().splitlines()
         self.assertEqual(lines[1], "    HTML parser errors")
         self.assertEqual(lines[3], "001 <!DOCTYPE html><html>")
-        self.assertEqual(lines[4], "002 <does-not-exist>")
+        self.assertEqual(lines[4], "002 </nothtml>")
         self.assertEqual(
-            lines[5], "  → HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+            lines[5], "  → ERR_TAG_NAME_MISMATCH:Unexpected end tag : nothtml"
         )
 
     def test_assert_has_element(self) -> None:
@@ -391,6 +390,19 @@ class TestCaseTests(TestCase):
                     ):
                         self.assertElementHasNoClass(el, "foo")
 
+    def test_assertTextContentEqual_dump_on_error(self) -> None:
+        """Test assertTextContentEqual with dump_on_error."""
+        tree = lxml.objectify.fromstring("<p><b>this</b> is a <b>test</b></p>")
+
+        with mock.patch("debusine.test.base.TestCase.dump_element") as dump:
+            with self.assertRaisesRegex(
+                AssertionError, r"'this is a test' != 'mismatch'"
+            ):
+                self.assertTextContentEqual(
+                    tree, "mismatch", dump_on_error=True
+                )
+        dump.assert_called_with(tree, title="Text content mismatch")
+
     def test_assertDatetimeContentEqual(self) -> None:
         """Test :py:meth:`assertDatetimeContentEqual`."""
         tree = self.assertHTMLValid(
@@ -398,7 +410,7 @@ class TestCaseTests(TestCase):
         )
         self.assertDatetimeContentEqual(
             tree.xpath("//b")[0],
-            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
         )
 
     def test_assertDatetimeContentEqual_anywhere(self) -> None:
@@ -408,7 +420,7 @@ class TestCaseTests(TestCase):
         )
         self.assertDatetimeContentEqual(
             tree.xpath("//p")[0],
-            datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             anywhere=True,
         )
 
@@ -422,7 +434,7 @@ class TestCaseTests(TestCase):
         ):
             self.assertDatetimeContentEqual(
                 tree.xpath("//ul")[0],
-                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+                dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             )
 
     def test_assertDatetimeContentEqualDifferentDatetime(self) -> None:
@@ -435,19 +447,19 @@ class TestCaseTests(TestCase):
         ):
             self.assertDatetimeContentEqual(
                 tree.xpath("//ul")[0],
-                datetime(2025, 1, 1, 12, 30, tzinfo=timezone.utc),
+                dt.datetime(2025, 1, 1, 12, 30, tzinfo=dt.timezone.utc),
             )
 
     def test_assertDatetimeContentEqualIgnoreSeconds(self) -> None:
         """:py:meth:`assertDatetimeContentEqual` ignores seconds."""
         tree = self.assertHTMLValid("<ul><li>2025-01-01 12:30</li></ul>")
         for expected in (
-            datetime(2025, 1, 1, 12, 30, 0, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 1, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=timezone.utc),
-            datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 0, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 1, 12345, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 1, 1, 12, 30, 0, 12345, tzinfo=dt.timezone.utc),
         ):
-            with self.subTest(expected=expected):
+            with self.subTest(expected=expected.isoformat()):
                 self.assertDatetimeContentEqual(tree.xpath("//ul")[0], expected)
 
     def test_assertYAMLContentEqual(self) -> None:

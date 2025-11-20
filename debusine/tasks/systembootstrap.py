@@ -22,7 +22,7 @@ from debian.deb822 import Deb822, Release
 
 from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
-from debusine.tasks import RunCommandTask
+from debusine.tasks import DefaultDynamicData, RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     SystemBootstrapData,
@@ -36,7 +36,10 @@ SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
 
 class SystemBootstrap(
-    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], Generic[SBD]
+    abc.ABC,
+    RunCommandTask[SBD, BaseDynamicTaskData],
+    DefaultDynamicData[SBD],
+    Generic[SBD],
 ):
     """Implement ontology SystemBootstrap."""
 
@@ -212,6 +215,7 @@ class SystemBootstrap(
         Compute dynamic data.
 
         :subject: suite name in the first ``bootstrap_repositories``
+        :parameter_summary: subject (architecture-variant)
         :runtime_context: ``$architecture:$variant:$extra_packages`` of
           ``bootstrap_options``
         :configuration_context: ``architecture`` of ``bootstrap_options``
@@ -223,8 +227,14 @@ class SystemBootstrap(
         extra_packages = ",".join(
             sorted(self.data.bootstrap_options.extra_packages)
         )
+        if variant is None:
+            parameter_summary = f"{suite_name} ({architecture})"
+        else:
+            parameter_summary = f"{suite_name} ({architecture}-{variant})"
+
         return BaseDynamicTaskData(
             subject=suite_name,
+            parameter_summary=parameter_summary,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
             configuration_context=architecture,
         )
@@ -302,9 +312,13 @@ class SystemBootstrap(
 
         return True
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "bootstrap a system tarball"
+    @staticmethod
+    def _get_source_components(apt_sources: Path) -> list[str]:
+        """Return the components for the first APT source in apt_sources."""
+        for source in Deb822.iter_paragraphs(apt_sources.read_text()):
+            components = cast(str, source.get("Components", ""))
+            return components.split()
+        return []
 
     @staticmethod
     def _get_value_os_release(os_release: Path, key: str) -> str:

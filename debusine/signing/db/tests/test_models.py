@@ -24,8 +24,8 @@ from django.test import TestCase as DjangoTestCase
 from gpg.results import GenkeyResult, ImportResult, ImportStatus
 from nacl.public import PrivateKey
 
-from debusine.signing.db.models import AuditLog, Key
-from debusine.signing.gnupg import GnuPGError
+from debusine.signing.db.models import AuditLog, Key, sign
+from debusine.signing.gnupg import GnuPGError, gpg_sign
 from debusine.signing.models import (
     ProtectedKeyNaCl,
     ProtectedKeyPKCS11Static,
@@ -35,8 +35,29 @@ from debusine.signing.tests import make_fake_fingerprint
 from debusine.test import TestCase
 
 
-class KeyManagerTests(DjangoTestCase):
+class KeyManagerTests(TestCase, DjangoTestCase):
     """Unit tests for `KeyManager`."""
+
+    def create_nacl_key(
+        self, *, storage_private_key: PrivateKey, purpose: Key.Purpose
+    ) -> tuple[Key, bytes]:
+        """
+        Make a random NaCl-encrypted Key.
+
+        :return: A tuple of the Key itself and its private key.
+        """
+        private_key = random.randbytes(64)
+        public_key = random.randbytes(64)
+        fingerprint = make_fake_fingerprint()
+        key = Key.objects.create(
+            purpose=purpose,
+            fingerprint=fingerprint,
+            private_key=ProtectedKeyNaCl.encrypt(
+                storage_private_key.public_key, private_key
+            ).dict(),
+            public_key=public_key,
+        )
+        return key, private_key
 
     def test_generate_uefi(self) -> None:
         """Generate a UEFI key."""
@@ -156,45 +177,57 @@ class KeyManagerTests(DjangoTestCase):
         storage_private_key = PrivateKey.generate()
         log_file = io.BytesIO()
 
-        with (
-            mock.patch(
-                "gpg.Context.create_key", return_value=create_result
-            ) as mock_create_key,
-            mock.patch(
-                "gpg.Context.key_export_secret", return_value=secret_key
-            ) as mock_key_export_secret,
-            mock.patch(
-                "gpg.Context.key_export_minimal", return_value=public_key
-            ) as mock_key_export_minimal,
-            mock.patch(
-                "gpg.Context.key_import", return_value=import_result
-            ) as mock_key_import,
-            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+        for purpose in (
+            Key.Purpose.OPENPGP_UPLOAD,
+            Key.Purpose.OPENPGP_REPOSITORY,
         ):
-            key = Key.objects.generate(
-                Key.Purpose.OPENPGP, "test key", 123, log_file
-            )
+            with self.subTest(purpose=purpose.value):
+                with (
+                    mock.patch(
+                        "gpg.Context.create_key", return_value=create_result
+                    ) as mock_create_key,
+                    mock.patch(
+                        "gpg.Context.key_export_secret", return_value=secret_key
+                    ) as mock_key_export_secret,
+                    mock.patch(
+                        "gpg.Context.key_export_minimal",
+                        return_value=public_key,
+                    ) as mock_key_export_minimal,
+                    mock.patch(
+                        "gpg.Context.key_import", return_value=import_result
+                    ) as mock_key_import,
+                    self.settings(
+                        DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]
+                    ),
+                ):
+                    key = Key.objects.generate(
+                        purpose, "test key", 123, log_file
+                    )
 
-        mock_create_key.assert_called_once_with(
-            "test key", algorithm="ed25519", expires=False, sign=True
-        )
-        mock_key_export_secret.assert_called_once_with(fingerprint)
-        mock_key_export_minimal.assert_called_once_with(fingerprint)
-        mock_key_import.assert_called_once_with(public_key)
-        self.assertEqual(key.purpose, Key.Purpose.OPENPGP)
-        self.assertEqual(key.fingerprint, fingerprint)
-        assert isinstance(key.stored_private_key.__root__, ProtectedKeyNaCl)
-        self.assertEqual(
-            key.stored_private_key.__root__.decrypt([storage_private_key]),
-            secret_key,
-        )
-        self.assertEqual(key.public_key, public_key)
-        audit_log = AuditLog.objects.latest("created_at")
-        self.assertEqual(audit_log.purpose, Key.Purpose.OPENPGP)
-        self.assertEqual(audit_log.fingerprint, fingerprint)
-        self.assertEqual(audit_log.event, AuditLog.Event.GENERATE)
-        self.assertEqual(audit_log.data, {"description": "test key"})
-        self.assertEqual(audit_log.created_by_work_request_id, 123)
+                mock_create_key.assert_called_once_with(
+                    "test key", algorithm="ed25519", expires=False, sign=True
+                )
+                mock_key_export_secret.assert_called_once_with(fingerprint)
+                mock_key_export_minimal.assert_called_once_with(fingerprint)
+                mock_key_import.assert_called_once_with(public_key)
+                self.assertEqual(key.purpose, purpose)
+                self.assertEqual(key.fingerprint, fingerprint)
+                assert isinstance(
+                    key.stored_private_key.__root__, ProtectedKeyNaCl
+                )
+                self.assertEqual(
+                    key.stored_private_key.__root__.decrypt(
+                        [storage_private_key]
+                    ),
+                    secret_key,
+                )
+                self.assertEqual(key.public_key, public_key)
+                audit_log = AuditLog.objects.latest("created_at")
+                self.assertEqual(audit_log.purpose, purpose)
+                self.assertEqual(audit_log.fingerprint, fingerprint)
+                self.assertEqual(audit_log.event, AuditLog.Event.GENERATE)
+                self.assertEqual(audit_log.data, {"description": "test key"})
+                self.assertEqual(audit_log.created_by_work_request_id, 123)
 
     def test_generate_openpgp_create_key_no_primary(self) -> None:
         """Key generation error: failed to generate an OpenPGP secret key."""
@@ -208,7 +241,9 @@ class KeyManagerTests(DjangoTestCase):
                 GnuPGError, "Failed to generate a secret key"
             ),
         ):
-            Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
+            Key.objects.generate(
+                Key.Purpose.OPENPGP_UPLOAD, "test key", 123, log_file
+            )
 
     def test_generate_openpgp_create_key_unexpected_subkey(self) -> None:
         """Key generation error: unexpectedly got OpenPGP encryption subkey."""
@@ -223,7 +258,9 @@ class KeyManagerTests(DjangoTestCase):
                 GnuPGError, "Unexpectedly got an encryption subkey"
             ),
         ):
-            Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
+            Key.objects.generate(
+                Key.Purpose.OPENPGP_UPLOAD, "test key", 123, log_file
+            )
 
     def test_generate_openpgp_key_export_secret_failed(self) -> None:
         """Key generation error: failed to export OpenPGP secret key."""
@@ -239,7 +276,9 @@ class KeyManagerTests(DjangoTestCase):
             mock.patch("gpg.Context.key_export_secret", return_value=None),
             self.assertRaisesRegex(GnuPGError, "Failed to export secret key"),
         ):
-            Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
+            Key.objects.generate(
+                Key.Purpose.OPENPGP_UPLOAD, "test key", 123, log_file
+            )
 
     def test_generate_openpgp_key_export_public_failed(self) -> None:
         """Key generation error: failed to export OpenPGP public key."""
@@ -259,7 +298,9 @@ class KeyManagerTests(DjangoTestCase):
             mock.patch("gpg.Context.key_export_minimal", return_value=None),
             self.assertRaisesRegex(GnuPGError, "Failed to export public key"),
         ):
-            Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
+            Key.objects.generate(
+                Key.Purpose.OPENPGP_UPLOAD, "test key", 123, log_file
+            )
 
     def test_generate_openpgp_key_import_failed(self) -> None:
         """Key generation error: failed to import OpenPGP public key."""
@@ -287,32 +328,9 @@ class KeyManagerTests(DjangoTestCase):
                 GnuPGError, "Failed to get fingerprint of new key"
             ),
         ):
-            Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
-
-
-class KeyTests(TestCase, DjangoTestCase):
-    """Unit tests for `Key`."""
-
-    def create_nacl_key(
-        self, *, storage_private_key: PrivateKey, purpose: Key.Purpose
-    ) -> tuple[Key, bytes]:
-        """
-        Make a random NaCl-encrypted Key.
-
-        :return: A tuple of the Key itself and its private key.
-        """
-        private_key = random.randbytes(64)
-        public_key = random.randbytes(64)
-        fingerprint = make_fake_fingerprint()
-        key = Key.objects.create(
-            purpose=purpose,
-            fingerprint=fingerprint,
-            private_key=ProtectedKeyNaCl.encrypt(
-                storage_private_key.public_key, private_key
-            ).dict(),
-            public_key=public_key,
-        )
-        return key, private_key
+            Key.objects.generate(
+                Key.Purpose.OPENPGP_UPLOAD, "test key", 123, log_file
+            )
 
     def test_sign_uefi_attached(self) -> None:
         """Sign data using a UEFI key, returning an attached signature."""
@@ -346,7 +364,8 @@ class KeyTests(TestCase, DjangoTestCase):
             mock.patch("subprocess.run", side_effect=run) as mock_run,
             self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
         ):
-            key.sign(
+            sign(
+                [key],
                 data_path,
                 signature_path,
                 SigningMode.ATTACHED,
@@ -424,7 +443,8 @@ class KeyTests(TestCase, DjangoTestCase):
             mock.patch("subprocess.run", side_effect=run) as mock_run,
             self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
         ):
-            key.sign(
+            sign(
+                [key],
                 data_path,
                 signature_path,
                 SigningMode.DETACHED,
@@ -452,28 +472,173 @@ class KeyTests(TestCase, DjangoTestCase):
         self.assertEqual(certificate_bytes, key.public_key)
         self.assertEqual(signature_path.read_bytes(), signature_bytes)
 
-    def test_sign_openpgp(self) -> None:
-        """Sign data using an OpenPGP key."""
+    def test_sign_openpgp_clear(self) -> None:
+        """Sign data using an OpenPGP key, returning a clear signature."""
         # Signing data is slow, so we mock most of this and just test the
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
-            storage_private_key=storage_private_key, purpose=Key.Purpose.OPENPGP
-        )
-        import_status = ImportStatus(None)
-        import_status.fpr = key.fingerprint
-        import_result = ImportResult(None)
-        import_result.secret_imported = 1
-        import_result.imports = [import_status]
-        keylist = [object()]
+        for purpose in (
+            Key.Purpose.OPENPGP_UPLOAD,
+            Key.Purpose.OPENPGP_REPOSITORY,
+        ):
+            with self.subTest(purpose=purpose.value):
+                key, secret_key = self.create_nacl_key(
+                    storage_private_key=storage_private_key, purpose=purpose
+                )
+                import_status = ImportStatus(None)
+                import_status.fpr = key.fingerprint
+                import_result = ImportResult(None)
+                import_result.secret_imported = 1
+                import_result.imports = [import_status]
+                keylist = [object()]
+                temp_path = self.create_temporary_directory()
+                data_bytes = b"data to sign"
+                (data_path := temp_path / "data").write_bytes(data_bytes)
+                signature_path = temp_path / "data.asc"
+                signature_bytes = random.randbytes(64)
+
+                def gpg_sign(
+                    ctx: gpg.Context,
+                    data: gpg.Data,
+                    sink: BinaryIO | None = None,
+                    mode: int = gpg.constants.SIG_MODE_NORMAL,
+                ) -> None:
+                    self.assertTrue(ctx.armor)
+                    self.assertEqual(data.read(), data_bytes)
+                    self.assertEqual(mode, gpg.constants.SIG_MODE_CLEAR)
+                    assert sink is not None
+                    sink.write(signature_bytes)
+
+                with (
+                    self.settings(
+                        DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]
+                    ),
+                    mock.patch(
+                        "gpg.Context.key_import", return_value=import_result
+                    ) as mock_key_import,
+                    mock.patch(
+                        "gpg.Context.keylist", return_value=iter(keylist)
+                    ) as mock_keylist,
+                    mock.patch(
+                        "gpg.Context.signers", new_callable=mock.PropertyMock
+                    ) as mock_signers,
+                    mock.patch(
+                        "gpg.Context.sign", autospec=True, side_effect=gpg_sign
+                    ) as mock_sign,
+                ):
+                    sign(
+                        [key], data_path, signature_path, SigningMode.CLEAR, 123
+                    )
+
+                mock_key_import.assert_called_once_with(secret_key)
+                mock_keylist.assert_called_once_with(
+                    pattern=key.fingerprint, secret=True
+                )
+                mock_signers.assert_called_with(keylist)
+                mock_sign.assert_called_once()
+                self.assertEqual(signature_path.read_bytes(), signature_bytes)
+
+    def test_sign_openpgp_detached(self) -> None:
+        """Sign data using an OpenPGP key, returning a detached signature."""
+        # Signing data is slow, so we mock most of this and just test the
+        # sequence of operations.  Integration tests will make sure that it
+        # actually works.
+        storage_private_key = PrivateKey.generate()
+        for purpose in (
+            Key.Purpose.OPENPGP_UPLOAD,
+            Key.Purpose.OPENPGP_REPOSITORY,
+        ):
+            with self.subTest(purpose=purpose.value):
+                key, secret_key = self.create_nacl_key(
+                    storage_private_key=storage_private_key, purpose=purpose
+                )
+                import_status = ImportStatus(None)
+                import_status.fpr = key.fingerprint
+                import_result = ImportResult(None)
+                import_result.secret_imported = 1
+                import_result.imports = [import_status]
+                keylist = [object()]
+                temp_path = self.create_temporary_directory()
+                data_bytes = b"data to sign"
+                (data_path := temp_path / "data").write_bytes(data_bytes)
+                signature_path = temp_path / "data.asc"
+                signature_bytes = random.randbytes(64)
+
+                def gpg_sign(
+                    ctx: gpg.Context,
+                    data: gpg.Data,
+                    sink: BinaryIO | None = None,
+                    mode: int = gpg.constants.SIG_MODE_NORMAL,
+                ) -> None:
+                    self.assertTrue(ctx.armor)
+                    self.assertEqual(data.read(), data_bytes)
+                    self.assertEqual(mode, gpg.constants.SIG_MODE_DETACH)
+                    assert sink is not None
+                    sink.write(signature_bytes)
+
+                with (
+                    self.settings(
+                        DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]
+                    ),
+                    mock.patch(
+                        "gpg.Context.key_import", return_value=import_result
+                    ) as mock_key_import,
+                    mock.patch(
+                        "gpg.Context.keylist", return_value=iter(keylist)
+                    ) as mock_keylist,
+                    mock.patch(
+                        "gpg.Context.signers", new_callable=mock.PropertyMock
+                    ) as mock_signers,
+                    mock.patch(
+                        "gpg.Context.sign", autospec=True, side_effect=gpg_sign
+                    ) as mock_sign,
+                ):
+                    sign(
+                        [key],
+                        data_path,
+                        signature_path,
+                        SigningMode.DETACHED,
+                        123,
+                    )
+
+                mock_key_import.assert_called_once_with(secret_key)
+                mock_keylist.assert_called_once_with(
+                    pattern=key.fingerprint, secret=True
+                )
+                mock_signers.assert_called_with(keylist)
+                mock_sign.assert_called_once()
+                self.assertEqual(signature_path.read_bytes(), signature_bytes)
+
+    def test_sign_openpgp_multiple(self) -> None:
+        """Sign data using multiple OpenPGP keys."""
+        # Signing data is slow, so we mock most of this and just test the
+        # sequence of operations.  Integration tests will make sure that it
+        # actually works.
+        storage_private_key = PrivateKey.generate()
+        key_pairs = [
+            self.create_nacl_key(
+                storage_private_key=storage_private_key,
+                purpose=Key.Purpose.OPENPGP_REPOSITORY,
+            )
+            for _ in range(2)
+        ]
+        import_results: list[ImportResult] = []
+        for key, _ in key_pairs:
+            import_status = ImportStatus(None)
+            import_status.fpr = key.fingerprint
+            import_result = ImportResult(None)
+            import_result.secret_imported = 1
+            import_result.imports = [import_status]
+            import_results.append(import_result)
+        keylist = [object() for _ in key_pairs]
         temp_path = self.create_temporary_directory()
         data_bytes = b"data to sign"
         (data_path := temp_path / "data").write_bytes(data_bytes)
         signature_path = temp_path / "data.asc"
         signature_bytes = random.randbytes(64)
 
-        def sign(
+        def gpg_sign(
             ctx: gpg.Context,
             data: gpg.Data,
             sink: BinaryIO | None = None,
@@ -488,34 +653,73 @@ class KeyTests(TestCase, DjangoTestCase):
         with (
             self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
             mock.patch(
-                "gpg.Context.key_import", return_value=import_result
+                "gpg.Context.key_import", side_effect=import_results
             ) as mock_key_import,
             mock.patch(
-                "gpg.Context.keylist", return_value=iter(keylist)
+                "gpg.Context.keylist",
+                side_effect=[iter([signer]) for signer in keylist],
             ) as mock_keylist,
             mock.patch(
                 "gpg.Context.signers", new_callable=mock.PropertyMock
             ) as mock_signers,
             mock.patch(
-                "gpg.Context.sign", autospec=True, side_effect=sign
+                "gpg.Context.sign", autospec=True, side_effect=gpg_sign
             ) as mock_sign,
         ):
-            key.sign(data_path, signature_path, SigningMode.CLEAR, 123)
+            sign(
+                [key for key, _ in key_pairs],
+                data_path,
+                signature_path,
+                SigningMode.CLEAR,
+                123,
+            )
 
-        mock_key_import.assert_called_once_with(secret_key)
-        mock_keylist.assert_called_once_with(
-            pattern=key.fingerprint, secret=True
+        self.assertEqual(mock_key_import.call_count, len(key_pairs))
+        mock_key_import.assert_has_calls(
+            [mock.call(secret_key) for _, secret_key in key_pairs]
+        )
+        self.assertEqual(mock_keylist.call_count, len(key_pairs))
+        mock_keylist.assert_has_calls(
+            [
+                mock.call(pattern=key.fingerprint, secret=True)
+                for key, _ in key_pairs
+            ]
         )
         mock_signers.assert_called_with(keylist)
         mock_sign.assert_called_once()
         self.assertEqual(signature_path.read_bytes(), signature_bytes)
+
+    def test_sign_openpgp_not_detached_or_clear(self) -> None:
+        """Key signing error: signing mode not detached or clear."""
+        storage_private_key = PrivateKey.generate()
+        key, secret_key = self.create_nacl_key(
+            storage_private_key=storage_private_key,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
+        )
+        temp_path = self.create_temporary_directory()
+        (data_path := temp_path / "data").write_bytes(b"data to sign")
+        signature_path = temp_path / "data.asc"
+
+        with self.assertRaisesRegex(
+            GnuPGError,
+            "OpenPGP signing currently only supports detached or clear "
+            "signatures",
+        ):
+            # Bypass debusine.signing.db.models.sign, since it also catches
+            # this.
+            gpg_sign(
+                [(key.stored_private_key, key.public_key)],
+                data_path,
+                signature_path,
+                SigningMode.ATTACHED,
+            )
 
     def test_sign_openpgp_not_software_encrypted(self) -> None:
         """Key signing error: OpenPGP key is not software-encrypted."""
         public_key = random.randbytes(64)
         fingerprint = make_fake_fingerprint()
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
             fingerprint=fingerprint,
             private_key=ProtectedKeyPKCS11Static.create(
                 pkcs11_uri="pkcs11:id=1"
@@ -530,7 +734,7 @@ class KeyTests(TestCase, DjangoTestCase):
             GnuPGError,
             "OpenPGP signing currently only supports software-encrypted keys",
         ):
-            key.sign(data_path, signature_path, SigningMode.CLEAR, 123)
+            sign([key], data_path, signature_path, SigningMode.CLEAR, 123)
 
     def test_sign_openpgp_key_import_failed(self) -> None:
         """Key signing error: failed to import OpenPGP secret key."""
@@ -539,7 +743,8 @@ class KeyTests(TestCase, DjangoTestCase):
         # actually works.
         storage_private_key = PrivateKey.generate()
         key, secret_key = self.create_nacl_key(
-            storage_private_key=storage_private_key, purpose=Key.Purpose.OPENPGP
+            storage_private_key=storage_private_key,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
         import_status = ImportStatus(None)
         import_status.fpr = key.fingerprint
@@ -554,7 +759,7 @@ class KeyTests(TestCase, DjangoTestCase):
             mock.patch("gpg.Context.key_import", return_value=import_result),
             self.assertRaisesRegex(GnuPGError, "Failed to import secret key"),
         ):
-            key.sign(data_path, signature_path, SigningMode.CLEAR, 123)
+            sign([key], data_path, signature_path, SigningMode.CLEAR, 123)
 
     def test_sign_openpgp_debsign(self) -> None:
         """Sign an upload using an OpenPGP key and debsign."""
@@ -563,7 +768,8 @@ class KeyTests(TestCase, DjangoTestCase):
         # actually works.
         storage_private_key = PrivateKey.generate()
         key, secret_key = self.create_nacl_key(
-            storage_private_key=storage_private_key, purpose=Key.Purpose.OPENPGP
+            storage_private_key=storage_private_key,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
         import_status = ImportStatus(None)
         import_status.fpr = key.fingerprint
@@ -599,7 +805,8 @@ class KeyTests(TestCase, DjangoTestCase):
             ) as mock_key_import,
             mock.patch("subprocess.run", side_effect=run) as mock_run,
         ):
-            key.sign(
+            sign(
+                [key],
                 unsigned_changes_path,
                 signed_changes_path,
                 SigningMode.DEBSIGN,
@@ -629,7 +836,7 @@ class KeyTests(TestCase, DjangoTestCase):
         public_key = random.randbytes(64)
         fingerprint = make_fake_fingerprint()
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
             fingerprint=fingerprint,
             private_key=ProtectedKeyPKCS11Static.create(
                 pkcs11_uri="pkcs11:id=1"
@@ -647,7 +854,8 @@ class KeyTests(TestCase, DjangoTestCase):
             GnuPGError,
             "OpenPGP signing currently only supports software-encrypted keys",
         ):
-            key.sign(
+            sign(
+                [key],
                 unsigned_changes_path,
                 signed_changes_path,
                 SigningMode.DEBSIGN,
@@ -661,7 +869,8 @@ class KeyTests(TestCase, DjangoTestCase):
         # actually works.
         storage_private_key = PrivateKey.generate()
         key, secret_key = self.create_nacl_key(
-            storage_private_key=storage_private_key, purpose=Key.Purpose.OPENPGP
+            storage_private_key=storage_private_key,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
         import_status = ImportStatus(None)
         import_status.fpr = key.fingerprint
@@ -679,7 +888,8 @@ class KeyTests(TestCase, DjangoTestCase):
             mock.patch("gpg.Context.key_import", return_value=import_result),
             self.assertRaisesRegex(GnuPGError, "Failed to import secret key"),
         ):
-            key.sign(
+            sign(
+                [key],
                 unsigned_changes_path,
                 signed_changes_path,
                 SigningMode.DEBSIGN,
@@ -693,7 +903,8 @@ class KeyTests(TestCase, DjangoTestCase):
         # actually works.
         storage_private_key = PrivateKey.generate()
         key, secret_key = self.create_nacl_key(
-            storage_private_key=storage_private_key, purpose=Key.Purpose.OPENPGP
+            storage_private_key=storage_private_key,
+            purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
         import_status = ImportStatus(None)
         import_status.fpr = key.fingerprint
@@ -715,7 +926,8 @@ class KeyTests(TestCase, DjangoTestCase):
                 GnuPGError, "Directory containing signature_path is not empty"
             ),
         ):
-            key.sign(
+            sign(
+                [key],
                 unsigned_changes_path,
                 signed_changes_path,
                 SigningMode.DEBSIGN,

@@ -9,6 +9,7 @@
 
 """Models used by debusine server-side tasks."""
 
+import datetime as dt
 import re
 from typing import Any
 
@@ -63,19 +64,6 @@ class APTMirrorData(BaseTaskData):
                     '"/") must have components'
                 )
         return values
-
-
-class UpdateDerivedCollectionData(BaseTaskData):
-    """In-memory task data for the UpdateDerivedCollection task."""
-
-    base_collection: LookupSingle
-    derived_collection: LookupSingle
-    child_task_data: dict[str, Any] | None = None
-    force: bool = False
-
-
-class UpdateSuiteLintianCollectionData(UpdateDerivedCollectionData):
-    """In-memory task data for the UpdateSuiteLintianCollection task."""
 
 
 class PackageUploadInput(BaseTaskData):
@@ -148,3 +136,16 @@ class CreateExperimentWorkspaceData(BaseTaskData):
         if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
             raise ValueError("experiment name contains invalid characters")
         return data
+
+
+class GenerateSuiteIndexesData(BaseTaskData):
+    """In-memory task data for GenerateSuiteIndexes."""
+
+    suite_collection: LookupSingle
+    generate_at: dt.datetime
+
+
+class GenerateSuiteIndexesDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the GenerateSuiteIndexes task."""
+
+    suite_collection_id: int

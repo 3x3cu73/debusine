@@ -19,6 +19,7 @@ from unittest import mock
 import responses
 from configobj import ConfigObj
 
+from debusine.client.config import KNOWN_SERVERS, ServerInfo
 from debusine.client.models import (
     EnrollConfirmPayload,
     EnrollOutcome,
@@ -26,14 +27,13 @@ from debusine.client.models import (
 )
 from debusine.client.setup import (
     DebusineClientConfig,
-    KNOWN_SERVERS,
     ServerConfigEditor,
-    ServerInfo,
     ServerSelector,
     TokenFetchFailed,
+    fetch_token,
     setup_server,
 )
-from debusine.client.tests.utils import MockTable, TestConsole
+from debusine.client.tests.utils import BufferConsole, MockTable
 from debusine.test import TestCase
 
 FEEDBACK_CONFIG_SAVED = "👍 Configuration saved"
@@ -47,7 +47,7 @@ class ServerInfoTests(TestCase):
         """Test from_config."""
         workdir = self.create_temporary_directory()
         path = workdir / "debusine.ini"
-        desc = f"Configured in {path.name}"
+        desc = f"Configured in {path}"
         for name, cfg, info in (
             (
                 "example",
@@ -57,6 +57,22 @@ class ServerInfoTests(TestCase):
                     api_url="http://example.org/api/",
                     desc=desc,
                     scope="debusine",
+                    default_workspace="System",
+                ),
+            ),
+            (
+                "example",
+                {
+                    "api-url": "http://example.org/api/",
+                    "scope": "debusine",
+                    "default-workspace": "dw",
+                },
+                ServerInfo(
+                    name="example",
+                    api_url="http://example.org/api/",
+                    desc=desc,
+                    scope="debusine",
+                    default_workspace="dw",
                 ),
             ),
             (
@@ -67,6 +83,7 @@ class ServerInfoTests(TestCase):
                     api_url="https://debusine.debian.net/api/",
                     desc=desc,
                     scope="debusine",
+                    default_workspace="developers",
                 ),
             ),
             (
@@ -77,6 +94,7 @@ class ServerInfoTests(TestCase):
                     api_url="https://empty/api/",
                     desc=desc,
                     scope="debusine",
+                    default_workspace="System",
                 ),
             ),
         ):
@@ -85,9 +103,9 @@ class ServerInfoTests(TestCase):
             initial_cfg.write()
             loaded_cfg = ConfigObj(path.as_posix())
             loaded_info = ServerInfo.from_config(
-                name, loaded_cfg[f"server:{name}"]
+                name, loaded_cfg[f"server:{name}"], path
             )
-            self.assertEqual(loaded_info, info)
+            assert loaded_info == info
 
     def test_from_string_known(self) -> None:
         """Test from_string with a known name or hostname."""
@@ -165,6 +183,7 @@ class ServerInfoTests(TestCase):
                         api_url=api_url,
                         scope="debusine",
                         desc="desc",
+                        default_workspace="System",
                     ),
                 )
 
@@ -212,7 +231,7 @@ class ServerInfoTests(TestCase):
     ) -> tuple[str | None, list[str], TokenFetchFailed | None]:
         exception: TokenFetchFailed | None
         server = KNOWN_SERVERS["debian"]
-        console = TestConsole()
+        console = BufferConsole()
         with (
             mock.patch(
                 "debusine.client.setup.secrets.token_urlsafe",
@@ -228,7 +247,7 @@ class ServerInfoTests(TestCase):
             ),
         ):
             try:
-                result = server.fetch_token(console)
+                result = fetch_token(console, server)
             except TokenFetchFailed as e:
                 exception = e
                 result = None
@@ -479,6 +498,7 @@ class DebusineClientConfigTests(TestCase):
                 [server:localhost]
                 api-url = http://localhost:8000/api/
                 scope = debusine
+                default-workspace = Playground
                 """
             ),
         )
@@ -527,6 +547,7 @@ class DebusineClientConfigTests(TestCase):
         [server:localhost]
         api-url = http://localhost:8000/api/
         scope = debusine
+        default-workspace = Playground
         """
             ),
         )
@@ -552,6 +573,7 @@ class DebusineClientConfigTests(TestCase):
                 [server:localhost]
                 api-url = http://localhost:8000/api/
                 scope = debusine
+                default-workspace = Playground
                 """,
             ),
         )
@@ -573,6 +595,7 @@ class DebusineClientConfigTests(TestCase):
                     [server:localhost]
                     api-url = http://localhost:8000/api/
                     scope = debusine
+                    default-workspace = Playground
                     """
                 ),
             ),
@@ -601,6 +624,7 @@ class DebusineClientConfigTests(TestCase):
                     [server:localhost]
                     api-url = http://localhost:8000/api/
                     scope = debusine
+                    default-workspace = Playground
                     """
                 ),
             ),
@@ -699,33 +723,31 @@ class DebusineClientConfigTests(TestCase):
 
     def test_fetch_token(self) -> None:
         token = "aaaaaa"
-        console = TestConsole()
+        console = BufferConsole()
         cfg = self.make_config()
         with mock.patch(
-            "debusine.client.setup.ServerInfo.fetch_token", return_value=token
+            "debusine.client.setup.fetch_token", return_value=token
         ):
             self.assertTrue(cfg.fetch_token(console))
         self.assertEqual(cfg.server.api_token, token)
         self.assertEqual(console.output_lines(), [])
 
     def test_fetch_cancelled(self) -> None:
-        console = TestConsole()
+        console = BufferConsole()
         cfg = self.make_config()
         cfg.set_api_token("aaaaaa")
-        with mock.patch(
-            "debusine.client.setup.ServerInfo.fetch_token", return_value=None
-        ):
+        with mock.patch("debusine.client.setup.fetch_token", return_value=None):
             self.assertTrue(cfg.fetch_token(console))
         self.assertIsNone(cfg.server.api_token)
         self.assertEqual(console.output_lines(), [])
 
     def test_fetch_token_error(self) -> None:
         token = "aaaaaa"
-        console = TestConsole()
+        console = BufferConsole()
         cfg = self.make_config()
         cfg.set_api_token(token)
         with mock.patch(
-            "debusine.client.setup.ServerInfo.fetch_token",
+            "debusine.client.setup.fetch_token",
             side_effect=TokenFetchFailed("message"),
         ):
             self.assertFalse(cfg.fetch_token(console))
@@ -775,6 +797,7 @@ class DebusineClientConfigTests(TestCase):
                 "[server:debian]",
                 "api-url = https://debusine.debian.net/api/",
                 "scope = testdebian",
+                "default-workspace = developers",
             ],
         )
 
@@ -798,7 +821,7 @@ class ServerSelectorTests(TestCase):
             ) as cmdloop,
             mock.patch("debusine.client.setup.ServerSelector.do_new") as do_new,
         ):
-            console = TestConsole()
+            console = BufferConsole()
             selector = ServerSelector([], console=console)
             selector.cmdloop()
         cmdloop.assert_not_called()
@@ -813,7 +836,7 @@ class ServerSelectorTests(TestCase):
             mock.patch("debusine.client.setup.ServerSelector.do_new") as do_new,
         ):
             selector = ServerSelector(
-                list(KNOWN_SERVERS.values()), console=TestConsole()
+                list(KNOWN_SERVERS.values()), console=BufferConsole()
             )
             selector.cmdloop()
         cmdloop.assert_called()
@@ -836,7 +859,7 @@ class ServerSelectorTests(TestCase):
         ):
             with self.subTest(entered=entered):
                 selector = ServerSelector(
-                    [KNOWN_SERVERS["localhost"]], console=TestConsole()
+                    [KNOWN_SERVERS["localhost"]], console=BufferConsole()
                 )
                 with mock.patch(
                     "debusine.client.dataentry.DataEntry.input_line",
@@ -847,7 +870,7 @@ class ServerSelectorTests(TestCase):
 
     def test_table(self) -> None:
         """Test table display."""
-        console = TestConsole()
+        console = BufferConsole()
         selector = ServerSelector(
             list(KNOWN_SERVERS.values()),
             console=console,
@@ -881,8 +904,8 @@ class ServerSelectorTests(TestCase):
                 "1…3, new, quit:",
             ),
         ):
-            with self.subTest(entries=entries):
-                console = TestConsole()
+            with self.subTest(entries=repr(entries)):
+                console = BufferConsole()
                 selector = ServerSelector(entries, console=console)
                 selector.menu()
                 self.assertEqual(
@@ -892,14 +915,14 @@ class ServerSelectorTests(TestCase):
     def test_enter_number(self) -> None:
         """Test entering a number to pick an entry."""
         selector = ServerSelector(
-            list(KNOWN_SERVERS.values()), console=TestConsole()
+            list(KNOWN_SERVERS.values()), console=BufferConsole()
         )
         self.assertTrue(selector.onecmd("2"))
         self.assertIs(selector.selected, KNOWN_SERVERS["freexian"])
 
     def test_enter_number_out_of_range(self) -> None:
         """Test entering a number out of range."""
-        console = TestConsole()
+        console = BufferConsole()
         selector = ServerSelector(list(KNOWN_SERVERS.values()), console=console)
         for num in 0, len(KNOWN_SERVERS) + 1, len(KNOWN_SERVERS) + 10:
             with self.subTest(num=num):
@@ -914,7 +937,7 @@ class ServerSelectorTests(TestCase):
 
     def test_enter_invalid_command(self) -> None:
         """Test entering an invalid command."""
-        console = TestConsole()
+        console = BufferConsole()
         selector = ServerSelector(list(KNOWN_SERVERS.values()), console=console)
         for cmd in "-1", "14.3", "mischief":
             with self.subTest(cmd=cmd):
@@ -938,7 +961,7 @@ class ServerConfigEditorTests(TestCase):
     def test_menu(self) -> None:
         """Test formatting the menu."""
         cfg = self._config()
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch("debusine.client.setup.Table", new=MockTable):
             editor.menu()
@@ -958,6 +981,10 @@ class ServerConfigEditorTests(TestCase):
                     "([bold]u[/]rl)",
                 ),
                 ("token = [italic]acquired on save[/]", "([bold]t[/]oken)"),
+                (
+                    "default-workspace = [bold]developers[bold]",
+                    "([bold]w[/]orkspace)",
+                ),
             ],
         )
 
@@ -971,21 +998,21 @@ class ServerConfigEditorTests(TestCase):
         """Test menu showing the default server."""
         cfg = self._config()
         cfg.set_default()
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch("debusine.client.setup.Table", new=MockTable):
             editor.menu()
         table = console.tables[0]
         self.assertEqual(
             table.columns[0].args[0],
-            "Configuration for debian" " [green not bold](default server)[/]",
+            "Configuration for debian [green not bold](default server)[/]",
         )
 
     def test_menu_with_token(self) -> None:
         """Test formatting the menu when the token is set."""
         cfg = self._config()
         cfg.set_api_token("12345678")
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         editor.menu()
         self.assertIn("token = present", console.output.getvalue())
@@ -994,7 +1021,7 @@ class ServerConfigEditorTests(TestCase):
         """Ensure linter messages appear in the menu."""
         cfg = self._config()
         cfg.set_api_url("http://debusine.debian.net/api/")
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         editor.menu()
         self.assertIn(
@@ -1006,7 +1033,7 @@ class ServerConfigEditorTests(TestCase):
         """Edit the scope."""
         cfg = self._config()
         self.assertEqual(cfg.server.scope, "debian")
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
             "debusine.client.dataentry.DataEntry.input_line",
@@ -1024,7 +1051,7 @@ class ServerConfigEditorTests(TestCase):
         new_url = "https://debusine.debian.org/api/"
         cfg = self._config()
         self.assertEqual(cfg.server.api_url, old_url)
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
             "debusine.client.dataentry.DataEntry.input_line",
@@ -1041,7 +1068,7 @@ class ServerConfigEditorTests(TestCase):
         new_token = "12345678"
         cfg = self._config()
         self.assertIsNone(cfg.server.api_token)
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
             "debusine.client.dataentry.DataEntry.input_line",
@@ -1053,11 +1080,31 @@ class ServerConfigEditorTests(TestCase):
             "Enter (or clear) API token", initial=None
         )
 
+    def test_edit_default_workspace(self) -> None:
+        """Edit the api url."""
+        old_default_workspace = "developers"
+        new_default_workspace = "Changed"
+        cfg = self._config()
+        self.assertEqual(cfg.server.default_workspace, old_default_workspace)
+        console = BufferConsole()
+        editor = ServerConfigEditor(cfg, console=console)
+        with mock.patch(
+            "debusine.client.dataentry.DataEntry.input_line",
+            return_value=new_default_workspace,
+        ) as input_line:
+            editor.onecmd("workspace")
+        self.assertEqual(cfg.server.default_workspace, new_default_workspace)
+        input_line.assert_called_with(
+            "Enter default workspace name",
+            initial=old_default_workspace,
+            required=True,
+        )
+
     def test_set_default(self) -> None:
         """Set the current server as default."""
         cfg = self._config()
         self.assertIsNone(cfg.default_server)
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         editor.onecmd("default")
         self.assertEqual(cfg.default_server, "debian")
@@ -1067,7 +1114,7 @@ class ServerConfigEditorTests(TestCase):
         old_token = "12345678"
         cfg = self._config()
         cfg.set_api_token(old_token)
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
             "debusine.client.dataentry.DataEntry.input_line",
@@ -1082,7 +1129,7 @@ class ServerConfigEditorTests(TestCase):
     def test_quit(self) -> None:
         """Test quitting the editor."""
         cfg = self._config()
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         self.assertTrue(editor.onecmd("quit"))
         output = console.output.getvalue()
@@ -1094,7 +1141,7 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token already present."""
         cfg = self._config()
         cfg.set_api_token("12345678")
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with mock.patch(
             "debusine.client.setup.DebusineClientConfig.save"
@@ -1109,11 +1156,11 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user confirmed."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: TestConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
             cfg.set_api_token("12345678")
             return True
 
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with (
             mock.patch.object(cfg, "save") as save,
@@ -1133,11 +1180,11 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user cancelled."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: TestConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
             cfg.set_api_token(None)
             return True
 
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with (
             mock.patch.object(cfg, "save") as save,
@@ -1159,7 +1206,7 @@ class ServerConfigEditorTests(TestCase):
 
         call_count = 0
 
-        def _mock_fetch_token(console: TestConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
             nonlocal call_count
             try:
                 match call_count:
@@ -1171,7 +1218,7 @@ class ServerConfigEditorTests(TestCase):
             finally:
                 call_count += 1
 
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with (
             mock.patch.object(cfg, "save") as save,
@@ -1194,7 +1241,7 @@ class ServerConfigEditorTests(TestCase):
     def test_save_abort(self) -> None:
         """Test the save command with a token."""
         cfg = self._config()
-        console = TestConsole()
+        console = BufferConsole()
         editor = ServerConfigEditor(cfg, console=console)
         with (
             mock.patch.object(cfg, "save") as save,
@@ -1221,7 +1268,7 @@ class SetupServerTests(TestCase):
     def test_no_args(self) -> None:
         """Invoke with no arguments."""
         workdir = self.create_temporary_directory()
-        console = TestConsole()
+        console = BufferConsole()
 
         def _select_server(self: ServerSelector) -> None:
             self.selected = ServerInfo.from_string("name", desc="desc")
@@ -1253,7 +1300,7 @@ class SetupServerTests(TestCase):
     def test_no_server_selected(self) -> None:
         """Invoke with no arguments."""
         workdir = self.create_temporary_directory()
-        console = TestConsole()
+        console = BufferConsole()
 
         with (
             mock.patch(
@@ -1274,7 +1321,7 @@ class SetupServerTests(TestCase):
     def test_server_provided(self) -> None:
         """Invoke with server set."""
         workdir = self.create_temporary_directory()
-        console = TestConsole()
+        console = BufferConsole()
 
         with (
             mock.patch(
@@ -1302,7 +1349,7 @@ class SetupServerTests(TestCase):
     def test_scope_provided(self) -> None:
         """Invoke with scope set."""
         workdir = self.create_temporary_directory()
-        console = TestConsole()
+        console = BufferConsole()
 
         def _select_server(self: ServerSelector) -> None:
             self.selected = ServerInfo.from_string("name", desc="desc")
@@ -1352,7 +1399,7 @@ class SetupServerTests(TestCase):
                 """
             )
         )
-        console = TestConsole()
+        console = BufferConsole()
 
         def _select_server(self: ServerSelector) -> None:
             self.selected = KNOWN_SERVERS["debian"]
@@ -1399,7 +1446,7 @@ class SetupServerTests(TestCase):
                 """
             )
         )
-        console = TestConsole()
+        console = BufferConsole()
 
         with (
             mock.patch(

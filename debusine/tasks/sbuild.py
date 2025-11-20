@@ -42,7 +42,6 @@ from debusine.artifacts.models import (
     DebianSystemImage,
     DebianSystemTarball,
     DoseDistCheck,
-    get_source_package_name,
 )
 from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import (
@@ -50,7 +49,12 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.models import SbuildData, SbuildDynamicData
+from debusine.tasks.models import (
+    BackendType,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildDynamicData,
+)
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import read_dsc
@@ -83,10 +87,12 @@ class Sbuild(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """
+        r"""
         Resolve artifact lookups for this task.
 
-        :subject: source package name
+        :subject: package name of ``input.source_artifact``
+        :parameter_summary: package name of
+          ``input.source_artifact``\_"version" ("architecture")
         :runtime_context:
           ``$build_components:$host_architecture:$build_architecture`` or
           None if ``build_options`` is provided
@@ -127,15 +133,14 @@ class Sbuild(
         else:
             build_components = "+".join(sorted(self.data.build_components))
 
-            # Currently defining build_architecture for Sbuild is not
-            # supported. It defaults to the host_architecture
-            build_architecture = self.data.host_architecture
-
             runtime_context = (
                 f"{build_components}:"
                 f"{self.data.host_architecture}:"
-                f"{build_architecture}"
+                f"{self._build_architecture}"
             )
+
+        source_package_name = input_source_artifact.data.name
+        source_version = input_source_artifact.data.version
 
         return SbuildDynamicData(
             environment_id=environment.id,
@@ -146,14 +151,28 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=get_source_package_name(input_source_artifact.data),
+            subject=source_package_name,
+            parameter_summary=f"{source_package_name}_{source_version} "
+            f"({self._build_architecture})",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
 
-    def get_source_artifacts_ids(self) -> list[int]:
+    @property
+    def _build_architecture(self) -> str:
+        # Currently defining build_architecture for Sbuild is not
+        # supported. It uses "host_architecture" (or "all" or "source")
+        match self.data.build_components:
+            case [SbuildBuildComponent.ALL]:
+                return "all"
+            case [SbuildBuildComponent.SOURCE]:
+                return "source"
+            case _:
+                return self.data.host_architecture
+
+    def get_input_artifacts_ids(self) -> list[int]:
         """
-        Return the list of source artifact IDs used by this task.
+        Return the list of input artifact IDs used by this task.
 
         This refers to the artifacts actually used by the task. If
         dynamic_data is empty, this returns the empty list.
@@ -189,7 +208,7 @@ class Sbuild(
         executor_available_key = f"executor:{self.backend}:available"
         if not worker_metadata.get(executor_available_key, False):
             return False
-        if self.backend != "unshare":
+        if self.backend != BackendType.UNSHARE:
             if not worker_metadata.get("autopkgtest:available", False):
                 return False
 
@@ -296,6 +315,11 @@ class Sbuild(
         if self.data.build_profiles:
             cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
 
+        if self.data.build_dep_resolver:
+            cmd.append(f"--build-dep-resolver={self.data.build_dep_resolver}")
+        if self.data.aspcud_criteria:
+            cmd.append(f"--aspcud-criteria={self.data.aspcud_criteria}")
+
         # BD-Uninstallable
         cmd.append("--bd-uninstallable-explainer=dose3")
 
@@ -312,7 +336,7 @@ class Sbuild(
         args: list[str] = [f"--dist={distribution}"]
 
         assert self.executor
-        if self.backend == "unshare":
+        if self.backend == BackendType.UNSHARE:
             args += [
                 "--chroot-mode=unshare",
                 f"--chroot={self.executor.image_name()}",
@@ -324,7 +348,7 @@ class Sbuild(
             virt_server = self.executor.autopkgtest_virt_server()
             args += [
                 "--chroot-mode=autopkgtest",
-                f"--autopkgtest-virt-server={virt_server}",
+                f"--autopkgtest-virt-server=autopkgtest-virt-{virt_server}",
             ] + [
                 f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                 for opt in self.executor.autopkgtest_virt_args()
@@ -465,6 +489,7 @@ class Sbuild(
         build_directory: Path,
         source: str,
         version: str,
+        architecture: str,
         execution_success: bool,
     ) -> RemoteArtifact | None:
         if not self.debusine:
@@ -484,6 +509,7 @@ class Sbuild(
         package_build_log = PackageBuildLog.create(
             source=source,
             version=version,
+            architecture=architecture,
             file=build_log_path,
             bd_uninstallable=explanation,
         )
@@ -690,7 +716,11 @@ class Sbuild(
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
             remote_build_log = self._upload_package_build_log(
-                directory, dsc["source"], dsc["version"], execution_success
+                directory,
+                dsc["source"],
+                dsc["version"],
+                self._build_architecture,
+                execution_success,
             )
 
             if remote_build_log is not None:
@@ -720,11 +750,3 @@ class Sbuild(
                     remote_binary_packages,
                     remote_signing_input,
                 )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"build {subject}"
-            if (subject := self.get_subject())
-            else "build a package"
-        )

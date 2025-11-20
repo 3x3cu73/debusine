@@ -62,7 +62,7 @@ class RegisterView(BaseAPIView):
             request.auth.delete()
         else:
             Worker.objects.create_with_fqdn(
-                fqdn, token, worker_type=worker_type
+                fqdn, token=token, worker_type=worker_type
             )
 
         logger.info('Client registered. Token key: %s', token_key)
@@ -83,11 +83,21 @@ class GetNextWorkRequestView(BaseAPIView):
         # passed.
         assert worker is not None
 
+        running_work_requests = WorkRequest.objects.running(worker=worker)
+        pending_work_requests = WorkRequest.objects.pending(worker=worker)
+
+        # Aborting running work requests may change the first pending work
+        # request that we select later, but it will still be in one of these
+        # workflows.
+        (
+            running_work_requests | pending_work_requests[:1]
+        ).lock_workflows_for_update()
+
         # This view is normally only called when a worker is idle, but if
         # the worker was restarted then the server may still think it has a
         # running work request.  In that case, retry the work request since
         # it may be in an unclear intermediate state.
-        for running in WorkRequest.objects.running(worker=worker):
+        for running in running_work_requests:
             running.mark_aborted()
             try:
                 running.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
@@ -96,7 +106,7 @@ class GetNextWorkRequestView(BaseAPIView):
                     "Cannot retry previously-running work request: %s", e
                 )
 
-        work_request = WorkRequest.objects.pending(worker=worker).first()
+        work_request = pending_work_requests.first()
 
         status_code: int
         if work_request:
@@ -120,6 +130,10 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
 
     def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
+        WorkRequest.objects.filter(
+            id=work_request_id
+        ).lock_workflows_for_update()
+
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
@@ -142,7 +156,9 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
                     output_data = OutputData.parse_obj(data["output_data"])
                 else:
                     output_data = None
-                work_request.mark_completed(data["result"], output_data)
+                work_request.mark_completed(
+                    data["result"], output_data=output_data
+                )
                 content = None
                 status_code = status.HTTP_200_OK
             else:

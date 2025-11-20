@@ -18,7 +18,6 @@ except ImportError:
 
 import debusine.artifacts.models as data_models
 from debusine.assets.models import KeyPurpose
-from debusine.tasks.models import TaskTypes
 
 
 class EnumTests(TestCase):
@@ -30,9 +29,9 @@ class EnumTests(TestCase):
             data_models.DebianAutopkgtestResultStatus,
             data_models.DebianLintianSeverity,
         ):
-            with self.subTest(enum_cls=enum_cls):
+            with self.subTest(enum_cls=repr(enum_cls)):
                 for el in enum_cls:
-                    with self.subTest(el=el):
+                    with self.subTest(el=el.value):
                         self.assertEqual(str(el), el.value)
 
 
@@ -51,11 +50,13 @@ class DebusineHistoricalTaskRunTests(TestCase):
             "runtime_statistics": data_models.RuntimeStatistics(duration=1),
         }
         data_models.DebusineHistoricalTaskRun(
-            task_type=TaskTypes.WORKER, **kwargs
+            task_type=data_models.TaskTypes.WORKER, **kwargs
         )
-        with self.assertRaisesRegex(ValueError, "is not a valid task type"):
+        with self.assertRaisesRegex(
+            ValueError, "is not a valid enumeration member"
+        ):
             data_models.DebusineHistoricalTaskRun(
-                task_type="does-not-exist", **kwargs
+                task_type="does-not-exist", **kwargs  # type: ignore[arg-type]
             )
 
 
@@ -68,7 +69,7 @@ class DebusineTaskConfigurationTests(TestCase):
         self.assertEqual(data.name(), "template:test")
 
         data = data_models.DebusineTaskConfiguration(
-            task_type=TaskTypes.WORKER,
+            task_type=data_models.TaskTypes.WORKER,
             task_name="noop",
             subject="subject",
             context="sid/amd64",
@@ -76,7 +77,7 @@ class DebusineTaskConfigurationTests(TestCase):
         self.assertEqual(data.name(), "Worker:noop:subject:sid/amd64")
 
         data = data_models.DebusineTaskConfiguration(
-            task_type=TaskTypes.WORKER,
+            task_type=data_models.TaskTypes.WORKER,
             task_name="noop",
             subject="subject",
             context="source:debusine",
@@ -91,11 +92,13 @@ class DebusineTaskConfigurationTests(TestCase):
             "context": "sid/amd64",
         }
         data_models.DebusineTaskConfiguration(
-            task_type=TaskTypes.WORKER, **kwargs
+            task_type=data_models.TaskTypes.WORKER, **kwargs
         )
-        with self.assertRaisesRegex(ValueError, "is not a valid task type"):
+        with self.assertRaisesRegex(
+            ValueError, "is not a valid enumeration member"
+        ):
             data_models.DebusineTaskConfiguration(
-                task_type="does-not-exist", **kwargs
+                task_type="does-not-exist", **kwargs  # type: ignore[arg-type]
             )
         with self.assertRaisesRegex(ValueError, "should be set"):
             data_models.DebusineTaskConfiguration(task_type=None, **kwargs)
@@ -105,7 +108,7 @@ class DebusineTaskConfigurationTests(TestCase):
     def test_task_name_validation(self) -> None:
         """Task names must not contain colons."""
         kwargs: dict[str, Any] = {
-            "task_type": TaskTypes.WORKER,
+            "task_type": data_models.TaskTypes.WORKER,
             "subject": "subject",
             "context": "sid/amd64",
         }
@@ -120,7 +123,7 @@ class DebusineTaskConfigurationTests(TestCase):
     def test_subject_validation(self) -> None:
         """Subject must not contain colons."""
         kwargs: dict[str, Any] = {
-            "task_type": TaskTypes.WORKER,
+            "task_type": data_models.TaskTypes.WORKER,
             "task_name": "noop",
             "context": "sid/amd64",
         }
@@ -133,7 +136,7 @@ class DebusineTaskConfigurationTests(TestCase):
     def test_context_validation(self) -> None:
         """Context must not contain colons."""
         kwargs: dict[str, Any] = {
-            "task_type": TaskTypes.WORKER,
+            "task_type": data_models.TaskTypes.WORKER,
             "task_name": "noop",
             "subject": "subject",
         }
@@ -148,7 +151,7 @@ class DebusineTaskConfigurationTests(TestCase):
     def test_template_excludes_task_match(self) -> None:
         """Template excludes the use of task match fields."""
         for name, value in (
-            ("task_type", TaskTypes.WORKER),
+            ("task_type", data_models.TaskTypes.WORKER),
             ("task_name", "noop"),
             ("subject", "subject"),
             ("context", "sid/amd64"),
@@ -195,7 +198,10 @@ class DebianPackageBuildLogTest(TestCase):
     def test_get_label(self) -> None:
         """get_label returns source."""
         data = data_models.DebianPackageBuildLog(
-            source="test", version="1.0-1", filename="test_1.0-1_amd64.buildlog"
+            source="test",
+            version="1.0-1",
+            architecture="amd64",
+            filename="test_1.0-1_amd64.buildlog",
         )
         self.assertEqual(data.get_label(), "test_1.0-1_amd64.buildlog")
 
@@ -472,6 +478,7 @@ class DebianSystemTarballTest(TestCase):
             filename="bookworm.tar.gz",
             vendor="debian",
             codename="bookworm",
+            components=["main"],
             mirror=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://deb.debian.org"
             ),
@@ -493,6 +500,7 @@ class DebianSystemImageTest(TestCase):
             filename="bookworm.qcow2",
             vendor="debian",
             codename="bookworm",
+            components=["main"],
             mirror=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://deb.debian.org"
             ),
@@ -517,6 +525,7 @@ class DebianLintianTest(TestCase):
 
         def make_lintian(**kwargs: str) -> data_models.DebianLintian:
             return data_models.DebianLintian(
+                architecture="amd64",
                 summary=data_models.DebianLintianSummary(
                     tags_count_by_severity={},
                     package_filename=kwargs,
@@ -524,7 +533,7 @@ class DebianLintianTest(TestCase):
                     overridden_tags_found=[],
                     lintian_version="1.0",
                     distribution="bookworm",
-                )
+                ),
             )
 
         self.assertEqual(make_lintian().get_label(), "lintian (empty)")
@@ -558,6 +567,19 @@ class DebianAutopkgtestTest(TestCase):
             distribution="bookworm",
         )
         self.assertEqual(data.get_label(), "hello")
+
+
+class DebianPiupartsTest(TestCase):
+    """Test the DebianPiuparts model."""
+
+    def test_get_label(self) -> None:
+        data = data_models.DebianPiuparts(
+            piuparts_version="1.6.0",
+            binary_packages={"hello": "1.0", "hello-doc": "1.0"},
+            architecture="amd64",
+            distribution="debian:bookworm",
+        )
+        self.assertEqual(data.get_label(), "piuparts: hello, hello-doc")
 
 
 class DebusineSigningInputTest(TestCase):
@@ -654,6 +676,20 @@ class DebusineSigningOutputTest(TestCase):
         self.assertIsNone(label)
 
 
+class DebianBlhcTests(TestCase):
+    """Test the DebianBlhc model."""
+
+    def test_get_label_no_architecture(self) -> None:
+        data = data_models.DebianBlhc()
+        self.assertEqual(data.get_label(), "blhc analysis")
+
+    def test_get_label(self) -> None:
+        data = data_models.DebianBlhc(
+            source="hello", version="1.0", architecture="amd64"
+        )
+        self.assertEqual(data.get_label(), "blhc analysis for hello_1.0_amd64")
+
+
 class DebDiffTest(TestCase):
     """Test the DebDiff model."""
 
@@ -668,11 +704,18 @@ class DebDiffTest(TestCase):
         )
 
 
+class DebianRepositoryIndexTests(TestCase):
+    """Test the DebianRepositoryIndex model."""
+
+    def test_get_label(self) -> None:
+        data = data_models.DebianRepositoryIndex(path="main/source/Sources.xz")
+        self.assertEqual(data.get_label(), "main/source/Sources.xz")
+
+
 class GetSourcePackageNameTests(TestCase):
     """Tests for function get_source_package_name."""
 
     def test_DebianSourcePackage(self) -> None:
-        """Test artifact_data is a DebianSourcePackage."""
         artifact_data = data_models.DebianSourcePackage(
             name="hello", version="1.0", type="dpkg", dsc_fields={}
         )
@@ -681,7 +724,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianUpload(self) -> None:
-        """Test artifact_data is a DebianUpload."""
         artifact_data = data_models.DebianUpload(
             type="dpkg",
             changes_fields={
@@ -695,7 +737,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianBinaryPackage(self) -> None:
-        """Test artifact_data is a DebianBinaryPackage."""
         artifact_data = data_models.DebianBinaryPackage(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -711,7 +752,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_DebianBinaryPackages(self) -> None:
-        """Test artifact_data is a DebianBinaryPackages."""
         artifact_data = data_models.DebianBinaryPackages(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -724,7 +764,6 @@ class GetSourcePackageNameTests(TestCase):
         )
 
     def test_invalid_type(self) -> None:
-        """Test artifact_data is not supported."""
         artifact_data = data_models.EmptyArtifactData()
 
         with self.assertRaisesRegex(
@@ -735,11 +774,76 @@ class GetSourcePackageNameTests(TestCase):
             )
 
 
+class GetSourcePackageVersionTests(TestCase):
+    """Tests for function get_source_package_version."""
+
+    def test_DebianSourcePackage(self) -> None:
+        artifact_data = data_models.DebianSourcePackage(
+            name="hello", version="1.0", type="dpkg", dsc_fields={}
+        )
+        self.assertEqual(
+            data_models.get_source_package_version(artifact_data), "1.0"
+        )
+
+    def test_DebianUpload(self) -> None:
+        artifact_data = data_models.DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Source": "hello",
+                "Version": "1.0",
+                "Architecture": "source",
+                "Files": [{"name": "hello_1.0_source.dsc"}],
+            },
+        )
+        self.assertEqual(
+            data_models.get_source_package_version(artifact_data), "1.0"
+        )
+
+    def test_DebianBinaryPackage(self) -> None:
+        artifact_data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+        self.assertEqual(artifact_data.get_label(), "test-bin_1.0-1+b1_amd64")
+
+        self.assertEqual(
+            data_models.get_source_package_version(artifact_data), "1.0"
+        )
+
+    def test_DebianBinaryPackages(self) -> None:
+        artifact_data = data_models.DebianBinaryPackages(
+            srcpkg_name="test",
+            srcpkg_version="1.0",
+            version="1.0-1",
+            architecture="amd64",
+            packages=[],
+        )
+
+        self.assertEqual(
+            data_models.get_source_package_version(artifact_data), "1.0"
+        )
+
+    def test_invalid_type(self) -> None:
+        artifact_data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData$"
+        ):
+            data_models.get_source_package_version(
+                artifact_data  # type: ignore[arg-type]
+            )
+
+
 class GetBinaryPackageNameTests(TestCase):
     """Tests for function get_binary_package_name."""
 
     def test_DebianBinaryPackage(self) -> None:
-        """Test artifact_data is a DebianBinaryPackage."""
         artifact_data = data_models.DebianBinaryPackage(
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
@@ -755,7 +859,6 @@ class GetBinaryPackageNameTests(TestCase):
         )
 
     def test_invalid_type(self) -> None:
-        """Test artifact_data is not supported."""
         artifact_data = data_models.EmptyArtifactData()
 
         with self.assertRaisesRegex(
@@ -764,3 +867,107 @@ class GetBinaryPackageNameTests(TestCase):
             data_models.get_binary_package_name(
                 artifact_data  # type: ignore[arg-type]
             )
+
+
+class GetBinaryPackageVersionTests(TestCase):
+    """Tests for function get_binary_package_version."""
+
+    def test_DebianUpload(self) -> None:
+        artifact_data = data_models.DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Source": "hello",
+                "Version": "1.0-1",
+                "Architecture": "amd64",
+                "Files": [{"name": "hello_1.0-1_amd64.deb"}],
+            },
+        )
+
+        self.assertEqual(
+            data_models.get_binary_package_version(artifact_data), "1.0-1"
+        )
+
+    def test_DebianBinaryPackage(self) -> None:
+        artifact_data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+
+        self.assertEqual(
+            data_models.get_binary_package_version(artifact_data), "1.0-1+b1"
+        )
+
+    def test_invalid_type(self) -> None:
+        artifact_data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData$"
+        ):
+            data_models.get_binary_package_version(
+                artifact_data  # type: ignore[arg-type]
+            )
+
+
+class GetArchitectureTests(TestCase):
+    """Tests for function get_architecture."""
+
+    def test_DebianBinaryPackages(self) -> None:
+        artifact_data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+
+        self.assertEqual(data_models.get_architecture(artifact_data), "amd64")
+
+    def test_DebianPackageBuildLog(self) -> None:
+        data = data_models.DebianPackageBuildLog(
+            source="test",
+            version="1.0-1",
+            architecture="amd64",
+            filename="test_1.0-1_amd64.buildlog",
+        )
+        self.assertEqual(data_models.get_architecture(data), "amd64")
+
+    def test_DebianBinaryPackage(self) -> None:
+        data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+        self.assertEqual(data_models.get_architecture(data), "amd64")
+
+    def test_DebianUpload(self) -> None:
+        data = data_models.DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Source": "hello",
+                "Architecture": "amd64",
+                "Files": [{"name": "hello_1.0_amd64.deb"}],
+            },
+        )
+        self.assertEqual(data_models.get_architecture(data), "amd64")
+
+    def test_invalid_type(self) -> None:
+        data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData$"
+        ):
+            data_models.get_architecture(data)  # type: ignore[arg-type]

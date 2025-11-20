@@ -12,11 +12,12 @@ from typing import cast
 
 from django.db.models import QuerySet
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.models.work_requests import WorkRequestQuerySet
-from debusine.tasks.models import TaskTypes
 from debusine.web.views.base import ListViewBase, WorkspaceView
+from debusine.web.views.places import Place
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import WorkflowTable
 
@@ -32,9 +33,9 @@ class WorkflowsListView(
     context_object_name = "workflow_list"
     paginate_by = 50
 
-    def get_title(self) -> str:
-        """Return the page title."""
-        return f"{context.require_workspace().name} workflows"
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        return context.require_workspace().ui(self.request).place_workflow_list
 
     def get_queryset(self) -> QuerySet[WorkRequest]:
         """Filter workflows by current workspace."""

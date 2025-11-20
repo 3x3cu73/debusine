@@ -9,7 +9,7 @@
 
 """Unit tests for cloud computing provisioning backend functions."""
 
-import datetime
+import datetime as dt
 from collections.abc import Generator
 from contextlib import contextmanager
 from unittest import mock
@@ -85,10 +85,10 @@ class TerminateIdleTests(TestCase):
         self, idle_minutes: int, worker_pool: WorkerPool | None = None
     ) -> Worker:
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        worker.registered_at = timezone.now() - datetime.timedelta(
+        worker.registered_at = timezone.now() - dt.timedelta(
             seconds=idle_minutes * 60
         )
-        worker.instance_created_at = timezone.now() - datetime.timedelta(
+        worker.instance_created_at = timezone.now() - dt.timedelta(
             seconds=idle_minutes * 60
         )
         worker.save()
@@ -158,15 +158,15 @@ class WorkerAllocatorTests(TestCase):
 
     def test_start_of_month(self) -> None:
         """Ensure WorkerAllocator computes start_of_month correctly."""
-        utc = datetime.UTC
+        utc = dt.UTC
         for today, expected in (
             (
-                datetime.datetime(2025, 1, 2, 3, 4, 5, 6, tzinfo=utc),
-                datetime.datetime(2025, 1, 1, tzinfo=utc),
+                dt.datetime(2025, 1, 2, 3, 4, 5, 6, tzinfo=utc),
+                dt.datetime(2025, 1, 1, tzinfo=utc),
             ),
             (
-                datetime.datetime(2025, 1, 1, tzinfo=utc),
-                datetime.datetime(2025, 1, 1, tzinfo=utc),
+                dt.datetime(2025, 1, 1, tzinfo=utc),
+                dt.datetime(2025, 1, 1, tzinfo=utc),
             ),
         ):
             with self.subTest(today):
@@ -251,10 +251,10 @@ class WorkerAllocatorTests(TestCase):
         expected_used_seconds = 0
 
         for since_start_of_month, runtime, runtime_this_month in (
-            (-datetime.timedelta(days=60), 1, 0),
-            (datetime.timedelta(), 2, 0),
-            (datetime.timedelta(seconds=2), 10, 2),
-            (datetime.timedelta(days=60), 4, 4),
+            (-dt.timedelta(days=60), 1, 0),
+            (dt.timedelta(), 2, 0),
+            (dt.timedelta(seconds=2), 10, 2),
+            (dt.timedelta(days=60), 4, 4),
         ):
             ws = WorkerPoolStatistics.objects.create(
                 worker_pool=pool, worker=worker, runtime=runtime
@@ -285,18 +285,18 @@ class WorkerAllocatorTests(TestCase):
         ws = WorkerPoolStatistics.objects.create(
             worker_pool=pool, worker=workers[0], runtime=10
         )
-        ws.timestamp = allocator.start_of_month + datetime.timedelta(seconds=2)
+        ws.timestamp = allocator.start_of_month + dt.timedelta(seconds=2)
         ws.save()
         expected_used_seconds = 2
 
         workers[0].connected_at = workers[0].instance_created_at = (
-            TransactionNow() - datetime.timedelta(minutes=1)
+            TransactionNow() - dt.timedelta(minutes=1)
         )
         workers[0].save()
         expected_used_seconds += 60
 
         workers[1].connected_at = workers[1].instance_created_at = (
-            allocator.start_of_month - datetime.timedelta(hours=1)
+            allocator.start_of_month - dt.timedelta(hours=1)
         )
         workers[1].save()
         with connection.cursor() as cursor:
@@ -473,10 +473,10 @@ class ScopeWorkerAllocatorTests(TestCase):
         expected_used_seconds = 0
 
         for since_start_of_month, runtime, runtime_this_month in (
-            (-datetime.timedelta(days=60), 1, 0),
-            (datetime.timedelta(), 2, 0),
-            (datetime.timedelta(seconds=2), 10, 2),
-            (datetime.timedelta(days=60), 4, 4),
+            (-dt.timedelta(days=60), 1, 0),
+            (dt.timedelta(), 2, 0),
+            (dt.timedelta(seconds=2), 10, 2),
+            (dt.timedelta(days=60), 4, 4),
         ):
             ws = WorkerPoolTaskExecutionStatistics.objects.create(
                 worker_pool=pool,
@@ -578,9 +578,7 @@ class ScopeWorkerAllocatorTests(TestCase):
             scope=self.scenario.scope,
             runtime=10,
         )
-        ws.timestamp = worker_allocator.start_of_month + datetime.timedelta(
-            seconds=2
-        )
+        ws.timestamp = worker_allocator.start_of_month + dt.timedelta(seconds=2)
         ws.save()
         expected_used_seconds = 2
 
@@ -588,7 +586,7 @@ class ScopeWorkerAllocatorTests(TestCase):
             scope=self.playground.get_or_create_scope(name="other-scope")
         )
         work_requests = [
-            self.playground.create_work_request(workspace=workspace)
+            self.playground.create_worker_task(workspace=workspace)
             for workspace in (
                 self.scenario.workspace,
                 self.scenario.workspace,
@@ -600,14 +598,12 @@ class ScopeWorkerAllocatorTests(TestCase):
             work_request.assign_worker(worker)
             work_request.mark_running()
 
-        work_requests[0].started_at = TransactionNow() - datetime.timedelta(
-            minutes=1
-        )
+        work_requests[0].started_at = TransactionNow() - dt.timedelta(minutes=1)
         work_requests[0].save()
         expected_used_seconds += 60
 
         work_requests[1].started_at = (
-            worker_allocator.start_of_month - datetime.timedelta(hours=1)
+            worker_allocator.start_of_month - dt.timedelta(hours=1)
         )
         work_requests[1].save()
         with connection.cursor() as cursor:

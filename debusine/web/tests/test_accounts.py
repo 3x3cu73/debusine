@@ -28,12 +28,12 @@ class LoginTests(ViewTestMixin, TestCase):
         self.assertContains(response, "Log in")
 
         # Labels for the form
-        self.assertContains(response, "Username:")
-        self.assertContains(response, "Password:")
+        self.assertContains(response, "Username *")
+        self.assertContains(response, "Password *")
 
         # Has "next" form hidden field
         input_next = tree.xpath(
-            ".//form//input[@name='next' and @type='hidden']"
+            ".//form[@id='login-form']//input[@name='next' and @type='hidden']"
         )
 
         self.assertEqual(len(input_next), 1)

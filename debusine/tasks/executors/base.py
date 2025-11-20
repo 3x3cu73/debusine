@@ -19,9 +19,9 @@ from typing import Any, AnyStr, ClassVar, Literal, Optional, overload
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks.models import BaseTaskDataModel
+from debusine.tasks.models import BackendType, BaseTaskDataModel
 
-_backends = {}
+_backends: dict[BackendType, type["ExecutorInterface"]] = {}
 
 
 class InstanceRunning(Exception):
@@ -83,10 +83,12 @@ class ExecutorInterface(ABC):
     """
 
     system_image: ArtifactResponse
-    backend_name: str
+    backend_name: BackendType
     image_category: ClassVar[ExecutorImageCategory]
 
-    def __init_subclass__(cls, /, backend_name: str, **kwargs: Any) -> None:
+    def __init_subclass__(
+        cls, /, backend_name: BackendType, **kwargs: Any
+    ) -> None:
         """Register the backend in _backends."""
         super().__init_subclass__(**kwargs)
         cls.backend_name = backend_name
@@ -522,12 +524,25 @@ class InstanceInterface(ABC):
         try:
             return self._get_uid(username)
         except KeyError:
-            self._run_check_output(["useradd", username])
-            return self._get_uid(username)
+            pass
+
+        self._run_check_output(
+            [
+                "sh",
+                "-c",
+                (
+                    "if [ ! -x /usr/sbin/useradd ]; then "
+                    "apt-get update && apt-get -y install passwd; "
+                    "fi"
+                ),
+            ]
+        )
+        self._run_check_output(["useradd", username])
+        return self._get_uid(username)
 
 
 def executor_class(
-    backend: str,
+    backend: BackendType,
 ) -> type[ExecutorInterface]:
     """
     Get the Executor class for a backend name.
@@ -541,6 +556,11 @@ def executor_class(
         )
 
     return _backends[backend]
+
+
+def executor_backends() -> list[BackendType]:
+    """List all registered executor backends."""
+    return list(_backends.keys())
 
 
 def analyze_worker_all_executors() -> dict[str, Any]:

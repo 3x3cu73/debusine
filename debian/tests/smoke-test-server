@@ -2,15 +2,13 @@
 
 set -ex
 
-cd "$AUTOPKGTEST_TMP"
-
 # Enable dbconfig-common
-cat > config.dat <<EOF
+cat > "$AUTOPKGTEST_TMP/config.dat" <<EOF
 Name: debusine-server/dbconfig-install
 Value: true
 EOF
 
-DEBIAN_FRONTEND=noninteractive DEBCONF_DB_OVERRIDE=config.dat dpkg-reconfigure debusine-server
+DEBIAN_FRONTEND=noninteractive DEBCONF_DB_OVERRIDE="$AUTOPKGTEST_TMP/config.dat" dpkg-reconfigure debusine-server
 
 systemctl start debusine-server.service || journalctl -xe
 
@@ -23,7 +21,7 @@ if systemctl is-failed debusine-server-migrate.service; then
 fi
 
 rm -f /etc/nginx/sites-enabled/default
-cp /usr/share/doc/debusine-server/examples/nginx-vhost.conf \
+cp examples/nginx/nginx-vhost.conf \
   /etc/nginx/sites-enabled/debusine
 
 nginx -t

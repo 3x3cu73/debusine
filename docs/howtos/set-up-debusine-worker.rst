@@ -32,17 +32,7 @@ the steps below to finalize the set-up.
 
      Change the ``api-url`` in the configuration file as needed.
 
-  #. Add the user debusine-worker to the group, ``sbuild``:
-
-     .. code-block:: console
-
-       $ sudo sbuild-adduser debusine-worker
-
-     (``sbuild-adduser`` adds the debusine-worker to the correct group,
-     ignore the rest of ``sbuild-adduser`` messages regarding how to setup
-     tasks for sudo users)
-
-  #. Restart ``debusine-worker`` with the new configuration and group:
+  #. Restart ``debusine-worker`` with the new configuration:
 
      .. code-block:: console
 

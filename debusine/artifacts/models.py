@@ -12,7 +12,7 @@
 import abc
 import enum
 import urllib.parse
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeAlias, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -20,6 +20,33 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.assets import KeyPurpose
+from debusine.utils import DjangoChoicesEnum
+
+
+class TaskTypes(DjangoChoicesEnum):
+    """Possible values for task_type."""
+
+    WORKER = "Worker"
+    SERVER = "Server"
+    INTERNAL = "Internal"
+    WORKFLOW = "Workflow"
+    SIGNING = "Signing"
+    WAIT = "Wait"
+
+
+class WorkRequestResults(DjangoChoicesEnum):
+    """Possible values for WorkRequest.result."""
+
+    NONE = ""
+    SUCCESS = "success"
+    FAILURE = "failure"
+    ERROR = "error"
+    SKIPPED = "skipped"
+
+    @enum.property
+    def label(self) -> str:
+        """Return this item's label."""
+        return self.capitalize()
 
 
 class BaseArtifactDataModel(pydantic.BaseModel):
@@ -29,7 +56,7 @@ class BaseArtifactDataModel(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     def dict(self, **kwargs: Any) -> dict[str, Any]:
         """Use aliases by default when serializing."""
@@ -44,6 +71,7 @@ class BareDataCategory(enum.StrEnum):
     PROMISE = "debusine:promise"
     HISTORICAL_TASK_RUN = "debusine:historical-task-run"
     TASK_CONFIGURATION = "debusine:task-configuration"
+    QA_RESULT = "debian:qa-result"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -59,7 +87,7 @@ class DebusinePromise(BaseArtifactDataModel):
     class Config(BaseArtifactDataModel.Config):
         """Allow extra fields."""
 
-        extra = pydantic.Extra.allow
+        extra = "allow"
 
     @pydantic.root_validator(pre=True)
     @classmethod
@@ -104,20 +132,6 @@ class RuntimeStatistics(BaseArtifactDataModel):
     cpu_count: int | None = None
 
 
-def _validate_task_type(value: str) -> str:
-    """Ensure value is a valid TASK_TYPE."""
-    from debusine.tasks.models import TaskTypes
-
-    # From python 3.13:
-    # if value not in TaskTypes:
-    try:
-        TaskTypes(value)
-    except ValueError:
-        raise ValueError(f"{value!r} is not a valid task type")
-
-    return value
-
-
 def _validate_no_colons(value: str | None) -> str | None:
     """
     Check that value, if set, contains no colons.
@@ -133,30 +147,26 @@ def _validate_no_colons(value: str | None) -> str | None:
 class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     """Pydantic model for historical task runs."""
 
-    # Really TaskTypes, but for layering reasons we don't want to import
-    # from debusine.tasks here.
-    task_type: str
+    task_type: TaskTypes
     task_name: str
     subject: str | None = None
     context: str | None = None
     timestamp: int
     work_request_id: int
-    # Really WorkRequest.Results, but for layering reasons we don't want to
-    # import from debusine.db here.
-    result: str
+    result: WorkRequestResults
     runtime_statistics: RuntimeStatistics
-
-    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
-        _validate_task_type
-    )
 
 
 class DebusineTaskConfiguration(BaseArtifactDataModel):
     """Pydantic model for task configuration."""
 
-    # Really TaskTypes, but for layering reasons we don't want to import
-    # from debusine.tasks here.
-    task_type: str | None = None
+    # Note: this is used in debusine.client.models to deserialize the contents
+    # of a task configuration collection. If this model gets changed, the old
+    # version needs to be copied to debusine.client.models, and
+    # debusine.server.serializers.TaskConfigurationCollectionContentsSerializer
+    # changed accordingly, to preserve compatibility with old clients
+
+    task_type: TaskTypes | None = None
     task_name: str | None = None
     subject: str | None = None
     context: str | None = None
@@ -203,9 +213,6 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
             names.append(f"{task_type}:{task_name}:{subject}:{context_encoded}")
         return names
 
-    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
-        _validate_task_type
-    )
     _validate_task_name = pydantic.validator("task_name", allow_reuse=True)(
         _validate_no_colons
     )
@@ -244,6 +251,18 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
         return values
 
 
+class DebianQAResult(BaseArtifactDataModel):
+    """Pydantic model for a single QA result."""
+
+    task_name: str
+    package: str
+    version: str
+    architecture: str
+    timestamp: int
+    work_request_id: int
+    result: WorkRequestResults
+
+
 class ArtifactCategory(enum.StrEnum):
     """Possible artifact categories."""
 
@@ -255,12 +274,14 @@ class ArtifactCategory(enum.StrEnum):
     BINARY_PACKAGES = "debian:binary-packages"
     LINTIAN = "debian:lintian"
     AUTOPKGTEST = "debian:autopkgtest"
+    PIUPARTS = "debian:piuparts"
     SYSTEM_TARBALL = "debian:system-tarball"
     BLHC = "debian:blhc"
     DEBDIFF = "debian:debdiff"
     SYSTEM_IMAGE = "debian:system-image"
     SIGNING_INPUT = "debusine:signing-input"
     SIGNING_OUTPUT = "debusine:signing-output"
+    REPOSITORY_INDEX = "debian:repository-index"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -271,17 +292,19 @@ class CollectionCategory(enum.StrEnum):
 
     ENVIRONMENTS = "debian:environments"
     SUITE = "debian:suite"
-    SUITE_LINTIAN = "debian:suite-lintian"
     PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
     TASK_CONFIGURATION = "debusine:task-configuration"
     TASK_HISTORY = "debusine:task-history"
+    ARCHIVE = "debian:archive"
+    QA_RESULTS = "debian:qa-results"
 
     # Only implemented in tests.
     TEST = "debusine:test"
 
 
 SINGLETON_COLLECTION_CATEGORIES = {
+    CollectionCategory.ARCHIVE,
     CollectionCategory.PACKAGE_BUILD_LOGS,
     CollectionCategory.TASK_HISTORY,
 }
@@ -422,6 +445,7 @@ class DebianPackageBuildLog(ArtifactData):
 
     source: str
     version: str
+    architecture: str | None = None
     filename: str
     bd_uninstallable: DoseDistCheck | None = None
 
@@ -583,6 +607,7 @@ class DebianSystemTarball(ArtifactData):
     vendor: str
     codename: str
     mirror: pydantic.AnyUrl
+    components: list[str]
     variant: str | None
     pkglist: dict[str, str]
     architecture: str
@@ -629,6 +654,10 @@ class DebianLintianSummary(BaseArtifactDataModel):
 class DebianLintian(ArtifactData):
     """Data for debian:lintian artifacts."""
 
+    # TODO: Once old artifacts created without it have expired, this should
+    # become required.  (It isn't possible to set it in a data migration in
+    # all cases.)
+    architecture: str | None = None
     summary: DebianLintianSummary
 
     def get_label(self) -> str:
@@ -679,6 +708,19 @@ class DebianAutopkgtest(ArtifactData):
         return self.source_package.name
 
 
+class DebianPiuparts(ArtifactData):
+    """Data for debian:piuparts artifacts."""
+
+    piuparts_version: str
+    binary_packages: dict[str, str]
+    architecture: str
+    distribution: str
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return f"piuparts: {', '.join(sorted(self.binary_packages))}"
+
+
 class DebusineSigningInput(ArtifactData):
     """Input to a Sign task."""
 
@@ -723,6 +765,26 @@ class DebusineSigningOutput(ArtifactData):
         return None
 
 
+class DebianBlhc(ArtifactData):
+    """Data for debian:blhc artifacts."""
+
+    # TODO: Once old artifacts created without them have expired, these
+    # should become required.
+    source: str | None = None
+    version: str | None = None
+    architecture: str | None = None
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        if self.architecture is None:
+            return "blhc analysis"
+        else:
+            return (
+                f"blhc analysis for"
+                f" {self.source}_{self.version}_{self.architecture}"
+            )
+
+
 class DebDiff(ArtifactData):
     """Data for debian:debdiff artifacts."""
 
@@ -732,6 +794,17 @@ class DebDiff(ArtifactData):
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
         return f"debdiff {self.original} {self.new}"
+
+
+class DebianRepositoryIndex(ArtifactData):
+    """Data for debian:repository-index artifacts."""
+
+    # New artifacts have this set; old ones may not.
+    path: str | None = None
+
+    def get_label(self) -> str | None:
+        """Return a short human-readable label for the artifact."""
+        return self.path
 
 
 def get_source_package_name(
@@ -757,10 +830,67 @@ def get_source_package_name(
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
 
 
-def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str | None:
+def get_source_package_version(
+    artifact_data: (
+        DebianSourcePackage
+        | DebianBinaryPackage
+        | DebianBinaryPackages
+        | DebianUpload
+        | DebianPackageBuildLog
+    ),
+) -> str:
+    """Retrieve the source version of a package."""
+    match artifact_data:
+        case DebianSourcePackage():
+            return artifact_data.version
+        case DebianBinaryPackage() | DebianBinaryPackages():
+            return artifact_data.srcpkg_version
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields["Version"])
+        case DebianPackageBuildLog():
+            return artifact_data.version
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str:
     """Retrieve the binary package name."""
     match artifact_data:
         case DebianBinaryPackage():
-            return artifact_data.deb_fields.get("Package")
+            return cast(str, artifact_data.deb_fields.get("Package"))
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_version(
+    artifact_data: DebianUpload | DebianBinaryPackage,
+) -> str:
+    """Retrieve the binary package version."""
+    match artifact_data:
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields["Version"])
+        case DebianBinaryPackage():
+            return cast(str, artifact_data.deb_fields["Version"])
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+ArtifactDataWithArch: TypeAlias = (
+    DebianBinaryPackages
+    | DebianBinaryPackage
+    | DebianPackageBuildLog
+    | DebianUpload
+)
+
+
+def get_architecture(artifact_data: ArtifactDataWithArch) -> str:
+    """Retrieve the architecture of the package."""
+    match artifact_data:
+        case DebianBinaryPackages() | DebianPackageBuildLog():
+            return cast(str, artifact_data.architecture)
+        case DebianBinaryPackage():
+            return cast(str, artifact_data.deb_fields.get("Architecture"))
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields.get("Architecture"))
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")

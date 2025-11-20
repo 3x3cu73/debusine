@@ -9,12 +9,12 @@
 
 """Unit tests for the task to create experiment workspaces."""
 
-from datetime import timedelta
+import datetime as dt
 from typing import Any, ClassVar
 
 from django.utils import timezone
 
-from debusine.db.context import context
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.models import Group, WorkflowTemplate, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.tasks import (
@@ -39,7 +39,6 @@ class CreateExperimentWorkspaceTests(TestCase):
     workflow_template_2: ClassVar[WorkflowTemplate]
 
     @classmethod
-    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -52,10 +51,8 @@ class CreateExperimentWorkspaceTests(TestCase):
 
     def _task(self, **kwargs: Any) -> CreateExperimentWorkspace:
         """Create a CreateExperimentWorkspace task."""
-        workspace = self.scenario.workspace
         data = CreateExperimentWorkspaceData(**kwargs)
-        work_request = self.playground.create_work_request(
-            workspace=workspace,
+        work_request = self.playground.create_server_task(
             task_name="create_experiment_workspace",
             task_data=data,
         )
@@ -103,12 +100,20 @@ class CreateExperimentWorkspaceTests(TestCase):
             scope=self.scenario.scope, name="System-test"
         )
         self.assertTrue(new_workspace.public)
-        self.assertEqual(new_workspace.default_expiration_delay, timedelta(0))
+        self.assertEqual(
+            new_workspace.default_expiration_delay, dt.timedelta(0)
+        )
         self.assertQuerySetEqual(
             new_workspace.inherits.all(), [self.scenario.workspace]
         )
         self.assertGreaterEqual(new_workspace.created_at, test_start)
-        self.assertEqual(new_workspace.expiration_delay, timedelta(days=60))
+        self.assertEqual(new_workspace.expiration_delay, dt.timedelta(days=60))
+
+        self.assertQuerySetEqual(
+            new_workspace.collections.values_list("category", flat=True),
+            SINGLETON_COLLECTION_CATEGORIES,
+            ordered=False,
+        )
 
         group = Group.objects.get(
             scope=self.scenario.scope, name=new_workspace.name
@@ -141,12 +146,14 @@ class CreateExperimentWorkspaceTests(TestCase):
             scope=self.scenario.scope, name="System-test"
         )
         self.assertFalse(new_workspace.public)
-        self.assertEqual(new_workspace.default_expiration_delay, timedelta(0))
+        self.assertEqual(
+            new_workspace.default_expiration_delay, dt.timedelta(0)
+        )
         self.assertQuerySetEqual(
             new_workspace.inherits.all(), [self.scenario.workspace]
         )
         self.assertGreaterEqual(new_workspace.created_at, test_start)
-        self.assertEqual(new_workspace.expiration_delay, timedelta(days=7))
+        self.assertEqual(new_workspace.expiration_delay, dt.timedelta(days=7))
 
         role = new_workspace.roles.get(group=self.scenario.workspace_owners)
         self.assertEqual(role.role, Workspace.Roles.OWNER)

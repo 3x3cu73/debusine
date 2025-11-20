@@ -15,15 +15,15 @@ from unittest import mock
 
 from debusine.artifacts.models import (
     BareDataCategory,
-    CollectionCategory,
     DebusineTaskConfiguration,
+    TaskTypes,
 )
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.playground import scenarios
+from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (
-    DebusineTaskConfigurationManager,
     apply_configuration,
     build_configuration,
     list_configuration,
@@ -31,7 +31,6 @@ from debusine.server.collections.debusine_task_configuration import (
     lookup_templates,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
 
@@ -46,11 +45,7 @@ class TaskConfigTestCase(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.collection = cls.scenario.workspace.get_collection(
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
-            user=cls.scenario.user,
-        )
+        cls.collection = cls.scenario.default_task_configuration_collection
         cls.manager = DebusineTaskConfigurationManager(
             collection=cls.collection
         )
@@ -165,8 +160,8 @@ class DebusineTaskConfigurationManagerTests(TaskConfigTestCase):
             item.data, model_to_json_serializable_dict(data, exclude_unset=True)
         )
 
-    def test_remove_bare_data(self) -> None:
-        """`remove_bare_data` removes the item."""
+    def test_remove_item_bare_data(self) -> None:
+        """`remove_item` removes a bare data item."""
         data = DebusineTaskConfiguration(template="test")
         item = self.manager.add_bare_data(
             BareDataCategory.TASK_CONFIGURATION,
@@ -174,9 +169,8 @@ class DebusineTaskConfigurationManagerTests(TaskConfigTestCase):
             data=data,
         )
 
-        self.manager.remove_bare_data(item.name, user=self.scenario.user)
+        self.manager.remove_item(item, user=self.scenario.user)
 
-        item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.scenario.user)
         self.assertIsNotNone(item.removed_at)
 
@@ -208,6 +202,19 @@ class ConfigLookupTests(TaskConfigTestCase):
     def test_lookup_config_by_name_successful(self) -> None:
         entry = DebusineTaskConfiguration(
             task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self._add_config(entry)
+        self.assertEqual(
+            lookup_config_by_name(self.collection, entry.name()),
+            entry,
+        )
+
+    def test_lookup_config_by_name_with_deleted_entries(self) -> None:
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.manager.remove_item(
+            self._add_config(entry), user=self.scenario.user
         )
         self._add_config(entry)
         self.assertEqual(
@@ -353,7 +360,7 @@ class ConfigLookupTests(TaskConfigTestCase):
         ):
             self.assertEqual(
                 list(list_configuration(self.collection, entry.name())),
-                [a, a, a, entry],
+                [entry, a, a, a],
             )
 
 
@@ -465,7 +472,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         apply_configuration(
             task_data, self.collection, TaskTypes.WORKER, "noop", None, None
         )
-        self.assertEqual(task_data, {})
+        self.assertEqual(task_data, {"task_configuration": self.collection.pk})
 
     def test_with_config(self) -> None:
         """Test with overrides to apply."""
@@ -486,7 +493,12 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         )
         self.assertEqual(
             task_data,
-            {"key": "value", "override": "overridden", "default": "added"},
+            {
+                "key": "value",
+                "override": "overridden",
+                "default": "added",
+                "task_configuration": self.collection.pk,
+            },
         )
 
     def test_defaults_with_none(self) -> None:
@@ -502,4 +514,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         apply_configuration(
             task_data, self.collection, TaskTypes.WORKER, "noop", None, None
         )
-        self.assertEqual(task_data, {"default": "added"})
+        self.assertEqual(
+            task_data,
+            {"default": "added", "task_configuration": self.collection.pk},
+        )
