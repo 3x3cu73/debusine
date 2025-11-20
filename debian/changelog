@@ -1,3 +1,9 @@
+debusine (0.13.1~bpo12+1) bookworm-backports-sloppy; urgency=medium
+
+  * Rebuild for bookworm-backports-sloppy.
+
+ -- Stefano Rivera <stefanor@debian.org>  Thu, 20 Nov 2025 18:07:10 +0100
+
 debusine (0.13.1) unstable; urgency=medium
 
   * Minor update to resolve autopkgtest failures in Debian.
